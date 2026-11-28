@@ -1591,6 +1591,7 @@
       "notificationBanners": "Notification banners",
       "notificationBannersNote": "Show desktop notifications.",
       "messagesLabel": "Messages",
+      "silentChannel": "Silent messages",
       "dms": "Direct messages",
       "rooms": "Rooms",
       "otherEventsLabel": "Other events",

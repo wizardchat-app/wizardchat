@@ -406,7 +406,7 @@ class MessageNotifier {
             NotificationChannel(CHANNEL_MESSAGES, L10n.format("settings.notifications.messagesLabel"), NotificationManager.IMPORTANCE_HIGH),
         )
         system.createNotificationChannel(
-            NotificationChannel(CHANNEL_SILENT, L10n.format("settings.notifications.level.on"), NotificationManager.IMPORTANCE_HIGH).apply {
+            NotificationChannel(CHANNEL_SILENT, L10n.format("settings.notifications.silentChannel"), NotificationManager.IMPORTANCE_HIGH).apply {
                 setSound(null, null)
                 enableVibration(false)
             },

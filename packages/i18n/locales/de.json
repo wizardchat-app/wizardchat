@@ -1591,6 +1591,7 @@
       "notificationBanners": "Benachrichtigungsbanner",
       "notificationBannersNote": "Desktop-Benachrichtigungen anzeigen.",
       "messagesLabel": "Nachrichten",
+      "silentChannel": "Stille Nachrichten",
       "dms": "Direktnachrichten",
       "rooms": "Räume",
       "otherEventsLabel": "Andere Ereignisse",
