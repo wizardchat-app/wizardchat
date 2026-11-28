@@ -24,6 +24,8 @@ mod encryption;
 mod error;
 mod extras;
 mod features;
+#[cfg(not(target_arch = "wasm32"))]
+mod media_stream;
 mod profile;
 mod push;
 mod qr_login;
@@ -69,6 +71,8 @@ pub use extras::{ThreadInfo, ThreadPage, UrlPreview};
 pub use features::{
     EmojiPack, Notification, NotificationKind, PackImage, RedactedEvent, SearchHit,
 };
+#[cfg(not(target_arch = "wasm32"))]
+pub use media_stream::MediaStream;
 pub use profile::{
     CustomStatus, MutualRoom, Presence, PresenceInfo, UserProfile, MAX_STATUS_LENGTH, STATUS_FIELD,
 };

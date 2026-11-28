@@ -226,6 +226,11 @@ impl Rpc {
         }
     }
 
+    /// The client behind a handle the app holds
+    pub fn client(&self, handle: u64) -> Option<Arc<crate::WizardClient>> {
+        self.object(handle).ok()
+    }
+
     /// Drops every object and subscription (the app reloaded)
     pub fn reset(&self) {
         let objects: Vec<AnyObject> = self

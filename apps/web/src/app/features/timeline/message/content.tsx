@@ -429,6 +429,7 @@ interface MessageContentProps {
   isDecrypting: boolean;
   mediaFailure: MediaFailure | null;
   onRetryMedia?: () => void;
+  onMediaError?: () => void;
   isRedacted: boolean;
   isEventDecrypting: boolean;
   isUndecryptable: boolean;
@@ -454,6 +455,7 @@ export function MessageContent({
   isDecrypting,
   mediaFailure,
   onRetryMedia,
+  onMediaError,
   isRedacted,
   isEventDecrypting,
   isUndecryptable,
@@ -729,6 +731,7 @@ export function MessageContent({
           autoPlay={!!src && playWhenLoaded}
           onPlay={src ? undefined : () => setPlayWhenLoaded(true)}
           onPause={src ? undefined : () => setPlayWhenLoaded(false)}
+          onError={src ? onMediaError : undefined}
           className={css.mediaFill}
         />
         {src && (

@@ -22,6 +22,10 @@ impl Core {
         });
         Core { rpc, events }
     }
+
+    pub fn client(&self, handle: u64) -> Option<Arc<wizardchat_core::WizardClient>> {
+        self.rpc.client(handle)
+    }
 }
 
 /// The web app (re)loaded: it gets events from now on, and nothing from before survives

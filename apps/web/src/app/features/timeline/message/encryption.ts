@@ -7,6 +7,7 @@ import { getErrorMessage } from '@/util/error';
 import { getSafeMimeType } from '@/util/safeMimeType';
 import { sniffMimeType } from '@/util/sniffMimeType';
 import { mediaBlobCacheKey } from '@/app/components/Avatar/fetchMediaBlobUrl';
+import { isDesktop, openMediaStream } from '@/bridge/desktop';
 import {
   getMediaCacheKey,
   getCachedMedia,
@@ -246,6 +247,53 @@ function useMediaSlot(
   };
 }
 
+// Desktop plays videos by byte range while they download instead of waiting for the whole file
+function streamSource(type: EventEntry['content']['type'], media: MediaInfo | null): unknown {
+  if (!isDesktop || type !== 'video' || !media?.source) return null;
+  const source = media.source as { url?: unknown; file?: { url?: unknown } | null };
+  const url = typeof source.url === 'string' ? source.url : source.file?.url;
+  if (typeof url !== 'string' || !url.startsWith('mxc://') || url.startsWith(LOCAL_MXC_PREFIX)) {
+    return null;
+  }
+  return media.source;
+}
+
+function useStreamUrl(
+  client: WizardClient,
+  source: unknown,
+  mimetype: string | null | undefined,
+  active: boolean,
+  targetRef: RefObject<Element | null> | undefined,
+  onFail: () => void
+): string | null {
+  const [opened, setOpened] = useState<{ key: string; url: string } | null>(null);
+  const key = source ? JSON.stringify(source) : null;
+  const shown = opened !== null && opened.key === key ? opened.url : null;
+  const sourceRef = useRef(source);
+  sourceRef.current = source;
+  const onFailRef = useRef(onFail);
+  onFailRef.current = onFail;
+  const near = useNearViewport(targetRef, active && key !== null && shown === null);
+
+  useEffect(() => {
+    if (!active || !near || key === null || shown !== null) return;
+    let cancelled = false;
+    openMediaStream(client, sourceRef.current, mimetype).then(
+      (url) => {
+        if (!cancelled) setOpened({ key, url });
+      },
+      () => {
+        if (!cancelled) onFailRef.current();
+      }
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [client, key, mimetype, active, near, shown]);
+
+  return shown;
+}
+
 interface MediaOptions {
   enabled?: boolean;
   showErrors?: boolean;
@@ -268,6 +316,8 @@ export function useDecryptedMedia(
   failure: MediaFailure | null;
   retry: () => void;
   requestFullRes: () => Promise<string | null>;
+  /** The streamed source failed to play: load the whole file instead */
+  onMediaError: () => void;
 } {
   const { enabled = true, showErrors = true, targetRef, previewOnly = false } = options;
   const { t } = useTranslation();
@@ -275,12 +325,8 @@ export function useDecryptedMedia(
   const syncState = useSyncState();
   const [retryTick, setRetryTick] = useState(0);
 
-  const { full, primary, poster } = mediaLoads(
-    client,
-    event.content.type,
-    entryMedia(event),
-    previewOnly
-  );
+  const media = entryMedia(event);
+  const { full, primary, poster } = mediaLoads(client, event.content.type, media, previewOnly);
 
   const onError = useCallback(
     (err: unknown) => {
@@ -289,7 +335,19 @@ export function useDecryptedMedia(
     [showErrors, toast, t]
   );
 
-  const main = useMediaSlot(primary, enabled, targetRef, retryTick, onError);
+  const fullKey = full?.key ?? null;
+  const [cachedAtMount] = useState(() => fullKey !== null && getCachedBlobUrl(fullKey) !== null);
+  const [streamFailedKey, setStreamFailedKey] = useState<string | null>(null);
+  const stream =
+    !previewOnly && !cachedAtMount && streamFailedKey !== fullKey
+      ? streamSource(event.content.type, media)
+      : null;
+  const onMediaError = useCallback(() => {
+    if (stream) setStreamFailedKey(fullKey);
+  }, [stream, fullKey]);
+  const streamSrc = useStreamUrl(client, stream, media?.mimetype, enabled, targetRef, onMediaError);
+
+  const main = useMediaSlot(stream ? null : primary, enabled, targetRef, retryTick, onError);
   const posterSlot = useMediaSlot(poster, enabled, targetRef, retryTick, onError);
 
   useEffect(() => {
@@ -300,7 +358,6 @@ export function useDecryptedMedia(
 
   const fullRef = useRef(full);
   fullRef.current = full;
-  const fullKey = full?.key ?? null;
   const releasesRef = useRef(new Map<string, () => void>());
   useEffect(() => {
     const releases = releasesRef.current;
@@ -326,11 +383,12 @@ export function useDecryptedMedia(
   }, [fullKey, onError]);
 
   return {
-    mediaSrc: main.src,
+    mediaSrc: stream ? streamSrc : main.src,
     thumbnailSrc: posterSlot.src,
     isDecrypting: main.loading || posterSlot.loading,
     failure: main.failure ?? posterSlot.failure,
     retry,
     requestFullRes,
+    onMediaError,
   };
 }

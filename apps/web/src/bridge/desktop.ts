@@ -46,6 +46,22 @@ export function systemUses12Hour(): Promise<boolean | null> {
   return invoke<boolean | null>('system_uses_12_hour');
 }
 
+/** A URL the webview loads by byte range while the file downloads, so playback starts early */
+export async function openMediaStream(
+  client: { ready: Promise<number> },
+  source: unknown,
+  mimetype: string | null | undefined
+): Promise<string> {
+  const id = await invoke<string>('media_stream_open', {
+    client: await client.ready,
+    source,
+    mimetype: mimetype ?? null,
+  });
+  return /Windows/.test(navigator.userAgent)
+    ? `http://wzmedia.localhost/${id}`
+    : `wzmedia://localhost/${id}`;
+}
+
 export function deleteDesktopStore(location: string): Promise<void> {
   return invoke('core_delete_store', { location });
 }

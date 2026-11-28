@@ -370,6 +370,7 @@ export const Message = memo(function Message({
     failure: mediaFailure,
     retry: retryMedia,
     requestFullRes,
+    onMediaError,
   } = useDecryptedMedia(event, client, { enabled: mediaEnabled, targetRef: msgRowRef });
 
   const handleRevealMedia = useCallback(() => {
@@ -774,6 +775,7 @@ export const Message = memo(function Message({
         isDecrypting={isFileDecrypting}
         mediaFailure={mediaFailure}
         onRetryMedia={retryMedia}
+        onMediaError={onMediaError}
         isRedacted={isRedacted}
         isEventDecrypting={isDecrypting}
         isUndecryptable={isUndecryptable}

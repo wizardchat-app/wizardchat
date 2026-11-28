@@ -6,6 +6,7 @@ mod keep_awake;
 mod links;
 mod loopback;
 mod media;
+mod media_stream;
 mod rpc;
 mod screen_share;
 mod time_format;
@@ -138,6 +139,8 @@ pub fn run() {
         .manage(keep_awake::KeepAwake::default())
         .manage(update::PendingUpdate::default())
         .manage(screen_share::Capture::default())
+        .manage(media_stream::Streams::default())
+        .register_asynchronous_uri_scheme_protocol(media_stream::SCHEME, media_stream::handle)
         // Calls, screen sharing and location sharing
         .on_permission_request(|_, kind| match kind {
             PermissionKind::Microphone
@@ -190,6 +193,7 @@ pub fn run() {
             clipboard::clipboard_files,
             media::save_media,
             media::copy_image,
+            media_stream::media_stream_open,
             set_background_color,
             set_unread,
             loopback::loopback_listen,
