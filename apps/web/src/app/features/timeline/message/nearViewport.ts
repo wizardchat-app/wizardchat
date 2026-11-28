@@ -4,7 +4,7 @@ const ROOT_MARGIN = '1000px 0px';
 
 type Listener = () => void;
 
-const listeners = new WeakMap<Element, Listener>();
+const listeners = new WeakMap<Element, Set<Listener>>();
 const observers = new WeakMap<Element, IntersectionObserver>();
 let viewportObserver: IntersectionObserver | null = null;
 
@@ -12,9 +12,9 @@ function handleEntries(entries: IntersectionObserverEntry[], observer: Intersect
   for (const entry of entries) {
     if (!entry.isIntersecting) continue;
     observer.unobserve(entry.target);
-    const listener = listeners.get(entry.target);
+    const targetListeners = listeners.get(entry.target);
     listeners.delete(entry.target);
-    listener?.();
+    targetListeners?.forEach((listener) => listener());
   }
 }
 
@@ -43,9 +43,16 @@ function observerFor(root: Element | null): IntersectionObserver {
 
 function observeNear(el: Element, listener: Listener): () => void {
   const observer = observerFor(scrollParent(el));
-  listeners.set(el, listener);
-  observer.observe(el);
+  let elListeners = listeners.get(el);
+  if (!elListeners) {
+    elListeners = new Set();
+    listeners.set(el, elListeners);
+    observer.observe(el);
+  }
+  elListeners.add(listener);
   return () => {
+    const current = listeners.get(el);
+    if (!current?.delete(listener) || current.size > 0) return;
     listeners.delete(el);
     observer.unobserve(el);
   };

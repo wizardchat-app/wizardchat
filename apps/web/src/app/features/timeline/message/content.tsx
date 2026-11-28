@@ -504,6 +504,7 @@ export function MessageContent({
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const [mediaReadyAtMount] = useState(() => mediaSrc !== null);
+  const [playWhenLoaded, setPlayWhenLoaded] = useState(false);
   const [revealedSpoilers, setRevealedSpoilers] = useState<ReadonlySet<number>>(() => new Set());
   const [previewOpen, setPreviewOpen] = useState(false);
   const handleRevealSpoiler = useCallback((index: number) => {
@@ -719,11 +720,15 @@ export function MessageContent({
     ) : src || thumbnailSrc ? (
       <div className={css.mediaBox} style={boxStyle}>
         <video
+          key={src ? 'loaded' : 'loading'}
           ref={videoRef}
           src={src ?? undefined}
           poster={thumbnailSrc ?? undefined}
           controls
           playsInline
+          autoPlay={!!src && playWhenLoaded}
+          onPlay={src ? undefined : () => setPlayWhenLoaded(true)}
+          onPause={src ? undefined : () => setPlayWhenLoaded(false)}
           className={css.mediaFill}
         />
         {src && (
