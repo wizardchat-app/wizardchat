@@ -8,7 +8,7 @@ struct JumpBackInSection: View {
     static let limit = 10
 
     private static func activity(_ room: RoomSummary) -> Int? {
-        room.isVoice ? room.lastMessage?.timestamp : room.latestEventTs ?? room.lastActivity
+        room.lastMessage?.timestamp
     }
 
     static func recent(_ rooms: [RoomSummary]) -> [RoomSummary] {

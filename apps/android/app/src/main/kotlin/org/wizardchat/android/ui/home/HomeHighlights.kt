@@ -39,7 +39,7 @@ import org.wizardchat.tokens.WZ
 private const val RECENT_LIMIT = 10
 
 private fun activity(room: RoomSummary): Long? =
-    if (room.isVoice) room.lastMessage?.timestamp else room.latestEventTs ?: room.lastActivity
+    room.lastMessage?.timestamp
 
 fun recentRooms(rooms: List<RoomSummary>): List<RoomSummary> =
     rooms.filter { !it.isTombstoned }
