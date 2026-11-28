@@ -89,6 +89,9 @@ struct SpaceSettingsView: View {
                     NavigationLink { RoomSecurityView(roomId: space.id, space: true) } label: {
                         Label(String(localized: "room.settings.security.title"), image: "ph-lock-regular")
                     }
+                    NavigationLink { RoomAddressesView(roomId: space.id) } label: {
+                        Label(String(localized: "room.settings.addresses.title"), image: "ph-link-simple-regular")
+                    }
                     NavigationLink { RolesPermissionsView(roomId: space.id) } label: {
                         Label(String(localized: "room.settings.permissions.title"), image: "ph-shield-check-regular")
                     }

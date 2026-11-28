@@ -2450,6 +2450,18 @@ class WizardClient(handle: Long, props: JsonObject) : Remote(handle, props) {
         Runtime.callUnit("WizardClient.setCanonicalAlias", handle, listOf(Arg.value<String>(roomId), Arg.value<String?>(alias), Arg.value<List<String>>(altAliases)))
     }
 
+    suspend fun addAddress(roomId: String, alias: String) {
+        Runtime.callUnit("WizardClient.addAddress", handle, listOf(Arg.value<String>(roomId), Arg.value<String>(alias)))
+    }
+
+    suspend fun removeAddress(roomId: String, alias: String) {
+        Runtime.callUnit("WizardClient.removeAddress", handle, listOf(Arg.value<String>(roomId), Arg.value<String>(alias)))
+    }
+
+    suspend fun setMainAddress(roomId: String, alias: String) {
+        Runtime.callUnit("WizardClient.setMainAddress", handle, listOf(Arg.value<String>(roomId), Arg.value<String>(alias)))
+    }
+
     suspend fun setPowerLevels(roomId: String, content: JsonElement) {
         Runtime.callUnit("WizardClient.setPowerLevels", handle, listOf(Arg.value<String>(roomId), Arg.value<JsonElement>(content)))
     }

@@ -159,3 +159,138 @@ struct RoomSecurityView: View {
         }
     }
 }
+
+struct RoomAddressesView: View {
+    let roomId: String
+
+    @EnvironmentObject private var session: MatrixSession
+    @Environment(\.theme) private var theme
+    @State private var published = false
+    @State private var isPublic = false
+    @State private var main: String?
+    @State private var others: [String] = []
+    @State private var canEdit = false
+    @State private var newAlias = ""
+    @State private var busy = false
+    @State private var error: String?
+
+    var body: some View {
+        ThemedForm {
+            Section {
+                Toggle(isOn: Binding(get: { published }, set: { value in setPublished(value) })) {
+                    Text(String(localized: "room.settings.addresses.publish")).foregroundStyle(theme.textPrimary)
+                }
+                .tint(theme.accent)
+                .disabled(!canEdit || busy || !(published || isPublic))
+            } footer: {
+                Text(String(localized: published || isPublic ? "room.settings.addresses.publishNote" : "room.settings.addresses.publishNeedsPublic"))
+            }
+            Section(String(localized: "room.settings.addresses.title")) {
+                if main == nil && others.isEmpty {
+                    Text(String(localized: "room.settings.addresses.noAddresses")).foregroundStyle(theme.textMuted)
+                }
+                if let main {
+                    LabeledContent {
+                        Text(String(localized: "room.settings.addresses.mainAddress")).font(.wizard(WZ.FontSize.sm))
+                    } label: {
+                        aliasText(main)
+                    }
+                    .swipeActions { if canEdit { removeButton(main) } }
+                }
+                ForEach(others, id: \.self) { alias in
+                    aliasText(alias)
+                        .swipeActions {
+                            if canEdit {
+                                removeButton(alias)
+                                Button(String(localized: "room.settings.addresses.mainAddress")) {
+                                    run { try await $0.setMainAddress(roomId: roomId, alias: alias) }
+                                }
+                                .tint(theme.accent)
+                            }
+                        }
+                }
+            }
+            if canEdit {
+                Section {
+                    TextField(String(localized: "room.settings.addresses.addressPlaceholder"), text: $newAlias)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    Button(String(localized: "room.settings.addresses.addAddress")) { Task { await add() } }
+                        .disabled(busy || !Self.isValid(newAlias))
+                }
+            }
+            if let error {
+                Text(error).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.error)
+            }
+        }
+        .tint(theme.control)
+        .navigationTitle(String(localized: "room.settings.addresses.title"))
+        .navigationBarTitleDisplayMode(.inline)
+        .task { await load() }
+    }
+
+    private func aliasText(_ alias: String) -> some View {
+        Text(alias).font(.system(.body, design: .monospaced)).foregroundStyle(theme.textPrimary).lineLimit(1).truncationMode(.middle)
+    }
+
+    private func removeButton(_ alias: String) -> some View {
+        Button(String(localized: "common.remove"), role: .destructive) {
+            run { try await $0.removeAddress(roomId: roomId, alias: alias) }
+        }
+        .tint(theme.danger)
+    }
+
+    private static func isValid(_ alias: String) -> Bool {
+        alias.trimmingCharacters(in: .whitespaces).wholeMatch(of: /#[A-Za-z0-9.\-_\/=]+:[A-Za-z0-9.\-_]+/) != nil
+    }
+
+    private func load() async {
+        guard let client = session.client else { return }
+        canEdit = await session.canSendState("m.room.canonical_alias", in: roomId)
+        guard let settings = try? await client.roomSettings(roomId: roomId) else { return }
+        published = settings.published
+        isPublic = settings.joinRule == "public"
+        main = settings.canonicalAlias
+        var seen = Set<String>()
+        others = (settings.altAliases + settings.localAliases).filter { $0 != settings.canonicalAlias && seen.insert($0).inserted }
+    }
+
+    private func run(_ action: @escaping (WizardClient) async throws -> Void, failure: @escaping (Error) -> String = { $0.localizedDescription }) {
+        guard !busy, let client = session.client else { return }
+        busy = true
+        Task {
+            defer { busy = false }
+            do {
+                try await action(client)
+                error = nil
+            } catch {
+                self.error = failure(error)
+            }
+            await load()
+        }
+    }
+
+    private func setPublished(_ value: Bool) {
+        run({ try await $0.setPublished(roomId: roomId, published: value) }) { error in
+            String(describing: error).range(of: "not (allowed|permitted) to publish", options: [.regularExpression, .caseInsensitive]) != nil
+                ? String(localized: "room.settings.addresses.publishRefused")
+                : error.localizedDescription
+        }
+    }
+
+    private func add() async {
+        guard !busy, let client = session.client else { return }
+        busy = true
+        defer { busy = false }
+        do {
+            try await client.addAddress(roomId: roomId, alias: newAlias.trimmingCharacters(in: .whitespaces))
+            newAlias = ""
+            error = nil
+        } catch {
+            self.error = String(describing: error).contains("already in use")
+                ? String(localized: "room.settings.addresses.aliasInUse")
+                : String(localized: "room.settings.addresses.invalidFormat")
+        }
+        await load()
+    }
+}

@@ -3,12 +3,12 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { JoinRule } from '@wizardchat/core';
 import { useAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
-import { CameraIcon, TrashIcon } from '@phosphor-icons/react';
+import { CameraIcon } from '@phosphor-icons/react';
 import { developerModeAtom } from '@/app/store/atoms';
 import { useConfirm } from '@/app/hooks/useConfirm';
 import { refreshRoomSettings, useClient, useRoomDetails, useRoomSettings } from '@/app/data';
 import { Avatar, fetchMediaBlobUrl } from '@/app/components/Avatar';
-import { Button, CopyButton, IconButton } from '@/app/components/Button';
+import { Button, CopyButton } from '@/app/components/Button';
 import { Input, Textarea } from '@/app/components/Input';
 import { MediaLightbox } from '@/app/components/MediaLightbox/MediaLightbox';
 import { Select } from '@/app/components/Select';
@@ -18,16 +18,12 @@ import { getErrorMessage } from '@/util/error';
 import { joinRuleToAccess } from '@/util/matrix';
 import * as css from '@/app/components/Settings/Settings.css';
 import { NicknameSection } from '@/app/features/room/roomsettings/NicknameSection';
-import { vars } from '@/theme/vars.css';
+import { AddressesSection } from '@/app/features/room/roomsettings/AddressesSection';
 
 type AccessOption = 'invite' | 'restricted' | 'public' | 'knock';
 
 interface GeneralPanelProps {
   spaceId: string;
-}
-
-function isAliasInUse(err: unknown): boolean {
-  return getErrorMessage(err).includes('already in use');
 }
 
 export function GeneralPanel({ spaceId }: GeneralPanelProps) {
@@ -57,11 +53,6 @@ export function GeneralPanel({ spaceId }: GeneralPanelProps) {
   const canEditIdentity = canSetName || canSetTopic || canSetAvatar;
   const canSetJoinRules = can('m.room.join_rules');
 
-  // Alias data
-  const allAliases: string[] = [...new Set(settings?.localAliases ?? [])];
-  const canonicalAlias: string | null = settings?.canonicalAlias || null;
-  const canSetCanonical = can('m.room.canonical_alias');
-
   const [name, setName] = useState(currentName);
   const [topic, setTopic] = useState(currentTopic);
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
@@ -71,9 +62,6 @@ export function GeneralPanel({ spaceId }: GeneralPanelProps) {
     joinRuleToAccess(currentJoinRule) as AccessOption
   );
   const [saving, setSaving] = useState(false);
-
-  const [newAlias, setNewAlias] = useState('');
-  const [addingAlias, setAddingAlias] = useState(false);
 
   const isDirty =
     name !== currentName ||
@@ -147,49 +135,6 @@ export function GeneralPanel({ spaceId }: GeneralPanelProps) {
       toast.error(t('common.saveFailed', { error: getErrorMessage(err) }));
     } finally {
       setSaving(false);
-    }
-  };
-
-  function isValidAlias(value: string): boolean {
-    return /^#[A-Za-z0-9.\-_/=]+:[A-Za-z0-9.\-_]+$/.test(value);
-  }
-
-  const canAddAlias = canSetCanonical && isValidAlias(newAlias.trim());
-
-  const handleAddAlias = async () => {
-    const trimmed = newAlias.trim();
-    if (!isValidAlias(trimmed)) return;
-    setAddingAlias(true);
-    try {
-      await client.addRoomAlias(spaceId, trimmed);
-      void refresh();
-      setNewAlias('');
-    } catch (err) {
-      toast.error(
-        isAliasInUse(err)
-          ? t('room.settings.addresses.aliasInUse')
-          : t('room.settings.addresses.invalidFormat')
-      );
-    } finally {
-      setAddingAlias(false);
-    }
-  };
-
-  const handleRemoveAlias = async (alias: string) => {
-    try {
-      await client.removeRoomAlias(alias);
-      void refresh();
-    } catch (err) {
-      toast.error(getErrorMessage(err));
-    }
-  };
-
-  const handleSetCanonical = async (alias: string) => {
-    try {
-      await client.setCanonicalAlias(spaceId, alias, []);
-      void refresh();
-    } catch (err) {
-      toast.error(getErrorMessage(err));
     }
   };
 
@@ -337,120 +282,7 @@ export function GeneralPanel({ spaceId }: GeneralPanelProps) {
 
       <div className={css.divider} />
 
-      <div className={css.section}>
-        <h3 className={css.sectionTitle}>{t('room.settings.addresses.title')}</h3>
-
-        {canonicalAlias ? (
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              padding: '10px 12px',
-              borderRadius: 8,
-              backgroundColor: vars.color.bgSecondary,
-              marginBottom: 6,
-            }}
-          >
-            <span
-              style={{
-                flex: 1,
-                fontSize: '0.9rem',
-                fontFamily: 'monospace',
-                color: vars.color.textPrimary,
-                minWidth: 0,
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              {canonicalAlias}
-            </span>
-            <span
-              style={{
-                fontSize: '0.72rem',
-                fontWeight: 600,
-                padding: '2px 8px',
-                borderRadius: 10,
-                backgroundColor: vars.color.accent,
-                color: '#fff',
-                flexShrink: 0,
-              }}
-            >
-              {t('room.settings.general.title')}
-            </span>
-          </div>
-        ) : (
-          <p className={css.settingNote}>{t('room.settings.addresses.noAddresses')}</p>
-        )}
-
-        {allAliases.map((alias) => (
-          <div
-            key={alias}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              padding: '10px 12px',
-              borderRadius: 8,
-              backgroundColor: vars.color.bgSecondary,
-              marginBottom: 6,
-            }}
-          >
-            <span
-              style={{
-                flex: 1,
-                fontSize: '0.9rem',
-                fontFamily: 'monospace',
-                color: vars.color.textPrimary,
-                minWidth: 0,
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              {alias}
-            </span>
-            {alias !== canonicalAlias && (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => handleSetCanonical(alias)}
-                disabled={!canSetCanonical}
-              >
-                {t('room.settings.addresses.mainAddress')}
-              </Button>
-            )}
-            <IconButton
-              size="sm"
-              onClick={() => handleRemoveAlias(alias)}
-              aria-label={t('common.remove')}
-              disabled={!canSetCanonical}
-            >
-              <TrashIcon size={14} />
-            </IconButton>
-          </div>
-        ))}
-
-        <div className={css.flexRowWrap} style={{ marginTop: 16 }}>
-          <div className={css.flexOne}>
-            <Input
-              placeholder={t('room.settings.addresses.addressPlaceholder')}
-              value={newAlias}
-              onChange={(e) => setNewAlias(e.target.value)}
-              disabled={!canSetCanonical}
-            />
-          </div>
-          <Button
-            variant="primary"
-            loading={addingAlias}
-            onClick={handleAddAlias}
-            disabled={!canAddAlias}
-          >
-            {t('room.settings.addresses.addAddress')}
-          </Button>
-        </div>
-      </div>
+      <AddressesSection roomId={spaceId} />
     </div>
   );
 }

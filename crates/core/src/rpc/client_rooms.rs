@@ -114,6 +114,18 @@ rpc_methods! {
             this.set_canonical_alias(&room_id, alias.as_deref(), &alt_aliases).await
         }
 
+        call fn addAddress(room_id: String, alias: String) -> () {
+            this.add_address(&room_id, &alias).await
+        }
+
+        call fn removeAddress(room_id: String, alias: String) -> () {
+            this.remove_address(&room_id, &alias).await
+        }
+
+        call fn setMainAddress(room_id: String, alias: String) -> () {
+            this.set_main_address(&room_id, &alias).await
+        }
+
         call fn setPowerLevels(room_id: String, content: Value) -> () {
             this.set_power_levels(&room_id, content).await
         }

@@ -394,6 +394,10 @@
       },
       "addresses": {
         "title": "Addresses",
+        "publish": "Show in room directory",
+        "publishNote": "Anyone on this server can find it when browsing public rooms.",
+        "publishNeedsPublic": "Only public rooms can be shown in the directory.",
+        "publishRefused": "Your server doesn't allow showing this room in its directory.",
         "mainAddress": "Main address",
         "addAddress": "Add address",
         "addressPlaceholder": "#myroom:server.org",

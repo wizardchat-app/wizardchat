@@ -2188,6 +2188,18 @@ export class WizardClient extends Remote {
     ]) as Promise<void>;
   }
 
+  addAddress(roomId: string, alias: string): Promise<void> {
+    return runtime.call('WizardClient.addAddress', this, [roomId, alias]) as Promise<void>;
+  }
+
+  removeAddress(roomId: string, alias: string): Promise<void> {
+    return runtime.call('WizardClient.removeAddress', this, [roomId, alias]) as Promise<void>;
+  }
+
+  setMainAddress(roomId: string, alias: string): Promise<void> {
+    return runtime.call('WizardClient.setMainAddress', this, [roomId, alias]) as Promise<void>;
+  }
+
   setPowerLevels(roomId: string, content: JsonValue): Promise<void> {
     return runtime.call('WizardClient.setPowerLevels', this, [roomId, content]) as Promise<void>;
   }

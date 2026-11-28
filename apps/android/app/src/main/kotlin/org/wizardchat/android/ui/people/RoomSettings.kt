@@ -82,6 +82,7 @@ internal sealed interface PeoplePage {
     data object Bridges : PeoplePage
     data class Nickname(val roomId: String, val space: Boolean) : PeoplePage
     data class Security(val roomId: String, val space: Boolean, val direct: Boolean = false) : PeoplePage
+    data class Addresses(val roomId: String) : PeoplePage
 }
 
 /** The pages shared by room and space settings; false for pages the caller shows itself */
@@ -92,6 +93,7 @@ internal fun SharedPage(page: PeoplePage, push: (PeoplePage) -> Unit, pop: () ->
         is PeoplePage.Roles -> RolesPermissionsScreen(page.roomId, pop)
         is PeoplePage.Nickname -> NicknameScreen(page.roomId, page.space, pop)
         is PeoplePage.Security -> RoomSecurityScreen(page.roomId, page.space, page.direct, pop)
+        is PeoplePage.Addresses -> RoomAddressesScreen(page.roomId, pop)
         is PeoplePage.Packs -> RoomPacksScreen(page.roomId, pop) { key, content, canEdit ->
             push(PeoplePage.PackEditor(page.roomId, key, content, canEdit))
         }
@@ -312,6 +314,8 @@ fun RoomSettingsSheet(room: RoomSummary, client: WizardClient, onDismiss: () -> 
                             RowDivider()
                             NavRow(tr("room.settings.security.title"), "lock", { push(PeoplePage.Security(room.id, space = false, direct = room.isDirect)) })
                             if (!room.isDirect) {
+                                RowDivider()
+                                NavRow(tr("room.settings.addresses.title"), "link-simple", { push(PeoplePage.Addresses(room.id)) })
                                 RowDivider()
                                 NavRow(tr("room.settings.permissions.title"), "shield-check", { push(PeoplePage.Roles(room.id)) })
                                 RowDivider()

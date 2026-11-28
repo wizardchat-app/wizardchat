@@ -394,6 +394,10 @@
       },
       "addresses": {
         "title": "Adressen",
+        "publish": "Im Raumverzeichnis anzeigen",
+        "publishNote": "Alle auf diesem Server finden ihn beim Durchsuchen öffentlicher Räume.",
+        "publishNeedsPublic": "Nur öffentliche Räume können im Verzeichnis erscheinen.",
+        "publishRefused": "Dein Server erlaubt nicht, diesen Raum im Verzeichnis anzuzeigen.",
         "mainAddress": "Hauptadresse",
         "addAddress": "Adresse hinzufügen",
         "addressPlaceholder": "#meinraum:server.org",

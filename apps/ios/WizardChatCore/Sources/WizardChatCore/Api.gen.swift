@@ -3599,6 +3599,18 @@ public final class WizardClient: Remote, @unchecked Sendable {
         _ = try await call("WizardClient.setCanonicalAlias", [.value(roomId), .value(alias), .value(altAliases)]) as Empty
     }
 
+    public func addAddress(roomId: String, alias: String) async throws {
+        _ = try await call("WizardClient.addAddress", [.value(roomId), .value(alias)]) as Empty
+    }
+
+    public func removeAddress(roomId: String, alias: String) async throws {
+        _ = try await call("WizardClient.removeAddress", [.value(roomId), .value(alias)]) as Empty
+    }
+
+    public func setMainAddress(roomId: String, alias: String) async throws {
+        _ = try await call("WizardClient.setMainAddress", [.value(roomId), .value(alias)]) as Empty
+    }
+
     public func setPowerLevels(roomId: String, content: JSONValue) async throws {
         _ = try await call("WizardClient.setPowerLevels", [.value(roomId), .value(content)]) as Empty
     }

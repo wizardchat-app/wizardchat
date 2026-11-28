@@ -125,6 +125,11 @@ struct RoomSettingsView: View {
                     }
                     if !room.isDirect {
                         NavigationLink {
+                            RoomAddressesView(roomId: room.id)
+                        } label: {
+                            Label(String(localized: "room.settings.addresses.title"), image: "ph-link-simple-regular")
+                        }
+                        NavigationLink {
                             RolesPermissionsView(roomId: room.id)
                         } label: {
                             Label(String(localized: "room.settings.permissions.title"), image: "ph-shield-check-regular")

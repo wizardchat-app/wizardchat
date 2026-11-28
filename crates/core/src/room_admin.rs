@@ -179,6 +179,27 @@ fn alias_id(alias: &str) -> Result<OwnedRoomAliasId> {
     OwnedRoomAliasId::try_from(alias).map_err(|e| Error::InvalidId(e.to_string()))
 }
 
+fn without_alias(
+    main: Option<String>,
+    alt: Vec<String>,
+    alias: &str,
+) -> (Option<String>, Vec<String>) {
+    (
+        main.filter(|m| m != alias),
+        alt.into_iter().filter(|a| a != alias).collect(),
+    )
+}
+
+fn alt_with_main(main: Option<String>, alt: Vec<String>, alias: &str) -> Vec<String> {
+    let mut result: Vec<String> = Vec::new();
+    for a in main.into_iter().chain(alt) {
+        if a != alias && !result.contains(&a) {
+            result.push(a);
+        }
+    }
+    result
+}
+
 impl WizardClient {
     /// The room's full settings, fetched from the server (sliding sync only carries a subset).
     pub async fn room_settings(&self, room_id: &str) -> Result<RoomSettings> {
@@ -445,6 +466,61 @@ impl WizardClient {
         }
         self.set_state_event(room_id, "m.room.canonical_alias", "", content)
             .await
+    }
+
+    pub async fn add_address(&self, room_id: &str, alias: &str) -> Result<()> {
+        self.add_room_alias(room_id, alias).await?;
+        let (main, alt) = self.published_aliases(room_id).await?;
+        if main.as_deref() != Some(alias) && !alt.iter().any(|a| a == alias) {
+            let alt = alt
+                .into_iter()
+                .chain([alias.to_owned()])
+                .collect::<Vec<_>>();
+            self.set_canonical_alias(room_id, main.as_deref(), &alt)
+                .await?;
+        }
+        Ok(())
+    }
+
+    pub async fn remove_address(&self, room_id: &str, alias: &str) -> Result<()> {
+        let own_server = self.sdk().user_id().map(|u| u.server_name().to_owned());
+        if own_server.as_deref() == Some(alias_id(alias)?.server_name()) {
+            self.remove_room_alias(alias).await?;
+        }
+        let (main, alt) = self.published_aliases(room_id).await?;
+        if main.as_deref() == Some(alias) || alt.iter().any(|a| a == alias) {
+            let (main, alt) = without_alias(main, alt, alias);
+            self.set_canonical_alias(room_id, main.as_deref(), &alt)
+                .await?;
+        }
+        Ok(())
+    }
+
+    pub async fn set_main_address(&self, room_id: &str, alias: &str) -> Result<()> {
+        let (main, alt) = self.published_aliases(room_id).await?;
+        self.set_canonical_alias(room_id, Some(alias), &alt_with_main(main, alt, alias))
+            .await
+    }
+
+    async fn published_aliases(&self, room_id: &str) -> Result<(Option<String>, Vec<String>)> {
+        let content = self
+            .state_event(room_id, "m.room.canonical_alias", "")
+            .await?
+            .unwrap_or_default();
+        let main = content
+            .get("alias")
+            .and_then(Value::as_str)
+            .map(ToOwned::to_owned);
+        let alt = content
+            .get("alt_aliases")
+            .and_then(Value::as_array)
+            .map(|a| {
+                a.iter()
+                    .filter_map(|v| v.as_str().map(ToOwned::to_owned))
+                    .collect()
+            })
+            .unwrap_or_default();
+        Ok((main, alt))
     }
 
     /// Replaces the power levels with this content (edit what `room_settings` returned).
@@ -1077,5 +1153,42 @@ impl WizardClient {
             result?;
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod address_tests {
+    use super::*;
+
+    fn strings(list: &[&str]) -> Vec<String> {
+        list.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn setting_main_keeps_the_old_main_as_an_alternative() {
+        let alt = alt_with_main(Some("#a:x".into()), strings(&["#b:x", "#c:x"]), "#b:x");
+        assert_eq!(alt, strings(&["#a:x", "#c:x"]));
+    }
+
+    #[test]
+    fn setting_main_without_a_previous_one_drops_it_from_alternatives() {
+        assert_eq!(
+            alt_with_main(None, strings(&["#b:x", "#b:x"]), "#b:x"),
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn removing_the_main_address_clears_it() {
+        let (main, alt) = without_alias(Some("#a:x".into()), strings(&["#b:x"]), "#a:x");
+        assert_eq!(main, None);
+        assert_eq!(alt, strings(&["#b:x"]));
+    }
+
+    #[test]
+    fn removing_an_alternative_keeps_the_main_address() {
+        let (main, alt) = without_alias(Some("#a:x".into()), strings(&["#b:x", "#c:x"]), "#b:x");
+        assert_eq!(main.as_deref(), Some("#a:x"));
+        assert_eq!(alt, strings(&["#c:x"]));
     }
 }
