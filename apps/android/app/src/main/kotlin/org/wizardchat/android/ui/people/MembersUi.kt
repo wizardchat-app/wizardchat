@@ -360,7 +360,7 @@ fun UserProfileSheet(userId: String, roomId: String?, onDismiss: () -> Unit, onC
         val title = when (action) {
             ProfileAction.Kick -> L10n.format("room.members.kickConfirm", who)
             ProfileAction.Ban -> L10n.format("room.members.banConfirm", who)
-            ProfileAction.Ignore -> L10n.format("room.members.ignoreConfirm", who)
+            ProfileAction.Ignore -> L10n.format("profile.ignoreUserConfirmTitle", who)
         }
         val label = when (action) {
             ProfileAction.Kick -> tr("room.members.kick")

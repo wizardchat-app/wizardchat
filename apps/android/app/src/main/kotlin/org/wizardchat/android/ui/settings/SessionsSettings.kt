@@ -150,7 +150,7 @@ internal fun SessionsSettings(onBack: (() -> Unit)?, onDone: (() -> Unit)? = nul
                 } else {
                     LabelButton(tr("settings.keyBackup.enterRecoveryKeyTitle"), "lock-open", { showRecoveryKeyEntry = true })
                     if (isVerified) {
-                        LabelButton(tr("settings.encryption.resetKeys"), "arrow-counter-clockwise", { setUpRecovery(reset = true) })
+                        LabelButton(tr("settings.encryption.resetButton"), "arrow-counter-clockwise", { setUpRecovery(reset = true) })
                     }
                 }
             }

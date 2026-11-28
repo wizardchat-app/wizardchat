@@ -53,7 +53,7 @@ struct SpaceSettingsView: View {
                 }
 
                 if canEdit {
-                    Section(String(localized: "settings.about.title")) {
+                    Section(String(localized: "room.settings.general.title")) {
                         TextField(String(localized: "common.name"), text: $name)
                         TextField(String(localized: "room.topic"), text: $topic, axis: .vertical).lineLimit(1...4)
                         Button(String(localized: "common.save")) { Task { await save() } }

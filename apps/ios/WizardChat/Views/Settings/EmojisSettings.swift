@@ -23,7 +23,7 @@ struct EmojisSettings: View {
     }
 
     var body: some View {
-        SettingsPage(title: "room.settings.emojis.title") {
+        SettingsPage(title: "settings.emojisStickers.title") {
             SettingsSection(title: "settings.emojisStickers.defaultPack", note: "settings.emojisStickers.defaultPackNote") {
                 VStack(alignment: .leading, spacing: WZ.Space.space5) {
                     Text(L10n.format("settings.emojisStickers.imageCount", images.count))

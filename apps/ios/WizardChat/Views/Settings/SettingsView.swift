@@ -21,7 +21,7 @@ struct SettingsView: View {
             case .profile: return "settings.profile.title"
             case .account: return "settings.account.title"
             case .privacy: return "settings.privacy.title"
-            case .emojis: return "room.settings.emojis.title"
+            case .emojis: return "settings.emojisStickers.title"
             case .soundboard: return "settings.soundboard.title"
             case .notifications: return "settings.notifications.title"
             case .voiceVideo: return "settings.voiceVideo.title"

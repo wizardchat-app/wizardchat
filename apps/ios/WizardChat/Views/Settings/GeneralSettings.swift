@@ -240,7 +240,7 @@ struct PrivacySettings: View {
                           note: "settings.privacy.typingIndicatorsNote",
                           isOn: $prefs.typingIndicators)
                 SettingsDivider()
-                ToggleRow(label: "settings.privacy.readReceipts",
+                ToggleRow(label: "settings.privacy.sendReadReceipts",
                           note: "settings.privacy.readReceiptsNote",
                           isOn: $prefs.sendReadReceipts)
             }

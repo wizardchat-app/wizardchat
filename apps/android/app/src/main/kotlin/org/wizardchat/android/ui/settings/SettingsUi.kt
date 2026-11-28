@@ -62,7 +62,7 @@ internal enum class SettingsPageId(val titleKey: String, val icon: String) {
     profile("settings.profile.title", "user-circle"),
     account("settings.account.title", "user"),
     privacy("settings.privacy.title", "shield"),
-    emojis("room.settings.emojis.title", "smiley-sticker"),
+    emojis("settings.emojisStickers.title", "smiley-sticker"),
     soundboard("settings.soundboard.title", "vinyl-record"),
     notifications("settings.notifications.title", "bell"),
     voiceVideo("settings.voiceVideo.title", "microphone"),

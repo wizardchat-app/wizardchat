@@ -71,7 +71,7 @@ struct QrSignInSheet: View {
     }
 
     private var introSteps: [String.LocalizationValue] {
-        ["auth.qr.scanStep1", "auth.qr.scanStep2", "auth.qr.scanStep3", "auth.qr.scanStep4"]
+        ["auth.qr.signInStep1", "auth.qr.scanStep2", "auth.qr.scanStep3", "auth.qr.scanStep4"]
     }
 }
 

@@ -472,7 +472,7 @@ internal fun PrivacySettings(onBack: () -> Unit) {
                 note = tr("settings.privacy.typingIndicatorsNote"),
             )
             SettingsDivider()
-            ToggleRow(tr("settings.privacy.readReceipts"), prefs.sendReadReceipts, { prefs.sendReadReceipts = it }, note = tr("settings.privacy.readReceiptsNote"))
+            ToggleRow(tr("settings.privacy.sendReadReceipts"), prefs.sendReadReceipts, { prefs.sendReadReceipts = it }, note = tr("settings.privacy.readReceiptsNote"))
         }
         SettingsSection(tr("settings.privacy.media")) {
             PickerRow(

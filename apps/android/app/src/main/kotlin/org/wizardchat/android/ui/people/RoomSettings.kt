@@ -261,7 +261,7 @@ fun RoomSettingsSheet(room: RoomSummary, client: WizardClient, onDismiss: () -> 
 
                     if (canEditName || canEditTopic) {
                         item {
-                            GroupedSection(header = tr("settings.about.title")) {
+                            GroupedSection(header = tr("room.settings.general.title")) {
                                 if (canEditName) {
                                     LabeledFormField(tr("common.name")) { FormField(name, { name = it }, tr("common.name"), horizontalPadding = 0.dp, verticalPadding = WZ.Space.space1) }
                                 }

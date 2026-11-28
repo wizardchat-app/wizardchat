@@ -287,7 +287,7 @@ struct UserProfileSheet: View {
         switch confirm {
         case .kick: return L10n.format("room.members.kickConfirm", "\(who)")
         case .ban: return L10n.format("room.members.banConfirm", "\(who)")
-        case .ignore: return L10n.format("room.members.ignoreConfirm", "\(who)")
+        case .ignore: return L10n.format("profile.ignoreUserConfirmTitle", "\(who)")
         case nil: return ""
         }
     }

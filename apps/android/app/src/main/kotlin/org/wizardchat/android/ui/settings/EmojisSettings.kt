@@ -181,7 +181,7 @@ internal fun EmojisSettings(onBack: () -> Unit) {
 
     LaunchedEffect(Unit) { reload() }
 
-    SettingsPage(tr("room.settings.emojis.title"), onBack) {
+    SettingsPage(tr("settings.emojisStickers.title"), onBack) {
         SettingsSection(tr("settings.emojisStickers.defaultPack"), tr("settings.emojisStickers.defaultPackNote")) {
             SettingsItem(verticalArrangement = Arrangement.spacedBy(WZ.Space.space5)) {
                 Text(

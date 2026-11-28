@@ -132,7 +132,7 @@ struct SessionsSettings: View {
                         Button {
                             Task { await setUpRecovery(reset: true) }
                         } label: {
-                            Label(String(localized: "settings.encryption.resetKeys"), image: "ph-arrow-counter-clockwise-regular")
+                            Label(String(localized: "settings.encryption.resetButton"), image: "ph-arrow-counter-clockwise-regular")
                         }
                         .buttonStyle(SecondaryButtonStyle())
                     }

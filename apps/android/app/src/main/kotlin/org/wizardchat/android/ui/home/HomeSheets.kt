@@ -83,7 +83,7 @@ fun SpacesScreen(roomList: RoomListModel, onCreateSpace: () -> Unit, onExplore: 
 
     Column(Modifier.fillMaxSize().background(theme.bgPrimary)) {
         WizardTopBar(tr("room.settings.permissions.groups.spaces"), large = true) {
-            BarButton("plus", tr("nav.createOrJoin"), onCreateSpace)
+            BarButton("plus", tr("space.chooseCreateJoin"), onCreateSpace)
             BarButton("compass", tr("explore.title"), onExplore)
         }
         WizardTextField(

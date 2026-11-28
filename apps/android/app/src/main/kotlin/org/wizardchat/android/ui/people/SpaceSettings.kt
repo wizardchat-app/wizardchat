@@ -170,7 +170,7 @@ fun SpaceSettingsSheet(space: SpaceSummary, roomList: RoomListModel, onDismiss: 
 
                         if (canEdit) {
                             item {
-                                GroupedSection(header = tr("settings.about.title")) {
+                                GroupedSection(header = tr("room.settings.general.title")) {
                                     FormField(name, { name = it }, tr("common.name"))
                                     RowDivider()
                                     FormField(topic, { topic = it }, tr("room.topic"), maxLines = 4)

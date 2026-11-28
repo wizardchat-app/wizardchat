@@ -56,7 +56,7 @@ struct RoomSettingsView: View {
                 }
 
                 if canEditName || canEditTopic {
-                    Section(String(localized: "settings.about.title")) {
+                    Section(String(localized: "room.settings.general.title")) {
                         if canEditName {
                             labeledField(String(localized: "common.name")) {
                                 TextField(String(localized: "common.name"), text: $name)

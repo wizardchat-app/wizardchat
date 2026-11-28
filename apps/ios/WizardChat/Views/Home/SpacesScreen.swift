@@ -67,7 +67,7 @@ struct SpacesScreen: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button(action: onCreateSpace) { Image("ph-plus-regular") }
-                    .accessibilityLabel(String(localized: "nav.createOrJoin"))
+                    .accessibilityLabel(String(localized: "space.chooseCreateJoin"))
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Button(action: onExplore) { Image("ph-compass-regular") }
