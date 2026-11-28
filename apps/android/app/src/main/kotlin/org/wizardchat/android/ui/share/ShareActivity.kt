@@ -79,6 +79,12 @@ import org.wizardchat.android.ui.theme.wizardFont
 import org.wizardchat.android.ui.tr
 import org.wizardchat.core.RoomSummary
 import org.wizardchat.tokens.WZ
+import android.media.MediaMetadataRetriever
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Color
+import org.wizardchat.android.ui.Avatar
 
 /**
  * "Share to WizardChat" from other apps (text, links, images, files): pick a room, add a message,
@@ -87,8 +93,7 @@ import org.wizardchat.tokens.WZ
 class ShareActivity : ComponentActivity() {
     private val app get() = application as WizardApplication
 
-    private var files by mutableStateOf(listOf<SharedFile>())
-    private var previews by mutableStateOf(listOf<Bitmap>())
+    private var items by mutableStateOf(listOf<ShareItem>())
     private var message by mutableStateOf("")
     private var loading by mutableStateOf(true)
 
@@ -101,10 +106,11 @@ class ShareActivity : ComponentActivity() {
         setContent {
             CompositionLocalProvider(LocalSession provides app.session, LocalPrefs provides app.prefs) {
                 WizardThemeRoot(app.prefs.theme(app.prefs.themeMode.isDark(isSystemInDarkTheme()))) {
-                    CompositionLocalProvider(LocalMedia provides app.session.media) {
+                    val media = if (app.session.state == MatrixSession.State.LoggedIn) app.session.media else null
+                    CompositionLocalProvider(LocalMedia provides media) {
                         ShareScreen(
-                            files.size,
-                            previews,
+                            items,
+                            ::remove,
                             message,
                             { message = it },
                             loading,
@@ -123,10 +129,15 @@ class ShareActivity : ComponentActivity() {
             Intent.ACTION_SEND_MULTIPLE -> intent.streams()
             else -> emptyList()
         }
-        val copied = withContext(Dispatchers.IO) { streams.mapNotNull(::copy) }
-        files = copied
-        previews = withContext(Dispatchers.IO) {
-            copied.filter { it.mimetype.startsWith("image/") }.mapNotNull { preview(it.file) }
+        items = withContext(Dispatchers.IO) {
+            streams.mapNotNull(::copy).map { file ->
+                val preview = when {
+                    file.mimetype.startsWith("image/") -> preview(file.file)
+                    file.mimetype.startsWith("video/") -> videoFrame(file.file)
+                    else -> null
+                }
+                ShareItem(file, preview)
+            }
         }
         val text = listOfNotNull(intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()).filter { it.isNotBlank() }
         message = text.joinToString("\n")
@@ -173,19 +184,39 @@ class ShareActivity : ComponentActivity() {
         return BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })
     }
 
+    private fun videoFrame(file: File): Bitmap? = runCatching {
+        val retriever = MediaMetadataRetriever()
+        try {
+            retriever.setDataSource(file.path)
+            retriever.frameAtTime?.let { frame ->
+                val scale = 240f / maxOf(frame.width, frame.height)
+                if (scale < 1f) Bitmap.createScaledBitmap(frame, (frame.width * scale).toInt(), (frame.height * scale).toInt(), true) else frame
+            }
+        } finally {
+            retriever.release()
+        }
+    }.getOrNull()
+
+    private fun remove(item: ShareItem) {
+        items = items - item
+        item.shared.file.delete()
+    }
+
     private fun send(room: RoomSummary) {
         val text = message.trim()
-        ShareSender.send(room.id, text.ifEmpty { null }, files)
+        ShareSender.send(room.id, text.ifEmpty { null }, items.map { it.shared })
         MessageNotifier.shared.roomToOpen = room.id
         startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         finish()
     }
 }
 
+private data class ShareItem(val shared: SharedFile, val preview: Bitmap?)
+
 @Composable
 private fun ShareScreen(
-    fileCount: Int,
-    previews: List<Bitmap>,
+    items: List<ShareItem>,
+    onRemove: (ShareItem) -> Unit,
     message: String,
     onMessageChange: (String) -> Unit,
     loading: Boolean,
@@ -199,7 +230,7 @@ private fun ShareScreen(
     val allRooms = roomList?.joinedRooms.orEmpty().take(200)
     val rooms = if (search.isEmpty()) allRooms else allRooms.filter { it.displayName.contains(search, ignoreCase = true) }
     val restoring = session.state == MatrixSession.State.Restoring || (roomList != null && !roomList.isLoaded)
-    val canSend = selected != null && !loading && (fileCount > 0 || message.isNotBlank())
+    val canSend = selected != null && !loading && (items.isNotEmpty() || message.isNotBlank())
 
     Column(Modifier.fillMaxSize().background(theme.bgPrimary).imePadding()) {
         Row(
@@ -231,29 +262,14 @@ private fun ShareScreen(
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = WZ.Space.space8)) {
             item(key = "content") {
                 GroupedSection {
-                    if (previews.isNotEmpty()) {
+                    if (items.isNotEmpty()) {
                         LazyRow(
-                            Modifier.padding(WZ.Space.space5),
+                            contentPadding = PaddingValues(start = WZ.Space.space5, end = WZ.Space.space5, top = WZ.Space.space5, bottom = WZ.Space.space4),
                             horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4),
                         ) {
-                            items(previews.size) { index ->
-                                Image(
-                                    previews[index].asImageBitmap(),
-                                    null,
-                                    Modifier.size(WZ.SizeAvatar.xl).clip(RoundedCornerShape(WZ.Radius.lg)),
-                                    contentScale = ContentScale.Crop,
-                                )
+                            items(items, key = { it.shared.file.path }) { item ->
+                                ShareTile(item, if (items.size > 1) ({ onRemove(item) }) else null)
                             }
-                        }
-                        RowDivider()
-                    } else if (fileCount > 0) {
-                        Row(
-                            Modifier.padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space4),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4),
-                        ) {
-                            PhIcon("file", tint = theme.textMuted)
-                            Text(tr("share.fileCount", fileCount), style = wizardFont(WZ.FontSize.lg), color = theme.textPrimary)
                         }
                         RowDivider()
                     }
@@ -287,9 +303,8 @@ private fun ShareScreen(
                                 .padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space4),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Box(Modifier.width(WZ.Space.space8)) {
-                                PhIcon(if (room.isDirect) "user" else "hash-straight", tint = theme.textMuted)
-                            }
+                            Avatar(room.displayName, room.avatarUrl, WZ.SizeAvatar.sm, initial = !room.isDirect)
+                            Spacer(Modifier.width(WZ.Space.space5))
                             Text(
                                 room.displayName,
                                 Modifier.weight(1f),
@@ -298,12 +313,57 @@ private fun ShareScreen(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                            if (selected?.id == room.id) PhIcon("check", PhWeight.bold, tint = theme.accent)
+                            if (selected?.id == room.id) PhIcon("check-circle", PhWeight.fill, tint = theme.accent)
                         }
                     }
                 }
             }
         }
         Box(Modifier.navigationBarsPadding())
+    }
+}
+
+@Composable
+private fun ShareTile(item: ShareItem, onRemove: (() -> Unit)?) {
+    Box {
+        Box(
+            Modifier.size(WZ.SizeAvatar.xl).clip(RoundedCornerShape(WZ.Radius.lg)).background(theme.bgInput),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (item.preview != null) {
+                Image(item.preview.asImageBitmap(), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+            } else {
+                Column(Modifier.padding(WZ.Space.space3), horizontalAlignment = Alignment.CenterHorizontally) {
+                    PhIcon("file", size = WZ.SizeIcon.lg, tint = theme.textMuted)
+                    Text(
+                        item.shared.name,
+                        style = wizardFont(WZ.FontSize.xs),
+                        color = theme.textSecondary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+            if (item.shared.mimetype.startsWith("video/")) {
+                Box(Modifier.clip(CircleShape).background(Color.Black.copy(alpha = 0.5f)).padding(WZ.Space.space3)) {
+                    PhIcon("play", PhWeight.fill, tint = Color.White)
+                }
+            }
+        }
+        if (onRemove != null) {
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = WZ.Space.space3, y = -WZ.Space.space3)
+                    .size(WZ.Space.space8)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.6f))
+                    .clickable(onClick = onRemove),
+                contentAlignment = Alignment.Center,
+            ) {
+                PhIcon("x", PhWeight.bold, size = WZ.SizeIcon.xs, tint = Color.White, contentDescription = tr("common.remove"))
+            }
+        }
     }
 }

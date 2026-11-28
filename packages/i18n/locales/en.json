@@ -2096,7 +2096,6 @@
   },
   "share": {
     "sentTo": "Sent to {{room}}",
-    "fileCount": "{{count}} file(s)",
     "messagePlaceholder": "Add a message",
     "sendTo": "Send to",
     "noRoomsHint": "Open WizardChat once so your rooms show up here.",

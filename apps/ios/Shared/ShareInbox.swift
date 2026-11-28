@@ -8,6 +8,7 @@ enum ShareInbox {
         let id: String
         let name: String
         let isDirect: Bool
+        var avatar: String? = nil
     }
 
     struct Item: Codable, Identifiable {
@@ -36,6 +37,24 @@ enum ShareInbox {
         guard let url = container?.appendingPathComponent("rooms.json"),
               let data = try? JSONEncoder().encode(rooms) else { return }
         try? data.write(to: url, options: .atomic)
+    }
+
+    private static var avatars: URL? { container?.appendingPathComponent("Avatars", isDirectory: true) }
+
+    static func avatarFile(_ mxc: String) -> URL? {
+        avatars?.appendingPathComponent(String(mxc.map { $0.isLetter || $0.isNumber ? $0 : "_" }))
+    }
+
+    static func saveAvatar(_ data: Data, for mxc: String) {
+        guard let avatars, let file = avatarFile(mxc) else { return }
+        try? FileManager.default.createDirectory(at: avatars, withIntermediateDirectories: true)
+        try? data.write(to: file, options: .atomic)
+    }
+
+    static func keepAvatars(_ mxcs: Set<String>) {
+        guard let avatars, let files = try? FileManager.default.contentsOfDirectory(at: avatars, includingPropertiesForKeys: nil) else { return }
+        let kept = Set(mxcs.compactMap { avatarFile($0)?.lastPathComponent })
+        for file in files where !kept.contains(file.lastPathComponent) { try? FileManager.default.removeItem(at: file) }
     }
 
     static func loadRooms() -> [RoomEntry] {

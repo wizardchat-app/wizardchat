@@ -23,9 +23,34 @@ enum ShareSender {
         }
     }
 
+    private static var avatarTask: Task<Void, Never>?
+
     static func publishRooms(_ roomList: RoomListModel) {
-        let entries = roomList.joinedRooms.prefix(200)
-            .map { ShareInbox.RoomEntry(id: $0.id, name: $0.displayName, isDirect: $0.isDirect) }
-        ShareInbox.saveRooms(Array(entries))
+        let rooms = Array(roomList.joinedRooms.prefix(200))
+        let client = roomList.client
+        func save() {
+            ShareInbox.saveRooms(rooms.map { room in
+                let avatar = room.avatarUrl.flatMap { url in
+                    ShareInbox.avatarFile(url).map { FileManager.default.fileExists(atPath: $0.path) } == true ? url : nil
+                }
+                return ShareInbox.RoomEntry(id: room.id, name: room.displayName, isDirect: room.isDirect, avatar: avatar)
+            })
+        }
+        save()
+        avatarTask?.cancel()
+        avatarTask = Task {
+            let urls = Set(rooms.compactMap(\.avatarUrl))
+            var fetched = false
+            for url in urls {
+                guard !Task.isCancelled else { return }
+                guard let file = ShareInbox.avatarFile(url), !FileManager.default.fileExists(atPath: file.path),
+                      let data = try? await client.thumbnail(mxc: url, width: 96, height: 96, crop: true) else { continue }
+                ShareInbox.saveAvatar(data, for: url)
+                fetched = true
+            }
+            guard !Task.isCancelled else { return }
+            ShareInbox.keepAvatars(urls)
+            if fetched { save() }
+        }
     }
 }
