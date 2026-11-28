@@ -127,6 +127,7 @@ import org.wizardchat.android.matrix.mentionCount
 import org.wizardchat.android.matrix.unreadCount
 import org.wizardchat.android.ui.Avatar
 import org.wizardchat.android.ui.BarButton
+import org.wizardchat.android.ui.ConfirmDialog
 import org.wizardchat.android.ui.CopyToast
 import org.wizardchat.android.ui.L10n
 import org.wizardchat.android.ui.LocalBottomBarInset
@@ -215,6 +216,7 @@ fun RoomScreen(room: RoomSummary, client: WizardClient, onBack: () -> Unit, thre
     var canPin by remember { mutableStateOf(false) }
     var canRedactOthers by remember { mutableStateOf(false) }
     var reporting by remember { mutableStateOf<ChatEntry?>(null) }
+    var deleting by remember { mutableStateOf<ChatEntry?>(null) }
     var forwarding by remember { mutableStateOf<String?>(null) }
     var sourceText by remember { mutableStateOf<String?>(null) }
     var editHistory by remember { mutableStateOf<List<MessageVersion>?>(null) }
@@ -391,7 +393,7 @@ fun RoomScreen(room: RoomSummary, client: WizardClient, onBack: () -> Unit, thre
             editing = it
             replyTo = null
         },
-        delete = { entry -> scope.launch { timeline.redact(entry) } },
+        delete = { deleting = it },
         vote = { answer, entry -> scope.launch { timeline.vote(answer, entry) } },
         endPoll = { entry -> scope.launch { timeline.endPoll(entry) } },
         roomId = room.id,
@@ -551,6 +553,15 @@ fun RoomScreen(room: RoomSummary, client: WizardClient, onBack: () -> Unit, thre
     sourceText?.let { SourceSheet(it) { sourceText = null } }
     editHistory?.let { EditHistorySheet(it) { editHistory = null } }
     forwarding?.let { eventId -> ForwardSheet(room.id, eventId) { forwarding = null } }
+    deleting?.let { entry ->
+        ConfirmDialog(
+            title = tr("timeline.deleteMessage"),
+            confirmLabel = tr("common.delete"),
+            onConfirm = { scope.launch { timeline.redact(entry) } },
+            onDismiss = { deleting = null },
+            message = tr("timeline.deleteMessageConfirm"),
+        )
+    }
     reporting?.let { entry -> ReportDialog(onDismiss = { reporting = null }) { reason ->
         scope.launch { if (timeline.reportMessage(entry, reason)) CopyToast.show(L10n.format("timeline.reported")) }
     } }

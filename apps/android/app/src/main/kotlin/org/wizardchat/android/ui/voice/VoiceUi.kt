@@ -83,6 +83,7 @@ import org.wizardchat.android.matrix.CallReaction
 import org.wizardchat.android.matrix.MessageNotifier
 import org.wizardchat.android.matrix.RingingCall
 import org.wizardchat.android.matrix.displayName
+import org.wizardchat.android.ui.ConfirmDialog
 import org.wizardchat.android.ui.Avatar
 import org.wizardchat.android.ui.expressiveClickable
 import org.wizardchat.android.ui.BarButton
@@ -130,6 +131,8 @@ fun VoiceRoomScreen(room: RoomSummary, onBack: () -> Unit, onOpenChat: () -> Uni
 private fun Lobby(room: RoomSummary, onOpenChat: () -> Unit, modifier: Modifier = Modifier) {
     val calls = CallManager.shared
     val session = LocalSession.current
+    var confirmSwitch by remember { mutableStateOf(false) }
+    if (confirmSwitch) SwitchCallDialog({ calls.launchJoin(room, session) }) { confirmSwitch = false }
     Column(
         modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding(),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -179,10 +182,22 @@ private fun Lobby(room: RoomSummary, onOpenChat: () -> Unit, modifier: Modifier 
                 if (failed.noCallServer) CallServerButton()
             }
 
-            LabelButton(tr("call.joinVoice"), "speaker-high", { calls.launchJoin(room, session) })
+            LabelButton(tr("call.joinVoice"), "speaker-high", { if (calls.isInCall) confirmSwitch = true else calls.launchJoin(room, session) })
             LabelButton(tr("room.openChat"), "chat-text", onOpenChat, primary = false)
         }
     }
+}
+
+@Composable
+fun SwitchCallDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    ConfirmDialog(
+        title = tr("room.switchVoiceRoom"),
+        confirmLabel = tr("room.switch"),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+        message = tr("room.switchVoiceRoomMessage"),
+        destructive = false,
+    )
 }
 
 /** Mute, deafen, camera, more (reactions, hand, screen, Watch Together) and leave */

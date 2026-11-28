@@ -45,6 +45,7 @@ import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
 import org.wizardchat.android.ui.tr
 import org.wizardchat.android.ui.L10n
+import org.wizardchat.android.ui.voice.SwitchCallDialog
 import org.wizardchat.core.RoomSummary
 import org.wizardchat.tokens.WZ
 
@@ -156,14 +157,19 @@ private fun JoinButton(card: ActiveCard, modifier: Modifier = Modifier) {
     val session = LocalSession.current
     val calls = LocalCalls.current
     val navigator = LocalNavigator.current
+    var confirmSwitch by remember { mutableStateOf(false) }
+    fun join() {
+        if (!card.includesMe) calls.launchJoin(card.room, session)
+        navigator.push(Route.Room(card.room.id))
+    }
+    if (confirmSwitch) SwitchCallDialog(::join) { confirmSwitch = false }
     Box(
         modifier
             .defaultMinSize(minHeight = WZ.SizeControl.md)
             .clip(CircleShape)
             .background(if (card.includesMe) theme.fill else theme.accent)
             .clickable {
-                if (!card.includesMe) calls.launchJoin(card.room, session)
-                navigator.push(Route.Room(card.room.id))
+                if (!card.includesMe && calls.isInCall) confirmSwitch = true else join()
             }
             .padding(horizontal = WZ.Space.space7),
         contentAlignment = Alignment.Center,

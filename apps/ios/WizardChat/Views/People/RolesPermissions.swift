@@ -132,6 +132,7 @@ struct RolesPermissionsView: View {
     @State private var rights = RoleRights(ownLevel: 0, canEditLevels: false)
     @State private var selected: String?
     @State private var error: String?
+    @State private var pending: (permission: Permission, level: Int64)?
 
     private struct Permission: Identifiable {
         let id: String
@@ -201,6 +202,15 @@ struct RolesPermissionsView: View {
         .navigationTitle(String(localized: "room.settings.permissions.title"))
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
+        .alert(String(localized: "room.settings.permissions.confirmTitle"), isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } })) {
+            Button(String(localized: "room.settings.permissions.confirmDanger"), role: .destructive) {
+                guard let pending else { return }
+                Task { await apply(pending.permission, level: pending.level) }
+            }
+            Button(String(localized: "common.cancel"), role: .cancel) {}
+        } message: {
+            Text(String(localized: "room.settings.permissions.confirmMessage"))
+        }
         .sheet(item: Binding(get: { selected.map(IdentifiedString.init) }, set: { selected = $0?.id })) { item in
             UserProfileSheet(userId: item.id, roomId: roomId) { Task { await load() } }
         }
@@ -215,7 +225,7 @@ struct RolesPermissionsView: View {
 
     private func permissionRow(_ permission: Permission, current: Int64) -> some View {
         Picker(selection: Binding(get: { Self.closest(current) }, set: { level in
-            Task { await apply(permission, level: level.rawValue) }
+            if level != Self.closest(current) { pending = (permission, level.rawValue) }
         })) {
             ForEach(RoleLevel.allCases) { level in
                 Text(level.whoTitle).tag(level)

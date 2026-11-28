@@ -13,6 +13,7 @@ struct VoiceRoomView: View {
     @Environment(\.theme) private var theme
     @State private var showSettings = false
     @State private var showCallServer = false
+    @State private var confirmSwitch = false
     @State private var barWidth: CGFloat = 0
 
     private var inThisCall: Bool { calls.isInCall(roomId: room.id) }
@@ -52,6 +53,12 @@ struct VoiceRoomView: View {
             }
         }
         .sheet(isPresented: $showCallServer) { CallServerSheet() }
+        .alert(String(localized: "room.switchVoiceRoom"), isPresented: $confirmSwitch) {
+            Button(String(localized: "common.cancel"), role: .cancel) {}
+            Button(String(localized: "room.switch")) { Task { await calls.join(room, session: session) } }
+        } message: {
+            Text(String(localized: "room.switchVoiceRoomMessage"))
+        }
         .sheet(isPresented: $showSettings) {
             RoomSettingsView(room: room, client: client) { eventId in
                 showSettings = false
@@ -111,7 +118,7 @@ struct VoiceRoomView: View {
                 }
 
                 Button {
-                    Task { await calls.join(room, session: session) }
+                    if calls.isInCall { confirmSwitch = true } else { Task { await calls.join(room, session: session) } }
                 } label: {
                     Label(room.inCallElsewhere ? String(localized: "call.joinHere") : String(localized: "call.joinVoice"),
                           image: "ph-speaker-high-regular")

@@ -63,6 +63,7 @@ struct RoomView: View {
     @State private var canPin = false
     @State private var canRedactOthers = false
     @State private var reporting: ChatEntry?
+    @State private var deleting: ChatEntry?
     @State private var reportReason = ""
     @State private var sourceText: IdentifiedString?
     @State private var forwarding: IdentifiedString?
@@ -263,6 +264,15 @@ struct RoomView: View {
         .sheet(item: $forwarding) { forwarding in ForwardSheet(fromRoomId: room.id, eventId: forwarding.id) }
         .sheet(item: $editHistory) { history in EditHistoryView(versions: history.versions) }
         .sheet(item: $selectingText) { text in SelectTextView(text: text.id) }
+        .alert(String(localized: "timeline.deleteMessage"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
+            Button(String(localized: "common.delete"), role: .destructive) {
+                guard let entry = deleting else { return }
+                Task { await timeline.redact(entry) }
+            }
+            Button(String(localized: "common.cancel"), role: .cancel) {}
+        } message: {
+            Text(String(localized: "timeline.deleteMessageConfirm"))
+        }
         .alert(String(localized: "timeline.reportMessage"), isPresented: Binding(get: { reporting != nil }, set: { if !$0 { reporting = nil } })) {
             TextField(String(localized: "common.reasonOptional"), text: $reportReason)
             Button(String(localized: "timeline.reportShort"), role: .destructive) {
@@ -336,7 +346,7 @@ struct RoomView: View {
             react: { key, entry in Task { await timeline.toggleReaction(key, on: entry) } },
             moreReactions: { reactingTo = $0 },
             edit: { editing = $0; replyTo = nil },
-            delete: { entry in Task { await timeline.redact(entry) } },
+            delete: { deleting = $0 },
             vote: { answer, entry in Task { await timeline.vote(answer, in: entry) } },
             endPoll: { entry in Task { await timeline.endPoll(entry) } },
             roomId: room.id,

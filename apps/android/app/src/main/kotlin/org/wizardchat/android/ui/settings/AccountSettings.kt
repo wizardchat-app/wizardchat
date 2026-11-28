@@ -566,6 +566,7 @@ private fun EmailSection() {
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+    var removing by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) { emails = runCatching { session.emailAddresses() }.getOrDefault(emptyList()) }
 
@@ -618,7 +619,7 @@ private fun EmailSection() {
                     Text(email, Modifier.weight(1f), style = wizardFont(WZ.FontSize.md), color = theme.textPrimary)
                     Text(
                         tr("settings.account.removeEmail"),
-                        Modifier.clickable { remove(email) },
+                        Modifier.clickable { removing = email },
                         style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold),
                         color = theme.error,
                     )
@@ -648,6 +649,15 @@ private fun EmailSection() {
             }
             status?.let { InlineStatus(it.first, it.second) }
         }
+    }
+    removing?.let { email ->
+        ConfirmDialog(
+            title = tr("settings.account.removeEmail"),
+            confirmLabel = tr("common.remove"),
+            onConfirm = { remove(email) },
+            onDismiss = { removing = null },
+            message = L10n.format("settings.account.removeEmailConfirm", email),
+        )
     }
 }
 

@@ -445,6 +445,7 @@ private struct EmailSection: View {
     @State private var password = ""
     @State private var busy = false
     @State private var status: (String, Bool)?
+    @State private var removing: String?
 
     var body: some View {
         SettingsSection(title: "settings.account.emailTitle") {
@@ -459,7 +460,7 @@ private struct EmailSection: View {
                         Text(email).font(.wizard(WZ.FontSize.md)).foregroundStyle(theme.textPrimary)
                         Spacer()
                         Button(String(localized: "settings.account.removeEmail"), role: .destructive) {
-                            Task { await remove(email) }
+                            removing = email
                         }
                         .font(.wizard(WZ.FontSize.sm, .semibold))
                         .foregroundStyle(theme.error)
@@ -494,6 +495,15 @@ private struct EmailSection: View {
             }
         }
         .task { emails = (try? await session.emailAddresses()) ?? [] }
+        .alert(String(localized: "settings.account.removeEmail"), isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })) {
+            Button(String(localized: "common.remove"), role: .destructive) {
+                guard let email = removing else { return }
+                Task { await remove(email) }
+            }
+            Button(String(localized: "common.cancel"), role: .cancel) {}
+        } message: {
+            Text(L10n.format("settings.account.removeEmailConfirm", removing ?? ""))
+        }
     }
 
     private func requestToken() async {

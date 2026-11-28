@@ -7,6 +7,7 @@ struct ActiveNowSection: View {
     @EnvironmentObject private var calls: CallManager
     @Environment(\.theme) private var theme
     @Environment(\.roomOpener) private var roomOpener
+    @State private var switchTo: Card?
 
     private struct Card: Identifiable {
         let room: RoomSummary
@@ -76,6 +77,16 @@ struct ActiveNowSection: View {
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
             .listRowInsets(EdgeInsets(top: WZ.Space.space2, leading: 0, bottom: WZ.Space.space4, trailing: 0))
+            .alert(String(localized: "room.switchVoiceRoom"), isPresented: Binding(get: { switchTo != nil }, set: { if !$0 { switchTo = nil } })) {
+                Button(String(localized: "common.cancel"), role: .cancel) {}
+                Button(String(localized: "room.switch")) {
+                    guard let card = switchTo else { return }
+                    Task { await calls.join(card.room, session: session) }
+                    roomOpener.open(card.room.id, false)
+                }
+            } message: {
+                Text(String(localized: "room.switchVoiceRoomMessage"))
+            }
         }
     }
 
@@ -130,6 +141,7 @@ struct ActiveNowSection: View {
 
     private func joinButton(_ card: Card, fill: Bool) -> some View {
         Button {
+            if !card.includesMe, calls.isInCall { switchTo = card; return }
             if !card.includesMe { Task { await calls.join(card.room, session: session) } }
             roomOpener.open(card.room.id, false)
         } label: {
