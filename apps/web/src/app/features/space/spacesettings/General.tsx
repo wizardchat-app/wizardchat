@@ -62,20 +62,20 @@ export function GeneralPanel({ spaceId }: GeneralPanelProps) {
     joinRuleToAccess(currentJoinRule) as AccessOption
   );
   const [saving, setSaving] = useState(false);
+  const [accessSaving, setAccessSaving] = useState(false);
 
-  const isDirty =
-    name !== currentName ||
-    topic !== currentTopic ||
-    avatarFile !== null ||
-    access !== joinRuleToAccess(currentJoinRule);
+  const isDirty = name !== currentName || topic !== currentTopic || avatarFile !== null;
 
   useEffect(() => {
     setName(currentName);
     setTopic(currentTopic);
-    setAccess(joinRuleToAccess(currentJoinRule) as AccessOption);
     setAvatarFile(null);
     setAvatarPreview(null);
-  }, [spaceId, currentName, currentTopic, currentJoinRule]);
+  }, [spaceId, currentName, currentTopic]);
+
+  useEffect(() => {
+    setAccess(joinRuleToAccess(currentJoinRule) as AccessOption);
+  }, [spaceId, currentJoinRule]);
 
   const handleAvatarSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -101,6 +101,21 @@ export function GeneralPanel({ spaceId }: GeneralPanelProps) {
     }
   };
 
+  const handleAccessChange = async (value: AccessOption) => {
+    if (!space || value === access || accessSaving) return;
+    setAccess(value);
+    setAccessSaving(true);
+    try {
+      await client.setJoinRule(spaceId, value as JoinRule, value === 'restricted' ? [spaceId] : []);
+      await refresh();
+    } catch (err) {
+      setAccess(joinRuleToAccess(currentJoinRule) as AccessOption);
+      toast.error(t('common.saveFailed', { error: getErrorMessage(err) }));
+    } finally {
+      setAccessSaving(false);
+    }
+  };
+
   const handleSave = async () => {
     if (!space) return;
     setSaving(true);
@@ -112,20 +127,6 @@ export function GeneralPanel({ spaceId }: GeneralPanelProps) {
       }
       if (name.trim() !== currentName) ops.push(client.setRoomName(spaceId, name.trim()));
       if (topic !== currentTopic) ops.push(client.setRoomTopic(spaceId, topic));
-
-      const newJoinRule: JoinRule =
-        access === 'public'
-          ? 'public'
-          : access === 'restricted'
-            ? 'restricted'
-            : access === 'knock'
-              ? 'knock'
-              : 'invite';
-      if (newJoinRule !== currentJoinRule) {
-        ops.push(
-          client.setJoinRule(spaceId, newJoinRule, access === 'restricted' ? [spaceId] : [])
-        );
-      }
 
       await Promise.all(ops);
       void refresh();
@@ -225,7 +226,7 @@ export function GeneralPanel({ spaceId }: GeneralPanelProps) {
         </div>
       </div>
 
-      {canEditIdentity || canSetJoinRules ? (
+      {canEditIdentity ? (
         <div className={css.actions}>
           <Button
             variant="primary"
@@ -255,13 +256,13 @@ export function GeneralPanel({ spaceId }: GeneralPanelProps) {
           <Select
             aria-label={t('room.settings.security.access')}
             value={access}
-            disabled={!canSetJoinRules}
+            disabled={!canSetJoinRules || accessSaving}
             options={[
               { value: 'invite', label: t('room.settings.security.accessInviteSpace') },
               { value: 'knock', label: t('room.settings.security.accessKnock') },
               { value: 'public', label: t('room.settings.security.accessPublic') },
             ]}
-            onChange={(v) => setAccess(v as AccessOption)}
+            onChange={(v) => void handleAccessChange(v as AccessOption)}
           />
         </div>
       </div>

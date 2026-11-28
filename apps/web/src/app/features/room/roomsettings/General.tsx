@@ -98,25 +98,25 @@ export function GeneralPanel({ roomId, onClose }: GeneralPanelProps) {
   const [history, setHistory] = useState<HistoryVisibility>(currentHistory);
   const [historySaving, setHistorySaving] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [accessSaving, setAccessSaving] = useState(false);
   const [upgrading, setUpgrading] = useState(false);
   const [enablingEncryption, setEnablingEncryption] = useState(false);
 
   const navigate = useNavigate();
 
-  const isDirty =
-    name !== currentName ||
-    topic !== currentTopic ||
-    avatarFile !== null ||
-    access !== joinRuleToAccess(currentJoinRule);
+  const isDirty = name !== currentName || topic !== currentTopic || avatarFile !== null;
 
   useEffect(() => {
     setName(currentName);
     setTopic(currentTopic);
-    setAccess(joinRuleToAccess(currentJoinRule) as AccessOption);
     setHistory(currentHistory);
     setAvatarFile(null);
     setAvatarPreview(null);
-  }, [roomId, currentName, currentTopic, currentJoinRule, currentHistory]);
+  }, [roomId, currentName, currentTopic, currentHistory]);
+
+  useEffect(() => {
+    setAccess(joinRuleToAccess(currentJoinRule) as AccessOption);
+  }, [roomId, currentJoinRule]);
 
   const handleAvatarSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -190,6 +190,25 @@ export function GeneralPanel({ roomId, onClose }: GeneralPanelProps) {
     }
   };
 
+  const handleAccessChange = async (value: AccessOption) => {
+    if (!room || value === access || accessSaving) return;
+    setAccess(value);
+    setAccessSaving(true);
+    try {
+      await client.setJoinRule(
+        roomId,
+        value as JoinRule,
+        value === 'restricted' && spaceId ? [spaceId] : []
+      );
+      await refresh();
+    } catch (err) {
+      setAccess(joinRuleToAccess(currentJoinRule) as AccessOption);
+      toast.error(t('common.saveFailed', { error: getErrorMessage(err) }));
+    } finally {
+      setAccessSaving(false);
+    }
+  };
+
   const handleSave = async () => {
     if (!room) return;
     setSaving(true);
@@ -201,24 +220,6 @@ export function GeneralPanel({ roomId, onClose }: GeneralPanelProps) {
       }
       if (name.trim() !== currentName) ops.push(client.setRoomName(roomId, name.trim()));
       if (topic !== currentTopic) ops.push(client.setRoomTopic(roomId, topic));
-
-      const targetJoinRule: JoinRule =
-        access === 'public'
-          ? 'public'
-          : access === 'restricted'
-            ? 'restricted'
-            : access === 'knock'
-              ? 'knock'
-              : 'invite';
-      if (targetJoinRule !== currentJoinRule) {
-        ops.push(
-          client.setJoinRule(
-            roomId,
-            targetJoinRule,
-            access === 'restricted' && spaceId ? [spaceId] : []
-          )
-        );
-      }
 
       await Promise.all(ops);
       void refresh();
@@ -379,7 +380,7 @@ export function GeneralPanel({ roomId, onClose }: GeneralPanelProps) {
         </div>
       </div>
 
-      {canEditIdentity || canSetJoinRules ? (
+      {canEditIdentity ? (
         <div className={css.actions}>
           <Button
             variant="primary"
@@ -409,7 +410,7 @@ export function GeneralPanel({ roomId, onClose }: GeneralPanelProps) {
           <Select
             aria-label={t('room.settings.security.access')}
             value={access}
-            disabled={!canSetJoinRules}
+            disabled={!canSetJoinRules || accessSaving}
             options={[
               { value: 'invite', label: t('room.settings.security.accessInvite') },
               ...(spaceId
@@ -418,7 +419,7 @@ export function GeneralPanel({ roomId, onClose }: GeneralPanelProps) {
               { value: 'knock', label: t('room.settings.security.accessKnock') },
               { value: 'public', label: t('room.settings.security.accessPublic') },
             ]}
-            onChange={(v) => setAccess(v as AccessOption)}
+            onChange={(v) => void handleAccessChange(v as AccessOption)}
           />
         </div>
 
