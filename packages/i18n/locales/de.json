@@ -668,7 +668,6 @@
     "settingsTitle": "Raumeinstellungen",
     "info": {
       "leaveConfirm": "{{name}} verlassen?",
-      "leaveConversation": "Unterhaltung verlassen",
       "conversation": "Unterhaltung",
       "changePicture": "Raumbild ändern"
     },
@@ -1257,10 +1256,7 @@
     "userScreen": "Bildschirm von {{name}}",
     "empty": "Noch niemand hier",
     "inVoice": "{{count}} im Sprachkanal",
-    "turnCameraOff": "Kamera ausschalten",
-    "turnCameraOn": "Kamera einschalten",
     "switchCamera": "Kamera wechseln",
-    "stopSharingScreen": "Bildschirmfreigabe beenden",
     "moreActionsHint": "Mehr: Reaktionen, Hand heben, Bildschirm teilen, gemeinsam schauen",
     "incomingFrom": "Eingehender Anruf von {{name}}",
     "minimize": "Anruf minimieren",
@@ -2030,7 +2026,6 @@
     "unignoreUserConfirmBody": "Du wirst wieder Nachrichten und Einladungen von diesem Benutzer erhalten.",
     "ignoreFailed": "Benutzer konnte nicht ignoriert werden: {{error}}",
     "verifyUserFailed": "Verifizierung konnte nicht gestartet werden: {{error}}",
-    "kick": "Aus dem Raum entfernen",
     "copyId": "Nutzer-ID kopieren",
     "mutualRooms_one": "{{count}} gemeinsamer Raum",
     "mutualRooms_other": "{{count}} gemeinsame Räume",

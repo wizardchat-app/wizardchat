@@ -223,7 +223,7 @@ struct MessageMenuOverlay: View {
         }
         if !entry.summary.isEmpty, case .message = entry.kind {
             let text = entry.summary
-            middle.append(.init(title: String(localized: "common.copy"), icon: "ph-copy-regular") { copyToClipboard(text) })
+            middle.append(.init(title: String(localized: "timeline.copyText"), icon: "ph-copy-regular") { copyToClipboard(text) })
             middle.append(.init(title: String(localized: "timeline.selectText"), icon: "ph-text-aa-regular") { actions.selectText(entry) })
         }
         if let eventId = entry.eventId {
@@ -240,7 +240,7 @@ struct MessageMenuOverlay: View {
                 })
             }
             if !entry.isOwn {
-                middle.append(.init(title: String(localized: "timeline.reportShort"), icon: "ph-flag-regular") { actions.report(entry) })
+                middle.append(.init(title: String(localized: "timeline.report"), icon: "ph-flag-regular") { actions.report(entry) })
             }
             middle.append(.init(title: String(localized: "timeline.viewSource"), icon: "ph-code-regular") { actions.viewSource(entry) })
             if entry.isOwn || actions.canRedactOthers {

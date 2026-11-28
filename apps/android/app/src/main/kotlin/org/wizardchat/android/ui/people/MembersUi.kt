@@ -325,7 +325,7 @@ fun UserProfileSheet(userId: String, roomId: String?, onDismiss: () -> Unit, onC
             if (!isMe) {
                 item {
                     GroupedSection {
-                        ActionRow(tr("composer.messageInput"), "chat-circle", ::message, enabled = !busy)
+                        ActionRow(tr("profile.message"), "chat-circle", ::message, enabled = !busy)
                     }
                 }
             }
@@ -340,7 +340,7 @@ fun UserProfileSheet(userId: String, roomId: String?, onDismiss: () -> Unit, onC
                 item {
                     GroupedSection(footer = tr("room.members.ignoreHint")) {
                         if (canKick) {
-                            ActionRow(tr("profile.kick"), "user-minus", { confirm = ProfileAction.Kick }, theme.danger)
+                            ActionRow(tr("room.members.kick"), "user-minus", { confirm = ProfileAction.Kick }, theme.danger)
                             RowDivider()
                         }
                         if (canBan) {
@@ -358,12 +358,12 @@ fun UserProfileSheet(userId: String, roomId: String?, onDismiss: () -> Unit, onC
     confirm?.let { action ->
         val who = name ?: userId
         val title = when (action) {
-            ProfileAction.Kick -> L10n.format("room.members.removeConfirm", who)
+            ProfileAction.Kick -> L10n.format("room.members.kickConfirm", who)
             ProfileAction.Ban -> L10n.format("room.members.banConfirm", who)
             ProfileAction.Ignore -> L10n.format("room.members.ignoreConfirm", who)
         }
         val label = when (action) {
-            ProfileAction.Kick -> tr("common.remove")
+            ProfileAction.Kick -> tr("room.members.kick")
             ProfileAction.Ban -> tr("room.members.ban")
             ProfileAction.Ignore -> tr("profile.ignoreUser")
         }

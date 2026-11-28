@@ -252,7 +252,7 @@ struct RoomListScreen: View {
         }
         .swipeActions(edge: .trailing) {
             Button(role: .destructive) { leaving = room } label: {
-                Label(String(localized: "common.leave"), image: "ph-sign-out-regular")
+                Label(room.isDirect ? String(localized: "room.dm.leaveDm") : String(localized: "room.leaveRoom"), image: "ph-sign-out-regular")
             }
             .tint(theme.danger)
         }
@@ -261,7 +261,7 @@ struct RoomListScreen: View {
                 Label(menu: String(localized: "common.markRead"), icon: "ph-envelope-simple-open-regular")
             }
             Button { settingsRoom = room } label: {
-                Label(menu: String(localized: "room.settingsTitle"), icon: "ph-gear-regular")
+                Label(menu: String(localized: "common.settings"), icon: "ph-gear-regular")
             }
             Menu {
                 Picker(selection: Binding(get: { roomList.notificationMode(of: room) },
@@ -289,7 +289,7 @@ struct RoomListScreen: View {
             }
             Divider()
             Button(role: .destructive) { leaving = room } label: {
-                Label(menu: String(localized: "common.leave"), icon: "ph-sign-out-regular", destructive: true)
+                Label(menu: room.isDirect ? String(localized: "room.dm.leaveDm") : String(localized: "room.leaveRoom"), icon: "ph-sign-out-regular", destructive: true)
             }
         }
     }

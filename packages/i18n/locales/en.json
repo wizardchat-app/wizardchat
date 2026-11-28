@@ -668,7 +668,6 @@
     "settingsTitle": "Room Settings",
     "info": {
       "leaveConfirm": "Leave {{name}}?",
-      "leaveConversation": "Leave conversation",
       "conversation": "Conversation",
       "changePicture": "Change room picture"
     },
@@ -1257,10 +1256,7 @@
     "userScreen": "{{name}}'s screen",
     "empty": "No one is here yet",
     "inVoice": "{{count}} in voice",
-    "turnCameraOff": "Turn camera off",
-    "turnCameraOn": "Turn camera on",
     "switchCamera": "Switch camera",
-    "stopSharingScreen": "Stop sharing screen",
     "moreActionsHint": "More: reactions, raise hand, share screen, watch together",
     "incomingFrom": "Incoming call from {{name}}",
     "minimize": "Minimize call",
@@ -2030,7 +2026,6 @@
     "unignoreUserConfirmBody": "You will start receiving messages and invites from this user again.",
     "ignoreFailed": "Failed to ignore user: {{error}}",
     "verifyUserFailed": "Couldn't start verification: {{error}}",
-    "kick": "Remove from room",
     "copyId": "Copy user ID",
     "mutualRooms_one": "{{count}} mutual room",
     "mutualRooms_other": "{{count}} mutual rooms",

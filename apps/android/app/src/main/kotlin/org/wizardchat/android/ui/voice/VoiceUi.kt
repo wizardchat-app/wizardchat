@@ -236,7 +236,7 @@ fun CallControls(onOpenChat: (() -> Unit)? = null, onInteraction: () -> Unit = {
             active = false,
             highlighted = calls.cameraOn,
             weight = PhWeight.regular,
-            label = tr(if (calls.cameraOn) "call.turnCameraOff" else "call.turnCameraOn"),
+            label = tr(if (calls.cameraOn) "call.cameraOn" else "call.cameraOff"),
         ) { calls.toggleCamera() }
         if (calls.soundboard != null) {
             Control("vinyl-record", active = false, label = tr("call.soundboard.title")) { showSoundboard = true }
@@ -278,7 +278,7 @@ fun CallControls(onOpenChat: (() -> Unit)? = null, onInteraction: () -> Unit = {
                     calls.toggleHand()
                 }
                 MenuRow(
-                    tr(if (calls.screenSharing) "call.stopSharingScreen" else "call.shareScreen"),
+                    tr(if (calls.screenSharing) "call.stopShare" else "call.shareScreen"),
                     if (calls.screenSharing) "monitor" else "monitor-arrow-up",
                 ) {
                     showMenu = false
@@ -313,7 +313,7 @@ fun CallControls(onOpenChat: (() -> Unit)? = null, onInteraction: () -> Unit = {
                 }
             }
         }
-        RoundIconButton("phone-x", tr("common.leave"), background = theme.danger, tint = theme.textOnAccent, onClick = { calls.leave() }, width = WZ.Space.space12 + WZ.Space.space4)
+        RoundIconButton("phone-x", tr("call.hangup"), background = theme.danger, tint = theme.textOnAccent, onClick = { calls.leave() }, width = WZ.Space.space12 + WZ.Space.space4)
     }
     if (showWatchSheet) {
         calls.watch?.let { WatchTogetherStartSheet(it, onDismiss = { showWatchSheet = false }) }
@@ -420,7 +420,7 @@ fun CallBar(onClick: () -> Unit, modifier: Modifier = Modifier) {
         BarGlyph(if (calls.deafened) "speaker-slash" else "speaker-high", calls.deafened, tr(if (calls.deafened) "call.undeafen" else "call.deafen")) {
             calls.toggleDeafen()
         }
-        BarGlyph("phone-x", true, tr("common.leave")) { calls.leave() }
+        BarGlyph("phone-x", true, tr("call.hangup")) { calls.leave() }
     }
 }
 

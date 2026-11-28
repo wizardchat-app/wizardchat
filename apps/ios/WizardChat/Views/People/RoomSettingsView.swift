@@ -158,7 +158,7 @@ struct RoomSettingsView: View {
 
                 Section {
                     Button(role: .destructive) { confirmLeave = true } label: {
-                        Label(room.isDirect ? String(localized: "room.info.leaveConversation") : String(localized: "room.leaveRoom"),
+                        Label(room.isDirect ? String(localized: "room.dm.leaveDm") : String(localized: "room.leaveRoom"),
                               image: "ph-sign-out-regular")
                             .foregroundStyle(theme.danger)
                     }

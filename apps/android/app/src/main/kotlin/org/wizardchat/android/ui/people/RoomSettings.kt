@@ -331,7 +331,7 @@ fun RoomSettingsSheet(room: RoomSummary, client: WizardClient, onDismiss: () -> 
                     item {
                         GroupedSection {
                             ActionRow(
-                                tr(if (room.isDirect) "room.info.leaveConversation" else "room.leaveRoom"),
+                                tr(if (room.isDirect) "room.dm.leaveDm" else "room.leaveRoom"),
                                 "sign-out",
                                 { confirmLeave = true },
                                 theme.danger,

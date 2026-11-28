@@ -147,7 +147,7 @@ struct CallControls: View {
             control(calls.deafened ? "ph-speaker-slash-regular" : "ph-speaker-high-regular", active: calls.deafened,
                     label: calls.deafened ? "call.undeafen" : "call.deafen") { calls.toggleDeafen() }
             control(calls.cameraOn ? "ph-video-camera-regular" : "ph-video-camera-slash-regular", active: false, highlighted: calls.cameraOn,
-                    label: calls.cameraOn ? "call.turnCameraOff" : "call.turnCameraOn") { calls.toggleCamera() }
+                    label: calls.cameraOn ? "call.cameraOn" : "call.cameraOff") { calls.toggleCamera() }
             if calls.soundboard != nil {
                 control("ph-vinyl-record-regular", active: false, label: "call.soundboard.title") { showSoundboard = true }
             }
@@ -163,7 +163,7 @@ struct CallControls: View {
                         : Label(menu: String(localized: "call.raiseHand"), icon: "ph-hand-regular")
                 }
                 Button { calls.toggleScreenShare() } label: {
-                    calls.screenSharing ? Label(menu: String(localized: "call.stopSharingScreen"), icon: "ph-monitor-regular")
+                    calls.screenSharing ? Label(menu: String(localized: "call.stopShare"), icon: "ph-monitor-regular")
                         : Label(menu: String(localized: "call.shareScreen"), icon: "ph-monitor-arrow-up-regular")
                 }
                 if let watch = calls.watch {
@@ -203,7 +203,7 @@ struct CallControls: View {
                     .background(theme.danger, in: Capsule())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(String(localized: "common.leave"))
+            .accessibilityLabel(String(localized: "call.hangup"))
         }
         .padding(WZ.Space.space4)
         .floatingGlass(in: Capsule())
@@ -299,7 +299,7 @@ struct CallBar: View {
                     glyph(calls.deafened ? "ph-speaker-slash-regular" : "ph-speaker-high-regular",
                           color: calls.deafened ? theme.danger : theme.textPrimary,
                           label: calls.deafened ? "call.undeafen" : "call.deafen") { calls.toggleDeafen() }
-                    glyph("ph-phone-x-regular", color: theme.danger, label: "common.leave") { calls.leave() }
+                    glyph("ph-phone-x-regular", color: theme.danger, label: "call.hangup") { calls.leave() }
                 }
             }
             .padding(.leading, compact ? WZ.Space.space3 : WZ.Space.space4)

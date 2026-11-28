@@ -446,14 +446,14 @@ private fun SwipeableRoomRow(
                 { menuOpen = false },
                 listOfNotNull(
                     MenuItem(tr("common.markRead"), "envelope-simple-open") { onToggleRead(true) },
-                    MenuItem(tr("room.settingsTitle"), "gear", onClick = onOpenSettings),
+                    MenuItem(tr("common.settings"), "gear", onClick = onOpenSettings),
                     MenuItem(tr("room.notifications.title"), "bell") { notificationsOpen = true },
                     MenuItem(tr(if (room.isFavourite) "room.removeFavourite" else "room.addFavourite"), "star", onClick = onToggleFavourite),
                     onMoveToSection?.let { MenuItem(tr("room.sections.moveTo"), "list-bullets", onClick = it) },
                     MenuItem(tr("common.copyLink"), "link-simple") {
                         copyToClipboard("https://matrix.to/#/${room.id}", L10n.format("timeline.linkCopied"))
                     },
-                    MenuItem(tr("common.leave"), "sign-out", destructive = true, divider = true, onClick = onLeave),
+                    MenuItem(tr(if (room.isDirect) "room.dm.leaveDm" else "room.leaveRoom"), "sign-out", destructive = true, divider = true, onClick = onLeave),
                 ),
             )
             WizardMenu(

@@ -1533,7 +1533,7 @@ private fun MessageMenu(entry: ChatEntry, actions: MessageActions?, onDismiss: (
             HorizontalDivider(color = theme.border)
         }
         if (entry.summary.isNotEmpty() && entry.kind is ChatEntry.Kind.Message) {
-            item(tr("common.copy"), "copy") { copyToClipboard(entry.summary) }
+            item(tr("timeline.copyText"), "copy") { copyToClipboard(entry.summary) }
         }
         if (actions != null && eventId != null) {
             item(tr("common.copyLink"), "link-simple") {
@@ -1542,7 +1542,7 @@ private fun MessageMenu(entry: ChatEntry, actions: MessageActions?, onDismiss: (
             val forward = actions.forward
             if (forward != null && entry.isForwardable) item(tr("timeline.forward"), "arrow-bend-up-right") { forward(entry) }
             if (entry.isEdited) item(tr("timeline.editHistory"), "clock-counter-clockwise") { actions.editHistory(entry) }
-            if (!entry.isOwn) item(tr("timeline.reportShort"), "flag") { actions.report(entry) }
+            if (!entry.isOwn) item(tr("timeline.report"), "flag") { actions.report(entry) }
             item(tr("timeline.viewSource"), "code") { actions.viewSource(entry) }
             if (entry.isOwn || actions.canRedactOthers) {
                 HorizontalDivider(color = theme.border)
