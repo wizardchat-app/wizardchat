@@ -55,30 +55,24 @@ struct VoiceVideoSettings: View {
                     Slider(value: $outputVolume, in: 0...1)
                         .accessibilityLabel(String(localized: "call.outputVolume"))
                 }
-                VStack(alignment: .leading, spacing: WZ.Space.space2) {
-                    Picker(selection: $noiseFilter) {
-                        ForEach(NoiseFilterMode.allCases, id: \.self) { mode in
-                            Text(String(localized: String.LocalizationValue(mode.titleKey)))
-                                .tag(mode.rawValue)
-                        }
-                    } label: {
-                        Text(String(localized: "settings.voiceVideo.noiseFilter.title")).foregroundStyle(theme.textPrimary)
-                    }
-                    .pickerStyle(.menu)
-                    .tint(theme.textMuted)
-                    Text(String(localized: "settings.voiceVideo.noiseFilter.hint"))
-                        .font(.wizard(WZ.FontSize.sm))
-                        .foregroundStyle(theme.textMuted)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                MicTest()
             }
-            SettingsSection(title: "settings.voiceVideo.inputMode") {
-                ToggleRow(label: "settings.keybinds.pushToTalk", note: "settings.voiceVideo.pushToTalkNote", isOn: $prefs.pushToTalk)
+            SettingsSection(note: "settings.voiceVideo.noiseFilter.hint") {
+                Picker(selection: $noiseFilter) {
+                    ForEach(NoiseFilterMode.allCases, id: \.self) { mode in
+                        Text(String(localized: String.LocalizationValue(mode.titleKey)))
+                            .tag(mode.rawValue)
+                    }
+                } label: {
+                    Text(String(localized: "settings.voiceVideo.noiseFilter.title")).foregroundStyle(theme.textPrimary)
+                }
+                .pickerStyle(.menu)
+                .tint(theme.textMuted)
+            }
+            MicTest()
+            SettingsSection(title: "settings.voiceVideo.inputMode", note: "settings.voiceVideo.pushToTalkNote") {
+                ToggleRow(label: "settings.keybinds.pushToTalk", isOn: $prefs.pushToTalk)
             }
             SettingsSection(title: "settings.voiceVideo.video") {
-                ToggleRow(label: "settings.voiceVideo.pictureInPicture", note: "settings.voiceVideo.pictureInPictureNote",
-                          isOn: $pictureInPicture)
                 Picker(selection: $cameraPosition) {
                     Text(String(localized: "call.frontCamera")).tag("front")
                     Text(String(localized: "call.backCamera")).tag("back")
@@ -94,13 +88,16 @@ struct VoiceVideoSettings: View {
                         .listRowInsets(EdgeInsets(top: WZ.Space.space4, leading: WZ.Space.space4,
                                                   bottom: WZ.Space.space4, trailing: WZ.Space.space4))
                 }
-                SettingsActionButton(title: previewing ? "settings.voiceVideo.stopPreview" : "settings.voiceVideo.previewCamera",
-                                     primary: !previewing) {
+                ActionRow(label: String(localized: String.LocalizationValue(previewing ? "settings.voiceVideo.stopPreview"
+                                                                                         : "settings.voiceVideo.previewCamera"))) {
                     Task {
                         if !previewing, await AVCaptureDevice.requestAccess(for: .video) == false { return }
                         previewing.toggle()
                     }
                 }
+            }
+            SettingsSection(note: "settings.voiceVideo.pictureInPictureNote") {
+                ToggleRow(label: "settings.voiceVideo.pictureInPicture", isOn: $pictureInPicture)
             }
             SettingsSection(title: "settings.voiceVideo.sounds") {
                 ForEach(Self.soundToggles, id: \.key) { toggle in
@@ -151,25 +148,24 @@ private struct MicTest: View {
     @State private var ownsSession = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: WZ.Space.space3) {
-            Text(String(localized: "settings.voiceVideo.inputLevel")).foregroundStyle(theme.textPrimary)
-            GeometryReader { geometry in
-                Capsule().fill(theme.fill)
-                    .overlay(alignment: .leading) {
-                        Capsule().fill(theme.success).frame(width: geometry.size.width * level)
-                    }
+        SettingsSection(note: failed ? nil : "settings.voiceVideo.testNote",
+                        status: failed ? (String(localized: "settings.voiceVideo.testFailed"), true) : nil) {
+            VStack(alignment: .leading, spacing: WZ.Space.space3) {
+                Text(String(localized: "settings.voiceVideo.inputLevel")).foregroundStyle(theme.textPrimary)
+                GeometryReader { geometry in
+                    Capsule().fill(theme.fill)
+                        .overlay(alignment: .leading) {
+                            Capsule().fill(theme.success).frame(width: geometry.size.width * level)
+                        }
+                }
+                .frame(height: WZ.Space.space3)
+                .accessibilityHidden(true)
             }
-            .frame(height: WZ.Space.space3)
-            .accessibilityHidden(true)
-            SettingsActionButton(title: recorder == nil ? "settings.voiceVideo.startTest" : "settings.voiceVideo.stopTest",
-                                 primary: recorder == nil) {
+            .padding(.vertical, WZ.Space.space2)
+            ActionRow(label: String(localized: recorder == nil ? "settings.voiceVideo.startTest" : "settings.voiceVideo.stopTest")) {
                 Task { recorder == nil ? await start() : stop() }
             }
-            Text(String(localized: failed ? "settings.voiceVideo.testFailed" : "settings.voiceVideo.testNote"))
-                .font(.wizard(WZ.FontSize.sm))
-                .foregroundStyle(failed ? theme.danger : theme.textMuted)
         }
-        .padding(.vertical, WZ.Space.space2)
         .onDisappear { stop() }
     }
 
@@ -211,23 +207,6 @@ private struct MicTest: View {
             ownsSession = false
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         }
-    }
-}
-
-private struct SettingsActionButton: View {
-    let title: String
-    let primary: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Group {
-            if primary {
-                Button(String(localized: String.LocalizationValue(title)), action: action).buttonStyle(PrimaryButtonStyle())
-            } else {
-                Button(String(localized: String.LocalizationValue(title)), action: action).buttonStyle(SecondaryButtonStyle())
-            }
-        }
-        .padding(.vertical, WZ.Space.space2)
     }
 }
 
@@ -348,7 +327,8 @@ struct CallServerSection: View {
 
     var body: some View {
         SettingsSection(note: choice == .homeserver && loaded && homeserver == nil
-                        ? "settings.voiceVideo.callServer.noHomeserver" : nil) {
+                        ? "settings.voiceVideo.callServer.noHomeserver" : nil,
+                        status: choice == .custom && !valid ? (String(localized: "settings.voiceVideo.callServer.invalid"), true) : nil) {
             Picker(selection: Binding(get: { choice }, set: pick)) {
                 Text(homeserverLabel).tag(Choice.homeserver)
                 Text(verbatim: "matrix.org").tag(Choice.matrixOrg)
@@ -359,20 +339,13 @@ struct CallServerSection: View {
             .pickerStyle(.menu)
             .tint(theme.textMuted)
             if choice == .custom {
-                VStack(alignment: .leading, spacing: WZ.Space.space2) {
-                    TextField("", text: Binding(get: { value }, set: { draft = $0 }),
-                              prompt: Text(verbatim: "https://livekit-jwt.example.org").foregroundColor(theme.textMuted))
-                        .keyboardType(.URL)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .focused($editing)
-                        .onSubmit(saveCustom)
-                    if !valid {
-                        Text(String(localized: "settings.voiceVideo.callServer.invalid"))
-                            .font(.wizard(WZ.FontSize.sm))
-                            .foregroundStyle(theme.error)
-                    }
-                }
+                TextField("", text: Binding(get: { value }, set: { draft = $0 }),
+                          prompt: Text(verbatim: "https://livekit-jwt.example.org").foregroundColor(theme.textMuted))
+                    .keyboardType(.URL)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .focused($editing)
+                    .onSubmit(saveCustom)
             }
         }
         .onChange(of: editing) { _, focused in if !focused { saveCustom() } }

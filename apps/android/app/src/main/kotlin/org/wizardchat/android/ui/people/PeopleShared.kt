@@ -354,6 +354,7 @@ internal fun TextFieldDialog(
     destructive: Boolean = false,
     showField: Boolean = true,
     plain: Boolean = false,
+    confirmEnabled: Boolean = true,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -369,11 +370,11 @@ internal fun TextFieldDialog(
             null
         },
         confirmButton = {
-            TextButton(onClick = {
+            TextButton(enabled = confirmEnabled, onClick = {
                 onDismiss()
                 onConfirm()
             }) {
-                Text(confirmLabel, color = if (destructive) theme.danger else theme.accent, style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold))
+                Text(confirmLabel, Modifier.alpha(if (confirmEnabled) 1f else 0.4f), color = if (destructive) theme.danger else theme.accent, style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold))
             }
         },
         dismissButton = {

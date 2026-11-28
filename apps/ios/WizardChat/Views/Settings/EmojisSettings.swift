@@ -13,6 +13,7 @@ struct EmojisSettings: View {
     @State private var photo: PhotosPickerItem?
     @State private var pendingImage: (url: String, mime: String)?
     @State private var shortcode = ""
+    @State private var namingImage = false
     @State private var showSelectPacks = false
     @State private var error: String?
 
@@ -24,7 +25,7 @@ struct EmojisSettings: View {
 
     var body: some View {
         SettingsPage(title: "settings.emojisStickers.title") {
-            SettingsSection(title: "settings.emojisStickers.defaultPack", note: "settings.emojisStickers.defaultPackNote") {
+            Section {
                 VStack(alignment: .leading, spacing: WZ.Space.space5) {
                     Text(L10n.format("settings.emojisStickers.imageCount", images.count))
                         .font(.wizard(WZ.FontSize.sm))
@@ -55,23 +56,17 @@ struct EmojisSettings: View {
                             .foregroundStyle(theme.textMuted)
                         }
                     }
-                    if pendingImage != nil {
-                        HStack(spacing: WZ.Space.space4) {
-                            TextField("", text: $shortcode, prompt: Text(String(localized: "room.settings.emojis.shortcodePlaceholder")).foregroundColor(theme.textMuted))
-                                .textInputAutocapitalization(.never)
-                                .autocorrectionDisabled()
-                                .wizardField()
-                            Button(String(localized: "common.save")) { Task { await addImage() } }
-                                .buttonStyle(PrimaryButtonStyle())
-                                .frame(width: WZ.SizeAvatar.xl)
-                                .disabled(shortcode.trimmingCharacters(in: CharacterSet(charactersIn: ": ")).isEmpty)
-                        }
-                    }
-                    Text(String(localized: "settings.emojisStickers.imageActionsHint"))
-                        .font(.wizard(WZ.FontSize.sm))
-                        .foregroundStyle(theme.textMuted)
                 }
+            } header: {
+                Text(String(localized: "settings.emojisStickers.defaultPack")).settingsFootnote()
+            } footer: {
+                VStack(alignment: .leading, spacing: WZ.Space.space2) {
+                    Text(String(localized: "settings.emojisStickers.defaultPackNote"))
+                    Text(String(localized: "settings.emojisStickers.imageActionsHint"))
+                }
+                .settingsFootnote()
             }
+            .listRowBackground(theme.groupedRow)
 
             SettingsSection(title: "settings.emojisStickers.favoritePacks",
                             note: "settings.emojisStickers.favoritePacksNote") {
@@ -103,19 +98,16 @@ struct EmojisSettings: View {
                     }
                 }
                 SettingsDivider()
-                Button {
-                    showSelectPacks = true
-                } label: {
-                    Label(String(localized: "settings.emojisStickers.selectPacks"), image: "ph-plus-regular")
-                        .font(.wizard(WZ.FontSize.md, .semibold))
-                        .foregroundStyle(theme.control)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .buttonStyle(.plain)
+                ActionRow(label: String(localized: "settings.emojisStickers.selectPacks")) { showSelectPacks = true }
             }
             if let error { StatusText(text: error) }
         }
         .task { await reload() }
+        .textEntryAlert("room.settings.emojis.shortcode", isPresented: $namingImage, text: $shortcode,
+                        placeholder: String(localized: "room.settings.emojis.shortcodePlaceholder"),
+                        isValid: { !$0.trimmingCharacters(in: CharacterSet(charactersIn: ": ")).isEmpty }) { _ in
+            Task { await addImage() }
+        }
         .onChange(of: photo) { _, item in
             guard let item else { return }
             Task { await upload(item) }
@@ -168,6 +160,7 @@ struct EmojisSettings: View {
             let url = try await session.uploadMedia(payload, mimeType: mime)
             pendingImage = (url, mime)
             shortcode = ""
+            namingImage = true
         } catch {
             self.error = error.localizedDescription
         }
@@ -257,8 +250,10 @@ private struct SelectPacksSheet: View {
             List {
                 if loading {
                     ProgressView().tint(theme.accent).frame(maxWidth: .infinity)
+                        .listRowBackground(Color.clear)
                 } else if packs.isEmpty {
                     Text(String(localized: "settings.emojisStickers.noPacksFound")).foregroundStyle(theme.textMuted)
+                        .listRowBackground(Color.clear)
                 }
                 ForEach(Array(packs.enumerated()), id: \.offset) { _, pack in
                     let id = pack.roomId + "|" + pack.stateKey

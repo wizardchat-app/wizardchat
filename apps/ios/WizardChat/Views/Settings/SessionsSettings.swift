@@ -20,47 +20,56 @@ struct SessionsSettings: View {
     @State private var canLinkDevices = false
     @State private var linkingDevice = false
     @State private var newRecoveryKey: String?
-    @State private var removing: DeviceInfo?
     private var isVerified: Bool { session.encryption?.deviceVerified == true }
     private var recoveryDisabled: Bool { session.encryption?.recovery == "disabled" }
 
     var body: some View {
         SettingsPage(title: "settings.sessions.title") {
-            Text(String(localized: "settings.sessions.devicesDescription"))
-                .font(.wizard(WZ.FontSize.sm))
-                .foregroundStyle(theme.textMuted)
-
-            encryptionBox
-
-            if loading {
-                ProgressView().tint(theme.accent).frame(maxWidth: .infinity)
-            }
-            if let current = devices.first(where: { $0.id == session.deviceId }) {
-                SettingsSection(title: "settings.sessions.currentDevice") {
-                    DeviceRow(device: current, isCurrent: true, verified: isVerified,
-                              onRename: rename, onRemove: nil)
+            SettingsSection(title: "settings.sessions.currentDevice",
+                            note: isVerified ? nil : "settings.encryption.enterRecoveryKeyNote") {
+                if let current = devices.first(where: { $0.id == session.deviceId }) {
+                    NavigationLink {
+                        DeviceDetailView(device: current, isCurrent: true, verified: isVerified, onRename: rename)
+                    } label: {
+                        DeviceSummary(device: current, verified: isVerified)
+                    }
+                } else if loading {
+                    ProgressView().tint(theme.accent).frame(maxWidth: .infinity)
+                }
+                if !isVerified {
+                    ActionRow(label: String(localized: "settings.encryption.verifyWithDevice")) {
+                        verification = VerificationModel(.ownDevice)
+                    }
+                }
+                if recoveryDisabled {
+                    ActionRow(label: String(localized: "settings.encryption.setUpRecoveryKey")) {
+                        Task { await setUpRecovery(reset: false) }
+                    }
+                } else {
+                    ActionRow(label: String(localized: "settings.keyBackup.enterRecoveryKeyTitle")) {
+                        showRecoveryKeyEntry = true
+                    }
                 }
             }
             if canLinkDevices && isVerified {
                 SettingsSection {
-                    Button { linkingDevice = true } label: {
-                        Label(String(localized: "auth.qr.linkTitle"), image: "ph-qr-code-regular")
-                    }
-                    .foregroundStyle(theme.control)
+                    ActionRow(label: String(localized: "auth.qr.linkTitle")) { linkingDevice = true }
                 }
             }
             let others = devices.filter { $0.id != session.deviceId }
-            if !others.isEmpty {
-                SettingsSection(title: "settings.sessions.yourDevices") {
-                    ForEach(Array(others.enumerated()), id: \.element.id) { index, device in
-                        if index > 0 { SettingsDivider() }
-                        DeviceRow(device: device, isCurrent: false, verified: device.isVerified,
-                                  onRename: rename, onRemove: { removing = $0 },
-                                  onVerify: device.isVerified ? nil : { verification = VerificationModel(.device($0.id)) })
+            SettingsSection(title: "settings.sessions.yourDevices", note: "settings.sessions.devicesDescription") {
+                if others.isEmpty && !loading {
+                    Text(String(localized: "settings.sessions.noSessionsFound")).foregroundStyle(theme.textMuted)
+                }
+                ForEach(others) { device in
+                    NavigationLink {
+                        DeviceDetailView(device: device, isCurrent: false, verified: device.isVerified, onRename: rename,
+                                         onVerify: { verification = VerificationModel(.device($0.id)) },
+                                         onRemoved: { await reload() })
+                    } label: {
+                        DeviceSummary(device: device, verified: device.isVerified)
                     }
                 }
-            } else if !loading && devices.isEmpty {
-                Text(String(localized: "settings.sessions.noSessionsFound")).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.textMuted)
             }
             if let error { StatusText(text: error) }
         }
@@ -73,71 +82,12 @@ struct SessionsSettings: View {
         .sheet(item: $verification, onDismiss: { refreshState(); Task { await reload() } }) { model in
             VerificationSheet(model: model)
         }
-        .sheet(item: $removing) { device in
-            RemoveDeviceSheet(device: device) { await reload() }
-        }
         .alert(String(localized: "settings.encryption.setUpRecoveryKey"), isPresented: Binding(get: { newRecoveryKey != nil },
                                                           set: { if !$0 { newRecoveryKey = nil } })) {
             Button(String(localized: "common.copy")) { UIPasteboard.general.string = newRecoveryKey }
             Button(String(localized: "common.done"), role: .cancel) {}
         } message: {
             Text(L10n.format("settings.encryption.recoveryKeySaveHint", newRecoveryKey ?? ""))
-        }
-    }
-
-    @ViewBuilder
-    private var encryptionBox: some View {
-        SettingsSection(title: "settings.encryption.title") {
-            HStack(spacing: WZ.Space.space4) {
-                Image(isVerified ? "ph-shield-check-regular" : "ph-shield-warning-regular")
-                    .font(.system(size: WZ.SizeIcon.md))
-                    .foregroundStyle(isVerified ? theme.success : theme.danger)
-                VStack(alignment: .leading, spacing: WZ.Space.space1) {
-                    Text(isVerified ? String(localized: "common.verified") : String(localized: "settings.sessions.unverified"))
-                        .font(.wizard(WZ.FontSize.md, .semibold))
-                        .foregroundStyle(theme.textPrimary)
-                    if !isVerified {
-                        Text(String(localized: "settings.encryption.enterRecoveryKeyNote"))
-                            .font(.wizard(WZ.FontSize.sm))
-                            .foregroundStyle(theme.textMuted)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-            }
-            SettingsDivider()
-            VStack(spacing: WZ.Space.space4) {
-                if !isVerified {
-                    Button {
-                        verification = VerificationModel(.ownDevice)
-                    } label: {
-                        Label(String(localized: "settings.encryption.verifyWithDevice"), image: "ph-devices-regular")
-                    }
-                    .buttonStyle(PrimaryButtonStyle())
-                }
-                if recoveryDisabled {
-                    Button {
-                        Task { await setUpRecovery(reset: false) }
-                    } label: {
-                        Label(String(localized: "settings.encryption.setUpRecoveryKey"), image: "ph-key-regular")
-                    }
-                    .buttonStyle(SecondaryButtonStyle())
-                } else {
-                    Button {
-                        showRecoveryKeyEntry = true
-                    } label: {
-                        Label(String(localized: "settings.keyBackup.enterRecoveryKeyTitle"), image: "ph-lock-open-regular")
-                    }
-                    .buttonStyle(SecondaryButtonStyle())
-                    if isVerified {
-                        Button {
-                            Task { await setUpRecovery(reset: true) }
-                        } label: {
-                            Label(String(localized: "settings.encryption.resetButton"), image: "ph-arrow-counter-clockwise-regular")
-                        }
-                        .buttonStyle(SecondaryButtonStyle())
-                    }
-                }
-            }
         }
     }
 
@@ -175,109 +125,123 @@ struct SessionsSettings: View {
     }
 }
 
-private struct DeviceRow: View {
+private func deviceIcon(_ device: DeviceInfo) -> String {
+    let name = (device.name ?? "").lowercased()
+    if name.contains("ios") || name.contains("iphone") || name.contains("android") { return "ph-device-mobile-regular" }
+    if name.contains("web") || name.contains("browser") { return "ph-globe-simple-regular" }
+    return "ph-desktop-regular"
+}
+
+private struct DeviceSummary: View {
+    let device: DeviceInfo
+    let verified: Bool?
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        HStack(spacing: WZ.Space.space5) {
+            Image(deviceIcon(device))
+                .font(.system(size: WZ.SizeIcon.lg))
+                .foregroundStyle(theme.textMuted)
+                .frame(width: WZ.Space.space9)
+            VStack(alignment: .leading, spacing: WZ.Space.space1) {
+                Text(device.name ?? device.id)
+                    .foregroundStyle(theme.textPrimary)
+                    .lineLimit(1)
+                subtitle
+                    .font(.wizard(WZ.FontSize.sm))
+                    .lineLimit(1)
+            }
+        }
+    }
+
+    private var subtitle: Text {
+        var text = Text("")
+        if let verified {
+            text = Text(String(localized: verified ? "common.verified" : "settings.sessions.unverified"))
+                .foregroundColor(verified ? theme.success : theme.danger)
+        }
+        if let lastSeen = device.lastSeen {
+            let time = lastSeen.formatted(.relative(presentation: .named))
+            text = text + Text((verified == nil ? "" : " · ") + time).foregroundColor(theme.textMuted)
+        }
+        return text
+    }
+}
+
+private struct DeviceDetailView: View {
     let device: DeviceInfo
     let isCurrent: Bool
     let verified: Bool?
     let onRename: (DeviceInfo, String) async -> Void
-    let onRemove: ((DeviceInfo) -> Void)?
     var onVerify: ((DeviceInfo) -> Void)?
+    var onRemoved: (() async -> Void)?
 
     @Environment(\.theme) private var theme
-    @State private var showDetails = false
+    @Environment(\.dismiss) private var dismiss
+    @State private var name: String?
     @State private var renaming = false
     @State private var newName = ""
+    @State private var removing = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: WZ.Space.space4) {
-            HStack(spacing: WZ.Space.space4) {
-                Image(icon)
-                    .font(.system(size: WZ.SizeIcon.md))
-                    .foregroundStyle(theme.textMuted)
-                    .frame(width: WZ.Space.space8)
-                VStack(alignment: .leading, spacing: WZ.Space.space1) {
-                    HStack(spacing: WZ.Space.space3) {
-                        Text(device.name ?? device.id)
-                            .font(.wizard(WZ.FontSize.md, .semibold))
-                            .foregroundStyle(theme.textPrimary)
-                            .lineLimit(1)
-                        if let verified {
-                            Circle()
-                                .fill(verified ? theme.success : theme.danger)
-                                .frame(width: WZ.Space.space4, height: WZ.Space.space4)
-                                .accessibilityLabel(verified ? String(localized: "common.verified") : String(localized: "settings.sessions.unverified"))
-                        }
-                    }
-                    if let lastSeen = device.lastSeen {
-                        Text(String(localized: "settings.sessions.lastActivity") + " " + lastSeen.formatted(.relative(presentation: .named)))
-                            .font(.wizard(WZ.FontSize.sm))
-                            .foregroundStyle(theme.textMuted)
+        SettingsPage(title: "\(name ?? device.name ?? device.id)") {
+            SettingsSection(note: "settings.sessions.renameSessionHint") {
+                Button { newName = name ?? device.name ?? ""; renaming = true } label: {
+                    LabeledContent(String(localized: "common.name")) {
+                        Text(name ?? device.name ?? device.id).foregroundStyle(theme.textMuted).lineLimit(1)
                     }
                 }
-                Spacer()
-                Menu {
-                    Button { newName = device.name ?? ""; renaming = true } label: {
-                        Label(menu: String(localized: "common.rename"), icon: "ph-pencil-simple-regular")
-                    }
-                    if let onRemove {
-                        Button(role: .destructive) { onRemove(device) } label: {
-                            Label(menu: String(localized: "common.remove"), icon: "ph-trash-regular", destructive: true)
-                        }
-                    }
-                } label: {
-                    Image("ph-dots-three-bold")
-                        .foregroundStyle(theme.textMuted)
-                        .frame(width: WZ.Space.space9, height: WZ.Space.space9)
+                .foregroundStyle(theme.textPrimary)
+            }
+            SettingsSection {
+                LabeledContent(String(localized: "settings.sessions.sessionId")) {
+                    Text(device.id).foregroundStyle(theme.textMuted).textSelection(.enabled)
                 }
-                .accessibilityLabel(String(localized: "common.menu"))
-            }
-            if let onVerify {
-                Button(String(localized: "settings.sessions.verify")) { onVerify(device) }
-                    .buttonStyle(SecondaryButtonStyle())
-                    .frame(maxWidth: WZ.Size.sidebar)
-            }
-            if renaming {
-                VStack(alignment: .leading, spacing: WZ.Space.space3) {
-                    HStack(spacing: WZ.Space.space4) {
-                        TextField("", text: $newName).wizardField()
-                        Button(String(localized: "common.save")) {
-                            Task { await onRename(device, newName); renaming = false }
-                        }
-                        .buttonStyle(PrimaryButtonStyle()).frame(width: WZ.SizeAvatar.xl)
-                        Button(String(localized: "common.cancel")) { renaming = false }
-                            .buttonStyle(SecondaryButtonStyle()).frame(width: WZ.SizeAvatar.xl)
+                if let ip = device.lastSeenIp {
+                    LabeledContent(String(localized: "settings.sessions.lastSeenIp")) {
+                        Text(ip).foregroundStyle(theme.textMuted).textSelection(.enabled)
                     }
-                    Text(String(localized: "settings.sessions.renameSessionHint"))
-                        .font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.textMuted)
+                }
+                if let lastSeen = device.lastSeen {
+                    LabeledContent(String(localized: "settings.sessions.lastSeen")) {
+                        Text(lastSeen.formatted(.relative(presentation: .named))).foregroundStyle(theme.textMuted)
+                    }
+                }
+                if let verified {
+                    LabeledContent(String(localized: "settings.encryption.title")) {
+                        Text(String(localized: verified ? "common.verified" : "settings.sessions.unverified"))
+                            .foregroundStyle(verified ? theme.success : theme.danger)
+                    }
                 }
             }
-            Button(showDetails ? String(localized: "settings.sessions.hideDetails") : String(localized: "settings.sessions.showDetails")) {
-                withAnimation { showDetails.toggle() }
+            if !isCurrent, verified == false, let onVerify {
+                SettingsSection {
+                    ActionRow(label: String(localized: "settings.sessions.verify")) { onVerify(device) }
+                }
             }
-            .font(.wizard(WZ.FontSize.sm, .semibold))
-            .foregroundStyle(theme.control)
-            if showDetails {
-                VStack(alignment: .leading, spacing: WZ.Space.space2) {
-                    detail("settings.sessions.deviceId", device.id)
-                    if let ip = device.lastSeenIp { detail("settings.sessions.ipAddress", ip) }
+            if !isCurrent, onRemoved != nil {
+                SettingsSection {
+                    ActionRow(label: String(localized: "settings.sessions.removeSession"), role: .destructive) { removing = true }
                 }
             }
         }
-    }
-
-    private var icon: String {
-        let name = (device.name ?? "").lowercased()
-        if name.contains("ios") || name.contains("iphone") || name.contains("android") { return "ph-device-mobile-regular" }
-        if name.contains("web") || name.contains("browser") { return "ph-globe-simple-regular" }
-        return "ph-desktop-regular"
-    }
-
-    private func detail(_ label: LocalizedStringKey, _ value: String) -> some View {
-        HStack(spacing: WZ.Space.space3) {
-            Text(label).foregroundStyle(theme.textMuted)
-            Text(value).foregroundStyle(theme.textPrimary).textSelection(.enabled)
+        .alert(String(localized: "common.rename"), isPresented: $renaming) {
+            TextField("", text: $newName)
+            Button(String(localized: "common.cancel"), role: .cancel) {}
+            Button(String(localized: "common.save")) {
+                let value = newName
+                name = value
+                Task { await onRename(device, value) }
+            }
+        } message: {
+            Text(String(localized: "settings.sessions.renameSessionHint"))
         }
-        .font(.wizard(WZ.FontSize.sm))
+        .sheet(isPresented: $removing) {
+            RemoveDeviceSheet(device: device) {
+                await onRemoved?()
+                dismiss()
+            }
+        }
     }
 }
 

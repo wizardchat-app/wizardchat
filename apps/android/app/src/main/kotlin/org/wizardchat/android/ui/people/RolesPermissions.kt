@@ -39,22 +39,21 @@ import org.wizardchat.tokens.WZ
 
 private data class Permission(
     val titleKey: String,
-    val icon: String,
     val key: String,
     val event: String? = null,
     val fallback: Long,
 )
 
 private val permissions = listOf(
-    Permission("room.settings.permissions.rows.send_message", "chat-circle", "events_default", fallback = 0),
-    Permission("room.members.invite", "user-plus", "invite", fallback = 0),
-    Permission("room.settings.permissions.removePeople", "user-minus", "kick", fallback = 50),
-    Permission("room.settings.permissions.banPeople", "prohibit", "ban", fallback = 50),
-    Permission("room.settings.permissions.deleteOthersMessages", "trash", "redact", fallback = 50),
-    Permission("room.settings.permissions.changeName", "text-aa", "events", "m.room.name", 50),
-    Permission("room.settings.permissions.rows.change_topic", "text-align-left", "events", "m.room.topic", 50),
-    Permission("room.settings.permissions.changePicture", "image", "events", "m.room.avatar", 50),
-    Permission("room.settings.permissions.rows.other_state_events", "gear", "state_default", fallback = 50),
+    Permission("room.settings.permissions.rows.send_message", "events_default", fallback = 0),
+    Permission("room.members.invite", "invite", fallback = 0),
+    Permission("room.settings.permissions.removePeople", "kick", fallback = 50),
+    Permission("room.settings.permissions.banPeople", "ban", fallback = 50),
+    Permission("room.settings.permissions.deleteOthersMessages", "redact", fallback = 50),
+    Permission("room.settings.permissions.changeName", "events", "m.room.name", 50),
+    Permission("room.settings.permissions.rows.change_topic", "events", "m.room.topic", 50),
+    Permission("room.settings.permissions.changePicture", "events", "m.room.avatar", 50),
+    Permission("room.settings.permissions.rows.other_state_events", "state_default", fallback = 50),
 )
 
 private fun value(permission: Permission, levels: JsonObject): Long {
@@ -178,8 +177,6 @@ private fun PermissionRow(permission: Permission, current: Long, enabled: Boolea
     Box(Modifier.alpha(if (enabled) 1f else WZ.Opacity.disabled)) {
         GroupedRow(
             tr(permission.titleKey),
-            icon = permission.icon,
-            iconTint = theme.accent,
             onClick = if (enabled) ({ expanded = true }) else null,
         ) {
             Text(tr(closest.whoKey), style = wizardFont(WZ.FontSize.lg), color = theme.textMuted)

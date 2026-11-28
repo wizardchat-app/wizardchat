@@ -54,10 +54,16 @@ struct SpaceSettingsView: View {
 
                 if canEdit {
                     Section(String(localized: "room.settings.general.title")) {
-                        TextField(String(localized: "common.name"), text: $name)
-                        TextField(String(localized: "room.topic"), text: $topic, axis: .vertical).lineLimit(1...4)
-                        Button(String(localized: "common.save")) { Task { await save() } }
-                            .disabled(saving || (name, topic) == original)
+                        labeledField(String(localized: "common.name")) {
+                            TextField(String(localized: "common.name"), text: $name)
+                        }
+                        labeledField(String(localized: "room.topic")) {
+                            TextField(String(localized: "room.topicPlaceholder"), text: $topic, axis: .vertical).lineLimit(1...4)
+                        }
+                        if (name, topic) != original {
+                            ActionRow(label: String(localized: "common.save"), busy: saving) { Task { await save() } }
+                                .disabled(saving)
+                        }
                     }
                 }
 
@@ -176,6 +182,14 @@ struct SpaceSettingsView: View {
         }
         childIds = children.map(\.id)
             .sorted { (roomList.room(id: $0)?.displayName ?? $0).localizedCaseInsensitiveCompare(roomList.room(id: $1)?.displayName ?? $1) == .orderedAscending }
+    }
+
+    private func labeledField<Field: View>(_ label: String, @ViewBuilder field: () -> Field) -> some View {
+        VStack(alignment: .leading, spacing: WZ.Space.space1) {
+            Text(label).font(.wizard(WZ.FontSize.sm, .medium)).foregroundStyle(theme.textMuted)
+            field().foregroundStyle(theme.textPrimary)
+        }
+        .padding(.vertical, WZ.Space.space1)
     }
 
     private func save() async {

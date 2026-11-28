@@ -43,6 +43,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.wizardchat.android.ui.BarTextButton
@@ -171,6 +172,45 @@ internal fun ToggleRow(
     RowFrame(onClick = { onCheckedChange(!checked) }, enabled = !disabled) {
         RowLabel(label, note, Modifier.weight(1f))
         WizardSwitch(checked, onCheckedChange, enabled = !disabled)
+    }
+}
+
+@Composable
+internal fun ActionRow(
+    title: String,
+    icon: String? = null,
+    destructive: Boolean = false,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    val color = if (destructive) theme.danger else theme.control
+    RowFrame(onClick = onClick, enabled = enabled) {
+        Text(title, Modifier.weight(1f), style = wizardFont(WZ.FontSize.lg), color = color)
+        if (icon != null) PhIcon(icon, size = WZ.SizeIcon.sm, tint = color)
+    }
+}
+
+@Composable
+internal fun EditRow(label: String, value: String, placeholder: String = "", enabled: Boolean = true, onClick: () -> Unit) {
+    RowFrame(onClick = onClick, enabled = enabled) {
+        Text(label, style = wizardFont(WZ.FontSize.lg), color = theme.textPrimary)
+        Text(
+            value.ifEmpty { placeholder },
+            Modifier.weight(1f),
+            style = wizardFont(WZ.FontSize.lg),
+            color = theme.textMuted,
+            textAlign = TextAlign.End,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+internal fun ValueRow(label: String, value: @Composable RowScope.() -> Unit) {
+    RowFrame {
+        RowLabel(label, null, Modifier.weight(1f))
+        value()
     }
 }
 

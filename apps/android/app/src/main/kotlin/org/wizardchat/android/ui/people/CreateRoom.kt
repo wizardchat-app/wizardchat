@@ -148,8 +148,8 @@ fun CreateRoomSheet(
                     }
                 }
                 if (isSpace) item {
-                    GroupedSection {
-                        ToggleRow(tr("space.create.starterRooms"), starterRooms, { starterRooms = it }, subtitle = tr("space.create.starterRoomsNote"))
+                    GroupedSection(footer = tr("space.create.starterRoomsNote")) {
+                        ToggleRow(tr("space.create.starterRooms"), starterRooms, { starterRooms = it })
                     }
                 }
                 if (!isSpace) item {

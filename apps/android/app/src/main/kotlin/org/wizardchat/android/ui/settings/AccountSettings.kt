@@ -77,6 +77,7 @@ import org.wizardchat.android.ui.composer.EmojiGrid
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
 import org.wizardchat.android.ui.tr
+import org.wizardchat.android.ui.people.TextFieldDialog
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -126,6 +127,8 @@ internal fun ProfileSettings(onBack: () -> Unit) {
 
     var displayName by remember { mutableStateOf(session.displayName ?: "") }
     var savingName by remember { mutableStateOf(false) }
+    var editingName by remember { mutableStateOf(false) }
+    var editingPronouns by remember { mutableStateOf(false) }
     var canSetPronouns by remember { mutableStateOf(false) }
     var savedPronouns by remember { mutableStateOf("") }
     var pronouns by remember { mutableStateOf("") }
@@ -188,61 +191,15 @@ internal fun ProfileSettings(onBack: () -> Unit) {
         }
 
         SettingsSection {
-            SettingsItem {
-                Text(tr("settings.account.displayName"), style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold), color = theme.textMuted)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4)) {
-                    WizardTextField(displayName, { displayName = it }, tr("settings.account.displayNamePlaceholder"), Modifier.weight(1f))
-                    val trimmed = displayName.trim()
-                    PrimaryButton(
-                        if (savingName) "..." else tr("common.save"),
-                        {
-                            scope.launch {
-                                savingName = true
-                                status = null
-                                try {
-                                    session.setDisplayName(trimmed)
-                                } catch (error: Exception) {
-                                    status = error.text to true
-                                }
-                                savingName = false
-                            }
-                        },
-                        Modifier.width(WZ.SizeAvatar.xl),
-                        enabled = !savingName && trimmed.isNotEmpty() && displayName != session.displayName,
-                    )
-                }
+            EditRow(tr("settings.account.displayName"), session.displayName.orEmpty(), enabled = !savingName) {
+                displayName = session.displayName.orEmpty()
+                editingName = true
             }
             if (canSetPronouns) {
                 SettingsDivider()
-                SettingsItem {
-                    Text(tr("profile.pronouns"), style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold), color = theme.textMuted)
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4)) {
-                        WizardTextField(
-                            pronouns,
-                            { pronouns = it.take(Pronouns.MAX_LENGTH) },
-                            tr("profile.pronounsPlaceholder"),
-                            Modifier.weight(1f),
-                        )
-                        PrimaryButton(
-                            if (savingPronouns) "..." else tr("common.save"),
-                            {
-                                scope.launch {
-                                    savingPronouns = true
-                                    status = null
-                                    try {
-                                        session.setPronouns(pronouns)
-                                        savedPronouns = pronouns.trim()
-                                        pronouns = savedPronouns
-                                    } catch (error: Exception) {
-                                        status = error.text to true
-                                    }
-                                    savingPronouns = false
-                                }
-                            },
-                            Modifier.width(WZ.SizeAvatar.xl),
-                            enabled = !savingPronouns && pronouns.trim() != savedPronouns,
-                        )
-                    }
+                EditRow(tr("profile.pronouns"), savedPronouns, tr("profile.pronounsPlaceholder"), enabled = !savingPronouns) {
+                    pronouns = savedPronouns
+                    editingPronouns = true
                 }
             }
         }
@@ -251,6 +208,54 @@ internal fun ProfileSettings(onBack: () -> Unit) {
     }
 
     if (editingStatus) CustomStatusSheet(onDismiss = { editingStatus = false })
+    if (editingName) {
+        val trimmed = displayName.trim()
+        TextFieldDialog(
+            tr("settings.account.displayName"),
+            displayName,
+            { displayName = it },
+            tr("settings.account.displayNamePlaceholder"),
+            tr("common.save"),
+            onConfirm = {
+                scope.launch {
+                    savingName = true
+                    status = null
+                    try {
+                        session.setDisplayName(trimmed)
+                    } catch (error: Exception) {
+                        status = error.text to true
+                    }
+                    savingName = false
+                }
+            },
+            onDismiss = { editingName = false },
+            confirmEnabled = trimmed.isNotEmpty() && trimmed != session.displayName,
+        )
+    }
+    if (editingPronouns) {
+        TextFieldDialog(
+            tr("profile.pronouns"),
+            pronouns,
+            { pronouns = it.take(Pronouns.MAX_LENGTH) },
+            tr("profile.pronounsPlaceholder"),
+            tr("common.save"),
+            onConfirm = {
+                scope.launch {
+                    savingPronouns = true
+                    status = null
+                    try {
+                        session.setPronouns(pronouns)
+                        savedPronouns = pronouns.trim()
+                    } catch (error: Exception) {
+                        status = error.text to true
+                    }
+                    savingPronouns = false
+                }
+            },
+            onDismiss = { editingPronouns = false },
+            confirmEnabled = pronouns.trim() != savedPronouns,
+        )
+    }
     if (confirmRemoveAvatar) {
         ConfirmDialog(
             tr("common.removeAvatar"),
@@ -470,13 +475,7 @@ internal fun AccountSettings(onBack: () -> Unit) {
 
     SettingsPage(tr("settings.account.title"), onBack) {
         if (session.isOAuthAccount) {
-            SettingsSection {
-                Text(
-                    tr("settings.account.externalManagement"),
-                    Modifier.padding(start = WZ.Space.space5, end = WZ.Space.space5, top = WZ.Space.space5),
-                    style = wizardFont(WZ.FontSize.sm),
-                    color = theme.textMuted,
-                )
+            SettingsSection(note = tr("settings.account.externalManagement")) {
                 ActionRow(tr("settings.account.manageAccount"), "arrow-square-out") { open() }
             }
         } else {
@@ -490,22 +489,6 @@ internal fun AccountSettings(onBack: () -> Unit) {
     }
 
     if (showDeactivate) DeactivateSheet { showDeactivate = false }
-}
-
-@Composable
-private fun ActionRow(title: String, icon: String, destructive: Boolean = false, onClick: () -> Unit) {
-    val color = if (destructive) theme.error else theme.textPrimary
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = WZ.Space.space11)
-            .clickable(onClick = onClick)
-            .padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space4),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(title, Modifier.weight(1f), style = wizardFont(WZ.FontSize.md), color = color)
-        PhIcon(icon, size = WZ.SizeIcon.sm, tint = color)
-    }
 }
 
 @Composable
@@ -609,22 +592,19 @@ private fun EmailSection() {
         }
     }
 
-    SettingsSection(tr("settings.account.emailTitle")) {
+    SettingsSection(tr("settings.account.emailTitle"), if (emails.isEmpty()) tr("settings.account.noEmails") else null) {
+        emails.forEach { email ->
+            ValueRow(email) {
+                Text(
+                    tr("settings.account.removeEmail"),
+                    Modifier.clickable { removing = email },
+                    style = wizardFont(WZ.FontSize.md),
+                    color = theme.danger,
+                )
+            }
+            SettingsDivider()
+        }
         SettingsItem {
-            if (emails.isEmpty()) {
-                Text(tr("settings.account.noEmails"), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
-            }
-            emails.forEach { email ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(email, Modifier.weight(1f), style = wizardFont(WZ.FontSize.md), color = theme.textPrimary)
-                    Text(
-                        tr("settings.account.removeEmail"),
-                        Modifier.clickable { removing = email },
-                        style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold),
-                        color = theme.error,
-                    )
-                }
-            }
             if (pending == null) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4)) {
                     WizardTextField(

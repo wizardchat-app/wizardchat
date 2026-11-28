@@ -72,33 +72,24 @@ internal fun EncryptionSettings(onBack: (() -> Unit)?) {
     }
 
     SettingsPage(tr("settings.encryption.title"), onBack) {
-        SettingsSection {
-            SettingsItem {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4)) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(WZ.Space.space1)) {
-                        Text(tr("settings.encryption.endToEnd"), style = wizardFont(WZ.FontSize.md, FontWeight.Medium), color = theme.textPrimary)
-                        Text(
-                            tr(if (hasIdentity == false) "settings.encryption.notSetUpNote" else "settings.encryption.activeNote"),
-                            style = wizardFont(WZ.FontSize.sm),
-                            color = theme.textMuted,
-                        )
+        SettingsSection(note = tr(if (hasIdentity == false) "settings.encryption.notSetUpNote" else "settings.encryption.activeNote")) {
+            ValueRow(tr("settings.encryption.endToEnd")) {
+                when (hasIdentity) {
+                    null -> Spinner(size = WZ.SizeIcon.md)
+                    true -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space2)) {
+                        PhIcon("check-circle", PhWeight.fill, WZ.SizeIcon.sm, tint = theme.success)
+                        Text(tr("settings.encryption.active"), style = wizardFont(WZ.FontSize.lg), color = theme.textMuted)
                     }
-                    when (hasIdentity) {
-                        null -> Spinner(size = WZ.SizeIcon.md)
-                        true -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space2)) {
-                            PhIcon("check-circle", PhWeight.fill, WZ.SizeIcon.sm, tint = theme.success)
-                            Text(tr("settings.encryption.active"), style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold), color = theme.success)
-                        }
-                        false -> Unit
-                    }
+                    false -> Unit
                 }
-                if (hasIdentity == false) {
-                    LabelButton(tr("verification.session.setupButton"), null, { setup.run(session, scope) }, primary = true, enabled = !setup.busy)
-                }
+            }
+            if (hasIdentity == false) {
+                SettingsDivider()
+                ActionRow(tr("verification.session.setupButton"), enabled = !setup.busy) { setup.run(session, scope) }
             }
         }
 
-        SettingsSection {
+        SettingsSection(note = tr("settings.encryption.excludeInsecureNote")) {
             ToggleRow(
                 tr("settings.encryption.excludeInsecure"),
                 excludeInsecure,
@@ -107,30 +98,20 @@ internal fun EncryptionSettings(onBack: (() -> Unit)?) {
                     session.setExcludeInsecureDevices(value)
                     confirmReload = true
                 },
-                note = tr("settings.encryption.excludeInsecureNote"),
             )
         }
 
         if (hasIdentity == true) {
-            SettingsSection(
-                tr("settings.encryption.recoveryKey"),
-                tr(if (hasRecoveryKey) "settings.encryption.recoveryKeyActiveNote" else "settings.encryption.recoveryKeyMissingNote"),
-            ) {
-                SettingsItem {
-                    LabelButton(
-                        tr(if (hasRecoveryKey) "settings.encryption.changeRecoveryKey" else "settings.encryption.setUpRecoveryKey"),
-                        "key",
-                        { if (hasRecoveryKey) confirmChangeKey = true else createRecoveryKey(replace = false) },
-                        primary = !hasRecoveryKey,
-                        enabled = !setup.busy,
-                    )
-                }
+            SettingsSection(note = tr(if (hasRecoveryKey) "settings.encryption.recoveryKeyActiveNote" else "settings.encryption.recoveryKeyMissingNote")) {
+                ActionRow(
+                    tr(if (hasRecoveryKey) "settings.encryption.changeRecoveryKey" else "settings.encryption.setUpRecoveryKey"),
+                    "key",
+                    enabled = !setup.busy,
+                ) { if (hasRecoveryKey) confirmChangeKey = true else createRecoveryKey(replace = false) }
             }
 
-            SettingsSection(tr("settings.encryption.reset"), tr("settings.encryption.resetNote")) {
-                SettingsItem {
-                    LabelButton(tr("settings.encryption.resetButton"), null, { confirmReset = true }, enabled = !setup.busy, color = theme.danger)
-                }
+            SettingsSection(note = tr("settings.encryption.resetNote")) {
+                ActionRow(tr("settings.encryption.resetButton"), destructive = true, enabled = !setup.busy) { confirmReset = true }
             }
         }
 

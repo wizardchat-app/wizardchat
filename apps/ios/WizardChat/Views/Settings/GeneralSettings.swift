@@ -136,30 +136,34 @@ struct AppearanceSettings: View {
                 SettingsDivider()
                 ToggleRow(label: "settings.appearance.colorUsernames", isOn: $prefs.colorUsernames)
                 SettingsDivider()
-                ToggleRow(label: "settings.appearance.groupImages", note: "settings.appearance.groupImagesNote",
-                          isOn: $prefs.groupImages)
-                SettingsDivider()
-                ToggleRow(label: "settings.appearance.largeEmoji", note: "settings.appearance.largeEmojiNote",
-                          isOn: $prefs.largeEmoji)
-                SettingsDivider()
                 ToggleRow(label: "settings.appearance.showJoinLeave", isOn: $prefs.showJoinLeave)
                 SettingsDivider()
                 ToggleRow(label: "settings.appearance.showProfileChanges", isOn: $prefs.showProfileChanges)
-                SettingsDivider()
-                ToggleRow(label: "settings.appearance.emoticonsToEmoji", note: "settings.appearance.emoticonsToEmojiNote",
-                          isOn: $prefs.emoticonsToEmoji)
-                SettingsDivider()
-                ToggleRow(label: "settings.appearance.prettifyLinks",
-                          note: "settings.appearance.prettifyLinksNote",
-                          isOn: $prefs.prettifyLinks)
+            }
+
+            SettingsSection(note: "settings.appearance.groupImagesNote") {
+                ToggleRow(label: "settings.appearance.groupImages", isOn: $prefs.groupImages)
+            }
+
+            SettingsSection(note: "settings.appearance.largeEmojiNote") {
+                ToggleRow(label: "settings.appearance.largeEmoji", isOn: $prefs.largeEmoji)
+            }
+
+            SettingsSection(note: "settings.appearance.emoticonsToEmojiNote") {
+                ToggleRow(label: "settings.appearance.emoticonsToEmoji", isOn: $prefs.emoticonsToEmoji)
+            }
+
+            SettingsSection(note: "settings.appearance.prettifyLinksNote") {
+                ToggleRow(label: "settings.appearance.prettifyLinks", isOn: $prefs.prettifyLinks)
+            }
+
+            SettingsSection(note: "settings.appearance.uiDensityNote") {
+                PickerRow(label: "settings.appearance.uiDensity",
+                          selection: $prefs.uiDensity,
+                          options: [(.compact, "settings.appearance.densityCompact"), (.default, "settings.appearance.densityDefault"), (.spacious, "settings.appearance.densitySpacious")])
             }
 
             SettingsSection {
-                PickerRow(label: "settings.appearance.uiDensity",
-                          note: "settings.appearance.uiDensityNote",
-                          selection: $prefs.uiDensity,
-                          options: [(.compact, "settings.appearance.densityCompact"), (.default, "settings.appearance.densityDefault"), (.spacious, "settings.appearance.densitySpacious")])
-                SettingsDivider()
                 ToggleRow(label: "settings.appearance.showRoomAvatars", isOn: $prefs.showRoomAvatars)
                 SettingsDivider()
                 ToggleRow(label: "settings.appearance.showLastMessage", isOn: $prefs.showLastMessage)
@@ -217,14 +221,13 @@ struct AccessibilitySettings: View {
 
     var body: some View {
         SettingsPage(title: "settings.accessibility.title") {
-            SettingsSection {
-                PickerRow(label: "settings.accessibility.reducedMotion", note: "settings.accessibility.reducedMotionNote",
+            SettingsSection(note: "settings.accessibility.reducedMotionNote") {
+                PickerRow(label: "settings.accessibility.reducedMotion",
                           selection: $prefs.reducedMotion,
                           options: [(.system, "settings.accessibility.reducedMotionSystem"), (.on, "settings.accessibility.reducedMotionOn"), (.off, "settings.accessibility.reducedMotionOff")])
-                SettingsDivider()
-                ToggleRow(label: "settings.accessibility.autoplayGifs",
-                          note: "settings.accessibility.autoplayGifsNote",
-                          isOn: $prefs.autoplayGifs)
+            }
+            SettingsSection(note: "settings.accessibility.autoplayGifsNote") {
+                ToggleRow(label: "settings.accessibility.autoplayGifs", isOn: $prefs.autoplayGifs)
             }
         }
     }
@@ -236,23 +239,18 @@ struct PrivacySettings: View {
 
     var body: some View {
         SettingsPage(title: "settings.privacy.title") {
-            SettingsSection(title: "settings.privacy.chat") {
-                ToggleRow(label: "settings.privacy.typingIndicators",
-                          note: "settings.privacy.typingIndicatorsNote",
-                          isOn: $prefs.typingIndicators)
-                SettingsDivider()
-                ToggleRow(label: "settings.privacy.sendReadReceipts",
-                          note: "settings.privacy.readReceiptsNote",
-                          isOn: $prefs.sendReadReceipts)
+            SettingsSection(title: "settings.privacy.chat", note: "settings.privacy.typingIndicatorsNote") {
+                ToggleRow(label: "settings.privacy.typingIndicators", isOn: $prefs.typingIndicators)
+            }
+            SettingsSection(note: "settings.privacy.readReceiptsNote") {
+                ToggleRow(label: "settings.privacy.sendReadReceipts", isOn: $prefs.sendReadReceipts)
             }
             SettingsSection(title: "settings.privacy.media") {
                 PickerRow(label: "settings.privacy.mediaVisibility", selection: $prefs.mediaVisibility,
                           options: [(.always, "settings.privacy.mediaVisibilityAlways"), (.private, "settings.privacy.mediaVisibilityPrivate"), (.never, "settings.privacy.mediaVisibilityNever")])
             }
-            SettingsSection(title: "settings.privacy.other") {
-                ToggleRow(label: "settings.privacy.presence",
-                          note: "settings.privacy.presenceNote",
-                          isOn: $prefs.showPresence)
+            SettingsSection(title: "settings.privacy.other", note: "settings.privacy.presenceNote") {
+                ToggleRow(label: "settings.privacy.presence", isOn: $prefs.showPresence)
             }
         }
         .onChange(of: prefs.showPresence) { _, visible in
@@ -268,16 +266,13 @@ struct LanguageSettings: View {
 
     var body: some View {
         SettingsPage(title: "settings.language.title") {
-            SettingsSection {
+            SettingsSection(status: changed ? (String(localized: "settings.language.restartHint"), false) : nil) {
                 PickerRow(label: "settings.language.languageDisplay", selection: $prefs.language,
                           options: [("", "settings.language.languageSystem")] + AppPreferences.languages.map { ($0, "\(Self.label($0))") })
                 SettingsDivider()
                 PickerRow(label: "settings.language.timeFormat", selection: $prefs.timeFormat,
                           options: [(.automatic, "settings.language.timeFormatAuto"), (.twelveHour, "settings.language.timeFormat12h"),
                                     (.twentyFourHour, "settings.language.timeFormat24h")])
-            }
-            if changed {
-                StatusText(text: String(localized: "settings.language.restartHint"), isError: false)
             }
         }
         .onChange(of: prefs.language) { _, _ in changed = true }
@@ -298,10 +293,8 @@ struct DeveloperSettings: View {
 
     var body: some View {
         SettingsPage(title: "developer.title") {
-            SettingsSection {
-                ToggleRow(label: "developer.enable",
-                          note: "developer.enableDescription",
-                          isOn: $prefs.developerMode)
+            SettingsSection(note: "developer.enableDescription") {
+                ToggleRow(label: "developer.enable", isOn: $prefs.developerMode)
             }
             if prefs.developerMode {
                 SettingsSection {
@@ -372,32 +365,10 @@ struct AboutSettings: View {
             .padding(.vertical, WZ.Space.space4)
             .listRowSeparator(.hidden)
 
-            Link(destination: URL(string: "https://gitlab.com/wizardchat/wizardchat")!) {
-                Label(String(localized: "settings.about.viewSourceOnGitLab"), image: "ph-code-regular")
-            }
-            .buttonStyle(SecondaryButtonStyle())
-            .listRowSeparator(.hidden)
-
-            SettingsSection(title: "settings.about.credits") {
-                VStack(alignment: .leading, spacing: WZ.Space.space4) {
-                    credit("matrix-rust-sdk", url: "https://github.com/matrix-org/matrix-rust-sdk",
-                           text: String(localized: "settings.about.creditMatrix"))
-                    credit("Roboto", url: "https://fonts.google.com/specimen/Roboto",
-                           text: String(localized: "settings.about.creditRoboto"))
-                    credit("RNNoise", url: "https://github.com/xiph/rnnoise",
-                           text: String(localized: "settings.about.creditRnnoise"))
+            SettingsSection {
+                Link(destination: URL(string: "https://gitlab.com/wizardchat/wizardchat")!) {
+                    Label(String(localized: "settings.about.viewSourceOnGitLab"), image: "ph-code-regular")
                 }
-                DisclosureGroup(String(localized: "settings.about.sounds")) {
-                    ForEach(soundCredits, id: \.url) { sound in
-                        credit(sound.title, url: sound.url,
-                               text: L10n.format("settings.about.creditSound", sound.author))
-                    }
-                }
-                .tint(theme.textMuted)
-                .task { soundCredits = (try? await session.client?.soundboardCredits()) ?? [] }
-            }
-
-            HStack(spacing: WZ.Space.space7) {
                 if let entry = WhatsNew.latest() {
                     Button { showWhatsNew = true } label: {
                         Label(String(localized: "whatsNew.title"), image: "ph-sparkle-regular")
@@ -408,22 +379,23 @@ struct AboutSettings: View {
                     Label(String(localized: "settings.about.privacyPolicy"), image: "ph-shield-check-regular")
                 }
             }
-            .labelStyle(FooterLinkLabelStyle())
-            .buttonStyle(.borderless)
-            .font(.wizard(WZ.FontSize.sm))
-            .foregroundStyle(theme.textMuted)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, WZ.Space.space7)
-            .listRowInsets(EdgeInsets())
-            .listRowBackground(Color.clear)
-        }
-    }
+            .foregroundStyle(theme.control)
 
-    private struct FooterLinkLabelStyle: LabelStyle {
-        func makeBody(configuration: Configuration) -> some View {
-            HStack(spacing: WZ.Space.space3) {
-                configuration.icon
-                configuration.title
+            SettingsSection(title: "settings.about.credits") {
+                credit("matrix-rust-sdk", url: "https://github.com/matrix-org/matrix-rust-sdk",
+                       text: String(localized: "settings.about.creditMatrix"))
+                credit("Roboto", url: "https://fonts.google.com/specimen/Roboto",
+                       text: String(localized: "settings.about.creditRoboto"))
+                credit("RNNoise", url: "https://github.com/xiph/rnnoise",
+                       text: String(localized: "settings.about.creditRnnoise"))
+                DisclosureGroup(String(localized: "settings.about.sounds")) {
+                    ForEach(soundCredits, id: \.url) { sound in
+                        credit(sound.title, url: sound.url,
+                               text: L10n.format("settings.about.creditSound", sound.author))
+                    }
+                }
+                .tint(theme.textMuted)
+                .task { soundCredits = (try? await session.client?.soundboardCredits()) ?? [] }
             }
         }
     }

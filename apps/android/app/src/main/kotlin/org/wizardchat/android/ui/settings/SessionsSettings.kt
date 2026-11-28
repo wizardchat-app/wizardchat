@@ -1,11 +1,8 @@
 package org.wizardchat.android.ui.settings
 
 import android.text.format.DateUtils
-import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,8 +10,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
@@ -28,17 +23,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import kotlinx.coroutines.launch
 import org.wizardchat.android.LocalSession
-import org.wizardchat.android.matrix.MatrixSession
 import org.wizardchat.android.matrix.accountManagementUrl
 import org.wizardchat.android.matrix.deleteDevices
 import org.wizardchat.android.matrix.deviceId
@@ -48,14 +39,11 @@ import org.wizardchat.android.matrix.recover
 import org.wizardchat.android.matrix.resetRecoveryKey
 import org.wizardchat.android.ui.BarTextButton
 import org.wizardchat.android.ui.L10n
-import org.wizardchat.android.ui.MenuItem
 import org.wizardchat.android.ui.PhIcon
 import org.wizardchat.android.ui.PhWeight
 import org.wizardchat.android.ui.PrimaryButton
-import org.wizardchat.android.ui.SecondaryButton
 import org.wizardchat.android.ui.SheetTopBar
 import org.wizardchat.android.ui.Spinner
-import org.wizardchat.android.ui.WizardMenu
 import org.wizardchat.android.ui.WizardSheet
 import org.wizardchat.android.ui.WizardTextField
 import org.wizardchat.android.ui.copyToClipboard
@@ -64,6 +52,11 @@ import org.wizardchat.android.ui.theme.wizardFont
 import org.wizardchat.android.ui.tr
 import org.wizardchat.core.DeviceInfo
 import org.wizardchat.tokens.WZ
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.activity.compose.BackHandler
 
 private val DeviceInfo.name: String? get() = displayName
 
@@ -79,6 +72,7 @@ internal fun SessionsSettings(onBack: (() -> Unit)?, onDone: (() -> Unit)? = nul
     var verification by remember { mutableStateOf<VerificationModel?>(null) }
     var newRecoveryKey by remember { mutableStateOf<String?>(null) }
     var removing by remember { mutableStateOf<DeviceInfo?>(null) }
+    var detail by remember { mutableStateOf<String?>(null) }
     val isVerified = session.encryption?.deviceVerified == true
     val recoveryDisabled = session.encryption?.recovery == "disabled"
 
@@ -115,77 +109,53 @@ internal fun SessionsSettings(onBack: (() -> Unit)?, onDone: (() -> Unit)? = nul
 
     LaunchedEffect(Unit) { reload() }
 
-    SettingsPage(tr("settings.sessions.title"), onBack, onDone) {
-        SettingsCard {
-            Text(tr("settings.sessions.devicesDescription"), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
-        }
+    val current = devices.firstOrNull { it.deviceId == session.deviceId }
+    val others = devices.filter { it.deviceId != session.deviceId }
+    val shown = devices.firstOrNull { it.deviceId == detail }
+    BackHandler(enabled = shown != null) { detail = null }
 
-        SettingsSection(tr("settings.encryption.title")) {
-            SettingsItem {
-                Row(horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4)) {
-                    PhIcon(
-                        if (isVerified) "shield-check" else "shield-warning",
-                        size = WZ.SizeIcon.md,
-                        tint = if (isVerified) theme.success else theme.danger,
-                    )
-                    Column(verticalArrangement = Arrangement.spacedBy(WZ.Space.space1)) {
-                        Text(
-                            if (isVerified) tr("common.verified") else tr("settings.sessions.unverified"),
-                            style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold),
-                            color = theme.textPrimary,
-                        )
-                        if (!isVerified) {
-                            Text(tr("settings.encryption.enterRecoveryKeyNote"), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
-                        }
-                    }
+    if (shown != null) {
+        val isCurrent = shown.deviceId == session.deviceId
+        DeviceDetailPage(
+            shown,
+            verified = if (isCurrent) isVerified else shown.isVerified,
+            isCurrent = isCurrent,
+            onBack = { detail = null },
+            onRename = ::rename,
+            onVerify = { verification = VerificationModel(VerificationModel.Start.Device(it.deviceId)) },
+            onRemove = { removing = it },
+        )
+    } else {
+        SettingsPage(tr("settings.sessions.title"), onBack, onDone) {
+            SettingsSection(tr("settings.sessions.currentDevice"), if (isVerified) null else tr("settings.encryption.enterRecoveryKeyNote")) {
+                if (current != null) {
+                    DeviceSummaryRow(current, isVerified) { detail = current.deviceId }
+                    SettingsDivider()
+                } else if (loading) {
+                    SettingsItem(horizontalAlignment = Alignment.CenterHorizontally) { Spinner() }
+                    SettingsDivider()
                 }
-            }
-            SettingsDivider()
-            SettingsItem {
                 if (!isVerified) {
-                    LabelButton(tr("settings.encryption.verifyWithDevice"), "devices", { verification = VerificationModel(VerificationModel.Start.OwnDevice) }, primary = true)
+                    ActionRow(tr("settings.encryption.verifyWithDevice"), "devices") { verification = VerificationModel(VerificationModel.Start.OwnDevice) }
+                    SettingsDivider()
                 }
                 if (recoveryDisabled) {
-                    LabelButton(tr("settings.encryption.setUpRecoveryKey"), "key", { setUpRecovery(reset = false) })
+                    ActionRow(tr("settings.encryption.setUpRecoveryKey"), "key") { setUpRecovery(reset = false) }
                 } else {
-                    LabelButton(tr("settings.keyBackup.enterRecoveryKeyTitle"), "lock-open", { showRecoveryKeyEntry = true })
-                    if (isVerified) {
-                        LabelButton(tr("settings.encryption.resetButton"), "arrow-counter-clockwise", { setUpRecovery(reset = true) })
-                    }
+                    ActionRow(tr("settings.keyBackup.enterRecoveryKeyTitle"), "lock-open") { showRecoveryKeyEntry = true }
                 }
             }
-        }
-
-        if (loading) {
-            SettingsCard {
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Spinner() }
-            }
-        }
-        devices.firstOrNull { it.deviceId == session.deviceId }?.let { current ->
-            SettingsSection(tr("settings.sessions.currentDevice")) {
-                DeviceRow(current, verified = isVerified, onRename = ::rename, onRemove = null)
-            }
-        }
-        val others = devices.filter { it.deviceId != session.deviceId }
-        if (others.isNotEmpty()) {
-            SettingsSection(tr("settings.sessions.yourDevices")) {
+            SettingsSection(tr("settings.sessions.yourDevices"), tr("settings.sessions.devicesDescription")) {
+                if (others.isEmpty() && !loading) {
+                    SettingsItem { Text(tr("settings.sessions.noSessionsFound"), style = wizardFont(WZ.FontSize.lg), color = theme.textMuted) }
+                }
                 others.forEachIndexed { index, device ->
                     if (index > 0) SettingsDivider()
-                    DeviceRow(
-                        device,
-                        verified = device.isVerified,
-                        onRename = ::rename,
-                        onRemove = { removing = it },
-                        onVerify = if (device.isVerified) null else { other -> verification = VerificationModel(VerificationModel.Start.Device(other.deviceId)) },
-                    )
+                    DeviceSummaryRow(device, device.isVerified) { detail = device.deviceId }
                 }
             }
-        } else if (!loading && devices.isEmpty()) {
-            SettingsCard {
-                Text(tr("settings.sessions.noSessionsFound"), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
-            }
+            error?.let { StatusText(it) }
         }
-        error?.let { StatusText(it) }
     }
 
     if (showRecoveryKeyEntry) RecoveryKeyEntrySheet { showRecoveryKeyEntry = false }
@@ -196,7 +166,10 @@ internal fun SessionsSettings(onBack: (() -> Unit)?, onDone: (() -> Unit)? = nul
         }
     }
     removing?.let { device ->
-        RemoveDeviceSheet(device, onRemoved = { reload() }) { removing = null }
+        RemoveDeviceSheet(device, onRemoved = {
+            reload()
+            detail = null
+        }) { removing = null }
     }
     newRecoveryKey?.let { key ->
         AlertDialog(
@@ -223,121 +196,134 @@ internal fun SessionsSettings(onBack: (() -> Unit)?, onDone: (() -> Unit)? = nul
     }
 }
 
-@Composable
-private fun DeviceRow(
-    device: DeviceInfo,
-    verified: Boolean?,
-    onRename: (DeviceInfo, String) -> Unit,
-    onRemove: ((DeviceInfo) -> Unit)?,
-    onVerify: ((DeviceInfo) -> Unit)? = null,
-) {
-    var showDetails by remember { mutableStateOf(false) }
-    var renaming by remember { mutableStateOf(false) }
-    var newName by remember { mutableStateOf("") }
-    var menuOpen by remember { mutableStateOf(false) }
-    val icon = run {
-        val name = (device.name ?: "").lowercase()
-        when {
-            "ios" in name || "iphone" in name || "android" in name -> "device-mobile"
-            "web" in name || "browser" in name -> "globe-simple"
-            else -> "desktop"
-        }
+private fun deviceIcon(device: DeviceInfo): String {
+    val name = (device.name ?: "").lowercase()
+    return when {
+        "ios" in name || "iphone" in name || "android" in name -> "device-mobile"
+        "web" in name || "browser" in name -> "globe-simple"
+        else -> "desktop"
     }
+}
 
-    SettingsItem(Modifier.animateContentSize()) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4)) {
-            Box(Modifier.width(WZ.Space.space8), contentAlignment = Alignment.Center) {
-                PhIcon(icon, size = WZ.SizeIcon.md, tint = theme.textMuted)
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(WZ.Space.space1)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3)) {
-                    Text(
-                        device.name ?: device.deviceId,
-                        Modifier.weight(1f, fill = false),
-                        style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold),
-                        color = theme.textPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (verified != null) {
-                        val label = if (verified) tr("common.verified") else tr("settings.sessions.unverified")
-                        Box(
-                            Modifier
-                                .size(WZ.Space.space4)
-                                .clip(CircleShape)
-                                .background(if (verified) theme.success else theme.danger)
-                                .semantics { contentDescription = label },
-                        )
-                    }
-                }
-                device.lastSeenTs?.let { ts ->
-                    val relative = DateUtils.getRelativeTimeSpanString(ts, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)
-                    Text(
-                        tr("settings.sessions.lastActivity") + " " + relative,
-                        style = wizardFont(WZ.FontSize.sm),
-                        color = theme.textMuted,
-                    )
-                }
-            }
-            Box {
-                Box(
-                    Modifier.size(WZ.Space.space9).clip(CircleShape).clickable { menuOpen = true },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    PhIcon("dots-three", PhWeight.bold, tint = theme.textMuted, contentDescription = tr("common.menu"))
-                }
-                WizardMenu(
-                    menuOpen,
-                    { menuOpen = false },
-                    buildList {
-                        add(
-                            MenuItem(tr("common.rename"), "pencil-simple") {
-                                newName = device.name ?: ""
-                                renaming = true
-                            },
-                        )
-                        if (onRemove != null) add(MenuItem(tr("common.remove"), "trash", destructive = true) { onRemove(device) })
-                    },
-                )
-            }
+private fun lastSeen(device: DeviceInfo): String? = device.lastSeenTs?.let {
+    DateUtils.getRelativeTimeSpanString(it, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
+}
+
+@Composable
+private fun DeviceSummaryRow(device: DeviceInfo, verified: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space4),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
+    ) {
+        PhIcon(deviceIcon(device), size = WZ.SizeIcon.lg, tint = theme.textMuted)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(WZ.Space.space1)) {
+            Text(
+                device.name ?: device.deviceId,
+                style = wizardFont(WZ.FontSize.lg),
+                color = theme.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            val status = if (verified) tr("common.verified") else tr("settings.sessions.unverified")
+            val statusColor = if (verified) theme.success else theme.danger
+            val muted = theme.textMuted
+            Text(
+                buildAnnotatedString {
+                    withStyle(SpanStyle(color = statusColor)) { append(status) }
+                    lastSeen(device)?.let { withStyle(SpanStyle(color = muted)) { append(" · $it") } }
+                },
+                style = wizardFont(WZ.FontSize.sm),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
-        onVerify?.let { verify ->
-            SecondaryButton(tr("settings.sessions.verify"), { verify(device) })
-        }
-        if (renaming) {
-            Column(verticalArrangement = Arrangement.spacedBy(WZ.Space.space3)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4)) {
-                    WizardTextField(newName, { newName = it }, "", Modifier.weight(1f))
-                    PrimaryButton(tr("common.save"), {
-                        onRename(device, newName)
-                        renaming = false
-                    }, Modifier.width(WZ.SizeAvatar.xl))
-                    SecondaryButton(tr("common.cancel"), { renaming = false }, Modifier.width(WZ.SizeAvatar.xl))
-                }
-                Text(tr("settings.sessions.renameSessionHint"), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
-            }
-        }
-        Text(
-            if (showDetails) tr("settings.sessions.hideDetails") else tr("settings.sessions.showDetails"),
-            Modifier.clickable { showDetails = !showDetails },
-            style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold),
-            color = theme.accent,
-        )
-        if (showDetails) {
-            Column(verticalArrangement = Arrangement.spacedBy(WZ.Space.space2)) {
-                Detail(tr("settings.sessions.deviceId"), device.deviceId)
-                device.lastSeenIp?.let { Detail(tr("settings.sessions.ipAddress"), it) }
-            }
-        }
+        PhIcon("caret-right", PhWeight.bold, size = WZ.SizeIcon.xs, tint = theme.textMuted)
     }
 }
 
 @Composable
-private fun Detail(label: String, value: String) {
-    Row(horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3)) {
-        Text(label, style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
-        SelectionContainer { Text(value, style = wizardFont(WZ.FontSize.sm), color = theme.textPrimary) }
+private fun DeviceDetailPage(
+    device: DeviceInfo,
+    verified: Boolean,
+    isCurrent: Boolean,
+    onBack: () -> Unit,
+    onRename: (DeviceInfo, String) -> Unit,
+    onVerify: (DeviceInfo) -> Unit,
+    onRemove: (DeviceInfo) -> Unit,
+) {
+    var renaming by remember { mutableStateOf(false) }
+    var newName by remember { mutableStateOf("") }
+    SettingsPage(device.name ?: device.deviceId, onBack) {
+        SettingsSection(note = tr("settings.sessions.renameSessionHint")) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        newName = device.name ?: ""
+                        renaming = true
+                    }
+                    .padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space5),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
+            ) {
+                Text(tr("common.name"), style = wizardFont(WZ.FontSize.lg), color = theme.textPrimary)
+                Text(
+                    device.name ?: device.deviceId,
+                    Modifier.weight(1f),
+                    style = wizardFont(WZ.FontSize.lg),
+                    color = theme.textMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.End,
+                )
+            }
+        }
+        SettingsSection {
+            ValueRow(tr("settings.sessions.sessionId")) { DetailValue(device.deviceId) }
+            device.lastSeenIp?.let {
+                SettingsDivider()
+                ValueRow(tr("settings.sessions.lastSeenIp")) { DetailValue(it) }
+            }
+            lastSeen(device)?.let {
+                SettingsDivider()
+                ValueRow(tr("settings.sessions.lastSeen")) { DetailValue(it) }
+            }
+            SettingsDivider()
+            ValueRow(tr("settings.encryption.title")) {
+                Text(
+                    if (verified) tr("common.verified") else tr("settings.sessions.unverified"),
+                    style = wizardFont(WZ.FontSize.lg),
+                    color = if (verified) theme.success else theme.danger,
+                )
+            }
+        }
+        if (!isCurrent && !verified) {
+            SettingsSection { ActionRow(tr("settings.sessions.verify"), "shield-check") { onVerify(device) } }
+        }
+        if (!isCurrent) {
+            SettingsSection { ActionRow(tr("settings.sessions.removeSession"), "trash", destructive = true) { onRemove(device) } }
+        }
     }
+    if (renaming) {
+        org.wizardchat.android.ui.people.TextFieldDialog(
+            tr("common.rename"),
+            newName,
+            { newName = it },
+            "",
+            tr("common.save"),
+            onConfirm = { onRename(device, newName) },
+            onDismiss = { renaming = false },
+        )
+    }
+}
+
+@Composable
+private fun DetailValue(value: String) {
+    SelectionContainer { Text(value, style = wizardFont(WZ.FontSize.lg), color = theme.textMuted, maxLines = 1) }
 }
 
 /** The body of a small sheet: title bar with Cancel, then padded content */

@@ -67,20 +67,9 @@ struct RoomSettingsView: View {
                                 TextField(String(localized: "room.topicPlaceholder"), text: $topic, axis: .vertical).lineLimit(1...4)
                             }
                         }
-                    }
-                    if hasChanges {
-                        Section {
-                            Button { Task { await save() } } label: {
-                                Text(String(localized: "common.save"))
-                                    .font(.wizard(WZ.FontSize.lg, .semibold))
-                                    .foregroundStyle(theme.textOnAccent)
-                                    .frame(maxWidth: .infinity, minHeight: WZ.Space.space11)
-                                    .background(theme.accent, in: Capsule())
-                            }
-                            .buttonStyle(.plain)
-                            .disabled(saving)
-                            .listRowBackground(Color.clear)
-                            .listRowInsets(EdgeInsets())
+                        if hasChanges {
+                            ActionRow(label: String(localized: "common.save"), busy: saving) { Task { await save() } }
+                                .disabled(saving)
                         }
                     }
                 } else if !topic.isEmpty {
@@ -382,8 +371,9 @@ struct CreateRoomView: View {
                 }
                 if isSpace {
                     Section {
-                        toggleRow(String(localized: "space.create.starterRooms"),
-                                  note: String(localized: "space.create.starterRoomsNote"), isOn: $starterRooms)
+                        toggleRow(String(localized: "space.create.starterRooms"), isOn: $starterRooms)
+                    } footer: {
+                        Text(String(localized: "space.create.starterRoomsNote"))
                     }
                 }
                 if !isSpace {
@@ -419,11 +409,17 @@ struct CreateRoomView: View {
                         Text(String(localized: isSpace ? "space.create.roomAddress" : "room.create.roomAddress"))
                     }
                 }
-                Section {
-                    if access != .public && !isSpace {
-                        toggleRow(String(localized: "room.create.e2ee"), note: String(localized: "room.create.e2eeNote"), isOn: $encrypted)
+                if access != .public && !isSpace {
+                    Section {
+                        toggleRow(String(localized: "room.create.e2ee"), isOn: $encrypted)
+                    } footer: {
+                        Text(String(localized: "room.create.e2eeNote"))
                     }
-                    toggleRow(String(localized: "room.create.federation"), note: String(localized: "room.create.federationNote"), isOn: $federate)
+                }
+                Section {
+                    toggleRow(String(localized: "room.create.federation"), isOn: $federate)
+                } footer: {
+                    Text(String(localized: "room.create.federationNote"))
                 }
                 if foundersVersion != nil {
                     Section {
@@ -502,12 +498,9 @@ struct CreateRoomView: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
-    private func toggleRow(_ title: String, note: String, isOn: Binding<Bool>) -> some View {
+    private func toggleRow(_ title: String, isOn: Binding<Bool>) -> some View {
         Toggle(isOn: isOn) {
-            VStack(alignment: .leading, spacing: WZ.Space.space0) {
-                Text(title).foregroundStyle(theme.textPrimary)
-                Text(note).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.textMuted)
-            }
+            Text(title).foregroundStyle(theme.textPrimary)
         }
         // The form's tint is the white control colour, meant for its buttons
         .tint(theme.accent)

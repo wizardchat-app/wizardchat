@@ -71,6 +71,7 @@ import org.wizardchat.android.matrix.MessageMention
 import org.wizardchat.android.matrix.ReducedMotion
 import org.wizardchat.android.matrix.deviceId
 import org.wizardchat.android.ui.Avatar
+import org.wizardchat.android.ui.GroupedRow
 import org.wizardchat.android.ui.PhIcon
 import org.wizardchat.android.ui.WizardLogo
 import org.wizardchat.android.ui.room.Formats
@@ -443,13 +444,9 @@ internal fun AccessibilitySettings(onBack: () -> Unit) {
                 { prefs.reducedMotion = it },
                 note = tr("settings.accessibility.reducedMotionNote"),
             )
-            SettingsDivider()
-            ToggleRow(
-                tr("settings.accessibility.autoplayGifs"),
-                prefs.autoplayGifs,
-                { prefs.autoplayGifs = it },
-                note = tr("settings.accessibility.autoplayGifsNote"),
-            )
+        }
+        SettingsSection(note = tr("settings.accessibility.autoplayGifsNote")) {
+            ToggleRow(tr("settings.accessibility.autoplayGifs"), prefs.autoplayGifs, { prefs.autoplayGifs = it })
         }
     }
 }
@@ -486,8 +483,8 @@ internal fun PrivacySettings(onBack: () -> Unit) {
                 { prefs.mediaVisibility = it },
             )
         }
-        SettingsSection(tr("settings.privacy.other")) {
-            ToggleRow(tr("settings.privacy.presence"), prefs.showPresence, { prefs.showPresence = it }, note = tr("settings.privacy.presenceNote"))
+        SettingsSection(tr("settings.privacy.other"), tr("settings.privacy.presenceNote")) {
+            ToggleRow(tr("settings.privacy.presence"), prefs.showPresence, { prefs.showPresence = it })
         }
     }
 }
@@ -606,45 +603,33 @@ internal fun AboutSettings(onBack: () -> Unit) {
                 Text(tr("auth.tagline"), style = wizardFont(WZ.FontSize.md), color = theme.textMuted)
                 Text(version, style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
             }
-            SettingsItem {
-                LabelButton(
-                    tr("settings.about.viewSourceOnGitLab"),
-                    "code",
-                    { uriHandler.openUri("https://gitlab.com/wizardchat/wizardchat") },
-                )
+        }
+
+        SettingsSection {
+            GroupedRow(tr("settings.about.viewSourceOnGitLab"), icon = "code", iconTint = theme.textPrimary, onClick = {
+                uriHandler.openUri("https://gitlab.com/wizardchat/wizardchat")
+            })
+            if (whatsNew != null) {
+                SettingsDivider()
+                GroupedRow(tr("whatsNew.title"), icon = "sparkle", iconTint = theme.textPrimary, onClick = { showWhatsNew = true })
             }
+            SettingsDivider()
+            GroupedRow(tr("settings.about.privacyPolicy"), icon = "shield-check", iconTint = theme.textPrimary, onClick = {
+                uriHandler.openUri("https://wizardchat.org/privacy/")
+            })
         }
 
         SettingsSection(tr("settings.about.credits")) {
-            SettingsItem {
-                Credit("matrix-rust-sdk", "https://github.com/matrix-org/matrix-rust-sdk", tr("settings.about.creditMatrix"))
-                Credit("Roboto", "https://fonts.google.com/specimen/Roboto", tr("settings.about.creditRoboto"))
-                Credit("RNNoise", "https://github.com/xiph/rnnoise", tr("settings.about.creditRnnoise"))
-            }
+            SettingsItem { Credit("matrix-rust-sdk", "https://github.com/matrix-org/matrix-rust-sdk", tr("settings.about.creditMatrix")) }
+            SettingsDivider()
+            SettingsItem { Credit("Roboto", "https://fonts.google.com/specimen/Roboto", tr("settings.about.creditRoboto")) }
+            SettingsDivider()
+            SettingsItem { Credit("RNNoise", "https://github.com/xiph/rnnoise", tr("settings.about.creditRnnoise")) }
+            SettingsDivider()
             SoundCredits()
-        }
-
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = WZ.Space.space6),
-            horizontalArrangement = Arrangement.spacedBy(WZ.Space.space7),
-        ) {
-            if (whatsNew != null) FooterLink(tr("whatsNew.title"), "sparkle") { showWhatsNew = true }
-            FooterLink(tr("settings.about.privacyPolicy"), "shield-check") { uriHandler.openUri("https://wizardchat.org/privacy/") }
         }
     }
     if (showWhatsNew && whatsNew != null) WhatsNewSheet(whatsNew) { showWhatsNew = false }
-}
-
-@Composable
-private fun FooterLink(text: String, icon: String, onClick: () -> Unit) {
-    Row(
-        Modifier.clickable(onClick = onClick).padding(vertical = WZ.Space.space3),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3),
-    ) {
-        PhIcon(icon, size = WZ.SizeIcon.sm, tint = theme.textMuted)
-        Text(text, style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
-    }
 }
 
 @Composable
@@ -667,8 +652,11 @@ private fun SoundCredits() {
         PhIcon("caret-down", size = WZ.SizeIcon.sm, tint = theme.textMuted, modifier = Modifier.rotate(if (expanded) 180f else 0f))
     }
     AnimatedVisibility(expanded) {
-        SettingsItem {
-            credits.forEach { Credit(it.title, it.url, tr("settings.about.creditSound", it.author)) }
+        Column {
+            credits.forEach {
+                SettingsDivider()
+                SettingsItem { Credit(it.title, it.url, tr("settings.about.creditSound", it.author)) }
+            }
         }
     }
 }

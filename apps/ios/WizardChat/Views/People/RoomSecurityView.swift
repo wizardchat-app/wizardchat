@@ -23,8 +23,8 @@ struct RoomSecurityView: View {
 
     var body: some View {
         ThemedForm {
-            Section {
-                if !direct {
+            if !direct {
+                Section {
                     PickerRow(
                         label: space ? "space.create.access" : "room.settings.security.access",
                         selection: Binding(get: { access }, set: { value in Task { await changeAccess(value) } }),
@@ -32,10 +32,11 @@ struct RoomSecurityView: View {
                     )
                     .disabled(!canSetJoinRules || saving)
                 }
-                if !direct && !space {
+            }
+            if !direct && !space {
+                Section {
                     PickerRow(
                         label: "room.settings.security.messageHistory",
-                        note: "room.settings.security.historyNote",
                         selection: Binding(get: { history }, set: { value in Task { await changeHistory(value) } }),
                         options: [
                             ("world_readable", "room.settings.security.historyAnyone"),
@@ -45,19 +46,20 @@ struct RoomSecurityView: View {
                         ]
                     )
                     .disabled(!canSetHistory || saving)
+                } footer: {
+                    Text(String(localized: "room.settings.security.historyNote"))
                 }
-                if !space {
+            }
+            if !space {
+                Section {
                     Toggle(isOn: Binding(get: { encrypted }, set: { if $0 { confirmEncryption = true } })) {
-                        VStack(alignment: .leading, spacing: WZ.Space.space0) {
-                            Text(String(localized: "room.settings.general.e2ee")).foregroundStyle(theme.textPrimary)
-                            Text(encrypted ? String(localized: "room.settings.general.encryptionEnabledNote")
-                                           : String(localized: "room.settings.general.encryptionNote"))
-                                .font(.wizard(WZ.FontSize.sm))
-                                .foregroundStyle(theme.textMuted)
-                        }
+                        Text(String(localized: "room.settings.general.e2ee")).foregroundStyle(theme.textPrimary)
                     }
                     .tint(theme.accent)
                     .disabled(encrypted || !canEnableEncryption || saving)
+                } footer: {
+                    Text(encrypted ? String(localized: "room.settings.general.encryptionEnabledNote")
+                                   : String(localized: "room.settings.general.encryptionNote"))
                 }
             }
             if let error {
@@ -171,6 +173,7 @@ struct RoomAddressesView: View {
     @State private var others: [String] = []
     @State private var canEdit = false
     @State private var newAlias = ""
+    @State private var adding = false
     @State private var busy = false
     @State private var error: String?
 
@@ -209,14 +212,12 @@ struct RoomAddressesView: View {
                             }
                         }
                 }
-            }
-            if canEdit {
-                Section {
-                    TextField(String(localized: "room.settings.addresses.addressPlaceholder"), text: $newAlias)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                    Button(String(localized: "room.settings.addresses.addAddress")) { Task { await add() } }
-                        .disabled(busy || !Self.isValid(newAlias))
+                if canEdit {
+                    Button(String(localized: "room.settings.addresses.addAddress")) {
+                        newAlias = ""
+                        adding = true
+                    }
+                    .disabled(busy)
                 }
             }
             if let error {
@@ -227,6 +228,11 @@ struct RoomAddressesView: View {
         .navigationTitle(String(localized: "room.settings.addresses.title"))
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
+        .textEntryAlert("room.settings.addresses.addAddress", isPresented: $adding, text: $newAlias,
+                        placeholder: String(localized: "room.settings.addresses.addressPlaceholder"),
+                        isValid: Self.isValid) { _ in
+            Task { await add() }
+        }
     }
 
     private func aliasText(_ alias: String) -> some View {

@@ -8,6 +8,8 @@ struct ProfileSettings: View {
 
     @State private var displayName = ""
     @State private var savingName = false
+    @State private var editingName = false
+    @State private var editingPronouns = false
     @State private var canSetPronouns = false
     @State private var savedPronouns = ""
     @State private var pronouns = ""
@@ -37,61 +39,50 @@ struct ProfileSettings: View {
                 .listRowInsets(EdgeInsets())
             }
 
-            SettingsSection {
-                VStack(alignment: .leading, spacing: WZ.Space.space4) {
-                    Text(String(localized: "settings.account.displayName"))
-                        .font(.wizard(WZ.FontSize.sm, .semibold))
-                        .foregroundStyle(theme.textMuted)
-                    HStack(spacing: WZ.Space.space4) {
-                        TextField("", text: $displayName,
-                                  prompt: Text(String(localized: "settings.account.displayNamePlaceholder")).foregroundColor(theme.textMuted))
-                            .wizardField()
-                        Button(savingName ? "..." : String(localized: "common.save")) {
-                            Task {
-                                savingName = true
-                                await run { try await session.setDisplayName(displayName.trimmingCharacters(in: .whitespaces)) }
-                                savingName = false
-                            }
-                        }
-                        .buttonStyle(PrimaryButtonStyle())
-                        .frame(width: WZ.SizeAvatar.xl)
-                        .disabled(savingName || displayName.trimmingCharacters(in: .whitespaces).isEmpty
-                                  || displayName == session.displayName)
-                    }
+            SettingsSection(status: status) {
+                EditRow(label: "settings.account.displayName", value: session.displayName ?? "") {
+                    displayName = session.displayName ?? ""
+                    editingName = true
                 }
+                .disabled(savingName)
                 if canSetPronouns {
-                    SettingsDivider()
-                    VStack(alignment: .leading, spacing: WZ.Space.space4) {
-                        Text(String(localized: "profile.pronouns"))
-                            .font(.wizard(WZ.FontSize.sm, .semibold))
-                            .foregroundStyle(theme.textMuted)
-                        HStack(spacing: WZ.Space.space4) {
-                            TextField("", text: $pronouns,
-                                      prompt: Text(String(localized: "profile.pronounsPlaceholder")).foregroundColor(theme.textMuted))
-                                .wizardField()
-                                .onChange(of: pronouns) { _, value in
-                                    if value.count > Pronouns.maxLength { pronouns = String(value.prefix(Pronouns.maxLength)) }
-                                }
-                            Button(savingPronouns ? "..." : String(localized: "common.save")) {
-                                Task {
-                                    savingPronouns = true
-                                    await run {
-                                        try await session.setPronouns(pronouns)
-                                        savedPronouns = pronouns.trimmingCharacters(in: .whitespacesAndNewlines)
-                                        pronouns = savedPronouns
-                                    }
-                                    savingPronouns = false
-                                }
-                            }
-                            .buttonStyle(PrimaryButtonStyle())
-                            .frame(width: WZ.SizeAvatar.xl)
-                            .disabled(savingPronouns || pronouns.trimmingCharacters(in: .whitespacesAndNewlines) == savedPronouns)
-                        }
+                    EditRow(label: "profile.pronouns", value: savedPronouns,
+                            placeholder: String(localized: "profile.pronounsPlaceholder")) {
+                        pronouns = savedPronouns
+                        editingPronouns = true
                     }
+                    .disabled(savingPronouns)
                 }
             }
-
-            if let status { StatusText(text: status.0, isError: status.1) }
+        }
+        .textEntryAlert("settings.account.displayName", isPresented: $editingName, text: $displayName,
+                        placeholder: String(localized: "settings.account.displayNamePlaceholder"),
+                        confirm: "common.save", capitalization: .words,
+                        isValid: { name in
+                            let trimmed = name.trimmingCharacters(in: .whitespaces)
+                            return !trimmed.isEmpty && trimmed != session.displayName
+                        }) { name in
+            Task {
+                savingName = true
+                await run { try await session.setDisplayName(name) }
+                savingName = false
+            }
+        }
+        .textEntryAlert("profile.pronouns", isPresented: $editingPronouns, text: $pronouns,
+                        placeholder: String(localized: "profile.pronounsPlaceholder"),
+                        confirm: "common.save",
+                        isValid: { $0.trimmingCharacters(in: .whitespacesAndNewlines) != savedPronouns }) { value in
+            Task {
+                savingPronouns = true
+                await run {
+                    try await session.setPronouns(value)
+                    savedPronouns = value
+                }
+                savingPronouns = false
+            }
+        }
+        .onChange(of: pronouns) { _, value in
+            if value.count > Pronouns.maxLength { pronouns = String(value.prefix(Pronouns.maxLength)) }
         }
         .sheet(isPresented: $editingStatus) { CustomStatusSheet() }
         .photosPicker(isPresented: $pickingAvatar, selection: $avatarPhoto, matching: .images)
@@ -111,7 +102,6 @@ struct ProfileSettings: View {
                 }
             }
         }
-        .onAppear { displayName = session.displayName ?? "" }
         .task {
             guard let userId = session.userId else { return }
             banner = (try? await session.client?.banner(userId: userId)) ?? nil
@@ -342,11 +332,7 @@ struct AccountSettings: View {
     var body: some View {
         SettingsPage(title: "settings.account.title") {
             if session.isOAuthAccount {
-                SettingsSection {
-                    Text(String(localized: "settings.account.externalManagement"))
-                        .font(.wizard(WZ.FontSize.sm))
-                        .foregroundStyle(theme.textMuted)
-                        .padding(.vertical, WZ.Space.space2)
+                SettingsSection(note: "settings.account.externalManagement", status: status) {
                     actionRow("settings.account.manageAccount", icon: "ph-arrow-square-out-regular") {
                         await open()
                     }
@@ -360,7 +346,6 @@ struct AccountSettings: View {
                     }
                 }
             }
-            if let status { StatusText(text: status.0, isError: status.1) }
         }
         .sheet(isPresented: $showDeactivate) { DeactivateSheet() }
     }
@@ -371,15 +356,13 @@ struct AccountSettings: View {
             Task { await action() }
         } label: {
             HStack {
-                Text(title).font(.wizard(WZ.FontSize.md))
+                Text(title)
                 Spacer()
                 Image(icon).font(.system(size: WZ.SizeIcon.sm))
             }
-            .foregroundStyle(destructive ? theme.error : theme.textPrimary)
-            .frame(minHeight: WZ.Space.space11)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .foregroundStyle(destructive ? theme.danger : theme.control)
     }
 
     private func open() async {
@@ -401,19 +384,15 @@ private struct PasswordSection: View {
     @State private var status: (String, Bool)?
 
     var body: some View {
-        SettingsSection(title: "auth.password") {
-            VStack(spacing: WZ.Space.space4) {
-                SecureField("", text: $current, prompt: Text(String(localized: "auth.password")).foregroundColor(theme.textMuted))
-                    .textContentType(.password).wizardField()
-                SecureField("", text: $new, prompt: Text(String(localized: "settings.account.newPassword")).foregroundColor(theme.textMuted))
-                    .textContentType(.newPassword).wizardField()
-                SecureField("", text: $confirm, prompt: Text(String(localized: "settings.account.confirmNewPassword")).foregroundColor(theme.textMuted))
-                    .textContentType(.newPassword).wizardField()
-                Button(String(localized: "settings.account.changePassword")) { Task { await change() } }
-                    .buttonStyle(PrimaryButtonStyle())
-                    .disabled(busy || current.isEmpty || new.isEmpty || confirm.isEmpty)
-                if let status { StatusText(text: status.0, isError: status.1) }
-            }
+        SettingsSection(title: "auth.password", status: status) {
+            SecureField("", text: $current, prompt: Text(String(localized: "auth.password")).foregroundColor(theme.textMuted))
+                .textContentType(.password)
+            SecureField("", text: $new, prompt: Text(String(localized: "settings.account.newPassword")).foregroundColor(theme.textMuted))
+                .textContentType(.newPassword)
+            SecureField("", text: $confirm, prompt: Text(String(localized: "settings.account.confirmNewPassword")).foregroundColor(theme.textMuted))
+                .textContentType(.newPassword)
+            ActionRow(label: String(localized: "settings.account.changePassword"), busy: busy) { Task { await change() } }
+                .disabled(busy || current.isEmpty || new.isEmpty || confirm.isEmpty)
         }
     }
 
@@ -448,52 +427,51 @@ private struct EmailSection: View {
     @State private var removing: String?
 
     var body: some View {
-        SettingsSection(title: "settings.account.emailTitle") {
-            VStack(alignment: .leading, spacing: WZ.Space.space4) {
-                if emails.isEmpty {
-                    Text(String(localized: "settings.account.noEmails"))
-                        .font(.wizard(WZ.FontSize.sm))
-                        .foregroundStyle(theme.textMuted)
-                }
-                ForEach(emails, id: \.self) { email in
-                    HStack {
-                        Text(email).font(.wizard(WZ.FontSize.md)).foregroundStyle(theme.textPrimary)
-                        Spacer()
-                        Button(String(localized: "settings.account.removeEmail"), role: .destructive) {
-                            removing = email
-                        }
-                        .font(.wizard(WZ.FontSize.sm, .semibold))
-                        .foregroundStyle(theme.error)
+        Section {
+            if emails.isEmpty {
+                Text(String(localized: "settings.account.noEmails"))
+                    .foregroundStyle(theme.textMuted)
+            }
+            ForEach(emails, id: \.self) { email in
+                HStack {
+                    Text(email)
+                    Spacer()
+                    Button(String(localized: "settings.account.removeEmail"), role: .destructive) {
+                        removing = email
                     }
+                    .buttonStyle(InlineActionStyle())
                 }
-                if pending == nil {
-                    HStack(spacing: WZ.Space.space4) {
-                        TextField("", text: $newEmail, prompt: Text(String(localized: "settings.account.emailPlaceholder")).foregroundColor(theme.textMuted))
-                            .keyboardType(.emailAddress)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .wizardField()
-                        Button(String(localized: "settings.account.addEmail")) { Task { await requestToken() } }
-                            .buttonStyle(PrimaryButtonStyle())
-                            .frame(width: WZ.SizeAvatar.xxl)
-                            .disabled(busy || !newEmail.contains("@"))
+            }
+            if pending == nil {
+                HStack(spacing: WZ.Space.space4) {
+                    TextField("", text: $newEmail, prompt: Text(String(localized: "settings.account.emailPlaceholder")).foregroundColor(theme.textMuted))
+                        .keyboardType(.emailAddress)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    Button(String(localized: "settings.account.addEmail")) { Task { await requestToken() } }
+                        .buttonStyle(InlineActionStyle())
+                        .disabled(busy || !newEmail.contains("@"))
+                }
+            } else {
+                SecureField("", text: $password, prompt: Text(String(localized: "auth.password")).foregroundColor(theme.textMuted))
+                ActionRow(label: String(localized: "settings.account.verify"), busy: busy) { Task { await finish() } }
+                    .disabled(busy)
+            }
+        } header: {
+            Text(String(localized: "settings.account.emailTitle")).settingsFootnote()
+        } footer: {
+            if pending != nil || status != nil {
+                VStack(alignment: .leading, spacing: WZ.Space.space2) {
+                    if pending != nil {
+                        Text(String(localized: "settings.account.checkEmail"))
+                        Text(String(localized: "settings.account.emailLinkHint"))
                     }
-                } else {
-                    Text(String(localized: "settings.account.checkEmail"))
-                        .font(.wizard(WZ.FontSize.sm))
-                        .foregroundStyle(theme.textMuted)
-                    Text(String(localized: "settings.account.emailLinkHint"))
-                        .font(.wizard(WZ.FontSize.sm))
-                        .foregroundStyle(theme.textMuted)
-                    SecureField("", text: $password, prompt: Text(String(localized: "auth.password")).foregroundColor(theme.textMuted))
-                        .wizardField()
-                    Button(String(localized: "settings.account.verify")) { Task { await finish() } }
-                        .buttonStyle(PrimaryButtonStyle())
-                        .disabled(busy)
+                    if let status { StatusText(text: status.0, isError: status.1) }
                 }
-                if let status { StatusText(text: status.0, isError: status.1) }
+                .settingsFootnote()
             }
         }
+        .listRowBackground(theme.groupedRow)
         .task { emails = (try? await session.emailAddresses()) ?? [] }
         .alert(String(localized: "settings.account.removeEmail"), isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })) {
             Button(String(localized: "common.remove"), role: .destructive) {

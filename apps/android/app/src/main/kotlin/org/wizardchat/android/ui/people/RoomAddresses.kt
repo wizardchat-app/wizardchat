@@ -37,6 +37,7 @@ internal fun RoomAddressesScreen(roomId: String, onBack: () -> Unit) {
     var others by remember { mutableStateOf<List<String>>(emptyList()) }
     var canEdit by remember { mutableStateOf(false) }
     var newAlias by remember { mutableStateOf("") }
+    var adding by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var menuFor by remember { mutableStateOf<String?>(null) }
@@ -128,18 +129,30 @@ internal fun RoomAddressesScreen(roomId: String, onBack: () -> Unit) {
                         if (main != null || alias != others.first()) RowDivider()
                         AliasRow(alias, isMain = false)
                     }
-                }
-            }
-            if (canEdit) {
-                item {
-                    GroupedSection {
-                        FormField(newAlias, { newAlias = it }, tr("room.settings.addresses.addressPlaceholder"), plain = true, onSubmit = ::add)
+                    if (canEdit) {
                         RowDivider()
-                        ActionRow(tr("room.settings.addresses.addAddress"), "plus", ::add, enabled = !busy && aliasPattern.matches(newAlias.trim()))
+                        ActionRow(tr("room.settings.addresses.addAddress"), "plus", {
+                            newAlias = ""
+                            adding = true
+                        }, enabled = !busy)
                     }
                 }
             }
             item { ErrorText(error) }
         }
+    }
+
+    if (adding) {
+        TextFieldDialog(
+            tr("room.settings.addresses.addAddress"),
+            newAlias,
+            { newAlias = it },
+            tr("room.settings.addresses.addressPlaceholder"),
+            tr("common.add"),
+            onConfirm = ::add,
+            onDismiss = { adding = false },
+            plain = true,
+            confirmEnabled = aliasPattern.matches(newAlias.trim()),
+        )
     }
 }

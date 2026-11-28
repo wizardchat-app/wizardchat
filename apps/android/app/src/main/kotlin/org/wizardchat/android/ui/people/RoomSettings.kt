@@ -273,16 +273,10 @@ fun RoomSettingsSheet(room: RoomSummary, client: WizardClient, onDismiss: () -> 
                                         FormField(topic, { topic = it }, tr("room.topicPlaceholder"), maxLines = 4, horizontalPadding = 0.dp, verticalPadding = WZ.Space.space1)
                                     }
                                 }
-                            }
-                        }
-                        if (hasChanges) {
-                            item {
-                                PrimaryButton(
-                                    tr("common.save"),
-                                    ::save,
-                                    Modifier.padding(horizontal = WZ.Space.space6),
-                                    enabled = !saving,
-                                )
+                                if (hasChanges) {
+                                    RowDivider()
+                                    ActionRow(tr("common.save"), null, ::save, enabled = !saving)
+                                }
                             }
                         }
                     } else if (topic.isNotEmpty()) {
@@ -408,7 +402,7 @@ fun RoomSettingsSheet(room: RoomSummary, client: WizardClient, onDismiss: () -> 
 }
 
 @Composable
-private fun LabeledFormField(label: String, field: @Composable () -> Unit) {
+internal fun LabeledFormField(label: String, field: @Composable () -> Unit) {
     Column(Modifier.padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space4)) {
         Text(label, style = wizardFont(WZ.FontSize.sm, FontWeight.Medium), color = theme.textMuted)
         field()

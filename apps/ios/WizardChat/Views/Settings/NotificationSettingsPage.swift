@@ -10,20 +10,18 @@ struct NotificationSettingsPage: View {
     @State private var rules: NotificationRules?
     @State private var busy = false
     @State private var keyword = ""
+    @State private var addingKeyword = false
     @State private var error: String?
     @State private var bannersDenied = false
 
     var body: some View {
         SettingsPage(title: "room.notifications.title") {
-            SettingsSection(title: "settings.notifications.deviceLabel") {
-                ToggleRow(label: "settings.notifications.notificationSounds", note: "settings.notifications.notificationSoundsNote",
-                          isOn: $prefs.notificationSounds)
-                SettingsDivider()
-                ToggleRow(label: "settings.notifications.notificationBanners", note: "settings.notifications.bannerNote",
-                          isOn: $prefs.notificationBanners)
+            SettingsSection(title: "settings.notifications.deviceLabel", note: "settings.notifications.notificationSoundsNote") {
+                ToggleRow(label: "settings.notifications.notificationSounds", isOn: $prefs.notificationSounds)
             }
-            if bannersDenied {
-                StatusText(text: String(localized: "settings.notifications.systemDisabledIos"))
+            SettingsSection(note: "settings.notifications.bannerNote",
+                            status: bannersDenied ? (String(localized: "settings.notifications.systemDisabledIos"), true) : nil) {
+                ToggleRow(label: "settings.notifications.notificationBanners", isOn: $prefs.notificationBanners)
             }
 
             if let rules {
@@ -47,26 +45,24 @@ struct NotificationSettingsPage: View {
                 }
                 SettingsSection(title: "settings.notifications.keywordsLabel",
                                 note: "settings.notifications.keywordsNote") {
-                    VStack(alignment: .leading, spacing: WZ.Space.space4) {
-                        HStack(spacing: WZ.Space.space4) {
-                            TextField("", text: $keyword, prompt: Text(String(localized: "settings.notifications.keywordPlaceholder")).foregroundColor(theme.textMuted))
-                                .textInputAutocapitalization(.never)
-                                .wizardField()
-                                .onSubmit { Task { await addKeyword() } }
-                            Button(String(localized: "common.add")) { Task { await addKeyword() } }
-                                .buttonStyle(PrimaryButtonStyle())
-                                .frame(width: WZ.SizeAvatar.xl)
-                                .disabled(busy || keyword.trimmingCharacters(in: .whitespaces).isEmpty)
-                        }
-                        if rules.keywords.isEmpty {
-                            Text(String(localized: "settings.notifications.noKeywords"))
-                                .font(.wizard(WZ.FontSize.sm))
-                                .foregroundStyle(theme.textMuted)
-                        }
-                        FlowChips(items: rules.keywords) { word in
-                            Task { await run { try await session.requireClient.removeNotificationKeyword(keyword: word) } }
+                    ForEach(rules.keywords, id: \.self) { word in
+                        HStack {
+                            Text(word)
+                            Spacer(minLength: WZ.Space.space4)
+                            Button {
+                                Task { await run { try await session.requireClient.removeNotificationKeyword(keyword: word) } }
+                            } label: {
+                                Image("ph-x-regular").foregroundStyle(theme.textMuted)
+                            }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel(String(localized: "common.remove"))
                         }
                     }
+                    ActionRow(label: String(localized: "settings.notifications.addKeyword")) {
+                        keyword = ""
+                        addingKeyword = true
+                    }
+                    .disabled(busy)
                 }
             } else {
                 ProgressView().tint(theme.accent).frame(maxWidth: .infinity).padding()
@@ -74,6 +70,10 @@ struct NotificationSettingsPage: View {
             if let error { StatusText(text: error) }
         }
         .task { await reload() }
+        .textEntryAlert("settings.notifications.addKeyword", isPresented: $addingKeyword, text: $keyword,
+                        placeholder: String(localized: "settings.notifications.keywordPlaceholder")) { _ in
+            Task { await addKeyword() }
+        }
         .onChange(of: prefs.notificationBanners) { _, on in
             guard on else { return }
             Task { await requestAuthorization() }
@@ -143,32 +143,6 @@ struct NotificationSettingsPage: View {
         let center = UNUserNotificationCenter.current()
         let granted = (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) ?? false
         bannersDenied = !granted
-    }
-}
-
-private struct FlowChips: View {
-    let items: [String]
-    let onRemove: (String) -> Void
-    @Environment(\.theme) private var theme
-
-    var body: some View {
-        WrapLayout(spacing: WZ.Space.space3) {
-            ForEach(items, id: \.self) { item in
-                HStack(spacing: WZ.Space.space2) {
-                    Text(item).font(.wizard(WZ.FontSize.sm, .medium))
-                    Button {
-                        onRemove(item)
-                    } label: {
-                        Image("ph-x-regular").font(.system(size: WZ.SizeIcon.xs, weight: .bold))
-                    }
-                    .accessibilityLabel(String(localized: "common.remove"))
-                }
-                .foregroundStyle(theme.textPrimary)
-                .padding(.horizontal, WZ.Space.space4)
-                .frame(height: WZ.Space.space8)
-                .background(theme.bgTertiary, in: Capsule())
-            }
-        }
     }
 }
 

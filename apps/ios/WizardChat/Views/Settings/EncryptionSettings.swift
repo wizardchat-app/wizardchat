@@ -20,37 +20,31 @@ struct EncryptionSettings: View {
 
     var body: some View {
         SettingsPage(title: "settings.encryption.title") {
-            SettingsSection {
-                HStack(spacing: WZ.Space.space5) {
-                    VStack(alignment: .leading, spacing: WZ.Space.space1) {
-                        Text(String(localized: "settings.encryption.endToEnd"))
-                        Text(hasIdentity == false ? String(localized: "settings.encryption.notSetUpNote")
-                                                  : String(localized: "settings.encryption.activeNote"))
-                            .font(.wizard(WZ.FontSize.sm))
-                            .foregroundStyle(theme.textMuted)
-                    }
-                    Spacer(minLength: WZ.Space.space4)
+            SettingsSection(note: hasIdentity == false ? "settings.encryption.notSetUpNote" : "settings.encryption.activeNote") {
+                LabeledContent {
                     switch hasIdentity {
                     case nil:
                         ProgressView().tint(theme.accent)
                     case false?:
                         EmptyView()
                     case true?:
-                        Label(String(localized: "settings.encryption.active"), image: "ph-check-circle-fill")
-                            .font(.wizard(WZ.FontSize.sm, .semibold))
-                            .foregroundStyle(theme.success)
+                        HStack(spacing: WZ.Space.space2) {
+                            Image("ph-check-circle-fill")
+                            Text(String(localized: "settings.encryption.active"))
+                        }
+                        .foregroundStyle(theme.success)
                     }
+                } label: {
+                    Text(String(localized: "settings.encryption.endToEnd"))
                 }
                 if hasIdentity == false {
-                    Button(String(localized: "verification.session.setupButton")) { setup.run(session) }
-                        .buttonStyle(PrimaryButtonStyle())
+                    ActionRow(label: String(localized: "verification.session.setupButton"), busy: setup.busy) { setup.run(session) }
                         .disabled(setup.busy)
                 }
             }
 
-            SettingsSection {
+            SettingsSection(note: "settings.encryption.excludeInsecureNote") {
                 ToggleRow(label: "settings.encryption.excludeInsecure",
-                          note: "settings.encryption.excludeInsecureNote",
                           isOn: Binding(get: { excludeInsecure }, set: { value in
                               excludeInsecure = value
                               session.setExcludeInsecureDevices(value)
@@ -62,28 +56,20 @@ struct EncryptionSettings: View {
                 SettingsSection(title: "settings.encryption.recoveryKey",
                                 note: hasRecoveryKey ? "settings.encryption.recoveryKeyActiveNote"
                                                      : "settings.encryption.recoveryKeyMissingNote") {
-                    Button {
+                    ActionRow(label: String(localized: hasRecoveryKey ? "settings.encryption.changeRecoveryKey"
+                                                                      : "settings.encryption.setUpRecoveryKey"),
+                              busy: setup.busy) {
                         if hasRecoveryKey { confirmChangeKey = true } else { createRecoveryKey(replace: false) }
-                    } label: {
-                        HStack {
-                            if setup.busy { ProgressView().tint(theme.accent) }
-                            Text(String(localized: hasRecoveryKey ? "settings.encryption.changeRecoveryKey"
-                                                                  : "settings.encryption.setUpRecoveryKey"))
-                        }
                     }
                     .disabled(setup.busy)
                 }
             }
 
             if hasIdentity == true {
-                SettingsSection(title: "settings.encryption.reset", note: "settings.encryption.resetNote") {
-                    Button(role: .destructive) { confirmReset = true } label: {
-                        HStack {
-                            if setup.busy { ProgressView().tint(theme.danger) }
-                            Text(String(localized: "settings.encryption.resetButton"))
-                        }
+                SettingsSection(note: "settings.encryption.resetNote") {
+                    ActionRow(label: String(localized: "settings.encryption.resetButton"), role: .destructive, busy: setup.busy) {
+                        confirmReset = true
                     }
-                    .foregroundStyle(theme.danger)
                     .disabled(setup.busy)
                 }
             }

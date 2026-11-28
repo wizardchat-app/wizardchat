@@ -137,22 +137,21 @@ struct RolesPermissionsView: View {
     private struct Permission: Identifiable {
         let id: String
         let title: LocalizedStringKey
-        let icon: String
         let key: String
         var event: String?
         let fallback: Int64
     }
 
     private let permissions: [Permission] = [
-        .init(id: "send", title: "room.settings.permissions.rows.send_message", icon: "ph-chat-circle-regular", key: "events_default", fallback: 0),
-        .init(id: "invite", title: "room.members.invite", icon: "ph-user-plus-regular", key: "invite", fallback: 0),
-        .init(id: "kick", title: "room.settings.permissions.removePeople", icon: "ph-user-minus-regular", key: "kick", fallback: 50),
-        .init(id: "ban", title: "room.settings.permissions.banPeople", icon: "ph-prohibit-regular", key: "ban", fallback: 50),
-        .init(id: "redact", title: "room.settings.permissions.deleteOthersMessages", icon: "ph-trash-regular", key: "redact", fallback: 50),
-        .init(id: "name", title: "room.settings.permissions.changeName", icon: "ph-text-aa-regular", key: "events", event: "m.room.name", fallback: 50),
-        .init(id: "topic", title: "room.settings.permissions.rows.change_topic", icon: "ph-text-align-left-regular", key: "events", event: "m.room.topic", fallback: 50),
-        .init(id: "avatar", title: "room.settings.permissions.changePicture", icon: "ph-image-regular", key: "events", event: "m.room.avatar", fallback: 50),
-        .init(id: "state", title: "room.settings.permissions.rows.other_state_events", icon: "ph-gear-regular", key: "state_default", fallback: 50),
+        .init(id: "send", title: "room.settings.permissions.rows.send_message", key: "events_default", fallback: 0),
+        .init(id: "invite", title: "room.members.invite", key: "invite", fallback: 0),
+        .init(id: "kick", title: "room.settings.permissions.removePeople", key: "kick", fallback: 50),
+        .init(id: "ban", title: "room.settings.permissions.banPeople", key: "ban", fallback: 50),
+        .init(id: "redact", title: "room.settings.permissions.deleteOthersMessages", key: "redact", fallback: 50),
+        .init(id: "name", title: "room.settings.permissions.changeName", key: "events", event: "m.room.name", fallback: 50),
+        .init(id: "topic", title: "room.settings.permissions.rows.change_topic", key: "events", event: "m.room.topic", fallback: 50),
+        .init(id: "avatar", title: "room.settings.permissions.changePicture", key: "events", event: "m.room.avatar", fallback: 50),
+        .init(id: "state", title: "room.settings.permissions.rows.other_state_events", key: "state_default", fallback: 50),
     ]
 
     var body: some View {
@@ -224,14 +223,30 @@ struct RolesPermissionsView: View {
     }
 
     private func permissionRow(_ permission: Permission, current: Int64) -> some View {
-        Picker(selection: Binding(get: { Self.closest(current) }, set: { level in
-            if level != Self.closest(current) { pending = (permission, level.rawValue) }
-        })) {
-            ForEach(RoleLevel.allCases) { level in
-                Text(level.whoTitle).tag(level)
+        Menu {
+            Picker(selection: Binding(get: { Self.closest(current) }, set: { level in
+                if level != Self.closest(current) { pending = (permission, level.rawValue) }
+            })) {
+                ForEach(RoleLevel.allCases) { level in
+                    Text(level.whoTitle).tag(level)
+                }
+            } label: {
+                EmptyView()
             }
         } label: {
-            Label(permission.title, image: permission.icon)
+            HStack(spacing: WZ.Space.space4) {
+                Text(permission.title)
+                    .foregroundStyle(theme.textPrimary)
+                    .multilineTextAlignment(.leading)
+                Spacer(minLength: WZ.Space.space4)
+                HStack(spacing: WZ.Space.space2) {
+                    Text(Self.closest(current).whoTitle)
+                    Image("ph-caret-up-down-regular").font(.system(size: WZ.SizeIcon.xs))
+                }
+                .foregroundStyle(theme.textMuted)
+                .fixedSize()
+            }
+            .contentShape(Rectangle())
         }
         .disabled(!rights.canEditLevels)
     }

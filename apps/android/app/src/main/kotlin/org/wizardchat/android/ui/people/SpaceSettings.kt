@@ -26,6 +26,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -171,11 +172,17 @@ fun SpaceSettingsSheet(space: SpaceSummary, roomList: RoomListModel, onDismiss: 
                         if (canEdit) {
                             item {
                                 GroupedSection(header = tr("room.settings.general.title")) {
-                                    FormField(name, { name = it }, tr("common.name"))
+                                    LabeledFormField(tr("common.name")) {
+                                        FormField(name, { name = it }, tr("common.name"), horizontalPadding = 0.dp, verticalPadding = WZ.Space.space1)
+                                    }
                                     RowDivider()
-                                    FormField(topic, { topic = it }, tr("room.topic"), maxLines = 4)
-                                    RowDivider()
-                                    ActionRow(tr("common.save"), null, ::save, enabled = !saving && (name to topic) != original)
+                                    LabeledFormField(tr("room.topic")) {
+                                        FormField(topic, { topic = it }, tr("room.topicPlaceholder"), maxLines = 4, horizontalPadding = 0.dp, verticalPadding = WZ.Space.space1)
+                                    }
+                                    if ((name to topic) != original) {
+                                        RowDivider()
+                                        ActionRow(tr("common.save"), null, ::save, enabled = !saving)
+                                    }
                                 }
                             }
                         }

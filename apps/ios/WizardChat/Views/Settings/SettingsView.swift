@@ -296,6 +296,7 @@ struct SettingsPage<Content: View>: View {
 struct SettingsSection<Content: View>: View {
     var title: LocalizedStringKey?
     var note: LocalizedStringKey?
+    var status: (String, Bool)?
     @ViewBuilder let content: () -> Content
     @Environment(\.theme) private var theme
 
@@ -304,14 +305,107 @@ struct SettingsSection<Content: View>: View {
             content()
         } header: {
             if let title {
-                Text(title).foregroundStyle(theme.textMuted)
+                Text(title).settingsFootnote()
             }
         } footer: {
-            if let note {
-                Text(note).foregroundStyle(theme.textMuted)
+            if note != nil || status != nil {
+                VStack(alignment: .leading, spacing: WZ.Space.space2) {
+                    if let note { Text(note) }
+                    if let status { StatusText(text: status.0, isError: status.1) }
+                }
+                .settingsFootnote()
             }
         }
         .listRowBackground(theme.groupedRow)
+    }
+}
+
+extension View {
+    func settingsFootnote() -> some View { modifier(SettingsFootnote()) }
+}
+
+private struct SettingsFootnote: ViewModifier {
+    @Environment(\.theme) private var theme
+
+    func body(content: Content) -> some View {
+        content.font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.textMuted)
+    }
+}
+
+struct ActionRow: View {
+    let label: String
+    var role: ButtonRole?
+    var busy = false
+    let action: () -> Void
+    @Environment(\.theme) private var theme
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        Button(role: role, action: action) {
+            HStack {
+                Text(label)
+                Spacer(minLength: WZ.Space.space4)
+                if busy { ProgressView().tint(theme.textMuted) }
+            }
+            .contentShape(Rectangle())
+        }
+        .foregroundStyle(!isEnabled ? theme.textMuted : role == .destructive ? theme.danger : theme.control)
+    }
+}
+
+struct EditRow: View {
+    let label: LocalizedStringKey
+    let value: String
+    var placeholder: String = ""
+    let action: () -> Void
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: WZ.Space.space4) {
+                Text(label).foregroundStyle(theme.textPrimary)
+                Spacer(minLength: WZ.Space.space4)
+                Text(value.isEmpty ? placeholder : value)
+                    .foregroundStyle(theme.textMuted)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+extension View {
+    func textEntryAlert(
+        _ title: LocalizedStringKey,
+        isPresented: Binding<Bool>,
+        text: Binding<String>,
+        placeholder: String,
+        confirm: LocalizedStringKey = "common.add",
+        capitalization: TextInputAutocapitalization = .never,
+        isValid: @escaping (String) -> Bool = { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty },
+        onConfirm: @escaping (String) -> Void
+    ) -> some View {
+        alert(title, isPresented: isPresented) {
+            TextField(placeholder, text: text)
+                .textInputAutocapitalization(capitalization)
+                .autocorrectionDisabled()
+            Button(confirm) { onConfirm(text.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines)) }
+                .disabled(!isValid(text.wrappedValue))
+            Button("common.cancel", role: .cancel) {}
+        }
+    }
+}
+
+struct InlineActionStyle: ButtonStyle {
+    @Environment(\.theme) private var theme
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(!isEnabled ? theme.textMuted : configuration.role == .destructive ? theme.danger : theme.control)
+            .opacity(configuration.isPressed ? 0.5 : 1)
     }
 }
 
