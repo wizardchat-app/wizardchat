@@ -417,7 +417,7 @@ private struct PackEditorView: View {
                 .padding(.vertical, WZ.Space.space3)
                 if pending != nil {
                     HStack {
-                        TextField("shortcode", text: $shortcode)
+                        TextField(String(localized: "room.settings.emojis.shortcodePlaceholder"), text: $shortcode)
                             .textInputAutocapitalization(.never).autocorrectionDisabled()
                         Button(String(localized: "common.add")) { Task { await addImage() } }
                             .disabled(shortcode.trimmingCharacters(in: CharacterSet(charactersIn: ": ")).isEmpty)
@@ -438,7 +438,7 @@ private struct PackEditorView: View {
             Task { await upload(item) }
         }
         .alert(String(localized: "common.rename"), isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
-            TextField("shortcode", text: $newCode).textInputAutocapitalization(.never)
+            TextField(String(localized: "room.settings.emojis.shortcodePlaceholder"), text: $newCode).textInputAutocapitalization(.never)
             Button(String(localized: "common.save")) { if let old = renaming { Task { await rename(old, to: newCode) } } }
             Button(String(localized: "common.cancel"), role: .cancel) {}
         }

@@ -325,7 +325,7 @@ internal fun PackEditorScreen(roomId: String, stateKey: String, initial: JsonObj
                     if (pending != null) {
                         RowDivider()
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            FormField(shortcode, { shortcode = it }, "shortcode", Modifier.weight(1f), plain = true)
+                            FormField(shortcode, { shortcode = it }, tr("room.settings.emojis.shortcodePlaceholder"), Modifier.weight(1f), plain = true)
                             BarTextButton(tr("common.add"), ::addImage, enabled = cleanCode(shortcode).isNotEmpty())
                         }
                     }

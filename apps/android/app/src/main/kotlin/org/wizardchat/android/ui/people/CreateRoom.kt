@@ -188,7 +188,7 @@ fun CreateRoomSheet(
                             ) {
                                 Text("#", style = wizardFont(WZ.FontSize.lg), color = theme.textMuted)
                                 Box(Modifier.weight(1f)) {
-                                    FormField(alias, { alias = it }, "address", plain = true, horizontalPadding = WZ.Space.space0)
+                                    FormField(alias, { alias = it }, tr("room.create.addressPlaceholder"), plain = true, horizontalPadding = WZ.Space.space0)
                                 }
                                 Text(":$server", style = wizardFont(WZ.FontSize.lg), color = theme.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }

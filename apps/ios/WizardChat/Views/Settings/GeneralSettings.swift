@@ -179,7 +179,7 @@ private struct ChatPreview: View {
     var body: some View {
         let now = Date()
         let myId = session.userId ?? "@you:wizardchat.org"
-        let myName = session.displayName ?? session.userId ?? "You"
+        let myName = session.displayName ?? session.userId ?? String(localized: "nav.you")
         VStack(spacing: WZ.Space.space0) {
             MessageRow(entry: entry(
                 id: "preview-1", text: "settings.appearance.previewOtherMessage",

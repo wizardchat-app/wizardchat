@@ -196,7 +196,7 @@ internal fun EmojisSettings(onBack: () -> Unit) {
                 )
                 if (pendingImage != null) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4)) {
-                        WizardTextField(shortcode, { shortcode = it }, "shortcode", Modifier.weight(1f))
+                        WizardTextField(shortcode, { shortcode = it }, tr("room.settings.emojis.shortcodePlaceholder"), Modifier.weight(1f))
                         PrimaryButton(
                             tr("common.save"),
                             { addImage() },

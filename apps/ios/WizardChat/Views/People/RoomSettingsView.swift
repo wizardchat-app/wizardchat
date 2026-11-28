@@ -405,7 +405,7 @@ struct CreateRoomView: View {
                     Section {
                         HStack(spacing: WZ.Space.space1) {
                             Text("#").foregroundStyle(theme.textMuted)
-                            TextField("address", text: $alias)
+                            TextField(String(localized: "room.create.addressPlaceholder"), text: $alias)
                                 .textInputAutocapitalization(.never)
                                 .autocorrectionDisabled()
                             Text(":\(server)").foregroundStyle(theme.textMuted).lineLimit(1)

@@ -57,7 +57,7 @@ struct EmojisSettings: View {
                     }
                     if pendingImage != nil {
                         HStack(spacing: WZ.Space.space4) {
-                            TextField("", text: $shortcode, prompt: Text("shortcode").foregroundColor(theme.textMuted))
+                            TextField("", text: $shortcode, prompt: Text(String(localized: "room.settings.emojis.shortcodePlaceholder")).foregroundColor(theme.textMuted))
                                 .textInputAutocapitalization(.never)
                                 .autocorrectionDisabled()
                                 .wizardField()
@@ -270,7 +270,7 @@ private struct SelectPacksSheet: View {
                         HStack {
                             VStack(alignment: .leading, spacing: WZ.Space.space1) {
                                 Text(pack.name).font(.wizard(WZ.FontSize.md, .medium)).foregroundStyle(theme.textPrimary)
-                                Text("\(pack.roomName) · \(pack.count == 1 ? "1 image" : "\(pack.count) images")")
+                                Text("\(pack.roomName) · \(L10n.format("settings.emojisStickers.imageCount", pack.count))")
                                     .font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.textMuted)
                             }
                             Spacer()

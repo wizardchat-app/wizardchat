@@ -320,7 +320,7 @@ private fun ThemeSwatch(fill: Brush, label: String, selected: Boolean, onClick: 
 private fun ChatPreview() {
     val session = LocalSession.current
     val now = remember { System.currentTimeMillis() }
-    val ownName = session.displayName ?: session.userId ?: "You"
+    val ownName = session.displayName ?: session.userId ?: tr("nav.you")
     Column(Modifier.fillMaxWidth().padding(vertical = WZ.Space.space4)) {
         PreviewMessage(
             "Merlin",
