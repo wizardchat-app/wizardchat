@@ -25,6 +25,7 @@ import { FilePreviewModal, previewKind } from './FilePreview';
 import { CopyButton } from '@/app/components/Button';
 import { Tooltip } from '@/app/components/Tooltip';
 import { highlightQuery } from '@/app/hooks/useSearch';
+import { isDesktop } from '@/bridge/desktop';
 import { useRoom } from '@/app/data';
 import {
   renderTextContent,
@@ -734,7 +735,7 @@ export function MessageContent({
           onError={src ? onMediaError : undefined}
           className={css.mediaFill}
         />
-        {src && (
+        {src && !isDesktop && (
           <button
             type="button"
             className={css.videoExpandBtn}
