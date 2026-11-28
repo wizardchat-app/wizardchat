@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { useAtom, useSetAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
-import { ArrowSquareOutIcon, YoutubeLogoIcon } from '@phosphor-icons/react';
+import { ArrowSquareOutIcon, MinusIcon, YoutubeLogoIcon } from '@phosphor-icons/react';
+import { Tooltip } from '@/app/components/Tooltip';
 import {
   expectedPosition,
+  watchInviteHiddenAtom,
   watchingVideoIdAtom,
   youtubeConsentAtom,
   youtubeWatchUrl,
@@ -23,6 +25,23 @@ export function WatchTogetherInvite({ state, startedByName, compact }: Props) {
   const [consent, setConsent] = useAtom(youtubeConsentAtom);
   const setWatching = useSetAtom(watchingVideoIdAtom);
   const [asking, setAsking] = useState(false);
+  const setHidden = useSetAtom(watchInviteHiddenAtom);
+  const hide = (
+    <Tooltip content={t('call.watchTogether.hide')}>
+      <button
+        type="button"
+        className={css.inviteHide}
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={(e) => {
+          e.stopPropagation();
+          setHidden(true);
+        }}
+        aria-label={t('call.watchTogether.hide')}
+      >
+        <MinusIcon size={14} weight="bold" />
+      </button>
+    </Tooltip>
+  );
 
   const watch = () => {
     if (consent) setWatching(state.videoId);
@@ -32,6 +51,7 @@ export function WatchTogetherInvite({ state, startedByName, compact }: Props) {
   if (asking) {
     return (
       <div className={compact ? css.inviteCompact : css.invite}>
+        {!compact && hide}
         <p className={css.inviteTitle}>{t('call.watchTogether.consentTitle')}</p>
         <p className={css.inviteBody}>{t('call.watchTogether.consentBody')}</p>
         <div className={css.inviteActions}>
@@ -55,6 +75,7 @@ export function WatchTogetherInvite({ state, startedByName, compact }: Props) {
 
   return (
     <div className={compact ? css.inviteCompact : css.invite}>
+      {!compact && hide}
       {!compact && (
         <span className={css.playerTop}>
           <WatchViewers />

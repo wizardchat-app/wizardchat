@@ -20,6 +20,8 @@ import { IncomingCallOverlay } from './IncomingCallOverlay';
 import { CallControlBar } from './CallControlBar';
 import { CallStage } from './stage/CallStage';
 import { WatchPlayerHost } from './watchTogether/WatchStage';
+import { watchingVideoIdAtom } from './watchTogether/watchTogether';
+import { currentRoomIdAtom } from '@/app/store/atoms/rooms';
 import { useReturnToCall } from './useReturnToCall';
 import * as css from './CallLayer.css';
 import { DOCKED_HEADER_HEIGHT } from './CallLayer.css';
@@ -30,7 +32,7 @@ interface Props {
 
 const DEFAULT_DOCKED_HEIGHT = 360;
 const RATIO_W_TO_H = 16 / 9;
-const MIN_DOCKED_HEIGHT = 280;
+const MIN_DOCKED_HEIGHT = 340;
 const MAX_DOCKED_HEIGHT_FRACTION = 0.5;
 
 const SNAP_FULLSCREEN_OVERDRAG_PX = 48;
@@ -46,7 +48,7 @@ function computeDockedDefaultHeight(el: HTMLElement): number {
 }
 
 const PIP_W = 420;
-const PIP_H = 270;
+const PIP_H = 350;
 const PIP_BOTTOM = 88;
 const PIP_RIGHT = 24;
 
@@ -77,6 +79,8 @@ export function CallLayer({ client }: Props) {
   const [isDragging, setIsDragging] = useState(false);
   const [snapFullscreen, setSnapFullscreen] = useState(false);
   const callActions = useAtomValue(callActionsAtom);
+  const currentRoomId = useAtomValue(currentRoomIdAtom);
+  const setWatching = useSetAtom(watchingVideoIdAtom);
 
   const pipPosRef = useRef<{ x: number; y: number } | null>(null);
   const cancelCollapseRef = useRef<(() => void) | null>(null);
@@ -255,7 +259,7 @@ export function CallLayer({ client }: Props) {
           if (el) el.style.transition = snap ? `height ${SNAP_ANIMATION_MS}ms ease` : 'none';
         }
         const available = el?.parentElement?.clientHeight ?? window.innerHeight;
-        setDockedHeight(snap ? available : Math.max(120, Math.min(raw, maxHeight)));
+        setDockedHeight(snap ? available : Math.max(MIN_DOCKED_HEIGHT, Math.min(raw, maxHeight)));
       };
       const handleMouseUp = () => {
         setIsDragging(false);
@@ -349,7 +353,10 @@ export function CallLayer({ client }: Props) {
                 type="button"
                 className={css.pipNavBtn}
                 onMouseDown={(e) => e.stopPropagation()}
-                onClick={() => callActions?.setPresentation('room')}
+                onClick={() => {
+                  if (currentRoomId !== ui.roomId) setWatching(null);
+                  callActions?.setPresentation('room');
+                }}
                 aria-label={t('common.close')}
               >
                 <XIcon size={18} />
@@ -383,10 +390,7 @@ export function CallLayer({ client }: Props) {
       {inCall &&
         callSession &&
         containerEl &&
-        createPortal(
-          <WatchPlayerHost roomId={callSession.roomId} rootRef={containerRef} />,
-          containerEl
-        )}
+        createPortal(<WatchPlayerHost rootRef={containerRef} />, containerEl)}
 
       {inCall &&
         joined &&

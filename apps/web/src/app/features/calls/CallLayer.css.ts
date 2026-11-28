@@ -32,7 +32,7 @@ export const pip = style({
   right: '24px',
   bottom: '88px',
   width: '420px',
-  height: '270px',
+  height: '350px',
   borderRadius: '12px',
   overflow: 'hidden',
   boxShadow: '0 8px 32px rgba(0,0,0,0.6)',

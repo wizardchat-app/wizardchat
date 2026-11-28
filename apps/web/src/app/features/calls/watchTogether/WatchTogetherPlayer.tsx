@@ -1,28 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  ArrowsOutSimpleIcon,
-  DotsThreeVerticalIcon,
-  EyeSlashIcon,
-  QueueIcon,
-  SkipForwardIcon,
-  YoutubeLogoIcon,
-} from '@phosphor-icons/react';
-import { useSetAtom } from 'jotai';
-import { Tooltip } from '@/app/components/Tooltip';
-import { Popover } from '@/app/components/Popover';
+import { useAtomValue, useSetAtom } from 'jotai';
 import {
   expectedPosition,
-  watchingVideoIdAtom,
+  watchDurationAtom,
+  watchVolumeAtom,
   type WatchPatch,
   type WatchState,
 } from './watchTogether';
-import { WatchViewers } from './WatchViewers';
 import { getMatrixClientOrNull } from '@/client/initMatrix';
-import { useProfile } from '@/app/data';
 import { YT_STATE, createYouTubePlayer, type YTPlayer } from './youtube';
 import * as css from './WatchTogether.css';
-import * as menuCss from '../CallControlBar.css';
 
 const IN_SYNC_S = 0.3;
 const NUDGE_MAX_S = 3;
@@ -52,20 +40,9 @@ interface Props {
   compact?: boolean;
   onUpdate: (patch: WatchPatch) => void;
   onAdvance: (fromVideoId: string) => boolean;
-  onQueue?: () => void;
-  onSkip?: () => void;
-  onFocus?: () => void;
 }
 
-export function WatchTogetherPlayer({
-  state,
-  compact,
-  onUpdate,
-  onAdvance,
-  onQueue,
-  onSkip,
-  onFocus,
-}: Props) {
+export function WatchTogetherPlayer({ state, compact, onUpdate, onAdvance }: Props) {
   const { t } = useTranslation();
   const hostRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<YTPlayer | null>(null);
@@ -83,9 +60,14 @@ export function WatchTogetherPlayer({
   onUpdateRef.current = onUpdate;
   const onAdvanceRef = useRef(onAdvance);
   onAdvanceRef.current = onAdvance;
-  const setWatching = useSetAtom(watchingVideoIdAtom);
-  const menuRef = useRef<HTMLSpanElement>(null);
-  const [menuOpen, setMenuOpen] = useState(false);
+  const setDuration = useSetAtom(watchDurationAtom);
+  const volume = useAtomValue(watchVolumeAtom);
+  const volumeRef = useRef(volume);
+  volumeRef.current = volume;
+  const applyVolume = useCallback((player: YTPlayer) => {
+    player.setVolume(volumeRef.current.volume);
+    player.setMuted(volumeRef.current.muted);
+  }, []);
   const [failed, setFailed] = useState<'video' | 'bridge' | null>(null);
   const client = getMatrixClientOrNull();
   const myId = client?.userId() ?? '';
@@ -175,6 +157,7 @@ export function WatchTogetherPlayer({
         start: expectedPosition(initial),
         onReady: () => {
           readyRef.current = true;
+          if (playerRef.current) applyVolume(playerRef.current);
           apply(stateRef.current);
         },
         onStateChange: handlePlayerState,
@@ -190,7 +173,17 @@ export function WatchTogetherPlayer({
       playerRef.current?.destroy();
       playerRef.current = null;
     };
-  }, [apply, handlePlayerState, handleRateChange]);
+  }, [apply, applyVolume, handlePlayerState, handleRateChange]);
+
+  useEffect(() => {
+    const player = playerRef.current;
+    if (player && readyRef.current) applyVolume(player);
+  }, [volume, applyVolume]);
+
+  useEffect(() => {
+    setDuration(0);
+    return () => setDuration(0);
+  }, [state.videoId, setDuration]);
 
   useEffect(() => apply(state), [state, apply]);
 
@@ -201,6 +194,7 @@ export function WatchTogetherPlayer({
       const player = playerRef.current;
       const s = stateRef.current;
       if (!player || !readyRef.current) return;
+      if (player.getVideoData?.().video_id === s.videoId) setDuration(player.getDuration());
       const playerState = player.getPlayerState();
       const current = player.getCurrentTime();
       const now = Date.now();
@@ -280,132 +274,17 @@ export function WatchTogetherPlayer({
       }
     }, TICK_MS);
     return () => clearInterval(timer);
-  }, [myId]);
-
-  const waitingFor = state.waitingFor && state.waitingFor !== myId ? state.waitingFor : null;
-  const { data: waitingProfile } = useProfile(waitingFor);
-  const waitingName = waitingFor ? (waitingProfile?.displayName ?? waitingFor) : null;
+  }, [myId, setDuration]);
 
   return (
     <div className={compact ? css.playerCompact : css.player}>
       <div ref={hostRef} className={css.playerHost} />
-      {waitingName && !failed && (
-        <div className={css.playerWaiting}>
-          {t('call.watchTogether.waitingFor', { name: waitingName })}
-        </div>
-      )}
       {failed && (
         <div className={css.playerError}>
           {failed === 'bridge'
             ? t('call.watchTogether.playerUnavailable')
             : t('call.watchTogether.unavailable')}
         </div>
-      )}
-      {!compact && (
-        <>
-          <span className={css.playerTop}>
-            <span className={css.playerLabel}>
-              <YoutubeLogoIcon size={14} weight="fill" />
-              {t('call.watchTogether.name')}
-            </span>
-            <WatchViewers />
-          </span>
-          <div className={css.playerBar}>
-            <span className={css.playerButtons}>
-              {onFocus && (
-                <Tooltip content={t('call.watchTogether.focus')}>
-                  <button
-                    type="button"
-                    className={css.playerButton}
-                    onClick={onFocus}
-                    aria-label={t('call.watchTogether.focus')}
-                  >
-                    <ArrowsOutSimpleIcon size={14} />
-                  </button>
-                </Tooltip>
-              )}
-            </span>
-          </div>
-          <span ref={menuRef} className={menuOpen ? css.playerMenuOpen : css.playerMenu}>
-            <Tooltip content={t('common.moreOptions')}>
-              <button
-                type="button"
-                className={css.playerMenuBtn}
-                onClick={() => setMenuOpen((open) => !open)}
-                aria-label={t('common.moreOptions')}
-                aria-haspopup="menu"
-                aria-expanded={menuOpen}
-              >
-                <DotsThreeVerticalIcon size={16} weight="bold" />
-              </button>
-            </Tooltip>
-          </span>
-          <Popover
-            open={menuOpen}
-            onClose={() => setMenuOpen(false)}
-            anchorRef={menuRef}
-            placement="top"
-            role="menu"
-            dense
-          >
-            <div className={menuCss.menu}>
-              {onQueue && (
-                <button
-                  type="button"
-                  role="menuitem"
-                  className={menuCss.menuItem}
-                  data-call-panel-toggle
-                  onClick={() => {
-                    setMenuOpen(false);
-                    onQueue();
-                  }}
-                >
-                  <QueueIcon size={16} />
-                  <span className={menuCss.menuItemLabel}>
-                    {t('call.watchTogether.queue.title')}
-                  </span>
-                  {state.queue.length > 0 ? (
-                    <span className={css.playerMenuCount}>{state.queue.length}</span>
-                  ) : (
-                    <span className={menuCss.menuItemSpacer} />
-                  )}
-                </button>
-              )}
-              {onSkip && state.queue.length > 0 && (
-                <button
-                  type="button"
-                  role="menuitem"
-                  className={menuCss.menuItem}
-                  onClick={() => {
-                    setMenuOpen(false);
-                    onSkip();
-                  }}
-                >
-                  <SkipForwardIcon size={16} weight="fill" />
-                  <span className={menuCss.menuItemLabel}>
-                    {t('call.watchTogether.queue.skip')}
-                  </span>
-                  <span className={menuCss.menuItemSpacer} />
-                </button>
-              )}
-              <button
-                type="button"
-                role="menuitem"
-                className={menuCss.menuItem}
-                onClick={() => {
-                  setMenuOpen(false);
-                  setWatching(null);
-                }}
-              >
-                <EyeSlashIcon size={16} />
-                <span className={menuCss.menuItemLabel}>
-                  {t('call.watchTogether.stopWatching')}
-                </span>
-                <span className={menuCss.menuItemSpacer} />
-              </button>
-            </div>
-          </Popover>
-        </>
       )}
     </div>
   );

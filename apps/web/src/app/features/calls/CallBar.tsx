@@ -13,6 +13,7 @@ import { useRoom } from '@/app/data';
 import { useReturnToCall } from './useReturnToCall';
 import { useCallTileVisible } from './useCallParticipants';
 import { useCallSnapshot } from './stage/useCallSnapshot';
+import { NowPlayingPill } from './watchTogether/NowPlayingPill';
 import * as css from './CallBar.css';
 
 export function CallBar() {
@@ -38,57 +39,60 @@ export function CallBar() {
   if (!roomId) return null;
 
   return (
-    <div className={css.bar}>
-      <div className={css.info}>
-        <div className={connected ? css.statusRow : css.statusRowConnecting}>
-          <SpeakerHighIcon size={14} weight="fill" />
-          <span className={css.callStatus}>
-            {reconnecting
-              ? t('call.statusReconnecting')
-              : connected
-                ? t('call.statusConnected')
-                : t('call.statusConnecting')}
-          </span>
+    <div className={css.container}>
+      <NowPlayingPill />
+      <div className={css.bar}>
+        <div className={css.info}>
+          <div className={connected ? css.statusRow : css.statusRowConnecting}>
+            <SpeakerHighIcon size={14} weight="fill" />
+            <span className={css.callStatus}>
+              {reconnecting
+                ? t('call.statusReconnecting')
+                : connected
+                  ? t('call.statusConnected')
+                  : t('call.statusConnecting')}
+            </span>
+          </div>
+          <button type="button" className={css.callerName} onClick={returnToCall}>
+            {roomName}
+          </button>
         </div>
-        <button type="button" className={css.callerName} onClick={returnToCall}>
-          {roomName}
-        </button>
-      </div>
 
-      <div className={css.controls}>
-        <Tooltip content={videoTitle}>
-          <button
-            type="button"
-            className={ui.isVideoMuted ? css.ctrl : css.ctrlActive}
-            onClick={() => actions?.toggleVideo()}
-            aria-label={videoTitle}
-          >
-            {ui.isVideoMuted ? <CamIcon size={16} /> : <CamIcon size={16} weight="fill" />}
-          </button>
-        </Tooltip>
+        <div className={css.controls}>
+          <Tooltip content={videoTitle}>
+            <button
+              type="button"
+              className={ui.isVideoMuted ? css.ctrl : css.ctrlActive}
+              onClick={() => actions?.toggleVideo()}
+              aria-label={videoTitle}
+            >
+              {ui.isVideoMuted ? <CamIcon size={16} /> : <CamIcon size={16} weight="fill" />}
+            </button>
+          </Tooltip>
 
-        <Tooltip content={shareTitle}>
-          <button
-            type="button"
-            className={ui.isScreenSharing ? css.ctrlActive : css.ctrl}
-            onClick={() => actions?.toggleScreenshare()}
-            aria-label={shareTitle}
-            aria-pressed={ui.isScreenSharing}
-          >
-            <MonitorArrowUpIcon size={16} weight={ui.isScreenSharing ? 'fill' : 'regular'} />
-          </button>
-        </Tooltip>
+          <Tooltip content={shareTitle}>
+            <button
+              type="button"
+              className={ui.isScreenSharing ? css.ctrlActive : css.ctrl}
+              onClick={() => actions?.toggleScreenshare()}
+              aria-label={shareTitle}
+              aria-pressed={ui.isScreenSharing}
+            >
+              <MonitorArrowUpIcon size={16} weight={ui.isScreenSharing ? 'fill' : 'regular'} />
+            </button>
+          </Tooltip>
 
-        <Tooltip content={t('call.hangup')}>
-          <button
-            type="button"
-            className={css.leaveBtn}
-            onClick={() => actions?.hangup()}
-            aria-label={t('call.hangup')}
-          >
-            <PhoneXIcon size={16} />
-          </button>
-        </Tooltip>
+          <Tooltip content={t('call.hangup')}>
+            <button
+              type="button"
+              className={css.leaveBtn}
+              onClick={() => actions?.hangup()}
+              aria-label={t('call.hangup')}
+            >
+              <PhoneXIcon size={16} />
+            </button>
+          </Tooltip>
+        </div>
       </div>
     </div>
   );

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useAtom, useAtomValue } from 'jotai';
+import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import {
@@ -13,6 +13,7 @@ import {
   PhoneIcon,
   CaretDownIcon,
   CaretUpIcon,
+  UsersThreeIcon,
 } from '@phosphor-icons/react';
 import type { CallMedia, CallParticipant, RingState, TrackHandle } from '@/call/media';
 import { useClient, useMembers, useRoom } from '@/app/data';
@@ -40,10 +41,11 @@ import {
   watchActionsAtom,
   watchStateAtom,
   watchingVideoIdAtom,
-  watchQueueOpenAtom,
+  watchInviteHiddenAtom,
+  watchFocusRequestAtom,
+  watchFocusedAtom,
 } from '../watchTogether/watchTogether';
 import { WATCH_TILE_KEY, WatchSlot } from '../watchTogether/WatchStage';
-import { WatchQueuePanel } from '../watchTogether/WatchQueuePanel';
 import * as css from './CallStage.css';
 
 function VideoTrack({
@@ -544,9 +546,9 @@ export function CallStage() {
   const watch = useAtomValue(watchStateAtom);
   const watchActions = useAtomValue(watchActionsAtom);
   const watchingVideoId = useAtomValue(watchingVideoIdAtom);
-  const queueOpen = useAtomValue(watchQueueOpenAtom);
-  const watchActive = !!watch && !!watchActions;
-  const watchingNow = watchActive && watchingVideoId === watch.videoId;
+  const inviteHidden = useAtomValue(watchInviteHiddenAtom);
+  const watchingNow = !!watch && !!watchActions && watchingVideoId === watch.videoId;
+  const watchActive = !!watch && !!watchActions && (watchingNow || !inviteHidden);
   const [showNonVideo, setShowNonVideo] = useAtom(showNonVideoParticipantsAtom);
   const hasVideo = watchActive || !!snapshot?.participants.some((p) => p.camera || p.screenShared);
   useEffect(() => {
@@ -579,18 +581,34 @@ export function CallStage() {
     setUi((prev) => (prev.isSpotlight ? prev : { ...prev, isSpotlight: true }));
   }, [watchingNow, watchingVideoId, setUi]);
 
+  const focusRequest = useAtomValue(watchFocusRequestAtom);
+  useEffect(() => {
+    if (!focusRequest) return;
+    setFocusedKey(WATCH_TILE_KEY);
+    setUi((prev) => (prev.isSpotlight ? prev : { ...prev, isSpotlight: true }));
+  }, [focusRequest, setUi]);
+
   const compact = view === 'tile';
   const docked = view === 'docked';
-  const stageView = compact || ui.isSpotlight;
-  const grid = useGridLayout(tiles.length);
+  const gridTiles = tiles.filter((tile) => tile.kind !== 'watch');
+  const stageView = compact || ui.isSpotlight || (watchActive && gridTiles.length === 0);
+  const grid = useGridLayout(gridTiles.length);
 
   const people = tiles.filter((tile): tile is ParticipantTile => tile.kind === 'participant');
+  const watchTile = tiles.find((tile) => tile.kind === 'watch');
   const focused =
+    (compact && watchingNow ? watchTile : undefined) ??
     tiles.find((tile) => tile.key === focusedKey) ??
     people.find((tile) => tile.screen) ??
     people.find((tile) => tile.participant.speaking && !tile.participant.isLocal) ??
     people.find((tile) => !tile.participant.isLocal) ??
     tiles[0];
+  const watchFocused = stageView && focused?.kind === 'watch';
+  const setWatchFocused = useSetAtom(watchFocusedAtom);
+  useEffect(() => {
+    setWatchFocused(watchFocused);
+    return () => setWatchFocused(false);
+  }, [watchFocused, setWatchFocused]);
 
   if (!session || !snapshot || !roomId) return null;
   const own = snapshot.participants.find((p) => p.isLocal);
@@ -630,17 +648,27 @@ export function CallStage() {
   const watchStartedBy = watch
     ? (lookup(watch.startedBy).member?.displayName ?? watch.startedBy)
     : '';
+  const nameOf = (userId: string) => lookup(userId).member?.displayName ?? userId;
+  const showMini = watchActive && !compact && !docked && !watchFocused;
+  const focusWatch = () => {
+    setFocusedKey(WATCH_TILE_KEY);
+    setUi((prev) => ({ ...prev, isSpotlight: true }));
+  };
 
   const renderTile = (
     tile: StageTile,
-    opts: { focused?: boolean; compact?: boolean; onSelect?: () => void; menu?: boolean }
+    opts: {
+      focused?: boolean;
+      compact?: boolean;
+      onSelect?: () => void;
+      menu?: boolean;
+    }
   ) =>
     tile.kind === 'watch' ? (
       <WatchSlot
         startedByName={watchStartedBy}
-        focused={opts.focused}
-        compact={opts.compact}
-        onSelect={opts.onSelect}
+        nameOf={nameOf}
+        variant={opts.compact ? 'compact' : 'main'}
       />
     ) : (
       <Tile
@@ -671,7 +699,7 @@ export function CallStage() {
     content = (
       <div className={css.dockedRow}>
         {watchActive && (
-          <div className={css.dockedVideo}>
+          <div className={css.dockedWatch}>
             {renderTile({ kind: 'watch', key: WATCH_TILE_KEY }, { compact: true })}
           </div>
         )}
@@ -700,15 +728,27 @@ export function CallStage() {
       </div>
     );
   } else if (stageView) {
-    const others = tiles.filter((tile) => tile.key !== focused.key);
+    const others = tiles.filter((tile) => tile.key !== focused.key && tile.kind !== 'watch');
+    const fill = watchFocused && !compact;
     const hasStrip = !compact && others.length > 0;
     const hideMembers = ui.hideMembers;
     const showStrip = hasStrip && !hideMembers;
     const membersLabel = hideMembers ? t('call.showMembers') : t('call.hideMembers');
     content = (
       <>
-        <div className={css.stageMain}>
-          <div key={focused.key} className={showStrip ? css.stageFocusWithStrip : css.stageFocus}>
+        <div className={fill ? css.stageMainFill : css.stageMain}>
+          <div
+            key={focused.key}
+            className={
+              fill
+                ? hasStrip && hideMembers
+                  ? css.stageFocusFillToggle
+                  : css.stageFocusFill
+                : showStrip
+                  ? css.stageFocusWithStrip
+                  : css.stageFocus
+            }
+          >
             {renderTile(focused, {
               focused: true,
               compact,
@@ -716,19 +756,22 @@ export function CallStage() {
               menu: !compact,
             })}
             {hasStrip && (
-              <button
-                type="button"
-                className={css.stripToggle}
-                onClick={() => setUi((prev) => ({ ...prev, hideMembers: !prev.hideMembers }))}
-                aria-expanded={!hideMembers}
-              >
-                {hideMembers ? (
-                  <CaretUpIcon size={12} weight="bold" />
-                ) : (
-                  <CaretDownIcon size={12} weight="bold" />
-                )}
-                {membersLabel}
-              </button>
+              <Tooltip content={membersLabel}>
+                <button
+                  type="button"
+                  className={hideMembers ? css.stripToggleCollapsed : css.stripToggle}
+                  onClick={() => setUi((prev) => ({ ...prev, hideMembers: !prev.hideMembers }))}
+                  aria-expanded={!hideMembers}
+                  aria-label={membersLabel}
+                >
+                  {hideMembers ? (
+                    <CaretUpIcon size={14} weight="bold" />
+                  ) : (
+                    <CaretDownIcon size={14} weight="bold" />
+                  )}
+                  <UsersThreeIcon size={18} weight="fill" />
+                </button>
+              </Tooltip>
             )}
           </div>
         </div>
@@ -751,7 +794,7 @@ export function CallStage() {
           maxWidth: grid.columns * grid.tileWidth + GRID_GAP * (grid.columns - 1),
         }}
       >
-        {tiles.map((tile) => (
+        {gridTiles.map((tile) => (
           <div key={tile.key} className={css.gridItem} style={{ width: grid.tileWidth }}>
             {renderTile(tile, { onSelect: () => select(tile.key) })}
           </div>
@@ -765,8 +808,13 @@ export function CallStage() {
       <div ref={grid.ref} className={css.area}>
         {content}
       </div>
-      {!compact && watchActive && queueOpen && (
-        <WatchQueuePanel nameOf={(userId) => lookup(userId).member?.displayName ?? userId} />
+      {showMini && (
+        <WatchSlot
+          startedByName={watchStartedBy}
+          nameOf={nameOf}
+          variant="mini"
+          onSelect={focusWatch}
+        />
       )}
       {!compact && panel === 'reactions' && (
         <ReactionsPanel session={session} handRaised={!!own?.handRaised} onClose={closePanel} />

@@ -1,6 +1,12 @@
 import { useEffect, useReducer, useRef } from 'react';
-import { useAtom, useAtomValue, useSetAtom } from 'jotai';
-import { callSessionAtom } from '@/app/store/atoms/call';
+import { useAtom, useAtomValue, useSetAtom, useStore } from 'jotai';
+import {
+  callActionsAtom,
+  callEffectiveViewAtom,
+  callSessionAtom,
+  callUiAtom,
+} from '@/app/store/atoms/call';
+import { currentRoomIdAtom } from '@/app/store/atoms/rooms';
 import { getMatrixClientOrNull } from '@/client/initMatrix';
 import { useCallSnapshot } from '@/app/features/calls/stage/useCallSnapshot';
 import {
@@ -9,6 +15,7 @@ import {
   parseWatchMessage,
   watchActionsAtom,
   watchStateAtom,
+  watchInviteHiddenAtom,
   watchViewersAtom,
   watchingVideoIdAtom,
   isNewer,
@@ -29,6 +36,7 @@ const HEARTBEAT_MS = 10_000;
 const OFFSET_SAMPLES = 10;
 const START_SOUND_WINDOW_S = 5;
 const ADVANCE_GUARD_MS = 5000;
+const AUTO_POP_OUT_DELAY_MS = 150;
 
 export function WatchTogetherController() {
   const session = useAtomValue(callSessionAtom);
@@ -327,6 +335,39 @@ export function WatchTogetherController() {
     }, LATE_JOIN_REQUEST_DELAY_MS);
     return () => clearTimeout(timer);
   }, [session, phase]);
+
+  const setInviteHidden = useSetAtom(watchInviteHiddenAtom);
+  useEffect(() => {
+    if (!state) setInviteHidden(false);
+  }, [state, setInviteHidden]);
+
+  const store = useStore();
+  const view = useAtomValue(callEffectiveViewAtom);
+  const { presentation, roomId: callRoomId } = useAtomValue(callUiAtom);
+  const callActions = useAtomValue(callActionsAtom);
+  const currentRoomId = useAtomValue(currentRoomIdAtom);
+  const watchingNow = !!state && watchingVideoId === state.videoId;
+  const autoPoppedRef = useRef(false);
+
+  useEffect(() => {
+    if (!watchingNow || view !== 'hidden' || !callActions) return;
+    const timer = setTimeout(() => {
+      if (store.get(callEffectiveViewAtom) !== 'hidden') return;
+      autoPoppedRef.current = true;
+      callActions.setPresentation('tile');
+    }, AUTO_POP_OUT_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [watchingNow, view, callActions, store]);
+
+  useEffect(() => {
+    if (presentation !== 'tile') {
+      autoPoppedRef.current = false;
+      return;
+    }
+    if (!autoPoppedRef.current || currentRoomId !== callRoomId) return;
+    autoPoppedRef.current = false;
+    callActions?.setPresentation('room');
+  }, [presentation, currentRoomId, callRoomId, callActions]);
 
   return <WatchTogetherDialog />;
 }

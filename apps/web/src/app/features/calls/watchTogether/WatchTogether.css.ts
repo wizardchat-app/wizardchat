@@ -1,6 +1,5 @@
 import { globalStyle, style } from '@vanilla-extract/css';
 import { vars } from '@/theme/vars.css';
-import { fast } from '@/theme/animations.css';
 
 export const player = style({
   position: 'relative',
@@ -38,61 +37,6 @@ export const playerError = style({
   backgroundColor: 'rgba(0, 0, 0, 0.75)',
 });
 
-export const playerWaiting = style({
-  position: 'absolute',
-  left: '50%',
-  bottom: '16px',
-  transform: 'translateX(-50%)',
-  padding: '6px 12px',
-  borderRadius: '999px',
-  color: '#fff',
-  fontSize: '0.85rem',
-  backgroundColor: 'rgba(0, 0, 0, 0.7)',
-  pointerEvents: 'none',
-  whiteSpace: 'nowrap',
-});
-
-export const playerBar = style({
-  position: 'absolute',
-  top: '50%',
-  left: '8px',
-  right: '8px',
-  transform: 'translateY(-50%)',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'flex-end',
-  gap: '8px',
-  pointerEvents: 'none',
-});
-
-export const playerButtons = style({
-  display: 'flex',
-  flexDirection: 'column',
-  gap: '6px',
-  pointerEvents: 'auto',
-});
-
-const playerButtonBase = {
-  pointerEvents: 'auto',
-  position: 'relative',
-  display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  width: '28px',
-  height: '28px',
-  flexShrink: 0,
-  border: 'none',
-  borderRadius: '50%',
-  backgroundColor: 'rgba(0, 0, 0, 0.6)',
-  color: '#fff',
-  cursor: 'pointer',
-} as const;
-
-export const playerButton = style({
-  ...playerButtonBase,
-  ':hover': { backgroundColor: 'rgba(0, 0, 0, 0.85)' },
-});
-
 export const playerTop = style({
   position: 'absolute',
   top: '8px',
@@ -118,25 +62,6 @@ export const viewersChip = style({
   fontVariantNumeric: 'tabular-nums',
   userSelect: 'none',
   pointerEvents: 'auto',
-});
-
-export const playerLabel = style({
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: '5px',
-  minWidth: 0,
-  padding: '0 8px',
-  borderRadius: '999px',
-  background: '#593695',
-  color: '#ffffff',
-  fontSize: '0.72rem',
-  fontWeight: 700,
-  lineHeight: '20px',
-  whiteSpace: 'nowrap',
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  userSelect: 'none',
-  pointerEvents: 'none',
 });
 
 export const dialogBody = style({
@@ -168,7 +93,26 @@ export const invite = style([
 
 export const inviteCompact = style([invite, { gap: '8px', padding: '10px' }]);
 
-export const inviteIcon = style({ color: '#ff3d3d' });
+export const YOUTUBE_RED = '#ff3d3d';
+
+export const inviteIcon = style({ color: YOUTUBE_RED });
+
+export const inviteHide = style({
+  position: 'absolute',
+  top: '8px',
+  right: '8px',
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  width: '26px',
+  height: '26px',
+  border: 'none',
+  borderRadius: '50%',
+  backgroundColor: 'rgba(255, 255, 255, 0.12)',
+  color: '#fff',
+  cursor: 'pointer',
+  ':hover': { backgroundColor: 'rgba(255, 255, 255, 0.22)' },
+});
 
 export const inviteTitle = style({
   fontSize: '0.95rem',
@@ -235,53 +179,7 @@ export const layer = style({
   borderRadius: vars.radius.md,
 });
 
-export const layerSelect = style({
-  position: 'absolute',
-  inset: 0,
-  border: 'none',
-  padding: 0,
-  background: 'transparent',
-  cursor: 'pointer',
-});
-
-export const playerMenu = style({
-  position: 'absolute',
-  right: '8px',
-  bottom: '8px',
-  zIndex: 3,
-  display: 'inline-flex',
-  opacity: 0,
-  transition: `opacity ${fast}`,
-  selectors: {
-    [`${player}:hover &, &:focus-within`]: { opacity: 1 },
-  },
-});
-
-export const playerMenuOpen = style([playerMenu, { opacity: 1 }]);
-
-export const playerMenuBtn = style({
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  width: '28px',
-  height: '28px',
-  borderRadius: '50%',
-  border: 'none',
-  backgroundColor: 'rgba(0, 0, 0, 0.6)',
-  color: '#fff',
-  cursor: 'pointer',
-  transition: `background-color ${fast}`,
-  ':hover': { backgroundColor: 'rgba(0, 0, 0, 0.8)' },
-});
-
-export const playerMenuCount = style({
-  minWidth: '18px',
-  padding: '0 5px',
-  borderRadius: '999px',
-  backgroundColor: vars.color.bgActive,
-  color: vars.color.textMuted,
-  fontSize: '0.7rem',
-  fontWeight: 600,
-  lineHeight: '18px',
-  textAlign: 'center',
-});
+export const layerMini = style([
+  layer,
+  { zIndex: 86, borderRadius: `0 0 ${vars.radius.md} ${vars.radius.md}` },
+]);

@@ -43,6 +43,8 @@
             videoId: data && data.video_id,
             rate: player.getPlaybackRate ? player.getPlaybackRate() : 1,
             loaded: player.getVideoLoadedFraction ? player.getVideoLoadedFraction() : null,
+            volume: player.getVolume ? player.getVolume() : null,
+            muted: player.isMuted ? player.isMuted() : null,
           });
         }
 
@@ -59,6 +61,11 @@
           else if (command.type === 'cue')
             player.cueVideoById({ videoId: command.videoId, startSeconds: command.seconds });
           else if (command.type === 'rate') player.setPlaybackRate(command.rate);
+          else if (command.type === 'volume') player.setVolume(command.volume);
+          else if (command.type === 'mute') {
+            if (command.muted) player.mute();
+            else player.unMute();
+          }
           status();
         }
 
@@ -130,6 +137,9 @@
                 autoplay: options.autoplay ? 1 : 0,
                 start: Math.floor(options.start || 0),
                 playsinline: 1,
+                controls: options.controls === false ? 0 : 1,
+                disablekb: options.controls === false ? 1 : 0,
+                iv_load_policy: 3,
                 fs: 0,
                 rel: 0,
                 cc_load_policy: 0,

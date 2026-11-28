@@ -48,7 +48,11 @@ import {
   watchActionsAtom,
   watchDialogOpenAtom,
   watchQueueOpenAtom,
+  watchFocusRequestAtom,
+  watchFocusedAtom,
+  watchInviteHiddenAtom,
   watchStateAtom,
+  watchingVideoIdAtom,
 } from './watchTogether/watchTogether';
 import * as css from './CallControlBar.css';
 import * as layoutCss from './CallLayer.css';
@@ -70,7 +74,13 @@ export function CallControlBar() {
   const closeRoomChat = useSetAtom(closeRoomChatAtom);
   const menuBtnRef = useRef<HTMLSpanElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
-  const watching = !!useAtomValue(watchStateAtom);
+  const watchState = useAtomValue(watchStateAtom);
+  const watching = !!watchState;
+  const watchingVideoId = useAtomValue(watchingVideoIdAtom);
+  const participating = !!watchState && watchingVideoId === watchState.videoId;
+  const setInviteHidden = useSetAtom(watchInviteHiddenAtom);
+  const watchFocused = useAtomValue(watchFocusedAtom);
+  const requestWatchFocus = useSetAtom(watchFocusRequestAtom);
   const [queueOpen, setQueueOpen] = useAtom(watchQueueOpenAtom);
   const watchActions = useAtomValue(watchActionsAtom);
   const hasVideo =
@@ -263,10 +273,20 @@ export function CallControlBar() {
                 <Tooltip content={watchTitle}>
                   <button
                     type="button"
-                    className={watching ? css.ctrlAccent : css.ctrl}
-                    onClick={() =>
-                      watching ? setQueueOpen((open) => !open) : openWatchDialog(true)
-                    }
+                    className={watching ? css.ctrlYoutube : css.ctrl}
+                    onClick={() => {
+                      if (!watching) {
+                        openWatchDialog(true);
+                      } else if (!participating) {
+                        setInviteHidden(false);
+                        requestWatchFocus((n) => n + 1);
+                      } else if (!watchFocused) {
+                        setQueueOpen(true);
+                        requestWatchFocus((n) => n + 1);
+                      } else {
+                        setQueueOpen((open) => !open);
+                      }
+                    }}
                     aria-label={watchTitle}
                     aria-pressed={watching && queueOpen}
                   >

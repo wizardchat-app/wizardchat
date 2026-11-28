@@ -1,6 +1,7 @@
 import { globalStyle, keyframes, style } from '@vanilla-extract/css';
 import { stage } from './stage/CallStage.css';
 import { vars } from '@/theme/vars.css';
+import { YOUTUBE_RED } from './watchTogether/WatchTogether.css';
 import { fast } from '@/theme/animations.css';
 
 export const bar = style({
@@ -68,6 +69,8 @@ export const ctrl = style([
 export const ctrlActive = style([button, { color: vars.color.success }]);
 
 export const ctrlAccent = style([button, { color: vars.color.accent }]);
+
+export const ctrlYoutube = style([button, { color: YOUTUBE_RED }]);
 
 export const ctrlDanger = style([button, { color: vars.color.danger }]);
 

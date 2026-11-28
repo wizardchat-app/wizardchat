@@ -2,13 +2,16 @@ import { style } from '@vanilla-extract/css';
 import { vars } from '@/theme/vars.css';
 import { fast } from '@/theme/animations.css';
 
+export const container = style({
+  borderBottom: `1px solid ${vars.color.border}`,
+  flexShrink: 0,
+});
+
 export const bar = style({
   display: 'flex',
   alignItems: 'center',
   gap: '8px',
   padding: '10px 14px',
-  borderBottom: `1px solid ${vars.color.border}`,
-  flexShrink: 0,
 });
 
 export const statusRow = style({

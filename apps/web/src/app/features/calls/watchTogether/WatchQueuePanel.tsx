@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAtom, useAtomValue } from 'jotai';
 import { useTranslation } from 'react-i18next';
-import { useQuery } from '@tanstack/react-query';
 import {
   DndContext,
   PointerSensor,
@@ -24,7 +23,6 @@ import {
   DotsSixVerticalIcon,
   PlayIcon,
   ShuffleIcon,
-  StopIcon,
   TrashIcon,
   XIcon,
 } from '@phosphor-icons/react';
@@ -42,28 +40,21 @@ import {
   youtubeWatchUrl,
   type QueueItem,
 } from './watchTogether';
-import { fetchPlaylistIds, fetchVideoInfo } from './youtube';
+import { fetchPlaylistIds } from './youtube';
+import { useVideoInfo } from './useVideoInfo';
+import { Equalizer } from './NowPlayingPill';
 import * as css from './WatchQueue.css';
-
-function useVideoInfo(videoId: string) {
-  return useQuery({
-    queryKey: ['youtubeVideoInfo', videoId],
-    queryFn: () => fetchVideoInfo(videoId),
-    staleTime: Infinity,
-    gcTime: 60 * 60_000,
-    retry: 1,
-  });
-}
 
 interface RowProps {
   item: QueueItem;
   addedByName: string;
   current?: boolean;
+  playing?: boolean;
   children?: React.ReactNode;
   handle?: React.ReactNode;
 }
 
-function VideoRow({ item, addedByName, current, children, handle }: RowProps) {
+function VideoRow({ item, addedByName, current, playing, children, handle }: RowProps) {
   const { t } = useTranslation();
   const { data } = useVideoInfo(item.videoId);
   return (
@@ -80,8 +71,11 @@ function VideoRow({ item, addedByName, current, children, handle }: RowProps) {
         <span className={current ? css.titleCurrent : css.title}>
           {data?.title ?? item.videoId}
         </span>
-        <span className={css.meta}>
-          {t('call.watchTogether.queue.addedBy', { name: addedByName })}
+        <span className={css.metaRow}>
+          {current && <Equalizer playing={!!playing} />}
+          <span className={css.meta}>
+            {t('call.watchTogether.queue.addedBy', { name: addedByName })}
+          </span>
         </span>
       </span>
       {children && <span className={css.actions}>{children}</span>}
@@ -251,16 +245,6 @@ export function WatchQueuePanel({ nameOf }: { nameOf: (userId: string) => string
     if (ok) actions.clear();
   };
 
-  const stopForEveryone = async () => {
-    const ok = await confirm({
-      title: t('call.watchTogether.stopConfirm'),
-      message: t('call.watchTogether.stopMessage'),
-      confirmLabel: t('call.watchTogether.stopForEveryone'),
-      danger: true,
-    });
-    if (ok) actions.stop();
-  };
-
   const onDragEnd = ({ active, over }: DragEndEvent) => {
     if (!over || active.id === over.id) return;
     const ids = queue.map((item) => item.id);
@@ -273,7 +257,7 @@ export function WatchQueuePanel({ nameOf }: { nameOf: (userId: string) => string
   const current: QueueItem = { id: 'current', videoId: state.videoId, addedBy: state.addedBy };
 
   return (
-    <div className={css.panel} role="dialog" aria-label={t('call.watchTogether.queue.title')}>
+    <div className={css.panel} role="region" aria-label={t('call.watchTogether.queue.title')}>
       <div className={css.header}>
         <span className={css.heading}>
           {t('call.watchTogether.queue.title')}
@@ -282,13 +266,6 @@ export function WatchQueuePanel({ nameOf }: { nameOf: (userId: string) => string
           </span>
         </span>
         <span className={css.headerActions}>
-          <IconAction
-            label={t('call.watchTogether.stopForEveryone')}
-            onClick={() => void stopForEveryone()}
-            destructive
-          >
-            <StopIcon size={16} weight="fill" />
-          </IconAction>
           <IconAction label={t('common.close')} onClick={() => setOpen(false)}>
             <XIcon size={16} />
           </IconAction>
@@ -327,7 +304,12 @@ export function WatchQueuePanel({ nameOf }: { nameOf: (userId: string) => string
       <div className={css.body}>
         <div className={css.sectionLabel}>{t('call.watchTogether.queue.nowPlaying')}</div>
         <div className={css.rowCurrent}>
-          <VideoRow item={current} addedByName={nameOf(current.addedBy)} current>
+          <VideoRow
+            item={current}
+            addedByName={nameOf(current.addedBy)}
+            current
+            playing={state.playing}
+          >
             <IconAction
               label={t('call.watchTogether.openOnYouTube')}
               onClick={() =>

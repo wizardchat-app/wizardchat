@@ -1,22 +1,21 @@
 import { style } from '@vanilla-extract/css';
 import { vars } from '@/theme/vars.css';
 
-const CONTROL_BAR_SPACE = 76;
+const TEXT = '#fff';
+const MUTED = 'rgba(255, 255, 255, 0.6)';
+const HOVER = 'rgba(255, 255, 255, 0.08)';
 
 export const panel = style({
-  position: 'absolute',
-  top: '12px',
-  right: '12px',
-  bottom: `${CONTROL_BAR_SPACE}px`,
-  zIndex: 80,
-  width: 'min(360px, calc(100% - 24px))',
   display: 'flex',
   flexDirection: 'column',
-  backgroundColor: vars.color.bgSecondary,
-  border: `1px solid ${vars.color.border}`,
+  width: '100%',
+  height: '100%',
+  minHeight: 0,
   borderRadius: vars.radius.md,
-  boxShadow: '0 8px 28px rgba(0,0,0,0.35)',
-  pointerEvents: 'auto',
+  backgroundColor: 'rgba(0, 0, 0, 0.32)',
+  border: '1px solid rgba(255, 255, 255, 0.08)',
+  backdropFilter: 'blur(12px)',
+  color: TEXT,
   overflow: 'hidden',
 });
 
@@ -34,13 +33,13 @@ export const heading = style({
   gap: '8px',
   fontSize: '0.95rem',
   fontWeight: 700,
-  color: vars.color.textPrimary,
+  color: TEXT,
 });
 
 export const count = style({
   fontSize: '0.75rem',
   fontWeight: 600,
-  color: vars.color.textMuted,
+  color: MUTED,
   fontVariantNumeric: 'tabular-nums',
 });
 
@@ -59,9 +58,9 @@ export const action = style({
   border: 'none',
   borderRadius: vars.radius.sm,
   background: 'none',
-  color: vars.color.textMuted,
+  color: MUTED,
   cursor: 'pointer',
-  ':hover': { backgroundColor: vars.color.bgHover, color: vars.color.textPrimary },
+  ':hover': { backgroundColor: HOVER, color: TEXT },
 });
 
 export const actionDanger = style([action, { ':hover': { color: vars.color.danger } }]);
@@ -89,14 +88,14 @@ export const addInput = style({
   minWidth: 0,
   height: '34px',
   padding: '0 10px',
-  border: `1px solid ${vars.color.border}`,
+  border: '1px solid rgba(255, 255, 255, 0.12)',
   borderRadius: vars.radius.sm,
-  backgroundColor: vars.color.bgInput,
-  color: vars.color.textPrimary,
+  backgroundColor: 'rgba(255, 255, 255, 0.08)',
+  color: TEXT,
   fontSize: '0.85rem',
   outline: 'none',
   ':focus': { borderColor: vars.color.accent },
-  '::placeholder': { color: vars.color.textMuted },
+  '::placeholder': { color: MUTED },
 });
 
 export const addButton = style({
@@ -120,7 +119,7 @@ export const addButton = style({
 export const notice = style({
   padding: '0 14px 8px',
   fontSize: '0.78rem',
-  color: vars.color.textMuted,
+  color: MUTED,
 });
 
 export const noticeError = style([notice, { color: vars.color.error }]);
@@ -138,7 +137,7 @@ export const sectionLabel = style({
   fontWeight: 700,
   letterSpacing: '0.04em',
   textTransform: 'uppercase',
-  color: vars.color.textMuted,
+  color: MUTED,
 });
 
 export const list = style({
@@ -157,16 +156,22 @@ export const row = style({
   gap: '8px',
   padding: '6px 6px 6px 2px',
   borderRadius: vars.radius.sm,
-  backgroundColor: vars.color.bgSecondary,
-  ':hover': { backgroundColor: vars.color.bgHover },
+  ':hover': { backgroundColor: HOVER },
 });
 
 export const rowDragging = style([
   row,
-  { zIndex: 1, backgroundColor: vars.color.bgActive, boxShadow: '0 4px 14px rgba(0,0,0,0.3)' },
+  {
+    zIndex: 1,
+    backgroundColor: 'rgba(40, 40, 48, 0.95)',
+    boxShadow: '0 4px 14px rgba(0,0,0,0.3)',
+  },
 ]);
 
-export const rowCurrent = style([row, { paddingLeft: '8px', ':hover': {} }]);
+export const rowCurrent = style([
+  row,
+  { paddingLeft: '8px', backgroundColor: 'rgba(255, 255, 255, 0.08)', ':hover': {} },
+]);
 
 export const rowPlayed = style([row, { paddingLeft: '8px', opacity: 0.75 }]);
 
@@ -177,7 +182,7 @@ export const handle = style({
   width: '18px',
   height: '32px',
   flexShrink: 0,
-  color: vars.color.textMuted,
+  color: MUTED,
   cursor: 'grab',
   touchAction: 'none',
 });
@@ -201,17 +206,24 @@ export const text = style({
 export const title = style({
   fontSize: '0.82rem',
   fontWeight: 600,
-  color: vars.color.textPrimary,
+  color: TEXT,
   whiteSpace: 'nowrap',
   overflow: 'hidden',
   textOverflow: 'ellipsis',
 });
 
-export const titleCurrent = style([title, { color: vars.color.accent }]);
+export const titleCurrent = style([title, { color: TEXT }]);
+
+export const metaRow = style({
+  display: 'flex',
+  alignItems: 'center',
+  gap: '6px',
+  minWidth: 0,
+});
 
 export const meta = style({
   fontSize: '0.72rem',
-  color: vars.color.textMuted,
+  color: MUTED,
   whiteSpace: 'nowrap',
   overflow: 'hidden',
   textOverflow: 'ellipsis',
@@ -228,7 +240,7 @@ export const actions = style({
 export const empty = style({
   padding: '6px 8px',
   fontSize: '0.8rem',
-  color: vars.color.textMuted,
+  color: MUTED,
 });
 
 export const historyToggle = style({
@@ -240,11 +252,11 @@ export const historyToggle = style({
   border: 'none',
   borderRadius: vars.radius.sm,
   background: 'none',
-  color: vars.color.textMuted,
+  color: MUTED,
   fontSize: '0.7rem',
   fontWeight: 700,
   letterSpacing: '0.04em',
   textTransform: 'uppercase',
   cursor: 'pointer',
-  ':hover': { color: vars.color.textPrimary },
+  ':hover': { color: TEXT },
 });

@@ -35,6 +35,7 @@ export const STORAGE_KEY_ROOM_LIST_WIDTH = 'wz_room_list_width';
 export const STORAGE_KEY_MEMBERS_PANEL_WIDTH = 'wz_members_panel_width';
 export const STORAGE_KEY_GIF_SEARCH_CONSENT = 'wz_gif_search_consent';
 export const STORAGE_KEY_YOUTUBE_CONSENT = 'wz_youtube_consent';
+export const STORAGE_KEY_WATCH_VOLUME = 'wz_watch_volume';
 export const STORAGE_KEY_CALL_SERVER = 'wz_call_server';
 
 // Developer

@@ -1,6 +1,6 @@
 import { atom } from 'jotai';
 import { atomWithStorage } from 'jotai/utils';
-import { STORAGE_KEY_YOUTUBE_CONSENT } from '@/const/storageKeys';
+import { STORAGE_KEY_WATCH_VOLUME, STORAGE_KEY_YOUTUBE_CONSENT } from '@/const/storageKeys';
 
 export const WATCH_TOPIC = 'org.wizardchat.watch';
 export const QUEUE_LIMIT = 100;
@@ -66,12 +66,57 @@ export const watchQueueOpenAtom = atom(false);
 
 export const watchingVideoIdAtom = atom<string | null>(null);
 export const watchViewersAtom = atom<string[]>([]);
+export const watchDurationAtom = atom(0);
+export const watchInviteHiddenAtom = atom(false);
+export const watchFocusRequestAtom = atom(0);
+export const watchFocusedAtom = atom(false);
+
+export interface WatchVolume {
+  volume: number;
+  muted: boolean;
+}
+
+export const watchVolumeAtom = atomWithStorage<WatchVolume>(STORAGE_KEY_WATCH_VOLUME, {
+  volume: 100,
+  muted: false,
+});
 
 export const youtubeConsentAtom = atomWithStorage(STORAGE_KEY_YOUTUBE_CONSENT, false);
 
 export function youtubeWatchUrl(videoId: string, seconds = 0): string {
   const t = Math.floor(seconds);
   return `https://www.youtube.com/watch?v=${videoId}${t > 0 ? `&t=${t}s` : ''}`;
+}
+
+const TOPIC_SUFFIX = / - Topic$/;
+const TITLE_NOISE =
+  /\s*[([](?:[^)\]]*\b(?:official|video|audio|lyrics?|visuali[sz]er|mv|hd|4k|remaster(?:ed)?)\b[^)\]]*)[)\]]/gi;
+
+export interface TrackInfo {
+  title: string;
+  artist: string;
+  music: boolean;
+}
+
+export function trackInfo(title: string, author: string): TrackInfo {
+  if (TOPIC_SUFFIX.test(author)) {
+    const artist = author.replace(TOPIC_SUFFIX, '');
+    return { title, artist: artist === 'Release' ? '' : artist, music: true };
+  }
+  const clean = title.replace(TITLE_NOISE, '').trim() || title;
+  const musicVideo = clean !== title || /VEVO$/.test(author);
+  const split = musicVideo ? /^(.+?)\s+[-–—]\s+(.+)$/.exec(clean) : null;
+  if (split) return { title: split[2], artist: split[1], music: false };
+  return { title: clean, artist: author.replace(/\s*VEVO$/, ''), music: false };
+}
+
+export function formatPlaybackTime(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
+  const total = Math.floor(seconds);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = String(total % 60).padStart(2, '0');
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
 }
 
 export function expectedPosition(state: WatchState, now = Date.now()): number {

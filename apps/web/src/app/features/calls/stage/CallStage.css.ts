@@ -16,7 +16,7 @@ export const stage = style({
   overflow: 'hidden',
 });
 
-export const stageCompact = style([stage, { padding: '6px' }]);
+export const stageCompact = style([stage, { padding: '46px 6px 70px' }]);
 
 const AREA_GAP = 8;
 const STRIP_HEIGHT = 104;
@@ -58,6 +58,19 @@ export const stageFocus = style({
   flexShrink: 0,
 });
 
+export const stageMainFill = style({
+  display: 'flex',
+  flex: 1,
+  minHeight: 0,
+});
+
+export const stageFocusFill = style({
+  position: 'relative',
+  flex: 1,
+  minWidth: 0,
+  minHeight: 0,
+});
+
 export const stageFocusWithStrip = style([
   stageFocus,
   { width: `min(100cqw, calc((100cqh - ${STRIP_HEIGHT + AREA_GAP}px) * 16 / 9))` },
@@ -75,28 +88,36 @@ export const strip = style({
 export const stripToggle = style({
   position: 'absolute',
   left: '50%',
-  bottom: '10px',
+  bottom: `-${AREA_GAP / 2}px`,
   zIndex: 4,
-  transform: 'translateX(-50%)',
+  transform: 'translate(-50%, 50%)',
   display: 'inline-flex',
   alignItems: 'center',
   gap: '6px',
-  padding: '4px 12px',
+  height: '32px',
+  padding: '0 12px',
   borderRadius: '999px',
   border: 'none',
-  backgroundColor: 'rgba(0, 0, 0, 0.7)',
+  backgroundColor: 'rgba(30, 31, 36, 0.92)',
   color: '#fff',
-  fontSize: '0.78rem',
-  fontWeight: 600,
-  whiteSpace: 'nowrap',
   cursor: 'pointer',
   opacity: 0,
   transition: `opacity ${fast}, background-color ${fast}`,
-  ':hover': { backgroundColor: 'rgba(0, 0, 0, 0.85)' },
+  ':hover': { backgroundColor: 'rgba(45, 46, 52, 0.96)' },
   ':focus-visible': { opacity: 1, outline: `2px solid ${vars.color.accent}` },
 });
 
-globalStyle(`${stageFocus}:hover ${stripToggle}`, { opacity: 1 });
+export const stripToggleCollapsed = style([
+  stripToggle,
+  { bottom: '10px', transform: 'translateX(-50%)' },
+]);
+
+globalStyle(`${area}:hover ${stripToggle}`, { opacity: 1 });
+
+export const stageFocusFillToggle = style([
+  stageFocusFill,
+  { vars: { '--members-toggle-space': '44px' } },
+]);
 
 export const stripItem = style({
   height: '100%',
@@ -345,6 +366,13 @@ export const dockedRow = style({
 export const dockedVideo = style({
   height: 'min(100%, 200px)',
   aspectRatio: '16 / 9',
+  flexShrink: 0,
+});
+
+export const dockedWatch = style({
+  height: '200px',
+  aspectRatio: '16 / 9',
+  minWidth: '356px',
   flexShrink: 0,
 });
 

@@ -21,6 +21,8 @@ export interface YTPlayer {
   getPlaybackRate(): number;
   getLoadedFraction(): number | null;
   supportsRate(): boolean;
+  setVolume(volume: number): void;
+  setMuted(muted: boolean): void;
   destroy(): void;
 }
 
@@ -75,6 +77,7 @@ export function createYouTubePlayer(host: HTMLElement, options: PlayerOptions): 
         videoId: options.videoId,
         autoplay: options.autoplay,
         start: options.start,
+        controls: false,
       });
     } else if (data.type === 'ready') {
       options.onReady();
@@ -129,6 +132,8 @@ export function createYouTubePlayer(host: HTMLElement, options: PlayerOptions): 
     getPlaybackRate: () => status.rate,
     getLoadedFraction: () => status.loaded,
     supportsRate: () => status.reportsRate,
+    setVolume: (volume) => send({ type: 'volume', volume }),
+    setMuted: (muted) => send({ type: 'mute', muted }),
     destroy: () => {
       clearTimeout(bridgeTimeout);
       window.removeEventListener('message', onMessage);
