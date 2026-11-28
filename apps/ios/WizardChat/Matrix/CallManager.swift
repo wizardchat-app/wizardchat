@@ -1070,9 +1070,9 @@ struct CallReaction: Identifiable, Hashable {
     let name: String
 
     static let all: [CallReaction] = [
-        .init(emoji: "👍", name: "thumbsup"), .init(emoji: "👎", name: "thumbsdown"),
-        .init(emoji: "👏", name: "clap"), .init(emoji: "😂", name: "laugh"),
-        .init(emoji: "😮", name: "wow"), .init(emoji: "❤️", name: "heart"),
-        .init(emoji: "🎉", name: "party"), .init(emoji: "🔥", name: "fire"),
+        .init(emoji: "👍", name: "thumbsup"), .init(emoji: "👏", name: "clap"),
+        .init(emoji: "😂", name: "laugh"), .init(emoji: "❤️", name: "heart"),
+        .init(emoji: "🎉", name: "party"), .init(emoji: "😮", name: "surprised"),
+        .init(emoji: "🤔", name: "thinking"), .init(emoji: "👎", name: "thumbsdown"),
     ]
 }

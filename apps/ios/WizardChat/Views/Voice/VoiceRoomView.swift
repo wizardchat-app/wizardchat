@@ -153,7 +153,7 @@ struct CallControls: View {
             }
             Menu {
                 ControlGroup {
-                    ForEach(CallReaction.all.prefix(6)) { reaction in
+                    ForEach(CallReaction.all) { reaction in
                         Button(reaction.emoji) { calls.sendReaction(reaction) }
                     }
                 }

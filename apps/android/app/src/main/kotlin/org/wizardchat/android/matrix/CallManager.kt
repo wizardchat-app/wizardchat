@@ -142,10 +142,10 @@ data class CallReaction(val emoji: String, val name: String) {
 
     companion object {
         val all = listOf(
-            CallReaction("👍", "thumbsup"), CallReaction("👎", "thumbsdown"),
-            CallReaction("👏", "clap"), CallReaction("😂", "laugh"),
-            CallReaction("😮", "wow"), CallReaction("❤️", "heart"),
-            CallReaction("🎉", "party"), CallReaction("🔥", "fire"),
+            CallReaction("👍", "thumbsup"), CallReaction("👏", "clap"),
+            CallReaction("😂", "laugh"), CallReaction("❤️", "heart"),
+            CallReaction("🎉", "party"), CallReaction("😮", "surprised"),
+            CallReaction("🤔", "thinking"), CallReaction("👎", "thumbsdown"),
         )
     }
 }

@@ -256,10 +256,10 @@ fun CallControls(onOpenChat: (() -> Unit)? = null, onInteraction: () -> Unit = {
                     Modifier.padding(horizontal = WZ.Space.space4, vertical = WZ.Space.space2),
                     horizontalArrangement = Arrangement.spacedBy(WZ.Space.space2),
                 ) {
-                    CallReaction.all.take(6).forEach { reaction ->
+                    CallReaction.all.forEach { reaction ->
                         Box(
                             Modifier
-                                .size(WZ.Space.space10)
+                                .size(WZ.Space.space9)
                                 .clip(CircleShape)
                                 .clickable {
                                     showMenu = false
