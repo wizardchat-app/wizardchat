@@ -1517,13 +1517,20 @@ private fun MessageMenu(entry: ChatEntry, actions: MessageActions?, onDismiss: (
                 }
             }
             HorizontalDivider(color = theme.border)
-            item(tr("timeline.addReaction"), "smiley") { actions.moreReactions(entry) }
             if (entry.canBeRepliedTo) item(tr("timeline.reply"), "arrow-bend-up-left") { actions.reply(entry) }
             val openThread = actions.openThread
             if (entry.canBeRepliedTo && openThread != null) item(tr("timeline.replyInThread"), "chat-dots") { openThread(entry) }
+            item(tr("timeline.addReaction"), "smiley") { actions.moreReactions(entry) }
+            if (eventId != null && actions.canPin) {
+                val pinned = eventId in actions.pinnedIds
+                item(if (pinned) tr("timeline.unpin") else tr("timeline.pin"), if (pinned) "push-pin-slash" else "push-pin") {
+                    actions.togglePin(entry)
+                }
+            }
             if (entry.isOwn && entry.isEditable && entry.editableText != null) {
                 item(tr("common.edit"), "pencil-simple") { actions.edit(entry) }
             }
+            HorizontalDivider(color = theme.border)
         }
         if (entry.summary.isNotEmpty() && entry.kind is ChatEntry.Kind.Message) {
             item(tr("common.copy"), "copy") { copyToClipboard(entry.summary) }
@@ -1534,17 +1541,13 @@ private fun MessageMenu(entry: ChatEntry, actions: MessageActions?, onDismiss: (
             }
             val forward = actions.forward
             if (forward != null && entry.isForwardable) item(tr("timeline.forward"), "arrow-bend-up-right") { forward(entry) }
-            if (actions.canPin) {
-                val pinned = eventId in actions.pinnedIds
-                item(if (pinned) tr("timeline.unpin") else tr("timeline.pin"), if (pinned) "push-pin-slash" else "push-pin") {
-                    actions.togglePin(entry)
-                }
-            }
             if (entry.isEdited) item(tr("timeline.editHistory"), "clock-counter-clockwise") { actions.editHistory(entry) }
+            if (!entry.isOwn) item(tr("timeline.reportShort"), "flag") { actions.report(entry) }
             item(tr("timeline.viewSource"), "code") { actions.viewSource(entry) }
-            HorizontalDivider(color = theme.border)
-            if (!entry.isOwn) item(tr("timeline.reportShort"), "flag", destructive = true) { actions.report(entry) }
-            if (entry.isOwn || actions.canRedactOthers) item(tr("common.delete"), "trash", destructive = true) { actions.delete(entry) }
+            if (entry.isOwn || actions.canRedactOthers) {
+                HorizontalDivider(color = theme.border)
+                item(tr("common.delete"), "trash", destructive = true) { actions.delete(entry) }
+            }
         }
     }
 }

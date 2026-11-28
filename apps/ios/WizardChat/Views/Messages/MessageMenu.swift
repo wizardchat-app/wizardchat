@@ -205,48 +205,49 @@ struct MessageMenuOverlay: View {
 
     private var sections: [[MessageMenuItem]] {
         var main: [MessageMenuItem] = []
+        var middle: [MessageMenuItem] = []
+        var danger: [MessageMenuItem] = []
         if canReact, entry.canBeRepliedTo {
             main.append(.init(title: String(localized: "timeline.reply"), icon: "ph-arrow-bend-up-left-regular") { actions.reply(entry) })
         }
         if canReact, entry.canBeRepliedTo, let openThread = actions.openThread {
             main.append(.init(title: String(localized: "timeline.replyInThread"), icon: "ph-chat-dots-regular") { openThread(entry) })
         }
+        if let eventId = entry.eventId, actions.canPin {
+            let pinned = actions.pinnedIds.contains(eventId)
+            main.append(.init(title: pinned ? String(localized: "timeline.unpin") : String(localized: "timeline.pin"),
+                              icon: pinned ? "ph-push-pin-slash-regular" : "ph-push-pin-regular") { actions.togglePin(entry) })
+        }
         if canReact, entry.isOwn, entry.isEditable, entry.editableText != nil {
             main.append(.init(title: String(localized: "common.edit"), icon: "ph-pencil-simple-regular") { actions.edit(entry) })
         }
         if !entry.summary.isEmpty, case .message = entry.kind {
             let text = entry.summary
-            main.append(.init(title: String(localized: "common.copy"), icon: "ph-copy-regular") { copyToClipboard(text) })
-            main.append(.init(title: String(localized: "timeline.selectText"), icon: "ph-text-aa-regular") { actions.selectText(entry) })
+            middle.append(.init(title: String(localized: "common.copy"), icon: "ph-copy-regular") { copyToClipboard(text) })
+            middle.append(.init(title: String(localized: "timeline.selectText"), icon: "ph-text-aa-regular") { actions.selectText(entry) })
         }
-        var danger: [MessageMenuItem] = []
         if let eventId = entry.eventId {
             let link = "https://matrix.to/#/\(actions.roomId)/\(eventId)"
-            main.append(.init(title: String(localized: "common.copyLink"), icon: "ph-link-simple-regular") {
+            middle.append(.init(title: String(localized: "common.copyLink"), icon: "ph-link-simple-regular") {
                 copyToClipboard(link, message: String(localized: "timeline.linkCopied"))
             })
             if let forward = actions.forward, entry.isForwardable {
-                main.append(.init(title: String(localized: "timeline.forward"), icon: "ph-arrow-bend-up-right-regular") { forward(entry) })
-            }
-            if actions.canPin {
-                let pinned = actions.pinnedIds.contains(eventId)
-                main.append(.init(title: pinned ? String(localized: "timeline.unpin") : String(localized: "timeline.pin"),
-                                  icon: pinned ? "ph-push-pin-slash-regular" : "ph-push-pin-regular") { actions.togglePin(entry) })
+                middle.append(.init(title: String(localized: "timeline.forward"), icon: "ph-arrow-bend-up-right-regular") { forward(entry) })
             }
             if entry.isEdited {
-                main.append(.init(title: String(localized: "timeline.editHistory"), icon: "ph-clock-counter-clockwise-regular") {
+                middle.append(.init(title: String(localized: "timeline.editHistory"), icon: "ph-clock-counter-clockwise-regular") {
                     actions.editHistory(entry)
                 })
             }
-            main.append(.init(title: String(localized: "timeline.viewSource"), icon: "ph-code-regular") { actions.viewSource(entry) })
             if !entry.isOwn {
-                danger.append(.init(title: String(localized: "timeline.reportShort"), icon: "ph-flag-regular", destructive: true) { actions.report(entry) })
+                middle.append(.init(title: String(localized: "timeline.reportShort"), icon: "ph-flag-regular") { actions.report(entry) })
             }
+            middle.append(.init(title: String(localized: "timeline.viewSource"), icon: "ph-code-regular") { actions.viewSource(entry) })
             if entry.isOwn || actions.canRedactOthers {
                 danger.append(.init(title: String(localized: "common.delete"), icon: "ph-trash-regular", destructive: true) { actions.delete(entry) })
             }
         }
-        return [main, danger].filter { !$0.isEmpty }
+        return [main, middle, danger].filter { !$0.isEmpty }
     }
 
     private var preview: ChatEntry {
