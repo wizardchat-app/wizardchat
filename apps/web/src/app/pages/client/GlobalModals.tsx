@@ -1,6 +1,7 @@
 import { ToastContainer } from '@/app/components/Toast';
 import { ConfirmModal } from '@/app/components/ConfirmModal';
 import { PromptModal } from '@/app/components/PromptModal';
+import { ImageCropModal } from '@/app/components/ImageCropModal';
 import { CreateRoomModal, InviteModal, RoomSettings } from '@/app/features/room';
 import { EmojiPicker, ReportMessageModal } from '@/app/features/timeline';
 import { NewDmModal } from '@/app/features/dm/NewDmModal';
@@ -32,6 +33,7 @@ export function GlobalModals() {
       <ToastContainer />
       <ConfirmModal />
       <PromptModal />
+      <ImageCropModal />
       <CustomStatusDialog />
       <Settings />
       <CreateRoomModal />

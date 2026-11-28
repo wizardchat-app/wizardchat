@@ -1371,6 +1371,11 @@
     "captionLabel": "Beschriftung",
     "fileTooLarge": "Serverlimit überschritten (max. {{limit}})"
   },
+  "imageCrop": {
+    "title": "Bild bearbeiten",
+    "zoom": "Zoom",
+    "hint": "Zum Verschieben ziehen"
+  },
   "mediaLightbox": {
     "zoomOut": "Verkleinern",
     "zoomIn": "Vergrößern",

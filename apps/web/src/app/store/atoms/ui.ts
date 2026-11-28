@@ -547,3 +547,13 @@ export const whatsNewSeenAtom = atomWithAccountStorage<string | null>(
 );
 
 export const pendingEventJumpAtom = atom<{ roomId: string; eventId: string } | null>(null);
+
+export type ImageCropShape = 'circle' | 'rounded';
+export interface ImageCropState {
+  open: boolean;
+  src?: string;
+  shape?: ImageCropShape;
+  type?: string;
+  resolve?: (blob: Blob | null) => void;
+}
+export const imageCropAtom = atom<ImageCropState>({ open: false });

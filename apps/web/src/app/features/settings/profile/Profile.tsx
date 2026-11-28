@@ -10,6 +10,7 @@ import { useProfile } from '@/app/hooks/useProfile';
 import { useUserBanner, useUserBannerBlob } from '@/app/hooks/useUserBanner';
 import { useBannerGradient } from '@/app/hooks/useBannerGradient';
 import { useConfirm } from '@/app/hooks/useConfirm';
+import { useCropImage } from '@/app/hooks/useCropImage';
 import { useSyncReady } from '@/app/hooks/useSync';
 import { useToast } from '@/app/hooks/useToast';
 import { anchorFromElement, useContextMenu } from '@/app/hooks/useContextMenu';
@@ -36,6 +37,7 @@ export function ProfileSettings() {
   const client = getMatrixClientOrNull();
   const toast = useToast();
   const confirmDialog = useConfirm();
+  const cropImage = useCropImage();
   const { openContextMenuAt } = useContextMenu();
   const { profile, saveProfile, removeAvatar } = useProfile();
   const userId = profile?.userId ?? null;
@@ -73,7 +75,9 @@ export function ProfileSettings() {
     }
   };
 
-  const uploadAvatar = (file: File | undefined) => {
+  const uploadAvatar = async (picked: File | undefined) => {
+    if (!picked) return;
+    const file = await cropImage(picked, 'circle');
     if (!file) return;
     setUploading('avatar');
     void run(() => saveProfile({ avatarFile: file })).finally(() => setUploading(null));
@@ -331,7 +335,7 @@ export function ProfileSettings() {
         accept="image/*"
         className={css.hiddenInput}
         onChange={(e) => {
-          uploadAvatar(e.target.files?.[0]);
+          void uploadAvatar(e.target.files?.[0]);
           e.target.value = '';
         }}
       />

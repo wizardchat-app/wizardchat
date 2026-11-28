@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { CameraIcon } from '@phosphor-icons/react';
 import { developerModeAtom } from '@/app/store/atoms';
 import { useConfirm } from '@/app/hooks/useConfirm';
+import { useCropImage } from '@/app/hooks/useCropImage';
 import { refreshRoomSettings, useClient, useRoomDetails, useRoomSettings } from '@/app/data';
 import { Avatar, fetchMediaBlobUrl } from '@/app/components/Avatar';
 import { Button, CopyButton } from '@/app/components/Button';
@@ -31,6 +32,7 @@ export function GeneralPanel({ spaceId }: GeneralPanelProps) {
   const client = useClient();
   const queryClient = useQueryClient();
   const confirmDialog = useConfirm();
+  const cropImage = useCropImage();
   const [devModeEnabled] = useAtom(developerModeAtom);
   const toast = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -77,8 +79,11 @@ export function GeneralPanel({ spaceId }: GeneralPanelProps) {
     setAccess(joinRuleToAccess(currentJoinRule) as AccessOption);
   }, [spaceId, currentJoinRule]);
 
-  const handleAvatarSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  const handleAvatarSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const picked = e.target.files?.[0];
+    e.target.value = '';
+    if (!picked) return;
+    const file = await cropImage(picked, 'rounded');
     if (!file) return;
     setAvatarFile(file);
     setAvatarPreview(URL.createObjectURL(file));
@@ -220,7 +225,7 @@ export function GeneralPanel({ spaceId }: GeneralPanelProps) {
               type="file"
               accept="image/*"
               className={css.hiddenInput}
-              onChange={handleAvatarSelect}
+              onChange={(e) => void handleAvatarSelect(e)}
             />
           </div>
         </div>

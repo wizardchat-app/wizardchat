@@ -1371,6 +1371,11 @@
     "captionLabel": "Caption",
     "fileTooLarge": "Exceeds server limit (max {{limit}})"
   },
+  "imageCrop": {
+    "title": "Edit image",
+    "zoom": "Zoom",
+    "hint": "Drag to reposition"
+  },
   "mediaLightbox": {
     "zoomOut": "Zoom out",
     "zoomIn": "Zoom in",

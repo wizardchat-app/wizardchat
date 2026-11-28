@@ -7,6 +7,7 @@ import { CameraIcon, ArrowUpIcon, FlagIcon } from '@phosphor-icons/react';
 import { useSetAtom } from 'jotai';
 import { reportMessageAtom } from '@/app/store/atoms';
 import { useConfirm } from '@/app/hooks/useConfirm';
+import { useCropImage } from '@/app/hooks/useCropImage';
 import {
   parentSpacesOf,
   refreshRoomSettings,
@@ -46,6 +47,7 @@ export function GeneralPanel({ roomId, onClose }: GeneralPanelProps) {
   const queryClient = useQueryClient();
   const myUserId = useUserId();
   const confirmDialog = useConfirm();
+  const cropImage = useCropImage();
   const toast = useToast();
   const setReport = useSetAtom(reportMessageAtom);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -118,8 +120,11 @@ export function GeneralPanel({ roomId, onClose }: GeneralPanelProps) {
     setAccess(joinRuleToAccess(currentJoinRule) as AccessOption);
   }, [roomId, currentJoinRule]);
 
-  const handleAvatarSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  const handleAvatarSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const picked = e.target.files?.[0];
+    e.target.value = '';
+    if (!picked) return;
+    const file = await cropImage(picked, 'circle');
     if (!file) return;
     setAvatarFile(file);
     setAvatarPreview(URL.createObjectURL(file));
@@ -374,7 +379,7 @@ export function GeneralPanel({ roomId, onClose }: GeneralPanelProps) {
               type="file"
               accept="image/*"
               className={css.hiddenInput}
-              onChange={handleAvatarSelect}
+              onChange={(e) => void handleAvatarSelect(e)}
             />
           </div>
         </div>
