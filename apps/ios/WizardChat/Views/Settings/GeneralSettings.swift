@@ -192,6 +192,7 @@ private struct ChatPreview: View {
                 sender: myId, senderName: myName, avatarUrl: session.avatarUrl, isOwn: true,
                 timestamp: now.addingTimeInterval(-60)))
         }
+        .fixedSize(horizontal: false, vertical: true)
         .padding(.vertical, WZ.Space.space4)
         .allowsHitTesting(false)
     }
