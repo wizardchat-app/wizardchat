@@ -1,4 +1,7 @@
 import Foundation
+import Intents
+import UIKit
+import WizardChatCore
 
 @MainActor
 enum ShareSender {
@@ -18,9 +21,25 @@ enum ShareSender {
                 await timeline.sendFile(at: url)
             }
             if let text = item.text { await timeline.send(text) }
+            let avatar = room.avatarUrl.flatMap(ShareInbox.avatarFile).flatMap { UIImage(contentsOfFile: $0.path) }
+            donate(room, avatar: avatar)
             ShareInbox.remove(item)
             CopyToast.shared.show(L10n.format("share.sentTo", room.displayName))
         }
+    }
+
+    static func donate(_ room: RoomSummary, avatar: UIImage?) {
+        let image = avatar?.pngData().map(INImage.init(imageData:))
+        let recipient = INPerson(personHandle: INPersonHandle(value: room.id, type: .unknown), nameComponents: nil,
+                                 displayName: room.displayName, image: room.isDirect ? image : nil,
+                                 contactIdentifier: nil, customIdentifier: room.id)
+        let intent = INSendMessageIntent(recipients: [recipient], outgoingMessageType: .outgoingMessageText, content: nil,
+                                         speakableGroupName: room.isDirect ? nil : INSpeakableString(spokenPhrase: room.displayName),
+                                         conversationIdentifier: room.id, serviceName: nil, sender: nil, attachments: nil)
+        if !room.isDirect, let image { intent.setImage(image, forParameterNamed: \.speakableGroupName) }
+        let interaction = INInteraction(intent: intent, response: nil)
+        interaction.direction = .outgoing
+        interaction.donate(completion: nil)
     }
 
     private static var avatarTask: Task<Void, Never>?

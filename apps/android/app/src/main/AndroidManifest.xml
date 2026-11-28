@@ -45,6 +45,7 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="org.wizardchat" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
 
         <!-- "Share to WizardChat" from other apps -->

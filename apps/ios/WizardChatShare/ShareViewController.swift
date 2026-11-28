@@ -1,4 +1,5 @@
 import AVFoundation
+import Intents
 import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
@@ -10,6 +11,7 @@ final class ShareViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         overrideUserInterfaceStyle = ShareInbox.theme.colorScheme == .dark ? .dark : .light
+        model.suggestedRoom = (extensionContext?.intent as? INSendMessageIntent)?.conversationIdentifier
         let host = UIHostingController(rootView: ShareView(model: model, send: { [weak self] room, message in
             self?.send(to: room, message: message)
         }, cancel: { [weak self] in
@@ -104,6 +106,7 @@ struct SharedItem: Identifiable {
 @MainActor
 final class ShareModel: ObservableObject {
     @Published var rooms = ShareInbox.loadRooms()
+    var suggestedRoom: String?
     @Published var items: [SharedItem] = []
     @Published var message = ""
     @Published var loading = true
@@ -123,7 +126,8 @@ private struct ShareView: View {
     @State private var selected: ShareInbox.RoomEntry?
 
     private var rooms: [ShareInbox.RoomEntry] {
-        search.isEmpty ? model.rooms : model.rooms.filter { $0.name.localizedCaseInsensitiveContains(search) }
+        let ordered = model.rooms.filter { $0.id == model.suggestedRoom } + model.rooms.filter { $0.id != model.suggestedRoom }
+        return search.isEmpty ? ordered : ordered.filter { $0.name.localizedCaseInsensitiveContains(search) }
     }
 
     private var canSend: Bool {
@@ -183,6 +187,9 @@ private struct ShareView: View {
             .scrollContentBackground(.hidden)
             .background(colors.bgApp.ignoresSafeArea())
             .tint(colors.textPrimary)
+            .onAppear {
+                if selected == nil { selected = model.rooms.first { $0.id == model.suggestedRoom } }
+            }
         }
         .preferredColorScheme(ShareInbox.theme.colorScheme)
     }

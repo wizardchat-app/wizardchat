@@ -84,6 +84,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.Color
+import androidx.core.content.pm.ShortcutManagerCompat
 import org.wizardchat.android.ui.Avatar
 
 /**
@@ -109,6 +110,7 @@ class ShareActivity : ComponentActivity() {
                     val media = if (app.session.state == MatrixSession.State.LoggedIn) app.session.media else null
                     CompositionLocalProvider(LocalMedia provides media) {
                         ShareScreen(
+                            intent.getStringExtra(ShortcutManagerCompat.EXTRA_SHORTCUT_ID),
                             items,
                             ::remove,
                             message,
@@ -215,6 +217,7 @@ private data class ShareItem(val shared: SharedFile, val preview: Bitmap?)
 
 @Composable
 private fun ShareScreen(
+    suggestedRoom: String?,
     items: List<ShareItem>,
     onRemove: (ShareItem) -> Unit,
     message: String,
@@ -225,9 +228,10 @@ private fun ShareScreen(
 ) {
     val session = LocalSession.current
     var search by remember { mutableStateOf("") }
-    var selected by remember { mutableStateOf<RoomSummary?>(null) }
+    var selectedId by remember { mutableStateOf(suggestedRoom) }
     val roomList = session.roomList
-    val allRooms = roomList?.joinedRooms.orEmpty().take(200)
+    val allRooms = roomList?.joinedRooms.orEmpty().take(200).sortedByDescending { it.id == suggestedRoom }
+    val selected = allRooms.firstOrNull { it.id == selectedId }
     val rooms = if (search.isEmpty()) allRooms else allRooms.filter { it.displayName.contains(search, ignoreCase = true) }
     val restoring = session.state == MatrixSession.State.Restoring || (roomList != null && !roomList.isLoaded)
     val canSend = selected != null && !loading && (items.isNotEmpty() || message.isNotBlank())
@@ -299,7 +303,7 @@ private fun ShareScreen(
                             Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = WZ.Space.space11)
-                                .clickable { selected = room }
+                                .clickable { selectedId = room.id }
                                 .padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space4),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {

@@ -203,6 +203,12 @@ fun MainScreen(roomList: RoomListModel) {
         }
     }
 
+    val recentRooms = roomList.joinedRooms.take(8)
+    LaunchedEffect(recentRooms, session.media) {
+        val userId = session.userId ?: return@LaunchedEffect
+        if (roomList.isLoaded) org.wizardchat.android.matrix.ShareShortcuts.publish(context, userId, recentRooms, session.media)
+    }
+
     LaunchedEffect(session.client) {
         val client = session.client ?: return@LaunchedEffect
         session.loadSyncedSettings()?.let(prefs::applySynced)

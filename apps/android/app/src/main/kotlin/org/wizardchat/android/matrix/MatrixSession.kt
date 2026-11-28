@@ -379,6 +379,7 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
 
     private suspend fun close() {
         CallManager.shared.signedOut()
+        ShareShortcuts.clear(WizardApplication.instance)
         subscriptions.forEach { it.cancel() }
         subscriptions = emptyList()
         roomList?.stop()
