@@ -13,7 +13,9 @@ struct SpaceSettingsView: View {
     @State private var topic = ""
     @State private var original = ("", "")
     @State private var avatarUrl: String?
-    @State private var canEdit = false
+    @State private var canEditName = false
+    @State private var canEditTopic = false
+    @State private var canEditAvatar = false
     @State private var canManageRooms = false
     @State private var childIds: [String] = []
     @State private var hierarchy: [String: (name: String, avatar: String?)] = [:]
@@ -33,7 +35,7 @@ struct SpaceSettingsView: View {
                         PhotosPicker(selection: $photo, matching: .images) {
                             AvatarView(name: space.name, url: avatarUrl, size: WZ.SizeAvatar.xl, cornerRadius: WZ.Radius.xl, initial: true)
                                 .overlay(alignment: .bottomTrailing) {
-                                    if canEdit {
+                                    if canEditAvatar {
                                         Image(saving ? "ph-hourglass-regular" : "ph-camera-regular")
                                             .font(.system(size: WZ.SizeIcon.xs, weight: .semibold))
                                             .foregroundStyle(theme.accent)
@@ -43,7 +45,7 @@ struct SpaceSettingsView: View {
                                 }
                         }
                         .buttonStyle(.plain)
-                        .disabled(!canEdit)
+                        .disabled(!canEditAvatar)
                         Text(name.isEmpty ? space.name : name)
                             .font(.wizard(WZ.FontSize.xxl, .bold))
                             .foregroundStyle(theme.textPrimary)
@@ -52,13 +54,17 @@ struct SpaceSettingsView: View {
                     .listRowBackground(Color.clear)
                 }
 
-                if canEdit {
+                if canEditName || canEditTopic {
                     Section(String(localized: "room.settings.general.title")) {
-                        labeledField(String(localized: "common.name")) {
-                            TextField(String(localized: "common.name"), text: $name)
+                        if canEditName {
+                            labeledField(String(localized: "common.name")) {
+                                TextField(String(localized: "common.name"), text: $name)
+                            }
                         }
-                        labeledField(String(localized: "room.topic")) {
-                            TextField(String(localized: "room.topicPlaceholder"), text: $topic, axis: .vertical).lineLimit(1...4)
+                        if canEditTopic {
+                            labeledField(String(localized: "room.topic")) {
+                                TextField(String(localized: "room.topicPlaceholder"), text: $topic, axis: .vertical).lineLimit(1...4)
+                            }
                         }
                         if (name, topic) != original {
                             ActionRow(label: String(localized: "common.save"), busy: saving) { Task { await save() } }
@@ -174,7 +180,9 @@ struct SpaceSettingsView: View {
             original = (name, topic)
         }
         avatarUrl = info?.avatarUrl ?? space.avatarUrl
-        canEdit = info?.permissions.changeName ?? false
+        canEditName = info?.permissions.changeName ?? false
+        canEditTopic = info?.permissions.changeTopic ?? false
+        canEditAvatar = info?.permissions.changeAvatar ?? false
         canManageRooms = await session.canSendState("m.space.child", in: space.id)
         let children = (try? await client.spaceChildren(spaceId: space.id)) ?? []
         for child in children {

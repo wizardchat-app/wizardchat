@@ -63,7 +63,9 @@ fun SpaceSettingsSheet(space: SpaceSummary, roomList: RoomListModel, onDismiss: 
     var topic by remember { mutableStateOf("") }
     var original by remember { mutableStateOf<Pair<String, String>?>(null) }
     var avatarUrl by remember { mutableStateOf<String?>(null) }
-    var canEdit by remember { mutableStateOf(false) }
+    var canEditName by remember { mutableStateOf(false) }
+    var canEditTopic by remember { mutableStateOf(false) }
+    var canEditAvatar by remember { mutableStateOf(false) }
     var canManageRooms by remember { mutableStateOf(false) }
     var childIds by remember { mutableStateOf(listOf<String>()) }
     var hierarchy by remember { mutableStateOf(mapOf<String, Pair<String, String?>>()) }
@@ -84,7 +86,9 @@ fun SpaceSettingsSheet(space: SpaceSummary, roomList: RoomListModel, onDismiss: 
             original = name to topic
         }
         avatarUrl = info?.avatarUrl ?: space.avatarUrl
-        canEdit = info?.permissions?.changeName ?: false
+        canEditName = info?.permissions?.changeName ?: false
+        canEditTopic = info?.permissions?.changeTopic ?: false
+        canEditAvatar = info?.permissions?.changeAvatar ?: false
         canManageRooms = session.canSendState("m.space.child", space.id)
         val children = runCatching { client.spaceChildren(space.id) }.getOrDefault(emptyList())
         hierarchy = hierarchy + children.associate { it.id to (it.name to it.avatarUrl) }
@@ -157,7 +161,7 @@ fun SpaceSettingsSheet(space: SpaceSummary, roomList: RoomListModel, onDismiss: 
                                 AvatarWithBadge(
                                     space.name,
                                     avatarUrl,
-                                    canEdit,
+                                    canEditAvatar,
                                     saving,
                                     pickAvatar,
                                     cornerRadius = WZ.Radius.xl,
@@ -169,15 +173,19 @@ fun SpaceSettingsSheet(space: SpaceSummary, roomList: RoomListModel, onDismiss: 
                             }
                         }
 
-                        if (canEdit) {
+                        if (canEditName || canEditTopic) {
                             item {
                                 GroupedSection(header = tr("room.settings.general.title")) {
-                                    LabeledFormField(tr("common.name")) {
-                                        FormField(name, { name = it }, tr("common.name"), horizontalPadding = 0.dp, verticalPadding = WZ.Space.space1)
+                                    if (canEditName) {
+                                        LabeledFormField(tr("common.name")) {
+                                            FormField(name, { name = it }, tr("common.name"), horizontalPadding = 0.dp, verticalPadding = WZ.Space.space1)
+                                        }
                                     }
-                                    RowDivider()
-                                    LabeledFormField(tr("room.topic")) {
-                                        FormField(topic, { topic = it }, tr("room.topicPlaceholder"), maxLines = 4, horizontalPadding = 0.dp, verticalPadding = WZ.Space.space1)
+                                    if (canEditName && canEditTopic) RowDivider()
+                                    if (canEditTopic) {
+                                        LabeledFormField(tr("room.topic")) {
+                                            FormField(topic, { topic = it }, tr("room.topicPlaceholder"), maxLines = 4, horizontalPadding = 0.dp, verticalPadding = WZ.Space.space1)
+                                        }
                                     }
                                     if ((name to topic) != original) {
                                         RowDivider()
