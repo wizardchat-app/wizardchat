@@ -219,7 +219,7 @@ struct MessageMenuOverlay: View {
             main.append(.init(title: pinned ? String(localized: "timeline.unpin") : String(localized: "timeline.pin"),
                               icon: pinned ? "ph-push-pin-slash-regular" : "ph-push-pin-regular") { actions.togglePin(entry) })
         }
-        if canReact, entry.isOwn, entry.isEditable, entry.editableText != nil {
+        if canReact, actions.canSendMessage, entry.isOwn, entry.isEditable, entry.editableText != nil {
             main.append(.init(title: String(localized: "common.edit"), icon: "ph-pencil-simple-regular") { actions.edit(entry) })
         }
         if !entry.summary.isEmpty, case .message = entry.kind {

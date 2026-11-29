@@ -198,6 +198,18 @@ suspend fun MatrixSession.canSendState(eventType: String, roomId: String): Boole
     return own.toDouble() >= needed
 }
 
+suspend fun MatrixSession.canSendMessage(roomId: String): Boolean {
+    val client = client ?: return false
+    val details = runCatching { client.roomDetails(roomId) }.getOrNull() ?: return false
+    val own = details.ownPowerLevel ?: return true
+    val levels = runCatching { client.stateEvent(roomId, "m.room.power_levels", "") }.getOrNull() as? JsonObject
+    val events = levels?.get("events") as? JsonObject
+    val needed = (events?.get("m.room.message") as? JsonPrimitive)?.doubleOrNull
+        ?: (levels?.get("events_default") as? JsonPrimitive)?.doubleOrNull
+        ?: 0.0
+    return own.toDouble() >= needed
+}
+
 suspend fun MatrixSession.accountDataJSON(eventType: String): JsonObject? =
     runCatching { client?.accountData(eventType) }.getOrNull() as? JsonObject
 

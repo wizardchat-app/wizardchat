@@ -124,6 +124,7 @@ import org.wizardchat.android.matrix.RecentEmoji
 import org.wizardchat.android.matrix.TimelineModel
 import org.wizardchat.android.matrix.displayName
 import org.wizardchat.android.matrix.mentionCount
+import org.wizardchat.android.matrix.canSendMessage
 import org.wizardchat.android.matrix.unreadCount
 import org.wizardchat.android.ui.Avatar
 import org.wizardchat.android.ui.BarButton
@@ -180,6 +181,7 @@ class MessageActions(
     val pinnedIds: Set<String> = emptySet(),
     val canPin: Boolean = false,
     val canRedactOthers: Boolean = false,
+    val canSendMessage: Boolean = true,
     val togglePin: (ChatEntry) -> Unit = {},
     val report: (ChatEntry) -> Unit = {},
     val viewSource: (ChatEntry) -> Unit = {},
@@ -215,6 +217,7 @@ fun RoomScreen(room: RoomSummary, client: WizardClient, onBack: () -> Unit, thre
     var showSettings by remember { mutableStateOf(false) }
     var canPin by remember { mutableStateOf(false) }
     var canRedactOthers by remember { mutableStateOf(false) }
+    var canSendMessage by remember { mutableStateOf(true) }
     var reporting by remember { mutableStateOf<ChatEntry?>(null) }
     var deleting by remember { mutableStateOf<ChatEntry?>(null) }
     var forwarding by remember { mutableStateOf<String?>(null) }
@@ -336,6 +339,7 @@ fun RoomScreen(room: RoomSummary, client: WizardClient, onBack: () -> Unit, thre
             canPin = it.pin
             canRedactOthers = it.redactOthers
         }
+        canSendMessage = session.canSendMessage(room.id)
     }
     LaunchedEffect(notifier.eventToFocus) {
         val (roomId, eventId) = notifier.eventToFocus ?: return@LaunchedEffect
@@ -402,6 +406,7 @@ fun RoomScreen(room: RoomSummary, client: WizardClient, onBack: () -> Unit, thre
         pinnedIds = timeline.pinnedIds,
         canPin = canPin,
         canRedactOthers = canRedactOthers,
+        canSendMessage = canSendMessage,
         togglePin = { entry -> scope.launch { timeline.togglePin(entry) } },
         report = { reporting = it },
         viewSource = { entry -> scope.launch { sourceText = timeline.source(entry) } },
@@ -1528,7 +1533,7 @@ private fun MessageMenu(entry: ChatEntry, actions: MessageActions?, onDismiss: (
                     actions.togglePin(entry)
                 }
             }
-            if (entry.isOwn && entry.isEditable && entry.editableText != null) {
+            if (actions.canSendMessage && entry.isOwn && entry.isEditable && entry.editableText != null) {
                 item(tr("common.edit"), "pencil-simple") { actions.edit(entry) }
             }
             HorizontalDivider(color = theme.border)

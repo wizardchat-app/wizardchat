@@ -62,6 +62,7 @@ struct RoomView: View {
     @State private var barWidth: CGFloat = 0
     @State private var canPin = false
     @State private var canRedactOthers = false
+    @State private var canSendMessage = true
     @State private var reporting: ChatEntry?
     @State private var deleting: ChatEntry?
     @State private var reportReason = ""
@@ -298,6 +299,7 @@ struct RoomView: View {
                 canPin = permissions.pin
                 canRedactOthers = permissions.redactOthers
             }
+            canSendMessage = await session.canSendMessage(in: room.id)
         }
         .sheet(item: Binding(get: { profileUserId.map(IdentifiedString.init) }, set: { profileUserId = $0?.id })) { item in
             UserProfileSheet(userId: item.id, roomId: room.id)
@@ -358,6 +360,7 @@ struct RoomView: View {
             pinnedIds: timeline.pinnedIds,
             canPin: canPin,
             canRedactOthers: canRedactOthers,
+            canSendMessage: canSendMessage,
             togglePin: { entry in Task { await timeline.togglePin(entry) } },
             report: { reporting = $0 },
             viewSource: { entry in Task { sourceText = await timeline.source(of: entry).map(IdentifiedString.init) } },
@@ -1174,6 +1177,7 @@ struct MessageActions {
     var pinnedIds: Set<String> = []
     var canPin = false
     var canRedactOthers = false
+    var canSendMessage = true
     var togglePin: (ChatEntry) -> Void = { _ in }
     var report: (ChatEntry) -> Void = { _ in }
     var viewSource: (ChatEntry) -> Void = { _ in }
