@@ -75,7 +75,7 @@ final class AppPreferences: ObservableObject {
         chatFontSize = d.object(forKey: "chatFontSize") as? Double ?? Self.defaultChatFontSize
         chatDensity = Density(rawValue: d.string(forKey: "chatDensity") ?? "") ?? .default
         uiDensity = Density(rawValue: d.string(forKey: "uiDensity") ?? "") ?? .default
-        prettifyLinks = d.object(forKey: "prettifyLinks") as? Bool ?? true
+        prettifyLinks = d.object(forKey: "prettifyLinks") as? Bool ?? false
         colorUsernames = d.object(forKey: "colorUsernames") as? Bool ?? true
         groupImages = d.object(forKey: "groupImages") as? Bool ?? true
         largeEmoji = d.object(forKey: "largeEmoji") as? Bool ?? true

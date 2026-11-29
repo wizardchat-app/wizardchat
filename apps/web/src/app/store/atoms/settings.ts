@@ -200,7 +200,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   customThemes: [],
   lightTheme: DEFAULT_SLOTS.light,
   darkTheme: DEFAULT_SLOTS.dark,
-  autoplayGifs: false,
+  autoplayGifs: true,
   mediaVisibility: 'always',
   streamerMode: 'screenshare',
   reducedMotion: 'system',
