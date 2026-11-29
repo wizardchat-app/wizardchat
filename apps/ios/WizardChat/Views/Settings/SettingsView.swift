@@ -483,15 +483,29 @@ struct PickerRow<Value: Hashable>: View {
     @Environment(\.theme) private var theme
 
     var body: some View {
-        Picker(selection: $selection) {
-            ForEach(options.indices, id: \.self) { index in
-                Text(options[index].1).tag(options[index].0)
+        Menu {
+            Picker(selection: $selection) {
+                ForEach(options.indices, id: \.self) { index in
+                    Text(options[index].1).tag(options[index].0)
+                }
+            } label: {
+                EmptyView()
             }
         } label: {
-            RowLabel(label: label, note: note)
+            HStack(spacing: WZ.Space.space4) {
+                RowLabel(label: label, note: note)
+                    .multilineTextAlignment(.leading)
+                Spacer(minLength: WZ.Space.space4)
+                HStack(spacing: WZ.Space.space2) {
+                    if let current = options.first(where: { $0.0 == selection }) { Text(current.1) }
+                    Image("ph-caret-up-down-regular").font(.system(size: WZ.SizeIcon.xs))
+                }
+                .foregroundStyle(theme.textMuted)
+                .fixedSize()
+            }
+            .contentShape(Rectangle())
         }
-        .pickerStyle(.menu)
-        .tint(theme.textMuted)
+        .tint(theme.textPrimary)
     }
 }
 
