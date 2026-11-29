@@ -656,12 +656,6 @@ struct RoomTitle: View {
                     .font(.wizard(WZ.FontSize.lg, .semibold))
                     .foregroundStyle(theme.textPrimary)
             }
-            if prefs.developerMode {
-                Text(room.id)
-                    .font(.system(size: WZ.SizeIcon.xs, design: .monospaced))
-                    .foregroundStyle(theme.textSecondary)
-                    .onTapGesture { copyToClipboard(room.id) }
-            }
         }
         .lineLimit(1)
         .frame(maxWidth: maxWidth, alignment: .leading)

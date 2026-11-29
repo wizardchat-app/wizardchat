@@ -40,12 +40,14 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import org.wizardchat.android.LocalSession
+import org.wizardchat.android.LocalPrefs
 import org.wizardchat.android.matrix.displayName
 import org.wizardchat.android.matrix.memberProfile
 import org.wizardchat.android.ui.Avatar
 import org.wizardchat.android.ui.BarTextButton
 import org.wizardchat.android.ui.ConfirmDialog
 import org.wizardchat.android.ui.GroupedSection
+import org.wizardchat.android.ui.settings.CopyRow as SettingsCopyRow
 import org.wizardchat.android.ui.L10n
 import org.wizardchat.android.ui.PhIcon
 import org.wizardchat.android.ui.PrimaryButton
@@ -117,6 +119,7 @@ internal fun SharedPage(page: PeoplePage, push: (PeoplePage) -> Unit, pop: () ->
 fun RoomSettingsSheet(room: RoomSummary, client: WizardClient, onDismiss: () -> Unit, onJump: (String) -> Unit) {
     val context = LocalContext.current
     val session = LocalSession.current
+    val prefs = LocalPrefs.current
     val scope = rememberCoroutineScope()
     var stack by remember { mutableStateOf(listOf<PeoplePage>()) }
     var name by remember { mutableStateOf("") }
@@ -261,7 +264,7 @@ fun RoomSettingsSheet(room: RoomSummary, client: WizardClient, onDismiss: () -> 
                         }
                     }
 
-                    if (canEditName || canEditTopic) {
+                    if (canEditName || canEditTopic || prefs.developerMode) {
                         item {
                             GroupedSection(header = tr("room.settings.general.title")) {
                                 if (canEditName) {
@@ -273,13 +276,18 @@ fun RoomSettingsSheet(room: RoomSummary, client: WizardClient, onDismiss: () -> 
                                         FormField(topic, { topic = it }, tr("room.topicPlaceholder"), maxLines = 4, horizontalPadding = 0.dp, verticalPadding = WZ.Space.space1)
                                     }
                                 }
+                                if (prefs.developerMode) {
+                                    if (canEditName || canEditTopic) RowDivider()
+                                    SettingsCopyRow(tr("room.settings.general.id"), room.id)
+                                }
                                 if (hasChanges) {
                                     RowDivider()
                                     ActionRow(tr("common.save"), null, ::save, enabled = !saving)
                                 }
                             }
                         }
-                    } else if (topic.isNotEmpty()) {
+                    }
+                    if (!canEditName && !canEditTopic && topic.isNotEmpty()) {
                         item {
                             GroupedSection(header = tr("room.topic")) {
                                 Text(

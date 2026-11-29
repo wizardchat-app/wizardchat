@@ -35,6 +35,7 @@ struct MessageMenuOverlay: View {
     let onDismiss: (_ then: (() -> Void)?) -> Void
 
     @EnvironmentObject private var recentEmoji: RecentEmoji
+    @EnvironmentObject private var prefs: AppPreferences
     @Environment(\.theme) private var theme
     @State private var shown = false
     @State private var capsuleHeight: CGFloat = 0
@@ -242,7 +243,9 @@ struct MessageMenuOverlay: View {
             if !entry.isOwn {
                 middle.append(.init(title: String(localized: "timeline.report"), icon: "ph-flag-regular") { actions.report(entry) })
             }
-            middle.append(.init(title: String(localized: "timeline.viewSource"), icon: "ph-code-regular") { actions.viewSource(entry) })
+            if prefs.developerMode {
+                middle.append(.init(title: String(localized: "timeline.viewSource"), icon: "ph-code-regular") { actions.viewSource(entry) })
+            }
             if entry.isOwn || actions.canRedactOthers {
                 danger.append(.init(title: String(localized: "common.delete"), icon: "ph-trash-regular", destructive: true) { actions.delete(entry) })
             }
