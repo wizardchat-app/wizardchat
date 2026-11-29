@@ -29,6 +29,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,6 +69,14 @@ import org.wizardchat.android.matrix.TimeFormat
 import org.wizardchat.android.matrix.MessageMention
 import org.wizardchat.android.matrix.ReducedMotion
 import org.wizardchat.android.matrix.deviceId
+import org.wizardchat.android.matrix.accountDataJSON
+import org.wizardchat.android.matrix.profile
+import org.wizardchat.android.matrix.TimelineModel
+import org.wizardchat.android.ui.ConfirmDialog
+import org.wizardchat.android.ui.Spinner
+import org.wizardchat.android.ui.L10n
+import org.wizardchat.core.UserProfile
+import kotlinx.serialization.json.JsonObject
 import org.wizardchat.android.ui.Avatar
 import org.wizardchat.android.ui.GroupedRow
 import org.wizardchat.android.ui.PhIcon
@@ -465,6 +475,77 @@ internal fun PrivacySettings(onBack: () -> Unit) {
         SettingsSection(tr("settings.privacy.other"), tr("settings.privacy.presenceNote")) {
             ToggleRow(tr("settings.privacy.presence"), prefs.showPresence, { prefs.showPresence = it })
         }
+        IgnoredUsersSection()
+    }
+}
+
+@Composable
+private fun IgnoredUsersSection() {
+    val session = LocalSession.current
+    val scope = rememberCoroutineScope()
+    var ignored by remember { mutableStateOf(listOf<UserProfile>()) }
+    var loaded by remember { mutableStateOf(false) }
+    var unignoring by remember { mutableStateOf<UserProfile?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        val content = session.accountDataJSON("m.ignored_user_list")
+        val ids = (content?.get("ignored_users") as? JsonObject)?.keys?.sorted().orEmpty()
+        ignored = ids.map { id -> session.profile(id) ?: UserProfile(id, isIgnored = true) }
+        loaded = true
+    }
+    SettingsSection(tr("settings.privacy.ignoredUsers")) {
+        if (!loaded) {
+            SettingsItem(horizontalAlignment = Alignment.CenterHorizontally) { Spinner() }
+        } else if (ignored.isEmpty()) {
+            Text(
+                tr("settings.privacy.noIgnoredUsers"),
+                Modifier.padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space5),
+                style = wizardFont(WZ.FontSize.md),
+                color = theme.textMuted,
+            )
+        }
+        ignored.forEachIndexed { index, user ->
+            if (index > 0) SettingsDivider()
+            val name = user.displayName?.ifEmpty { null } ?: TimelineModel.localpart(user.userId)
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space4),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
+            ) {
+                Avatar(name, user.avatarUrl, WZ.SizeAvatar.sm)
+                Column(Modifier.weight(1f)) {
+                    Text(name, style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold), color = theme.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(user.userId, style = wizardFont(WZ.FontSize.sm), color = theme.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Text(
+                    tr("profile.unignoreUser"),
+                    Modifier.clickable { unignoring = user }.padding(WZ.Space.space2),
+                    style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold),
+                    color = theme.control,
+                )
+            }
+        }
+    }
+    error?.let { StatusText(it) }
+    unignoring?.let { user ->
+        ConfirmDialog(
+            title = tr("profile.unignoreUserConfirmTitle", user.displayName?.ifEmpty { null } ?: TimelineModel.localpart(user.userId)),
+            confirmLabel = tr("profile.unignoreUser"),
+            onConfirm = {
+                scope.launch {
+                    try {
+                        session.requireClient.unignoreUser(user.userId)
+                        error = null
+                        ignored = ignored.filter { it.userId != user.userId }
+                    } catch (e: Exception) {
+                        error = L10n.format("profile.ignoreFailed", e.message ?: e.toString())
+                    }
+                }
+            },
+            onDismiss = { unignoring = null },
+            message = tr("profile.unignoreUserConfirmBody"),
+            destructive = false,
+        )
     }
 }
 

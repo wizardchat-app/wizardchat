@@ -236,6 +236,11 @@ struct AccessibilitySettings: View {
 struct PrivacySettings: View {
     @EnvironmentObject private var prefs: AppPreferences
     @EnvironmentObject private var session: MatrixSession
+    @Environment(\.theme) private var theme
+    @State private var ignored: [UserProfile] = []
+    @State private var ignoredLoaded = false
+    @State private var unignoring: UserProfile?
+    @State private var ignoreError: String?
 
     var body: some View {
         SettingsPage(title: "settings.privacy.title") {
@@ -252,9 +257,73 @@ struct PrivacySettings: View {
             SettingsSection(title: "settings.privacy.other", note: "settings.privacy.presenceNote") {
                 ToggleRow(label: "settings.privacy.presence", isOn: $prefs.showPresence)
             }
+            SettingsSection(title: "settings.privacy.ignoredUsers", status: ignoreError.map { ($0, true) }) {
+                if !ignoredLoaded {
+                    ProgressView().tint(theme.accent).frame(maxWidth: .infinity)
+                } else if ignored.isEmpty {
+                    Text(String(localized: "settings.privacy.noIgnoredUsers"))
+                        .font(.wizard(WZ.FontSize.md))
+                        .foregroundStyle(theme.textMuted)
+                }
+                ForEach(ignored, id: \.userId) { user in ignoredRow(user) }
+            }
         }
         .onChange(of: prefs.showPresence) { _, visible in
             Task { await session.applyPresence(visible) }
+        }
+        .task { await loadIgnored() }
+        .alert(L10n.format("profile.unignoreUserConfirmTitle", unignoring.map(Self.name) ?? ""),
+               isPresented: Binding(get: { unignoring != nil }, set: { if !$0 { unignoring = nil } }), presenting: unignoring) { user in
+            Button(String(localized: "profile.unignoreUser")) { Task { await unignore(user) } }
+            Button(String(localized: "common.cancel"), role: .cancel) {}
+        } message: { _ in
+            Text(String(localized: "profile.unignoreUserConfirmBody"))
+        }
+    }
+
+    private static func name(_ user: UserProfile) -> String {
+        user.displayName.flatMap { $0.isEmpty ? nil : $0 } ?? TimelineModel.localpart(user.userId)
+    }
+
+    private func ignoredRow(_ user: UserProfile) -> some View {
+        HStack(spacing: WZ.Space.space5) {
+            AvatarView(name: Self.name(user), url: user.avatarUrl, size: WZ.SizeAvatar.sm)
+            VStack(alignment: .leading, spacing: WZ.Space.space0) {
+                Text(Self.name(user))
+                    .font(.wizard(WZ.FontSize.md, .semibold))
+                    .foregroundStyle(theme.textPrimary)
+                Text(user.userId)
+                    .font(.wizard(WZ.FontSize.sm))
+                    .foregroundStyle(theme.textMuted)
+            }
+            .lineLimit(1)
+            Spacer(minLength: WZ.Space.space4)
+            Button(String(localized: "profile.unignoreUser")) { unignoring = user }
+                .font(.wizard(WZ.FontSize.md, .semibold))
+                .foregroundStyle(theme.control)
+                .buttonStyle(.plain)
+        }
+    }
+
+    private func loadIgnored() async {
+        let content = await session.accountDataJSON("m.ignored_user_list")
+        let ids = ((content?["ignored_users"] as? [String: Any]) ?? [:]).keys.sorted()
+        var profiles: [UserProfile] = []
+        for id in ids {
+            let profile = try? await session.client?.userProfile(userId: id)
+            profiles.append(profile ?? UserProfile(userId: id, isIgnored: true))
+        }
+        ignored = profiles
+        ignoredLoaded = true
+    }
+
+    private func unignore(_ user: UserProfile) async {
+        do {
+            try await session.requireClient.unignoreUser(userId: user.userId)
+            ignoreError = nil
+            ignored.removeAll { $0.userId == user.userId }
+        } catch {
+            ignoreError = L10n.format("profile.ignoreFailed", error.localizedDescription)
         }
     }
 }
