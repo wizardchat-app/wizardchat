@@ -11,7 +11,6 @@ struct WatchQueueSheet: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.theme) private var theme
     @State private var link = ""
-    @State private var confirmStop = false
     @State private var adding = false
     @State private var notice: (text: String, error: Bool)?
     @State private var historyOpen = false
@@ -39,24 +38,10 @@ struct WatchQueueSheet: View {
                             .foregroundStyle(theme.textMuted)
                     }
                 }
-                ToolbarItem(placement: .topBarLeading) {
-                    Button(role: .destructive) { confirmStop = true } label: {
-                        Image("ph-stop-fill")
-                            .font(.system(size: WZ.SizeIcon.sm, weight: .semibold))
-                            .foregroundStyle(theme.danger)
-                    }
-                    .accessibilityLabel(String(localized: "call.watchTogether.stopForEveryone"))
-                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(String(localized: "common.done")) { dismiss() }
                         .fontWeight(.semibold)
                 }
-            }
-            .confirmationDialog(String(localized: "call.watchTogether.stopConfirm"), isPresented: $confirmStop,
-                                titleVisibility: .visible) {
-                Button(String(localized: "call.watchTogether.stopForEveryone"), role: .destructive) { watch.stop() }
-            } message: {
-                Text(String(localized: "call.watchTogether.stopMessage"))
             }
         }
         .presentationDetents([.medium, .large])
@@ -309,21 +294,33 @@ private struct WatchQueueRow<Actions: View>: View {
 
 @MainActor
 enum YouTubeVideoInfo {
-    private static var titles: [String: String] = [:]
+    struct Info: Equatable {
+        let title: String
+        let author: String
+    }
+
+    private static var infos: [String: Info] = [:]
     private static let urlSession = URLSession(configuration: .ephemeral)
 
-    static func cachedTitle(_ videoId: String) -> String? { titles[videoId] }
+    static func cachedTitle(_ videoId: String) -> String? { infos[videoId]?.title }
+
+    static func cachedInfo(_ videoId: String) -> Info? { infos[videoId] }
 
     static func title(_ videoId: String) async -> String? {
-        if let title = titles[videoId] { return title }
+        await info(videoId)?.title
+    }
+
+    static func info(_ videoId: String) async -> Info? {
+        if let info = infos[videoId] { return info }
         guard let watch = WatchTogether.watchURL(videoId).absoluteString.addingPercentEncoding(withAllowedCharacters: .alphanumerics),
               let url = URL(string: "https://www.youtube.com/oembed?url=\(watch)&format=json"),
               let (data, response) = try? await urlSession.data(from: url),
               (response as? HTTPURLResponse)?.statusCode == 200,
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let title = json["title"] as? String else { return nil }
-        titles[videoId] = title
-        return title
+        let info = Info(title: title, author: json["author_name"] as? String ?? "")
+        infos[videoId] = info
+        return info
     }
 }
 

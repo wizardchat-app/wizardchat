@@ -207,7 +207,7 @@ private struct PictureInPictureWatch: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, WZ.Space.space4)
                     .padding(.vertical, WZ.Space.space2)
-                    .background(theme.accent, in: Capsule())
+                    .background(Color.youtubeRed, in: Capsule())
                     .padding(WZ.Space.space4)
             }
         }

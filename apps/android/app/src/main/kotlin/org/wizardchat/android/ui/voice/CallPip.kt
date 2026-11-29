@@ -75,7 +75,7 @@ fun CallPipContent(modifier: Modifier = Modifier) {
 
     Box(modifier.fillMaxSize().background(theme.bgPrimary), contentAlignment = Alignment.Center) {
         if (watch != null && watchState != null && pipWatching(calls)) {
-            WatchPlayer(watch, watchState, compact = true, onFocus = {}, roomId = calls.room?.id ?: "")
+            WatchVideo(watch, watchState, Modifier.fillMaxSize(), show = true, compact = true)
             return@Box
         }
         val participant = featured?.participant ?: return@Box

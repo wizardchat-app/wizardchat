@@ -9,6 +9,7 @@
   ["arrow-line-up", "regular"],
   ["arrow-right", "bold"],
   ["arrow-square-out", "regular"],
+  ["arrows-out-simple", "bold"],
   ["bell", "regular"],
   ["bell-ringing", "regular"],
   ["bell-simple", "regular"],
@@ -45,6 +46,7 @@
   ["envelope-simple", "regular"],
   ["envelope-simple-open", "regular"],
   ["export", "regular"],
+  ["eye", "bold"],
   ["eye", "regular"],
   ["eye-slash", "regular"],
   ["file", "regular"],
@@ -81,6 +83,7 @@
   ["microphone", "regular"],
   ["microphone-slash", "fill"],
   ["microphone-slash", "regular"],
+  ["minus", "bold"],
   ["minus-circle", "regular"],
   ["monitor", "regular"],
   ["monitor-arrow-up", "regular"],
@@ -118,6 +121,7 @@
   ["shield-warning", "regular"],
   ["shuffle", "regular"],
   ["sign-out", "regular"],
+  ["skip-back", "fill"],
   ["skip-forward", "fill"],
   ["sliders", "regular"],
   ["smiley", "fill"],
@@ -131,6 +135,7 @@
   ["speaker-none", "regular"],
   ["speaker-slash", "fill"],
   ["speaker-slash", "regular"],
+  ["speaker-x", "regular"],
   ["squares-four", "regular"],
   ["stack", "fill"],
   ["stack", "regular"],
@@ -167,5 +172,6 @@
   ["x", "bold"],
   ["x", "regular"],
   ["x-circle", "regular"],
-  ["youtube-logo", "fill"]
+  ["youtube-logo", "fill"],
+  ["youtube-logo", "regular"]
 ]

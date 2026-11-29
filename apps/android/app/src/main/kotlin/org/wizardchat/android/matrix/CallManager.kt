@@ -74,6 +74,7 @@ import org.wizardchat.android.matrix.rtc.NoiseFilterMode
 import org.wizardchat.android.matrix.rtc.Soundboard
 import org.wizardchat.android.matrix.rtc.SoundboardFlash
 import org.wizardchat.android.matrix.rtc.CallSounds
+import org.wizardchat.android.matrix.rtc.CallKeyProvider
 import org.wizardchat.android.matrix.rtc.CallTelecom
 import org.wizardchat.android.matrix.rtc.IncomingCallNotifier
 import org.wizardchat.android.matrix.rtc.WatchParticipant
@@ -263,7 +264,7 @@ class CallManager {
     private var members = listOf<CallMember>()
     private var mutedBeforeDeafen = false
     private var client: WizardClient? = null
-    private var keyProvider: BaseKeyProvider? = null
+    private var keyProvider: CallKeyProvider? = null
     /** By call service; services leading to the same LiveKit room share one connection */
     private val connections = mutableMapOf<String, LiveKitRoom>()
     private val connectionRooms = mutableMapOf<LiveKitRoom, String>()
@@ -360,11 +361,13 @@ class CallManager {
             if (joined.encrypted()) {
                 // The key provider calls into WebRTC, which only LiveKit.init or the first connection loads
                 LiveKit.init(context)
-                keyProvider = BaseKeyProvider(
-                    ratchetWindowSize = 10,
-                    enableSharedKey = false,
-                    keyRingSize = 256,
-                    keyDerivationAlgorithm = FrameCryptorKeyDerivationAlgorithm.HKDF,
+                keyProvider = CallKeyProvider(
+                    BaseKeyProvider(
+                        ratchetWindowSize = 10,
+                        enableSharedKey = false,
+                        keyRingSize = 256,
+                        keyDerivationAlgorithm = FrameCryptorKeyDerivationAlgorithm.HKDF,
+                    ),
                 )
             }
             run = joined.run { handle(it) }
@@ -570,8 +573,7 @@ class CallManager {
             is CallEvent.Members -> membersChanged(event.members)
             is CallEvent.Key -> {
                 val data = runCatching { Base64.decode(event.key, Base64.DEFAULT) }.getOrNull() ?: return
-                // The provider's own setKey takes text; the core hands out raw key bytes
-                keyProvider?.rtcKeyProvider?.setKey(event.identity, event.index.toInt(), data)
+                keyProvider?.setRawKey(event.identity, event.index.toInt(), data)
             }
             is CallEvent.Declined -> if (ring == RingState.ringing) endRinging(RingState.declined)
             CallEvent.Unanswered -> if (ring == RingState.ringing) endRinging(RingState.unanswered)

@@ -143,10 +143,35 @@ struct CallControls: View {
     @EnvironmentObject private var prefs: AppPreferences
     @Environment(\.theme) private var theme
 
+    private var size: CGFloat { WZ.Space.space11 }
+
     var body: some View {
-        HStack(spacing: WZ.Space.space3) {
+        Group {
+            if let watch = calls.watch {
+                WatchObserving(watch: watch) { row(watch: $0) }
+            } else {
+                row(watch: nil)
+            }
+        }
+        .padding(WZ.Space.space4)
+        .floatingGlass(in: Capsule())
+        .sensoryFeedback(.impact(weight: .light), trigger: calls.micMuted)
+        .sensoryFeedback(.impact(weight: .light), trigger: calls.deafened)
+        .sensoryFeedback(.impact(weight: .light), trigger: calls.handRaised)
+        .sheet(isPresented: $showWatchSheet, onDismiss: {
+            if startedWatch, let watch = calls.watch, watch.state != nil { watch.queueOpen = true }
+            startedWatch = false
+        }) {
+            if let watch = calls.watch { WatchTogetherStartSheet(watch: watch) { startedWatch = true } }
+        }
+        .sheet(isPresented: $showSoundboard) { SoundboardSheet() }
+    }
+
+    private func row(watch: WatchTogether?) -> some View {
+        let watchRunning = watch?.state != nil
+        return HStack(spacing: WZ.Space.space3) {
             if prefs.pushToTalk {
-                PushToTalkButton(size: WZ.Space.space11, iconSize: WZ.SizeIcon.md)
+                PushToTalkButton(size: size, iconSize: WZ.SizeIcon.md)
             } else {
                 control(calls.micMuted ? "ph-microphone-slash-regular" : "ph-microphone-regular", active: calls.micMuted,
                         label: calls.micMuted ? "call.unmute" : "call.mute") { calls.toggleMic() }
@@ -155,7 +180,9 @@ struct CallControls: View {
                     label: calls.deafened ? "call.undeafen" : "call.deafen") { calls.toggleDeafen() }
             control(calls.cameraOn ? "ph-video-camera-regular" : "ph-video-camera-slash-regular", active: false, highlighted: calls.cameraOn,
                     label: calls.cameraOn ? "call.cameraOn" : "call.cameraOff") { calls.toggleCamera() }
-            if calls.soundboard != nil {
+            if let watch, watchRunning {
+                watchButton(watch)
+            } else if calls.soundboard != nil {
                 control("ph-vinyl-record-regular", active: false, label: "call.soundboard.title") { showSoundboard = true }
             }
             Menu {
@@ -173,11 +200,14 @@ struct CallControls: View {
                     calls.screenSharing ? Label(menu: String(localized: "call.stopShare"), icon: "ph-monitor-regular")
                         : Label(menu: String(localized: "call.shareScreen"), icon: "ph-monitor-arrow-up-regular")
                 }
-                if let watch = calls.watch {
-                    Button {
-                        if watch.state != nil { watch.queueOpen = true } else { showWatchSheet = true }
-                    } label: {
-                        Label(menu: watch.state != nil ? String(localized: "call.watchTogether.queue.title") : String(localized: "call.watchTogether.name"), icon: "ph-youtube-logo-fill")
+                if watch != nil, !watchRunning {
+                    Button { showWatchSheet = true } label: {
+                        Label(menu: String(localized: "call.watchTogether.name"), icon: "ph-youtube-logo-fill")
+                    }
+                }
+                if watchRunning, calls.soundboard != nil {
+                    Button { showSoundboard = true } label: {
+                        Label(menu: String(localized: "call.soundboard.title"), icon: "ph-vinyl-record-regular")
                     }
                 }
                 if let onOpenChat {
@@ -193,7 +223,7 @@ struct CallControls: View {
                 Image(calls.handRaised ? "ph-hand-regular" : "ph-dots-three-bold")
                     .font(.system(size: WZ.SizeIcon.md, weight: .semibold))
                     .foregroundStyle(moreHighlighted ? theme.textOnAccent : theme.textPrimary)
-                    .frame(width: WZ.Space.space11, height: WZ.Space.space11)
+                    .frame(width: size, height: size)
                     .background(moreHighlighted ? theme.accent : theme.fill, in: Circle())
             }
             .menuOrder(.fixed)
@@ -206,24 +236,12 @@ struct CallControls: View {
                 Image("ph-phone-x-regular")
                     .font(.system(size: WZ.SizeIcon.md, weight: .semibold))
                     .foregroundStyle(theme.textOnAccent)
-                    .frame(width: WZ.Space.space11, height: WZ.Space.space11)
+                    .frame(width: size, height: size)
                     .background(theme.danger, in: Capsule())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(String(localized: "call.hangup"))
         }
-        .padding(WZ.Space.space4)
-        .floatingGlass(in: Capsule())
-        .sensoryFeedback(.impact(weight: .light), trigger: calls.micMuted)
-        .sensoryFeedback(.impact(weight: .light), trigger: calls.deafened)
-        .sensoryFeedback(.impact(weight: .light), trigger: calls.handRaised)
-        .sheet(isPresented: $showWatchSheet, onDismiss: {
-            if startedWatch, let watch = calls.watch, watch.state != nil { watch.queueOpen = true }
-            startedWatch = false
-        }) {
-            if let watch = calls.watch { WatchTogetherStartSheet(watch: watch) { startedWatch = true } }
-        }
-        .sheet(isPresented: $showSoundboard) { SoundboardSheet() }
     }
 
     @State private var showWatchSheet = false
@@ -232,13 +250,40 @@ struct CallControls: View {
 
     private var moreHighlighted: Bool { calls.handRaised || calls.screenSharing }
 
+    private func watchButton(_ watch: WatchTogether) -> some View {
+        let running = watch.state != nil
+        let participating = running && watch.watchingVideoId == watch.state?.videoId
+        let label: String.LocalizationValue = !participating ? "call.watchTogether.name"
+            : watch.stageFocused ? "call.watchTogether.queue.title" : "call.watchTogether.focus"
+        return Button {
+            if !running {
+                showWatchSheet = true
+            } else if !participating {
+                watch.inviteHidden = false
+                watch.focusRequest += 1
+            } else if !watch.stageFocused {
+                watch.focusRequest += 1
+            } else {
+                watch.queueOpen = true
+            }
+        } label: {
+            Image(running ? "ph-youtube-logo-fill" : "ph-youtube-logo-regular")
+                .font(.system(size: WZ.SizeIcon.md, weight: .semibold))
+                .foregroundStyle(running ? Color.youtubeRed : theme.textPrimary)
+                .frame(width: size, height: size)
+                .background(theme.fill, in: Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(String(localized: label))
+    }
+
     private func control(_ icon: String, active: Bool, highlighted: Bool = false, label: LocalizedStringKey,
                          action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(icon)
                 .font(.system(size: WZ.SizeIcon.md, weight: .semibold))
                 .foregroundStyle(active || highlighted ? theme.textOnAccent : theme.textPrimary)
-                .frame(width: WZ.Space.space11, height: WZ.Space.space11)
+                .frame(width: size, height: size)
                 .background(active ? theme.danger : highlighted ? theme.accent : theme.fill, in: Circle())
         }
         .buttonStyle(.plain)

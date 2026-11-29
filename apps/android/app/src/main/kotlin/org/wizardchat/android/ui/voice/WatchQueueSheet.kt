@@ -76,7 +76,6 @@ internal fun WatchQueueSheet(watch: WatchTogether, roomId: String, onDismiss: ()
     var notice by remember { mutableStateOf<QueueNotice?>(null) }
     var historyOpen by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
-    var confirmStop by remember { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
     var draggingId by remember { mutableStateOf<String?>(null) }
     var dragOffset by remember { mutableFloatStateOf(0f) }
@@ -167,7 +166,6 @@ internal fun WatchQueueSheet(watch: WatchTogether, roomId: String, onDismiss: ()
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4),
         ) {
-            QueueAction("stop", tr("call.watchTogether.stopForEveryone"), tint = theme.danger, weight = PhWeight.fill) { confirmStop = true }
             Text(tr("call.watchTogether.queue.title"), style = wizardFont(WZ.FontSize.xl, FontWeight.SemiBold), color = theme.textPrimary)
             Text(
                 "${queue.size}/${WatchTogether.QUEUE_LIMIT}",
@@ -376,15 +374,6 @@ internal fun WatchQueueSheet(watch: WatchTogether, roomId: String, onDismiss: ()
         }
     }
 
-    if (confirmStop) {
-        ConfirmDialog(
-            title = tr("call.watchTogether.stopConfirm"),
-            message = tr("call.watchTogether.stopMessage"),
-            confirmLabel = tr("call.watchTogether.stopForEveryone"),
-            onConfirm = { watch.stop() },
-            onDismiss = { confirmStop = false },
-        )
-    }
     if (confirmClear) {
         ConfirmDialog(
             title = tr("call.watchTogether.queue.clearConfirm"),

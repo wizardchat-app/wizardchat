@@ -118,6 +118,8 @@ class WatchTogether(
 
     val ownId: String get() = ownUserId
 
+    var inviteHidden by mutableStateOf(false)
+
     private val defaults = WizardApplication.instance.getSharedPreferences("calls", Context.MODE_PRIVATE)
     private var consentState by mutableStateOf(defaults.getBoolean("youtubeConsent", false))
     var consent: Boolean
@@ -268,6 +270,7 @@ class WatchTogether(
         val next = nextClock()
         clock = next
         state = null
+        inviteHidden = false
         watchingVideoId = null
         send(buildJsonObject {
             put("t", "stop")
@@ -286,6 +289,7 @@ class WatchTogether(
     private fun apply(next: WatchState?) {
         val previous = state
         state = next
+        if (next == null) inviteHidden = false
         if (next != null && previous != null && next.videoId != previous.videoId && watchingState == previous.videoId) {
             watchingVideoId = next.videoId
         }

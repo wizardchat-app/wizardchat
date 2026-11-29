@@ -29,7 +29,7 @@ private enum PipCorner {
     case topLeading, topTrailing, bottomLeading, bottomTrailing
 }
 
-private struct WatchObserving<Content: View>: View {
+struct WatchObserving<Content: View>: View {
     @ObservedObject var watch: WatchTogether
     @ViewBuilder let content: (WatchTogether) -> Content
 
@@ -51,6 +51,7 @@ struct InCallView: View {
     @State private var lastSpeaker: String?
     @State private var swapped = false
     @State private var corner = PipCorner.bottomTrailing
+    @State private var miniCorner = PipCorner.bottomLeading
     @State private var chromeVisible = true
     @State private var chromeTouches = 0
     @State private var headerHeight: CGFloat = 0
@@ -122,11 +123,14 @@ struct InCallView: View {
     }
 
     private func content(watch: WatchTogether?) -> some View {
-        let watchActive = watch?.state != nil
-        let watchingNow = watchActive && watch?.watchingVideoId == watch?.state?.videoId
+        let watchRunning = watch?.state != nil
+        let watchingNow = watchRunning && watch?.watchingVideoId == watch?.state?.videoId
+        let watchActive = watchRunning && (watchingNow || watch?.inviteHidden != true)
         let tiles = tiles(watchActive: watchActive)
         let layout = layout(tiles)
         let focused = focus(tiles, watchingNow: watchingNow)
+        let watchFocused = layout == .spotlight && focused == .watch
+        let showMini = watchActive && !watchFocused && (layout == .grid || layout == .spotlight)
         let mainHasVideo = layout == .oneOnOne && (swapped ? local?.cameraTrack : others.first?.cameraTrack) != nil
         let canHide = mainHasVideo
         let showToggle = (layout == .grid || layout == .spotlight) && tiles.count > 1
@@ -140,8 +144,11 @@ struct InCallView: View {
                                     bottom: safe.bottom + (chrome ? controlsHeight : 0), trailing: safe.trailing)
             ZStack {
                 GeometryReader { full in
-                    stage(layout, tiles: tiles, focused: focused, watch: watch, size: full.size,
+                    stage(layout, tiles: tiles, focused: focused, watch: watch, showMini: showMini, size: full.size,
                           safe: safe, insets: insets, chrome: chrome)
+                }
+                .overlayPreferenceValue(WatchPlayerSlotKey.self) { slot in
+                    if let watch { WatchPlayerLayer(watch: watch, slot: slot) }
                 }
                 .ignoresSafeArea()
 
@@ -178,7 +185,10 @@ struct InCallView: View {
                 if pinned?.hasSuffix(":screen") == true || pinned == StageTile.watch.id { pinned = nil }
             }
         }
-        .onChange(of: watchingNow) { _, now in if now { pinned = StageTile.watch.id } }
+        .onChange(of: watchingNow) { _, now in if now { focusWatch() } }
+        .onChange(of: watch?.focusRequest) { _, _ in focusWatch() }
+        .onChange(of: watchFocused, initial: true) { _, now in watch?.stageFocused = now }
+        .onDisappear { watch?.stageFocused = false }
         .sheet(isPresented: Binding(get: { watch?.queueOpen ?? false }, set: { watch?.queueOpen = $0 })) {
             if let watch { WatchQueueSheet(watch: watch, roomId: room.id) }
         }
@@ -244,16 +254,25 @@ struct InCallView: View {
 
     @ViewBuilder
     private func stage(_ layout: StageLayout, tiles: [StageTile], focused: StageTile?, watch: WatchTogether?,
-                       size: CGSize, safe: EdgeInsets, insets: EdgeInsets, chrome: Bool) -> some View {
+                       showMini: Bool, size: CGSize, safe: EdgeInsets, insets: EdgeInsets, chrome: Bool) -> some View {
         switch layout {
         case .calling:
             CallingView(room: room, local: local, insets: insets)
         case .oneOnOne:
             oneOnOne(size: size, insets: insets, chrome: chrome)
         case .grid:
-            grid(tiles, watch: watch, size: size, insets: insets)
+            grid(tiles.filter { $0 != .watch }, watch: watch, size: size, insets: insets)
         case .spotlight:
             spotlight(tiles, focused: focused, watch: watch, size: size, insets: insets)
+        }
+        if showMini, let watch {
+            FloatingPip(container: size, insets: insets, corner: $miniCorner, fixedSize: WatchMiniPlayer.size,
+                        radius: WatchMiniPlayer.radius) {
+                WatchMiniPlayer(watch: watch, room: room, onFocus: focusWatch)
+            } onTap: {
+                focusWatch()
+            }
+            .transition(.scale(scale: 0.8).combined(with: .opacity))
         }
         if calls.state == .joining && layout != .calling {
             ProgressView(String(localized: "call.statusConnecting"))
@@ -351,8 +370,12 @@ struct InCallView: View {
 
     private func spotlight(_ tiles: [StageTile], focused: StageTile?, watch: WatchTogether?, size: CGSize,
                            insets: EdgeInsets) -> some View {
-        let rest = tiles.filter { $0.id != focused?.id }
         let landscape = size.width - insets.leading - insets.trailing > size.height - insets.top - insets.bottom
+        let areaWidth = size.width - insets.leading - insets.trailing - Self.gap * 2
+        let areaHeight = size.height - insets.top - insets.bottom - Self.gap * 2
+        let stripFits = !(landscape && focused == .watch
+                          && !WatchStageView.fits(CGSize(width: areaWidth - 168 - Self.gap, height: areaHeight)))
+        let rest = stripFits ? tiles.filter { $0.id != focused?.id && $0 != .watch } : []
         let strip = GeometryReader { bounds in
             ScrollView(landscape ? .vertical : .horizontal, showsIndicators: false) {
                 let stack = ForEach(rest) { tile in
@@ -397,6 +420,11 @@ struct InCallView: View {
         .transition(.opacity.combined(with: .scale(scale: 0.96)))
     }
 
+    private func focusWatch() {
+        pinned = StageTile.watch.id
+        preferred = nil
+    }
+
     private func select(_ tile: StageTile) {
         pinned = tile.id
         preferred = nil
@@ -422,7 +450,7 @@ struct InCallView: View {
             .onTapGesture(perform: style == .focused ? {} : onTap)
         case .watch:
             if let watch {
-                WatchTogetherTile(watch: watch, room: room, compact: style == .strip, onFocus: onTap)
+                WatchFocusedTile(watch: watch, room: room)
             }
         }
     }
@@ -446,6 +474,8 @@ private struct FloatingPip<Content: View>: View {
     let container: CGSize
     let insets: EdgeInsets
     @Binding var corner: PipCorner
+    var fixedSize: CGSize?
+    var radius = WZ.Radius.xl
     @ViewBuilder let content: Content
     let onTap: () -> Void
     @State private var drag: CGSize = .zero
@@ -453,6 +483,7 @@ private struct FloatingPip<Content: View>: View {
     private static var margin: CGFloat { WZ.Space.space5 }
 
     private var size: CGSize {
+        if let fixedSize { return fixedSize }
         let short = min(max(container.width, container.height) * 0.17, 132)
         let long = short * 3 / 2
         return container.width > container.height ? CGSize(width: long, height: short) : CGSize(width: short, height: long)
@@ -461,8 +492,9 @@ private struct FloatingPip<Content: View>: View {
     private func center(_ corner: PipCorner) -> CGPoint {
         let leading = corner == .topLeading || corner == .bottomLeading
         let top = corner == .topLeading || corner == .topTrailing
-        let x = leading ? insets.leading + Self.margin + size.width / 2
-            : container.width - insets.trailing - Self.margin - size.width / 2
+        let margin = min(Self.margin, max(0, (container.width - insets.leading - insets.trailing - size.width) / 2))
+        let x = leading ? insets.leading + margin + size.width / 2
+            : container.width - insets.trailing - margin - size.width / 2
         let y = top ? insets.top + Self.margin + size.height / 2
             : container.height - insets.bottom - Self.margin - size.height / 2
         return CGPoint(x: x, y: y)
@@ -472,9 +504,9 @@ private struct FloatingPip<Content: View>: View {
         let origin = center(corner)
         content
             .frame(width: size.width, height: size.height)
-            .clipShape(RoundedRectangle(cornerRadius: WZ.Radius.xl, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
             .shadow(color: .black.opacity(0.3), radius: 12, y: 4)
-            .contentShape(RoundedRectangle(cornerRadius: WZ.Radius.xl, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
             .position(x: origin.x + drag.width, y: origin.y + drag.height)
             .onTapGesture(perform: onTap)
             .gesture(

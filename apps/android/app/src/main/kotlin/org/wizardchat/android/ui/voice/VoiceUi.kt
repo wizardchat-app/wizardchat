@@ -64,12 +64,14 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.delay
@@ -83,6 +85,8 @@ import org.wizardchat.android.matrix.CallReaction
 import org.wizardchat.android.matrix.MessageNotifier
 import org.wizardchat.android.matrix.RingingCall
 import org.wizardchat.android.matrix.displayName
+import org.wizardchat.android.matrix.rtc.WatchState
+import org.wizardchat.android.matrix.rtc.WatchTogether
 import org.wizardchat.android.ui.ConfirmDialog
 import org.wizardchat.android.ui.Avatar
 import org.wizardchat.android.ui.expressiveClickable
@@ -202,7 +206,13 @@ fun SwitchCallDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
 
 /** Mute, deafen, camera, more (reactions, hand, screen, Watch Together) and leave */
 @Composable
-fun CallControls(onOpenChat: (() -> Unit)? = null, onInteraction: () -> Unit = {}, modifier: Modifier = Modifier) {
+fun CallControls(
+    onOpenChat: (() -> Unit)? = null,
+    onInteraction: () -> Unit = {},
+    watchFocused: Boolean = false,
+    onFocusWatch: () -> Unit = {},
+    modifier: Modifier = Modifier,
+) {
     val calls = CallManager.shared
     val session = LocalSession.current
     val haptics = LocalHapticFeedback.current
@@ -210,6 +220,9 @@ fun CallControls(onOpenChat: (() -> Unit)? = null, onInteraction: () -> Unit = {
     var showWatchSheet by remember { mutableStateOf(false) }
     var showSoundboard by remember { mutableStateOf(false) }
     val moreHighlighted = calls.handRaised || calls.screenSharing
+    val watch = calls.watch
+    val watchState = watch?.state
+    val participating = watchState != null && watch.watchingVideoId == watchState.videoId
 
     fun light() = haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
 
@@ -253,7 +266,31 @@ fun CallControls(onOpenChat: (() -> Unit)? = null, onInteraction: () -> Unit = {
             weight = PhWeight.regular,
             label = tr(if (calls.cameraOn) "call.cameraOn" else "call.cameraOff"),
         ) { calls.toggleCamera() }
-        if (calls.soundboard != null) {
+        if (watch != null && watchState != null) {
+            RoundIconButton(
+                "youtube-logo",
+                tr(
+                    when {
+                        !participating -> "call.watchTogether.name"
+                        watchFocused -> "call.watchTogether.queue.title"
+                        else -> "call.watchTogether.focus"
+                    },
+                ),
+                background = theme.fill,
+                tint = YouTubeRed,
+                onClick = {
+                    when {
+                        !participating -> {
+                            watch.inviteHidden = false
+                            onFocusWatch()
+                        }
+                        !watchFocused -> onFocusWatch()
+                        else -> WatchQueueUi.open = true
+                    }
+                },
+                weight = PhWeight.fill,
+            )
+        } else if (calls.soundboard != null) {
             Control("vinyl-record", active = false, label = tr("call.soundboard.title")) { showSoundboard = true }
         }
         Box {
@@ -299,18 +336,16 @@ fun CallControls(onOpenChat: (() -> Unit)? = null, onInteraction: () -> Unit = {
                     showMenu = false
                     calls.toggleScreenShare()
                 }
-                val watch = calls.watch
-                if (watch != null) {
-                    if (watch.state != null) {
-                        MenuRow(tr("call.watchTogether.queue.title"), "youtube-logo", PhWeight.fill) {
-                            showMenu = false
-                            WatchQueueUi.open = true
-                        }
-                    } else {
-                        MenuRow(tr("call.watchTogether.name"), "youtube-logo", PhWeight.fill) {
-                            showMenu = false
-                            showWatchSheet = true
-                        }
+                if (watch != null && watchState == null) {
+                    MenuRow(tr("call.watchTogether.name"), "youtube-logo", PhWeight.fill) {
+                        showMenu = false
+                        showWatchSheet = true
+                    }
+                }
+                if (watchState != null && calls.soundboard != null) {
+                    MenuRow(tr("call.soundboard.title"), "vinyl-record") {
+                        showMenu = false
+                        showSoundboard = true
                     }
                 }
                 if (onOpenChat != null) {
@@ -343,11 +378,12 @@ internal fun MenuRow(
     weight: PhWeight = PhWeight.regular,
     color: Color = theme.textPrimary,
     trailing: (@Composable () -> Unit)? = null,
+    iconTint: Color = color,
     onClick: () -> Unit,
 ) {
     DropdownMenuItem(
         text = { Text(text, style = wizardFont(WZ.FontSize.lg), color = color) },
-        leadingIcon = { PhIcon(icon, weight, tint = color) },
+        leadingIcon = { PhIcon(icon, weight, tint = iconTint) },
         trailingIcon = trailing,
         onClick = onClick,
     )

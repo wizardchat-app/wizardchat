@@ -64,6 +64,11 @@ final class WatchTogether: ObservableObject {
     }
     @Published private var viewerVideos: [String: String] = [:]
     @Published var queueOpen = false
+    @Published var inviteHidden = false
+    @Published var focusRequest = 0
+    @Published var stageFocused = false
+    @Published var volume: Double { didSet { UserDefaults.standard.set(volume, forKey: "watchTogetherVolume") } }
+    @Published var duration: Double = 0
     @Published var consent: Bool { didSet { UserDefaults.standard.set(consent, forKey: "youtubeConsent") } }
 
     /// Who in the call watches the current video (user IDs), you included
@@ -91,6 +96,7 @@ final class WatchTogether: ObservableObject {
         self.send = send
         self.participants = participants
         consent = UserDefaults.standard.bool(forKey: "youtubeConsent")
+        volume = UserDefaults.standard.object(forKey: "watchTogetherVolume") as? Double ?? 1
         heartbeat = Timer.scheduledTimer(withTimeInterval: Self.heartbeatSeconds, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.beat() }
         }
@@ -231,6 +237,7 @@ final class WatchTogether: ObservableObject {
         let next = nextClock()
         clock = next
         state = nil
+        inviteHidden = false
         watchingVideoId = nil
         send(["t": "stop", "sentAt": Self.now, "version": next.version, "by": next.by])
     }
@@ -250,6 +257,7 @@ final class WatchTogether: ObservableObject {
     private func apply(_ next: WatchState?) {
         let previous = state
         state = next
+        if next == nil { inviteHidden = false }
         if let next, let previous, next.videoId != previous.videoId, watchingVideoId == previous.videoId {
             watchingVideoId = next.videoId
         }
@@ -401,6 +409,10 @@ final class WatchTogether: ObservableObject {
 
     static func thumbnailURL(_ videoId: String) -> URL {
         URL(string: "https://i.ytimg.com/vi/\(videoId)/mqdefault.jpg")!
+    }
+
+    static func artworkURL(_ videoId: String) -> URL {
+        URL(string: "https://i.ytimg.com/vi/\(videoId)/hqdefault.jpg")!
     }
 
     static func watchURL(_ videoId: String, seconds: Double = 0) -> URL {

@@ -5,6 +5,9 @@ import android.os.Looper
 import android.util.Log
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -104,6 +107,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -184,6 +188,7 @@ fun InCallView(
     var lastSpeaker by remember { mutableStateOf<String?>(null) }
     var swapped by rememberSaveable { mutableStateOf(false) }
     var corner by rememberSaveable { mutableStateOf(PipCorner.BottomEnd) }
+    var miniCorner by rememberSaveable { mutableStateOf(PipCorner.BottomStart) }
     var chromeVisible by remember { mutableStateOf(true) }
     var chromeTouches by remember { mutableIntStateOf(0) }
     var headerHeight by remember { mutableStateOf(0.dp) }
@@ -195,12 +200,12 @@ fun InCallView(
     val watch = calls.watch
     val watchState = watch?.state
     val watchingNow = watchState != null && watch.watchingVideoId == watchState.videoId
+    val watchActive = watchState != null && (watchingNow || !watch.inviteHidden)
     val tiles = buildList {
-        if (watchState != null) add(StageTile.Watch)
         calls.participants.forEach { add(StageTile.Person(it)) }
         calls.participants.filter { it.screenShared }.forEach { add(StageTile.Screen(it)) }
     }
-    val hasStage = tiles.any { it.isStage }
+    val hasStage = tiles.any { it.isStage } || watchActive
     val layout = when {
         others.isEmpty() && !hasStage && !room.isVoice -> StageLayout.Calling
         preferred == StageLayout.Grid -> StageLayout.Grid
@@ -209,10 +214,11 @@ fun InCallView(
         pinned != null || hasStage -> StageLayout.Spotlight
         else -> StageLayout.Grid
     }
-    val focused = focusedTile(tiles, pinned, watchingNow, lastSpeaker)
+    val focused = focusedTile(tiles, pinned, watchingNow, lastSpeaker, watchActive)
+    val watchFocused = layout == StageLayout.Spotlight && focused == StageTile.Watch
     val canHide = layout == StageLayout.OneOnOne && (if (swapped) local?.cameraTrack else others.firstOrNull()?.cameraTrack) != null
     val chrome = chromeVisible || !canHide
-    val showToggle = (layout == StageLayout.Grid || layout == StageLayout.Spotlight) && tiles.size > 1
+    val showToggle = (layout == StageLayout.Grid || layout == StageLayout.Spotlight) && tiles.size + (if (watchActive) 1 else 0) > 1
     val speaker = others.firstOrNull { it.speaking }?.identity
 
     LaunchedEffect(chromeVisible, canHide, chromeTouches) {
@@ -228,9 +234,14 @@ fun InCallView(
             if (pinned?.endsWith(":screen") == true || pinned == StageTile.Watch.key) pinned = null
         }
     }
-    LaunchedEffect(watchingNow) { if (watchingNow) pinned = StageTile.Watch.key }
+    LaunchedEffect(watchingNow) {
+        if (watchingNow) {
+            pinned = StageTile.Watch.key
+            preferred = null
+        }
+    }
     LaunchedEffect(watchState == null) { if (watchState == null) WatchQueueUi.open = false }
-    val keys = tiles.map { it.key }
+    val keys = tiles.map { it.key } + listOfNotNull(StageTile.Watch.key.takeIf { watchActive })
     LaunchedEffect(keys) { if (pinned != null && pinned !in keys) pinned = null }
 
     val safe = (if (onMinimize != null) WindowInsets.safeDrawing else WindowInsets.navigationBars).asPaddingValues()
@@ -245,6 +256,8 @@ fun InCallView(
         pinned = tile.key
         preferred = null
     }
+
+    fun focusWatch() = select(StageTile.Watch)
 
     val tileContent: @Composable (StageTile, TileStyle, Modifier, () -> Unit) -> Unit = { tile, style, tileModifier, onTap ->
         when (tile) {
@@ -268,9 +281,7 @@ fun InCallView(
                     preferred = null
                 },
             )
-            StageTile.Watch -> if (watch != null) {
-                WatchTogetherTile(watch, room, compact = style == TileStyle.Strip, modifier = tileModifier, onFocus = onTap)
-            }
+            StageTile.Watch -> if (watch != null) WatchStageTile(watch, room, tileModifier)
         }
     }
 
@@ -324,6 +335,20 @@ fun InCallView(
                 },
             )
         }
+        if (watch != null && watchActive && !watchFocused && (layout == StageLayout.Grid || layout == StageLayout.Spotlight)) {
+            val miniWidth = minOf(WatchMiniWidth, size.first - insets.start - insets.end - WZ.Space.space5 * 2)
+            FloatingPip(
+                size.first,
+                size.second,
+                insets,
+                miniCorner,
+                onCorner = { miniCorner = it },
+                pipSize = DpSize(miniWidth, WatchMiniBarHeight + WatchMiniVideoHeight),
+                dragHandleOnly = true,
+            ) { handle ->
+                WatchMini(watch, room, handle, onFocus = ::focusWatch)
+            }
+        }
         if (calls.state == CallManager.State.Joining && layout != StageLayout.Calling) {
             Column(
                 Modifier
@@ -371,6 +396,8 @@ fun InCallView(
         ) {
             CallControls(
                 onOpenChat = onOpenChat,
+                watchFocused = watchFocused,
+                onFocusWatch = ::focusWatch,
                 onInteraction = { chromeTouches++ },
                 modifier = Modifier
                     .padding(bottom = safe.calculateBottomPadding())
@@ -427,14 +454,15 @@ internal fun TileMenuButton(modifier: Modifier = Modifier, menu: @Composable Col
     }
 }
 
-private fun focusedTile(tiles: List<StageTile>, pinned: String?, watchingNow: Boolean, lastSpeaker: String?): StageTile? {
+private fun focusedTile(tiles: List<StageTile>, pinned: String?, watchingNow: Boolean, lastSpeaker: String?, watchActive: Boolean): StageTile? {
+    if (watchActive && pinned == StageTile.Watch.key) return StageTile.Watch
     tiles.firstOrNull { it.key == pinned }?.let { return it }
-    if (watchingNow && StageTile.Watch in tiles) return StageTile.Watch
+    if (watchingNow && watchActive) return StageTile.Watch
     val screens = tiles.filterIsInstance<StageTile.Screen>()
     (screens.firstOrNull { !it.participant.isLocal && it.participant.watchingScreen }
         ?: screens.firstOrNull { !it.participant.isLocal }
         ?: screens.firstOrNull())?.let { return it }
-    if (StageTile.Watch in tiles) return StageTile.Watch
+    if (watchActive) return StageTile.Watch
     val people = tiles.filterIsInstance<StageTile.Person>()
     return people.firstOrNull { !it.participant.isLocal && it.participant.identity == lastSpeaker }
         ?: people.firstOrNull { !it.participant.isLocal }
@@ -587,9 +615,16 @@ private fun StageSpotlight(
             focused,
             mainModifier,
             contentKey = { it?.key },
-            transitionSpec = { fadeIn(tween(WZ.MotionDuration.slow)) togetherWith fadeOut(tween(WZ.MotionDuration.slow)) },
+            transitionSpec = {
+                if (initialState == StageTile.Watch || targetState == StageTile.Watch) {
+                    EnterTransition.None togetherWith ExitTransition.None
+                } else {
+                    fadeIn(tween(WZ.MotionDuration.slow)) togetherWith fadeOut(tween(WZ.MotionDuration.slow))
+                }
+            },
             label = "focus",
         ) { tile ->
+            if (tile == StageTile.Watch && transition.targetState != EnterExitState.Visible) return@AnimatedContent
             if (tile != null) {
                 tileContent(tile, TileStyle.Focused, Modifier.fillMaxSize()) { if (tile is StageTile.Person) onUnfocus() }
             }
@@ -627,7 +662,9 @@ private fun FloatingPip(
     insets: StageInsets,
     corner: PipCorner,
     onCorner: (PipCorner) -> Unit,
-    content: @Composable () -> Unit,
+    pipSize: DpSize? = null,
+    dragHandleOnly: Boolean = false,
+    content: @Composable (dragHandle: Modifier) -> Unit,
 ) {
     val density = LocalDensity.current
     val haptics = LocalHapticFeedback.current
@@ -635,15 +672,15 @@ private fun FloatingPip(
     val short = min(max(width.value, height.value) * 0.17f, 132f).dp
     val long = short * 3 / 2
     val landscape = width > height
-    val pipW = if (landscape) long else short
-    val pipH = if (landscape) short else long
+    val pipW = pipSize?.width ?: if (landscape) long else short
+    val pipH = pipSize?.height ?: if (landscape) short else long
     val margin = WZ.Space.space5
     fun target(c: PipCorner): Offset = with(density) {
         val start = c == PipCorner.TopStart || c == PipCorner.BottomStart
         val top = c == PipCorner.TopStart || c == PipCorner.TopEnd
         val x = if (start) insets.start + margin else width - insets.end - margin - pipW
         val y = if (top) insets.top + margin else height - insets.bottom - margin - pipH
-        Offset(x.toPx(), y.toPx())
+        Offset(x.toPx(), y.coerceAtLeast(0.dp).toPx())
     }
     val offset = remember { Animatable(target(corner), Offset.VectorConverter) }
     var dragging by remember { mutableStateOf(false) }
@@ -652,41 +689,45 @@ private fun FloatingPip(
     LaunchedEffect(goal) {
         if (!dragging) offset.animateTo(goal, spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow))
     }
+    val drag = Modifier.pointerInput(width, height, insets, pipW, pipH) {
+        detectDragGestures(
+            onDragStart = { dragging = true },
+            onDrag = { change, amount ->
+                change.consume()
+                lastDelta = amount
+                scope.launch { offset.snapTo(offset.value + amount) }
+            },
+            onDragEnd = {
+                val projected = offset.value + lastDelta * 12f
+                val centerX = projected.x + with(density) { pipW.toPx() } / 2
+                val centerY = projected.y + with(density) { pipH.toPx() } / 2
+                val left = centerX < with(density) { width.toPx() } / 2
+                val up = centerY < with(density) { height.toPx() } / 2
+                val next = if (up) {
+                    if (left) PipCorner.TopStart else PipCorner.TopEnd
+                } else {
+                    if (left) PipCorner.BottomStart else PipCorner.BottomEnd
+                }
+                dragging = false
+                if (next != corner) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onCorner(next)
+                scope.launch { offset.animateTo(target(next), spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow)) }
+            },
+            onDragCancel = {
+                dragging = false
+                scope.launch { offset.animateTo(target(corner), spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow)) }
+            },
+        )
+    }
     Box(
         Modifier
             .offset { IntOffset(offset.value.x.roundToInt(), offset.value.y.roundToInt()) }
             .size(pipW, pipH)
             .shadow(12.dp, RoundedCornerShape(WZ.Radius.xl))
             .clip(RoundedCornerShape(WZ.Radius.xl))
-            .pointerInput(width, height, insets) {
-                detectDragGestures(
-                    onDragStart = { dragging = true },
-                    onDrag = { change, amount ->
-                        change.consume()
-                        lastDelta = amount
-                        scope.launch { offset.snapTo(offset.value + amount) }
-                    },
-                    onDragEnd = {
-                        val projected = offset.value + lastDelta * 12f
-                        val centerX = projected.x + with(density) { pipW.toPx() } / 2
-                        val centerY = projected.y + with(density) { pipH.toPx() } / 2
-                        val left = centerX < with(density) { width.toPx() } / 2
-                        val up = centerY < with(density) { height.toPx() } / 2
-                        val next = if (up) {
-                            if (left) PipCorner.TopStart else PipCorner.TopEnd
-                        } else {
-                            if (left) PipCorner.BottomStart else PipCorner.BottomEnd
-                        }
-                        dragging = false
-                        if (next != corner) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onCorner(next)
-                        scope.launch { offset.animateTo(target(next), spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow)) }
-                    },
-                    onDragCancel = { dragging = false },
-                )
-            },
+            .then(if (dragHandleOnly) Modifier else drag),
     ) {
-        content()
+        content(if (dragHandleOnly) drag else Modifier)
     }
 }
 

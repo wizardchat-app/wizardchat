@@ -35,7 +35,13 @@ object CallTelecom {
     private val scope = MainScope() + CoroutineExceptionHandler { _, error -> Log.w(TAG, "telecom failed", error) }
     private val manager by lazy { CallsManager(context) }
     private var registered = false
-    private class Call(var key: String, var onDisconnect: () -> Unit) {
+    private class Call(
+        var key: String,
+        val roomId: String,
+        val name: String,
+        val video: Boolean,
+        var onDisconnect: () -> Unit,
+    ) {
         var control: CallControlScope? = null
         var job: Job? = null
         var active = false
@@ -43,8 +49,30 @@ object CallTelecom {
     }
 
     private var call: Call? = null
+    private var released: Call? = null
 
-    fun isCall(key: String): Boolean = call?.key == key
+    fun isCall(key: String): Boolean = call?.key == key || released?.key == key
+
+    fun release() {
+        val current = call?.takeIf { it.active } ?: return
+        end(current.key)
+        released = current
+    }
+
+    fun restore() {
+        val previous = released ?: return
+        released = null
+        add(
+            previous.key,
+            previous.roomId,
+            previous.name,
+            CallAttributesCompat.DIRECTION_OUTGOING,
+            previous.video,
+            {},
+            previous.onDisconnect,
+            active = true,
+        )
+    }
 
     fun incoming(key: String, roomId: String, name: String, video: Boolean, onAnswer: () -> Unit, onReject: () -> Unit) =
         add(key, roomId, name, CallAttributesCompat.DIRECTION_INCOMING, video, onAnswer, onReject)
@@ -101,6 +129,7 @@ object CallTelecom {
     }
 
     fun end(key: String? = null, cause: Int = DisconnectCause.LOCAL) {
+        if (key == null || released?.key == key) released = null
         val call = call ?: return
         if (key != null && call.key != key) return
         this.call = null
@@ -139,10 +168,12 @@ object CallTelecom {
         video: Boolean,
         onAnswer: () -> Unit,
         onDisconnect: () -> Unit,
+        active: Boolean = false,
     ) {
         if (!register()) return
         end()
-        val call = Call(key, onDisconnect)
+        val call = Call(key, roomId, name, video, onDisconnect)
+        call.active = active
         this.call = call
         // Android 8 and 9 only take sip: addresses
         val attributes = CallAttributesCompat(name, Uri.fromParts("sip", roomId, null), direction, callType(video))
@@ -161,6 +192,10 @@ object CallTelecom {
                     onSetInactive = {},
                 ) {
                     call.control = this
+                    if (call.active) {
+                        launch { setActive() }
+                        route(call)
+                    }
                     launch {
                         availableEndpoints.collect { endpoints ->
                             call.endpoints = endpoints
