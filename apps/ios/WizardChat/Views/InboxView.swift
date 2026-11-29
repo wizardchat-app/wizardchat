@@ -215,7 +215,7 @@ struct InboxView: View {
             Button { Task { await roomList.markAsRead([room]) } } label: {
                 Label(String(localized: "common.markRead"), image: "ph-envelope-simple-open-regular")
             }
-            .tint(theme.textMuted)
+            .tint(theme.accent)
         }
     }
 

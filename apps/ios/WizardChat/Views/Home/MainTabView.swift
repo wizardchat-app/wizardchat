@@ -44,7 +44,7 @@ struct MainTabView: View {
                 .accessibilityLabel(String(localized: "nav.you"))
             }
         }
-        .tint(theme.accent)
+        .tint(theme.control)
         .modifier(MinimizeTabBarOnScroll())
         .modifier(CallAccessoryModifier(show: showsCallBar(in: tab), namespace: callTransition, onOpen: openCall))
         .task(id: "\(session.avatarUrl ?? "")|\(session.displayName ?? session.userId ?? "")") {
@@ -151,9 +151,7 @@ struct MainTabView: View {
         SwiftUI.Tab(value: item) {
             tabContent(item).tint(theme.control)
         } label: {
-            // One icon for both states, like Apple's tab bars: swapping outline for fill while the
-            // selection lens slides over makes the icon jump in size
-            Label { Text(title) } icon: { Image.ph(icon, .fill) }
+            Label { Text(title) } icon: { Image.ph(icon, tab == item ? .fill : .regular) }
         }
         // The tab bar only shows counts; this counts the rooms with something new
         .badge(unreadRooms(item))

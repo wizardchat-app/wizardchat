@@ -46,6 +46,7 @@ import org.wizardchat.android.matrix.cancelIdentityReset
 import org.wizardchat.android.matrix.enableRecovery
 import org.wizardchat.android.matrix.resetIdentity
 import org.wizardchat.android.ui.BarTextButton
+import org.wizardchat.android.ui.ConfirmDialog
 import org.wizardchat.android.ui.L10n
 import org.wizardchat.android.ui.PhIcon
 import org.wizardchat.android.ui.PrimaryButton
@@ -289,33 +290,21 @@ private fun VerifyContent(state: EncryptionSetupState) {
     if (showRecoveryKeyEntry) RecoveryKeyEntrySheet { showRecoveryKeyEntry = false }
     verification?.let { model -> VerificationSheet(model) { verification = null } }
     if (confirmReset) {
-        AlertDialog(
-            onDismissRequest = { confirmReset = false },
-            containerColor = theme.bgTertiary,
-            title = { Text(tr("verification.setupOverwritesTitle"), style = wizardFont(WZ.FontSize.xl, FontWeight.SemiBold), color = theme.textPrimary) },
-            text = { Text(tr("verification.setupOverwritesConfirm"), style = wizardFont(WZ.FontSize.md), color = theme.textMuted) },
-            confirmButton = {
-                BarTextButton(tr("settings.encryption.resetButton"), {
-                    confirmReset = false
-                    state.run(session, scope)
-                }, bold = true)
-            },
-            dismissButton = { BarTextButton(tr("common.cancel"), { confirmReset = false }) },
+        ConfirmDialog(
+            tr("verification.setupOverwritesTitle"),
+            tr("settings.encryption.resetButton"),
+            { state.run(session, scope) },
+            { confirmReset = false },
+            message = tr("verification.setupOverwritesConfirm"),
         )
     }
     if (confirmSkip) {
-        AlertDialog(
-            onDismissRequest = { confirmSkip = false },
-            containerColor = theme.bgTertiary,
-            title = { Text(tr("verification.session.skipConfirmTitle"), style = wizardFont(WZ.FontSize.xl, FontWeight.SemiBold), color = theme.textPrimary) },
-            text = { Text(tr("verification.session.skipConfirmBody"), style = wizardFont(WZ.FontSize.md), color = theme.textMuted) },
-            confirmButton = {
-                BarTextButton(tr("verification.session.skipConfirm"), {
-                    confirmSkip = false
-                    prefs.verifySkippedDevice = session.deviceId ?: ""
-                }, bold = true)
-            },
-            dismissButton = { BarTextButton(tr("common.cancel"), { confirmSkip = false }) },
+        ConfirmDialog(
+            tr("verification.session.skipConfirmTitle"),
+            tr("verification.session.skipConfirm"),
+            { prefs.verifySkippedDevice = session.deviceId ?: "" },
+            { confirmSkip = false },
+            message = tr("verification.session.skipConfirmBody"),
         )
     }
 }

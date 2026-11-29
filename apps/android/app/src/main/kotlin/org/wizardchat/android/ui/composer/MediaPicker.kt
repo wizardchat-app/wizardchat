@@ -30,9 +30,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -68,6 +65,7 @@ import org.wizardchat.android.matrix.RecentEmoji
 import org.wizardchat.android.matrix.text
 import org.wizardchat.android.ui.BarTextButton
 import org.wizardchat.android.ui.PhIcon
+import org.wizardchat.android.ui.SegmentedPicker
 import org.wizardchat.android.ui.Spinner
 import org.wizardchat.android.ui.WizardSheet
 import org.wizardchat.android.ui.room.AnimatedDrawable
@@ -111,26 +109,13 @@ fun MediaPicker(
                         MediaPickerTab.stickers to tr("room.settings.widgets.stickers"),
                         MediaPickerTab.gif to tr("composer.gif"),
                     )
-                    SingleChoiceSegmentedButtonRow(Modifier.width(WZ.Size.sidebar).align(Alignment.Center)) {
-                        tabs.forEachIndexed { index, (value, label) ->
-                            SegmentedButton(
-                                selected = current == value,
-                                onClick = { current = value },
-                                shape = SegmentedButtonDefaults.itemShape(index, tabs.size),
-                                icon = {},
-                                colors = SegmentedButtonDefaults.colors(
-                                    activeContainerColor = theme.bgPrimary,
-                                    activeContentColor = theme.textPrimary,
-                                    inactiveContainerColor = theme.fill,
-                                    inactiveContentColor = theme.textPrimary,
-                                    activeBorderColor = theme.border,
-                                    inactiveBorderColor = theme.border,
-                                ),
-                            ) {
-                                Text(label, style = wizardFont(WZ.FontSize.sm, FontWeight.Medium), maxLines = 1)
-                            }
-                        }
-                    }
+                    SegmentedPicker(
+                        tabs,
+                        current,
+                        { current = it },
+                        Modifier.width(WZ.Size.sidebar).align(Alignment.Center),
+                        selectedColor = theme.bgPrimary,
+                    )
                 }
                 Box(Modifier.align(Alignment.CenterEnd)) {
                     BarTextButton(tr("common.done"), onDismiss, bold = true)

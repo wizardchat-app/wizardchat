@@ -65,7 +65,7 @@ fun JumpToDateDialog(client: WizardClient, roomId: String, onDismiss: () -> Unit
         onDismissRequest = onDismiss,
         confirmButton = {
             TextButton(::jump, enabled = !busy && state.selectedDateMillis != null) {
-                Text(tr("room.jumpToDate.jump"), color = theme.accent)
+                Text(tr("room.jumpToDate.jump"), color = theme.control)
             }
         },
         dismissButton = {

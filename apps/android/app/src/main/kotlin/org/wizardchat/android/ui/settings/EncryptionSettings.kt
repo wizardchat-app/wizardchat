@@ -188,12 +188,12 @@ private fun ConfirmDialog(
                 onDismiss()
                 onConfirm()
             }) {
-                Text(confirm, color = if (danger) theme.danger else theme.accent, style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold))
+                Text(confirm, color = if (danger) theme.danger else theme.control, style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(tr("common.cancel"), color = theme.accent, style = wizardFont(WZ.FontSize.lg))
+                Text(tr("common.cancel"), color = theme.control, style = wizardFont(WZ.FontSize.lg))
             }
         },
     )

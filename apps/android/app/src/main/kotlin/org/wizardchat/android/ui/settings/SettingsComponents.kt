@@ -320,7 +320,7 @@ internal fun IconAction(
     icon: String,
     label: String,
     weight: PhWeight = PhWeight.regular,
-    tint: Color = theme.accent,
+    tint: Color = theme.control,
     onClick: () -> Unit,
 ) {
     Box(

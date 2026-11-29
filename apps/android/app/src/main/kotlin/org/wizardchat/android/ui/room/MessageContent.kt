@@ -866,7 +866,7 @@ fun PollMessageView(poll: ChatEntry.PollContent, isOwn: Boolean, onVote: (String
                     tr("timeline.poll.end"),
                     Modifier.messageTap(onClick = onEnd),
                     style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold),
-                    color = theme.accent,
+                    color = theme.control,
                 )
             }
         }

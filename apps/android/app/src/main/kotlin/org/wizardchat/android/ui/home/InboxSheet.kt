@@ -345,7 +345,7 @@ private fun MentionRow(room: RoomSummary, onOpen: () -> Unit, onMarkRead: () -> 
             )
         }
         UnreadBadge(room.mentionCount, isMention = true)
-        RoundButton("check", tr("common.markRead"), theme.fill, theme.textMuted, true, onMarkRead)
+        RoundButton("check", tr("common.markRead"), theme.fill, theme.textPrimary, true, onMarkRead)
     }
 }
 

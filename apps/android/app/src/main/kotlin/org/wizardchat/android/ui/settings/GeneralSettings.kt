@@ -21,9 +21,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -73,6 +70,7 @@ import org.wizardchat.android.matrix.deviceId
 import org.wizardchat.android.ui.Avatar
 import org.wizardchat.android.ui.GroupedRow
 import org.wizardchat.android.ui.PhIcon
+import org.wizardchat.android.ui.SegmentedPicker
 import org.wizardchat.android.ui.WizardLogo
 import org.wizardchat.android.ui.room.Formats
 import org.wizardchat.android.ui.room.MentionColors
@@ -235,26 +233,7 @@ private fun ThemeModeControl() {
     )
     SettingsItem {
         Text(tr("settings.appearance.themeMode"), style = wizardFont(WZ.FontSize.md), color = theme.textPrimary)
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            modes.forEachIndexed { index, (mode, label) ->
-                SegmentedButton(
-                    selected = prefs.themeMode == mode,
-                    onClick = { prefs.themeMode = mode },
-                    shape = SegmentedButtonDefaults.itemShape(index, modes.size),
-                    colors = SegmentedButtonDefaults.colors(
-                        activeContainerColor = theme.bgTertiary,
-                        activeContentColor = theme.textPrimary,
-                        inactiveContainerColor = theme.fill,
-                        inactiveContentColor = theme.textMuted,
-                        activeBorderColor = theme.border,
-                        inactiveBorderColor = theme.border,
-                    ),
-                    icon = {},
-                ) {
-                    Text(label, style = wizardFont(WZ.FontSize.sm, FontWeight.Medium))
-                }
-            }
-        }
+        SegmentedPicker(modes, prefs.themeMode, { prefs.themeMode = it }, Modifier.fillMaxWidth())
     }
 }
 
@@ -544,7 +523,7 @@ internal fun DeveloperSettings(onBack: () -> Unit) {
                 ) {
                     Text(tr("developer.accessToken"), Modifier.weight(1f), style = wizardFont(WZ.FontSize.md), color = theme.textPrimary)
                     Box(Modifier.rotate(rotation)) {
-                        PhIcon("caret-right", org.wizardchat.android.ui.PhWeight.bold, size = WZ.SizeIcon.xs, tint = theme.accent)
+                        PhIcon("caret-right", org.wizardchat.android.ui.PhWeight.bold, size = WZ.SizeIcon.xs, tint = theme.control)
                     }
                 }
                 AnimatedVisibility(tokenExpanded) {

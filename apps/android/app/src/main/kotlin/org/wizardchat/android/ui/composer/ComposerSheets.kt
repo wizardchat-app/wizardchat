@@ -110,7 +110,7 @@ private fun FormField(
             Modifier.fillMaxWidth(),
             textStyle = wizardFont(WZ.FontSize.lg).copy(color = theme.textPrimary),
             singleLine = singleLine,
-            cursorBrush = SolidColor(theme.accent),
+            cursorBrush = SolidColor(theme.control),
             keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
         )
     }
@@ -159,8 +159,8 @@ fun PollCreatorSheet(onSend: suspend (String, List<String>, Boolean) -> Unit, on
                         GroupedRow(
                             tr("composer.poll.addOption"),
                             icon = "plus-circle",
-                            iconTint = theme.accent,
-                            titleColor = theme.accent,
+                            iconTint = theme.control,
+                            titleColor = theme.control,
                             onClick = { options.add("") },
                         )
                     }
@@ -284,8 +284,8 @@ fun LocationShareSheet(onSend: suspend (Double, Double, String?) -> Unit, onDism
                     GroupedRow(
                         if (location.requesting) tr("composer.location.requesting") else tr("composer.location.useCurrent"),
                         icon = "navigation-arrow",
-                        iconTint = theme.accent,
-                        titleColor = theme.accent,
+                        iconTint = theme.control,
+                        titleColor = theme.control,
                         onClick = { request() },
                     )
                 }

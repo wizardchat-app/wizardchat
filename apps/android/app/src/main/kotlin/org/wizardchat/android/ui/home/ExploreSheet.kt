@@ -174,7 +174,7 @@ fun ExploreSheet(roomList: RoomListModel, onDismiss: () -> Unit, onOpen: (String
                     )
                     if (otherServer.isNotEmpty()) {
                         Box(Modifier.clip(CircleShape).clickable(onClick = ::goToOtherServer).padding(WZ.Space.space1)) {
-                            PhIcon("arrow-right", PhWeight.bold, size = WZ.SizeIcon.xs, tint = theme.accent, contentDescription = tr("explore.go"))
+                            PhIcon("arrow-right", PhWeight.bold, size = WZ.SizeIcon.xs, tint = theme.control, contentDescription = tr("explore.go"))
                         }
                     }
                 }
@@ -253,7 +253,7 @@ private fun InlineField(
         modifier,
         textStyle = style.copy(color = theme.textPrimary),
         singleLine = true,
-        cursorBrush = SolidColor(theme.accent),
+        cursorBrush = SolidColor(theme.control),
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType, autoCorrectEnabled = false, imeAction = ImeAction.Go),
         keyboardActions = KeyboardActions(onGo = { onSubmit() }),
         decorationBox = { inner ->

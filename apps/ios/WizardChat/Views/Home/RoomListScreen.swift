@@ -247,8 +247,7 @@ struct RoomListScreen: View {
                 Label(unread ? String(localized: "common.markRead") : String(localized: "nav.markAsUnread"),
                       image: unread ? "ph-envelope-simple-open-regular" : "ph-envelope-simple-regular")
             }
-            // Swipe actions always draw their icon white, so this needs a darker neutral
-            .tint(theme.textMuted)
+            .tint(theme.accent)
         }
         .swipeActions(edge: .trailing) {
             Button(role: .destructive) { leaving = room } label: {

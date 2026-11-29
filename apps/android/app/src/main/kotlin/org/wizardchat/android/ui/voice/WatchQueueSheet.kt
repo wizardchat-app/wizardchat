@@ -208,7 +208,7 @@ internal fun WatchQueueSheet(watch: WatchTogether, roomId: String, onDismiss: ()
                     focusedIndicatorColor = Color.Transparent,
                     unfocusedIndicatorColor = Color.Transparent,
                     disabledIndicatorColor = Color.Transparent,
-                    cursorColor = theme.accent,
+                    cursorColor = theme.control,
                 ),
             )
             val canAdd = link.isNotBlank() && !adding && !full

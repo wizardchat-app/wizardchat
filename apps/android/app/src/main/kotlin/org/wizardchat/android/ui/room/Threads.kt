@@ -32,7 +32,7 @@ import org.wizardchat.android.LocalSession
 import org.wizardchat.android.matrix.memberProfile
 import org.wizardchat.android.ui.Avatar
 import org.wizardchat.android.ui.BarTextButton
-import org.wizardchat.android.ui.Chip
+import org.wizardchat.android.ui.SegmentedPicker
 import org.wizardchat.android.ui.Spinner
 import org.wizardchat.android.ui.WizardSheet
 import org.wizardchat.android.ui.theme.theme
@@ -82,13 +82,12 @@ fun ThreadListSheet(room: RoomSummary, client: WizardClient, onDismiss: () -> Un
                 )
                 Box(Modifier.align(Alignment.CenterEnd)) { BarTextButton(tr("common.done"), onDismiss, bold = true) }
             }
-            Row(
-                Modifier.padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space3),
-                horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3),
-            ) {
-                Chip(tr("timeline.threadsAll"), !mine, { mine = false })
-                Chip(tr("timeline.threadsMy"), mine, { mine = true })
-            }
+            SegmentedPicker(
+                listOf(false to tr("timeline.threadsAll"), true to tr("timeline.threadsMy")),
+                mine,
+                { mine = it },
+                Modifier.fillMaxWidth().padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space3),
+            )
             LazyColumn(Modifier.fillMaxWidth().weight(1f).navigationBarsPadding()) {
                 error?.let { message ->
                     item { Text(message, Modifier.padding(WZ.Space.space6), style = wizardFont(WZ.FontSize.md), color = theme.danger) }

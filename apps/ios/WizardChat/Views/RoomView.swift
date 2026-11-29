@@ -892,13 +892,15 @@ struct MessageRow: View {
         }
     }
 
+    private var onAccent: Bool { isClassic && entry.isOwn && theme.colorScheme == .dark }
+
     @ViewBuilder
     private var messageContent: some View {
         if isText {
             textContent
                 .font(.wizard(WZ.FontSize.lg * (isEmojiOnly ? 2.5 : 1) * scale))
                 .lineSpacing(3 * scale)
-                .tint(isClassic && entry.isOwn && theme.colorScheme == .dark ? theme.textOnAccent : theme.linkColor)
+                .tint(onAccent ? theme.textOnAccent : theme.linkColor)
                 .padding(.horizontal, isClassic ? WZ.Space.space5 : 0)
                 .padding(.vertical, isClassic ? WZ.Space.space4 : 0)
                 .background {
@@ -944,7 +946,7 @@ struct MessageRow: View {
                     mentions: entry.mentions, revealSpoilers: spoilersRevealed || entry.spoilers.isEmpty,
                     prettifyLinks: prefs.prettifyLinks, scale: scale, theme: theme,
                     roomName: actions?.roomName ?? { _ in nil },
-                    emojiSize: WZ.FontSize.lg * (isEmojiOnly ? 2.5 : 1) * scale * 1.2))
+                    emojiSize: WZ.FontSize.lg * (isEmojiOnly ? 2.5 : 1) * scale * 1.2, onAccent: onAccent))
                 if entry.isEdited {
                     Text(String(localized: "timeline.edited"))
                         .font(.wizard(WZ.FontSize.xs * scale))
@@ -969,7 +971,7 @@ struct MessageRow: View {
                 MessageText.withMentions(
                     MessageText.attributed(isEmote ? "* \(entry.senderName) \(body)" : body,
                                            prettifyLinks: prefs.prettifyLinks),
-                    entry.mentions, theme: theme),
+                    entry.mentions, theme: theme, onAccent: onAccent),
                 spoilers: spoilersRevealed ? [] : entry.spoilers, cover: theme.textMuted))
                 .foregroundColor(isNotice ? theme.textMuted : theme.textPrimary)
                 .italic(isEmote)
@@ -1243,12 +1245,13 @@ enum MessageText {
     }
 
     /// Mention pills: accent for others, the mention colour for you and whole-room mentions
-    static func withMentions(_ text: AttributedString, _ mentions: [MessageMention], theme: WizardTheme) -> AttributedString {
+    static func withMentions(_ text: AttributedString, _ mentions: [MessageMention], theme: WizardTheme,
+                             onAccent: Bool = false) -> AttributedString {
         var text = text
         var cursor = text.startIndex
         for mention in mentions {
             guard let range = text[cursor...].range(of: mention.label) else { continue }
-            let color = mention.isOwn ? theme.mention : theme.accent
+            let color = mention.isOwn ? theme.mention : onAccent ? theme.textOnAccent : theme.accent
             text[range].foregroundColor = color
             text[range].backgroundColor = color.opacity(0.18)
             text[range].inlinePresentationIntent = .stronglyEmphasized
@@ -1302,6 +1305,7 @@ struct RichStyle {
     let theme: WizardTheme
     var roomName: (String) -> String? = { _ in nil }
     var emojiSize: CGFloat = 20
+    var onAccent = false
 }
 
 /// A formatted message as the web shows it: paragraphs, headings, quotes, lists and code blocks
@@ -1537,14 +1541,15 @@ extension MessageText {
                 } else if !span.text.hasPrefix("#"), !span.text.hasPrefix("!") {
                     part = AttributedString("#" + span.text)
                 }
-                part.foregroundColor = theme.accent
-                part.backgroundColor = theme.accent.opacity(0.18)
+                let roomColor = style.onAccent ? theme.textOnAccent : theme.accent
+                part.foregroundColor = roomColor
+                part.backgroundColor = roomColor.opacity(0.18)
                 part.inlinePresentationIntent = .stronglyEmphasized
                 part.link = URL(string: link) ?? URL(string: link.replacingOccurrences(of: "#/#", with: "#/%23"))
             }
             if let userId = span.mention {
                 let isOwn = style.mentions.contains { $0.userId == userId && $0.isOwn }
-                let color = isOwn ? theme.mention : theme.accent
+                let color = isOwn ? theme.mention : style.onAccent ? theme.textOnAccent : theme.accent
                 part.foregroundColor = color
                 part.backgroundColor = color.opacity(0.18)
                 part.inlinePresentationIntent = .stronglyEmphasized

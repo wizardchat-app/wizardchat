@@ -24,7 +24,6 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -420,7 +419,7 @@ private fun TabIsland(roomList: RoomListModel, selected: Tab, onSelect: (Tab) ->
                         .width(itemWidth)
                         .fillMaxHeight()
                         .clip(CircleShape)
-                        .background(theme.accent.copy(alpha = 0.14f)),
+                        .background(theme.control.copy(alpha = 0.12f)),
                 )
             }
             Row {
@@ -429,7 +428,6 @@ private fun TabIsland(roomList: RoomListModel, selected: Tab, onSelect: (Tab) ->
                     TabItem(Tab.dms, selected, tr("search.switcher.prefixDms"), "chat-circle", roomList.unreadState(SidebarSelection.Dms), onSelect)
                 }
                 TabItem(Tab.spaces, selected, tr("room.settings.permissions.groups.spaces"), "stack", spacesUnread, onSelect)
-                val isSelected = selected == Tab.me
                 val youLabel = tr("nav.you")
                 Column(
                     Modifier
@@ -442,12 +440,7 @@ private fun TabIsland(roomList: RoomListModel, selected: Tab, onSelect: (Tab) ->
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    Avatar(
-                        session.displayName ?: session.userId ?: "",
-                        session.avatarUrl,
-                        WZ.SizeIcon.xl,
-                        modifier = Modifier.border(WZ.BorderWidth.thick, if (isSelected) theme.accent else androidx.compose.ui.graphics.Color.Transparent, CircleShape),
-                    )
+                    Avatar(session.displayName ?: session.userId ?: "", session.avatarUrl, WZ.SizeIcon.xl)
                 }
             }
         }
@@ -464,7 +457,7 @@ private fun androidx.compose.foundation.layout.RowScope.TabItem(
     onSelect: (Tab) -> Unit,
 ) {
     val isSelected = selected == tab
-    val color by animateColorAsState(if (isSelected) theme.accent else theme.textMuted, label = "tabColor")
+    val color by animateColorAsState(if (isSelected) theme.control else theme.textMuted, label = "tabColor")
     Column(
         Modifier
             .weight(1f)

@@ -1227,7 +1227,7 @@ internal fun WatchTogetherStartSheet(watch: WatchTogether, onDismiss: () -> Unit
                         unfocusedContainerColor = Color.Transparent,
                         focusedIndicatorColor = Color.Transparent,
                         unfocusedIndicatorColor = Color.Transparent,
-                        cursorColor = theme.accent,
+                        cursorColor = theme.control,
                     ),
                 )
                 if (canPaste) {
@@ -1235,8 +1235,8 @@ internal fun WatchTogetherStartSheet(watch: WatchTogether, onDismiss: () -> Unit
                     GroupedRow(
                         tr("call.watchTogether.pasteLink"),
                         icon = "clipboard-text",
-                        iconTint = theme.accent,
-                        titleColor = theme.accent,
+                        iconTint = theme.control,
+                        titleColor = theme.control,
                         onClick = {
                             clipboard?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()?.let {
                                 link = it

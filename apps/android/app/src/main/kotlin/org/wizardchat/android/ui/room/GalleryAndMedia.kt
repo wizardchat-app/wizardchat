@@ -33,9 +33,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -74,6 +71,7 @@ import org.wizardchat.android.ui.LocalBottomBarInset
 import org.wizardchat.android.ui.MenuItem
 import org.wizardchat.android.ui.PhIcon
 import org.wizardchat.android.ui.PhWeight
+import org.wizardchat.android.ui.SegmentedPicker
 import org.wizardchat.android.ui.Spinner
 import org.wizardchat.android.ui.WizardMenu
 import org.wizardchat.android.ui.WizardTopBar
@@ -293,28 +291,12 @@ fun RoomMediaScreen(room: RoomSummary, client: WizardClient, onBack: () -> Unit)
     LaunchedEffect(section) { model.start() }
     Column(Modifier.fillMaxSize().background(theme.bgSecondary)) {
         WizardTopBar(tr("timeline.mediaLinksAndDocs"), onBack = onBack)
-        SingleChoiceSegmentedButtonRow(
+        SegmentedPicker(
+            MediaSection.entries.map { it to tr(it.title) },
+            section,
+            { section = it },
             Modifier.fillMaxWidth().padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space4),
-        ) {
-            MediaSection.entries.forEachIndexed { index, item ->
-                SegmentedButton(
-                    selected = section == item,
-                    onClick = { section = item },
-                    shape = SegmentedButtonDefaults.itemShape(index, MediaSection.entries.size),
-                    colors = SegmentedButtonDefaults.colors(
-                        activeContainerColor = theme.bgTertiary,
-                        activeContentColor = theme.textPrimary,
-                        inactiveContainerColor = theme.fill,
-                        inactiveContentColor = theme.textPrimary,
-                        activeBorderColor = theme.border,
-                        inactiveBorderColor = theme.border,
-                    ),
-                    icon = {},
-                ) {
-                    Text(tr(item.title), style = wizardFont(WZ.FontSize.sm, FontWeight.Medium))
-                }
-            }
-        }
+        )
         when (section) {
             MediaSection.media -> MediaGrid(mediaModel)
             MediaSection.docs -> DocsList(docsModel)

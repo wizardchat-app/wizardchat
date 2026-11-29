@@ -412,13 +412,13 @@ private fun SwipeableRoomRow(
         backgroundContent = {
             val leading = state.dismissDirection == SwipeToDismissBoxValue.StartToEnd
             Row(
-                Modifier.fillMaxSize().background(if (leading) theme.control else theme.danger).padding(horizontal = WZ.Space.space8),
+                Modifier.fillMaxSize().background(if (leading) theme.accent else theme.danger).padding(horizontal = WZ.Space.space8),
                 horizontalArrangement = if (leading) Arrangement.Start else Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 PhIcon(
                     if (!leading) "sign-out" else if (unread) "envelope-simple-open" else "envelope-simple",
-                    tint = if (leading) theme.bgPrimary else theme.textOnAccent,
+                    tint = theme.textOnAccent,
                     size = WZ.SizeIcon.lg,
                 )
             }
@@ -482,8 +482,8 @@ fun RoomRow(room: RoomSummary, showsHashIcon: Boolean, modifier: Modifier = Modi
     @Composable
     fun TypeIcon(size: androidx.compose.ui.unit.Dp) {
         PhIcon(
-            if (room.isVoice) "speaker-high" else "hash-straight",
-            if (room.isVoice) PhWeight.regular else PhWeight.bold,
+            if (room.isVoice) "speaker-high" else if (inCall) "phone" else "hash-straight",
+            if (room.isVoice || inCall) PhWeight.regular else PhWeight.bold,
             size = size,
             tint = if (inCall) theme.success else theme.textMuted,
         )
@@ -501,7 +501,7 @@ fun RoomRow(room: RoomSummary, showsHashIcon: Boolean, modifier: Modifier = Modi
         } else {
             Box {
                 Avatar(room.displayName, room.avatarUrl, avatarSize, initial = !room.isDirect)
-                if (!room.isDirect) {
+                if (!room.isDirect || inCall) {
                     Box(
                         Modifier
                             .align(Alignment.BottomEnd)
@@ -629,7 +629,7 @@ private fun SectionPickerDialog(
             Column {
                 sections.forEach { section ->
                     GroupedRow(section.name, onClick = { onPick(section.tag) }) {
-                        if (section.tag == current) PhIcon("check", PhWeight.bold, WZ.SizeIcon.sm, tint = theme.accent)
+                        if (section.tag == current) PhIcon("check", PhWeight.bold, WZ.SizeIcon.sm, tint = theme.control)
                     }
                 }
                 GroupedRow(tr("room.sections.new"), icon = "plus", onClick = onNew)

@@ -219,7 +219,7 @@ private fun AccountSwitcher(onLogout: () -> Unit) {
                         Avatar(account.displayName ?: account.userId, account.avatarUrl, size = WZ.SizeAvatar.sm, fallback = saved)
                     },
                     trailingIcon = if (isOpen) {
-                        { PhIcon("check", tint = theme.accent) }
+                        { PhIcon("check", tint = theme.control) }
                     } else {
                         null
                     },

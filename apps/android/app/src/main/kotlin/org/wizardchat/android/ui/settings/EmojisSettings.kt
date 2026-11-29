@@ -228,7 +228,7 @@ internal fun EmojisSettings(onBack: () -> Unit) {
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    IconAction("star", tr("settings.emojisStickers.removeFavorite"), PhWeight.fill) {
+                    IconAction("star", tr("settings.emojisStickers.removeFavorite"), PhWeight.fill, theme.accent) {
                         scope.launch { setFavorite(favorite.roomId, favorite.stateKey, false) }
                     }
                 }
@@ -243,8 +243,8 @@ internal fun EmojisSettings(onBack: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4),
             ) {
-                PhIcon("plus", size = WZ.SizeIcon.md, tint = theme.accent)
-                Text(tr("settings.emojisStickers.selectPacks"), style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold), color = theme.accent)
+                PhIcon("plus", size = WZ.SizeIcon.md, tint = theme.control)
+                Text(tr("settings.emojisStickers.selectPacks"), style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold), color = theme.control)
             }
         }
         error?.let { StatusText(it) }

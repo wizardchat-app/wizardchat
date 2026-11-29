@@ -287,7 +287,7 @@ fun UserProfileSheet(userId: String, roomId: String?, onDismiss: () -> Unit, onC
                         GroupedRow(
                             L10n.plural("profile.mutualRooms", mutualRooms.size, mutualRooms.size),
                             icon = "users-three",
-                            iconTint = theme.accent,
+                            iconTint = theme.control,
                             onClick = { mutualOpen = !mutualOpen },
                         ) {
                             PhIcon(
@@ -438,7 +438,7 @@ private fun RoleMenu(roomId: String, userId: String, currentLevel: Long, rights:
     }
 
     Box {
-        GroupedRow(tr("room.members.role"), icon = "shield-check", iconTint = theme.accent, onClick = { expanded = true }) {
+        GroupedRow(tr("room.members.role"), icon = "shield-check", iconTint = theme.control, onClick = { expanded = true }) {
             Text(roleName(currentLevel), style = wizardFont(WZ.FontSize.lg), color = theme.textMuted)
         }
         PickMenu(

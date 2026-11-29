@@ -171,9 +171,10 @@ internal fun LabelButton(
     val background = when {
         primary && pressed && color == theme.accent -> theme.accentHover
         primary -> color
-        else -> color.copy(alpha = if (pressed) 0.24f else 0.14f)
+        pressed -> theme.bgActive
+        else -> theme.fill
     }
-    val foreground = if (primary) theme.textOnAccent else color
+    val foreground = if (primary) theme.textOnAccent else theme.control
     Row(
         modifier
             .fillMaxWidth()
