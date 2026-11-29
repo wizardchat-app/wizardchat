@@ -128,37 +128,35 @@ struct RolesPermissionsView: View {
     @EnvironmentObject private var session: MatrixSession
     @Environment(\.theme) private var theme
     @State private var levels: [String: JSONValue]?
+    @State private var isSpace = false
     @State private var staff: [Member] = []
+    @State private var memberLevels: Set<Int64> = []
     @State private var rights = RoleRights(ownLevel: 0, canEditLevels: false)
     @State private var selected: String?
     @State private var error: String?
-    @State private var pending: (permission: Permission, level: Int64)?
+    @State private var pending: (row: PermissionRow, level: Int64)?
+    @State private var customRow: PermissionRow?
+    @State private var customText = ""
 
-    private struct Permission: Identifiable {
-        let id: String
-        let title: LocalizedStringKey
-        let key: String
-        var event: String?
-        let fallback: Int64
+    private var groups: [PermissionGroup] {
+        PermissionGroup.all.dropFirst().compactMap { group in
+            let rows = group.rows.filter { $0.scope == .both || ($0.scope == .space) == isSpace }
+            return rows.isEmpty ? nil : PermissionGroup(id: group.id, rows: rows)
+        }
     }
 
-    private let permissions: [Permission] = [
-        .init(id: "send", title: "room.settings.permissions.rows.send_message", key: "events_default", fallback: 0),
-        .init(id: "invite", title: "room.members.invite", key: "invite", fallback: 0),
-        .init(id: "kick", title: "room.settings.permissions.removePeople", key: "kick", fallback: 50),
-        .init(id: "ban", title: "room.settings.permissions.banPeople", key: "ban", fallback: 50),
-        .init(id: "redact", title: "room.settings.permissions.deleteOthersMessages", key: "redact", fallback: 50),
-        .init(id: "name", title: "room.settings.permissions.changeName", key: "events", event: "m.room.name", fallback: 50),
-        .init(id: "topic", title: "room.settings.permissions.rows.change_topic", key: "events", event: "m.room.topic", fallback: 50),
-        .init(id: "avatar", title: "room.settings.permissions.changePicture", key: "events", event: "m.room.avatar", fallback: 50),
-        .init(id: "state", title: "room.settings.permissions.rows.other_state_events", key: "state_default", fallback: 50),
-    ]
+    private var knownLevels: [Int64] {
+        Array(memberLevels.union([0, 50, 100])).sorted(by: >)
+    }
 
     var body: some View {
         ThemedForm {
             Section {
                 if staff.isEmpty {
                     Text(String(localized: "room.members.noAdminsOrModerators")).foregroundStyle(theme.textMuted)
+                }
+                if let levels, let defaultRole = PermissionGroup.all.first?.rows.first {
+                    permissionRow(defaultRole, current: defaultRole.effective(in: levels))
                 }
                 ForEach(staff, id: \.userId) { member in
                     Button { selected = member.userId } label: {
@@ -181,15 +179,17 @@ struct RolesPermissionsView: View {
             }
 
             if let levels {
-                Section {
-                    ForEach(permissions) { permission in
-                        permissionRow(permission, current: value(of: permission, in: levels))
-                    }
-                } header: {
-                    Text(String(localized: "room.settings.permissions.sectionTitle"))
-                } footer: {
-                    if !rights.canEditLevels {
-                        Text(String(localized: "room.settings.permissions.editHint"))
+                ForEach(groups) { group in
+                    Section {
+                        ForEach(group.rows) { row in
+                            permissionRow(row, current: row.effective(in: levels))
+                        }
+                    } header: {
+                        Text(L10n.format("room.settings.permissions.groups.\(group.id)"))
+                    } footer: {
+                        if !rights.canEditLevels && group.id == groups.last?.id {
+                            Text(String(localized: "room.settings.permissions.editHint"))
+                        }
                     }
                 }
             }
@@ -204,7 +204,23 @@ struct RolesPermissionsView: View {
         .alert(String(localized: "room.settings.permissions.confirmTitle"), isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } })) {
             Button(String(localized: "room.settings.permissions.confirmDanger"), role: .destructive) {
                 guard let pending else { return }
-                Task { await apply(pending.permission, level: pending.level) }
+                Task { await apply(pending.row, level: pending.level) }
+            }
+            Button(String(localized: "common.cancel"), role: .cancel) {}
+        } message: {
+            Text(String(localized: "room.settings.permissions.confirmMessage"))
+        }
+        .alert(String(localized: "room.settings.permissions.custom"), isPresented: Binding(get: { customRow != nil }, set: { if !$0 { customRow = nil } })) {
+            TextField(String(localized: "room.settings.permissions.level"), text: $customText)
+                .keyboardType(.numberPad)
+            Button(String(localized: "room.settings.permissions.confirmDanger"), role: .destructive) {
+                guard let row = customRow else { return }
+                guard let level = Int64(customText.trimmingCharacters(in: .whitespaces)), level >= 0 else { return }
+                guard level <= rights.ownLevel else {
+                    error = L10n.format("room.settings.permissions.saveFailed", L10n.format("room.members.levelFallback", "\(level)"))
+                    return
+                }
+                Task { await apply(row, level: level) }
             }
             Button(String(localized: "common.cancel"), role: .cancel) {}
         } message: {
@@ -215,32 +231,31 @@ struct RolesPermissionsView: View {
         }
     }
 
-    private func value(of permission: Permission, in levels: [String: JSONValue]) -> Int64 {
-        let raw = permission.event.map { levels["events"]?[$0] } ?? levels[permission.key]
-        if let number = raw?.number { return Int64(number) }
-        if permission.event != nil, let number = levels["state_default"]?.number { return Int64(number) }
-        return permission.fallback
-    }
-
-    private func permissionRow(_ permission: Permission, current: Int64) -> some View {
-        Menu {
-            Picker(selection: Binding(get: { Self.closest(current) }, set: { level in
-                if level != Self.closest(current) { pending = (permission, level.rawValue) }
+    private func permissionRow(_ row: PermissionRow, current: Int64) -> some View {
+        let options = Array(Set(knownLevels).union([current])).sorted(by: >)
+        return Menu {
+            Picker(selection: Binding(get: { current }, set: { level in
+                if level != current { pending = (row, level) }
             })) {
-                ForEach(RoleLevel.allCases) { level in
-                    Text(level.whoTitle).tag(level)
+                ForEach(options, id: \.self) { level in
+                    Text(Self.label(for: level)).tag(level)
+                        .selectionDisabled(level > rights.ownLevel)
                 }
             } label: {
                 EmptyView()
             }
+            Button(String(localized: "room.settings.permissions.custom")) {
+                customText = "\(current)"
+                customRow = row
+            }
         } label: {
             HStack(spacing: WZ.Space.space4) {
-                Text(permission.title)
+                Text(L10n.format("room.settings.permissions.rows.\(row.id)"))
                     .foregroundStyle(theme.textPrimary)
                     .multilineTextAlignment(.leading)
                 Spacer(minLength: WZ.Space.space4)
                 HStack(spacing: WZ.Space.space2) {
-                    Text(Self.closest(current).whoTitle)
+                    Text(Self.label(for: current))
                     Image("ph-caret-up-down-regular").font(.system(size: WZ.SizeIcon.xs))
                 }
                 .foregroundStyle(theme.textMuted)
@@ -251,33 +266,136 @@ struct RolesPermissionsView: View {
         .disabled(!rights.canEditLevels)
     }
 
-    private static func closest(_ level: Int64) -> RoleLevel {
-        level >= 100 ? .admin : level >= 50 ? .moderator : .member
+    static func label(for level: Int64) -> String {
+        let member = String(localized: "room.members.member")
+        let moderator = String(localized: "room.members.moderator")
+        switch level {
+        case 100: return String(localized: "room.members.admin")
+        case 50: return moderator
+        case 0: return member
+        case 1..<50: return L10n.format("room.members.roleAtLevel", member, "\(level)")
+        case 51..<100: return L10n.format("room.members.roleAtLevel", moderator, "\(level)")
+        default: return L10n.format("room.members.levelFallback", "\(level)")
+        }
     }
 
     private func load() async {
         guard let client = session.client else { return }
         rights = await RoleRights.load(client: client, roomId: roomId)
+        isSpace = (try? await client.roomDetails(roomId: roomId))?.isSpace ?? false
         levels = (try? await client.stateEvent(roomId: roomId, eventType: "m.room.power_levels", stateKey: ""))??.object ?? [:]
         let members = (try? await client.members(roomId: roomId)) ?? []
         staff = members.filter { !$0.isInvite && $0.level >= 50 }.sorted { $0.level > $1.level }
+        memberLevels = Set(members.compactMap { $0.powerLevel.map(Int64.init) }.filter { $0 >= 0 })
     }
 
-    private func apply(_ permission: Permission, level: Int64) async {
-        guard var levels, let client = session.client else { return }
-        if let event = permission.event {
-            var events = levels["events"]?.object ?? [:]
-            events[event] = .number(Double(level))
-            levels["events"] = .object(events)
-        } else {
-            levels[permission.key] = .number(Double(level))
-        }
+    private func apply(_ row: PermissionRow, level: Int64) async {
+        guard let levels, let client = session.client else { return }
         do {
-            try await client.setPowerLevels(roomId: roomId, content: .object(levels))
+            try await client.setPowerLevels(roomId: roomId, content: .object(row.updating(levels, to: level)))
             error = nil
             await load()
         } catch {
-            self.error = error.localizedDescription
+            self.error = L10n.format("room.settings.permissions.saveFailed", error.localizedDescription)
         }
     }
+}
+
+struct PermissionRow: Identifiable {
+    enum Kind { case scalar, state, message, nested }
+    enum Scope { case both, room, space }
+
+    let id: String
+    let key: String
+    let kind: Kind
+    var linked: [String] = []
+    var scope: Scope = .both
+
+    private var specDefault: Int64 {
+        switch kind {
+        case .state: return 50
+        case .message: return 0
+        case .nested: return 50
+        case .scalar: return ["kick": 50, "ban": 50, "redact": 50, "state_default": 50][key] ?? 0
+        }
+    }
+
+    private func inherited(in levels: [String: JSONValue]) -> Int64 {
+        switch kind {
+        case .state: return levels["state_default"]?.number.map(Int64.init) ?? specDefault
+        case .message: return levels["events_default"]?.number.map(Int64.init) ?? specDefault
+        default: return specDefault
+        }
+    }
+
+    func effective(in levels: [String: JSONValue]) -> Int64 {
+        switch kind {
+        case .state, .message: return levels["events"]?[key]?.number.map(Int64.init) ?? inherited(in: levels)
+        case .nested: return levels["notifications"]?[key]?.number.map(Int64.init) ?? specDefault
+        case .scalar: return levels[key]?.number.map(Int64.init) ?? specDefault
+        }
+    }
+
+    func updating(_ levels: [String: JSONValue], to value: Int64) -> [String: JSONValue] {
+        var next = levels
+        let inherited = inherited(in: levels)
+        switch kind {
+        case .state, .message:
+            var events = levels["events"]?.object ?? [:]
+            for key in [key] + linked {
+                events[key] = value == inherited ? nil : .number(Double(value))
+            }
+            next["events"] = events.isEmpty ? nil : .object(events)
+        case .nested:
+            var notifications = levels["notifications"]?.object ?? [:]
+            notifications[key] = value == inherited ? nil : .number(Double(value))
+            next["notifications"] = notifications.isEmpty ? nil : .object(notifications)
+        case .scalar:
+            next[key] = .number(Double(value))
+        }
+        return next
+    }
+}
+
+struct PermissionGroup: Identifiable {
+    let id: String
+    let rows: [PermissionRow]
+
+    static let all: [PermissionGroup] = [
+        .init(id: "roles", rows: [.init(id: "users_default", key: "users_default", kind: .scalar)]),
+        .init(id: "messages", rows: [
+            .init(id: "send_message", key: "m.room.message", kind: .message, scope: .room),
+            .init(id: "send_sticker", key: "m.sticker", kind: .message, scope: .room),
+            .init(id: "send_reaction", key: "m.reaction", kind: .message, scope: .room),
+            .init(id: "pin_events", key: "m.room.pinned", kind: .state, scope: .room),
+            .init(id: "notify_everyone", key: "room", kind: .nested, scope: .room),
+            .init(id: "other_message_events", key: "events_default", kind: .scalar, scope: .room),
+        ]),
+        .init(id: "calls", rows: [.init(id: "start_join_call", key: "org.matrix.msc3401.call.member", kind: .state, scope: .room)]),
+        .init(id: "moderation", rows: [
+            .init(id: "invite", key: "invite", kind: .scalar),
+            .init(id: "kick", key: "kick", kind: .scalar),
+            .init(id: "ban", key: "ban", kind: .scalar),
+            .init(id: "redact_others", key: "redact", kind: .scalar, scope: .room),
+            .init(id: "redact_self", key: "m.room.redaction", kind: .message, scope: .room),
+        ]),
+        .init(id: "profile", rows: [
+            .init(id: "change_avatar", key: "m.room.avatar", kind: .state),
+            .init(id: "change_name", key: "m.room.name", kind: .state),
+            .init(id: "change_topic", key: "m.room.topic", kind: .state),
+            .init(id: "change_alias", key: "m.room.canonical_alias", kind: .state),
+        ]),
+        .init(id: "settings", rows: [
+            .init(id: "change_join_rules", key: "m.room.join_rules", kind: .state),
+            .init(id: "change_history_visibility", key: "m.room.history_visibility", kind: .state, scope: .room),
+            .init(id: "change_power_levels", key: "m.room.power_levels", kind: .state),
+            .init(id: "change_server_acl", key: "m.room.server_acl", kind: .state, scope: .room),
+            .init(id: "upgrade_room", key: "m.room.tombstone", kind: .state, scope: .room),
+            .init(id: "change_encryption", key: "m.room.encryption", kind: .state, scope: .room),
+            .init(id: "other_state_events", key: "state_default", kind: .scalar),
+            .init(id: "manage_emotes", key: "im.ponies.room_emotes", kind: .state, linked: ["m.room.image_pack", "moe.crafty.room_soundboard"]),
+            .init(id: "modify_widgets", key: "m.room.widget", kind: .state, scope: .room),
+        ]),
+        .init(id: "spaces", rows: [.init(id: "space_child", key: "m.space.child", kind: .state, scope: .space)]),
+    ]
 }
