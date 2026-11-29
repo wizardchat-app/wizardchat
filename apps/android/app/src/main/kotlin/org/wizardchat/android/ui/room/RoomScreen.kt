@@ -806,17 +806,24 @@ private fun TimelineStart(room: RoomSummary) {
 @Composable
 private fun TimelineRow(entry: ChatEntry, actions: MessageActions, isPrivateRoom: Boolean, joinCall: (() -> Unit)?) {
     when (val kind = entry.kind) {
-        is ChatEntry.Kind.DateDivider -> Text(
-            when {
-                Formats.isToday(kind.date) -> tr("timeline.dateToday")
-                Formats.isYesterday(kind.date) -> tr("timeline.dateYesterday")
-                else -> Formats.longDate(kind.date)
-            },
-            Modifier.fillMaxWidth().padding(top = WZ.Space.space6, bottom = WZ.Space.space3),
-            style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold),
-            color = theme.textMuted,
-            textAlign = TextAlign.Center,
-        )
+        is ChatEntry.Kind.DateDivider -> Row(
+            Modifier.fillMaxWidth().padding(start = WZ.Space.space6, end = WZ.Space.space6, top = WZ.Space.space6, bottom = WZ.Space.space3),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4),
+        ) {
+            HorizontalDivider(Modifier.weight(1f), thickness = 1.dp, color = theme.border)
+            Text(
+                when {
+                    Formats.isToday(kind.date) -> tr("timeline.dateToday")
+                    Formats.isYesterday(kind.date) -> tr("timeline.dateYesterday")
+                    else -> Formats.longDate(kind.date)
+                },
+                style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold),
+                color = theme.textMuted,
+                maxLines = 1,
+            )
+            HorizontalDivider(Modifier.weight(1f), thickness = 1.dp, color = theme.border)
+        }
         is ChatEntry.Kind.System -> Text(
             kind.text,
             Modifier.fillMaxWidth().padding(horizontal = WZ.Space.space9, vertical = WZ.Space.space1),

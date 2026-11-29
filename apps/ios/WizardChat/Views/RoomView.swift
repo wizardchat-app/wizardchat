@@ -698,12 +698,17 @@ private struct TimelineRow: View {
     var body: some View {
         switch entry.kind {
         case .dateDivider(let date):
-            Text(Self.dateText(date))
-                .font(.wizard(WZ.FontSize.sm, .semibold))
-                .foregroundStyle(theme.textMuted)
-                .frame(maxWidth: .infinity)
-                .padding(.top, WZ.Space.space6)
-                .padding(.bottom, WZ.Space.space3)
+            HStack(spacing: WZ.Space.space4) {
+                Rectangle().fill(theme.border).frame(height: WZ.BorderWidth.thin)
+                Text(Self.dateText(date))
+                    .font(.wizard(WZ.FontSize.sm, .semibold))
+                    .foregroundStyle(theme.textMuted)
+                    .fixedSize()
+                Rectangle().fill(theme.border).frame(height: WZ.BorderWidth.thin)
+            }
+            .padding(.horizontal, WZ.Space.space6)
+            .padding(.top, WZ.Space.space6)
+            .padding(.bottom, WZ.Space.space3)
         case .system(let text, _):
             Text(text)
                 .font(.wizard(WZ.FontSize.sm))
