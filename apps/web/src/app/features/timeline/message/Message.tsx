@@ -619,6 +619,7 @@ export const Message = memo(function Message({
   const handleContextMenu = (e: React.MouseEvent) => {
     openMessageContextMenu(e, event, {
       roomId,
+      isOwn,
       canEdit: canEdit && canEditMessageType,
       canRedact,
       canPin,
