@@ -391,7 +391,7 @@ private fun SwipeableRoomRow(
     onSetNotificationMode: (NotificationMode?) -> Unit,
     reorder: ((Int) -> Unit)?,
 ) {
-    val unread = room.unreadCount > 0 || room.mentionCount > 0
+    val unread = room.unreadCount > 0 || room.mentionCount > 0 || room.unreadMessages > 0
     var menuOpen by remember { mutableStateOf(false) }
     var notificationsOpen by remember { mutableStateOf(false) }
     val currentUnread by rememberUpdatedState(unread)
@@ -478,6 +478,7 @@ fun RoomRow(room: RoomSummary, showsHashIcon: Boolean, modifier: Modifier = Modi
     val avatarSize = prefs.roomAvatarSize
     val inCall = room.callParticipants.isNotEmpty()
     val hasUnread = room.unreadCount > 0 || room.mentionCount > 0
+    val hasActivity = !muted && !hasUnread && room.unreadMessages > 0
 
     @Composable
     fun TypeIcon(size: androidx.compose.ui.unit.Dp) {
@@ -518,9 +519,9 @@ fun RoomRow(room: RoomSummary, showsHashIcon: Boolean, modifier: Modifier = Modi
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(WZ.Space.space2)) {
             Text(
                 room.title,
-                style = wizardFont(WZ.FontSize.lg, if (hasUnread) FontWeight.SemiBold else FontWeight.Normal),
+                style = wizardFont(WZ.FontSize.lg, if (hasUnread || hasActivity) FontWeight.SemiBold else FontWeight.Normal),
                 fontStyle = if (room.isEmpty) FontStyle.Italic else null,
-                color = if (hasUnread) theme.textPrimary else theme.textPrimary.copy(alpha = 0.85f),
+                color = if (hasUnread || hasActivity) theme.textPrimary else theme.textPrimary.copy(alpha = 0.85f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -544,6 +545,7 @@ fun RoomRow(room: RoomSummary, showsHashIcon: Boolean, modifier: Modifier = Modi
         when {
             room.mentionCount > 0 -> UnreadBadge(room.mentionCount, isMention = true)
             room.unreadCount > 0 -> UnreadBadge(room.unreadCount, isMention = false)
+            hasActivity -> Box(Modifier.size(WZ.Space.space4).clip(CircleShape).background(theme.textPrimary))
         }
     }
 }

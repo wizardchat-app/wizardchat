@@ -240,7 +240,7 @@ struct RoomListScreen: View {
         .listRowBackground(theme.bgPrimary)
         .listRowSeparator(.hidden)
         .swipeActions(edge: .leading) {
-            let unread = room.unreadCount > 0 || room.mentionCount > 0
+            let unread = room.unreadCount > 0 || room.mentionCount > 0 || room.unreadMessages > 0
             Button {
                 Task { await roomList.setRead(room, read: unread) }
             } label: {
@@ -537,6 +537,7 @@ struct RoomRow: View {
             .foregroundStyle(inCall ? theme.success : theme.textMuted)
     }
     private var hasUnread: Bool { room.unreadCount > 0 || room.mentionCount > 0 }
+    private var hasActivity: Bool { !muted && !hasUnread && room.unreadMessages > 0 }
 
     var body: some View {
         HStack(spacing: WZ.Space.space5) {
@@ -559,8 +560,8 @@ struct RoomRow: View {
             VStack(alignment: .leading, spacing: WZ.Space.space2) {
                 Text(room.title)
                     .italic(room.isEmpty)
-                    .font(.wizard(WZ.FontSize.lg, hasUnread ? .semibold : .regular))
-                    .foregroundStyle(hasUnread ? theme.textPrimary : theme.textPrimary.opacity(0.85))
+                    .font(.wizard(WZ.FontSize.lg, hasUnread || hasActivity ? .semibold : .regular))
+                    .foregroundStyle(hasUnread || hasActivity ? theme.textPrimary : theme.textPrimary.opacity(0.85))
                     .lineLimit(1)
                 if room.isVoice && inCall {
                     ParticipantStack(roomId: room.id, userIds: room.callParticipants)
@@ -583,6 +584,8 @@ struct RoomRow: View {
                 UnreadBadge(count: room.mentionCount, isMention: true)
             } else if room.unreadCount > 0 {
                 UnreadBadge(count: room.unreadCount, isMention: false)
+            } else if hasActivity {
+                Circle().fill(theme.textPrimary).frame(width: WZ.Space.space4, height: WZ.Space.space4)
             }
         }
         .padding(.vertical, prefs.roomRowPadding)

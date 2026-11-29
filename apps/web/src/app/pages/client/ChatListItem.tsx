@@ -25,6 +25,7 @@ interface ChatListItemProps {
   isActive: boolean;
   unread?: number;
   hasNotif?: boolean;
+  hasActivity?: boolean;
   hasVoiceRoom?: boolean;
   hasActiveCall?: boolean;
   isInCall?: boolean;
@@ -50,6 +51,7 @@ export function ChatListItem({
   isActive,
   unread,
   hasNotif,
+  hasActivity,
   hasVoiceRoom,
   hasActiveCall,
   isInCall,
@@ -73,6 +75,7 @@ export function ChatListItem({
   const rowRef = useRef<HTMLDivElement>(null);
 
   const badgeCount = Math.max(unread ?? 0, hasNotif ? 1 : 0);
+  const showActivity = !isMuted && badgeCount === 0 && !!hasActivity;
 
   const openMenuAt = useCallback(
     (x: number, y: number) => {
@@ -97,7 +100,9 @@ export function ChatListItem({
         ref={rowRef}
         className={itemClass}
         data-active={isActive}
-        data-has-notif={!isMuted && (hasNotif || (unread ?? 0) > 0) ? 'true' : undefined}
+        data-has-notif={
+          (!isMuted && (hasNotif || (unread ?? 0) > 0)) || showActivity ? 'true' : undefined
+        }
         data-in-call={isInCall ? 'true' : undefined}
         onClick={onClick}
         onDoubleClick={onDoubleClick}
@@ -203,6 +208,8 @@ export function ChatListItem({
             >
               {badgeCount > 99 ? '99+' : badgeCount}
             </span>
+          ) : showActivity ? (
+            <span className={css.activityDot} />
           ) : null}
         </span>
 

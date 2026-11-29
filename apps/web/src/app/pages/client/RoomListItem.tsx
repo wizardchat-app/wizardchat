@@ -227,7 +227,7 @@ export const RoomListItem = memo(function RoomListItem({
               },
             ]
           : []),
-        entry.unreadCount === 0 && !entry.hasNotif
+        entry.unreadCount === 0 && !entry.hasNotif && entry.room.unreadMessages === 0
           ? {
               label: t('nav.markAsUnread'),
               icon: <EnvelopeSimpleIcon size={14} />,
@@ -300,6 +300,7 @@ export const RoomListItem = memo(function RoomListItem({
       entry.hasVoiceRoom,
       entry.unreadCount,
       entry.hasNotif,
+      entry.room.unreadMessages,
       t,
       level,
       setLevel,
@@ -315,6 +316,7 @@ export const RoomListItem = memo(function RoomListItem({
       isActive={isActive}
       unread={entry.unreadCount}
       hasNotif={entry.hasNotif}
+      hasActivity={entry.room.unreadMessages > 0}
       hasVoiceRoom={entry.hasVoiceRoom}
       hasActiveCall={hasActiveCall}
       isInCall={isInCall}
@@ -379,7 +381,7 @@ export const DmListItem = memo(function DmListItem({
   const handleContextMenu = useCallback(
     (e: React.MouseEvent) => {
       openContextMenu(e, [
-        entry.unreadCount === 0 && !entry.hasNotif
+        entry.unreadCount === 0 && !entry.hasNotif && entry.room.unreadMessages === 0
           ? {
               label: t('nav.markAsUnread'),
               icon: <EnvelopeSimpleIcon size={14} />,
@@ -428,6 +430,7 @@ export const DmListItem = memo(function DmListItem({
       entry.partnerName,
       entry.unreadCount,
       entry.hasNotif,
+      entry.room.unreadMessages,
       handleMarkAsRead,
       handleMarkAsUnread,
       organize,
@@ -449,6 +452,7 @@ export const DmListItem = memo(function DmListItem({
       isActive={isActive}
       unread={entry.unreadCount}
       hasNotif={entry.hasNotif}
+      hasActivity={entry.room.unreadMessages > 0}
       hasActiveCall={hasActiveCall}
       isInCall={isInCall}
       isMuted={level === 'mute'}

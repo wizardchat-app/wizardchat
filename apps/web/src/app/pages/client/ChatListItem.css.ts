@@ -204,6 +204,15 @@ export const roomBadge = style({
 
 export const roomBadgeNotif = style([roomBadge, { backgroundColor: vars.color.mention }]);
 
+export const activityDot = style({
+  marginLeft: 'auto',
+  width: '8px',
+  height: '8px',
+  borderRadius: '50%',
+  backgroundColor: vars.color.textPrimary,
+  flexShrink: 0,
+});
+
 export const itemMenuButton = style({
   display: 'inline-flex',
   alignItems: 'center',
