@@ -364,7 +364,6 @@ export const permRowId = style({
   overflow: 'hidden',
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
-  maxWidth: '140px',
 });
 
 export const accountCard = style({
