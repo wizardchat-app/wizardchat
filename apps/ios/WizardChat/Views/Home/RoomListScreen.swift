@@ -18,9 +18,11 @@ struct RoomListScreen: View {
     @EnvironmentObject private var prefs: AppPreferences
     @EnvironmentObject private var notifier: MessageNotifier
     @Environment(\.theme) private var theme
+    @Environment(\.roomOpener) private var roomOpener
     @State private var search = ""
     @State private var leaving: RoomSummary?
     @State private var settingsRoom: RoomSummary?
+    @State private var invitingRoom: RoomSummary?
     @State private var showNewRoom = false
     @State private var showNewMessage = false
     @State private var showSpaceSettings = false
@@ -177,6 +179,7 @@ struct RoomListScreen: View {
             }
         }
         .sheet(isPresented: $showNewMessage) { UserPickerView(mode: .directMessage) }
+        .sheet(item: $invitingRoom) { room in UserPickerView(mode: .invite(room.id)) }
         .sheet(isPresented: $showNewRoom) { CreateRoomView(spaceId: spaceId) }
         .sheet(isPresented: $showSpaceSettings) {
             if let spaceId, let space = roomList.space(id: spaceId) {
@@ -256,8 +259,15 @@ struct RoomListScreen: View {
             .tint(theme.danger)
         }
         .contextMenu {
-            Button { Task { await roomList.setRead(room, read: true) } } label: {
-                Label(menu: String(localized: "common.markRead"), icon: "ph-envelope-simple-open-regular")
+            let unread = room.unreadCount > 0 || room.mentionCount > 0 || room.unreadMessages > 0
+            if room.isVoice {
+                Button { roomOpener.openChat(room.id) } label: {
+                    Label(menu: String(localized: "room.openChat"), icon: "ph-chat-text-regular")
+                }
+            }
+            Button { Task { await roomList.setRead(room, read: unread) } } label: {
+                Label(menu: String(localized: unread ? "common.markRead" : "nav.markAsUnread"),
+                      icon: unread ? "ph-envelope-simple-open-regular" : "ph-envelope-simple-regular")
             }
             Button { settingsRoom = room } label: {
                 Label(menu: String(localized: "common.settings"), icon: "ph-gear-regular")
@@ -283,6 +293,9 @@ struct RoomListScreen: View {
                       icon: room.isFavourite ? "ph-star-fill" : "ph-star-regular")
             }
             if selection != .dms { sectionMenu(for: room) }
+            Button { invitingRoom = room } label: {
+                Label(menu: String(localized: "common.invite"), icon: "ph-user-plus-regular")
+            }
             Button { copyToClipboard("https://matrix.to/#/\(room.id)", message: String(localized: "timeline.linkCopied")) } label: {
                 Label(menu: String(localized: "common.copyLink"), icon: "ph-link-simple-regular")
             }

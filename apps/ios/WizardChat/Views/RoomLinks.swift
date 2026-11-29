@@ -56,6 +56,7 @@ enum RoomLinks {
 
 struct RoomOpener {
     var open: (_ id: String, _ isSpace: Bool) -> Void = { _, _ in }
+    var openChat: (_ id: String) -> Void = { _ in }
 }
 
 private struct RoomOpenerKey: EnvironmentKey {

@@ -98,9 +98,10 @@ struct MainTabView: View {
                                               set: { _ in })) {
             EncryptionSetupScreen(model: encryptionSetup)
         }
-        .environment(\.roomOpener, RoomOpener { id, isSpace in
-            if isSpace { showSpace(id) } else { show(id) }
-        })
+        .environment(\.roomOpener, RoomOpener(
+            open: { id, isSpace in if isSpace { showSpace(id) } else { show(id) } },
+            openChat: { id in paths[tab, default: []].append(.chat(id)) }
+        ))
         .onOpenURL { url in
             guard url.scheme == "wizardchat" else { return }
             Task { await ShareSender.sendPending(roomList: roomList, notifier: notifier) }

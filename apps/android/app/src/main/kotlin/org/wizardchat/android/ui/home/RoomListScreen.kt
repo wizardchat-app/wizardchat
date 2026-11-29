@@ -108,6 +108,7 @@ fun RoomListScreen(
     var search by remember { mutableStateOf("") }
     var leaving by remember { mutableStateOf<RoomSummary?>(null) }
     var settingsRoom by remember { mutableStateOf<RoomSummary?>(null) }
+    var invitingRoom by remember { mutableStateOf<RoomSummary?>(null) }
     var showNewRoom by remember { mutableStateOf(false) }
     var showNewMessage by remember { mutableStateOf(false) }
     var showSpaceSettings by remember { mutableStateOf(false) }
@@ -274,6 +275,8 @@ fun RoomListScreen(
                             room,
                             showsHashIcon = !prefs.showRoomAvatars && !room.isDirect,
                             onOpen = { navigator.push(Route.Room(room.id)) },
+                            onOpenChat = { navigator.push(Route.Chat(room.id)) },
+                            onInvite = { invitingRoom = room },
                             onToggleRead = { read -> scope.launch { roomList.setRead(room, read) } },
                             onLeave = { leaving = room },
                             onOpenSettings = { settingsRoom = room },
@@ -352,6 +355,9 @@ fun RoomListScreen(
     if (showSpaceSettings && spaceId != null) {
         roomList.space(spaceId)?.let { space -> SpaceSettingsSheet(space, roomList, onDismiss = { showSpaceSettings = false }) }
     }
+    invitingRoom?.let { room ->
+        UserPickerSheet(UserPickerMode.Invite, { invitingRoom = null }, room.id)
+    }
     settingsRoom?.let { room ->
         RoomSettingsSheet(room, roomList.client, onDismiss = { settingsRoom = null }) { eventId ->
             settingsRoom = null
@@ -382,6 +388,8 @@ private fun SwipeableRoomRow(
     room: RoomSummary,
     showsHashIcon: Boolean,
     onOpen: () -> Unit,
+    onOpenChat: () -> Unit,
+    onInvite: () -> Unit,
     onToggleRead: (Boolean) -> Unit,
     onLeave: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -445,11 +453,17 @@ private fun SwipeableRoomRow(
                 menuOpen,
                 { menuOpen = false },
                 listOfNotNull(
-                    MenuItem(tr("common.markRead"), "envelope-simple-open") { onToggleRead(true) },
+                    if (room.isVoice) MenuItem(tr("room.openChat"), "chat-text", onClick = onOpenChat) else null,
+                    if (unread) {
+                        MenuItem(tr("common.markRead"), "envelope-simple-open") { onToggleRead(true) }
+                    } else {
+                        MenuItem(tr("nav.markAsUnread"), "envelope-simple") { onToggleRead(false) }
+                    },
                     MenuItem(tr("common.settings"), "gear", onClick = onOpenSettings),
                     MenuItem(tr("room.notifications.title"), "bell") { notificationsOpen = true },
                     MenuItem(tr(if (room.isFavourite) "room.removeFavourite" else "room.addFavourite"), "star", onClick = onToggleFavourite),
                     onMoveToSection?.let { MenuItem(tr("room.sections.moveTo"), "list-bullets", onClick = it) },
+                    MenuItem(tr("common.invite"), "user-plus", onClick = onInvite),
                     MenuItem(tr("common.copyLink"), "link-simple") {
                         copyToClipboard("https://matrix.to/#/${room.id}", L10n.format("timeline.linkCopied"))
                     },
