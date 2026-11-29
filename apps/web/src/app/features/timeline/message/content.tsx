@@ -735,7 +735,7 @@ export function MessageContent({
           onError={src ? onMediaError : undefined}
           className={css.mediaFill}
         />
-        {src && !isDesktop && (
+        {src && (!isDesktop || !document.fullscreenEnabled) && (
           <button
             type="button"
             className={css.videoExpandBtn}

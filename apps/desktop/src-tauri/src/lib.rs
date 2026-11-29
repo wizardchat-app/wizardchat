@@ -121,6 +121,24 @@ fn enable_calls(window: &tauri::WebviewWindow) -> tauri::Result<()> {
     })
 }
 
+// WebKitGTK before 2.52 aborts the whole app when an element goes fullscreen
+#[cfg(target_os = "linux")]
+fn disable_broken_fullscreen(window: &tauri::WebviewWindow) -> tauri::Result<()> {
+    let version = unsafe {
+        use webkit2gtk::ffi::{webkit_get_major_version, webkit_get_minor_version};
+        (webkit_get_major_version(), webkit_get_minor_version())
+    };
+    if version >= (2, 52) {
+        return Ok(());
+    }
+    window.with_webview(|webview| {
+        use webkit2gtk::{SettingsExt, WebViewExt};
+        if let Some(settings) = webview.inner().settings() {
+            settings.set_enable_fullscreen(false);
+        }
+    })
+}
+
 pub fn run() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
@@ -172,6 +190,7 @@ pub fn run() {
             }
             #[cfg(target_os = "linux")]
             if let Some(window) = app.get_webview_window("main") {
+                disable_broken_fullscreen(&window)?;
                 enable_calls(&window)?;
             }
             let start_hidden = tray::setup(app.handle())?;

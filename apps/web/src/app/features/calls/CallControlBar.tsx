@@ -177,17 +177,19 @@ export function CallControlBar() {
               </button>
             </Tooltip>
           )}
-          <Tooltip content={fullscreenTitle}>
-            <button
-              type="button"
-              className={css.ctrl}
-              onClick={toggleFullscreen}
-              aria-label={fullscreenTitle}
-              aria-pressed={isFullscreen}
-            >
-              {isFullscreen ? <CornersInIcon size={20} /> : <CornersOutIcon size={20} />}
-            </button>
-          </Tooltip>
+          {document.fullscreenEnabled && (
+            <Tooltip content={fullscreenTitle}>
+              <button
+                type="button"
+                className={css.ctrl}
+                onClick={toggleFullscreen}
+                aria-label={fullscreenTitle}
+                aria-pressed={isFullscreen}
+              >
+                {isFullscreen ? <CornersInIcon size={20} /> : <CornersOutIcon size={20} />}
+              </button>
+            </Tooltip>
+          )}
         </div>
       )}
       <div className={css.bar} role="group" aria-label={t('call.controls')}>
