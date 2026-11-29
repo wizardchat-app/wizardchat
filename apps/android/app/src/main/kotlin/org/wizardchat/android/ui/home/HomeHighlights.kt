@@ -33,6 +33,7 @@ import org.wizardchat.android.ui.PhWeight
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
 import org.wizardchat.android.ui.tr
+import org.wizardchat.core.NotificationMode
 import org.wizardchat.core.RoomSummary
 import org.wizardchat.tokens.WZ
 
@@ -67,6 +68,7 @@ fun JumpBackInSection(rooms: List<RoomSummary>) {
         ) {
             rooms.forEach { room ->
                 val unread = room.unreadCount > 0 || room.mentionCount > 0
+                val activity = !unread && room.unreadMessages > 0 && room.notificationMode != NotificationMode.mute
                 Column(
                     Modifier
                         .width(WZ.SizeAvatar.lg + WZ.Space.space6)
@@ -77,21 +79,21 @@ fun JumpBackInSection(rooms: List<RoomSummary>) {
                 ) {
                     Box {
                         Avatar(room.displayName, room.avatarUrl, WZ.SizeAvatar.lg, initial = !room.isDirect)
-                        if (unread) {
+                        if (unread || activity) {
                             Box(
                                 Modifier
                                     .align(Alignment.TopEnd)
                                     .size(WZ.Space.space6)
                                     .clip(CircleShape)
-                                    .background(if (room.mentionCount > 0) theme.mention else theme.accent)
+                                    .background(if (room.mentionCount > 0) theme.mention else if (unread) theme.accent else theme.textPrimary)
                                     .border(WZ.Space.space1, theme.bgPrimary, CircleShape),
                             )
                         }
                     }
                     Text(
                         room.displayName,
-                        style = wizardFont(WZ.FontSize.xs, if (unread) FontWeight.SemiBold else FontWeight.Normal),
-                        color = if (unread) theme.textPrimary else theme.textSecondary,
+                        style = wizardFont(WZ.FontSize.xs, if (unread || activity) FontWeight.SemiBold else FontWeight.Normal),
+                        color = if (unread || activity) theme.textPrimary else theme.textSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center,
