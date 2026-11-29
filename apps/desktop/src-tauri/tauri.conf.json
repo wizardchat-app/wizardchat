@@ -86,6 +86,9 @@
     "linux": {
       "appimage": {
         "bundleMediaFramework": true
+      },
+      "deb": {
+        "depends": ["gstreamer1.0-libav"]
       }
     }
   },
