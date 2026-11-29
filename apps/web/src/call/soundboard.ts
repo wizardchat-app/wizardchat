@@ -1,4 +1,12 @@
+import type { WizardClient } from '@wizardchat/core';
+
 export const SOUNDBOARD_TOPIC = 'moe.crafty.soundboard';
+export const SOUNDBOARD_SETTINGS_EVENT = 'org.wizardchat.soundboard';
+
+export async function isSoundboardEnabled(client: WizardClient, roomId: string): Promise<boolean> {
+  const content = await client.stateEvent(roomId, SOUNDBOARD_SETTINGS_EVENT, '').catch(() => null);
+  return (content as { enabled?: unknown } | null)?.enabled !== false;
+}
 export const SOUNDBOARD_COOLDOWN_MS = 1500;
 
 const SOUNDBOARD_EMOJI: Record<string, string> = {

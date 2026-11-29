@@ -2,7 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PencilSimpleIcon, PlusIcon, TrashIcon, VinylRecordIcon } from '@phosphor-icons/react';
 import type { RoomSoundPacks, SoundPack, WizardClient } from '@wizardchat/core';
-import { soundboardEmoji } from '@/call/soundboard';
+import { SOUNDBOARD_SETTINGS_EVENT, soundboardEmoji } from '@/call/soundboard';
+import { ToggleRow } from '@/app/components/Toggle';
+import { useCanSendState } from '@/app/hooks/useCanSendState';
+import { useSoundboardEnabled } from '@/app/features/soundboard/useSoundboardEnabled';
 import { useConfirm } from '@/app/hooks/useConfirm';
 import { useToast } from '@/app/hooks/useToast';
 import { getErrorMessage } from '@/util/error';
@@ -39,6 +42,27 @@ export function SoundsPanel({ client, roomId }: { client: WizardClient; roomId: 
   }, [reload]);
 
   const canManage = !!data?.canEdit;
+  const canSend = useCanSendState(roomId);
+  const soundboardEnabled = useSoundboardEnabled(roomId);
+  const [pendingEnabled, setPendingEnabled] = useState<boolean | null>(null);
+  const [savingEnabled, setSavingEnabled] = useState(false);
+
+  useEffect(() => {
+    if (pendingEnabled === soundboardEnabled) setPendingEnabled(null);
+  }, [pendingEnabled, soundboardEnabled]);
+
+  const handleToggle = async (enabled: boolean) => {
+    setPendingEnabled(enabled);
+    setSavingEnabled(true);
+    try {
+      await client.setStateEvent(roomId, SOUNDBOARD_SETTINGS_EVENT, '', { enabled });
+    } catch (err) {
+      setPendingEnabled(null);
+      toast.error(t('common.saveFailed', { error: getErrorMessage(err) }));
+    } finally {
+      setSavingEnabled(false);
+    }
+  };
   const packs = data?.packs ?? [];
 
   const handleCreate = async () => {
@@ -108,6 +132,15 @@ export function SoundsPanel({ client, roomId }: { client: WizardClient; roomId: 
       <p className={panelCss.settingNote} style={{ marginBottom: 16 }}>
         {t('room.settings.sounds.description')}
       </p>
+
+      <ToggleRow
+        label={t('room.settings.sounds.enableSoundboard')}
+        checked={pendingEnabled ?? soundboardEnabled}
+        disabled={!canSend(SOUNDBOARD_SETTINGS_EVENT) || savingEnabled}
+        onChange={(enabled) => void handleToggle(enabled)}
+      />
+
+      <div className={panelCss.divider} />
 
       <Button variant="primary" onClick={() => setCreateModalOpen(true)} disabled={!canManage}>
         <PlusIcon size={14} className={panelCss.iconBefore} />

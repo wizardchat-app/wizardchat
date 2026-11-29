@@ -617,6 +617,7 @@
       "sounds": {
         "title": "Soundboard",
         "description": "Manage custom sound packs for this room.",
+        "enableSoundboard": "Enable soundboard",
         "createPack": "Create pack",
         "packName": "Pack name",
         "packNamePlaceholder": "Party sounds",

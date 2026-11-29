@@ -165,6 +165,8 @@ struct CallControls: View {
             if let watch = calls.watch { WatchTogetherStartSheet(watch: watch) { startedWatch = true } }
         }
         .sheet(isPresented: $showSoundboard) { SoundboardSheet() }
+        .onChange(of: calls.soundboardAllowed) { _, allowed in if !allowed { showSoundboard = false } }
+        .task { await calls.refreshSoundboardAllowed() }
     }
 
     private func row(watch: WatchTogether?) -> some View {
@@ -182,7 +184,7 @@ struct CallControls: View {
                     label: calls.cameraOn ? "call.cameraOn" : "call.cameraOff") { calls.toggleCamera() }
             if let watch, watchRunning {
                 watchButton(watch)
-            } else if calls.soundboard != nil {
+            } else if calls.soundboard != nil, calls.soundboardAllowed {
                 control("ph-vinyl-record-regular", active: false, label: "call.soundboard.title") { showSoundboard = true }
             }
             Menu {
@@ -205,7 +207,7 @@ struct CallControls: View {
                         Label(menu: String(localized: "call.watchTogether.name"), icon: "ph-youtube-logo-fill")
                     }
                 }
-                if watchRunning, calls.soundboard != nil {
+                if watchRunning, calls.soundboard != nil, calls.soundboardAllowed {
                     Button { showSoundboard = true } label: {
                         Label(menu: String(localized: "call.soundboard.title"), icon: "ph-vinyl-record-regular")
                     }

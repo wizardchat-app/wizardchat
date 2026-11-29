@@ -185,6 +185,8 @@ class CallManager {
         private set
     var soundboard by mutableStateOf<Soundboard?>(null)
         private set
+    var soundboardAllowed by mutableStateOf(true)
+        private set
     private val soundboardPlaying = mutableMapOf<String, SoundboardFlash>()
     private var soundboardKey = 0
     var ring by mutableStateOf<RingState?>(null)
@@ -384,6 +386,7 @@ class CallManager {
                 },
             )
             soundboard = Soundboard(client, scope)
+            scope.launch { refreshSoundboardAllowed() }
             if (pushToTalk) micMuted = false
             CallSounds.play("call_join")
             notification.update(activityState)
@@ -889,7 +892,14 @@ class CallManager {
         refresh()
     }
 
+    suspend fun refreshSoundboardAllowed() {
+        val client = client ?: return
+        val roomId = room?.id ?: return
+        soundboardAllowed = Soundboard.isEnabled(client, roomId)
+    }
+
     fun playSound(sound: SoundboardSound) {
+        if (!soundboardAllowed) return
         hearSound(sound.url, sound.shortcode, sound.emoji, client?.userId ?: "", session?.identity)
         sendData(Soundboard.message(sound), Soundboard.TOPIC)
     }
@@ -915,7 +925,10 @@ class CallManager {
         if (keyProvider != null && encryption == "NONE") return
         val play = Soundboard.parse(data) ?: return
         val userId = members.firstOrNull { it.identity == identity }?.userId ?: identity.substringBeforeLast(":")
-        hearSound(play.url, play.shortcode, play.emoji, userId, identity.ifEmpty { null })
+        scope.launch {
+            refreshSoundboardAllowed()
+            if (soundboardAllowed) hearSound(play.url, play.shortcode, play.emoji, userId, identity.ifEmpty { null })
+        }
     }
 
     fun sendReaction(reaction: CallReaction) {

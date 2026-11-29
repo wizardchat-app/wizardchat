@@ -26,6 +26,13 @@ class Soundboard(private val client: WizardClient, private val scope: CoroutineS
 
     companion object {
         const val TOPIC = "moe.crafty.soundboard"
+        const val SETTINGS_EVENT = "org.wizardchat.soundboard"
+
+        suspend fun isEnabled(client: WizardClient, roomId: String): Boolean {
+            val content = runCatching { client.stateEvent(roomId, SETTINGS_EVENT, "") }.getOrNull() as? kotlinx.serialization.json.JsonObject
+            val enabled = content?.get("enabled") as? kotlinx.serialization.json.JsonPrimitive
+            return !(enabled != null && !enabled.isString && enabled.content == "false")
+        }
         const val COOLDOWN_MS = 1500L
         private const val MAX_MESSAGE_BYTES = 1024
         private const val MAX_SHORTCODE_BYTES = 100

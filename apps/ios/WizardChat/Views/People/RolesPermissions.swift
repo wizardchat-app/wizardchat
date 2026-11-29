@@ -393,7 +393,7 @@ struct PermissionGroup: Identifiable {
             .init(id: "upgrade_room", key: "m.room.tombstone", kind: .state, scope: .room),
             .init(id: "change_encryption", key: "m.room.encryption", kind: .state, scope: .room),
             .init(id: "other_state_events", key: "state_default", kind: .scalar),
-            .init(id: "manage_emotes", key: "im.ponies.room_emotes", kind: .state, linked: ["m.room.image_pack", "moe.crafty.room_soundboard"]),
+            .init(id: "manage_emotes", key: "im.ponies.room_emotes", kind: .state, linked: ["m.room.image_pack", "moe.crafty.room_soundboard", "org.wizardchat.soundboard"]),
             .init(id: "modify_widgets", key: "m.room.widget", kind: .state, scope: .room),
         ]),
         .init(id: "spaces", rows: [.init(id: "space_child", key: "m.space.child", kind: .state, scope: .space)]),

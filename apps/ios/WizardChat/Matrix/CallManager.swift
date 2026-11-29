@@ -56,6 +56,7 @@ final class CallManager: NSObject, ObservableObject {
     @Published private(set) var screenSharing = false
     @Published var showOwnScreen = false
     @Published private(set) var handRaised = false
+    @Published private(set) var soundboardAllowed = true
     @Published private(set) var status = CallStatus.joiningMedia
     var reconnecting: Bool { status == .reconnecting }
     @Published private(set) var watch: WatchTogether?
@@ -225,6 +226,7 @@ final class CallManager: NSObject, ObservableObject {
                     (self?.participants ?? []).filter(\.connected).map { ($0.identity, $0.userId, $0.isLocal) }
                 })
             soundboard = Soundboard(client: client)
+            Task { await refreshSoundboardAllowed() }
             if pushToTalk { micMuted = false }
             CallSounds.play("call_join")
             if self.ring == .ringing { ringback = CallSounds.loop("ringback") }
@@ -676,7 +678,13 @@ final class CallManager: NSObject, ObservableObject {
         }
     }
 
+    func refreshSoundboardAllowed() async {
+        guard let client, let roomId = room?.id else { return }
+        soundboardAllowed = await Soundboard.isEnabled(client: client, roomId: roomId)
+    }
+
     func playSound(_ sound: SoundboardSound) {
+        guard soundboardAllowed else { return }
         hearSound(sound.url, shortcode: sound.shortcode, emoji: sound.emoji, from: client?.userId ?? "", identity: session?.identity)
         sendData(Soundboard.message(sound), topic: Soundboard.topic)
     }
@@ -701,8 +709,12 @@ final class CallManager: NSObject, ObservableObject {
         guard let play = Soundboard.parse(data) else { return }
         let userId = members.first { $0.identity == identity }?.userId
             ?? identity.split(separator: ":").dropLast().joined(separator: ":")
-        hearSound(play.url, shortcode: play.shortcode, emoji: play.emoji, from: userId,
-                  identity: identity.isEmpty ? nil : identity)
+        Task {
+            await refreshSoundboardAllowed()
+            guard soundboardAllowed else { return }
+            hearSound(play.url, shortcode: play.shortcode, emoji: play.emoji, from: userId,
+                      identity: identity.isEmpty ? nil : identity)
+        }
     }
 
     func toggleHand() {

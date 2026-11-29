@@ -36,6 +36,7 @@ import { StreamCallMenu, StreamFpsMenu, UserCallMenu, type UserMenuAnchor } from
 import { useDismiss } from './useDismiss';
 import { useStreamStats } from './useStreamStats';
 import { SoundboardPanel } from './SoundboardPanel';
+import { useSoundboardEnabled } from '@/app/features/soundboard/useSoundboardEnabled';
 import { useMemberLookup, type MemberInfo } from '../useMemberLookup';
 import {
   watchActionsAtom,
@@ -539,6 +540,7 @@ export function CallStage() {
   const closePanel = useCallback(() => setPanel(null), [setPanel]);
   const closeUserMenu = useCallback(() => setUserMenu(null), []);
   const roomId = session?.roomId ?? null;
+  const soundboardEnabled = useSoundboardEnabled(roomId);
   const lookup = useMemberLookup(roomId);
   const client = useClient();
   const background = buildCallBackground(theme);
@@ -819,7 +821,7 @@ export function CallStage() {
       {!compact && panel === 'reactions' && (
         <ReactionsPanel session={session} handRaised={!!own?.handRaised} onClose={closePanel} />
       )}
-      {!compact && panel === 'soundboard' && (
+      {!compact && panel === 'soundboard' && soundboardEnabled && (
         <SoundboardPanel session={session} onClose={closePanel} />
       )}
       {userMenu?.screen && (

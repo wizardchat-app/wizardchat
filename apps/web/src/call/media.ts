@@ -36,6 +36,7 @@ import { MatrixKeyProvider } from './keyProvider';
 import {
   parseSoundboardPlay,
   SOUNDBOARD_TOPIC,
+  isSoundboardEnabled,
   soundboardEmoji,
   SOUNDBOARD_EMOJI_KEY,
   SoundboardPlayer,
@@ -788,6 +789,7 @@ export class CallMedia {
   }
 
   async playSound(url: string, shortcode: string, emoji?: string | null) {
+    if (!(await isSoundboardEnabled(this.client, this.roomId))) return;
     const identity = this.localParticipant?.identity;
     this.hearSound(url, shortcode, emoji ?? undefined, this.client.userId() ?? '', identity);
     await this.sendData(SOUNDBOARD_TOPIC, {
@@ -1071,13 +1073,16 @@ export class CallMedia {
           if (!participant || (this.encrypted && encryption === Encryption_Type.NONE)) return;
           const play = parseSoundboardPlay(data);
           if (play)
-            this.hearSound(
-              play.url,
-              play.shortcode,
-              play.emoji,
-              this.userOf(participant.identity),
-              participant.identity
-            );
+            void isSoundboardEnabled(this.client, this.roomId).then((enabled) => {
+              if (enabled)
+                this.hearSound(
+                  play.url,
+                  play.shortcode,
+                  play.emoji,
+                  this.userOf(participant.identity),
+                  participant.identity
+                );
+            });
           return;
         }
         const from = participant?.identity ?? identity;

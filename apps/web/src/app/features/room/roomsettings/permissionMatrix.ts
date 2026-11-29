@@ -115,7 +115,11 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
       SCALAR('other_state_events', 'state_default', POWER_LEVEL_DEFAULTS.state_default),
       {
         ...STATE('manage_emotes', 'im.ponies.room_emotes'),
-        linkedKeys: ['m.room.image_pack', 'moe.crafty.room_soundboard'],
+        linkedKeys: [
+          'm.room.image_pack',
+          'moe.crafty.room_soundboard',
+          'org.wizardchat.soundboard',
+        ],
       },
       STATE('modify_widgets', 'm.room.widget', true),
     ],

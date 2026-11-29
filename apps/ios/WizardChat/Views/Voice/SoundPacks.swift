@@ -436,9 +436,16 @@ struct RoomSoundPacksView: View {
     @State private var showNewPack = false
     @State private var newPackName = ""
     @State private var error: String?
+    @State private var soundboardEnabled = true
+    @State private var canToggle = false
 
     var body: some View {
         ThemedList {
+            Section {
+                ToggleRow(label: "room.settings.sounds.enableSoundboard",
+                          isOn: Binding(get: { soundboardEnabled }, set: { value in Task { await setEnabled(value) } }),
+                          disabled: !canToggle)
+            }
             Section {
                 ForEach(data?.packs ?? [], id: \.id) { pack in
                     NavigationLink {
@@ -487,6 +494,22 @@ struct RoomSoundPacksView: View {
     private func load() async {
         guard let client = session.client else { return }
         data = (try? await client.roomSoundPacks(roomId: roomId)) ?? RoomSoundPacks(canEdit: false, packs: [])
+        soundboardEnabled = await Soundboard.isEnabled(client: client, roomId: roomId)
+        canToggle = await session.canSendState(Soundboard.settingsEvent, in: roomId)
+    }
+
+    private func setEnabled(_ enabled: Bool) async {
+        guard let client = session.client else { return }
+        let previous = soundboardEnabled
+        soundboardEnabled = enabled
+        do {
+            try await client.setStateEvent(roomId: roomId, eventType: Soundboard.settingsEvent, stateKey: "",
+                                           content: .object(["enabled": .bool(enabled)]))
+            error = nil
+        } catch {
+            soundboardEnabled = previous
+            self.error = L10n.format("common.saveFailed", error.localizedDescription)
+        }
     }
 
     private func create() async {

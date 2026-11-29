@@ -35,6 +35,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.wizardchat.android.LocalSession
 import org.wizardchat.android.matrix.rtc.Soundboard
+import org.wizardchat.android.matrix.canSendState
+import org.wizardchat.android.ui.people.WizardSwitch
+import androidx.compose.ui.draw.alpha
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import org.wizardchat.android.ui.BarTextButton
 import org.wizardchat.android.ui.ConfirmDialog
 import org.wizardchat.android.ui.GroupedRow
@@ -475,15 +480,34 @@ internal fun SoundboardSettings(onBack: (() -> Unit)?, onDone: (() -> Unit)? = n
 
 @Composable
 internal fun RoomSoundPacksScreen(roomId: String, onBack: () -> Unit, onOpenPack: (SoundPack, Boolean) -> Unit) {
-    val client = LocalSession.current.client
+    val session = LocalSession.current
+    val client = session.client
     val scope = rememberCoroutineScope()
     var data by remember { mutableStateOf<RoomSoundPacks?>(null) }
     var showNewPack by remember { mutableStateOf(false) }
     var newPackName by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
+    var soundboardEnabled by remember { mutableStateOf(true) }
+    var canToggle by remember { mutableStateOf(false) }
 
     suspend fun load() {
         data = client?.let { runCatching { it.roomSoundPacks(roomId) }.getOrNull() } ?: RoomSoundPacks(false, emptyList())
+        if (client != null) soundboardEnabled = Soundboard.isEnabled(client, roomId)
+        canToggle = session.canSendState(Soundboard.SETTINGS_EVENT, roomId)
+    }
+
+    fun setEnabled(enabled: Boolean) {
+        val client = client ?: return
+        val previous = soundboardEnabled
+        soundboardEnabled = enabled
+        scope.launch {
+            runCatching { client.setStateEvent(roomId, Soundboard.SETTINGS_EVENT, "", JsonObject(mapOf("enabled" to JsonPrimitive(enabled)))) }
+                .onSuccess { error = null }
+                .onFailure {
+                    soundboardEnabled = previous
+                    error = L10n.format("common.saveFailed", errorText(it))
+                }
+        }
     }
     LaunchedEffect(roomId) { load() }
 
@@ -503,6 +527,13 @@ internal fun RoomSoundPacksScreen(roomId: String, onBack: () -> Unit, onOpenPack
         WizardTopBar(tr("room.settings.sounds.title"), onBack = onBack)
         val current = data
         FormList(Modifier.weight(1f)) {
+            item {
+                GroupedSection {
+                    GroupedRow(tr("room.settings.sounds.enableSoundboard"), Modifier.alpha(if (canToggle) 1f else WZ.Opacity.disabled), onClick = null) {
+                        WizardSwitch(soundboardEnabled, { if (canToggle) setEnabled(it) })
+                    }
+                }
+            }
             if (current != null && current.packs.isEmpty() && !current.canEdit) {
                 item { EmptyState(tr("room.settings.sounds.noPacks"), "vinyl-record", Modifier.padding(top = WZ.Space.space12)) }
             } else if (current != null) {

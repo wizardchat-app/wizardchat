@@ -54,6 +54,7 @@ import {
   watchStateAtom,
   watchingVideoIdAtom,
 } from './watchTogether/watchTogether';
+import { useSoundboardEnabled } from '@/app/features/soundboard/useSoundboardEnabled';
 import * as css from './CallControlBar.css';
 import * as layoutCss from './CallLayer.css';
 
@@ -64,6 +65,7 @@ export function CallControlBar() {
   const view = useAtomValue(callEffectiveViewAtom);
   const isVoiceCall = useAtomValue(callIsVoiceRoomAtom);
   const callSession = useAtomValue(callSessionAtom);
+  const soundboardEnabled = useSoundboardEnabled(callSession?.roomId);
   const panel = useAtomValue(callPanelAtom);
   const [showNonVideo, setShowNonVideo] = useAtom(showNonVideoParticipantsAtom);
   const callSnapshot = useCallSnapshot();
@@ -259,18 +261,23 @@ export function CallControlBar() {
           <>
             <span className={css.divider} />
             <div className={css.group}>
-              <Tooltip content={t('call.soundboard.title')}>
-                <button
-                  type="button"
-                  data-call-panel-toggle
-                  className={panel === 'soundboard' ? css.ctrlAccent : css.ctrl}
-                  onClick={() => actions.openSoundboard()}
-                  aria-label={t('call.soundboard.title')}
-                  aria-pressed={panel === 'soundboard'}
-                >
-                  <VinylRecordIcon size={20} weight={panel === 'soundboard' ? 'fill' : 'regular'} />
-                </button>
-              </Tooltip>
+              {soundboardEnabled && (
+                <Tooltip content={t('call.soundboard.title')}>
+                  <button
+                    type="button"
+                    data-call-panel-toggle
+                    className={panel === 'soundboard' ? css.ctrlAccent : css.ctrl}
+                    onClick={() => actions.openSoundboard()}
+                    aria-label={t('call.soundboard.title')}
+                    aria-pressed={panel === 'soundboard'}
+                  >
+                    <VinylRecordIcon
+                      size={20}
+                      weight={panel === 'soundboard' ? 'fill' : 'regular'}
+                    />
+                  </button>
+                </Tooltip>
+              )}
               {watchActions && (
                 <Tooltip content={watchTitle}>
                   <button

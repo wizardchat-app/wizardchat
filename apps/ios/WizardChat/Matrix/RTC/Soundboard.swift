@@ -9,6 +9,13 @@ struct SoundboardFlash: Equatable {
 @MainActor
 final class Soundboard {
     static let topic = "moe.crafty.soundboard"
+    static let settingsEvent = "org.wizardchat.soundboard"
+
+    static func isEnabled(client: WizardClient, roomId: String) async -> Bool {
+        let content = (try? await client.stateEvent(roomId: roomId, eventType: settingsEvent, stateKey: "")) ?? nil
+        if case .bool(false) = content?["enabled"] { return false }
+        return true
+    }
     static let cooldown: Duration = .milliseconds(1500)
     private static let maxMessageBytes = 1024
     private static let maxShortcodeBytes = 100

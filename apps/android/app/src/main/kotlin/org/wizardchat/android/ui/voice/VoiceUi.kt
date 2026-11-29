@@ -290,7 +290,7 @@ fun CallControls(
                 },
                 weight = PhWeight.fill,
             )
-        } else if (calls.soundboard != null) {
+        } else if (calls.soundboard != null && calls.soundboardAllowed) {
             Control("vinyl-record", active = false, label = tr("call.soundboard.title")) { showSoundboard = true }
         }
         Box {
@@ -342,7 +342,7 @@ fun CallControls(
                         showWatchSheet = true
                     }
                 }
-                if (watchState != null && calls.soundboard != null) {
+                if (watchState != null && calls.soundboard != null && calls.soundboardAllowed) {
                     MenuRow(tr("call.soundboard.title"), "vinyl-record") {
                         showMenu = false
                         showSoundboard = true
@@ -368,7 +368,8 @@ fun CallControls(
     if (showWatchSheet) {
         calls.watch?.let { WatchTogetherStartSheet(it, onDismiss = { showWatchSheet = false }) }
     }
-    if (showSoundboard) SoundboardSheet(onDismiss = { showSoundboard = false })
+    LaunchedEffect(Unit) { calls.refreshSoundboardAllowed() }
+    if (showSoundboard && calls.soundboardAllowed) SoundboardSheet(onDismiss = { showSoundboard = false })
 }
 
 @Composable
