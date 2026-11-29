@@ -55,6 +55,7 @@ import org.wizardchat.android.ui.theme.wizardFont
 import org.wizardchat.android.ui.tr
 import org.wizardchat.core.RoomSummary
 import org.wizardchat.core.UnreadThread
+import org.wizardchat.core.UnreadMention
 import org.wizardchat.tokens.WZ
 
 private enum class InboxTab { invites, mentions, threads }
@@ -75,6 +76,16 @@ fun InboxSheet(
     var errorMessage by remember { mutableStateOf<String?>(null) }
     val inviters = remember { mutableStateMapOf<String, String>() }
     var threads by remember { mutableStateOf(listOf<Pair<RoomSummary, UnreadThread>>()) }
+    var mentions by remember { mutableStateOf(listOf<Pair<RoomSummary, UnreadMention>>()) }
+    LaunchedEffect(roomList.mentionRooms.map { Triple(it.id, it.mentionCount, it.lastActivity) }) {
+        val client = session.client ?: return@LaunchedEffect
+        mentions = roomList.mentionRooms
+            .flatMap { room -> runCatching { client.unreadMentions(room.id, 15) }.getOrDefault(emptyList()).map { room to it } }
+            .sortedByDescending { it.second.timestamp }
+            .take(50)
+    }
+    val mentionIds = roomList.mentionRooms.map { it.id }.toSet()
+    val visibleMentions = mentions.filter { it.first.id in mentionIds }
     LaunchedEffect(roomList.threadRooms.map { Triple(it.id, it.unreadThreads, it.lastActivity) }) {
         val client = session.client ?: return@LaunchedEffect
         threads = roomList.threadRooms
@@ -118,7 +129,7 @@ fun InboxSheet(
             trailing = { BarTextButton(tr("common.done"), onDismiss, bold = true) },
         )
         Column(Modifier.fillMaxWidth().background(theme.bgSecondary)) {
-            Tabs(tab, roomList.invites.size, roomList.mentionRooms.size, threads.size) { tab = it }
+            Tabs(tab, roomList.invites.size, if (visibleMentions.isEmpty()) roomList.mentionRooms.size else visibleMentions.size, threads.size) { tab = it }
             errorMessage?.let {
                 Text(it, Modifier.padding(horizontal = WZ.Space.space8, vertical = WZ.Space.space3), style = wizardFont(WZ.FontSize.sm), color = theme.error)
             }
@@ -165,7 +176,24 @@ fun InboxSheet(
                         } else {
                             Column(verticalArrangement = Arrangement.spacedBy(WZ.Space.space6)) {
                                 GroupedSection {
-                                    roomList.mentionRooms.forEachIndexed { index, room ->
+                                    GroupedRow(tr("common.markAllRead"), icon = "envelope-simple-open", onClick = {
+                                        scope.launch { roomList.markAsRead(roomList.mentionRooms) }
+                                    })
+                                }
+                                GroupedSection {
+                                    visibleMentions.forEachIndexed { index, (room, mention) ->
+                                        if (index > 0) RowDivider()
+                                        MentionMessageRow(
+                                            room,
+                                            mention,
+                                            onOpen = {
+                                                onOpenRoom(room.id)
+                                                onDismiss()
+                                            },
+                                            onMarkRead = { scope.launch { roomList.markAsRead(listOf(room)) } },
+                                        )
+                                    }
+                                    if (visibleMentions.isEmpty()) roomList.mentionRooms.forEachIndexed { index, room ->
                                         if (index > 0) RowDivider()
                                         MentionRow(
                                             room,
@@ -176,11 +204,6 @@ fun InboxSheet(
                                             onMarkRead = { scope.launch { roomList.markAsRead(listOf(room)) } },
                                         )
                                     }
-                                }
-                                GroupedSection {
-                                    GroupedRow(tr("common.markAllRead"), icon = "check-circle", onClick = {
-                                        scope.launch { roomList.markAsRead(roomList.mentionRooms) }
-                                    })
                                 }
                             }
                         }
@@ -281,12 +304,12 @@ private fun RoomAvatar(room: RoomSummary) {
 }
 
 @Composable
-private fun RoundButton(icon: String, label: String, background: Color, tint: Color, enabled: Boolean, onClick: () -> Unit) {
+private fun RoundButton(icon: String, label: String, background: Color, tint: Color, enabled: Boolean, onClick: () -> Unit, weight: PhWeight = PhWeight.bold) {
     Box(
         Modifier.size(WZ.Space.space10).clip(CircleShape).background(background).clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        PhIcon(icon, PhWeight.bold, size = WZ.SizeIcon.sm, tint = tint, contentDescription = label)
+        PhIcon(icon, weight, size = WZ.SizeIcon.sm, tint = tint, contentDescription = label)
     }
 }
 
@@ -345,7 +368,35 @@ private fun MentionRow(room: RoomSummary, onOpen: () -> Unit, onMarkRead: () -> 
             )
         }
         UnreadBadge(room.mentionCount, isMention = true)
-        RoundButton("check", tr("common.markRead"), theme.fill, theme.textPrimary, true, onMarkRead)
+        RoundButton("envelope-simple-open", tr("common.markRead"), theme.fill, theme.textPrimary, true, onMarkRead, PhWeight.regular)
+    }
+}
+
+@Composable
+private fun MentionMessageRow(room: RoomSummary, mention: UnreadMention, onOpen: () -> Unit, onMarkRead: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space4),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
+    ) {
+        RoomAvatar(room)
+        Column(Modifier.weight(1f)) {
+            Text(
+                room.displayName,
+                style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold),
+                color = theme.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                tr("inbox.mentionedYou", mention.senderName ?: mention.sender),
+                style = wizardFont(WZ.FontSize.sm),
+                color = theme.textMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        RoundButton("envelope-simple-open", tr("common.markRead"), theme.fill, theme.textPrimary, true, onMarkRead, PhWeight.regular)
     }
 }
 

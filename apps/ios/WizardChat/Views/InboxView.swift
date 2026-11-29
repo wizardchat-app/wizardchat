@@ -17,6 +17,7 @@ struct InboxView: View {
     @State private var errorMessage: String?
     @State private var inviters: [String: String] = [:]
     @State private var threads: [(room: RoomSummary, thread: UnreadThread)] = []
+    @State private var mentions: [(room: RoomSummary, mention: UnreadMention)] = []
     @EnvironmentObject private var session: MatrixSession
 
     var body: some View {
@@ -55,14 +56,18 @@ struct InboxView: View {
                         empty(String(localized: "inbox.emptyMentions"), icon: "ph-bell-regular")
                     } else {
                         Section {
-                            ForEach(roomList.mentionRooms) { room in mentionRow(room) }
-                        }
-                        Section {
                             Button {
                                 Task { await roomList.markAsRead(roomList.mentionRooms) }
                             } label: {
-                                Label(String(localized: "common.markAllRead"), image: "ph-check-circle-fill")
+                                Label(String(localized: "common.markAllRead"), image: "ph-envelope-simple-open-regular")
                                     .foregroundStyle(theme.control)
+                            }
+                        }
+                        Section {
+                            if visibleMentions.isEmpty {
+                                ForEach(roomList.mentionRooms) { room in mentionRow(room) }
+                            } else {
+                                ForEach(visibleMentions, id: \.mention.eventId) { item in mentionMessageRow(item.room, item.mention) }
                             }
                         }
                     }
@@ -77,6 +82,9 @@ struct InboxView: View {
             }
             .tint(theme.control)
         }
+        .task(id: roomList.mentionRooms.map { "\($0.id)|\($0.mentionCount)|\($0.lastActivity ?? 0)" }) {
+            await loadMentions()
+        }
         .task(id: roomList.threadRooms.map { "\($0.id)|\($0.unreadThreads)|\($0.lastActivity ?? 0)" }) {
             await loadThreads()
         }
@@ -87,7 +95,7 @@ struct InboxView: View {
     private var tabs: some View {
         HStack(spacing: WZ.Space.space1) {
             tabButton(String(localized: "inbox.tabInvites"), count: roomList.invites.count, tab: .invites)
-            tabButton(String(localized: "inbox.tabMentions"), count: roomList.mentionRooms.count, tab: .mentions)
+            tabButton(String(localized: "inbox.tabMentions"), count: mentionCount, tab: .mentions)
             tabButton(String(localized: "inbox.tabThreads"), count: threads.count, tab: .threads)
         }
         .padding(WZ.Space.space1)
@@ -205,6 +213,49 @@ struct InboxView: View {
             .lineLimit(1)
             Spacer(minLength: WZ.Space.space4)
             UnreadBadge(count: room.mentionCount, isMention: true)
+            markReadButton(room)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture {
+            onOpenRoom(room.id)
+            dismiss()
+        }
+        .swipeActions(edge: .trailing) {
+            Button { Task { await roomList.markAsRead([room]) } } label: {
+                Label(String(localized: "common.markRead"), image: "ph-envelope-simple-open-regular")
+            }
+            .tint(theme.accent)
+        }
+    }
+
+    private func markReadButton(_ room: RoomSummary) -> some View {
+        roundButton("ph-envelope-simple-open-regular", label: String(localized: "common.markRead"), background: theme.fill,
+                    foreground: theme.textPrimary) { Task { await roomList.markAsRead([room]) } }
+    }
+
+    private var visibleMentions: [(room: RoomSummary, mention: UnreadMention)] {
+        let ids = Set(roomList.mentionRooms.map(\.id))
+        return mentions.filter { ids.contains($0.room.id) }
+    }
+
+    private var mentionCount: Int {
+        visibleMentions.isEmpty ? roomList.mentionRooms.count : visibleMentions.count
+    }
+
+    private func mentionMessageRow(_ room: RoomSummary, _ mention: UnreadMention) -> some View {
+        HStack(spacing: WZ.Space.space5) {
+            avatar(room)
+            VStack(alignment: .leading, spacing: WZ.Space.space0) {
+                Text(room.displayName)
+                    .font(.wizard(WZ.FontSize.md, .semibold))
+                    .foregroundStyle(theme.textPrimary)
+                Text(L10n.format("inbox.mentionedYou", mention.senderName ?? mention.sender))
+                    .font(.wizard(WZ.FontSize.sm))
+                    .foregroundStyle(theme.textMuted)
+            }
+            .lineLimit(1)
+            Spacer(minLength: WZ.Space.space4)
+            markReadButton(room)
         }
         .contentShape(Rectangle())
         .onTapGesture {
@@ -241,6 +292,16 @@ struct InboxView: View {
             onOpenThread(room.id, thread.rootEventId)
             dismiss()
         }
+    }
+
+    private func loadMentions() async {
+        guard let client = session.client else { return }
+        var found: [(room: RoomSummary, mention: UnreadMention)] = []
+        for room in roomList.mentionRooms {
+            guard let unread = try? await client.unreadMentions(roomId: room.id, limit: 15) else { continue }
+            found += unread.map { (room: room, mention: $0) }
+        }
+        mentions = Array(found.sorted { $0.mention.timestamp > $1.mention.timestamp }.prefix(50))
     }
 
     private func loadThreads() async {
