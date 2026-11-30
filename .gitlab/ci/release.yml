@@ -32,3 +32,19 @@ create-release:
   needs: [release-version, release-notes, build-docker, deploy, publish-desktop]
   script:
     - sh .gitlab/scripts/create-release.sh
+
+cleanup-next:
+  stage: build
+  image: node:22-alpine
+  needs: [release-version]
+  allow_failure: true
+  variables:
+    NEXT_KEEP: '20'
+  rules:
+    - if: '$CI_PIPELINE_SOURCE != "web" || $CI_COMMIT_BRANCH != $CI_DEFAULT_BRANCH'
+      when: never
+    - if: '$CLEANUP_TOKEN == null || $CLEANUP_TOKEN == ""'
+      when: never
+    - if: '$CHANNEL == "next" || $CHANNEL == "stable"'
+  script:
+    - node .gitlab/scripts/cleanup-next.mjs

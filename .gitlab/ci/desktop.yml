@@ -179,6 +179,9 @@ publish-desktop:
       artifacts: false
     - job: release-notes
       artifacts: false
+    - job: cleanup-next
+      artifacts: false
+      optional: true
   script:
     - node .gitlab/scripts/publish-desktop.mjs
   artifacts:

@@ -51,6 +51,11 @@ everything. Only when all builds pass does it publish, and the tag is created la
   (`wizardchat-desktop/<channel>/sidestore.json`, from `.gitlab/scripts/sidestore-source.mjs`) lists it with every
   earlier release's: stable releases go to both channels' sources, next releases only to next
 - creates the tag and the GitLab release with the notes from the commits and the installers
+- deletes all but the newest 20 next releases (`NEXT_KEEP` in `cleanup-next`, `.gitlab/scripts/cleanup-next.mjs`)
+  with their tag, installers in the package registry and Docker image tag, before the new release is published.
+  Stable releases and the channel folders aren't touched. It needs `CLEANUP_TOKEN`, a project access token with the
+  Maintainer role and the `api` scope (masked, protected), and is skipped without it; a dry run only lists what it would
+  delete
 
 The "What's new" notes in the apps come from `whatsnew/<version>.md`, with translations in `whatsnew/<version>.<lang>.md`.
 Each section starts with a `##` heading. Optional frontmatter sets the release date
