@@ -57,7 +57,8 @@ for (const tag of old) {
     console.log(`DRY RUN: would delete ${tag}`);
     continue;
   }
-  await request('DELETE', `/releases/${encodeURIComponent(tag)}`, { allow404: true });
+  const release = `/releases/${encodeURIComponent(tag)}`;
+  if ((await request('GET', release, { allow404: true })).data) await request('DELETE', release);
   const packages = await all(
     `/packages?package_type=generic&package_name=wizardchat-desktop&package_version=${encodeURIComponent(tag)}`
   );
