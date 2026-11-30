@@ -769,6 +769,7 @@ fn video(
     ))?;
     let session = pool.CreateCaptureSession(item)?;
     let _ = session.SetIsCursorCaptureEnabled(true);
+    let _ = session.SetIsBorderRequired(false);
     // Windows 11 24H2 and later; older versions deliver frames as often as the screen refreshes
     let _ = session.SetMinUpdateInterval(TimeSpan {
         Duration: MIN_FRAME_INTERVAL.as_nanos() as i64 / 100,
