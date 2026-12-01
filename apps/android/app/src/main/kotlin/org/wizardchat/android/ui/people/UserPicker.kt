@@ -21,7 +21,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
+import android.content.Context
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
+import org.wizardchat.android.matrix.MatrixSession
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.wizardchat.android.LocalSession
@@ -66,20 +71,41 @@ fun UserPickerSheet(
     var searching by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var members by remember { mutableStateOf(setOf<String>()) }
+    val context = LocalContext.current
     val isInvite = mode != UserPickerMode.DirectMessage
 
+    val excluded = exclude + members + listOfNotNull(session.userId)
     val trimmed = query.trim()
-    val typedId = if (trimmed.startsWith("@") && trimmed.contains(":") && results.none { it.userId == trimmed } && trimmed !in exclude) {
-        UserResult(trimmed, null, null)
+    val recent = RecentPeople.suggestions(context, session).filter { it.userId !in excluded }.let { all ->
+        if (trimmed.isEmpty()) {
+            all.take(RecentPeople.LIMIT)
+        } else {
+            val needle = trimmed.lowercase()
+            all.filter { (it.displayName ?: "").lowercase().contains(needle) || it.userId.lowercase().contains(needle) }
+        }
+    }
+    val shownIds = recent.map { it.userId }.toSet()
+    val directory = if (trimmed.isEmpty()) {
+        emptyList()
     } else {
-        null
+        val found = results.filter { it.userId !in excluded && it.userId !in shownIds }
+        val typed = trimmed.startsWith("@") && trimmed.contains(":") && trimmed !in excluded && trimmed !in shownIds && results.none { it.userId == trimmed }
+        if (typed) listOf(UserResult(trimmed, null, null)) + found else found
     }
 
     LaunchedEffect(query) {
         delay(300)
         searching = true
-        results = session.searchUsers(query).filter { it.userId != session.userId && it.userId !in exclude }
+        results = session.searchUsers(trimmed)
         searching = false
+    }
+
+    LaunchedEffect(roomId) {
+        val client = session.client ?: return@LaunchedEffect
+        if (mode == UserPickerMode.Invite && roomId != null) {
+            members = runCatching { client.members(roomId) }.getOrDefault(emptyList()).map { it.userId }.toSet()
+        }
     }
 
     fun toggle(user: UserResult) {
@@ -95,6 +121,7 @@ fun UserPickerSheet(
             busy = true
             try {
                 val room = session.startDirectMessage(user.userId)
+                RecentPeople.record(context, session, listOf(user))
                 onDismiss()
                 closeParents()
                 navigator.openRoom(room)
@@ -120,12 +147,31 @@ fun UserPickerSheet(
                 }
             }
             busy = false
+            RecentPeople.record(context, session, selected.filter { it.userId !in failed })
             onDone()
             if (failed.isEmpty()) {
                 onDismiss()
             } else {
                 error = L10n.format("invite.inviteFailed", failed.entries.joinToString("\n") { "${it.key}: ${it.value}" })
                 selected = selected.filter { it.userId in failed }
+            }
+        }
+    }
+
+    @Composable
+    fun PeopleRows(people: List<UserResult>) {
+        people.forEachIndexed { index, user ->
+            if (index > 0) RowDivider()
+            PersonRow(user.displayName, user.userId, user.avatarUrl, { pick(user) }, enabled = !busy) {
+                if (isInvite) {
+                    val on = selected.any { it.userId == user.userId }
+                    PhIcon(
+                        if (on) "check-circle" else "circle",
+                        if (on) PhWeight.fill else PhWeight.regular,
+                        size = WZ.SizeIcon.lg,
+                        tint = theme.accent,
+                    )
+                }
             }
         }
     }
@@ -163,39 +209,29 @@ fun UserPickerSheet(
                         }
                     }
                 }
-                val people = listOfNotNull(typedId) + results
-                item {
-                    val footer = when {
-                        query.isEmpty() -> tr("room.members.searchHint")
-                        results.isEmpty() && typedId == null && !searching -> tr("room.members.noOneFound")
-                        else -> null
+                if (recent.isNotEmpty()) {
+                    item {
+                        GroupedSection(header = tr("invite.recent")) { PeopleRows(recent) }
                     }
-                    if (people.isEmpty()) {
-                        footer?.let {
-                            Text(
-                                it,
-                                Modifier.padding(horizontal = WZ.Space.space8, vertical = WZ.Space.space6),
-                                style = wizardFont(WZ.FontSize.sm),
-                                color = theme.textMuted,
-                            )
-                        }
-                    } else {
-                        GroupedSection(footer = footer) {
-                            people.forEachIndexed { index, user ->
-                                if (index > 0) RowDivider()
-                                PersonRow(user.displayName, user.userId, user.avatarUrl, { pick(user) }, enabled = !busy) {
-                                    if (isInvite) {
-                                        val on = selected.any { it.userId == user.userId }
-                                        PhIcon(
-                                            if (on) "check-circle" else "circle",
-                                            if (on) PhWeight.fill else PhWeight.regular,
-                                            size = WZ.SizeIcon.lg,
-                                            tint = theme.accent,
-                                        )
-                                    }
-                                }
-                            }
-                        }
+                }
+                if (directory.isNotEmpty()) {
+                    item {
+                        GroupedSection(header = if (recent.isEmpty()) null else tr("invite.directory")) { PeopleRows(directory) }
+                    }
+                }
+                val hint = when {
+                    trimmed.isEmpty() -> if (recent.isEmpty()) "room.members.searchHint" else null
+                    recent.isEmpty() && directory.isEmpty() && !searching -> "room.members.noOneFound"
+                    else -> null
+                }
+                hint?.let {
+                    item {
+                        Text(
+                            tr(it),
+                            Modifier.padding(horizontal = WZ.Space.space8, vertical = WZ.Space.space6),
+                            style = wizardFont(WZ.FontSize.sm),
+                            color = theme.textMuted,
+                        )
                     }
                 }
                 item { ErrorText(error) }
@@ -218,5 +254,32 @@ private fun SelectedChip(user: UserResult, onClick: () -> Unit) {
         Avatar(user.displayName ?: user.userId, user.avatarUrl, WZ.SizeAvatar.xs)
         Text(user.displayName ?: user.userId, style = wizardFont(WZ.FontSize.md, FontWeight.Medium), color = theme.textPrimary)
         PhIcon("x", PhWeight.bold, size = WZ.SizeIcon.xs, tint = theme.textPrimary)
+    }
+}
+
+internal object RecentPeople {
+    const val LIMIT = 20
+    private val serializer = ListSerializer(UserResult.serializer())
+
+    private fun prefs(context: Context) = context.getSharedPreferences("recent_people", Context.MODE_PRIVATE)
+
+    private fun stored(context: Context, session: MatrixSession): List<UserResult> =
+        prefs(context).getString(session.userId ?: "", null)
+            ?.let { runCatching { Json.decodeFromString(serializer, it) }.getOrNull() }
+            ?: emptyList()
+
+    fun record(context: Context, session: MatrixSession, users: List<UserResult>) {
+        if (users.isEmpty()) return
+        val ids = users.map { it.userId }.toSet()
+        val list = (users + stored(context, session).filter { it.userId !in ids }).take(LIMIT)
+        prefs(context).edit().putString(session.userId ?: "", Json.encodeToString(serializer, list)).apply()
+    }
+
+    fun suggestions(context: Context, session: MatrixSession): List<UserResult> {
+        val dms = (session.roomList?.joinedRooms ?: emptyList())
+            .filter { it.dmUserId != null }
+            .sortedByDescending { it.lastActivity ?: 0 }
+            .map { UserResult(it.dmUserId!!, it.dmUserName ?: it.name, it.dmUserAvatar ?: it.avatarUrl) }
+        return (stored(context, session) + dms).distinctBy { it.userId }
     }
 }

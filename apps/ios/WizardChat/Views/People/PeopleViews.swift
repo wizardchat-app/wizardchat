@@ -594,6 +594,7 @@ struct UserPickerView: View {
     @State private var query = ""
     @State private var results: [UserResult] = []
     @State private var selected: [UserResult] = []
+    @State private var members: Set<String> = []
     @State private var searching = false
     @State private var busy = false
     @State private var error: String?
@@ -606,8 +607,10 @@ struct UserPickerView: View {
     }
 
     private var excluded: Set<String> {
-        if case .select(_, let exclude, _) = mode { return Set(exclude) }
-        return []
+        var ids = members
+        if let own = session.userId { ids.insert(own) }
+        if case .select(_, let exclude, _) = mode { ids.formUnion(exclude) }
+        return ids
     }
 
     private var title: String {
@@ -618,11 +621,24 @@ struct UserPickerView: View {
         }
     }
 
-    private var typedId: UserResult? {
-        let trimmed = query.trimmingCharacters(in: .whitespaces)
-        guard trimmed.hasPrefix("@"), trimmed.contains(":"), !results.contains(where: { $0.userId == trimmed })
-        else { return nil }
-        return UserResult(userId: trimmed, displayName: nil, avatarUrl: nil)
+    private var trimmed: String { query.trimmingCharacters(in: .whitespaces) }
+
+    private var recent: [UserResult] {
+        let all = RecentPeople.suggestions(session).filter { !excluded.contains($0.userId) }
+        guard !trimmed.isEmpty else { return Array(all.prefix(RecentPeople.limit)) }
+        let needle = trimmed.lowercased()
+        return all.filter { ($0.displayName ?? "").lowercased().contains(needle) || $0.userId.lowercased().contains(needle) }
+    }
+
+    private var directory: [UserResult] {
+        guard !trimmed.isEmpty else { return [] }
+        let shown = Set(recent.map(\.userId))
+        var list = results.filter { !excluded.contains($0.userId) && !shown.contains($0.userId) }
+        if trimmed.hasPrefix("@"), trimmed.contains(":"), !excluded.contains(trimmed),
+           !shown.contains(trimmed), !results.contains(where: { $0.userId == trimmed }) {
+            list.insert(UserResult(userId: trimmed), at: 0)
+        }
+        return list
     }
 
     var body: some View {
@@ -649,51 +665,40 @@ struct UserPickerView: View {
                         }
                     }
                 }
-                Section {
-                    ForEach((([typedId].compactMap { $0 }) + results).filter { !excluded.contains($0.userId) }, id: \.userId) { user in
-                        Button { pick(user) } label: {
-                            HStack(spacing: WZ.Space.space5) {
-                                AvatarView(name: user.displayName ?? user.userId, url: user.avatarUrl, size: WZ.SizeAvatar.md)
-                                VStack(alignment: .leading, spacing: WZ.Space.space0) {
-                                    Text(user.displayName ?? user.userId)
-                                        .font(.wizard(WZ.FontSize.lg, .medium)).foregroundStyle(theme.textPrimary)
-                                    if user.displayName != nil {
-                                        Text(user.userId).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.textMuted)
-                                    }
-                                }
-                                .lineLimit(1)
-                                Spacer()
-                                if isInvite {
-                                    Image(selected.contains { $0.userId == user.userId }
-                                          ? "ph-check-circle-fill" : "ph-circle-regular")
-                                        .foregroundStyle(theme.accent)
-                                }
-                            }
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(busy)
+                if !recent.isEmpty {
+                    Section(String(localized: "invite.recent")) {
+                        ForEach(recent, id: \.userId) { row($0) }
                     }
-                } footer: {
-                    if query.isEmpty {
-                        Text(String(localized: "room.members.searchHint"))
-                    } else if results.isEmpty && typedId == nil && !searching {
-                        Text(String(localized: "room.members.noOneFound"))
+                }
+                if !directory.isEmpty {
+                    Section {
+                        ForEach(directory, id: \.userId) { row($0) }
+                    } header: {
+                        if !recent.isEmpty { Text(String(localized: "invite.directory")) }
                     }
+                }
+                if let hint {
+                    Section {} footer: { Text(hint) }
                 }
                 if let error {
                     Text(error).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.error)
                 }
             }
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: String(localized: "room.members.searchPlaceholder"))
-            .autocorrectionDisabled()
-            .textInputAutocapitalization(.never)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                SearchBar(text: $query, prompt: "room.members.searchPlaceholder")
+                    .keyboardType(.emailAddress)
+                    .background(theme.groupedBackground)
+            }
             .task(id: query) {
                 try? await Task.sleep(for: .milliseconds(300))
                 guard !Task.isCancelled else { return }
                 searching = true
-                results = await session.searchUsers(query).filter { $0.userId != session.userId }
+                results = await session.searchUsers(trimmed)
                 searching = false
+            }
+            .task {
+                guard case .invite(let roomId) = mode, let client = session.client else { return }
+                members = Set(((try? await client.members(roomId: roomId)) ?? []).map(\.userId))
             }
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
@@ -718,6 +723,36 @@ struct UserPickerView: View {
         }
     }
 
+    private var hint: String? {
+        if trimmed.isEmpty { return recent.isEmpty ? String(localized: "room.members.searchHint") : nil }
+        if recent.isEmpty && directory.isEmpty && !searching { return String(localized: "room.members.noOneFound") }
+        return nil
+    }
+
+    private func row(_ user: UserResult) -> some View {
+        Button { pick(user) } label: {
+            HStack(spacing: WZ.Space.space5) {
+                AvatarView(name: user.displayName ?? user.userId, url: user.avatarUrl, size: WZ.SizeAvatar.md)
+                VStack(alignment: .leading, spacing: WZ.Space.space0) {
+                    Text(user.displayName ?? user.userId)
+                        .font(.wizard(WZ.FontSize.lg, .medium)).foregroundStyle(theme.textPrimary)
+                    if user.displayName != nil {
+                        Text(user.userId).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.textMuted)
+                    }
+                }
+                .lineLimit(1)
+                Spacer()
+                if isInvite {
+                    Image(selected.contains { $0.userId == user.userId } ? "ph-check-circle-fill" : "ph-circle-regular")
+                        .foregroundStyle(theme.accent)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(busy)
+    }
+
     private func toggle(_ user: UserResult) {
         if let index = selected.firstIndex(where: { $0.userId == user.userId }) {
             selected.remove(at: index)
@@ -733,6 +768,7 @@ struct UserPickerView: View {
             defer { busy = false }
             do {
                 let roomId = try await session.startDirectMessage(with: user.userId)
+                RecentPeople.record([user], session: session)
                 dismiss()
                 openRoom(roomId, notifier: notifier)
             } catch {
@@ -753,6 +789,7 @@ struct UserPickerView: View {
                 failed.append((user.userId, error.localizedDescription))
             }
         }
+        RecentPeople.record(selected.filter { user in !failed.contains { $0.userId == user.userId } }, session: session)
         onDone?()
         if failed.isEmpty {
             dismiss()
@@ -760,5 +797,33 @@ struct UserPickerView: View {
             error = L10n.format("invite.inviteFailed", failed.map { "\($0.userId): \($0.reason)" }.joined(separator: "\n"))
             selected.removeAll { user in !failed.contains { $0.userId == user.userId } }
         }
+    }
+}
+
+@MainActor
+enum RecentPeople {
+    static let limit = 20
+
+    private static func key(_ session: MatrixSession) -> String { "recentPeople.\(session.userId ?? "")" }
+
+    private static func stored(_ session: MatrixSession) -> [UserResult] {
+        guard let data = UserDefaults.standard.data(forKey: key(session)) else { return [] }
+        return (try? JSONDecoder().decode([UserResult].self, from: data)) ?? []
+    }
+
+    static func record(_ users: [UserResult], session: MatrixSession) {
+        guard !users.isEmpty else { return }
+        let ids = Set(users.map(\.userId))
+        let list = Array((users + stored(session).filter { !ids.contains($0.userId) }).prefix(limit))
+        UserDefaults.standard.set(try? JSONEncoder().encode(list), forKey: key(session))
+    }
+
+    static func suggestions(_ session: MatrixSession) -> [UserResult] {
+        let dms = (session.roomList?.allJoinedRooms ?? [])
+            .filter { $0.dmUserId != nil }
+            .sorted { ($0.lastActivity ?? 0) > ($1.lastActivity ?? 0) }
+            .map { UserResult(userId: $0.dmUserId!, displayName: $0.dmUserName ?? $0.name, avatarUrl: $0.dmUserAvatar ?? $0.avatarUrl) }
+        var seen = Set<String>()
+        return (stored(session) + dms).filter { seen.insert($0.userId).inserted }
     }
 }
