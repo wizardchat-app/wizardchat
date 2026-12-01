@@ -66,6 +66,8 @@ import org.wizardchat.android.ui.WizardTopBar
 import org.wizardchat.android.ui.copyToClipboard
 import org.wizardchat.android.ui.people.CreateRoomSheet
 import org.wizardchat.android.ui.people.SpaceSettingsSheet
+import org.wizardchat.android.ui.room.KnockPrompt
+import org.wizardchat.android.ui.room.KnockRequest
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
 import org.wizardchat.android.ui.tr
@@ -219,6 +221,7 @@ fun CreateSpaceSheet(
     var joinTarget by remember { mutableStateOf("") }
     var isWorking by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var knockRequest by remember { mutableStateOf<KnockRequest?>(null) }
 
     if (mode == CreateSpaceMode.create) {
         CreateRoomSheet(null, onDismiss, onSpaceCreated = onCreated, onBack = { mode = CreateSpaceMode.choose })
@@ -240,12 +243,19 @@ fun CreateSpaceSheet(
                 }
                 onDismiss()
             } catch (e: Exception) {
-                errorMessage = L10n.format("common.joinFailed", e.message ?: e.toString())
+                val room = session.knockableRoom(joinTarget)
+                if (room != null) {
+                    knockRequest = KnockRequest(room, joinTarget)
+                } else {
+                    errorMessage = L10n.format("common.joinFailed", e.message ?: e.toString())
+                }
             } finally {
                 isWorking = false
             }
         }
     }
+
+    knockRequest?.let { KnockPrompt(it, scope, onDismiss = { knockRequest = null }, onSent = onDismiss) }
 
     WizardSheet(onDismiss) {
         SheetTopBar(

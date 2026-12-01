@@ -1969,6 +1969,7 @@
     "knock": "Zutritt anfragen",
     "knocking": "Angefragt",
     "knockFailed": "Anfrage fehlgeschlagen: {{error}}",
+    "knockBody": "Ein Admin muss deine Anfrage genehmigen, bevor du beitreten kannst.",
     "prevPage": "Zurück",
     "nextPage": "Weiter",
     "pageOf": "Seite {{page}}",

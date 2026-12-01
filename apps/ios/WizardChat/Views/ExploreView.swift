@@ -16,6 +16,7 @@ struct ExploreView: View {
     @State private var otherServer = ""
     @State private var search = ""
     @State private var joining: Set<String> = []
+    @State private var requested: Set<String> = []
     @State private var errorMessage: String?
 
     private var homeServer: String {
@@ -115,6 +116,7 @@ struct ExploreView: View {
                 model: model,
                 title: tab == .featured ? String(localized: "explore.featuredSpaces") : L10n.format("explore.publicRoomsOn", "\(currentServer ?? homeServer)"),
                 isJoined: { roomList.isJoined($0.id) },
+                isKnocked: { requested.contains($0.id) || roomList.knockedRoomIds.contains($0.id) },
                 joining: joining,
                 errorMessage: errorMessage,
                 onJoin: join
@@ -150,10 +152,23 @@ struct ExploreView: View {
         }
         joining.insert(room.id)
         errorMessage = nil
+        let via = [currentServer ?? homeServer]
+        if MatrixSession.needsKnock(room.joinRule) {
+            Task {
+                defer { joining.remove(room.id) }
+                do {
+                    _ = try await session.knock(room.id, via: via)
+                    requested.insert(room.id)
+                } catch {
+                    errorMessage = L10n.format("explore.knockFailed", "\(error)")
+                }
+            }
+            return
+        }
         Task {
             defer { joining.remove(room.id) }
             do {
-                let roomId = try await session.join(room.id, via: [currentServer ?? homeServer])
+                let roomId = try await session.join(room.id, via: via)
                 onOpen(roomId)
                 dismiss()
             } catch {
@@ -167,6 +182,7 @@ private struct ResultsList: View {
     @ObservedObject var model: ExploreModel
     let title: String
     let isJoined: (PublicRoom) -> Bool
+    let isKnocked: (PublicRoom) -> Bool
     let joining: Set<String>
     let errorMessage: String?
     let onJoin: (PublicRoom) -> Void
@@ -196,7 +212,7 @@ private struct ResultsList: View {
                     .padding(.vertical, WZ.Space.space9)
                 }
                 ForEach(model.rooms, id: \.id) { room in
-                    RoomCard(room: room, isJoined: isJoined(room),
+                    RoomCard(room: room, isJoined: isJoined(room), isKnocked: isKnocked(room),
                              isJoining: joining.contains(room.id)) { onJoin(room) }
                         .onAppear {
                             if room.id == model.rooms.last?.id { model.loadNextPage() }
@@ -215,11 +231,22 @@ private struct ResultsList: View {
 private struct RoomCard: View {
     let room: PublicRoom
     let isJoined: Bool
+    let isKnocked: Bool
     let isJoining: Bool
     let onJoin: () -> Void
     @Environment(\.theme) private var theme
 
     private var name: String { room.name ?? room.alias ?? room.id }
+
+    private var buttonTitle: String {
+        if isJoined { return String(localized: "common.open") }
+        if isKnocked { return String(localized: "explore.knocking") }
+        if isJoining { return String(localized: "explore.joining") }
+        if MatrixSession.needsKnock(room.joinRule) { return String(localized: "explore.knock") }
+        return String(localized: "common.join")
+    }
+
+    private var isMuted: Bool { isJoined || isKnocked }
 
     var body: some View {
         VStack(alignment: .leading, spacing: WZ.Space.space4) {
@@ -251,16 +278,16 @@ private struct RoomCard: View {
                     .foregroundStyle(theme.textMuted)
                 Spacer()
                 Button(action: onJoin) {
-                    Text(isJoined ? String(localized: "common.open") : isJoining ? String(localized: "explore.joining") : String(localized: "common.join"))
+                    Text(buttonTitle)
                         .font(.wizard(WZ.FontSize.sm, .semibold))
-                        .foregroundStyle(isJoined ? theme.textPrimary : theme.textOnAccent)
+                        .foregroundStyle(isMuted ? theme.textPrimary : theme.textOnAccent)
                         .padding(.horizontal, WZ.Space.space5)
                         .frame(height: WZ.Space.space9)
-                        .background(isJoined ? theme.bgTertiary : theme.accent,
+                        .background(isMuted ? theme.bgTertiary : theme.accent,
                                     in: RoundedRectangle(cornerRadius: WizardTheme.radiusSm))
                 }
                 .buttonStyle(.plain)
-                .disabled(isJoining)
+                .disabled(isJoining || isKnocked)
             }
         }
         .padding(WZ.Space.space5)

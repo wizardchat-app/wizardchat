@@ -221,6 +221,7 @@ fun RoomScreen(room: RoomSummary, client: WizardClient, onBack: () -> Unit, thre
     var canSendMessage by remember { mutableStateOf(true) }
     var reporting by remember { mutableStateOf<ChatEntry?>(null) }
     var deleting by remember { mutableStateOf<ChatEntry?>(null) }
+    var knockRequest by remember { mutableStateOf<KnockRequest?>(null) }
     var forwarding by remember { mutableStateOf<String?>(null) }
     var sourceText by remember { mutableStateOf<String?>(null) }
     var editHistory by remember { mutableStateOf<List<MessageVersion>?>(null) }
@@ -403,7 +404,7 @@ fun RoomScreen(room: RoomSummary, client: WizardClient, onBack: () -> Unit, thre
         endPoll = { entry -> scope.launch { timeline.endPoll(entry) } },
         roomId = room.id,
         openProfile = { profileUserId = it },
-        openRoomLink = { url -> scope.launch { RoomLinks.open(url, session, session.roomList, navigator) } },
+        openRoomLink = { url -> scope.launch { knockRequest = RoomLinks.open(url, session, session.roomList, navigator) } },
         pinnedIds = timeline.pinnedIds,
         canPin = canPin,
         canRedactOthers = canRedactOthers,
@@ -582,6 +583,7 @@ fun RoomScreen(room: RoomSummary, client: WizardClient, onBack: () -> Unit, thre
         scope.launch { if (timeline.reportMessage(entry, reason)) CopyToast.show(L10n.format("timeline.reported")) }
     } }
     profileUserId?.let { UserProfileSheet(it, room.id, onDismiss = { profileUserId = null }) }
+    knockRequest?.let { KnockPrompt(it, scope, onDismiss = { knockRequest = null }) }
     reactingTo?.let { entry ->
         LaunchedEffect(entry.id) { reactionPacks.load(session, room.id) }
         MediaPicker(

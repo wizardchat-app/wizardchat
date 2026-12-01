@@ -75,6 +75,7 @@ fun ExploreSheet(roomList: RoomListModel, onDismiss: () -> Unit, onOpen: (String
     var otherServer by remember { mutableStateOf("") }
     var search by remember { mutableStateOf("") }
     var joining by remember { mutableStateOf(setOf<String>()) }
+    var requested by remember { mutableStateOf(setOf<String>()) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     val homeServer = session.userId?.split(":", limit = 2)?.getOrNull(1) ?: "your server"
@@ -112,6 +113,19 @@ fun ExploreSheet(roomList: RoomListModel, onDismiss: () -> Unit, onOpen: (String
         joining = joining + room.id
         errorMessage = null
         val via = currentServer ?: homeServer
+        if (needsKnock(room.joinRule)) {
+            scope.launch {
+                try {
+                    session.knockTarget(room.id, listOf(via))
+                    requested = requested + room.id
+                } catch (e: Exception) {
+                    errorMessage = L10n.format("explore.knockFailed", e.message ?: e.toString())
+                } finally {
+                    joining = joining - room.id
+                }
+            }
+            return
+        }
         scope.launch {
             try {
                 val roomId = session.joinTarget(room.id, listOf(via))
@@ -207,6 +221,7 @@ fun ExploreSheet(roomList: RoomListModel, onDismiss: () -> Unit, onOpen: (String
                     model,
                     if (tab == ExploreTab.featured) tr("explore.featuredSpaces") else tr("explore.publicRoomsOn", currentServer ?: homeServer),
                     isJoined = { roomList.isJoined(it.id) },
+                    isKnocked = { it.id in requested || it.id in roomList.knockedRoomIds },
                     joining = joining,
                     errorMessage = errorMessage,
                     onJoin = ::join,
@@ -270,6 +285,7 @@ private fun Results(
     model: ExploreModel,
     title: String,
     isJoined: (PublicRoom) -> Boolean,
+    isKnocked: (PublicRoom) -> Boolean,
     joining: Set<String>,
     errorMessage: String?,
     onJoin: (PublicRoom) -> Unit,
@@ -303,7 +319,7 @@ private fun Results(
             }
         }
         items(model.rooms, key = { it.id }) { room ->
-            RoomCard(room, isJoined(room), room.id in joining) { onJoin(room) }
+            RoomCard(room, isJoined(room), isKnocked(room), room.id in joining) { onJoin(room) }
             if (room.id == model.rooms.lastOrNull()?.id) LaunchedEffect(room.id) { model.loadNextPage() }
         }
         if (model.isLoading) {
@@ -326,8 +342,9 @@ private fun memberCountText(count: Long): String {
 }
 
 @Composable
-private fun RoomCard(room: PublicRoom, isJoined: Boolean, isJoining: Boolean, onJoin: () -> Unit) {
+private fun RoomCard(room: PublicRoom, isJoined: Boolean, isKnocked: Boolean, isJoining: Boolean, onJoin: () -> Unit) {
     val name = room.name ?: room.alias ?: room.id
+    val muted = isJoined || isKnocked
     Column(
         Modifier
             .fillMaxWidth()
@@ -363,19 +380,21 @@ private fun RoomCard(room: PublicRoom, isJoined: Boolean, isJoining: Boolean, on
                     .height(WZ.Space.space9)
                     .alpha(if (isJoining) 0.6f else 1f)
                     .clip(RoundedCornerShape(WZ.Radius.sm))
-                    .background(if (isJoined) theme.bgTertiary else theme.accent)
-                    .clickable(enabled = !isJoining, onClick = onJoin)
+                    .background(if (muted) theme.bgTertiary else theme.accent)
+                    .clickable(enabled = !isJoining && !isKnocked, onClick = onJoin)
                     .padding(horizontal = WZ.Space.space5),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     when {
                         isJoined -> tr("common.open")
+                        isKnocked -> tr("explore.knocking")
                         isJoining -> tr("explore.joining")
+                        needsKnock(room.joinRule) -> tr("explore.knock")
                         else -> tr("common.join")
                     },
                     style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold),
-                    color = if (isJoined) theme.textPrimary else theme.textOnAccent,
+                    color = if (muted) theme.textPrimary else theme.textOnAccent,
                 )
             }
         }

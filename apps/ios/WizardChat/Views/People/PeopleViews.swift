@@ -12,6 +12,7 @@ struct MembersView: View {
     @EnvironmentObject private var session: MatrixSession
     @Environment(\.theme) private var theme
     @State private var members: [Member] = []
+    @State private var knocking: [MemberEntry] = []
     @State private var loaded = false
     @State private var search = ""
     @State private var selected: String?
@@ -43,11 +44,28 @@ struct MembersView: View {
         ].filter { !$0.members.isEmpty }
     }
 
+    private var pending: [MemberEntry] {
+        guard !search.isEmpty else { return knocking }
+        return knocking.filter {
+            ($0.displayName ?? "").localizedCaseInsensitiveContains(search) || $0.userId.localizedCaseInsensitiveContains(search)
+        }
+    }
+
     var body: some View {
         ThemedList {
             if canInvite {
                 Button { showInvite = true } label: {
                     Label(String(localized: "room.members.invite"), image: "ph-user-plus-regular").foregroundStyle(theme.control)
+                }
+            }
+            if !pending.isEmpty {
+                Section {
+                    ForEach(pending, id: \.userId) { entry in
+                        Button { selected = entry.userId } label: { PendingRow(entry: entry) }
+                            .buttonStyle(.plain)
+                    }
+                } header: {
+                    Text(String(localized: "room.members.pending")) + Text("  \(pending.count)").foregroundStyle(theme.textMuted.opacity(0.7))
                 }
             }
             ForEach(groups) { group in
@@ -79,11 +97,34 @@ struct MembersView: View {
         MemberDirectory.shared.forget(roomId: roomId)
         members = (try? await client.members(roomId: roomId)) ?? []
         canInvite = (try? await client.roomDetails(roomId: roomId))?.permissions.invite ?? false
+        knocking = canInvite ? (try? await client.membersInState(roomId: roomId, membership: "knock")) ?? [] : []
         loaded = true
     }
 }
 
 struct IdentifiedString: Identifiable, Hashable { let id: String }
+
+private struct PendingRow: View {
+    let entry: MemberEntry
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        HStack(spacing: WZ.Space.space5) {
+            AvatarView(name: entry.displayName ?? entry.userId, url: entry.avatarUrl, size: WZ.SizeAvatar.md)
+            VStack(alignment: .leading, spacing: WZ.Space.space0) {
+                Text(entry.displayName ?? entry.userId)
+                    .font(.wizard(WZ.FontSize.lg, .medium))
+                    .foregroundStyle(theme.textPrimary)
+                Text(entry.reason ?? entry.userId)
+                    .font(.wizard(WZ.FontSize.sm))
+                    .foregroundStyle(theme.textMuted)
+            }
+            .lineLimit(1)
+            Spacer()
+        }
+        .contentShape(Rectangle())
+    }
+}
 
 private struct MemberRow: View {
     let member: Member
@@ -162,6 +203,9 @@ struct UserProfileSheet: View {
     @State private var isMember = false
     @State private var canKick = false
     @State private var canBan = false
+    @State private var knock: MemberEntry?
+    @State private var canApprove = false
+    @State private var canReject = false
     @State private var confirm: Action?
     @State private var reason = ""
     @State private var busy = false
@@ -215,6 +259,26 @@ struct UserProfileSheet: View {
                         RoleMenu(roomId: roomId, userId: userId, currentLevel: level, rights: rights) {
                             Task { await load(); onChange?() }
                         }
+                    }
+                }
+                if let knock, canApprove || canReject {
+                    Section {
+                        if canApprove {
+                            Button { Task { await answerKnock(approve: true) } } label: {
+                                Label(String(localized: "room.members.approve"), image: "ph-check-regular")
+                            }
+                            .disabled(busy)
+                        }
+                        if canReject {
+                            Button(role: .destructive) { Task { await answerKnock(approve: false) } } label: {
+                                Label(String(localized: "room.members.reject"), image: "ph-x-regular").foregroundStyle(theme.danger)
+                            }
+                            .disabled(busy)
+                        }
+                    } header: {
+                        Text(String(localized: "room.members.pending"))
+                    } footer: {
+                        if let reason = knock.reason, !reason.isEmpty { Text(reason) }
                     }
                 }
                 if !mutualRooms.isEmpty {
@@ -319,6 +383,15 @@ struct UserProfileSheet: View {
                 canKick = permissions.kick && level < rights.ownLevel
                 canBan = permissions.ban && level < rights.ownLevel
             }
+        } else if let roomId, let client = session.client, !isMe,
+                  let entry = (try? await client.membersInState(roomId: roomId, membership: "knock"))?.first(where: { $0.userId == userId }) {
+            knock = entry
+            name = entry.displayName
+            avatarUrl = entry.avatarUrl
+            if let permissions = (try? await client.roomDetails(roomId: roomId))?.permissions {
+                canApprove = permissions.invite
+                canReject = permissions.kick
+            }
         }
         pronouns = await session.pronouns(of: userId)
         if !isMe, let rooms = try? await session.client?.mutualRooms(userId: userId) {
@@ -329,6 +402,23 @@ struct UserProfileSheet: View {
             avatarUrl = avatarUrl ?? profile.avatarUrl
             let expired = profile.customStatus?.expiresAt.map { Double($0) / 1000 < Date.now.timeIntervalSince1970 } ?? false
             statusText = expired ? nil : profile.customStatus?.text
+        }
+    }
+
+    private func answerKnock(approve: Bool) async {
+        guard let roomId else { return }
+        busy = true
+        defer { busy = false }
+        do {
+            if approve {
+                try await session.requireClient.acceptKnock(roomId: roomId, userId: userId)
+            } else {
+                try await session.requireClient.rejectKnock(roomId: roomId, userId: userId)
+            }
+            onChange?()
+            dismiss()
+        } catch {
+            self.error = L10n.format(approve ? "room.members.approveFailed" : "room.members.rejectFailed", error.localizedDescription)
         }
     }
 

@@ -51,6 +51,7 @@ import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
 import org.wizardchat.android.ui.tr
 import org.wizardchat.core.Member
+import org.wizardchat.core.MemberEntry
 import org.wizardchat.core.MutualRoom
 import org.wizardchat.tokens.WZ
 
@@ -60,6 +61,7 @@ internal fun MembersScreen(roomId: String, onBack: () -> Unit) {
     val session = LocalSession.current
     val scope = rememberCoroutineScope()
     var members by remember { mutableStateOf(listOf<Member>()) }
+    var knocking by remember { mutableStateOf(listOf<MemberEntry>()) }
     var loaded by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<String?>(null) }
@@ -70,6 +72,7 @@ internal fun MembersScreen(roomId: String, onBack: () -> Unit) {
         val client = session.client ?: return
         members = runCatching { client.members(roomId) }.getOrDefault(emptyList())
         canInvite = runCatching { client.roomDetails(roomId) }.getOrNull()?.permissions?.invite ?: false
+        knocking = if (canInvite) runCatching { client.membersInState(roomId, "knock") }.getOrDefault(emptyList()) else emptyList()
         loaded = true
     }
     LaunchedEffect(roomId) { load() }
@@ -80,6 +83,11 @@ internal fun MembersScreen(roomId: String, onBack: () -> Unit) {
         members.filter { (it.displayName ?: "").contains(search, ignoreCase = true) || it.userId.contains(search, ignoreCase = true) }
     }
     val joined = filtered.filter { !it.isInvite }
+    val pending = if (search.isEmpty()) {
+        knocking
+    } else {
+        knocking.filter { (it.displayName ?: "").contains(search, ignoreCase = true) || it.userId.contains(search, ignoreCase = true) }
+    }
     fun role(member: Member) = if (member.level >= 100) 0 else if (member.level >= 50) 1 else 2
     fun sorted(list: List<Member>) = list.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
     val groups = listOf(
@@ -103,6 +111,23 @@ internal fun MembersScreen(roomId: String, onBack: () -> Unit) {
                     item {
                         GroupedSection {
                             ActionRow(tr("room.members.invite"), "user-plus", { showInvite = true })
+                        }
+                    }
+                }
+                if (pending.isNotEmpty()) {
+                    item(key = "pending") {
+                        GroupedSection(header = "${tr("room.members.pending")}  ${pending.size}") {
+                            pending.forEachIndexed { index, entry ->
+                                if (index > 0) RowDivider()
+                                PersonRow(
+                                    entry.displayName,
+                                    entry.userId,
+                                    entry.avatarUrl,
+                                    { selected = entry.userId },
+                                    subtitle = entry.reason ?: entry.userId,
+                                    showUserId = false,
+                                )
+                            }
                         }
                     }
                 }
@@ -162,6 +187,9 @@ fun UserProfileSheet(userId: String, roomId: String?, onDismiss: () -> Unit, onC
     var isMember by remember { mutableStateOf(false) }
     var canKick by remember { mutableStateOf(false) }
     var canBan by remember { mutableStateOf(false) }
+    var knock by remember { mutableStateOf<MemberEntry?>(null) }
+    var canApprove by remember { mutableStateOf(false) }
+    var canReject by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf<ProfileAction?>(null) }
     var reporting by remember { mutableStateOf(false) }
     var reason by remember { mutableStateOf("") }
@@ -196,6 +224,16 @@ fun UserProfileSheet(userId: String, roomId: String?, onDismiss: () -> Unit, onC
                     canBan = permissions.ban && level < rights.ownLevel
                 }
             }
+        } else if (roomId != null && client != null && !isMe) {
+            runCatching { client.membersInState(roomId, "knock") }.getOrNull()?.firstOrNull { it.userId == userId }?.let { entry ->
+                knock = entry
+                name = entry.displayName
+                avatarUrl = entry.avatarUrl
+                runCatching { client.roomDetails(roomId) }.getOrNull()?.permissions?.let { permissions ->
+                    canApprove = permissions.invite
+                    canReject = permissions.kick
+                }
+            }
         }
         run {
             session.profile(userId)?.let { profile ->
@@ -216,6 +254,22 @@ fun UserProfileSheet(userId: String, roomId: String?, onDismiss: () -> Unit, onC
                 navigator.openRoom(room)
             } catch (e: Exception) {
                 error = errorText(e)
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    fun answerKnock(approve: Boolean) {
+        val room = roomId ?: return
+        scope.launch {
+            busy = true
+            try {
+                if (approve) session.requireClient.acceptKnock(room, userId) else session.requireClient.rejectKnock(room, userId)
+                onChanged()
+                onDismiss()
+            } catch (e: Exception) {
+                error = L10n.format(if (approve) "room.members.approveFailed" else "room.members.rejectFailed", errorText(e))
             } finally {
                 busy = false
             }
@@ -281,6 +335,15 @@ fun UserProfileSheet(userId: String, roomId: String?, onDismiss: () -> Unit, onC
                             reloads++
                             onChanged()
                         }
+                    }
+                }
+            }
+            knock?.takeIf { canApprove || canReject }?.let { entry ->
+                item {
+                    GroupedSection(header = tr("room.members.pending"), footer = entry.reason?.takeIf { it.isNotEmpty() }) {
+                        if (canApprove) ActionRow(tr("room.members.approve"), "check", { answerKnock(true) }, enabled = !busy)
+                        if (canApprove && canReject) RowDivider()
+                        if (canReject) ActionRow(tr("room.members.reject"), "x", { answerKnock(false) }, theme.danger, enabled = !busy)
                     }
                 }
             }

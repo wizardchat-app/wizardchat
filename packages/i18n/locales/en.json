@@ -1969,6 +1969,7 @@
     "knock": "Request access",
     "knocking": "Requested",
     "knockFailed": "Knock failed: {{error}}",
+    "knockBody": "An admin has to approve your request before you can join.",
     "prevPage": "Previous",
     "nextPage": "Next",
     "pageOf": "Page {{page}}",

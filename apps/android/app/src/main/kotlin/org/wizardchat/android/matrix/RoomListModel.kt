@@ -52,6 +52,8 @@ class RoomListModel(val client: WizardClient, private val scope: CoroutineScope)
         private set
     var invites by mutableStateOf(listOf<RoomSummary>())
         private set
+    var knockedRoomIds by mutableStateOf(setOf<String>())
+        private set
     var mentionRooms by mutableStateOf(listOf<RoomSummary>())
         private set
 
@@ -262,7 +264,8 @@ class RoomListModel(val client: WizardClient, private val scope: CoroutineScope)
 
     private fun apply(diffs: List<ListDiff<RoomSummary>>) {
         diffs.forEach { it.applyTo(rooms) }
-        joinedRooms = rooms.filter { !it.isInvite }
+        joinedRooms = rooms.filter { !it.isInvite && !it.isKnocked }
+        knockedRoomIds = rooms.filter { it.isKnocked }.map { it.id }.toSet()
         joinedRooms.forEach { room ->
             if (room.id in notificationOverrides && notificationOverrides[room.id] == room.notificationMode) {
                 notificationOverrides.remove(room.id)

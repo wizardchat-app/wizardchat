@@ -16,6 +16,7 @@ struct CreateSpaceView: View {
     @State private var joinTarget = ""
     @State private var isWorking = false
     @State private var errorMessage: String?
+    @State private var knockRequest: KnockRequest?
 
     init(startInJoin: Bool = false, onDone: @escaping (String) -> Void,
          onJoined: ((String, Bool) -> Void)? = nil, onCreateRoom: (() -> Void)? = nil) {
@@ -65,6 +66,7 @@ struct CreateSpaceView: View {
                     }
                 }
                 .tint(theme.control)
+                .knockPrompt($knockRequest) { dismiss() }
             }
             .presentationDetents([.medium, .large])
         }
@@ -141,7 +143,11 @@ struct CreateSpaceView: View {
             }
             dismiss()
         } catch {
-            errorMessage = L10n.format("common.joinFailed", "\(error)")
+            if let room = await session.knockableRoom(joinTarget) {
+                knockRequest = KnockRequest(room: room, target: joinTarget)
+            } else {
+                errorMessage = L10n.format("common.joinFailed", "\(error)")
+            }
         }
     }
 }

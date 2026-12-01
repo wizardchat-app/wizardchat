@@ -59,6 +59,7 @@ struct UnreadState {
 final class RoomListModel: ObservableObject {
     @Published private(set) var joinedRooms: [RoomSummary] = []
     @Published private(set) var invites: [RoomSummary] = []
+    @Published private(set) var knockedRoomIds: Set<String> = []
     @Published private(set) var mentionRooms: [RoomSummary] = []
     @Published private(set) var threadRooms: [RoomSummary] = []
     /// Notification settings just picked here, shown until the room list catches up (as on the web)
@@ -320,7 +321,8 @@ final class RoomListModel: ObservableObject {
 
     private func apply(_ diffs: [ListDiff<RoomSummary>]) {
         diffs.forEach { $0.apply(to: &rooms) }
-        joinedRooms = rooms.filter { !$0.isInvite }
+        joinedRooms = rooms.filter { !$0.isInvite && !$0.isKnocked }
+        knockedRoomIds = Set(rooms.filter(\.isKnocked).map(\.id))
         notificationOverrides = notificationOverrides.filter { id, mode in
             joinedRooms.first { $0.id == id }?.notificationMode != mode
         }
