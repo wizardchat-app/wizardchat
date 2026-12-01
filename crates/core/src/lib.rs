@@ -50,7 +50,7 @@ mod widgets;
 
 pub use account::{RegistrationInfo, ServerFeatures, ThirdPartyId};
 pub use account::{UiaAuth, UiaOutcome};
-pub use audit_log::{AuditLogEntry, AuditLogPage};
+pub use audit_log::{AuditCategory, AuditItem, AuditLine, AuditLogPage, AuditPerson};
 pub use auth::{AppInfo, IdentityProvider, PendingLogin, ServerInfo, SessionEvent};
 pub use call_history::{CallHistoryView, CallOutcome, CallParticipantView};
 pub use calls::CallTimings;

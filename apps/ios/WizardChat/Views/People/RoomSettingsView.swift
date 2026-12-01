@@ -23,6 +23,7 @@ struct RoomSettingsView: View {
     @State private var canEditAvatar = false
     @State private var canPin = false
     @State private var canManageWidgets = false
+    @State private var canAudit = false
     @State private var bridges: [RoomBridge] = []
     @State private var pinnedCount = 0
     @State private var confirmLeave = false
@@ -127,6 +128,13 @@ struct RoomSettingsView: View {
                             RolesPermissionsView(roomId: room.id)
                         } label: {
                             Label(String(localized: "room.settings.permissions.title"), image: "ph-shield-check-regular")
+                        }
+                        if canAudit {
+                            NavigationLink {
+                                AuditLogView(roomId: room.id)
+                            } label: {
+                                Label(String(localized: "room.settings.audit.title"), image: "ph-scroll-regular")
+                            }
                         }
                         NavigationLink {
                             RoomPacksView(roomId: room.id)
@@ -270,6 +278,7 @@ struct RoomSettingsView: View {
             canEditAvatar = permissions.changeAvatar
             canPin = permissions.pin
             canManageWidgets = permissions.manageWidgets
+            canAudit = permissions.kick || permissions.ban || permissions.redactOthers
         }
         bridges = await RoomBridge.load(client: client, roomId: room.id)
     }

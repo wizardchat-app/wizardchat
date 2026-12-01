@@ -58,9 +58,33 @@ export type AttachmentThumbnail = {
   height: number;
 };
 
-export type AuditLogEntry = { event: JsonValue; redactedSender: string | null };
+export type AuditCategory = 'moderation' | 'members' | 'settings';
 
-export type AuditLogPage = { entries: Array<AuditLogEntry>; next: string | null };
+export type AuditItem = {
+  id: string;
+  ts: number;
+  category: AuditCategory;
+  actorId: string;
+  lines: Array<AuditLine>;
+  reason: string | null;
+  detail: string | null;
+};
+
+export type AuditLine = {
+  key: string;
+  targetId: string | null;
+  value: string | null;
+  fromLevel: number | null;
+  toLevel: number | null;
+};
+
+export type AuditLogPage = {
+  items: Array<AuditItem>;
+  people: Array<AuditPerson>;
+  next: string | null;
+};
+
+export type AuditPerson = { userId: string; displayName: string; avatarUrl: string | null };
 
 export type CallErrorKind = 'membership' | 'timeout' | 'disconnected' | 'replaced' | 'removed';
 

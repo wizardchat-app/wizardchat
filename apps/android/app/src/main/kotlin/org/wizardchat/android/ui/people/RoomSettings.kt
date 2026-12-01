@@ -85,6 +85,7 @@ internal sealed interface PeoplePage {
     data class Nickname(val roomId: String, val space: Boolean) : PeoplePage
     data class Security(val roomId: String, val space: Boolean, val direct: Boolean = false) : PeoplePage
     data class Addresses(val roomId: String) : PeoplePage
+    data class Audit(val roomId: String) : PeoplePage
 }
 
 /** The pages shared by room and space settings; false for pages the caller shows itself */
@@ -96,6 +97,7 @@ internal fun SharedPage(page: PeoplePage, push: (PeoplePage) -> Unit, pop: () ->
         is PeoplePage.Nickname -> NicknameScreen(page.roomId, page.space, pop)
         is PeoplePage.Security -> RoomSecurityScreen(page.roomId, page.space, page.direct, pop)
         is PeoplePage.Addresses -> RoomAddressesScreen(page.roomId, pop)
+        is PeoplePage.Audit -> AuditLogScreen(page.roomId, pop)
         is PeoplePage.Packs -> RoomPacksScreen(page.roomId, pop) { key, content, canEdit ->
             push(PeoplePage.PackEditor(page.roomId, key, content, canEdit))
         }
@@ -136,6 +138,7 @@ fun RoomSettingsSheet(room: RoomSummary, client: WizardClient, onDismiss: () -> 
     var canEditAvatar by remember { mutableStateOf(false) }
     var canPin by remember { mutableStateOf(false) }
     var canManageWidgets by remember { mutableStateOf(false) }
+    var canAudit by remember { mutableStateOf(false) }
     var bridges by remember { mutableStateOf<List<RoomBridge>>(emptyList()) }
     var pinnedCount by remember { mutableStateOf(0) }
     var showJumpToDate by remember { mutableStateOf(false) }
@@ -176,6 +179,7 @@ fun RoomSettingsSheet(room: RoomSummary, client: WizardClient, onDismiss: () -> 
             canEditAvatar = permissions.changeAvatar
             canPin = permissions.pin
             canManageWidgets = permissions.manageWidgets
+            canAudit = permissions.kick || permissions.ban || permissions.redactOthers
         }
         bridges = loadBridges(session, room.id)
     }
@@ -320,6 +324,10 @@ fun RoomSettingsSheet(room: RoomSummary, client: WizardClient, onDismiss: () -> 
                                 NavRow(tr("room.settings.addresses.title"), "link-simple", { push(PeoplePage.Addresses(room.id)) })
                                 RowDivider()
                                 NavRow(tr("room.settings.permissions.title"), "shield-check", { push(PeoplePage.Roles(room.id)) })
+                                if (canAudit) {
+                                    RowDivider()
+                                    NavRow(tr("room.settings.audit.title"), "scroll", { push(PeoplePage.Audit(room.id)) })
+                                }
                                 RowDivider()
                                 NavRow(tr("room.settings.emojis.title"), "smiley", { push(PeoplePage.Packs(room.id)) })
                                 RowDivider()

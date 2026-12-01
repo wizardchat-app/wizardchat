@@ -17,6 +17,7 @@ struct SpaceSettingsView: View {
     @State private var canEditTopic = false
     @State private var canEditAvatar = false
     @State private var canManageRooms = false
+    @State private var canAudit = false
     @State private var childIds: [String] = []
     @State private var hierarchy: [String: (name: String, avatar: String?)] = [:]
     @State private var photo: PhotosPickerItem?
@@ -107,6 +108,11 @@ struct SpaceSettingsView: View {
                     NavigationLink { RolesPermissionsView(roomId: space.id) } label: {
                         Label(String(localized: "room.settings.permissions.title"), image: "ph-shield-check-regular")
                     }
+                    if canAudit {
+                        NavigationLink { AuditLogView(roomId: space.id) } label: {
+                            Label(String(localized: "room.settings.audit.title"), image: "ph-scroll-regular")
+                        }
+                    }
                     NavigationLink { RoomPacksView(roomId: space.id) } label: {
                         Label(String(localized: "room.settings.emojis.title"), image: "ph-smiley-regular")
                     }
@@ -183,6 +189,7 @@ struct SpaceSettingsView: View {
         canEditName = info?.permissions.changeName ?? false
         canEditTopic = info?.permissions.changeTopic ?? false
         canEditAvatar = info?.permissions.changeAvatar ?? false
+        canAudit = info.map { $0.permissions.kick || $0.permissions.ban || $0.permissions.redactOthers } ?? false
         canManageRooms = await session.canSendState("m.space.child", in: space.id)
         let children = (try? await client.spaceChildren(spaceId: space.id)) ?? []
         for child in children {

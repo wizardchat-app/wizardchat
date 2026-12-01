@@ -77,23 +77,69 @@ public struct AttachmentThumbnail: Codable, Hashable, Sendable {
     }
 }
 
-public struct AuditLogEntry: Codable, Hashable, Sendable {
-    public var event: JSONValue
-    public var redactedSender: String?
+public enum AuditCategory: String, Codable, Hashable, Sendable, CaseIterable {
+    case moderation = "moderation"
+    case members = "members"
+    case settings = "settings"
+}
 
-    public init(event: JSONValue, redactedSender: String? = nil) {
-        self.event = event
-        self.redactedSender = redactedSender
+public struct AuditItem: Codable, Hashable, Sendable {
+    public var id: String
+    public var ts: Int
+    public var category: AuditCategory
+    public var actorId: String
+    public var lines: [AuditLine]
+    public var reason: String?
+    public var detail: String?
+
+    public init(id: String, ts: Int, category: AuditCategory, actorId: String, lines: [AuditLine], reason: String? = nil, detail: String? = nil) {
+        self.id = id
+        self.ts = ts
+        self.category = category
+        self.actorId = actorId
+        self.lines = lines
+        self.reason = reason
+        self.detail = detail
+    }
+}
+
+public struct AuditLine: Codable, Hashable, Sendable {
+    public var key: String
+    public var targetId: String?
+    public var value: String?
+    public var fromLevel: Int?
+    public var toLevel: Int?
+
+    public init(key: String, targetId: String? = nil, value: String? = nil, fromLevel: Int? = nil, toLevel: Int? = nil) {
+        self.key = key
+        self.targetId = targetId
+        self.value = value
+        self.fromLevel = fromLevel
+        self.toLevel = toLevel
     }
 }
 
 public struct AuditLogPage: Codable, Hashable, Sendable {
-    public var entries: [AuditLogEntry]
+    public var items: [AuditItem]
+    public var people: [AuditPerson]
     public var next: String?
 
-    public init(entries: [AuditLogEntry], next: String? = nil) {
-        self.entries = entries
+    public init(items: [AuditItem], people: [AuditPerson], next: String? = nil) {
+        self.items = items
+        self.people = people
         self.next = next
+    }
+}
+
+public struct AuditPerson: Codable, Hashable, Sendable {
+    public var userId: String
+    public var displayName: String
+    public var avatarUrl: String?
+
+    public init(userId: String, displayName: String, avatarUrl: String? = nil) {
+        self.userId = userId
+        self.displayName = displayName
+        self.avatarUrl = avatarUrl
     }
 }
 

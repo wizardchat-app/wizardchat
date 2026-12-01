@@ -67,6 +67,7 @@ fun SpaceSettingsSheet(space: SpaceSummary, roomList: RoomListModel, onDismiss: 
     var canEditTopic by remember { mutableStateOf(false) }
     var canEditAvatar by remember { mutableStateOf(false) }
     var canManageRooms by remember { mutableStateOf(false) }
+    var canAudit by remember { mutableStateOf(false) }
     var childIds by remember { mutableStateOf(listOf<String>()) }
     var hierarchy by remember { mutableStateOf(mapOf<String, Pair<String, String?>>()) }
     var showAddRooms by remember { mutableStateOf(false) }
@@ -89,6 +90,7 @@ fun SpaceSettingsSheet(space: SpaceSummary, roomList: RoomListModel, onDismiss: 
         canEditName = info?.permissions?.changeName ?: false
         canEditTopic = info?.permissions?.changeTopic ?: false
         canEditAvatar = info?.permissions?.changeAvatar ?: false
+        canAudit = info?.permissions?.let { it.kick || it.ban || it.redactOthers } ?: false
         canManageRooms = session.canSendState("m.space.child", space.id)
         val children = runCatching { client.spaceChildren(space.id) }.getOrDefault(emptyList())
         hierarchy = hierarchy + children.associate { it.id to (it.name to it.avatarUrl) }
@@ -225,6 +227,10 @@ fun SpaceSettingsSheet(space: SpaceSummary, roomList: RoomListModel, onDismiss: 
                                 NavRow(tr("room.settings.addresses.title"), "link-simple", { push(PeoplePage.Addresses(space.id)) })
                                 RowDivider()
                                 NavRow(tr("room.settings.permissions.title"), "shield-check", { push(PeoplePage.Roles(space.id)) })
+                                if (canAudit) {
+                                    RowDivider()
+                                    NavRow(tr("room.settings.audit.title"), "scroll", { push(PeoplePage.Audit(space.id)) })
+                                }
                                 RowDivider()
                                 NavRow(tr("room.settings.emojis.title"), "smiley", { push(PeoplePage.Packs(space.id)) })
                                 RowDivider()

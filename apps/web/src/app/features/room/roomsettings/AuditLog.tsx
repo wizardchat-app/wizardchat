@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { useTimeFormat } from '@/app/hooks/useTimeFormat';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import type { WizardClient } from '@wizardchat/core';
+import type { AuditCategory, AuditItem, AuditLine, WizardClient } from '@wizardchat/core';
 import { ArrowClockwiseIcon, FunnelSimpleIcon } from '@phosphor-icons/react';
 import { Avatar } from '@/app/components/Avatar';
 import { Button, IconButton } from '@/app/components/Button';
@@ -11,14 +11,10 @@ import { Spinner } from '@/app/components/Spinner';
 import { useMembers, useRoom } from '@/app/data';
 import { getErrorMessage } from '@/util/error';
 import { getRoleLabel } from '../memberRoles';
-import {
-  describeAuditEntry,
-  type AuditFilter,
-  type AuditItem,
-  type AuditLine,
-} from './auditLogEntries';
 import * as panelCss from '@/app/components/Settings/Settings.css';
 import * as css from './AuditLog.css';
+
+type AuditFilter = 'all' | AuditCategory;
 
 const FILTERS: AuditFilter[] = ['all', 'moderation', 'members', 'settings'];
 const FILL_COUNT = 30;
@@ -48,15 +44,7 @@ function RoomRef({ id }: { id: string }) {
   return <span className={css.name}>{room?.name ?? id}</span>;
 }
 
-export function AuditLogPanel({
-  roomId,
-  client,
-  isSpace,
-}: {
-  roomId: string;
-  client: WizardClient;
-  isSpace: boolean;
-}) {
+export function AuditLogPanel({ roomId, client }: { roomId: string; client: WizardClient }) {
   const { t } = useTranslation();
   const timeFormat = useTimeFormat();
   const [filter, setFilter] = useState<AuditFilter>('all');
@@ -69,14 +57,7 @@ export function AuditLogPanel({
     staleTime: 60_000,
   });
 
-  const entries = useMemo(() => query.data?.pages.flatMap((p) => p.entries) ?? [], [query.data]);
-  const items = useMemo(
-    () =>
-      entries
-        .map((entry) => describeAuditEntry(entry, isSpace))
-        .filter((item): item is AuditItem => item !== null),
-    [entries, isSpace]
-  );
+  const items = useMemo(() => query.data?.pages.flatMap((p) => p.items) ?? [], [query.data]);
   const shown = filter === 'all' ? items : items.filter((item) => item.category === filter);
   const { hasNextPage, isFetchingNextPage, isError, fetchNextPage } = query;
   useEffect(() => {
@@ -86,27 +67,18 @@ export function AuditLogPanel({
 
   const people = useMemo(() => {
     const map = new Map<string, Person>();
-    for (const entry of [...entries].reverse()) {
-      const event = entry.event as {
-        type?: string;
-        state_key?: string;
-        content?: { displayname?: unknown; avatar_url?: unknown };
-      };
-      if (event.type !== 'm.room.member' || !event.state_key) continue;
-      const name = event.content?.displayname;
-      const avatar = event.content?.avatar_url;
-      if (typeof name === 'string' && name)
-        map.set(event.state_key, {
-          name,
-          avatar: typeof avatar === 'string' ? avatar : null,
-        });
+    for (const page of query.data?.pages ?? []) {
+      for (const found of page.people) {
+        if (!map.has(found.userId))
+          map.set(found.userId, { name: found.displayName, avatar: found.avatarUrl });
+      }
     }
     for (const member of members ?? []) {
       if (member.displayName)
         map.set(member.userId, { name: member.displayName, avatar: member.avatarUrl });
     }
     return map;
-  }, [entries, members]);
+  }, [query.data, members]);
   const person = (userId: string): Person => people.get(userId) ?? { name: userId, avatar: null };
 
   const filterOptions = FILTERS.map((value) => ({
@@ -126,8 +98,8 @@ export function AuditLogPanel({
   const renderLine = (item: AuditItem, line: AuditLine, index: number) => {
     const resolved = value(line);
     const [from, to] =
-      line.key === 'roleChanged' && line.value
-        ? line.value.split(':').map((level) => getRoleLabel(level, t))
+      line.fromLevel !== null && line.toLevel !== null
+        ? [getRoleLabel(String(line.fromLevel), t), getRoleLabel(String(line.toLevel), t)]
         : [];
     return (
       <div key={index} className={css.line}>

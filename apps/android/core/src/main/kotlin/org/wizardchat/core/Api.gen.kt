@@ -60,15 +60,44 @@ data class AttachmentThumbnail(
 )
 
 @Serializable
-data class AuditLogEntry(
-    val event: JsonElement,
-    val redactedSender: String? = null,
+enum class AuditCategory {
+    @SerialName("moderation") moderation,
+    @SerialName("members") members,
+    @SerialName("settings") settings,
+}
+
+@Serializable
+data class AuditItem(
+    val id: String,
+    val ts: Long,
+    val category: AuditCategory,
+    val actorId: String,
+    val lines: List<AuditLine>,
+    val reason: String? = null,
+    val detail: String? = null,
+)
+
+@Serializable
+data class AuditLine(
+    val key: String,
+    val targetId: String? = null,
+    val value: String? = null,
+    val fromLevel: Long? = null,
+    val toLevel: Long? = null,
 )
 
 @Serializable
 data class AuditLogPage(
-    val entries: List<AuditLogEntry>,
+    val items: List<AuditItem>,
+    val people: List<AuditPerson>,
     val next: String? = null,
+)
+
+@Serializable
+data class AuditPerson(
+    val userId: String,
+    val displayName: String,
+    val avatarUrl: String? = null,
 )
 
 @Serializable

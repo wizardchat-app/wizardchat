@@ -126,7 +126,7 @@ export function RoomSettings() {
       {shownTab === 'general' && <GeneralPanel roomId={roomId!} onClose={close} />}
       {shownTab === 'members' && <PermissionsPanel roomId={roomId!} />}
       {shownTab === 'permissions' && room && <RoomPermissionsMatrix roomId={roomId!} />}
-      {shownTab === 'audit' && <AuditLogPanel roomId={roomId!} client={client!} isSpace={false} />}
+      {shownTab === 'audit' && <AuditLogPanel roomId={roomId!} client={client!} />}
       {shownTab === 'widgets' && <Widgets roomId={roomId!} client={client!} />}
       {shownTab === 'emojis' && <EmojiStickerPanel roomId={roomId!} client={client!} />}
       {shownTab === 'sounds' && <SoundsPanel roomId={roomId!} client={client!} />}

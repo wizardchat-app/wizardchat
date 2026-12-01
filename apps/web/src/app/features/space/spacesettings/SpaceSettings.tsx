@@ -115,7 +115,7 @@ export function SpaceSettings() {
       {shownTab === 'members' && <PermissionsPanel roomId={spaceId!} />}
       {shownTab === 'permissions' && space && <RoomPermissionsMatrix roomId={spaceId!} />}
       {shownTab === 'audit' && space && client && (
-        <AuditLogPanel roomId={spaceId!} client={client} isSpace />
+        <AuditLogPanel roomId={spaceId!} client={client} />
       )}
       {shownTab === 'emojis' && space && client && (
         <EmojiStickerPanel roomId={spaceId!} client={client} />
