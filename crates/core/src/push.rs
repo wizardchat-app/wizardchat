@@ -48,6 +48,7 @@ pub struct PusherConfig {
 }
 
 const RING_PUSH_RULE: &str = "org.wizardchat.rtc_notification";
+const REFERENCE_PUSH_RULE: &str = "org.wizardchat.suppress_references";
 
 #[derive(Clone, Debug, Serialize)]
 #[cfg_attr(feature = "typegen", derive(specta::Type))]
@@ -83,6 +84,24 @@ impl WizardClient {
         if let Err(error) = self.add_ring_push_rule().await {
             tracing::warn!("couldn't add the push rule for calls: {error}");
         }
+        if let Err(error) = self.add_reference_push_rule().await {
+            tracing::warn!("couldn't add the push rule for poll answers: {error}");
+        }
+        Ok(())
+    }
+
+    async fn add_reference_push_rule(&self) -> Result<()> {
+        let rule = NewConditionalPushRule::new(
+            REFERENCE_PUSH_RULE.to_owned(),
+            vec![PushCondition::EventMatch(EventMatchConditionData::new(
+                "content.m\\.relates_to.rel_type".to_owned(),
+                "m.reference".to_owned(),
+            ))],
+            vec![],
+        );
+        self.sdk()
+            .send(set_pushrule::v3::Request::new(NewPushRule::Override(rule)))
+            .await?;
         Ok(())
     }
 
