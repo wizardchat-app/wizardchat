@@ -2261,6 +2261,10 @@ export class WizardClient extends Remote {
     return runtime.call('WizardClient.reportRoom', this, [roomId, reason]) as Promise<void>;
   }
 
+  reportUser(userId: string, reason: string): Promise<void> {
+    return runtime.call('WizardClient.reportUser', this, [userId, reason]) as Promise<void>;
+  }
+
   /** One state event's content from the server, or null. */
   stateEvent(roomId: string, eventType: string, stateKey: string): Promise<JsonValue | null> {
     return runtime.call('WizardClient.stateEvent', this, [

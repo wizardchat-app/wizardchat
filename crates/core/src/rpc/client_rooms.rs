@@ -169,6 +169,10 @@ rpc_methods! {
             this.report_room(&room_id, &reason).await
         }
 
+        call fn reportUser(user_id: String, reason: String) -> () {
+            this.report_user(&user_id, &reason).await
+        }
+
         /// One state event's content from the server, or null.
         call fn stateEvent(room_id: String, event_type: String, state_key: String) -> Option<Value> {
             this.state_event(&room_id, &event_type, &state_key).await

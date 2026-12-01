@@ -8,6 +8,7 @@ use matrix_sdk::{
         api::client::{
             alias::{create_alias, delete_alias},
             discovery::get_capabilities,
+            reporting::report_user,
             room::{aliases, get_room_event, upgrade_room},
             state::{get_state_event_for_key, get_state_events},
         },
@@ -691,6 +692,14 @@ impl WizardClient {
 
     pub async fn report_room(&self, room_id: &str, reason: &str) -> Result<()> {
         self.room(room_id)?.report_room(reason.to_owned()).await?;
+        Ok(())
+    }
+
+    pub async fn report_user(&self, user_id: &str, reason: &str) -> Result<()> {
+        let user_id = parse_user_id(user_id)?.to_owned();
+        self.sdk()
+            .send(report_user::v3::Request::new(user_id, reason.to_owned()))
+            .await?;
         Ok(())
     }
 

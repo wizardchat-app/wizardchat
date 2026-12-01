@@ -12,8 +12,12 @@ export function ReportMessageModal() {
   const [reason, setReason] = useState('');
 
   const open = state.open;
-  const isRoom = state.kind === 'room';
-  const title = isRoom ? t('room.reportRoomTitle') : t('timeline.reportTitle');
+  const text = {
+    message: [t('timeline.reportTitle'), t('timeline.reportDesc'), t('timeline.report')],
+    room: [t('room.reportRoomTitle'), t('room.reportRoomDesc'), t('room.reportRoom')],
+    user: [t('profile.reportUserTitle'), t('profile.reportUserDesc'), t('profile.reportUser')],
+  }[state.kind ?? 'message'];
+  const [title, description, action] = text;
 
   useEffect(() => {
     if (open) setReason('');
@@ -35,9 +39,7 @@ export function ReportMessageModal() {
       bodyClassName={css.dialogBody}
       ariaLabel={title}
     >
-      <div className={css.infoDesc}>
-        {isRoom ? t('room.reportRoomDesc') : t('timeline.reportDesc')}
-      </div>
+      <div className={css.infoDesc}>{description}</div>
 
       <textarea
         className={css.reasonInput}
@@ -54,7 +56,7 @@ export function ReportMessageModal() {
           {t('common.cancel')}
         </Button>
         <Button variant="primary" size="sm" onClick={() => close(true)}>
-          {isRoom ? t('room.reportRoom') : t('timeline.report')}
+          {action}
         </Button>
       </div>
     </Dialog>

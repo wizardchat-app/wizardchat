@@ -2053,7 +2053,12 @@
     "editProfile": "Edit profile",
     "pronouns": "Pronouns",
     "addPronouns": "Add pronouns",
-    "pronounsPlaceholder": "they/them"
+    "pronounsPlaceholder": "they/them",
+    "reportUser": "Report user",
+    "reportUserTitle": "Report user?",
+    "reportUserDesc": "Your homeserver's admins will see this user and the reason.",
+    "reportUserSuccess": "User reported",
+    "reportUserFailed": "Failed to report user: {{error}}"
   },
   "update": {
     "action": "Update WizardChat"

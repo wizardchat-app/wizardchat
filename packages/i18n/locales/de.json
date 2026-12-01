@@ -2053,7 +2053,12 @@
     "editProfile": "Profil bearbeiten",
     "pronouns": "Pronomen",
     "addPronouns": "Pronomen hinzufügen",
-    "pronounsPlaceholder": "sie/ihr"
+    "pronounsPlaceholder": "sie/ihr",
+    "reportUser": "Nutzer melden",
+    "reportUserTitle": "Nutzer melden?",
+    "reportUserDesc": "Die Admins deines Homeservers sehen diesen Nutzer und den Grund.",
+    "reportUserSuccess": "Nutzer gemeldet",
+    "reportUserFailed": "Nutzer konnte nicht gemeldet werden: {{error}}"
   },
   "update": {
     "action": "WizardChat aktualisieren"

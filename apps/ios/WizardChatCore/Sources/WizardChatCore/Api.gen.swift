@@ -3654,6 +3654,10 @@ public final class WizardClient: Remote, @unchecked Sendable {
         _ = try await call("WizardClient.reportRoom", [.value(roomId), .value(reason)]) as Empty
     }
 
+    public func reportUser(userId: String, reason: String) async throws {
+        _ = try await call("WizardClient.reportUser", [.value(userId), .value(reason)]) as Empty
+    }
+
     /// One state event's content from the server, or null.
     public func stateEvent(roomId: String, eventType: String, stateKey: String) async throws -> JSONValue? {
         try await call("WizardClient.stateEvent", [.value(roomId), .value(eventType), .value(stateKey)])

@@ -33,6 +33,25 @@ export const coverWrap = style({
   flexShrink: 0,
 });
 
+export const coverMenuBtn = style({
+  position: 'absolute',
+  top: '8px',
+  right: '8px',
+  zIndex: 1,
+  width: '26px',
+  height: '26px',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  border: 'none',
+  borderRadius: '50%',
+  backgroundColor: 'rgba(0,0,0,0.5)',
+  color: '#fff',
+  cursor: 'pointer',
+  transition: `background-color ${fast}`,
+  ':hover': { backgroundColor: 'rgba(0,0,0,0.7)' },
+});
+
 export const cover = style({
   position: 'absolute',
   inset: 0,

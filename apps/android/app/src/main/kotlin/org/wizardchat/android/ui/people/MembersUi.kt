@@ -35,6 +35,7 @@ import org.wizardchat.android.matrix.startDirectMessage
 import org.wizardchat.android.ui.Avatar
 import org.wizardchat.android.ui.BarTextButton
 import org.wizardchat.android.ui.ConfirmDialog
+import org.wizardchat.android.ui.CopyToast
 import org.wizardchat.android.ui.GroupedRow
 import org.wizardchat.android.ui.GroupedSection
 import org.wizardchat.android.ui.L10n
@@ -45,6 +46,7 @@ import org.wizardchat.android.ui.WizardSheet
 import org.wizardchat.android.ui.WizardTextField
 import org.wizardchat.android.ui.WizardTopBar
 import org.wizardchat.android.ui.home.LocalNavigator
+import org.wizardchat.android.ui.room.ReportDialog
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
 import org.wizardchat.android.ui.tr
@@ -161,6 +163,7 @@ fun UserProfileSheet(userId: String, roomId: String?, onDismiss: () -> Unit, onC
     var canKick by remember { mutableStateOf(false) }
     var canBan by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf<ProfileAction?>(null) }
+    var reporting by remember { mutableStateOf(false) }
     var reason by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -348,10 +351,29 @@ fun UserProfileSheet(userId: String, roomId: String?, onDismiss: () -> Unit, onC
                             RowDivider()
                         }
                         ActionRow(tr("profile.ignoreUser"), "eye-slash", { confirm = ProfileAction.Ignore }, theme.danger)
+                        RowDivider()
+                        ActionRow(tr("profile.reportUser"), "flag", { reporting = true }, theme.danger)
                     }
                 }
             }
             item { ErrorText(error) }
+        }
+    }
+
+    if (reporting) {
+        ReportDialog(
+            onDismiss = { reporting = false },
+            title = tr("profile.reportUserTitle"),
+            message = tr("profile.reportUserDesc"),
+        ) { reason ->
+            scope.launch {
+                try {
+                    session.requireClient.reportUser(userId, reason.orEmpty())
+                    CopyToast.show(L10n.format("profile.reportUserSuccess"))
+                } catch (e: Exception) {
+                    error = L10n.format("profile.reportUserFailed", errorText(e))
+                }
+            }
         }
     }
 

@@ -24,7 +24,9 @@ import {
   PencilSimpleIcon,
   LinkSimpleIcon,
   DotsThreeVerticalIcon,
+  DotsThreeIcon,
   ShieldCheckIcon,
+  FlagIcon,
 } from '@phosphor-icons/react';
 import { Tooltip } from '@/app/components/Tooltip';
 import { Select } from '@/app/components/Select';
@@ -40,6 +42,7 @@ import {
   presenceOverrideAtom,
   settingsOpenAtom,
   settingsPageAtom,
+  reportMessageAtom,
 } from '@/app/store/atoms';
 import type { PresenceState } from '@/app/store/atoms';
 import { getMatrixClient, getMatrixClientOrNull } from '@/client/initMatrix';
@@ -144,6 +147,7 @@ export function UserProfilePopup() {
   const [startingDm, setStartingDm] = useState(false);
   const [removingMessages, setRemovingMessages] = useState(false);
   const modMenuBtnRef = useRef<HTMLButtonElement>(null);
+  const userMenuBtnRef = useRef<HTMLButtonElement>(null);
   const { openContextMenuAt } = useContextMenu();
   const contextMenu = useAtomValue(contextMenuAtom);
   const modMenuOpen = contextMenu?.opener === modMenuBtnRef.current;
@@ -305,6 +309,22 @@ export function UserProfilePopup() {
     }
   }, [client, profileState, profile, toast, t, confirmDialog, isIgnored, unignoreUser, rooms]);
 
+  const setReport = useSetAtom(reportMessageAtom);
+  const handleReport = useCallback(async () => {
+    if (!client || !profile) return;
+    const userId = profile.userId;
+    const reason = await new Promise<string | null>((resolve) => {
+      setReport({ open: true, kind: 'user', roomId: '', eventId: '', senderId: userId, resolve });
+    });
+    if (reason === null) return;
+    try {
+      await client.reportUser(userId, reason);
+      toast.success(t('profile.reportUserSuccess'));
+    } catch (err) {
+      toast.error(t('profile.reportUserFailed', { error: getErrorMessage(err) }));
+    }
+  }, [client, profile, setReport, toast, t]);
+
   // Close on Escape
   useEffect(() => {
     if (!profileState) return;
@@ -423,6 +443,38 @@ export function UserProfilePopup() {
 
   const hasModActions = canRedactAny || canKick || canBan;
 
+  const openUserMenu = () => {
+    const userId = profile.userId;
+    const items: ContextMenuItem[] = [
+      {
+        label: t('common.copyLink'),
+        icon: <LinkSimpleIcon size={14} />,
+        onClick: () => {
+          void navigator.clipboard
+            .writeText(makeUserPermalink(userId))
+            .then(() => toast.success(t('timeline.linkCopied')));
+        },
+      },
+    ];
+    if (!isOwn) {
+      items.push(
+        {
+          label: isIgnored ? t('profile.unignoreUser') : t('profile.ignoreUser'),
+          icon: <ProhibitInsetIcon size={14} />,
+          danger: !isIgnored,
+          onClick: () => void handleIgnore(),
+        },
+        {
+          label: t('profile.reportUser'),
+          icon: <FlagIcon size={14} />,
+          danger: true,
+          onClick: () => void handleReport(),
+        }
+      );
+    }
+    openContextMenuAt(items, anchorFromElement(userMenuBtnRef.current), userMenuBtnRef.current);
+  };
+
   const openModMenu = () => {
     const items: ContextMenuItem[] = [];
     if (canRedactAny) {
@@ -517,6 +569,20 @@ export function UserProfilePopup() {
           ) : (
             <div className={css.coverFallback} style={{ background: bannerGradient }} />
           )}
+          <button
+            ref={userMenuBtnRef}
+            type="button"
+            className={css.coverMenuBtn}
+            aria-label={t('common.more')}
+            aria-haspopup="menu"
+            aria-expanded={contextMenu?.opener === userMenuBtnRef.current}
+            onClick={(e) => {
+              e.stopPropagation();
+              openUserMenu();
+            }}
+          >
+            <DotsThreeIcon size={16} weight="bold" />
+          </button>
         </div>
 
         <div className={css.topRow}>
@@ -566,26 +632,6 @@ export function UserProfilePopup() {
               </div>
             ) : (
               <div style={{ flex: 1 }} />
-            )}
-
-            <CopyButton
-              text={makeUserPermalink(profile.userId)}
-              size="xs"
-              copyLabel={t('common.copyLink')}
-              icon={<LinkSimpleIcon size={12} />}
-            />
-
-            {!isOwn && (
-              <Tooltip content={isIgnored ? t('profile.unignoreUser') : t('profile.ignoreUser')}>
-                <IconButton
-                  size="xs"
-                  danger={!isIgnored}
-                  onClick={handleIgnore}
-                  aria-label={isIgnored ? t('profile.unignoreUser') : t('profile.ignoreUser')}
-                >
-                  <ProhibitInsetIcon size={14} />
-                </IconButton>
-              </Tooltip>
             )}
           </div>
 

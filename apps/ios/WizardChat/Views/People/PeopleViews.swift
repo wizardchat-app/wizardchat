@@ -167,7 +167,7 @@ struct UserProfileSheet: View {
     @State private var busy = false
     @State private var error: String?
 
-    enum Action: Identifiable { case kick, ban, ignore; var id: Self { self } }
+    enum Action: Identifiable { case kick, ban, ignore, report; var id: Self { self } }
 
     private var isMe: Bool { userId == session.userId }
 
@@ -257,6 +257,9 @@ struct UserProfileSheet: View {
                         Button(role: .destructive) { confirm = .ignore } label: {
                             Label(String(localized: "profile.ignoreUser"), image: "ph-eye-slash-regular").foregroundStyle(theme.danger)
                         }
+                        Button(role: .destructive) { confirm = .report } label: {
+                            Label(String(localized: "profile.reportUser"), image: "ph-flag-regular").foregroundStyle(theme.danger)
+                        }
                     } footer: {
                         Text(String(localized: "room.members.ignoreHint"))
                     }
@@ -276,6 +279,8 @@ struct UserProfileSheet: View {
                 if action != .ignore { TextField(String(localized: "common.reasonOptional"), text: $reason) }
                 Button(actionTitle(action), role: .destructive) { Task { await perform(action) } }
                 Button(String(localized: "common.cancel"), role: .cancel) {}
+            } message: { action in
+                if action == .report { Text(String(localized: "profile.reportUserDesc")) }
             }
         }
         .presentationDetents([.medium, .large])
@@ -288,6 +293,7 @@ struct UserProfileSheet: View {
         case .kick: return L10n.format("room.members.kickConfirm", "\(who)")
         case .ban: return L10n.format("room.members.banConfirm", "\(who)")
         case .ignore: return L10n.format("profile.ignoreUserConfirmTitle", "\(who)")
+        case .report: return String(localized: "profile.reportUserTitle")
         case nil: return ""
         }
     }
@@ -297,6 +303,7 @@ struct UserProfileSheet: View {
         case .kick: return "room.members.kick"
         case .ban: return "room.members.ban"
         case .ignore: return "profile.ignoreUser"
+        case .report: return "timeline.reportShort"
         }
     }
 
@@ -340,11 +347,21 @@ struct UserProfileSheet: View {
     private func perform(_ action: Action) async {
         let reason = reason.isEmpty ? nil : reason
         self.reason = ""
+        if action == .report {
+            do {
+                try await session.requireClient.reportUser(userId: userId, reason: reason ?? "")
+                CopyToast.shared.show(String(localized: "profile.reportUserSuccess"))
+            } catch {
+                self.error = L10n.format("profile.reportUserFailed", error.localizedDescription)
+            }
+            return
+        }
         do {
             switch action {
             case .kick: if let roomId { try await session.requireClient.kick(roomId: roomId, userId: userId, reason: reason) }
             case .ban: if let roomId { try await session.requireClient.ban(roomId: roomId, userId: userId, reason: reason) }
             case .ignore: try await session.ignore(userId)
+            case .report: break
             }
             onChange?()
             dismiss()
