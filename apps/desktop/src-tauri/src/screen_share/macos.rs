@@ -407,6 +407,16 @@ fn app_audio_filter(
     })
 }
 
+/// Minimized and hidden windows are listed too, only closed ones are gone
+pub fn window_exists(window: usize) -> bool {
+    let Ok(content) = content() else {
+        return true;
+    };
+    unsafe { content.windows() }
+        .iter()
+        .any(|w| unsafe { w.windowID() } as usize == window)
+}
+
 pub fn start(id: &str, with_audio: bool, sink: Sink) -> Result<Box<dyn Session>, String> {
     let content = content()?;
     let (kind, number) = id.split_once(':').ok_or("unknown source")?;

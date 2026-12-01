@@ -695,6 +695,10 @@ fn item(kind: &str, number: usize) -> Result<GraphicsCaptureItem, String> {
     }
 }
 
+pub fn window_exists(window: usize) -> bool {
+    unsafe { IsWindow(Some(HWND(window as *mut c_void))) }.as_bool()
+}
+
 pub fn start(id: &str, with_audio: bool, sink: Sink) -> Result<Box<dyn Session>, String> {
     let (kind, number) = id.split_once(':').ok_or("unknown source")?;
     let number: usize = number.parse().map_err(|_| "unknown source")?;

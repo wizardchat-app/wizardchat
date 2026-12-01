@@ -633,6 +633,19 @@ impl Session for Capture {
     }
 }
 
+pub fn window_exists(window: usize) -> bool {
+    let Ok(window) = u32::try_from(window) else {
+        return false;
+    };
+    let Ok(x) = X::connect() else {
+        return true;
+    };
+    x.conn
+        .get_geometry(window)
+        .ok()
+        .is_some_and(|cookie| cookie.reply().is_ok())
+}
+
 pub fn start(id: &str, with_audio: bool, sink: Sink) -> Result<Box<dyn Session>, String> {
     let with_audio = with_audio && AUDIO;
     let x = X::connect()?;

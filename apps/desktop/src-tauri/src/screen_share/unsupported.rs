@@ -15,3 +15,7 @@ pub fn sources(_width: usize, _height: usize) -> Result<Vec<Source>, String> {
 pub fn start(_id: &str, _audio: bool, _sink: Sink) -> Result<Box<dyn Session>, String> {
     Err("unsupported".into())
 }
+
+pub fn window_exists(_window: usize) -> bool {
+    true
+}

@@ -18,6 +18,7 @@ interface NativeSource {
 type Choice = { id: string; name: string; audio: boolean; fps?: number } | null;
 
 export const SHARE_PICKER_EVENT = 'share-picker-choice';
+const CAPTURE_ENDED_EVENT = 'screen-capture-ended';
 
 const pickerListeners = new Set<() => void>();
 let pendingChoice: ((choice: Choice) => void) | null = null;
@@ -148,6 +149,10 @@ export async function startScreenShare(fps: number): Promise<NativeScreenShare |
     audioOut: audioChunks,
   });
   let stopped = false;
+  const unlisten = listen(CAPTURE_ENDED_EVENT, () => {
+    if (stopped) return;
+    video.dispatchEvent(new Event('ended'));
+  });
   return {
     video,
     audio: audio?.track ?? null,
@@ -158,6 +163,7 @@ export async function startScreenShare(fps: number): Promise<NativeScreenShare |
     stop() {
       if (stopped) return;
       stopped = true;
+      void unlisten.then((stop) => stop());
       void invoke('stop_screen_capture');
       video.stop();
       audio?.track.stop();

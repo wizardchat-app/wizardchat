@@ -201,6 +201,7 @@ pub async fn desktop_sources(width: u32, height: u32) -> Result<Vec<Source>, Str
 /// Starts capturing `id`; JPEG frames arrive on `frames`, system audio (if `audio`) on `audio_out`
 #[tauri::command]
 pub fn start_screen_capture(
+    app: AppHandle,
     capture: State<'_, Capture>,
     id: String,
     audio: bool,
@@ -221,8 +222,33 @@ pub fn start_screen_capture(
     let session = platform::start(&id, audio, sink)?;
     let encoder_frame = frame.clone();
     std::thread::spawn(move || encode_frames(encoder_frame, frames));
-    *capture.0.lock().unwrap() = Some((session, frame));
+    *capture.0.lock().unwrap() = Some((session, frame.clone()));
+    if let Some(window) = id.strip_prefix("window:").and_then(|n| n.parse().ok()) {
+        std::thread::spawn(move || watch_window(app, window, frame));
+    }
     Ok(())
+}
+
+pub const CAPTURE_ENDED_EVENT: &str = "screen-capture-ended";
+const WINDOW_CHECK_INTERVAL: Duration = Duration::from_secs(1);
+
+/// Ends the capture once the shared window is closed; a minimized window still exists
+fn watch_window(app: AppHandle, window: usize, frame: FrameSlot) {
+    loop {
+        std::thread::sleep(WINDOW_CHECK_INTERVAL);
+        if frame.0.lock().unwrap().stopped {
+            return;
+        }
+        if !platform::window_exists(window) {
+            break;
+        }
+    }
+    let capture = app.state::<Capture>();
+    let current = matches!(&*capture.0.lock().unwrap(), Some((_, f)) if Arc::ptr_eq(f, &frame));
+    if current {
+        capture.stop();
+        let _ = app.emit(CAPTURE_ENDED_EVENT, ());
+    }
 }
 
 #[tauri::command]
