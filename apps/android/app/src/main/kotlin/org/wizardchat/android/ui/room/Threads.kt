@@ -41,11 +41,19 @@ import org.wizardchat.android.ui.tr
 import org.wizardchat.android.ui.trPlural
 import org.wizardchat.core.RoomSummary
 import org.wizardchat.core.ThreadInfo
+import org.wizardchat.core.ThreadUnread
+import org.wizardchat.android.ui.UnreadDot
 import org.wizardchat.core.WizardClient
 import org.wizardchat.tokens.WZ
 
 @Composable
-fun ThreadListSheet(room: RoomSummary, client: WizardClient, onDismiss: () -> Unit, onOpen: (String) -> Unit) {
+fun ThreadListSheet(
+    room: RoomSummary,
+    client: WizardClient,
+    unreads: Map<String, ThreadUnread>,
+    onDismiss: () -> Unit,
+    onOpen: (String) -> Unit,
+) {
     val scope = rememberCoroutineScope()
     var mine by remember { mutableStateOf(false) }
     var threads by remember { mutableStateOf<List<ThreadInfo>>(emptyList()) }
@@ -104,7 +112,7 @@ fun ThreadListSheet(room: RoomSummary, client: WizardClient, onDismiss: () -> Un
                     }
                 }
                 items(threads, key = { it.rootEventId }) { thread ->
-                    ThreadRow(thread, room.id) { onOpen(thread.rootEventId) }
+                    ThreadRow(thread, room.id, unreads[thread.rootEventId]) { onOpen(thread.rootEventId) }
                     if (thread.rootEventId == threads.lastOrNull()?.rootEventId && next != null && !loading) {
                         LaunchedEffect(thread.rootEventId) { scope.launch { load(more = true) } }
                     }
@@ -120,7 +128,7 @@ fun ThreadListSheet(room: RoomSummary, client: WizardClient, onDismiss: () -> Un
 }
 
 @Composable
-private fun ThreadRow(thread: ThreadInfo, roomId: String, onClick: () -> Unit) {
+private fun ThreadRow(thread: ThreadInfo, roomId: String, unread: ThreadUnread?, onClick: () -> Unit) {
     val session = LocalSession.current
     var name by remember(thread.sender) { mutableStateOf<String?>(null) }
     var avatarUrl by remember(thread.sender) { mutableStateOf<String?>(null) }
@@ -155,6 +163,7 @@ private fun ThreadRow(thread: ThreadInfo, roomId: String, onClick: () -> Unit) {
                     style = wizardFont(WZ.FontSize.xs),
                     color = theme.textMuted,
                 )
+                if (unread != null) UnreadDot(unread.mentions > 0, Modifier.padding(start = WZ.Space.space3))
             }
             Text(thread.body, style = wizardFont(WZ.FontSize.md), color = theme.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Row(horizontalArrangement = Arrangement.spacedBy(WZ.Space.space2)) {

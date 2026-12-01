@@ -14,7 +14,7 @@ import {
   useSyncReady,
 } from '@/app/data';
 import { formatUserId, isDmRoom, isVoiceRoom } from '@/util/matrix';
-import { getRoomUnreadCount, roomHasUnreadMention } from '@/util/mentions';
+import { NO_UNREAD, roomUnreadState, sumUnread, type UnreadState } from '@/util/mentions';
 import { useJoinedSpaceInfo } from '@/app/features/space/spaceHierarchy';
 
 export interface RoomEntry {
@@ -22,8 +22,7 @@ export interface RoomEntry {
   roomId: string;
   name: string;
   avatarMxc: string | null;
-  unreadCount: number;
-  hasNotif: boolean;
+  unread: UnreadState;
   inviterUserId: string | null;
   inviterDisplayName: string | null;
   hasVoiceRoom: boolean;
@@ -44,8 +43,7 @@ export function buildRoomEntry(room: RoomSummary, invite?: InviteInfo | null): R
     roomId: room.id,
     name: room.name ?? room.id,
     avatarMxc: room.avatarUrl ?? null,
-    unreadCount: getRoomUnreadCount(room),
-    hasNotif: roomHasUnreadMention(room),
+    unread: roomUnreadState(room),
     inviterUserId,
     inviterDisplayName,
     hasVoiceRoom,
@@ -84,18 +82,14 @@ export interface SpaceEntry {
   roomId: string;
   name: string;
   avatarMxc: string | null;
-  unreadCount: number;
-  hasNotif: boolean;
-  hasMention: boolean;
+  unread: UnreadState;
   hasCall: boolean;
 }
 
 export interface SpacesData {
   spaces: SpaceEntry[];
-  homeHasNotif: boolean;
-  homeHasMention: boolean;
-  dmsHasNotif: boolean;
-  dmsHasMention: boolean;
+  homeUnread: UnreadState;
+  dmsUnread: UnreadState;
   homeHasCall: boolean;
   dmsHasCall: boolean;
 }
@@ -124,22 +118,16 @@ export function useSpaces() {
     const aggregateUnread = (
       spaceId: string,
       visited = new Set<string>()
-    ): { unreadCount: number; hasNotif: boolean; hasMention: boolean; hasCall: boolean } => {
-      if (visited.has(spaceId))
-        return { unreadCount: 0, hasNotif: false, hasMention: false, hasCall: false };
+    ): { unread: UnreadState; hasCall: boolean } => {
+      if (visited.has(spaceId) || !isJoinedSpace(graph, spaceId))
+        return { unread: NO_UNREAD, hasCall: false };
       visited.add(spaceId);
-      if (!isJoinedSpace(graph, spaceId))
-        return { unreadCount: 0, hasNotif: false, hasMention: false, hasCall: false };
-      let unreadCount = 0;
-      let hasNotif = false;
-      let hasMention = false;
+      const states: UnreadState[] = [];
       let hasCall = false;
       for (const { roomId: childId } of childrenOf(graph, spaceId)) {
         if (isJoinedSpace(graph, childId)) {
           const sub = aggregateUnread(childId, visited);
-          unreadCount += sub.unreadCount;
-          if (sub.hasNotif) hasNotif = true;
-          if (sub.hasMention) hasMention = true;
+          states.push(sub.unread);
           if (sub.hasCall) hasCall = true;
           continue;
         }
@@ -148,26 +136,17 @@ export function useSpaces() {
         if (isDmRoom(child)) continue;
         if (child.isTombstoned) continue;
         if (childId === callRoomId) hasCall = true;
-        const childUnread = getRoomUnreadCount(child);
-        unreadCount += childUnread;
-        if (childUnread > 0) hasNotif = true;
-        if (roomHasUnreadMention(child)) hasMention = true;
+        states.push(roomUnreadState(child));
       }
-      return { unreadCount, hasNotif: hasNotif || hasMention, hasMention, hasCall };
+      return { unread: sumUnread(states), hasCall };
     };
 
-    const toEntry = (id: string, name: string | null, avatarMxc: string | null): SpaceEntry => {
-      const { unreadCount, hasNotif, hasMention, hasCall } = aggregateUnread(id);
-      return {
-        roomId: id,
-        name: name || id,
-        avatarMxc,
-        unreadCount,
-        hasNotif,
-        hasMention,
-        hasCall,
-      };
-    };
+    const toEntry = (id: string, name: string | null, avatarMxc: string | null): SpaceEntry => ({
+      roomId: id,
+      name: name || id,
+      avatarMxc,
+      ...aggregateUnread(id),
+    });
 
     const spaces: SpaceEntry[] = [
       ...topLevel.map((space) => toEntry(space.id, space.name, space.avatarUrl ?? null)),
@@ -183,22 +162,18 @@ export function useSpaces() {
     const homeRooms = joinedRooms.filter(
       (room) => !isDmRoom(room) && !isInAnySpace(graph, room.id)
     );
-    const homeHasMention = homeRooms.some((r) => roomHasUnreadMention(r));
-    const homeHasNotif = homeHasMention || homeRooms.some((r) => getRoomUnreadCount(r) > 0);
+    const homeUnread = sumUnread(homeRooms.map(roomUnreadState));
     const homeHasCall = homeRooms.some((r) => r.id === callRoomId);
 
     // DMs
     const dmRooms = joinedRooms.filter((room) => isDmRoom(room));
-    const dmsHasMention = dmRooms.some((r) => roomHasUnreadMention(r));
-    const dmsHasNotif = dmsHasMention || dmRooms.some((r) => getRoomUnreadCount(r) > 0);
+    const dmsUnread = sumUnread(dmRooms.map(roomUnreadState));
     const dmsHasCall = dmRooms.some((r) => r.id === callRoomId);
 
     return {
       spaces,
-      homeHasNotif: homeHasNotif || (mergeHomeAndDms && dmsHasNotif),
-      homeHasMention: homeHasMention || (mergeHomeAndDms && dmsHasMention),
-      dmsHasNotif,
-      dmsHasMention,
+      homeUnread: mergeHomeAndDms ? sumUnread([homeUnread, dmsUnread]) : homeUnread,
+      dmsUnread,
       homeHasCall: homeHasCall || (mergeHomeAndDms && dmsHasCall),
       dmsHasCall,
     };

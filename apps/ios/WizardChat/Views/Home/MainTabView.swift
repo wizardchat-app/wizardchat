@@ -85,7 +85,7 @@ struct MainTabView: View {
             Button(String(localized: "common.ok"), role: .cancel) {}
         }
         .sheet(isPresented: $showCallServer) { CallServerSheet() }
-        .onChange(of: totalUnread, initial: true) { _, count in notifier.updateBadge(count) }
+        .onChange(of: badgeCounts, initial: true) { _, counts in notifier.updateBadge(counts[0], marked: counts[1]) }
         .onChange(of: readRooms, initial: true) { _, _ in notifier.clearRead(roomList.joinedRooms) }
         .onChange(of: roomList.joinedRooms.map(\.id), initial: true) { _, _ in ShareSender.publishRooms(roomList) }
         .onChange(of: prefs.mergeHomeAndDms, initial: true) { _, merged in
@@ -154,35 +154,23 @@ struct MainTabView: View {
         } label: {
             Label { Text(title) } icon: { Image.ph(icon, tab == item ? .fill : .regular) }
         }
-        // The tab bar only shows counts; this counts the rooms with something new
-        .badge(unreadRooms(item))
-    }
-
-    private func unreadRooms(_ item: Tab) -> Int {
-        let rooms: [RoomSummary]
-        switch item {
-        case .home: rooms = roomList.rooms(for: .home)
-        case .dms: rooms = roomList.rooms(for: .dms)
-        case .spaces: rooms = roomList.spaces.flatMap { roomList.rooms(for: .space($0.id)) }
-        case .me: return 0
-        }
-        return Set(rooms.filter { $0.unreadCount > 0 || $0.mentionCount > 0 }.map(\.id)).count
+        .badge(unread.mentions)
     }
 
     private var spacesUnread: UnreadState {
-        roomList.spaces.reduce(into: UnreadState()) { state, space in
-            let unread = roomList.unreadState(of: .space(space.id))
-            state.unread = state.unread || unread.unread
-            state.mention = state.mention || unread.mention
-        }
+        let rooms = Dictionary(roomList.spaces.flatMap { roomList.rooms(for: .space($0.id)) }.map { ($0.id, $0) },
+                               uniquingKeysWith: { a, _ in a })
+        return rooms.values.reduce(into: UnreadState()) { $0.add($1.unreadState) }
     }
 
     /// The tab bar takes only an image and tints it, so the avatar is drawn round and kept in colour
     /// The avatar as a tab bar image (tab items only take images): the picture, or the same
     /// coloured fallback avatars show everywhere else
     @MainActor
-    private var totalUnread: Int {
-        roomList.joinedRooms.filter { $0.unreadCount > 0 || $0.mentionCount > 0 }.count
+    private var badgeCounts: [Int] {
+        let rooms = roomList.joinedRooms
+        return [rooms.filter { $0.unreadNotifications > 0 }.count,
+                rooms.filter { $0.markedUnread && $0.unreadNotifications == 0 }.count]
     }
 
     @MainActor

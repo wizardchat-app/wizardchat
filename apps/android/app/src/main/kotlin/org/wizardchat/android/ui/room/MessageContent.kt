@@ -129,6 +129,9 @@ import org.wizardchat.android.ui.trPlural
 import org.wizardchat.core.MediaSource
 import org.wizardchat.core.ThreadSummaryView
 import org.wizardchat.tokens.WZ
+import androidx.compose.runtime.compositionLocalOf
+import org.wizardchat.core.ThreadUnread
+import org.wizardchat.android.ui.UnreadDot
 
 /** Whether media should start covered: spoilers always, otherwise by the "Show media" setting */
 @Composable
@@ -1035,8 +1038,11 @@ fun ReadReceiptsView(roomId: String, userIds: List<String>, readAt: Map<String, 
     }
 }
 
+val LocalThreadUnreads = compositionLocalOf { emptyMap<String, ThreadUnread>() }
+
 @Composable
-fun ThreadSummaryBadge(thread: ThreadSummaryView, roomId: String, onOpen: () -> Unit) {
+fun ThreadSummaryBadge(thread: ThreadSummaryView, roomId: String, rootId: String?, onOpen: () -> Unit) {
+    val unread = rootId?.let { LocalThreadUnreads.current[it] }
     val latest = thread.latestSummary?.lineSequence()?.firstOrNull()?.trim()?.takeIf { it.isNotEmpty() }
     val preview = when {
         thread.latestRedacted -> tr("timeline.messageDeleted")
@@ -1057,7 +1063,20 @@ fun ThreadSummaryBadge(thread: ThreadSummaryView, roomId: String, onOpen: () -> 
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3),
     ) {
-        thread.latestSender?.let { ReceiptAvatar(roomId, it, WZ.SizeAvatar.xs) }
+        thread.latestSender?.let {
+            Box {
+                ReceiptAvatar(roomId, it, WZ.SizeAvatar.xs)
+                if (unread != null) {
+                    UnreadDot(
+                        unread.mentions > 0,
+                        Modifier
+                            .align(Alignment.BottomEnd)
+                            .offset(x = WZ.Space.space1, y = WZ.Space.space1)
+                            .border(WZ.BorderWidth.thick, theme.fill, CircleShape),
+                    )
+                }
+            }
+        }
         Text(
             trPlural("timeline.threadReplies", thread.replies.toInt(), thread.replies.toInt()),
             style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold),

@@ -85,7 +85,7 @@ pub use room_admin::{
 };
 pub use room_details::{Member, RoomDetails, RoomPermissions};
 pub use rooms::{CreateRoomOptions, InviteInfo, LastMessage, RoomFilter, RoomKind, RoomSummary};
-pub use rooms::{UnreadMention, UnreadThread};
+pub use rooms::{ThreadUnread, UnreadMention, UnreadThread};
 pub use sections::RoomSection;
 pub use session::{Session, StoreConfig};
 pub use settings::{

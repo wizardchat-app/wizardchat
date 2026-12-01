@@ -3,7 +3,7 @@ import type { RoomSummary } from '@wizardchat/core';
 import { getMatrixClient } from '@/client/initMatrix';
 import { useAllRooms } from '@/app/data';
 import { formatUserId } from '@/util/matrix';
-import { getRoomUnreadCount, roomHasUnreadMention } from '@/util/mentions';
+import { roomUnreadState, type UnreadState } from '@/util/mentions';
 
 export interface DmEntry {
   room: RoomSummary;
@@ -12,8 +12,7 @@ export interface DmEntry {
   partnerName: string;
   partnerAvatarMxc: string | null;
   avatarMxc: string | null;
-  unreadCount: number;
-  hasNotif: boolean;
+  unread: UnreadState;
 }
 
 /** Joined direct chats, most recently active first */
@@ -30,8 +29,7 @@ export function useDms(): DmEntry[] {
           partnerName: room.dmUserName ?? formatUserId(room.dmUserId ?? room.id),
           partnerAvatarMxc: room.dmUserAvatar,
           avatarMxc: room.avatarUrl ?? room.dmUserAvatar,
-          unreadCount: getRoomUnreadCount(room),
-          hasNotif: roomHasUnreadMention(room),
+          unread: roomUnreadState(room),
         }))
         .sort((a, b) => {
           const at = a.room.lastActivity ?? 0;

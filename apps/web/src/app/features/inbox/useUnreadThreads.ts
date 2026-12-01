@@ -16,6 +16,7 @@ export interface UnreadThreadEntry {
   senderName: string;
   latestBody: string | null;
   unread: number;
+  mentions: number;
   ts: number;
   kind: 'room' | 'dm';
 }
@@ -57,6 +58,7 @@ export function useUnreadThreads(enabled: boolean) {
           senderName: thread.latestSenderName || formatUserId(thread.latestSender),
           latestBody: thread.latestBody,
           unread: thread.unread,
+          mentions: thread.mentions,
           ts: thread.latestTimestamp,
           kind: dmPartnerId ? 'dm' : 'room',
         });

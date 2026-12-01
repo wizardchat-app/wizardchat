@@ -414,10 +414,33 @@ impl WizardClient {
         })
     }
 
-    /// Moves the read receipt (unthreaded) and the fully-read marker to the room's latest
-    /// message, as "Mark as read" does; a private receipt isn't shown to others.
+    /// "Mark as read": the room and all its threads, up to the latest message (a private
+    /// receipt isn't shown to others). Opening a room only reads its main timeline.
     pub async fn mark_room_as_read(&self, room_id: &str, private: bool) -> Result<()> {
-        mark_room_read(&self.room(room_id)?, private).await
+        let room = self.room(room_id)?;
+        mark_room_read(&room, private).await?;
+        let latest = match room.event_cache().await {
+            Ok((cache, _drop)) => cache
+                .rfind_map_event_in_memory_by(|event| receiptable(event.raw(), true))
+                .await
+                .ok()
+                .flatten(),
+            Err(_) => None,
+        };
+        if let Some(event_id) = latest {
+            let receipt_type = if private {
+                ReceiptType::ReadPrivate
+            } else {
+                ReceiptType::Read
+            };
+            room.send_single_receipt(
+                receipt_type,
+                matrix_sdk::ruma::events::receipt::ReceiptThread::Unthreaded,
+                event_id,
+            )
+            .await?;
+        }
+        Ok(())
     }
 
     /// Joins the room that replaced an upgraded one, through the server of whoever upgraded it.
@@ -536,7 +559,7 @@ async fn mark_room_read(room: &matrix_sdk::Room, private: bool) -> Result<()> {
         StoredReceiptType::Read
     };
     let receipt = room
-        .load_user_receipt(stored_type, &ReceiptThread::Unthreaded, room.own_user_id())
+        .load_user_receipt(stored_type, &ReceiptThread::Main, room.own_user_id())
         .await?
         .map(|(id, _)| id);
     let fully_read = room
@@ -548,13 +571,17 @@ async fn mark_room_read(room: &matrix_sdk::Room, private: bool) -> Result<()> {
         room.set_unread_flag(false).await?;
         return Ok(());
     }
-    let receipts = Receipts::new().fully_read_marker(event_id.clone());
-    let receipts = if private {
-        receipts.private_read_receipt(event_id)
+    // A main-timeline receipt, so reading the room leaves its threads unread
+    room.send_multiple_receipts(Receipts::new().fully_read_marker(event_id.clone()))
+        .await?;
+    let receipt_type = if private {
+        ReceiptType::ReadPrivate
     } else {
-        receipts.public_read_receipt(event_id)
+        ReceiptType::Read
     };
-    room.send_multiple_receipts(receipts).await?;
+    room.send_single_receipt(receipt_type, ReceiptThread::Main, event_id)
+        .await?;
+    room.set_unread_flag(false).await?;
     Ok(())
 }
 
@@ -1375,7 +1402,7 @@ impl RoomTimeline {
     }
 
     /// Marks the room read up to its latest message (receipt and fully-read marker); in a
-    /// thread, sends a threaded and an unthreaded receipt on its latest message.
+    /// thread, sends only a receipt for that thread, so the main timeline stays unread.
     pub async fn mark_as_read(&self, private: bool) -> Result<()> {
         let room = self.timeline.room();
         let Some(root) = &self.thread_root else {
@@ -1395,18 +1422,13 @@ impl RoomTimeline {
         } else {
             (ReceiptType::Read, StoredReceiptType::Read)
         };
-        for thread in [
-            ReceiptThread::Thread(root.clone()),
-            ReceiptThread::Unthreaded,
-        ] {
-            let current = room
-                .load_user_receipt(stored.clone(), &thread, room.own_user_id())
-                .await?
-                .map(|(id, _)| id);
-            if current.as_ref() != Some(&event_id) {
-                room.send_single_receipt(receipt.clone(), thread, event_id.clone())
-                    .await?;
-            }
+        let thread = ReceiptThread::Thread(root.clone());
+        let current = room
+            .load_user_receipt(stored, &thread, room.own_user_id())
+            .await?
+            .map(|(id, _)| id);
+        if current.as_ref() != Some(&event_id) {
+            room.send_single_receipt(receipt, thread, event_id).await?;
         }
         Ok(())
     }

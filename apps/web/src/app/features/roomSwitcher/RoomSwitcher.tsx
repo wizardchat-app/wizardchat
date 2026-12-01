@@ -176,8 +176,8 @@ export function RoomSwitcher() {
     const matchesScope = (e: RoomEntry) => scope === null || e.kind === scope;
     const matchesText = (e: RoomEntry) => !searchText || e.name.toLowerCase().includes(searchText);
     const byActivity = (a: RoomEntry, b: RoomEntry) =>
-      Number(b.highlight) - Number(a.highlight) ||
-      b.unread - a.unread ||
+      b.mentions - a.mentions ||
+      Number(b.unread) - Number(a.unread) ||
       b.lastActiveTs - a.lastActiveTs;
 
     if (inForwardMode) {

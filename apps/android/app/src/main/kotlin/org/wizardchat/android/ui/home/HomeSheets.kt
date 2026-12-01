@@ -44,6 +44,7 @@ import org.wizardchat.android.LocalSession
 import org.wizardchat.android.matrix.RoomListModel
 import org.wizardchat.android.matrix.SidebarSelection
 import org.wizardchat.android.matrix.UnreadState
+import org.wizardchat.android.matrix.canMarkRead
 import org.wizardchat.android.ui.Avatar
 import org.wizardchat.android.ui.BarButton
 import org.wizardchat.android.ui.BarTextButton
@@ -70,6 +71,7 @@ import org.wizardchat.android.ui.theme.wizardFont
 import org.wizardchat.android.ui.tr
 import org.wizardchat.core.SpaceSummary
 import org.wizardchat.tokens.WZ
+import org.wizardchat.android.ui.MentionBadge
 
 /** The Spaces tab: a grid of the joined spaces, plus "Create or join" and "Explore" */
 @Composable
@@ -108,6 +110,7 @@ fun SpacesScreen(roomList: RoomListModel, onCreateSpace: () -> Unit, onExplore: 
                 SpaceGridItem(
                     space,
                     roomList.unreadState(SidebarSelection.Space(space.id)),
+                    canMarkRead = roomList.rooms(SidebarSelection.Space(space.id)).any { it.canMarkRead },
                     onMarkRead = { scope.launch { roomList.markAsRead(roomList.rooms(SidebarSelection.Space(space.id))) } },
                     onSettings = { settingsSpace = space },
                     onLeave = { leavingSpace = space },
@@ -133,6 +136,7 @@ fun SpacesScreen(roomList: RoomListModel, onCreateSpace: () -> Unit, onExplore: 
 private fun SpaceGridItem(
     space: SpaceSummary,
     unread: UnreadState,
+    canMarkRead: Boolean,
     onMarkRead: () -> Unit,
     onSettings: () -> Unit,
     onLeave: () -> Unit,
@@ -147,7 +151,7 @@ private fun SpaceGridItem(
             menuOpen,
             { menuOpen = false },
             listOfNotNull(
-                if (unread.unread) MenuItem(tr("common.markRead"), "envelope-simple-open") { onMarkRead() } else null,
+                if (canMarkRead) MenuItem(tr("common.markRead"), "envelope-simple-open") { onMarkRead() } else null,
                 MenuItem(tr("common.copyLink"), "link-simple") {
                     copyToClipboard("https://matrix.to/#/${space.id}", L10n.format("timeline.linkCopied"))
                 },
@@ -167,14 +171,22 @@ private fun SpaceTile(name: String, unread: UnreadState, modifier: Modifier = Mo
     ) {
         Box {
             icon()
-            if (unread.unread) {
+            if (unread.mention) {
+                MentionBadge(
+                    unread.mentions,
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .offset(x = WZ.Space.space3, y = -WZ.Space.space2)
+                        .border(WZ.BorderWidth.thick, theme.bgPrimary, CircleShape),
+                )
+            } else if (unread.unread) {
                 Box(
                     Modifier
                         .align(Alignment.TopEnd)
                         .offset(x = WZ.Space.space2, y = -WZ.Space.space2)
                         .size(WZ.Space.space6)
                         .clip(CircleShape)
-                        .background(if (unread.mention) theme.mention else theme.accent)
+                        .background(theme.accent)
                         .border(WZ.BorderWidth.thick, theme.bgPrimary, CircleShape),
                 )
             }

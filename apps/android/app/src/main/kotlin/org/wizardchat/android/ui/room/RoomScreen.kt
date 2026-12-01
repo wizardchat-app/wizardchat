@@ -123,9 +123,7 @@ import org.wizardchat.android.matrix.PacksStore
 import org.wizardchat.android.matrix.RecentEmoji
 import org.wizardchat.android.matrix.TimelineModel
 import org.wizardchat.android.matrix.displayName
-import org.wizardchat.android.matrix.mentionCount
 import org.wizardchat.android.matrix.canSendMessage
-import org.wizardchat.android.matrix.unreadCount
 import org.wizardchat.android.ui.Avatar
 import org.wizardchat.android.ui.BarButton
 import org.wizardchat.android.ui.ConfirmDialog
@@ -165,6 +163,9 @@ import org.wizardchat.core.RoomSummary
 import org.wizardchat.core.WizardClient
 import org.wizardchat.tokens.WZ
 import org.wizardchat.android.matrix.title
+import org.wizardchat.core.ThreadUnread
+import org.wizardchat.android.matrix.UnreadState
+import org.wizardchat.android.ui.UnreadDot
 
 /** What a message row can do; null actions (settings preview, pinned list) make it read-only */
 class MessageActions(
@@ -350,7 +351,7 @@ fun RoomScreen(room: RoomSummary, client: WizardClient, onBack: () -> Unit, thre
     LaunchedEffect(timeline.entries.isEmpty()) {
         if (timeline.entries.isEmpty() || positioned) return@LaunchedEffect
         positioned = true
-        if (threadRoot == null && (room.unreadCount > 0 || room.mentionCount > 0)) openAtFirstUnread()
+        if (threadRoot == null && (room.unreadMessages > 0 || room.markedUnread)) openAtFirstUnread()
         timeline.markAsRead(prefs.sendReadReceipts)
     }
     LaunchedEffect(timeline.entries.lastOrNull()?.id) {
@@ -441,10 +442,19 @@ fun RoomScreen(room: RoomSummary, client: WizardClient, onBack: () -> Unit, thre
         }
     }
 
+    var threadUnreads by remember(room.id) { mutableStateOf(emptyMap<String, ThreadUnread>()) }
+    val threadSignature = timeline.entries.mapNotNull { e -> e.thread?.let { "${e.id}|${it.replies}|${it.latestEventId}" } } +
+        listOf("${room.unreadMessages}|${room.unreadMentions}|${room.unreadThreads}|$showThreads")
+    LaunchedEffect(threadSignature) {
+        if (threadRoot != null) return@LaunchedEffect
+        runCatching { client.threadUnreads(room.id) }.onSuccess { list -> threadUnreads = list.associateBy { it.rootEventId } }
+    }
+    CompositionLocalProvider(LocalThreadUnreads provides threadUnreads) {
     Column(Modifier.fillMaxSize().background(theme.bgSecondary)) {
         RoomTopBar(room, onBack, onShowSettings = { showSettings = true }, onCall = ::startCall,
             inCall = room.inCall || calls.isInCall(room.id),
-            inThread = threadRoot != null, onShowThreads = { showThreads = true })
+            inThread = threadRoot != null, onShowThreads = { showThreads = true },
+            threadsUnread = threadUnreads.values.fold(UnreadState()) { s, t -> s + UnreadState(t.unread > 0, t.mentions.toInt()) })
         Box(Modifier.weight(1f).fillMaxWidth()) {
             LazyColumn(
                 Modifier.fillMaxSize(),
@@ -533,6 +543,7 @@ fun RoomScreen(room: RoomSummary, client: WizardClient, onBack: () -> Unit, thre
             )
         }
     }
+    }
 
     if (showSettings) {
         RoomSettingsSheet(
@@ -550,7 +561,7 @@ fun RoomScreen(room: RoomSummary, client: WizardClient, onBack: () -> Unit, thre
         )
     }
     if (showThreads) {
-        ThreadListSheet(room, client, onDismiss = { showThreads = false }) { root ->
+        ThreadListSheet(room, client, threadUnreads, onDismiss = { showThreads = false }) { root ->
             showThreads = false
             navigator.push(Route.Thread(room.id, root))
         }
@@ -597,6 +608,7 @@ private fun RoomTopBar(
     inCall: Boolean,
     inThread: Boolean,
     onShowThreads: () -> Unit,
+    threadsUnread: UnreadState,
 ) {
     RoomHeader(
         room,
@@ -605,7 +617,10 @@ private fun RoomTopBar(
         title = { if (inThread) ThreadTitle(room) else RoomTitle(room) },
     ) {
         if (!inThread) {
-            BarButton("chat-dots", tr("timeline.threads"), onShowThreads, tint = theme.textPrimary)
+            BarButton(
+                "chat-dots", tr("timeline.threads"), onShowThreads, tint = theme.textPrimary,
+                badge = if (threadsUnread.unread) ({ UnreadDot(threadsUnread.mention) }) else null,
+            )
             Box {
                 var callMenu by remember { mutableStateOf(false) }
                 BarButton("phone", tr("call.startCall"), { callMenu = true }, enabled = !inCall)
@@ -1105,7 +1120,7 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
                         val thread = entry.thread
                         val openThread = actions?.openThread
                         if (thread != null && thread.replies > 0 && actions != null && openThread != null) {
-                            ThreadSummaryBadge(thread, actions.roomId) { openThread(entry) }
+                            ThreadSummaryBadge(thread, actions.roomId, entry.eventId) { openThread(entry) }
                         }
                     }
                     if (receiptRoomId != null) {
@@ -1185,7 +1200,7 @@ private fun CaptionText(caption: String, entry: ChatEntry, style: TextStyle, onM
             prefs.prettifyLinks,
             theme.linkColor,
             mentions = entry.mentions,
-            mentionColors = MentionColors(theme.mention, theme.accent),
+            mentionColors = MentionColors(theme.danger, theme.accent),
             onMention = onMention,
         ),
         style = style,
@@ -1241,7 +1256,7 @@ private fun TextContent(
                     text = style,
                     color = if (kind.isNotice) theme.textMuted else theme.textPrimary,
                     linkColor = if (linkOnAccent) theme.textOnAccent else theme.linkColor,
-                    mentionColors = MentionColors(theme.mention, if (linkOnAccent) theme.textOnAccent else theme.accent),
+                    mentionColors = MentionColors(theme.danger, if (linkOnAccent) theme.textOnAccent else theme.accent),
                     mentions = entry.mentions,
                     revealSpoilers = spoilersRevealed || entry.spoilers.isEmpty(),
                     prettifyLinks = prefs.prettifyLinks,
@@ -1275,7 +1290,7 @@ private fun TextContent(
                 if (spoilersRevealed) emptyList() else entry.spoilers,
                 theme.textMuted,
                 entry.mentions,
-                MentionColors(theme.mention, if (linkOnAccent) theme.textOnAccent else theme.accent),
+                MentionColors(theme.danger, if (linkOnAccent) theme.textOnAccent else theme.accent),
                 onMention,
             )
             val edited = tr("timeline.edited")

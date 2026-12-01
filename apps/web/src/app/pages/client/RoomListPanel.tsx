@@ -108,6 +108,7 @@ import {
 import { usePrompt } from '@/app/hooks/usePrompt';
 import { useConfirm } from '@/app/hooks/useConfirm';
 import { isVoiceRoom } from '@/util/matrix';
+import { NO_UNREAD, sumUnread, type UnreadState } from '@/util/mentions';
 
 const LIST_OVERSCAN = 5;
 
@@ -122,8 +123,7 @@ type HomeListItem =
       kind: 'header';
       itemKey: string;
       label: string;
-      hasNotif: boolean;
-      hasMention: boolean;
+      unread: UnreadState;
       showAdd: boolean;
     }
   | SectionListItem
@@ -141,8 +141,7 @@ type SectionListItem = {
   kind: 'section';
   key: string;
   section: RoomSection;
-  hasNotif: boolean;
-  hasMention: boolean;
+  unread: UnreadState;
 };
 
 const SECTION_ROWS = 'section';
@@ -197,11 +196,7 @@ function SubspaceCategoryHeader({
             .join(' ')}
         />
         <span className={css.subspaceSpacer} />
-        {item.hasNotif && (
-          <span
-            className={item.hasMention ? css.subspaceUnreadDotMention : css.subspaceUnreadDot}
-          />
-        )}
+        <UnreadDot unread={item.unread} />
       </button>
       <Tooltip content={t('room.create.title')}>
         <button
@@ -235,12 +230,18 @@ function SubspaceCategoryHeader({
   );
 }
 
+function UnreadDot({ unread }: { unread: UnreadState }) {
+  if (!unread.unread) return null;
+  return (
+    <span className={unread.mentions > 0 ? css.subspaceUnreadDotMention : css.subspaceUnreadDot} />
+  );
+}
+
 function HomeCategoryHeader({
   label,
   isClosed,
   onToggle,
-  hasNotif,
-  hasMention,
+  unread,
   showAdd,
   addLabel,
   onAdd,
@@ -249,8 +250,7 @@ function HomeCategoryHeader({
   label: string;
   isClosed: boolean;
   onToggle: () => void;
-  hasNotif?: boolean;
-  hasMention?: boolean;
+  unread?: UnreadState;
   showAdd?: boolean;
   addLabel?: string;
   onAdd?: (e: React.MouseEvent) => void;
@@ -277,9 +277,7 @@ function HomeCategoryHeader({
             .join(' ')}
         />
         <span className={css.subspaceSpacer} />
-        {hasNotif && (
-          <span className={hasMention ? css.subspaceUnreadDotMention : css.subspaceUnreadDot} />
-        )}
+        {unread && <UnreadDot unread={unread} />}
       </button>
       {showAdd && onAdd && (
         <Tooltip content={addLabel ?? t('room.create.title')}>
@@ -604,8 +602,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
         label={item.section.name}
         isClosed={isCollapsed(item.key)}
         onToggle={() => toggleCategory(item.key)}
-        hasNotif={item.hasNotif}
-        hasMention={item.hasMention}
+        unread={item.unread}
         showAdd
         onAdd={() =>
           setCreateRoomOpen({
@@ -673,14 +670,12 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
             .filter((i): i is HierarchyRoomItem => i.kind === 'room');
           const key = `${currentSpaceId}::${sec.tag}`;
           const closed = isCollapsed(key);
-          const hasMention = rooms.some((r) => r.entry.hasNotif);
           const out: SpaceListItem[] = [
             {
               kind: 'section',
               key,
               section: sec,
-              hasMention,
-              hasNotif: hasMention || rooms.some((r) => r.entry.unreadCount > 0),
+              unread: sumUnread(rooms.map((r) => r.entry.unread)),
             },
           ];
           for (const room of rooms) {
@@ -693,8 +688,6 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
     const items: SpaceListItem[] = [];
     if (favRooms.length > 0 && spaceFavKey) {
       const favClosed = isCollapsed(spaceFavKey);
-      const favHasMention = favRooms.some((r) => r.entry.hasNotif);
-      const favHasNotif = favHasMention || favRooms.some((r) => r.entry.unreadCount > 0);
       items.push({
         kind: 'header',
         item: {
@@ -703,8 +696,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
           categoryKey: spaceFavKey,
           name: t('nav.favourites'),
           avatarMxc: null,
-          hasNotif: favHasNotif,
-          hasMention: favHasMention,
+          unread: sumUnread(favRooms.map((r) => r.entry.unread)),
           isRoot: false,
           depth: 0,
         },
@@ -731,8 +723,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
           categoryKey: `${currentSpaceId}::${currentSpaceId}`,
           name: '',
           avatarMxc: null,
-          hasNotif: false,
-          hasMention: false,
+          unread: NO_UNREAD,
           isRoot: true,
           depth: 0,
         },
@@ -876,10 +867,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
         ...homeRooms.map((entry) => ({ kind: 'room' as const, entry })),
         ...dms.map((entry) => ({ kind: 'dm' as const, entry })),
       ];
-      const unread = (rows: HomeRow[]) => {
-        const hasMention = rows.some((r) => r.entry.hasNotif);
-        return { hasMention, hasNotif: hasMention || rows.some((r) => r.entry.unreadCount > 0) };
-      };
+      const unread = (rows: HomeRow[]) => sumUnread(rows.map((r) => r.entry.unread));
       const pushRows = (key: string, rows: HomeRow[]) => {
         const closed = isCollapsed(key);
         for (const row of rows) {
@@ -888,7 +876,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
         }
       };
       const pushHeader = (itemKey: string, label: string, rows: HomeRow[], showAdd: boolean) => {
-        items.push({ kind: 'header', itemKey, label, showAdd, ...unread(rows) });
+        items.push({ kind: 'header', itemKey, label, showAdd, unread: unread(rows) });
         pushRows(itemKey, rows);
       };
 
@@ -933,7 +921,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
           if (!sec) continue;
           const rows = grouped.bySection.get(sec.tag)!;
           const key = `${HOME_SPACE}::${sec.tag}`;
-          items.push({ kind: 'section', key, section: sec, ...unread(rows) });
+          items.push({ kind: 'section', key, section: sec, unread: unread(rows) });
           pushRows(key, rows);
         }
       }
@@ -957,13 +945,11 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
         const entries = grouped.bySection.get(sec.tag)!;
         const key = `${HOME_SPACE}::${sec.tag}`;
         const closed = isCollapsed(key);
-        const hasMention = entries.some((entry) => entry.hasNotif);
         items.push({
           kind: 'section',
           key,
           section: sec,
-          hasMention,
-          hasNotif: hasMention || entries.some((entry) => entry.unreadCount > 0),
+          unread: sumUnread(entries.map((entry) => entry.unread)),
         });
         for (const entry of entries) {
           if (closed && !keepVisible(entry.roomId)) continue;
@@ -974,14 +960,11 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
 
     const items: HomeListItem[] = [];
     const pushSection = (itemKey: string, entries: RoomEntry[]) => {
-      const hasMention = entries.some((entry) => entry.hasNotif);
-      const hasNotif = hasMention || entries.some((entry) => entry.unreadCount > 0);
       items.push({
         kind: 'header',
         itemKey,
         label: itemKey === HOME_FAVOURITES_CATEGORY ? t('nav.favourites') : t('nav.rooms'),
-        hasNotif,
-        hasMention,
+        unread: sumUnread(entries.map((entry) => entry.unread)),
         showAdd: itemKey === HOME_ROOMS_CATEGORY,
       });
       const closed = isCollapsed(itemKey);
@@ -1594,8 +1577,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
                           label={item.item.name}
                           isClosed={isCollapsed(spaceFavKey)}
                           onToggle={() => toggleCategory(spaceFavKey)}
-                          hasNotif={item.item.hasNotif}
-                          hasMention={item.item.hasMention}
+                          unread={item.item.unread}
                         />
                       ) : (
                         <SubspaceCategoryHeader
@@ -1698,8 +1680,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
                         label={item.label}
                         isClosed={isCollapsed(item.itemKey)}
                         onToggle={() => toggleCategory(item.itemKey)}
-                        hasNotif={item.hasNotif}
-                        hasMention={item.hasMention}
+                        unread={item.unread}
                         showAdd={item.showAdd}
                         addLabel={
                           item.itemKey === HOME_DMS_CATEGORY ? t('room.dm.newDm') : undefined

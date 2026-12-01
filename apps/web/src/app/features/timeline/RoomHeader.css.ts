@@ -158,6 +158,11 @@ export const headerThreadDot = style({
   pointerEvents: 'none',
 });
 
+export const headerThreadDotMention = style([
+  headerThreadDot,
+  { backgroundColor: vars.color.danger },
+]);
+
 export const searchBar = style({
   display: 'flex',
   alignItems: 'center',

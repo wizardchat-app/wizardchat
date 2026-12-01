@@ -243,7 +243,7 @@ struct RoomListScreen: View {
         .listRowBackground(theme.bgPrimary)
         .listRowSeparator(.hidden)
         .swipeActions(edge: .leading) {
-            let unread = room.unreadCount > 0 || room.mentionCount > 0 || room.unreadMessages > 0
+            let unread = room.canMarkRead
             Button {
                 Task { await roomList.setRead(room, read: unread) }
             } label: {
@@ -259,7 +259,7 @@ struct RoomListScreen: View {
             .tint(theme.danger)
         }
         .contextMenu {
-            let unread = room.unreadCount > 0 || room.mentionCount > 0 || room.unreadMessages > 0
+            let unread = room.canMarkRead
             if room.isVoice {
                 Button { roomOpener.openChat(room.id) } label: {
                     Label(menu: String(localized: "room.openChat"), icon: "ph-chat-text-regular")
@@ -398,9 +398,8 @@ struct RoomListScreen: View {
 
     @ViewBuilder
     private func collapsedBadge(_ group: RoomGroup) -> some View {
-        let unread = group.rooms.reduce(0) { $0 + max($1.unreadCount, $1.mentionCount) }
-        if unread > 0 {
-            UnreadBadge(count: unread, isMention: group.rooms.contains { $0.mentionCount > 0 })
+        if group.rooms.contains(where: \.isUnread) {
+            UnreadDot(mention: group.rooms.contains { $0.mentionCount > 0 })
         }
     }
 
@@ -506,7 +505,7 @@ private struct InboxButton: View {
                 .overlay(alignment: .topTrailing) {
                     if badge {
                         Circle()
-                            .fill(mentions ? theme.mention : theme.accent)
+                            .fill(mentions ? theme.danger : theme.accent)
                             .frame(width: WZ.Space.space4, height: WZ.Space.space4)
                             .offset(x: WZ.Space.space2, y: -WZ.Space.space1)
                     }
@@ -549,8 +548,7 @@ struct RoomRow: View {
              room.isVoice || inCall ? .regular : .bold, size: size)
             .foregroundStyle(inCall ? theme.success : theme.textMuted)
     }
-    private var hasUnread: Bool { room.unreadCount > 0 || room.mentionCount > 0 }
-    private var hasActivity: Bool { !muted && !hasUnread && room.unreadMessages > 0 }
+    private var hasUnread: Bool { room.isUnread }
 
     var body: some View {
         HStack(spacing: WZ.Space.space5) {
@@ -573,8 +571,8 @@ struct RoomRow: View {
             VStack(alignment: .leading, spacing: WZ.Space.space2) {
                 Text(room.title)
                     .italic(room.isEmpty)
-                    .font(.wizard(WZ.FontSize.lg, hasUnread || hasActivity ? .semibold : .regular))
-                    .foregroundStyle(hasUnread || hasActivity ? theme.textPrimary : theme.textPrimary.opacity(0.85))
+                    .font(.wizard(WZ.FontSize.lg, hasUnread ? .semibold : .regular))
+                    .foregroundStyle(hasUnread ? theme.textPrimary : theme.textPrimary.opacity(0.85))
                     .lineLimit(1)
                 if room.isVoice && inCall {
                     ParticipantStack(roomId: room.id, userIds: room.callParticipants)
@@ -593,13 +591,7 @@ struct RoomRow: View {
                     .foregroundStyle(theme.textMuted)
                     .accessibilityLabel(String(localized: "room.notifications.mute"))
             }
-            if room.mentionCount > 0 {
-                UnreadBadge(count: room.mentionCount, isMention: true)
-            } else if room.unreadCount > 0 {
-                UnreadBadge(count: room.unreadCount, isMention: false)
-            } else if hasActivity {
-                Circle().fill(theme.textPrimary).frame(width: WZ.Space.space4, height: WZ.Space.space4)
-            }
+            UnreadIndicator(unread: room.unreadState)
         }
         .padding(.vertical, prefs.roomRowPadding)
         .contentShape(Rectangle())

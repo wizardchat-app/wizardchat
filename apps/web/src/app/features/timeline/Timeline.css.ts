@@ -1633,13 +1633,13 @@ globalStyle('a.mention-pill.room-pill:hover', {
 });
 
 globalStyle('.mention-pill-self', {
-  backgroundColor: `color-mix(in srgb, ${vars.color.mention} 18%, transparent)`,
-  color: vars.color.mention,
+  backgroundColor: `color-mix(in srgb, ${vars.color.danger} 18%, transparent)`,
+  color: vars.color.danger,
 });
 
 globalStyle('.room-mention', {
-  backgroundColor: `color-mix(in srgb, ${vars.color.mention} 16%, transparent)`,
-  color: vars.color.mention,
+  backgroundColor: `color-mix(in srgb, ${vars.color.danger} 16%, transparent)`,
+  color: vars.color.danger,
   borderRadius: '3px',
   padding: '0 2px',
   fontWeight: 600,
@@ -1647,8 +1647,8 @@ globalStyle('.room-mention', {
 });
 
 globalStyle('.mention-pill.room-mention-pill', {
-  backgroundColor: `color-mix(in srgb, ${vars.color.mention} 22%, transparent)`,
-  color: vars.color.mention,
+  backgroundColor: `color-mix(in srgb, ${vars.color.danger} 22%, transparent)`,
+  color: vars.color.danger,
 });
 
 const bubbleClasses = [
@@ -1661,7 +1661,7 @@ const bubbleSelector = (descendant: string) =>
   bubbleClasses.map((c) => `${c} ${descendant}`).join(', ');
 
 // Classic bubbles: other users' pills take the bubble's text colour so they read on any bubble;
-// self and room mentions keep the mention colour from the rules above
+// self and room mentions keep the danger colour from the rules above
 globalStyle(bubbleSelector('.mention-pill:not(.mention-pill-self):not(.room-mention-pill)'), {
   color: 'inherit',
   backgroundColor: 'color-mix(in srgb, currentColor 14%, transparent)',
@@ -1804,6 +1804,11 @@ export const threadBadgeDot = style({
   backgroundColor: vars.color.accent,
   boxShadow: `0 0 0 2px ${vars.color.bgSecondary}`,
 });
+
+export const threadBadgeDotMention = style([
+  threadBadgeDot,
+  { backgroundColor: vars.color.danger },
+]);
 
 export const threadBadgeCount = style({
   flexShrink: 0,

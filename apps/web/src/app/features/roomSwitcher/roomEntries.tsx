@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useAllJoinedSpaces, useAllRooms } from '@/app/data';
 import { formatUserId } from '@/util/matrix';
-import { getRoomUnreadCount, roomHasUnreadMention } from '@/util/mentions';
+import { roomUnreadState } from '@/util/mentions';
 import * as css from './RoomSwitcher.css';
 
 export type RoomKind = 'room' | 'dm' | 'space';
@@ -12,8 +12,8 @@ export type RoomEntry = {
   kind: RoomKind;
   isVoice: boolean;
   avatarMxc: string | null;
-  unread: number;
-  highlight: boolean;
+  mentions: number;
+  unread: boolean;
   lastActiveTs: number;
 };
 
@@ -36,8 +36,7 @@ export function useRoomEntries(): RoomEntry[] {
         kind: dm ? 'dm' : 'room',
         isVoice: room.isVoice,
         avatarMxc: dm ? room.dmUserAvatar : room.avatarUrl,
-        unread: getRoomUnreadCount(room),
-        highlight: roomHasUnreadMention(room),
+        ...roomUnreadState(room),
         lastActiveTs: room.lastActivity ?? 0,
       });
     }
@@ -48,8 +47,8 @@ export function useRoomEntries(): RoomEntry[] {
         kind: 'space',
         isVoice: false,
         avatarMxc: space.avatarUrl,
-        unread: 0,
-        highlight: false,
+        mentions: 0,
+        unread: false,
         lastActiveTs: 0,
       });
     }

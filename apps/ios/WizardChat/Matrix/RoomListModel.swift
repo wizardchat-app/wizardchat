@@ -8,6 +8,9 @@ extension RoomSummary: @retroactive Identifiable {
     /// Messages that notify under the room's notification setting (as on the web), or 1 when marked unread
     var unreadCount: Int { unreadNotifications > 0 ? unreadNotifications : markedUnread ? 1 : 0 }
     var mentionCount: Int { unreadMentions }
+    var isUnread: Bool { unreadMentions > 0 || unreadMessages > 0 || markedUnread }
+    var unreadState: UnreadState { UnreadState(unread: isUnread, mentions: unreadMentions) }
+    var canMarkRead: Bool { isUnread || unreadThreads > 0 }
 }
 
 extension SpaceSummary: @retroactive Identifiable {}
@@ -43,7 +46,13 @@ struct RoomGroup: Identifiable {
 
 struct UnreadState {
     var unread = false
-    var mention = false
+    var mentions = 0
+    var mention: Bool { mentions > 0 }
+
+    mutating func add(_ other: UnreadState) {
+        unread = unread || other.unread
+        mentions += other.mentions
+    }
 }
 
 @MainActor
@@ -143,7 +152,7 @@ final class RoomListModel: ObservableObject {
 
     func setRead(_ room: RoomSummary, read: Bool) async {
         if read {
-            try? await client.timeline(roomId: room.id).markAsRead(_private: prefs?.sendReadReceipts == false)
+            try? await client.markRoomAsRead(roomId: room.id, _private: prefs?.sendReadReceipts == false)
         }
         try? await client.setMarkedUnread(roomId: room.id, unread: !read)
     }
@@ -186,10 +195,7 @@ final class RoomListModel: ObservableObject {
     }
 
     func unreadState(of selection: SidebarSelection) -> UnreadState {
-        rooms(for: selection).reduce(into: UnreadState()) { state, room in
-            if room.mentionCount > 0 { state.mention = true }
-            if room.unreadCount > 0 || room.mentionCount > 0 { state.unread = true }
-        }
+        rooms(for: selection).reduce(into: UnreadState()) { $0.add($1.unreadState) }
     }
 
     func rooms(for selection: SidebarSelection) -> [RoomSummary] {

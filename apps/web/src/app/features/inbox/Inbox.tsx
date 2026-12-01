@@ -137,7 +137,7 @@ function InboxContent() {
         >
           {t('inbox.tabInvites')}
           {invites.length > 0 && (
-            <span className={tab === 'invites' ? css.tabCountAccent : css.tabCount}>
+            <span className={css.tabCountAccent}>
               {invites.length > 99 ? '99+' : invites.length}
             </span>
           )}
@@ -151,7 +151,7 @@ function InboxContent() {
         >
           {t('inbox.tabMentions')}
           {mentions.length > 0 && (
-            <span className={tab === 'mentions' ? css.tabCountAccent : css.tabCount}>
+            <span className={css.tabCountDanger}>
               {mentions.length > 99 ? '99+' : mentions.length}
             </span>
           )}
@@ -165,7 +165,13 @@ function InboxContent() {
         >
           {t('inbox.tabThreads')}
           {threads.length > 0 && (
-            <span className={tab === 'threads' ? css.tabCountAccent : css.tabCount}>
+            <span
+              className={
+                threads.some((thread) => thread.mentions > 0)
+                  ? css.tabCountDanger
+                  : css.tabCountAccent
+              }
+            >
               {threads.length > 99 ? '99+' : threads.length}
             </span>
           )}

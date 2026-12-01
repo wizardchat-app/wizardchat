@@ -75,6 +75,14 @@ export const threadTabCountAccent = style([
   },
 ]);
 
+export const threadTabCountDanger = style([
+  threadTabCount,
+  {
+    backgroundColor: vars.color.danger,
+    color: '#fff',
+  },
+]);
+
 export const threadListBody = style({
   flex: 1,
   overflowY: 'auto',

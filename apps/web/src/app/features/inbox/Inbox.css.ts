@@ -57,7 +57,7 @@ export const notifDotMention = style({
   width: '10px',
   height: '10px',
   borderRadius: '50%',
-  backgroundColor: vars.color.mention,
+  backgroundColor: vars.color.danger,
   border: `2px solid ${vars.color.bgPrimary}`,
   pointerEvents: 'none',
 });
@@ -160,6 +160,14 @@ export const tabCountAccent = style([
   tabCount,
   {
     backgroundColor: vars.color.accent,
+    color: '#fff',
+  },
+]);
+
+export const tabCountDanger = style([
+  tabCount,
+  {
+    backgroundColor: vars.color.danger,
     color: '#fff',
   },
 ]);

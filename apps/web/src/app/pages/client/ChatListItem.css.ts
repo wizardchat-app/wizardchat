@@ -190,9 +190,9 @@ export const badgeBump = style({
   animationTimingFunction: 'ease-out',
 });
 
-export const roomBadge = style({
+export const mentionBadge = style({
   marginLeft: 'auto',
-  backgroundColor: vars.color.accent,
+  backgroundColor: vars.color.danger,
   color: '#fff',
   borderRadius: '10px',
   fontSize: '0.72rem',
@@ -202,14 +202,12 @@ export const roomBadge = style({
   textAlign: 'center',
 });
 
-export const roomBadgeNotif = style([roomBadge, { backgroundColor: vars.color.mention }]);
-
-export const activityDot = style({
+export const unreadDot = style({
   marginLeft: 'auto',
   width: '8px',
   height: '8px',
   borderRadius: '50%',
-  backgroundColor: vars.color.textPrimary,
+  backgroundColor: vars.color.accent,
   flexShrink: 0,
 });
 

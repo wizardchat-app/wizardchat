@@ -5,23 +5,35 @@ import WizardChatCore
 
 enum Badge {
     private static let key = "badges"
+    // Rooms marked unread without notifying messages, which the server's push count leaves out
+    private static let markedKey = "markedBadges"
     private static var defaults: UserDefaults? {
         UserDefaults(suiteName: Bundle.main.object(forInfoDictionaryKey: "WZAppGroup") as? String
             ?? "group.org.wizardchat.app")
     }
 
-    static func set(_ count: Int, for userId: String) -> Int {
-        var counts = defaults?.dictionary(forKey: key) as? [String: Int] ?? [:]
-        counts[userId] = count
-        defaults?.set(counts, forKey: key)
-        return counts.values.reduce(0, +)
+    static func set(_ count: Int, marked: Int? = nil, for userId: String) -> Int {
+        store(count, key: key, for: userId)
+        if let marked { store(marked, key: markedKey, for: userId) }
+        return total
     }
 
     static func forget(_ userId: String) -> Int {
+        store(nil, key: key, for: userId)
+        store(nil, key: markedKey, for: userId)
+        return total
+    }
+
+    private static func store(_ count: Int?, key: String, for userId: String) {
         var counts = defaults?.dictionary(forKey: key) as? [String: Int] ?? [:]
-        counts[userId] = nil
+        counts[userId] = count
         defaults?.set(counts, forKey: key)
-        return counts.values.reduce(0, +)
+    }
+
+    private static var total: Int {
+        [key, markedKey].reduce(0) { sum, key in
+            sum + (defaults?.dictionary(forKey: key) as? [String: Int] ?? [:]).values.reduce(0, +)
+        }
     }
 }
 

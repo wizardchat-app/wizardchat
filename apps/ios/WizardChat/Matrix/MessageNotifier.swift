@@ -242,9 +242,9 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
         if !ids.isEmpty { center.removeDeliveredNotifications(withIdentifiers: ids) }
     }
 
-    func updateBadge(_ count: Int) {
+    func updateBadge(_ count: Int, marked: Int) {
         guard let userId = roomList?.client.userId ?? SessionStore.active()?.session.userId else { return }
-        UNUserNotificationCenter.current().setBadgeCount(Badge.set(count, for: userId))
+        UNUserNotificationCenter.current().setBadgeCount(Badge.set(count, marked: marked, for: userId))
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,

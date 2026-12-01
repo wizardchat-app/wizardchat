@@ -2562,6 +2562,19 @@ public struct ThreadSummaryView: Codable, Hashable, Sendable {
     }
 }
 
+/// A thread's unread replies, for the dots on its summary and the threads button
+public struct ThreadUnread: Codable, Hashable, Sendable {
+    public var rootEventId: String
+    public var unread: Int
+    public var mentions: Int
+
+    public init(rootEventId: String, unread: Int, mentions: Int) {
+        self.rootEventId = rootEventId
+        self.unread = unread
+        self.mentions = mentions
+    }
+}
+
 /// One row of a room's timeline.
 public enum TimelineEntry: Codable, Hashable, Sendable {
     public struct Event: Codable, Hashable, Sendable {
@@ -2847,16 +2860,18 @@ public struct UnreadThread: Codable, Hashable, Sendable {
     public var rootEventId: String
     public var rootBody: String?
     public var unread: Int
+    public var mentions: Int
     public var latestEventId: String
     public var latestSender: String
     public var latestSenderName: String?
     public var latestBody: String?
     public var latestTimestamp: Int
 
-    public init(rootEventId: String, rootBody: String? = nil, unread: Int, latestEventId: String, latestSender: String, latestSenderName: String? = nil, latestBody: String? = nil, latestTimestamp: Int) {
+    public init(rootEventId: String, rootBody: String? = nil, unread: Int, mentions: Int, latestEventId: String, latestSender: String, latestSenderName: String? = nil, latestBody: String? = nil, latestTimestamp: Int) {
         self.rootEventId = rootEventId
         self.rootBody = rootBody
         self.unread = unread
+        self.mentions = mentions
         self.latestEventId = latestEventId
         self.latestSender = latestSender
         self.latestSenderName = latestSenderName
@@ -3523,6 +3538,10 @@ public final class WizardClient: Remote, @unchecked Sendable {
 
     public func unreadThreads(roomId: String) async throws -> [UnreadThread] {
         try await call("WizardClient.unreadThreads", [.value(roomId)])
+    }
+
+    public func threadUnreads(roomId: String) async throws -> [ThreadUnread] {
+        try await call("WizardClient.threadUnreads", [.value(roomId)])
     }
 
     /// Calls `listener` with diffs of every joined space, subspaces included.

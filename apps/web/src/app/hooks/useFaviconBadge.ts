@@ -4,8 +4,6 @@ import { useAllRooms } from '@/app/data';
 import { themeAtom, themedAppIconAtom } from '@/app/store/atoms';
 import { resolveLogoAssets } from '@/theme/themeLogos';
 
-import { getRoomUnreadCount } from '@/util/mentions';
-
 function setFavicon(href: string) {
   for (const link of document.querySelectorAll<HTMLLinkElement>('link[rel="icon"]')) {
     if (link.getAttribute('href') !== href) link.setAttribute('href', href);
@@ -21,7 +19,8 @@ export function useFaviconBadge() {
   const themedAppIcon = useAtomValue(themedAppIconAtom);
 
   const hasUnread = rooms.some(
-    (room) => !room.isInvite && !room.isTombstoned && getRoomUnreadCount(room) > 0
+    (room) =>
+      !room.isInvite && !room.isTombstoned && (room.unreadNotifications > 0 || room.markedUnread)
   );
 
   useEffect(() => {

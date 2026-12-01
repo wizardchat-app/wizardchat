@@ -31,6 +31,9 @@ val RoomSummary.title: String @Composable get() = if (isEmpty) tr("room.emptyWas
 /** Messages that notify under the room's notification setting (as on the web), or 1 when marked unread */
 val RoomSummary.unreadCount: Int get() = if (unreadNotifications > 0) unreadNotifications.toInt() else if (markedUnread) 1 else 0
 val RoomSummary.mentionCount: Int get() = unreadMentions.toInt()
+val RoomSummary.isUnread: Boolean get() = unreadMentions > 0 || unreadMessages > 0 || markedUnread
+val RoomSummary.unreadState: UnreadState get() = UnreadState(isUnread, mentionCount)
+val RoomSummary.canMarkRead: Boolean get() = isUnread || unreadThreads > 0
 
 sealed interface SidebarSelection {
     data object Home : SidebarSelection
@@ -38,7 +41,11 @@ sealed interface SidebarSelection {
     data class Space(val id: String) : SidebarSelection
 }
 
-data class UnreadState(val unread: Boolean = false, val mention: Boolean = false)
+data class UnreadState(val unread: Boolean = false, val mentions: Int = 0) {
+    val mention: Boolean get() = mentions > 0
+
+    operator fun plus(other: UnreadState) = UnreadState(unread || other.unread, mentions + other.mentions)
+}
 
 class RoomListModel(val client: WizardClient, private val scope: CoroutineScope) {
     var joinedRooms by mutableStateOf(listOf<RoomSummary>())
@@ -126,7 +133,7 @@ class RoomListModel(val client: WizardClient, private val scope: CoroutineScope)
     }
 
     suspend fun setRead(room: RoomSummary, read: Boolean) {
-        if (read) runCatching { client.timeline(room.id).markAsRead(!WizardApplication.instance.prefs.sendReadReceipts) }
+        if (read) runCatching { client.markRoomAsRead(room.id, !WizardApplication.instance.prefs.sendReadReceipts) }
         runCatching { client.setMarkedUnread(room.id, !read) }
     }
 
@@ -145,12 +152,7 @@ class RoomListModel(val client: WizardClient, private val scope: CoroutineScope)
     fun spaceContaining(roomId: String): SpaceSummary? = spaces.firstOrNull { spaceRooms[it.id]?.contains(roomId) == true }
 
     fun unreadState(selection: SidebarSelection): UnreadState {
-        var state = UnreadState()
-        for (room in rooms(selection)) {
-            if (room.mentionCount > 0) state = state.copy(mention = true)
-            if (room.unreadCount > 0 || room.mentionCount > 0) state = state.copy(unread = true)
-        }
-        return state
+        return rooms(selection).fold(UnreadState()) { state, room -> state + room.unreadState }
     }
 
     fun rooms(selection: SidebarSelection): List<RoomSummary> = when (selection) {

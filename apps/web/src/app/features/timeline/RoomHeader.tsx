@@ -14,7 +14,7 @@ import { useAtomValue, useSetAtom } from 'jotai';
 import { Tooltip } from '@/app/components/Tooltip';
 import { membersPanelOpenAtom, threadsPanelViewAtom } from '@/app/store/atoms';
 import { useCanSendState } from '@/app/hooks/useCanSendState';
-import { useHasUnreadThreads } from '@/app/hooks/useHasUnreadThreads';
+import { useRoomThreadsUnread } from '@/app/hooks/useHasUnreadThreads';
 import { useRoom } from '@/app/data';
 import { isVoiceRoom } from '@/util/matrix';
 import { isModOnly } from '@/app/features/keyboardShortcuts/keyEvents';
@@ -46,7 +46,7 @@ export function RoomHeader({
   const setThreadsPanelView = useSetAtom(threadsPanelViewAtom);
   const membersPanelOpen = useAtomValue(membersPanelOpenAtom);
   const threadsPanelView = useAtomValue(threadsPanelViewAtom);
-  const hasUnreadThreads = useHasUnreadThreads(roomId);
+  const threadsUnread = useRoomThreadsUnread(roomId);
   const room = useRoom(roomId);
   const [showPinned, setShowPinned] = useState(false);
 
@@ -228,7 +228,13 @@ export function RoomHeader({
             >
               <span className={css.headerThreadIconWrap}>
                 <ChatDotsIcon size={16} weight={threadsPanelView ? 'fill' : 'regular'} />
-                {hasUnreadThreads && <span className={css.headerThreadDot} />}
+                {threadsUnread.unread && (
+                  <span
+                    className={
+                      threadsUnread.mentions > 0 ? css.headerThreadDotMention : css.headerThreadDot
+                    }
+                  />
+                )}
               </span>
             </button>
           </Tooltip>

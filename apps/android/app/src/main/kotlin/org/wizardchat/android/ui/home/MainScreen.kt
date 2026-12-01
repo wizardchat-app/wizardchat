@@ -93,6 +93,8 @@ import org.wizardchat.android.ui.voice.DMCallScreen
 import org.wizardchat.android.ui.voice.IncomingCallBanner
 import org.wizardchat.android.ui.voice.VoiceRoomScreen
 import org.wizardchat.tokens.WZ
+import org.wizardchat.android.ui.MentionBadge
+import org.wizardchat.android.matrix.unreadState
 
 enum class Tab { home, dms, spaces, me }
 
@@ -240,8 +242,6 @@ fun MainScreen(roomList: RoomListModel) {
         notifier.threadToOpen = null
         if (thread != null) showThread(roomId, thread) else show(roomId)
     }
-    val totalUnread = roomList.joinedRooms.sumOf { it.unreadCount }
-    LaunchedEffect(totalUnread) { notifier.updateBadge(totalUnread) }
     val readRooms = roomList.joinedRooms.filter { it.unreadCount == 0 && it.mentionCount == 0 }.map { "${it.id}|${it.latestEventTs ?: it.lastActivity}" }
     LaunchedEffect(readRooms) { notifier.clearRead(roomList.joinedRooms) }
 
@@ -399,10 +399,10 @@ private fun TabContent(
 @Composable
 private fun TabIsland(roomList: RoomListModel, selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier) {
     val session = LocalSession.current
-    val spacesUnread = roomList.spaces.fold(UnreadState()) { state, space ->
-        val unread = roomList.unreadState(SidebarSelection.Space(space.id))
-        UnreadState(state.unread || unread.unread, state.mention || unread.mention)
-    }
+    val spacesUnread = roomList.spaces
+        .flatMap { roomList.rooms(SidebarSelection.Space(it.id)) }
+        .distinctBy { it.id }
+        .fold(UnreadState()) { state, room -> state + room.unreadState }
     Surface(modifier.fillMaxWidth(), shape = CircleShape, color = theme.bgTertiary.copy(alpha = 0.96f), shadowElevation = 8.dp) {
         BoxWithConstraints(Modifier.padding(WZ.Space.space2)) {
             val tabs = if (LocalPrefs.current.mergeHomeAndDms) Tab.entries - Tab.dms else Tab.entries
@@ -470,7 +470,10 @@ private fun androidx.compose.foundation.layout.RowScope.TabItem(
     ) {
         Box {
             PhIcon(icon, if (isSelected) PhWeight.fill else PhWeight.regular, size = WZ.SizeIcon.lg, tint = color)
-            if (unread.unread) UnreadDot(unread.mention, Modifier.align(Alignment.TopEnd).offset(x = WZ.Space.space3))
+            when {
+                unread.mention -> MentionBadge(unread.mentions, Modifier.align(Alignment.TopEnd).offset(x = WZ.Space.space6, y = -WZ.Space.space2))
+                unread.unread -> UnreadDot(modifier = Modifier.align(Alignment.TopEnd).offset(x = WZ.Space.space3))
+            }
         }
         Text(title, style = wizardFont(WZ.FontSize.xs, FontWeight.SemiBold), color = color, maxLines = 1)
     }

@@ -229,19 +229,49 @@ struct LineDivider: View {
     }
 }
 
-struct UnreadBadge: View {
+struct MentionBadge: View {
     let count: Int
-    let isMention: Bool
     @Environment(\.theme) private var theme
+
+    var body: some View {
+        CountBadge(count: count, color: theme.danger)
+    }
+}
+
+struct CountBadge: View {
+    let count: Int
+    let color: Color
 
     var body: some View {
         Text(count > 99 ? "99+" : "\(count)")
             .font(.wizard(WZ.FontSize.xs, .bold))
-            .foregroundStyle(theme.textOnAccent)
-            .padding(.horizontal, WZ.Space.space3)
-            .padding(.vertical, WZ.Space.space0)
-            .frame(minWidth: WZ.Space.space6)
-            .background(isMention ? theme.mention : theme.accent, in: Capsule())
+            .monospacedDigit()
+            .foregroundStyle(.white)
+            .padding(.horizontal, count > 9 ? WZ.Space.space2 : 0)
+            .frame(minWidth: WZ.Space.space7, minHeight: WZ.Space.space7)
+            .background(color, in: Capsule())
+    }
+}
+
+struct UnreadDot: View {
+    var mention = false
+    var size: CGFloat = WZ.Space.space4
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        Circle().fill(mention ? theme.danger : theme.accent).frame(width: size, height: size)
+    }
+}
+
+struct UnreadIndicator: View {
+    let unread: UnreadState
+
+    var body: some View {
+        if unread.mention {
+            MentionBadge(count: unread.mentions)
+        } else if unread.unread {
+            UnreadDot()
+        }
     }
 }
 

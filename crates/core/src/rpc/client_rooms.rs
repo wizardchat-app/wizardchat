@@ -5,8 +5,8 @@ use serde_json::Value;
 use super::{Bytes, Listener, Subscription};
 use crate::{
     AuditLogPage, EventSource, ListDiff, MemberEntry, MessageVersion, RoomSettings,
-    ServerCapabilities, SpaceHierarchy, SpaceSummary, ThirdPartyId, UnreadMention, UnreadThread,
-    WizardClient,
+    ServerCapabilities, SpaceHierarchy, SpaceSummary, ThirdPartyId, ThreadUnread, UnreadMention,
+    UnreadThread, WizardClient,
 };
 
 rpc_methods! {
@@ -30,6 +30,10 @@ rpc_methods! {
 
         call fn unreadThreads(room_id: String) -> Vec<UnreadThread> {
             this.unread_threads(&room_id).await
+        }
+
+        call fn threadUnreads(room_id: String) -> Vec<ThreadUnread> {
+            this.thread_unreads(&room_id).await
         }
 
         /// Calls `listener` with diffs of every joined space, subspaces included.
