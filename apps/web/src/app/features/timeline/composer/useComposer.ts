@@ -3,6 +3,7 @@ import {
   useState,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   type KeyboardEvent,
   type ClipboardEvent,
@@ -34,6 +35,7 @@ import { formatFileSize } from '@/util/format';
 import { Editor, Transforms, type Descendant } from 'slate';
 import { ReactEditor } from 'slate-react';
 import { useAutocomplete } from '../useAutocomplete';
+import { emptyDocument } from './editor/types';
 import type { Suggestion } from '../useAutocomplete';
 import { callUiAtom } from '@/app/store/atoms/call';
 import {
@@ -63,6 +65,7 @@ import { useRichEditor } from './useRichEditor';
 import type { CustomEditor, MentionElement } from './editor/types';
 
 const EMPTY_ATTACHMENTS: ComposerAttachment[] = [];
+const drafts = new Map<string, Descendant[]>();
 
 interface UseComposerOptions {
   client: WizardClient;
@@ -169,6 +172,7 @@ export function useComposer({
   const {
     editor,
     value: editorValue,
+    setValue: setEditorValue,
     toolbar,
     updateToolbar,
     applyFormat,
@@ -180,7 +184,7 @@ export function useComposer({
     handleKeyDown: handleRichKeyDown,
     handleAutocompleteSelect,
     handleAutocompleteHover,
-    clearValue: clearEditor,
+    clearValue: clearEditorValue,
     isEmpty,
   } = useRichEditor({
     client,
@@ -191,6 +195,20 @@ export function useComposer({
   const isTypingRef = useRef(false);
 
   const draftKey = composerDraftKey(roomId, threadId);
+
+  useLayoutEffect(() => {
+    const doc = drafts.get(draftKey) ?? emptyDocument();
+    editor.selection = null;
+    editor.history = { undos: [], redos: [] };
+    editor.children = doc;
+    editor.onChange();
+    setEditorValue(doc);
+  }, [draftKey, editor, setEditorValue]);
+
+  const clearEditor = useCallback(() => {
+    clearEditorValue();
+    drafts.delete(draftKey);
+  }, [clearEditorValue, draftKey]);
   const [allAttachments, setAllAttachments] = useAtom(composerAttachmentsAtom);
   const attachments = allAttachments[draftKey] ?? EMPTY_ATTACHMENTS;
   const setAttachments = useCallback(
@@ -264,11 +282,12 @@ export function useComposer({
   const handleEditorChange = useCallback(
     (value: Descendant[]) => {
       handleRichChange(value);
+      drafts.set(draftKey, value);
       sendTyping(true);
       if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
       typingTimerRef.current = setTimeout(() => sendTyping(false), 4000);
     },
-    [handleRichChange, sendTyping]
+    [handleRichChange, sendTyping, draftKey]
   );
 
   const sendingRef = useRef(false);
