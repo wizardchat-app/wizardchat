@@ -29,7 +29,7 @@ struct SpacesScreen: View {
                     }
                     .buttonStyle(.plain)
                     .contextMenu {
-                        if roomList.unreadState(of: .space(space.id)).unread {
+                        if roomList.rooms(for: .space(space.id)).contains(where: \.canMarkRead) {
                             Button { Task { await roomList.markAsRead(roomList.rooms(for: .space(space.id))) } } label: {
                                 Label(menu: String(localized: "common.markRead"), icon: "ph-envelope-simple-open-regular")
                             }
@@ -89,10 +89,12 @@ private struct SpaceTile<Icon: View>: View {
         VStack(spacing: WZ.Space.space4) {
             icon()
                 .overlay(alignment: .topTrailing) {
-                    if unread.unread {
-                        Circle()
-                            .fill(unread.mention ? theme.mention : theme.accent)
-                            .frame(width: WZ.Space.space6, height: WZ.Space.space6)
+                    if unread.mention {
+                        MentionBadge(count: unread.mentions)
+                            .overlay(Capsule().stroke(theme.bgPrimary, lineWidth: WZ.BorderWidth.thick))
+                            .offset(x: WZ.Space.space3, y: -WZ.Space.space2)
+                    } else if unread.unread {
+                        UnreadDot(size: WZ.Space.space6)
                             .overlay(Circle().stroke(theme.bgPrimary, lineWidth: WZ.BorderWidth.thick))
                             .offset(x: WZ.Space.space2, y: -WZ.Space.space2)
                     }

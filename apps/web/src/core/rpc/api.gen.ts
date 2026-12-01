@@ -1339,6 +1339,11 @@ export type ThreadSummaryView = {
 };
 
 /**
+ * A thread's unread replies, for the dots on its summary and the threads button
+ */
+export type ThreadUnread = { rootEventId: string; unread: number; mentions: number };
+
+/**
  * One row of a room's timeline.
  */
 export type TimelineEntry =
@@ -1442,6 +1447,7 @@ export type UnreadThread = {
   rootEventId: string;
   rootBody: string | null;
   unread: number;
+  mentions: number;
   latestEventId: string;
   latestSender: string;
   latestSenderName: string | null;
@@ -2078,6 +2084,12 @@ export class WizardClient extends Remote {
   unreadThreads(roomId: string): Promise<Array<UnreadThread>> {
     return runtime.call('WizardClient.unreadThreads', this, [roomId]) as Promise<
       Array<UnreadThread>
+    >;
+  }
+
+  threadUnreads(roomId: string): Promise<Array<ThreadUnread>> {
+    return runtime.call('WizardClient.threadUnreads', this, [roomId]) as Promise<
+      Array<ThreadUnread>
     >;
   }
 

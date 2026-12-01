@@ -1,6 +1,7 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
+import { useQueryClient } from '@tanstack/react-query';
 import type { TimelineEntry, WizardClient } from '@wizardchat/core';
 import {
   XIcon,
@@ -128,12 +129,16 @@ export function ThreadPanel({
 
   const { stickerWidget } = useWidgets(client, roomId);
 
+  const queryClient = useQueryClient();
   const markRead = useCallback(
     (entry: EventEntry) => {
       setThreadLastSeen((prev) => ({ ...prev, [rootId]: String(entry.timestamp) }));
-      timeline?.markAsRead(!sendReadReceipts).catch(() => {});
+      timeline
+        ?.markAsRead(!sendReadReceipts)
+        .then(() => queryClient.invalidateQueries({ queryKey: ['threadUnreads', roomId] }))
+        .catch(() => {});
     },
-    [timeline, rootId, sendReadReceipts, setThreadLastSeen]
+    [timeline, rootId, sendReadReceipts, setThreadLastSeen, queryClient, roomId]
   );
 
   useEffect(() => {

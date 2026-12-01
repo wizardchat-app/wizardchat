@@ -187,15 +187,23 @@ export const notifDot = style({
   border: `2px solid ${vars.color.bgPrimary}`,
 });
 
-export const notifDotMention = style({
+export const mentionBadge = style({
   position: 'absolute',
-  bottom: '0px',
-  right: '0px',
-  width: '12px',
-  height: '12px',
-  borderRadius: '50%',
-  backgroundColor: vars.color.mention,
+  bottom: '-2px',
+  right: '-4px',
+  minWidth: '18px',
+  height: '18px',
+  padding: '0 4px',
+  boxSizing: 'border-box',
+  borderRadius: '9px',
+  backgroundColor: vars.color.danger,
+  color: '#fff',
+  fontSize: '0.68rem',
+  fontWeight: 700,
+  lineHeight: '14px',
+  textAlign: 'center',
   border: `2px solid ${vars.color.bgPrimary}`,
+  pointerEvents: 'none',
 });
 
 // Insertion-line indicator - dotted accent line between items

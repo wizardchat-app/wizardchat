@@ -94,15 +94,16 @@ struct InboxView: View {
     /// Two equal halves, the active one raised, each with its count
     private var tabs: some View {
         HStack(spacing: WZ.Space.space1) {
-            tabButton(String(localized: "inbox.tabInvites"), count: roomList.invites.count, tab: .invites)
-            tabButton(String(localized: "inbox.tabMentions"), count: mentionCount, tab: .mentions)
-            tabButton(String(localized: "inbox.tabThreads"), count: threads.count, tab: .threads)
+            tabButton(String(localized: "inbox.tabInvites"), count: roomList.invites.count, color: theme.accent, tab: .invites)
+            tabButton(String(localized: "inbox.tabMentions"), count: mentionCount, color: theme.danger, tab: .mentions)
+            tabButton(String(localized: "inbox.tabThreads"), count: threads.count,
+                      color: threads.contains { $0.thread.mentions > 0 } ? theme.danger : theme.accent, tab: .threads)
         }
         .padding(WZ.Space.space1)
         .background(theme.fill, in: Capsule())
     }
 
-    private func tabButton(_ title: String, count: Int, tab: Tab) -> some View {
+    private func tabButton(_ title: String, count: Int, color: Color, tab: Tab) -> some View {
         let isActive = self.tab == tab
         return Button {
             self.tab = tab
@@ -111,11 +112,7 @@ struct InboxView: View {
                 Text(title)
                     .font(.wizard(WZ.FontSize.md, isActive ? .semibold : .regular))
                 if count > 0 {
-                    Text(count > 99 ? "99+" : "\(count)")
-                        .font(.wizard(WZ.FontSize.xs, .bold))
-                        .foregroundStyle(theme.textOnAccent)
-                        .padding(.horizontal, WZ.Space.space3)
-                        .background(isActive ? theme.accent : theme.textMuted, in: Capsule())
+                    CountBadge(count: count, color: color)
                 }
             }
             .foregroundStyle(isActive ? theme.textPrimary : theme.textMuted)
@@ -212,7 +209,7 @@ struct InboxView: View {
             }
             .lineLimit(1)
             Spacer(minLength: WZ.Space.space4)
-            UnreadBadge(count: room.mentionCount, isMention: true)
+            MentionBadge(count: room.mentionCount)
             markReadButton(room)
         }
         .contentShape(Rectangle())
@@ -285,7 +282,7 @@ struct InboxView: View {
             }
             .lineLimit(1)
             Spacer(minLength: WZ.Space.space4)
-            UnreadBadge(count: thread.unread, isMention: false)
+            UnreadDot(mention: thread.mentions > 0)
         }
         .contentShape(Rectangle())
         .onTapGesture {

@@ -48,7 +48,9 @@ import org.wizardchat.android.ui.PhIcon
 import org.wizardchat.android.ui.PhWeight
 import org.wizardchat.android.ui.RowDivider
 import org.wizardchat.android.ui.SheetTopBar
-import org.wizardchat.android.ui.UnreadBadge
+import org.wizardchat.android.ui.CountBadge
+import org.wizardchat.android.ui.MentionBadge
+import org.wizardchat.android.ui.UnreadDot
 import org.wizardchat.android.ui.WizardSheet
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
@@ -129,7 +131,7 @@ fun InboxSheet(
             trailing = { BarTextButton(tr("common.done"), onDismiss, bold = true) },
         )
         Column(Modifier.fillMaxWidth().background(theme.bgSecondary)) {
-            Tabs(tab, roomList.invites.size, if (visibleMentions.isEmpty()) roomList.mentionRooms.size else visibleMentions.size, threads.size) { tab = it }
+            Tabs(tab, roomList.invites.size, if (visibleMentions.isEmpty()) roomList.mentionRooms.size else visibleMentions.size, threads.size, threads.any { it.second.mentions > 0 }) { tab = it }
             errorMessage?.let {
                 Text(it, Modifier.padding(horizontal = WZ.Space.space8, vertical = WZ.Space.space3), style = wizardFont(WZ.FontSize.sm), color = theme.error)
             }
@@ -217,7 +219,7 @@ fun InboxSheet(
 
 /** Two equal halves, the active one raised, each with its count */
 @Composable
-private fun Tabs(selected: InboxTab, invites: Int, mentions: Int, threads: Int, onSelect: (InboxTab) -> Unit) {
+private fun Tabs(selected: InboxTab, invites: Int, mentions: Int, threads: Int, threadMention: Boolean, onSelect: (InboxTab) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -227,14 +229,14 @@ private fun Tabs(selected: InboxTab, invites: Int, mentions: Int, threads: Int, 
             .padding(WZ.Space.space1),
         horizontalArrangement = Arrangement.spacedBy(WZ.Space.space1),
     ) {
-        TabButton(tr("inbox.tabInvites"), invites, selected == InboxTab.invites) { onSelect(InboxTab.invites) }
-        TabButton(tr("inbox.tabMentions"), mentions, selected == InboxTab.mentions) { onSelect(InboxTab.mentions) }
-        TabButton(tr("inbox.tabThreads"), threads, selected == InboxTab.threads) { onSelect(InboxTab.threads) }
+        TabButton(tr("inbox.tabInvites"), invites, theme.accent, selected == InboxTab.invites) { onSelect(InboxTab.invites) }
+        TabButton(tr("inbox.tabMentions"), mentions, theme.danger, selected == InboxTab.mentions) { onSelect(InboxTab.mentions) }
+        TabButton(tr("inbox.tabThreads"), threads, if (threadMention) theme.danger else theme.accent, selected == InboxTab.threads) { onSelect(InboxTab.threads) }
     }
 }
 
 @Composable
-private fun androidx.compose.foundation.layout.RowScope.TabButton(title: String, count: Int, isActive: Boolean, onClick: () -> Unit) {
+private fun androidx.compose.foundation.layout.RowScope.TabButton(title: String, count: Int, color: Color, isActive: Boolean, onClick: () -> Unit) {
     Row(
         Modifier
             .weight(1f)
@@ -250,17 +252,7 @@ private fun androidx.compose.foundation.layout.RowScope.TabButton(title: String,
             style = wizardFont(WZ.FontSize.md, if (isActive) FontWeight.SemiBold else FontWeight.Normal),
             color = if (isActive) theme.textPrimary else theme.textMuted,
         )
-        if (count > 0) {
-            Text(
-                if (count > 99) "99+" else "$count",
-                Modifier
-                    .clip(CircleShape)
-                    .background(if (isActive) theme.accent else theme.textMuted)
-                    .padding(horizontal = WZ.Space.space3),
-                style = wizardFont(WZ.FontSize.xs, FontWeight.Bold),
-                color = theme.textOnAccent,
-            )
-        }
+        if (count > 0) CountBadge(count, color)
     }
 }
 
@@ -367,7 +359,7 @@ private fun MentionRow(room: RoomSummary, onOpen: () -> Unit, onMarkRead: () -> 
                 maxLines = 1,
             )
         }
-        UnreadBadge(room.mentionCount, isMention = true)
+        MentionBadge(room.mentionCount)
         RoundButton("envelope-simple-open", tr("common.markRead"), theme.fill, theme.textPrimary, true, onMarkRead, PhWeight.regular)
     }
 }
@@ -425,6 +417,6 @@ private fun ThreadRow(room: RoomSummary, thread: UnreadThread, onOpen: () -> Uni
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        UnreadBadge(thread.unread.toInt(), isMention = false)
+        UnreadDot(mention = thread.mentions > 0)
     }
 }

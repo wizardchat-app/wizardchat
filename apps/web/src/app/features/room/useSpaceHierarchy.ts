@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import type { RoomSummary, SpaceNode } from '@wizardchat/core';
 import { childrenOf, useAllRooms, useSpaceGraph } from '@/app/data';
 import { isDmRoom } from '@/util/matrix';
-import { getRoomUnreadCount, roomHasUnreadMention } from '@/util/mentions';
+import { NO_UNREAD, roomUnreadState, sumUnread, type UnreadState } from '@/util/mentions';
 import { buildRoomEntry, type RoomEntry } from './useRooms';
 import {
   resolveSpaceChildren,
@@ -16,8 +16,7 @@ export interface HierarchySpaceItem {
   categoryKey: string;
   name: string;
   avatarMxc: string | null;
-  hasNotif: boolean;
-  hasMention: boolean;
+  unread: UnreadState;
   isRoot: boolean;
   depth: number;
 }
@@ -41,35 +40,27 @@ function spaceUnreadState(
   roomsById: Map<string, RoomSummary>,
   exclude: ReadonlySet<string>,
   visited = new Set<string>()
-): { hasNotif: boolean; hasMention: boolean } {
-  if (visited.has(spaceId)) return { hasNotif: false, hasMention: false };
+): UnreadState {
+  if (visited.has(spaceId)) return NO_UNREAD;
   visited.add(spaceId);
-  if (!graph.some((s) => s.spaceId === spaceId)) return { hasNotif: false, hasMention: false };
+  if (!graph.some((s) => s.spaceId === spaceId)) return NO_UNREAD;
 
-  let hasNotif = false;
-  let hasMention = false;
-
+  const states: UnreadState[] = [];
   for (const { roomId: childId } of childrenOf(graph, spaceId)) {
-    // Descend into local sub-spaces too, so nested sections aggregate unread.
     if (graph.some((s) => s.spaceId === childId)) {
-      const sub = spaceUnreadState(childId, graph, roomsById, exclude, visited);
-      if (sub.hasNotif) hasNotif = true;
-      if (sub.hasMention) hasMention = true;
-    } else {
-      const child = roomsById.get(childId);
-      if (!child || child.isInvite) continue;
-      // Favourited rooms are rendered in their own section, so their unread
-      // must not also light up the ancestor space header.
-      if (exclude.has(childId)) continue;
-      if (isDmRoom(child)) continue;
-      if (child.isTombstoned) continue;
-      if (getRoomUnreadCount(child) > 0) hasNotif = true;
-      if (roomHasUnreadMention(child)) hasMention = true;
+      states.push(spaceUnreadState(childId, graph, roomsById, exclude, visited));
+      continue;
     }
-    if (hasNotif && hasMention) return { hasNotif, hasMention };
+    const child = roomsById.get(childId);
+    if (!child || child.isInvite) continue;
+    // Favourited rooms are rendered in their own section, so their unread
+    // must not also light up the ancestor space header.
+    if (exclude.has(childId)) continue;
+    if (isDmRoom(child)) continue;
+    if (child.isTombstoned) continue;
+    states.push(roomUnreadState(child));
   }
-
-  return { hasNotif: hasNotif || hasMention, hasMention };
+  return sumUnread(states);
 }
 
 interface SubspaceNode {
@@ -158,8 +149,7 @@ export function useSpaceHierarchy(
             categoryKey: catKey,
             name: local?.name ?? summ?.name ?? id,
             avatarMxc: local?.avatarUrl ?? summ?.avatar_url ?? null,
-            hasNotif: unread.hasNotif,
-            hasMention: unread.hasMention,
+            unread,
             isRoot: false,
             depth: depth + 1,
           },
@@ -207,8 +197,7 @@ export function useSpaceHierarchy(
         categoryKey: rootCategoryKey,
         name: root?.name ?? spaceId,
         avatarMxc: root?.avatarUrl ?? null,
-        hasNotif: rootUnread.hasNotif,
-        hasMention: rootUnread.hasMention,
+        unread: rootUnread,
         isRoot: true,
         depth: 0,
       });

@@ -64,7 +64,6 @@ class MessageNotifier {
     private var roomList: RoomListModel? = null
     private var subscription: Subscription? = null
     private var redactions: Subscription? = null
-    private var badge = 0
     private val scope = MainScope()
     private val context: Context get() = WizardApplication.instance
     private val manager get() = NotificationManagerCompat.from(context)
@@ -83,17 +82,11 @@ class MessageNotifier {
     }
 
     fun stop() {
-        badge = 0
         subscription?.cancel()
         subscription = null
         redactions?.cancel()
         redactions = null
         roomList = null
-    }
-
-    /** Launchers show the notifications as the badge, so there is no count to set */
-    fun updateBadge(count: Int) {
-        badge = count
     }
 
     fun removeDelivered(userId: String) = cancel { it.tag?.startsWith("$userId|") == true }
@@ -214,7 +207,6 @@ class MessageNotifier {
             .setSilent(!sound)
             .setOnlyAlertOnce(!sound)
             .setAutoCancel(true)
-            .setNumber(badge)
             .setWhen(time)
             .setShowWhen(true)
             .setGroup(group(userId))

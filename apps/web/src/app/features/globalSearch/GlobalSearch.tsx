@@ -60,9 +60,7 @@ interface Section {
 }
 
 const byActivity = (a: RoomEntry, b: RoomEntry) =>
-  Number(b.highlight) - Number(a.highlight) ||
-  b.unread - a.unread ||
-  b.lastActiveTs - a.lastActiveTs;
+  b.mentions - a.mentions || Number(b.unread) - Number(a.unread) || b.lastActiveTs - a.lastActiveTs;
 
 // Names starting with the query rank above ones that only contain it
 function rankByName(entries: RoomEntry[], text: string): RoomEntry[] {
@@ -346,7 +344,6 @@ function GlobalSearchPanel({ onClose }: { onClose: () => void }) {
       const parentId =
         client && entry.kind !== 'dm' ? findParentSpaceId(entry.roomId, graph) : null;
       const parentName = parentId ? entries.find((e) => e.roomId === parentId)?.name : null;
-      const badgeCount = Math.max(entry.unread, entry.highlight ? 1 : 0);
       return (
         <div key={item.key} {...common} className={css.item}>
           <span className={css.itemIcon}>
@@ -370,11 +367,11 @@ function GlobalSearchPanel({ onClose }: { onClose: () => void }) {
             <HighlightedText text={entry.name} query={searchText} />
             {parentName && <span className={css.itemMeta}> · {parentName}</span>}
           </span>
-          {badgeCount > 0 && (
-            <span className={entry.highlight ? css.badgeMention : css.badge}>
-              {badgeCount > 99 ? '99+' : badgeCount}
-            </span>
-          )}
+          {entry.mentions > 0 ? (
+            <span className={css.badgeMention}>{entry.mentions > 99 ? '99+' : entry.mentions}</span>
+          ) : entry.unread ? (
+            <span className={css.unreadDot} />
+          ) : null}
         </div>
       );
     }

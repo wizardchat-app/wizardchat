@@ -56,7 +56,6 @@ import org.wizardchat.android.matrix.RoomListModel
 import org.wizardchat.android.matrix.SidebarSelection
 import org.wizardchat.android.matrix.displayName
 import org.wizardchat.android.matrix.mentionCount
-import org.wizardchat.android.matrix.unreadCount
 import org.wizardchat.android.ui.Avatar
 import org.wizardchat.android.ui.BarButton
 import org.wizardchat.android.ui.BarTextButton
@@ -69,7 +68,7 @@ import org.wizardchat.android.ui.Note
 import org.wizardchat.android.ui.PhIcon
 import org.wizardchat.android.ui.PhWeight
 import org.wizardchat.android.ui.SkeletonRow
-import org.wizardchat.android.ui.UnreadBadge
+import org.wizardchat.android.ui.UnreadIndicator
 import org.wizardchat.android.ui.UnreadDot
 import org.wizardchat.android.ui.VerificationBanner
 import org.wizardchat.android.ui.WizardMenu
@@ -93,6 +92,9 @@ import org.wizardchat.core.RoomSummary
 import org.wizardchat.tokens.WZ
 import androidx.compose.ui.text.font.FontStyle
 import org.wizardchat.android.matrix.title
+import org.wizardchat.android.matrix.canMarkRead
+import org.wizardchat.android.matrix.isUnread
+import org.wizardchat.android.matrix.unreadState
 
 @Composable
 fun RoomListScreen(
@@ -399,7 +401,7 @@ private fun SwipeableRoomRow(
     onSetNotificationMode: (NotificationMode?) -> Unit,
     reorder: ((Int) -> Unit)?,
 ) {
-    val unread = room.unreadCount > 0 || room.mentionCount > 0 || room.unreadMessages > 0
+    val unread = room.canMarkRead
     var menuOpen by remember { mutableStateOf(false) }
     var notificationsOpen by remember { mutableStateOf(false) }
     val currentUnread by rememberUpdatedState(unread)
@@ -491,8 +493,7 @@ fun RoomRow(room: RoomSummary, showsHashIcon: Boolean, modifier: Modifier = Modi
     val prefs = LocalPrefs.current
     val avatarSize = prefs.roomAvatarSize
     val inCall = room.callParticipants.isNotEmpty()
-    val hasUnread = room.unreadCount > 0 || room.mentionCount > 0
-    val hasActivity = !muted && !hasUnread && room.unreadMessages > 0
+    val hasUnread = room.isUnread
 
     @Composable
     fun TypeIcon(size: androidx.compose.ui.unit.Dp) {
@@ -533,9 +534,9 @@ fun RoomRow(room: RoomSummary, showsHashIcon: Boolean, modifier: Modifier = Modi
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(WZ.Space.space2)) {
             Text(
                 room.title,
-                style = wizardFont(WZ.FontSize.lg, if (hasUnread || hasActivity) FontWeight.SemiBold else FontWeight.Normal),
+                style = wizardFont(WZ.FontSize.lg, if (hasUnread) FontWeight.SemiBold else FontWeight.Normal),
                 fontStyle = if (room.isEmpty) FontStyle.Italic else null,
-                color = if (hasUnread || hasActivity) theme.textPrimary else theme.textPrimary.copy(alpha = 0.85f),
+                color = if (hasUnread) theme.textPrimary else theme.textPrimary.copy(alpha = 0.85f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -554,13 +555,9 @@ fun RoomRow(room: RoomSummary, showsHashIcon: Boolean, modifier: Modifier = Modi
         Spacer(Modifier.width(6.dp))
         if (muted) {
             PhIcon("bell-slash", size = WZ.SizeIcon.sm, tint = theme.textMuted, contentDescription = tr("room.notifications.mute"))
-            if (room.mentionCount > 0 || room.unreadCount > 0) Spacer(Modifier.width(WZ.Space.space3))
+            if (hasUnread) Spacer(Modifier.width(WZ.Space.space3))
         }
-        when {
-            room.mentionCount > 0 -> UnreadBadge(room.mentionCount, isMention = true)
-            room.unreadCount > 0 -> UnreadBadge(room.unreadCount, isMention = false)
-            hasActivity -> Box(Modifier.size(WZ.Space.space4).clip(CircleShape).background(theme.textPrimary))
-        }
+        UnreadIndicator(room.unreadState)
     }
 }
 
@@ -607,8 +604,7 @@ private fun GroupHeader(
             PhIcon("caret-right", PhWeight.bold, WZ.SizeIcon.xs, tint = theme.textMuted, modifier = Modifier.rotate(rotation))
             Text(title, style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold), color = theme.textSecondary, maxLines = 1)
             if (closed) {
-                val unread = group.rooms.sumOf { maxOf(it.unreadCount, it.mentionCount) }
-                if (unread > 0) UnreadBadge(unread, group.rooms.any { it.mentionCount > 0 })
+                if (group.rooms.any { it.isUnread }) UnreadDot(group.rooms.any { it.mentionCount > 0 })
             }
         }
         if (index >= 0 && (anchors.size > 1 || section != null)) {

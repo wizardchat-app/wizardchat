@@ -319,8 +319,8 @@ globalStyle(`${richEditor} .mention-pill`, {
 });
 
 globalStyle(`${richEditor} .mention-pill.room-mention-pill`, {
-  backgroundColor: `color-mix(in srgb, ${vars.color.mention} 22%, transparent)`,
-  color: vars.color.mention,
+  backgroundColor: `color-mix(in srgb, ${vars.color.danger} 22%, transparent)`,
+  color: vars.color.danger,
 });
 
 globalStyle(`${richEditor} .mention-pill.mention-pill-selected`, {

@@ -30,6 +30,8 @@ import { PanelResizer } from '@/app/components/PanelResizer/PanelResizer';
 import * as css from './ThreadListPanel.css';
 import * as panelCss from './SidePanel.css';
 import { useUsernameColor } from '@/app/hooks/useUsernameColor';
+import { useQueryClient } from '@tanstack/react-query';
+import { useThreadUnreads } from '@/app/hooks/useHasUnreadThreads';
 
 interface ThreadListPanelProps {
   client: WizardClient;
@@ -41,11 +43,6 @@ interface ThreadListPanelProps {
 
 function latestTs(th: ThreadInfo): number {
   return th.latestTimestamp ?? th.timestamp;
-}
-
-function isThreadUnread(th: ThreadInfo, myId: string, lastSeen: Record<string, string>): boolean {
-  if (!th.latestSender || th.latestSender === myId || th.replies === 0) return false;
-  return !(Number(lastSeen[th.rootEventId]) >= latestTs(th));
 }
 
 function relativeTime(ts: number, locale: string): string {
@@ -73,7 +70,6 @@ export function ThreadListPanel({
   const [threadLastSeen, setThreadLastSeen] = useAtom(threadLastSeenAtom);
   const [threadPanelWidth, setThreadPanelWidth] = useAtom(threadPanelWidthAtom);
   const [expanded, setExpanded] = useAtom(threadPanelExpandedAtom);
-  const myId = client.userId() ?? '';
   const [allThreads, setAllThreads] = useState<ThreadInfo[]>([]);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [retryTick, setRetryTick] = useState(0);
@@ -84,16 +80,23 @@ export function ThreadListPanel({
 
   const memberById = useMemo(() => new Map((members ?? []).map((m) => [m.userId, m])), [members]);
 
+  const threadUnreads = useThreadUnreads(roomId);
+  const queryClient = useQueryClient();
   const threadCounts = useMemo(() => {
-    let all = 0;
-    let my = 0;
+    const counts = { all: 0, my: 0, allMention: false, myMention: false };
     for (const th of allThreads) {
-      if (!isThreadUnread(th, myId, threadLastSeen)) continue;
-      all += 1;
-      if (th.participated) my += 1;
+      const unread = threadUnreads.get(th.rootEventId);
+      if (!unread) continue;
+      const mention = unread.mentions > 0;
+      counts.all += 1;
+      counts.allMention ||= mention;
+      if (th.participated) {
+        counts.my += 1;
+        counts.myMention ||= mention;
+      }
     }
-    return { all, my };
-  }, [allThreads, myId, threadLastSeen]);
+    return counts;
+  }, [allThreads, threadUnreads]);
 
   const hasAnyUnread = threadCounts.all > 0;
 
@@ -159,9 +162,10 @@ export function ThreadListPanel({
       client
         .timelineOf(roomId, { type: 'thread', rootEventId })
         .then((timeline) => timeline.markAsRead(!sendReadReceipts))
+        .then(() => queryClient.invalidateQueries({ queryKey: ['threadUnreads', roomId] }))
         .catch(() => {});
     },
-    [client, roomId, sendReadReceipts]
+    [client, roomId, sendReadReceipts, queryClient]
   );
 
   const markThreadRead = useCallback(
@@ -175,12 +179,12 @@ export function ThreadListPanel({
   const markAllRead = useCallback(() => {
     const newSeen: Record<string, string> = { ...threadLastSeen };
     for (const th of allThreads) {
-      if (!isThreadUnread(th, myId, threadLastSeen)) continue;
+      if (!threadUnreads.has(th.rootEventId)) continue;
       newSeen[th.rootEventId] = String(latestTs(th));
       sendThreadReceipt(th.rootEventId);
     }
     setThreadLastSeen(newSeen);
-  }, [allThreads, myId, threadLastSeen, setThreadLastSeen, sendThreadReceipt]);
+  }, [allThreads, threadUnreads, threadLastSeen, setThreadLastSeen, sendThreadReceipt]);
 
   return (
     <aside
@@ -244,7 +248,11 @@ export function ThreadListPanel({
         >
           {t('timeline.threadsAll')}
           {threadCounts.all > 0 && (
-            <span className={filter === 'all' ? css.threadTabCountAccent : css.threadTabCount}>
+            <span
+              className={
+                threadCounts.allMention ? css.threadTabCountDanger : css.threadTabCountAccent
+              }
+            >
               {threadCounts.all > 99 ? '99+' : threadCounts.all}
             </span>
           )}
@@ -258,7 +266,11 @@ export function ThreadListPanel({
         >
           {t('timeline.threadsMy')}
           {threadCounts.my > 0 && (
-            <span className={filter === 'my' ? css.threadTabCountAccent : css.threadTabCount}>
+            <span
+              className={
+                threadCounts.myMention ? css.threadTabCountDanger : css.threadTabCountAccent
+              }
+            >
               {threadCounts.my > 99 ? '99+' : threadCounts.my}
             </span>
           )}
@@ -308,7 +320,7 @@ export function ThreadListPanel({
             const body = thread.body;
             const rootIsUndecryptable = false;
             const lastTs = latestTs(thread);
-            const unread = isThreadUnread(thread, myId, threadLastSeen);
+            const unread = threadUnreads.has(rootId);
 
             return (
               <div

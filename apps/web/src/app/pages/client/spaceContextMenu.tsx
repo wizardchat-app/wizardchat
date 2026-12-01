@@ -18,12 +18,12 @@ import type { SpaceEntry } from '@/app/features/room';
 import type { ContextMenuItem } from '@/app/features/contextMenu/contextMenuAtom';
 import { descendantsOf, isInAnySpace } from '@/app/data';
 import { makeRoomPermalink } from '@/util/matrix';
-import { getRoomUnreadCount } from '@/util/mentions';
+import { roomCanMarkRead } from '@/util/mentions';
 
 function unreadRoomIds(rooms: RoomSummary[], roomIds: string[]): string[] {
   const ids = new Set(roomIds);
   return rooms
-    .filter((room) => ids.has(room.id) && !room.isInvite && getRoomUnreadCount(room) > 0)
+    .filter((room) => ids.has(room.id) && !room.isInvite && roomCanMarkRead(room))
     .map((room) => room.id);
 }
 

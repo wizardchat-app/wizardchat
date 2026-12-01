@@ -121,6 +121,7 @@ settings and common questions. Still stuck? Ask in [#wizardchat-app:matrix.org](
 - [Development](docs/DEVELOPMENT.md): setting up, running the apps, checks
 - [Building and releasing](docs/BUILDING.md)
 - [Working on the codebase](docs/CODEBASE.md): where code goes and the conventions
+- [Unread indicators](docs/UNREAD-INDICATORS.md): what the dots and badges mean on every platform
 - [Contributing](CONTRIBUTING.md): reporting bugs, suggesting features and contributing code
 
 ## Self-hosting

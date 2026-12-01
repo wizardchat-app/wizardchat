@@ -88,7 +88,7 @@
     },
     "status": {
       "danger": {
-        "$value": "#b91c1c"
+        "$value": "#ff3b30"
       },
       "error": {
         "$value": "#dc2626"

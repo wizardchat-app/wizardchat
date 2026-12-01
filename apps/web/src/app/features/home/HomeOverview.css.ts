@@ -79,7 +79,7 @@ export const dot = style({
   border: `2px solid ${vars.color.bgSecondary}`,
 });
 
-export const dotMention = style([dot, { backgroundColor: vars.color.mention }]);
+export const dotMention = style([dot, { backgroundColor: vars.color.danger }]);
 
 export const section = style({ display: 'flex', flexDirection: 'column', gap: '12px' });
 

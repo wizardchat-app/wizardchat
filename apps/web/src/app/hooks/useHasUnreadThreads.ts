@@ -1,10 +1,9 @@
-import { useMemo } from 'react';
-import { useAtomValue } from 'jotai';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import type { ThreadInfo } from '@wizardchat/core';
+import { useEffect, useMemo } from 'react';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { ThreadInfo, ThreadUnread } from '@wizardchat/core';
 import { getMatrixClientOrNull } from '@/client/initMatrix';
 import { useRoom } from '@/app/data';
-import { threadLastSeenAtom } from '@/app/store/atoms';
+import { sumUnread, type UnreadState } from '@/util/mentions';
 
 export function isThreadInfoUnread(
   info: Pick<ThreadInfo, 'rootEventId' | 'latestSender' | 'latestTimestamp'> & {
@@ -35,13 +34,40 @@ export function useRoomThreads(roomId: string | null | undefined): ThreadInfo[] 
   return data ?? [];
 }
 
-export function useHasUnreadThreads(roomId: string | null | undefined): boolean {
-  const myUserId = getMatrixClientOrNull()?.userId();
-  const threadLastSeen = useAtomValue(threadLastSeenAtom);
-  const threads = useRoomThreads(roomId);
+const NO_THREAD_UNREADS = new Map<string, ThreadUnread>();
 
+function threadUnreadsQuery(roomId: string | null | undefined) {
+  const client = getMatrixClientOrNull();
+  return {
+    queryKey: ['threadUnreads', roomId ?? ''],
+    queryFn: async () =>
+      new Map((await client!.threadUnreads(roomId!)).map((t) => [t.rootEventId, t])),
+    enabled: !!client && !!roomId,
+    staleTime: Infinity,
+    placeholderData: keepPreviousData,
+    retry: false,
+  };
+}
+
+export function useThreadUnreads(roomId: string | null | undefined): Map<string, ThreadUnread> {
+  return useQuery(threadUnreadsQuery(roomId)).data ?? NO_THREAD_UNREADS;
+}
+
+export function useRoomThreadsUnread(roomId: string | null | undefined): UnreadState {
+  const unreads = useThreadUnreads(roomId);
+  const room = useRoom(roomId);
+  const queryClient = useQueryClient();
+  const signature = room
+    ? `${room.lastActivity}|${room.unreadMessages}|${room.unreadMentions}|${room.unreadThreads}`
+    : '';
+  useEffect(() => {
+    if (roomId) void queryClient.invalidateQueries({ queryKey: ['threadUnreads', roomId] });
+  }, [queryClient, roomId, signature]);
   return useMemo(
-    () => threads.some((thread) => isThreadInfoUnread(thread, myUserId, threadLastSeen)),
-    [threads, myUserId, threadLastSeen]
+    () =>
+      sumUnread(
+        [...unreads.values()].map((t) => ({ mentions: Number(t.mentions), unread: t.unread > 0 }))
+      ),
+    [unreads]
   );
 }

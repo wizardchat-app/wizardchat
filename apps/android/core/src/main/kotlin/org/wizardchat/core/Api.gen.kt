@@ -1632,6 +1632,14 @@ data class ThreadSummaryView(
     val latestUndecryptable: Boolean,
 )
 
+/** A thread's unread replies, for the dots on its summary and the threads button */
+@Serializable
+data class ThreadUnread(
+    val rootEventId: String,
+    val unread: Long,
+    val mentions: Long,
+)
+
 /** One row of a room's timeline. */
 @Serializable(with = TimelineEntry.Serializer::class)
 sealed interface TimelineEntry {
@@ -1815,6 +1823,7 @@ data class UnreadThread(
     val rootEventId: String,
     val rootBody: String? = null,
     val unread: Long,
+    val mentions: Long,
     val latestEventId: String,
     val latestSender: String,
     val latestSenderName: String? = null,
@@ -2380,6 +2389,9 @@ class WizardClient(handle: Long, props: JsonObject) : Remote(handle, props) {
 
     suspend fun unreadThreads(roomId: String): List<UnreadThread> =
         Runtime.call("WizardClient.unreadThreads", handle, listOf(Arg.value<String>(roomId)))
+
+    suspend fun threadUnreads(roomId: String): List<ThreadUnread> =
+        Runtime.call("WizardClient.threadUnreads", handle, listOf(Arg.value<String>(roomId)))
 
     /** Calls `listener` with diffs of every joined space, subspaces included. */
     fun watchAllSpaces(listener: (List<ListDiff<SpaceSummary>>) -> Unit): Subscription =

@@ -16,6 +16,7 @@ struct RoomView: View {
     }
 
     @State private var openThread: IdentifiedString?
+    @State private var threadUnreads: [String: ThreadUnread] = [:]
     @State private var showThreads = false
 
     @State private var backAnchorVisible = false
@@ -79,6 +80,12 @@ struct RoomView: View {
     @State private var unreadDividerId: String?
 
     private static let bottomId = "timeline-bottom"
+
+    private var threadSignature: [String] {
+        timeline.entries.compactMap { entry in
+            entry.thread.map { "\(entry.id)|\($0.replies)|\($0.latestEventId ?? "")" }
+        } + [openThread?.id ?? "", showThreads ? "list" : ""]
+    }
 
     var body: some View {
         GeometryReader { outer in
@@ -144,7 +151,7 @@ struct RoomView: View {
                         guard !isEmpty, !positioned else { return }
                         positioned = true
                         Task {
-                            if threadRoot == nil, room.unreadCount > 0 || room.mentionCount > 0 {
+                            if threadRoot == nil, room.unreadMessages > 0 || room.markedUnread {
                                 await openAtFirstUnread(proxy)
                             }
                             await timeline.markAsRead(sendReceipts: prefs.sendReadReceipts)
@@ -223,6 +230,12 @@ struct RoomView: View {
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Button { showThreads = true } label: {
                         Image("ph-chat-dots-regular").foregroundStyle(theme.textPrimary)
+                            .overlay(alignment: .bottomTrailing) {
+                                if !threadUnreads.isEmpty {
+                                    UnreadDot(mention: threadUnreads.values.contains { $0.mentions > 0 })
+                                        .offset(x: WZ.Space.space1, y: WZ.Space.space1)
+                                }
+                            }
                     }
                         .accessibilityLabel(String(localized: "timeline.threads"))
                     Menu {
@@ -240,11 +253,17 @@ struct RoomView: View {
                 }
             }
         }
+        .environment(\.threadUnreads, threadUnreads)
+        .task(id: threadSignature) {
+            guard threadRoot == nil,
+                  let unreads = try? await timeline.client.threadUnreads(roomId: room.id) else { return }
+            threadUnreads = Dictionary(unreads.map { ($0.rootEventId, $0) }, uniquingKeysWith: { a, _ in a })
+        }
         .navigationDestination(item: $openThread) { root in
             RoomView(room: room, client: timeline.client, threadRoot: root.id)
         }
         .sheet(isPresented: $showThreads) {
-            ThreadListView(room: room, client: timeline.client) { root in
+            ThreadListView(room: room, client: timeline.client, unreads: threadUnreads) { root in
                 showThreads = false
                 openThread = IdentifiedString(id: root)
             }
@@ -855,7 +874,7 @@ struct MessageRow: View {
                         ReactionsBar(reactions: entry.reactions) { key in actions?.react(key, entry) }
                     }
                     if let thread = entry.thread, thread.replies > 0, let actions, let openThread = actions.openThread {
-                        ThreadSummaryBadge(thread: thread, roomId: actions.roomId) { openThread(entry) }
+                        ThreadSummaryBadge(thread: thread, roomId: actions.roomId, rootId: entry.eventId) { openThread(entry) }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: alignRight ? .trailing : .leading)
@@ -1254,7 +1273,7 @@ enum MessageText {
         var cursor = text.startIndex
         for mention in mentions {
             guard let range = text[cursor...].range(of: mention.label) else { continue }
-            let color = mention.isOwn ? theme.mention : onAccent ? theme.textOnAccent : theme.accent
+            let color = mention.isOwn ? theme.danger : onAccent ? theme.textOnAccent : theme.accent
             text[range].foregroundColor = color
             text[range].backgroundColor = color.opacity(0.18)
             text[range].inlinePresentationIntent = .stronglyEmphasized
@@ -1268,8 +1287,8 @@ enum MessageText {
             let lower = text.characters.index(text.startIndex, offsetBy: start)
             let upper = text.characters.index(lower, offsetBy: token.count)
             guard text[lower..<upper].link == nil else { continue }
-            text[lower..<upper].foregroundColor = theme.mention
-            text[lower..<upper].backgroundColor = theme.mention.opacity(0.16)
+            text[lower..<upper].foregroundColor = theme.danger
+            text[lower..<upper].backgroundColor = theme.danger.opacity(0.16)
             text[lower..<upper].inlinePresentationIntent = .stronglyEmphasized
         }
         return text
@@ -1552,7 +1571,7 @@ extension MessageText {
             }
             if let userId = span.mention {
                 let isOwn = style.mentions.contains { $0.userId == userId && $0.isOwn }
-                let color = isOwn ? theme.mention : style.onAccent ? theme.textOnAccent : theme.accent
+                let color = isOwn ? theme.danger : style.onAccent ? theme.textOnAccent : theme.accent
                 part.foregroundColor = color
                 part.backgroundColor = color.opacity(0.18)
                 part.inlinePresentationIntent = .stronglyEmphasized

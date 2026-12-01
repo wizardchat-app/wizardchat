@@ -26,16 +26,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import org.wizardchat.android.matrix.displayName
 import org.wizardchat.android.matrix.mentionCount
-import org.wizardchat.android.matrix.unreadCount
 import org.wizardchat.android.ui.Avatar
 import org.wizardchat.android.ui.PhIcon
 import org.wizardchat.android.ui.PhWeight
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
 import org.wizardchat.android.ui.tr
-import org.wizardchat.core.NotificationMode
 import org.wizardchat.core.RoomSummary
 import org.wizardchat.tokens.WZ
+import org.wizardchat.android.matrix.isUnread
 
 private const val RECENT_LIMIT = 10
 
@@ -67,8 +66,7 @@ fun JumpBackInSection(rooms: List<RoomSummary>) {
             horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
         ) {
             rooms.forEach { room ->
-                val unread = room.unreadCount > 0 || room.mentionCount > 0
-                val activity = !unread && room.unreadMessages > 0 && room.notificationMode != NotificationMode.mute
+                val unread = room.isUnread
                 Column(
                     Modifier
                         .width(WZ.SizeAvatar.lg + WZ.Space.space6)
@@ -79,21 +77,21 @@ fun JumpBackInSection(rooms: List<RoomSummary>) {
                 ) {
                     Box {
                         Avatar(room.displayName, room.avatarUrl, WZ.SizeAvatar.lg, initial = !room.isDirect)
-                        if (unread || activity) {
+                        if (unread) {
                             Box(
                                 Modifier
                                     .align(Alignment.TopEnd)
                                     .size(WZ.Space.space6)
                                     .clip(CircleShape)
-                                    .background(if (room.mentionCount > 0) theme.mention else if (unread) theme.accent else theme.textPrimary)
+                                    .background(if (room.mentionCount > 0) theme.danger else theme.accent)
                                     .border(WZ.Space.space1, theme.bgPrimary, CircleShape),
                             )
                         }
                     }
                     Text(
                         room.displayName,
-                        style = wizardFont(WZ.FontSize.xs, if (unread || activity) FontWeight.SemiBold else FontWeight.Normal),
-                        color = if (unread || activity) theme.textPrimary else theme.textSecondary,
+                        style = wizardFont(WZ.FontSize.xs, if (unread) FontWeight.SemiBold else FontWeight.Normal),
+                        color = if (unread) theme.textPrimary else theme.textSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center,

@@ -17,7 +17,7 @@ import { useToast } from '@/app/hooks/useToast';
 import { useConfirm } from '@/app/hooks/useConfirm';
 import { getErrorMessage } from '@/util/error';
 import type { ReceiptUser } from '@/app/hooks/useRoomReceipts';
-import { isThreadInfoUnread } from '@/app/hooks/useHasUnreadThreads';
+import { useThreadUnreads } from '@/app/hooks/useHasUnreadThreads';
 import { CallHistoryDisplay } from './callEvents';
 import { SystemMessageDisplay } from './systemMessages';
 import {
@@ -93,7 +93,6 @@ import {
   userProfileAtom,
   mentionInsertAtom,
   developerModeAtom,
-  threadLastSeenAtom,
   hiddenMediaAtom,
   forwardMessageAtom,
   type MessageLayout,
@@ -222,7 +221,7 @@ export const Message = memo(function Message({
   const [editHistoryOpen, setEditHistoryOpen] = useState(false);
   const openEditHistory = useCallback(() => setEditHistoryOpen(true), []);
   const [devModeEnabled] = useAtom(developerModeAtom);
-  const threadLastSeen = useAtomValue(threadLastSeenAtom);
+  const threadUnreads = useThreadUnreads(event.thread ? roomId : null);
   const { openContextMenu } = useContextMenu();
   const setProfile = useSetAtom(userProfileAtom);
   const setMentionInsert = useSetAtom(mentionInsertAtom);
@@ -491,11 +490,9 @@ export const Message = memo(function Message({
     if (!eventId) return null;
 
     const count = threadSummary.replies;
-    const hasNewReplies = isThreadInfoUnread(
-      { rootEventId: eventId, ...threadSummary },
-      myId,
-      threadLastSeen
-    );
+    const threadUnread = threadUnreads.get(eventId);
+    const hasNewReplies = !!threadUnread;
+    const newReplyMention = !!threadUnread && threadUnread.mentions > 0;
 
     const lastEvent = threadSummary.latestSender !== null;
     let previewSenderId = '';
@@ -523,6 +520,7 @@ export const Message = memo(function Message({
     return {
       count,
       hasNewReplies,
+      newReplyMention,
       lastEvent,
       previewSenderId,
       previewSenderName,
@@ -535,9 +533,8 @@ export const Message = memo(function Message({
     isUndecryptable,
     threadSummary,
     event.eventId,
-    myId,
     members,
-    threadLastSeen,
+    threadUnreads,
     t,
   ]);
 
@@ -1180,7 +1177,13 @@ export const Message = memo(function Message({
               <button type="button" className={css.threadBadge} onClick={handleThreadClick}>
                 <span className={css.threadBadgeIconWrap}>
                   <ChatDotsIcon size={16} />
-                  {threadBadge.hasNewReplies && <span className={css.threadBadgeDot} />}
+                  {threadBadge.hasNewReplies && (
+                    <span
+                      className={
+                        threadBadge.newReplyMention ? css.threadBadgeDotMention : css.threadBadgeDot
+                      }
+                    />
+                  )}
                 </span>
                 <span className={css.threadBadgeCount}>{threadBadge.count}</span>
                 {threadBadge.lastEvent && (

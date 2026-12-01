@@ -56,6 +56,7 @@ import {
   useSpaceBarOrders,
 } from '@/app/features/room/roomOrder';
 import { getErrorMessage } from '@/util/error';
+import type { UnreadState } from '@/util/mentions';
 import { isModOnly } from '@/app/features/keyboardShortcuts/keyEvents';
 import { prefetchSpaceHierarchies } from '@/app/features/space/spaceHierarchy';
 import { useQueryClient } from '@tanstack/react-query';
@@ -116,6 +117,14 @@ function SortableSpaceItem({
   );
 }
 
+function UnreadIndicator({ unread }: { unread: UnreadState }) {
+  if (unread.mentions > 0)
+    return (
+      <span className={css.mentionBadge}>{unread.mentions > 99 ? '99+' : unread.mentions}</span>
+    );
+  return unread.unread ? <span className={css.notifDot} /> : null;
+}
+
 function SpaceAvatar({ space }: { space: SpaceEntry }) {
   const client = getMatrixClientOrNull();
   return (
@@ -133,7 +142,7 @@ function SpaceAvatar({ space }: { space: SpaceEntry }) {
           <SpeakerHighIcon size={12} weight="fill" />
         </span>
       )}
-      {space.hasNotif && <span className={space.hasMention ? css.notifDotMention : css.notifDot} />}
+      <UnreadIndicator unread={space.unread} />
     </>
   );
 }
@@ -141,15 +150,7 @@ function SpaceAvatar({ space }: { space: SpaceEntry }) {
 export function SpacesList({ sidebarView, currentSpaceId, onSelectView }: SpacesListProps) {
   const { t } = useTranslation();
   const toast = useToast();
-  const {
-    spaces,
-    homeHasNotif,
-    homeHasMention,
-    dmsHasNotif,
-    dmsHasMention,
-    homeHasCall,
-    dmsHasCall,
-  } = useSpaces();
+  const { spaces, homeUnread, dmsUnread, homeHasCall, dmsHasCall } = useSpaces();
   const [pinnedSubSpacesArr, setPinnedSubSpacesArr] = useAtom(pinnedSubSpacesAtom);
   const pinnedSubSpaces = useMemo(() => new Set(pinnedSubSpacesArr), [pinnedSubSpacesArr]);
   const roomActions = useRoomActions();
@@ -362,7 +363,8 @@ export function SpacesList({ sidebarView, currentSpaceId, onSelectView }: Spaces
             type="button"
             className={sidebarView === 'home' ? css.spaceBarBtnActive : css.spaceBarBtn}
             style={{
-              color: sidebarView !== 'home' && homeHasNotif ? vars.color.textPrimary : undefined,
+              color:
+                sidebarView !== 'home' && homeUnread.unread ? vars.color.textPrimary : undefined,
             }}
             aria-label={t('nav.home')}
             onClick={() => {
@@ -381,9 +383,7 @@ export function SpacesList({ sidebarView, currentSpaceId, onSelectView }: Spaces
                 <SpeakerHighIcon size={12} weight="fill" />
               </span>
             )}
-            {homeHasNotif && (
-              <span className={homeHasMention ? css.notifDotMention : css.notifDot} />
-            )}
+            <UnreadIndicator unread={homeUnread} />
           </button>
         </Tooltip>
 
@@ -393,7 +393,8 @@ export function SpacesList({ sidebarView, currentSpaceId, onSelectView }: Spaces
               type="button"
               className={sidebarView === 'dms' ? css.spaceBarBtnActive : css.spaceBarBtn}
               style={{
-                color: sidebarView !== 'dms' && dmsHasNotif ? vars.color.textPrimary : undefined,
+                color:
+                  sidebarView !== 'dms' && dmsUnread.unread ? vars.color.textPrimary : undefined,
               }}
               aria-label={t('room.dm.directMessages')}
               onClick={() => onSelectView('dms', null)}
@@ -406,9 +407,7 @@ export function SpacesList({ sidebarView, currentSpaceId, onSelectView }: Spaces
                   <SpeakerHighIcon size={12} weight="fill" />
                 </span>
               )}
-              {dmsHasNotif && (
-                <span className={dmsHasMention ? css.notifDotMention : css.notifDot} />
-              )}
+              <UnreadIndicator unread={dmsUnread} />
             </button>
           </Tooltip>
         )}

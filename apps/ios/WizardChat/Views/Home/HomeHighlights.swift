@@ -37,22 +37,21 @@ struct JumpBackInSection: View {
     }
 
     private func item(_ room: RoomSummary) -> some View {
-        let unread = room.unreadCount > 0 || room.mentionCount > 0
-        let activity = !unread && room.unreadMessages > 0 && room.notificationMode != .mute
+        let unread = room.isUnread
         return NavigationLink(value: Route.room(room.id)) {
             VStack(spacing: WZ.Space.space2) {
                 AvatarView(name: room.displayName, url: room.avatarUrl, size: WZ.SizeAvatar.lg, initial: !room.isDirect)
                     .overlay(alignment: .topTrailing) {
-                        if unread || activity {
+                        if unread {
                             Circle()
-                                .fill(room.mentionCount > 0 ? theme.mention : unread ? theme.accent : theme.textPrimary)
+                                .fill(room.mentionCount > 0 ? theme.danger : theme.accent)
                                 .frame(width: WZ.Space.space6, height: WZ.Space.space6)
                                 .overlay(Circle().stroke(theme.bgPrimary, lineWidth: WZ.Space.space1))
                         }
                     }
                 Text(room.displayName)
-                    .font(.wizard(WZ.FontSize.xs, unread || activity ? .semibold : .regular))
-                    .foregroundStyle(unread || activity ? theme.textPrimary : theme.textSecondary)
+                    .font(.wizard(WZ.FontSize.xs, unread ? .semibold : .regular))
+                    .foregroundStyle(unread ? theme.textPrimary : theme.textSecondary)
                     .lineLimit(1)
                     .frame(width: WZ.SizeAvatar.lg + WZ.Space.space6)
             }

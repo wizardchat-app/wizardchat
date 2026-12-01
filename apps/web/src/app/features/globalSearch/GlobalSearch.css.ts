@@ -175,16 +175,22 @@ export const footerHint = style({
   gap: '4px',
 });
 
-export const badge = style({
+export const badgeMention = style({
   flexShrink: 0,
   minWidth: '18px',
   padding: '1px 6px',
   borderRadius: '10px',
-  backgroundColor: vars.color.accent,
+  backgroundColor: vars.color.danger,
   color: '#fff',
   fontSize: '0.72rem',
   fontWeight: 700,
   textAlign: 'center',
 });
 
-export const badgeMention = style([badge, { backgroundColor: vars.color.mention }]);
+export const unreadDot = style({
+  flexShrink: 0,
+  width: '8px',
+  height: '8px',
+  borderRadius: '50%',
+  backgroundColor: vars.color.accent,
+});

@@ -699,17 +699,30 @@ struct ReadReceiptsView: View {
     }
 }
 
+extension EnvironmentValues {
+    @Entry var threadUnreads: [String: ThreadUnread] = [:]
+}
+
 struct ThreadSummaryBadge: View {
     let thread: ThreadSummaryView
     let roomId: String
+    let rootId: String?
     let onOpen: () -> Void
     @Environment(\.theme) private var theme
+    @Environment(\.threadUnreads) private var threadUnreads
 
     var body: some View {
         Button(action: onOpen) {
             HStack(spacing: WZ.Space.space3) {
                 if let sender = thread.latestSender {
                     ReceiptAvatar(roomId: roomId, userId: sender, size: WZ.SizeAvatar.xs)
+                        .overlay(alignment: .bottomTrailing) {
+                            if let unread = rootId.flatMap({ threadUnreads[$0] }) {
+                                UnreadDot(mention: unread.mentions > 0)
+                                    .overlay(Circle().stroke(theme.fill, lineWidth: WZ.BorderWidth.thick))
+                                    .offset(x: WZ.Space.space1, y: WZ.Space.space1)
+                            }
+                        }
                 }
                 Text(L10n.format("timeline.threadReplies", thread.replies))
                     .font(.wizard(WZ.FontSize.sm, .semibold))

@@ -361,7 +361,7 @@ private fun PreviewMessage(
         prefs.prettifyLinks,
         linkColor,
         mentions = listOf(MessageMention(mention, "", isOwn = mentionsMe)),
-        mentionColors = MentionColors(theme.mention, if (isClassic && isOwn && theme.isDark) theme.textOnAccent else theme.accent),
+        mentionColors = MentionColors(theme.danger, if (isClassic && isOwn && theme.isDark) theme.textOnAccent else theme.accent),
         onMention = {},
     )
     Row(

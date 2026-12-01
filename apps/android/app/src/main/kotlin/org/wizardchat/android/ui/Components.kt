@@ -85,6 +85,7 @@ import org.wizardchat.android.ui.theme.hueColor
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
 import org.wizardchat.tokens.WZ
+import org.wizardchat.android.matrix.UnreadState
 
 @Composable
 fun Avatar(
@@ -279,23 +280,34 @@ fun LineDivider(text: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun UnreadBadge(count: Int, isMention: Boolean) {
+fun MentionBadge(count: Int, modifier: Modifier = Modifier) = CountBadge(count, theme.danger, modifier)
+
+@Composable
+fun CountBadge(count: Int, color: Color, modifier: Modifier = Modifier) {
     Box(
-        Modifier
-            .widthIn(min = WZ.Space.space6)
+        modifier
+            .heightIn(min = WZ.Space.space7)
+            .widthIn(min = WZ.Space.space7)
             .clip(CircleShape)
-            .background(if (isMention) theme.mention else theme.accent)
-            .padding(horizontal = WZ.Space.space3, vertical = 1.dp),
+            .background(color)
+            .padding(horizontal = if (count > 9) WZ.Space.space2 else 0.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(if (count > 99) "99+" else "$count", style = wizardFont(WZ.FontSize.xs, FontWeight.Bold), color = theme.textOnAccent)
+        Text(if (count > 99) "99+" else "$count", style = wizardFont(WZ.FontSize.xs, FontWeight.Bold), color = Color.White)
     }
 }
 
-/** A small round dot for unread state (tab bar, inbox button) */
 @Composable
-fun UnreadDot(mention: Boolean, modifier: Modifier = Modifier) {
-    Box(modifier.size(WZ.Space.space4).clip(CircleShape).background(if (mention) theme.mention else theme.accent))
+fun UnreadDot(mention: Boolean = false, modifier: Modifier = Modifier) {
+    Box(modifier.size(WZ.Space.space4).clip(CircleShape).background(if (mention) theme.danger else theme.accent))
+}
+
+@Composable
+fun UnreadIndicator(unread: UnreadState, modifier: Modifier = Modifier) {
+    when {
+        unread.mention -> MentionBadge(unread.mentions, modifier)
+        unread.unread -> UnreadDot(modifier = modifier)
+    }
 }
 
 @Composable
