@@ -13,6 +13,7 @@ struct MembersView: View {
     @Environment(\.theme) private var theme
     @State private var members: [Member] = []
     @State private var knocking: [MemberEntry] = []
+    @State private var banned: [MemberEntry] = []
     @State private var loaded = false
     @State private var search = ""
     @State private var selected: String?
@@ -44,9 +45,12 @@ struct MembersView: View {
         ].filter { !$0.members.isEmpty }
     }
 
-    private var pending: [MemberEntry] {
-        guard !search.isEmpty else { return knocking }
-        return knocking.filter {
+    private var pending: [MemberEntry] { matching(knocking) }
+    private var bannedMatches: [MemberEntry] { matching(banned) }
+
+    private func matching(_ entries: [MemberEntry]) -> [MemberEntry] {
+        guard !search.isEmpty else { return entries }
+        return entries.filter {
             ($0.displayName ?? "").localizedCaseInsensitiveContains(search) || $0.userId.localizedCaseInsensitiveContains(search)
         }
     }
@@ -61,7 +65,7 @@ struct MembersView: View {
             if !pending.isEmpty {
                 Section {
                     ForEach(pending, id: \.userId) { entry in
-                        Button { selected = entry.userId } label: { PendingRow(entry: entry) }
+                        Button { selected = entry.userId } label: { EntryRow(entry: entry) }
                             .buttonStyle(.plain)
                     }
                 } header: {
@@ -78,12 +82,31 @@ struct MembersView: View {
                     Text(group.title) + Text("  \(group.members.count)").foregroundStyle(theme.textMuted.opacity(0.7))
                 }
             }
+            if !bannedMatches.isEmpty {
+                Section {
+                    ForEach(bannedMatches, id: \.userId) { entry in
+                        Button { selected = entry.userId } label: { EntryRow(entry: entry) }
+                            .buttonStyle(.plain)
+                    }
+                } header: {
+                    Text(String(localized: "room.members.banned")) + Text("  \(bannedMatches.count)").foregroundStyle(theme.textMuted.opacity(0.7))
+                }
+            }
         }
         .overlay { if !loaded { ProgressView().tint(theme.accent) } }
         .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: String(localized: "room.settings.members.searchMembers"))
         .navigationTitle(String(localized: "common.members"))
         .navigationBarTitleDisplayMode(.inline)
-        .task { await load() }
+        .task {
+            await load()
+            guard let client = session.client else { return }
+            let (changes, continuation) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
+            let subscription = client.watchStateChanges { [roomId] change in
+                if change.roomId == roomId && change.eventType == "m.room.member" { continuation.yield() }
+            }
+            continuation.onTermination = { _ in subscription.cancel() }
+            for await _ in changes { await load() }
+        }
         .sheet(item: Binding(get: { selected.map(IdentifiedString.init) }, set: { selected = $0?.id })) { item in
             UserProfileSheet(userId: item.id, roomId: roomId) { Task { await load() } }
         }
@@ -96,15 +119,17 @@ struct MembersView: View {
         guard let client = session.client else { return }
         MemberDirectory.shared.forget(roomId: roomId)
         members = (try? await client.members(roomId: roomId)) ?? []
-        canInvite = (try? await client.roomDetails(roomId: roomId))?.permissions.invite ?? false
+        let permissions = (try? await client.roomDetails(roomId: roomId))?.permissions
+        canInvite = permissions?.invite ?? false
         knocking = canInvite ? (try? await client.membersInState(roomId: roomId, membership: "knock")) ?? [] : []
+        banned = permissions?.ban == true ? (try? await client.membersInState(roomId: roomId, membership: "ban")) ?? [] : []
         loaded = true
     }
 }
 
 struct IdentifiedString: Identifiable, Hashable { let id: String }
 
-private struct PendingRow: View {
+private struct EntryRow: View {
     let entry: MemberEntry
     @Environment(\.theme) private var theme
 
@@ -206,12 +231,14 @@ struct UserProfileSheet: View {
     @State private var knock: MemberEntry?
     @State private var canApprove = false
     @State private var canReject = false
+    @State private var ban: MemberEntry?
+    @State private var canUnban = false
     @State private var confirm: Action?
     @State private var reason = ""
     @State private var busy = false
     @State private var error: String?
 
-    enum Action: Identifiable { case kick, ban, ignore, report; var id: Self { self } }
+    enum Action: Identifiable { case kick, ban, unban, ignore, report; var id: Self { self } }
 
     private var isMe: Bool { userId == session.userId }
 
@@ -281,6 +308,18 @@ struct UserProfileSheet: View {
                         if let reason = knock.reason, !reason.isEmpty { Text(reason) }
                     }
                 }
+                if let ban, canUnban {
+                    Section {
+                        Button { confirm = .unban } label: {
+                            Label(String(localized: "room.members.unban"), image: "ph-arrow-counter-clockwise-regular")
+                        }
+                        .disabled(busy)
+                    } header: {
+                        Text(String(localized: "room.members.banned"))
+                    } footer: {
+                        if let reason = ban.reason, !reason.isEmpty { Text(reason) }
+                    }
+                }
                 if !mutualRooms.isEmpty {
                     Section {
                         NavigationLink {
@@ -340,11 +379,12 @@ struct UserProfileSheet: View {
             }
             .alert(alertTitle, isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }),
                    presenting: confirm) { action in
-                if action != .ignore { TextField(String(localized: "common.reasonOptional"), text: $reason) }
-                Button(actionTitle(action), role: .destructive) { Task { await perform(action) } }
+                if action != .ignore && action != .unban { TextField(String(localized: "common.reasonOptional"), text: $reason) }
+                Button(actionTitle(action), role: action == .unban ? nil : .destructive) { Task { await perform(action) } }
                 Button(String(localized: "common.cancel"), role: .cancel) {}
             } message: { action in
                 if action == .report { Text(String(localized: "profile.reportUserDesc")) }
+                if action == .unban { Text(L10n.format("room.members.unbanConfirmMessage", "\(name ?? userId)")) }
             }
         }
         .presentationDetents([.medium, .large])
@@ -356,6 +396,7 @@ struct UserProfileSheet: View {
         switch confirm {
         case .kick: return L10n.format("room.members.kickConfirm", "\(who)")
         case .ban: return L10n.format("room.members.banConfirm", "\(who)")
+        case .unban: return L10n.format("room.members.unbanConfirm", "\(who)")
         case .ignore: return L10n.format("profile.ignoreUserConfirmTitle", "\(who)")
         case .report: return String(localized: "profile.reportUserTitle")
         case nil: return ""
@@ -366,6 +407,7 @@ struct UserProfileSheet: View {
         switch action {
         case .kick: return "room.members.kick"
         case .ban: return "room.members.ban"
+        case .unban: return "room.members.unban"
         case .ignore: return "profile.ignoreUser"
         case .report: return "timeline.reportShort"
         }
@@ -392,6 +434,12 @@ struct UserProfileSheet: View {
                 canApprove = permissions.invite
                 canReject = permissions.kick
             }
+        } else if let roomId, let client = session.client, !isMe,
+                  let entry = (try? await client.membersInState(roomId: roomId, membership: "ban"))?.first(where: { $0.userId == userId }) {
+            ban = entry
+            name = entry.displayName
+            avatarUrl = entry.avatarUrl
+            canUnban = (try? await client.roomDetails(roomId: roomId))?.permissions.ban ?? false
         }
         pronouns = await session.pronouns(of: userId)
         if !isMe, let rooms = try? await session.client?.mutualRooms(userId: userId) {
@@ -450,13 +498,14 @@ struct UserProfileSheet: View {
             switch action {
             case .kick: if let roomId { try await session.requireClient.kick(roomId: roomId, userId: userId, reason: reason) }
             case .ban: if let roomId { try await session.requireClient.ban(roomId: roomId, userId: userId, reason: reason) }
+            case .unban: if let roomId { try await session.requireClient.unban(roomId: roomId, userId: userId) }
             case .ignore: try await session.ignore(userId)
             case .report: break
             }
             onChange?()
             dismiss()
         } catch {
-            self.error = error.localizedDescription
+            self.error = action == .unban ? L10n.format("room.members.unbanFailed", error.localizedDescription) : error.localizedDescription
         }
     }
 }

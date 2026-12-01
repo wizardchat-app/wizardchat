@@ -24,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import org.wizardchat.android.LocalSession
 import org.wizardchat.android.matrix.StatusDirectory
@@ -62,6 +63,7 @@ internal fun MembersScreen(roomId: String, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var members by remember { mutableStateOf(listOf<Member>()) }
     var knocking by remember { mutableStateOf(listOf<MemberEntry>()) }
+    var banned by remember { mutableStateOf(listOf<MemberEntry>()) }
     var loaded by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<String?>(null) }
@@ -71,11 +73,23 @@ internal fun MembersScreen(roomId: String, onBack: () -> Unit) {
     suspend fun load() {
         val client = session.client ?: return
         members = runCatching { client.members(roomId) }.getOrDefault(emptyList())
-        canInvite = runCatching { client.roomDetails(roomId) }.getOrNull()?.permissions?.invite ?: false
+        val permissions = runCatching { client.roomDetails(roomId) }.getOrNull()?.permissions
+        canInvite = permissions?.invite ?: false
         knocking = if (canInvite) runCatching { client.membersInState(roomId, "knock") }.getOrDefault(emptyList()) else emptyList()
+        banned = if (permissions?.ban == true) runCatching { client.membersInState(roomId, "ban") }.getOrDefault(emptyList()) else emptyList()
         loaded = true
     }
-    LaunchedEffect(roomId) { load() }
+    LaunchedEffect(roomId) {
+        load()
+        val client = session.client ?: return@LaunchedEffect
+        val changes = Channel<Unit>(Channel.CONFLATED)
+        val subscription = client.watchStateChanges { if (it.roomId == roomId && it.eventType == "m.room.member") changes.trySend(Unit) }
+        try {
+            for (change in changes) load()
+        } finally {
+            subscription.cancel()
+        }
+    }
 
     val filtered = if (search.isEmpty()) {
         members
@@ -83,11 +97,13 @@ internal fun MembersScreen(roomId: String, onBack: () -> Unit) {
         members.filter { (it.displayName ?: "").contains(search, ignoreCase = true) || it.userId.contains(search, ignoreCase = true) }
     }
     val joined = filtered.filter { !it.isInvite }
-    val pending = if (search.isEmpty()) {
-        knocking
+    fun matching(entries: List<MemberEntry>) = if (search.isEmpty()) {
+        entries
     } else {
-        knocking.filter { (it.displayName ?: "").contains(search, ignoreCase = true) || it.userId.contains(search, ignoreCase = true) }
+        entries.filter { (it.displayName ?: "").contains(search, ignoreCase = true) || it.userId.contains(search, ignoreCase = true) }
     }
+    val pending = matching(knocking)
+    val bannedMatches = matching(banned)
     fun role(member: Member) = if (member.level >= 100) 0 else if (member.level >= 50) 1 else 2
     fun sorted(list: List<Member>) = list.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
     val groups = listOf(
@@ -116,19 +132,7 @@ internal fun MembersScreen(roomId: String, onBack: () -> Unit) {
                 }
                 if (pending.isNotEmpty()) {
                     item(key = "pending") {
-                        GroupedSection(header = "${tr("room.members.pending")}  ${pending.size}") {
-                            pending.forEachIndexed { index, entry ->
-                                if (index > 0) RowDivider()
-                                PersonRow(
-                                    entry.displayName,
-                                    entry.userId,
-                                    entry.avatarUrl,
-                                    { selected = entry.userId },
-                                    subtitle = entry.reason ?: entry.userId,
-                                    showUserId = false,
-                                )
-                            }
-                        }
+                        EntrySection("${tr("room.members.pending")}  ${pending.size}", pending) { selected = it }
                     }
                 }
                 groups.forEach { (title, list) ->
@@ -141,6 +145,11 @@ internal fun MembersScreen(roomId: String, onBack: () -> Unit) {
                         }
                     }
                 }
+                if (bannedMatches.isNotEmpty()) {
+                    item(key = "banned") {
+                        EntrySection("${tr("room.members.banned")}  ${bannedMatches.size}", bannedMatches) { selected = it }
+                    }
+                }
             }
             if (!loaded) Spinner(Modifier.align(Alignment.Center))
         }
@@ -151,6 +160,23 @@ internal fun MembersScreen(roomId: String, onBack: () -> Unit) {
     }
     if (showInvite) {
         UserPickerSheet(UserPickerMode.Invite, { showInvite = false }, roomId, onDone = { scope.launch { load() } })
+    }
+}
+
+@Composable
+private fun EntrySection(header: String, entries: List<MemberEntry>, onSelect: (String) -> Unit) {
+    GroupedSection(header = header) {
+        entries.forEachIndexed { index, entry ->
+            if (index > 0) RowDivider()
+            PersonRow(
+                entry.displayName,
+                entry.userId,
+                entry.avatarUrl,
+                { onSelect(entry.userId) },
+                subtitle = entry.reason ?: entry.userId,
+                showUserId = false,
+            )
+        }
     }
 }
 
@@ -189,6 +215,9 @@ fun UserProfileSheet(userId: String, roomId: String?, onDismiss: () -> Unit, onC
     var canBan by remember { mutableStateOf(false) }
     var knock by remember { mutableStateOf<MemberEntry?>(null) }
     var canApprove by remember { mutableStateOf(false) }
+    var ban by remember { mutableStateOf<MemberEntry?>(null) }
+    var canUnban by remember { mutableStateOf(false) }
+    var confirmUnban by remember { mutableStateOf(false) }
     var canReject by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf<ProfileAction?>(null) }
     var reporting by remember { mutableStateOf(false) }
@@ -225,13 +254,17 @@ fun UserProfileSheet(userId: String, roomId: String?, onDismiss: () -> Unit, onC
                 }
             }
         } else if (roomId != null && client != null && !isMe) {
-            runCatching { client.membersInState(roomId, "knock") }.getOrNull()?.firstOrNull { it.userId == userId }?.let { entry ->
-                knock = entry
+            val knocking = runCatching { client.membersInState(roomId, "knock") }.getOrNull()?.firstOrNull { it.userId == userId }
+            val banned = if (knocking == null) runCatching { client.membersInState(roomId, "ban") }.getOrNull()?.firstOrNull { it.userId == userId } else null
+            (knocking ?: banned)?.let { entry ->
+                knock = knocking
+                ban = banned
                 name = entry.displayName
                 avatarUrl = entry.avatarUrl
                 runCatching { client.roomDetails(roomId) }.getOrNull()?.permissions?.let { permissions ->
                     canApprove = permissions.invite
                     canReject = permissions.kick
+                    canUnban = permissions.ban
                 }
             }
         }
@@ -270,6 +303,22 @@ fun UserProfileSheet(userId: String, roomId: String?, onDismiss: () -> Unit, onC
                 onDismiss()
             } catch (e: Exception) {
                 error = L10n.format(if (approve) "room.members.approveFailed" else "room.members.rejectFailed", errorText(e))
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    fun unban() {
+        val room = roomId ?: return
+        scope.launch {
+            busy = true
+            try {
+                session.requireClient.unban(room, userId)
+                onChanged()
+                onDismiss()
+            } catch (e: Exception) {
+                error = L10n.format("room.members.unbanFailed", errorText(e))
             } finally {
                 busy = false
             }
@@ -344,6 +393,13 @@ fun UserProfileSheet(userId: String, roomId: String?, onDismiss: () -> Unit, onC
                         if (canApprove) ActionRow(tr("room.members.approve"), "check", { answerKnock(true) }, enabled = !busy)
                         if (canApprove && canReject) RowDivider()
                         if (canReject) ActionRow(tr("room.members.reject"), "x", { answerKnock(false) }, theme.danger, enabled = !busy)
+                    }
+                }
+            }
+            ban?.takeIf { canUnban }?.let { entry ->
+                item {
+                    GroupedSection(header = tr("room.members.banned"), footer = entry.reason?.takeIf { it.isNotEmpty() }) {
+                        ActionRow(tr("room.members.unban"), "arrow-counter-clockwise", { confirmUnban = true }, enabled = !busy)
                     }
                 }
             }
@@ -438,6 +494,18 @@ fun UserProfileSheet(userId: String, roomId: String?, onDismiss: () -> Unit, onC
                 }
             }
         }
+    }
+
+    if (confirmUnban) {
+        val who = name ?: userId
+        ConfirmDialog(
+            title = L10n.format("room.members.unbanConfirm", who),
+            confirmLabel = tr("room.members.unban"),
+            onConfirm = ::unban,
+            onDismiss = { confirmUnban = false },
+            message = L10n.format("room.members.unbanConfirmMessage", who),
+            destructive = false,
+        )
     }
 
     confirm?.let { action ->
