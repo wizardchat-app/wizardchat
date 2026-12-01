@@ -134,6 +134,7 @@ import org.wizardchat.android.ui.WizardMenu
 import org.wizardchat.android.ui.WizardSheet
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
+import org.wizardchat.android.ui.SecondaryButton
 import org.wizardchat.android.ui.tr
 import org.wizardchat.android.ui.trPlural
 import org.wizardchat.core.RoomSummary
@@ -1154,8 +1155,19 @@ private fun CallingView(room: RoomSummary, local: CallParticipantInfo?, insets: 
                 },
                 textAlign = TextAlign.Center,
             )
+            calls.aloneDeadline?.let { deadline ->
+                Text(
+                    aloneCountdownText(deadline),
+                    style = wizardFont(WZ.FontSize.md),
+                    color = if (onVideo) Color.White.copy(alpha = 0.7f) else theme.textMuted,
+                    textAlign = TextAlign.Center,
+                )
+            }
             if (calls.ring == CallManager.RingState.declined || calls.ring == CallManager.RingState.unanswered) {
                 LabelButton(tr("call.callAgain"), "phone-outgoing", { calls.ringAgain() }, Modifier.widthIn(max = WZ.Size.sidebar))
+            }
+            if (calls.aloneDeadline != null) {
+                SecondaryButton(tr("call.stay"), calls::stayAlone, Modifier.widthIn(max = WZ.Size.sidebar))
             }
         }
     }

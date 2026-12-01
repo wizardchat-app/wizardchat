@@ -44,6 +44,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -652,6 +653,40 @@ private fun DMCallContent(onDismiss: () -> Unit) {
         title = if (room.isDirect) other.name ?: room.dmUserId ?: room.displayName else room.displayName,
         onMinimize = onDismiss,
     )
+}
+
+@Composable
+fun aloneCountdownText(deadline: Long): String {
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(deadline) {
+        while (true) {
+            now = System.currentTimeMillis()
+            delay(250)
+        }
+    }
+    val seconds = ((deadline - now + 999) / 1000).coerceIn(0, 60)
+    return tr("call.aloneLeaving", seconds.toString())
+}
+
+@Composable
+fun AloneNotice(modifier: Modifier = Modifier) {
+    val calls = CallManager.shared
+    val deadline = calls.aloneDeadline ?: return
+    Surface(modifier, shape = CircleShape, color = theme.bgTertiary, shadowElevation = 6.dp) {
+        Row(
+            Modifier.padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space4),
+            horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(aloneCountdownText(deadline), style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold), color = theme.textPrimary, maxLines = 1)
+            Text(
+                tr("call.stay"),
+                Modifier.clip(CircleShape).clickable(onClick = calls::stayAlone).padding(WZ.Space.space1),
+                style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold),
+                color = theme.control,
+            )
+        }
+    }
 }
 
 /**

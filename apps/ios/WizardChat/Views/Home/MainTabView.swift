@@ -74,6 +74,10 @@ struct MainTabView: View {
             }
         }
         .animation(.spring(duration: WZ.MotionDuration.slow), value: calls.incoming)
+        .overlay(alignment: .top) {
+            if !calls.showCallScreen { AloneNotice() }
+        }
+        .animation(.spring(duration: WZ.MotionDuration.slow), value: calls.aloneDeadline)
         .fullScreenCover(isPresented: $calls.showCallScreen) {
             DMCallScreen().navigationTransition(.zoom(sourceID: CallAccessoryModifier.sourceID, in: callTransition))
         }

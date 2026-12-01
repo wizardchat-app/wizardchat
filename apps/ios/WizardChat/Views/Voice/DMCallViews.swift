@@ -87,6 +87,42 @@ struct DMCallScreen: View {
     }
 }
 
+struct AloneCountdown: View {
+    let deadline: Date
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let seconds = min(60, max(0, Int(deadline.timeIntervalSince(context.date).rounded(.up))))
+            Text(L10n.format("call.aloneLeaving", "\(seconds)")).monospacedDigit()
+        }
+    }
+}
+
+struct AloneNotice: View {
+    @EnvironmentObject private var calls: CallManager
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        if let deadline = calls.aloneDeadline {
+            HStack(spacing: WZ.Space.space4) {
+                AloneCountdown(deadline: deadline)
+                    .font(.wizard(WZ.FontSize.md, .semibold))
+                    .foregroundStyle(theme.textPrimary)
+                    .lineLimit(1)
+                Button(String(localized: "call.stay")) { calls.stayAlone() }
+                    .font(.wizard(WZ.FontSize.md, .semibold))
+                    .foregroundStyle(theme.control)
+                    .buttonStyle(.plain)
+            }
+            .padding(.horizontal, WZ.Space.space6)
+            .padding(.vertical, WZ.Space.space4)
+            .floatingGlass(in: Capsule())
+            .padding(.top, WZ.Space.space2)
+            .transition(.move(edge: .top).combined(with: .opacity))
+        }
+    }
+}
+
 struct JoinCallBar: View {
     let room: RoomSummary
     @EnvironmentObject private var calls: CallManager

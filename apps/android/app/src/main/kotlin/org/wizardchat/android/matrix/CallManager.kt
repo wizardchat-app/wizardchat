@@ -11,6 +11,7 @@ import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -194,6 +195,11 @@ class CallManager {
     var incoming by mutableStateOf<RingingCall?>(null)
         private set
     var showCallScreen by mutableStateOf(false)
+    var aloneDeadline by mutableStateOf<Long?>(null)
+        private set
+    private var aloneJob: Job? = null
+    private var hadOthers = false
+    private var stayingAlone = false
 
     private val context: Context get() = WizardApplication.instance
     private val defaults = WizardApplication.instance.getSharedPreferences("calls", Context.MODE_PRIVATE)
@@ -254,6 +260,13 @@ class CallManager {
     }
     private var ringback: CallSounds.Loop? = null
     private var ringtone: CallSounds.Loop? = null
+
+    init {
+        scope.launch {
+            snapshotFlow { listOf(room?.isDirect, state, reconnecting, participants.any { !it.isLocal && it.connected }, ring) }
+                .collect { updateAlone() }
+        }
+    }
     private var knownOthers = setOf<String>()
     private val notification = CallNotificationController()
 
@@ -1166,6 +1179,50 @@ class CallManager {
         ringback = CallSounds.loop("ringback")
     }
 
+    fun stayAlone() {
+        stayingAlone = true
+        cancelAlone()
+    }
+
+    private fun updateAlone() {
+        if (room?.isDirect != true || state != State.Joined) {
+            cancelAlone()
+            if (state == State.Idle) {
+                hadOthers = false
+                stayingAlone = false
+            }
+            return
+        }
+        if (reconnecting) return
+        if (participants.any { !it.isLocal && it.connected }) {
+            hadOthers = true
+            stayingAlone = false
+            cancelAlone()
+            return
+        }
+        if (ring == RingState.ringing) {
+            stayingAlone = false
+            cancelAlone()
+            return
+        }
+        if (aloneJob != null || stayingAlone) return
+        if (ring != RingState.unanswered && ring != RingState.declined && !hadOthers) return
+        aloneJob = scope.launch {
+            delay(ALONE_GRACE_MILLIS)
+            aloneDeadline = System.currentTimeMillis() + ALONE_COUNTDOWN_MILLIS
+            delay(ALONE_COUNTDOWN_MILLIS)
+            aloneJob = null
+            aloneDeadline = null
+            leave("alone")
+        }
+    }
+
+    private fun cancelAlone() {
+        aloneJob?.cancel()
+        aloneJob = null
+        aloneDeadline = null
+    }
+
     fun ringAgain() {
         val session = session ?: return
         if (ring == RingState.ringing) return
@@ -1385,6 +1442,8 @@ class CallManager {
         private const val RING_FALLBACK_MILLIS = 30_000L
         private const val RING_RECHECK_MILLIS = 3_000L
         private const val STALE_MEMBER_MILLIS = 20_000L
+        private const val ALONE_GRACE_MILLIS = 10_000L
+        private const val ALONE_COUNTDOWN_MILLIS = 60_000L
         private const val SUBSCRIBE_RETRY_MILLIS = 5000L
 
         val shared = CallManager()

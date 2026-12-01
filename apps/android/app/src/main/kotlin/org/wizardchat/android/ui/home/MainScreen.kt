@@ -90,6 +90,7 @@ import org.wizardchat.android.ui.tr
 import org.wizardchat.android.ui.voice.CallBar
 import org.wizardchat.android.ui.voice.CallErrorBanner
 import org.wizardchat.android.ui.voice.DMCallScreen
+import org.wizardchat.android.ui.voice.AloneNotice
 import org.wizardchat.android.ui.voice.IncomingCallBanner
 import org.wizardchat.android.ui.voice.VoiceRoomScreen
 import org.wizardchat.tokens.WZ
@@ -301,6 +302,7 @@ fun MainScreen(roomList: RoomListModel) {
                 CopyToastView(Modifier.padding(top = WZ.Space.space2))
                 IncomingCallBanner(Modifier.padding(top = WZ.Space.space2))
                 CallErrorBanner(Modifier.padding(top = WZ.Space.space2))
+                if (!calls.showCallScreen) AloneNotice()
             }
         }
 

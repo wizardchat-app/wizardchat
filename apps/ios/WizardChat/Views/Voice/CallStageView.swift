@@ -912,9 +912,19 @@ private struct CallingView: View {
                 }
                 .font(.wizard(WZ.FontSize.lg))
                 .foregroundStyle(calls.ring == .declined ? theme.danger : local?.cameraTrack != nil ? .white.opacity(0.85) : theme.textSecondary)
+                if let deadline = calls.aloneDeadline {
+                    AloneCountdown(deadline: deadline)
+                        .font(.wizard(WZ.FontSize.md))
+                        .foregroundStyle(local?.cameraTrack != nil ? .white.opacity(0.7) : theme.textMuted)
+                }
                 if calls.ring == .declined || calls.ring == .unanswered {
                     Button { calls.ringAgain() } label: { Label(String(localized: "call.callAgain"), image: "ph-phone-outgoing-regular") }
                         .buttonStyle(PrimaryButtonStyle())
+                        .frame(maxWidth: WZ.Size.sidebar)
+                }
+                if calls.aloneDeadline != nil {
+                    Button(String(localized: "call.stay")) { calls.stayAlone() }
+                        .buttonStyle(SecondaryButtonStyle())
                         .frame(maxWidth: WZ.Size.sidebar)
                 }
             }
@@ -922,6 +932,7 @@ private struct CallingView: View {
             .padding(insets)
         }
         .animation(.easeInOut(duration: WZ.MotionDuration.slow), value: local?.cameraTrack != nil)
+        .animation(.easeInOut(duration: WZ.MotionDuration.normal), value: calls.aloneDeadline)
         .task(id: room.id) {
             guard let other = room.dmUserId else { return }
             let profile = await session.memberProfile(other, in: room.id)

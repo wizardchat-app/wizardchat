@@ -45,24 +45,33 @@ final class CallManager: NSObject, ObservableObject {
     private static let remoteRetryDelay = Duration.seconds(2)
     private static let leaveWait = Duration.seconds(5)
     private static let staleMemberSeconds = 20.0
+    private static let aloneGrace = Duration.seconds(10)
+    private static let aloneCountdownSeconds = 60.0
 
     @Published private(set) var state = State.idle {
         // Calls keep the screen on
-        didSet { UIApplication.shared.isIdleTimerDisabled = state == .joining || state == .joined }
+        didSet {
+            UIApplication.shared.isIdleTimerDisabled = state == .joining || state == .joined
+            updateAlone()
+        }
     }
-    @Published private(set) var room: RoomSummary?
-    @Published private(set) var participants: [CallParticipantInfo] = []
+    @Published private(set) var room: RoomSummary? { didSet { updateAlone() } }
+    @Published private(set) var participants: [CallParticipantInfo] = [] { didSet { updateAlone() } }
+    @Published private(set) var aloneDeadline: Date?
+    private var aloneTimer: Task<Void, Never>?
+    private var hadOthers = false
+    private var stayingAlone = false
     @Published private(set) var cameraOn = false
     @Published private(set) var screenSharing = false
     @Published var showOwnScreen = false
     @Published private(set) var handRaised = false
     @Published private(set) var soundboardAllowed = true
-    @Published private(set) var status = CallStatus.joiningMedia
+    @Published private(set) var status = CallStatus.joiningMedia { didSet { updateAlone() } }
     var reconnecting: Bool { status == .reconnecting }
     @Published private(set) var watch: WatchTogether?
 
     enum RingState: Equatable { case ringing, declined, unanswered }
-    @Published private(set) var ring: RingState?
+    @Published private(set) var ring: RingState? { didSet { updateAlone() } }
     @Published private(set) var incoming: RingingCall?
     @Published private(set) var incomingCallId: UUID?
     private let callKit = CallKitController()
@@ -886,6 +895,50 @@ extension CallManager {
     fileprivate func startRinging() {
         ring = .ringing
         ringback = CallSounds.loop("ringback")
+    }
+
+    func stayAlone() {
+        stayingAlone = true
+        cancelAlone()
+    }
+
+    private func updateAlone() {
+        guard room?.isDirect == true, state == .joined else {
+            cancelAlone()
+            if state == .idle {
+                hadOthers = false
+                stayingAlone = false
+            }
+            return
+        }
+        if reconnecting { return }
+        if participants.contains(where: { !$0.isLocal && $0.connected }) {
+            hadOthers = true
+            stayingAlone = false
+            cancelAlone()
+            return
+        }
+        if ring == .ringing {
+            stayingAlone = false
+            cancelAlone()
+            return
+        }
+        guard aloneTimer == nil, !stayingAlone, ring == .unanswered || ring == .declined || hadOthers else { return }
+        aloneTimer = Task { [weak self] in
+            try? await Task.sleep(for: Self.aloneGrace)
+            guard let self, !Task.isCancelled else { return }
+            self.aloneDeadline = Date.now.addingTimeInterval(Self.aloneCountdownSeconds)
+            try? await Task.sleep(for: .seconds(Self.aloneCountdownSeconds))
+            guard !Task.isCancelled else { return }
+            self.cancelAlone()
+            self.leave(reason: "alone")
+        }
+    }
+
+    private func cancelAlone() {
+        aloneTimer?.cancel()
+        aloneTimer = nil
+        if aloneDeadline != nil { aloneDeadline = nil }
     }
 
     func ringAgain() {
