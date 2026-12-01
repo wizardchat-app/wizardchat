@@ -52,7 +52,16 @@ export function useMembers(_client: WizardClient | null, roomId: string | null) 
     [data, presenceMap]
   );
 
-  return { members, loading: isLoading };
+  const invited = useMemo(
+    () =>
+      (data ?? [])
+        .filter((m) => m.isInvite)
+        .map((m) => fromMember(m, presenceMap))
+        .sort((a, b) => a.displayName.localeCompare(b.displayName)),
+    [data, presenceMap]
+  );
+
+  return { members, invited, loading: isLoading };
 }
 
 export function useKnockRequests(_client: WizardClient | null, roomId: string | null) {

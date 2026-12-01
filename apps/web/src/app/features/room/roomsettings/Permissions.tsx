@@ -48,7 +48,7 @@ export function PermissionsPanel({ roomId }: PermissionsPanelProps) {
   const confirmDialog = useConfirm();
   const setProfile = useSetAtom(userProfileAtom);
   const myUserId = useUserId();
-  const { members: allMembers } = useMembers(client, roomId);
+  const { members: allMembers, invited } = useMembers(client, roomId);
   const { knockRequests } = useKnockRequests(client, roomId);
   const { bannedMembers } = useBannedMembers(client, roomId);
   const { data: settings } = useRoomSettings(roomId);
@@ -312,6 +312,16 @@ export function PermissionsPanel({ roomId }: PermissionsPanelProps) {
               </div>
             );
           })
+        )}
+
+        {searchResults === null && activeRoleFilter === 'all' && invited.length > 0 && (
+          <div>
+            <div className={css.permGroupHeader}>
+              {t('room.members.invited')}
+              <span className={css.permGroupBadge}>{invited.length}</span>
+            </div>
+            {invited.map(renderPendingRow)}
+          </div>
         )}
       </div>
 
