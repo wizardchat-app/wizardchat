@@ -213,6 +213,8 @@ fun UserProfileSheet(userId: String, roomId: String?, onDismiss: () -> Unit, onC
     var isMember by remember { mutableStateOf(false) }
     var canKick by remember { mutableStateOf(false) }
     var canBan by remember { mutableStateOf(false) }
+    var canRemoveMessages by remember { mutableStateOf(false) }
+    var messagesToRemove by remember { mutableStateOf(listOf<String>()) }
     var knock by remember { mutableStateOf<MemberEntry?>(null) }
     var canApprove by remember { mutableStateOf(false) }
     var ban by remember { mutableStateOf<MemberEntry?>(null) }
@@ -251,6 +253,7 @@ fun UserProfileSheet(userId: String, roomId: String?, onDismiss: () -> Unit, onC
                 runCatching { client.roomDetails(roomId) }.getOrNull()?.permissions?.let { permissions ->
                     canKick = permissions.kick && level < rights.ownLevel
                     canBan = permissions.ban && level < rights.ownLevel
+                    canRemoveMessages = permissions.redactOthers && level < rights.ownLevel
                 }
             }
         } else if (roomId != null && client != null && !isMe) {
@@ -303,6 +306,28 @@ fun UserProfileSheet(userId: String, roomId: String?, onDismiss: () -> Unit, onC
                 onDismiss()
             } catch (e: Exception) {
                 error = L10n.format(if (approve) "room.members.approveFailed" else "room.members.rejectFailed", errorText(e))
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    fun prepareRemoval() {
+        val room = roomId ?: return
+        scope.launch {
+            val ids = runCatching { session.requireClient.recentUserMessages(room, userId) }.getOrDefault(emptyList())
+            if (ids.isEmpty()) CopyToast.show(L10n.format("profile.noMessagesToRemove")) else messagesToRemove = ids
+        }
+    }
+
+    fun removeMessages(ids: List<String>) {
+        val room = roomId ?: return
+        scope.launch {
+            busy = true
+            try {
+                session.requireClient.redactEvents(room, ids)
+            } catch (e: Exception) {
+                error = L10n.format("profile.removeMessagesFailed", errorText(e))
             } finally {
                 busy = false
             }
@@ -461,6 +486,10 @@ fun UserProfileSheet(userId: String, roomId: String?, onDismiss: () -> Unit, onC
             if (!isMe) {
                 item {
                     GroupedSection(footer = tr("room.members.ignoreHint")) {
+                        if (canRemoveMessages) {
+                            ActionRow(tr("profile.removeMessages"), "eraser", ::prepareRemoval, theme.danger, enabled = !busy)
+                            RowDivider()
+                        }
                         if (canKick) {
                             ActionRow(tr("room.members.kick"), "user-minus", { confirm = ProfileAction.Kick }, theme.danger)
                             RowDivider()
@@ -494,6 +523,18 @@ fun UserProfileSheet(userId: String, roomId: String?, onDismiss: () -> Unit, onC
                 }
             }
         }
+    }
+
+    if (messagesToRemove.isNotEmpty()) {
+        val who = name ?: userId
+        val ids = messagesToRemove
+        ConfirmDialog(
+            title = L10n.format("profile.removeMessagesConfirmTitle", who),
+            confirmLabel = L10n.plural("profile.removeMessagesConfirmButton", ids.size, ids.size),
+            onConfirm = { removeMessages(ids) },
+            onDismiss = { messagesToRemove = emptyList() },
+            message = L10n.plural("profile.removeMessagesConfirmBody", ids.size, ids.size, who),
+        )
     }
 
     if (confirmUnban) {

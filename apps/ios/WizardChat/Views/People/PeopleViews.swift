@@ -228,6 +228,8 @@ struct UserProfileSheet: View {
     @State private var isMember = false
     @State private var canKick = false
     @State private var canBan = false
+    @State private var canRemoveMessages = false
+    @State private var messagesToRemove: [String] = []
     @State private var knock: MemberEntry?
     @State private var canApprove = false
     @State private var canReject = false
@@ -347,6 +349,12 @@ struct UserProfileSheet: View {
                 }
                 if !isMe {
                     Section {
+                        if canRemoveMessages {
+                            Button(role: .destructive) { Task { await prepareRemoval() } } label: {
+                                Label(String(localized: "profile.removeMessages"), image: "ph-eraser-regular").foregroundStyle(theme.danger)
+                            }
+                            .disabled(busy)
+                        }
                         if canKick {
                             Button(role: .destructive) { confirm = .kick } label: {
                                 Label(String(localized: "room.members.kick"), image: "ph-user-minus-regular").foregroundStyle(theme.danger)
@@ -387,6 +395,16 @@ struct UserProfileSheet: View {
                 if action == .unban { Text(L10n.format("room.members.unbanConfirmMessage", "\(name ?? userId)")) }
             }
         }
+        .alert(L10n.format("profile.removeMessagesConfirmTitle", "\(name ?? userId)"),
+               isPresented: Binding(get: { !messagesToRemove.isEmpty }, set: { if !$0 { messagesToRemove = [] } })) {
+            Button(L10n.format("profile.removeMessagesConfirmButton", messagesToRemove.count), role: .destructive) {
+                let ids = messagesToRemove
+                Task { await removeMessages(ids) }
+            }
+            Button(String(localized: "common.cancel"), role: .cancel) {}
+        } message: {
+            Text(L10n.format("profile.removeMessagesConfirmBody", messagesToRemove.count, "\(name ?? userId)"))
+        }
         .presentationDetents([.medium, .large])
         .task { await load() }
     }
@@ -424,6 +442,7 @@ struct UserProfileSheet: View {
             if !isMe, let permissions = (try? await client.roomDetails(roomId: roomId))?.permissions {
                 canKick = permissions.kick && level < rights.ownLevel
                 canBan = permissions.ban && level < rights.ownLevel
+                canRemoveMessages = permissions.redactOthers && level < rights.ownLevel
             }
         } else if let roomId, let client = session.client, !isMe,
                   let entry = (try? await client.membersInState(roomId: roomId, membership: "knock"))?.first(where: { $0.userId == userId }) {
@@ -450,6 +469,27 @@ struct UserProfileSheet: View {
             avatarUrl = avatarUrl ?? profile.avatarUrl
             let expired = profile.customStatus?.expiresAt.map { Double($0) / 1000 < Date.now.timeIntervalSince1970 } ?? false
             statusText = expired ? nil : profile.customStatus?.text
+        }
+    }
+
+    private func prepareRemoval() async {
+        guard let roomId, let client = session.client else { return }
+        let ids = (try? await client.recentUserMessages(roomId: roomId, userId: userId)) ?? []
+        if ids.isEmpty {
+            CopyToast.shared.show(String(localized: "profile.noMessagesToRemove"))
+        } else {
+            messagesToRemove = ids
+        }
+    }
+
+    private func removeMessages(_ ids: [String]) async {
+        guard let roomId else { return }
+        busy = true
+        defer { busy = false }
+        do {
+            try await session.requireClient.redactEvents(roomId: roomId, eventIds: ids)
+        } catch {
+            self.error = L10n.format("profile.removeMessagesFailed", error.localizedDescription)
         }
     }
 
@@ -705,16 +745,20 @@ struct UserPickerView: View {
         guard case .invite(let roomId) = mode, let client = session.client else { return }
         busy = true
         defer { busy = false }
-        var failed: [String] = []
+        var failed: [(userId: String, reason: String)] = []
         for user in selected {
-            do { try await client.invite(roomId: roomId, userId: user.userId) } catch { failed.append(user.userId) }
+            do {
+                try await client.invite(roomId: roomId, userId: user.userId)
+            } catch {
+                failed.append((user.userId, error.localizedDescription))
+            }
         }
         onDone?()
         if failed.isEmpty {
             dismiss()
         } else {
-            error = L10n.format("invite.inviteFailed", failed.joined(separator: ", "))
-            selected.removeAll { !failed.contains($0.userId) }
+            error = L10n.format("invite.inviteFailed", failed.map { "\($0.userId): \($0.reason)" }.joined(separator: "\n"))
+            selected.removeAll { user in !failed.contains { $0.userId == user.userId } }
         }
     }
 }

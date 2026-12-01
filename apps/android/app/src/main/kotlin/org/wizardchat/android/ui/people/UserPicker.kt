@@ -111,12 +111,12 @@ fun UserPickerSheet(
         val roomId = roomId ?: return
         scope.launch {
             busy = true
-            val failed = mutableListOf<String>()
+            val failed = mutableMapOf<String, String>()
             for (user in selected) {
                 try {
                     client.invite(roomId, user.userId)
                 } catch (e: Exception) {
-                    failed += user.userId
+                    failed[user.userId] = errorText(e)
                 }
             }
             busy = false
@@ -124,7 +124,7 @@ fun UserPickerSheet(
             if (failed.isEmpty()) {
                 onDismiss()
             } else {
-                error = L10n.format("invite.inviteFailed", failed.joinToString(", "))
+                error = L10n.format("invite.inviteFailed", failed.entries.joinToString("\n") { "${it.key}: ${it.value}" })
                 selected = selected.filter { it.userId in failed }
             }
         }
