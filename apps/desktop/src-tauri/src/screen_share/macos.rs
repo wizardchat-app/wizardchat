@@ -61,21 +61,23 @@ fn content() -> Result<Retained<SCShareableContent>, String> {
     rx.recv_timeout(TIMEOUT).map_err(|e| e.to_string())?
 }
 
-/// Normal windows of other apps that are on screen and have a title
+/// Normal windows of other apps that have a title, on-screen ones first; windows on other desktops
+/// and behind a fullscreen app count as off screen
 fn windows(content: &SCShareableContent) -> Vec<Retained<SCWindow>> {
     let own = std::process::id() as i32;
-    unsafe { content.windows() }
+    let mut list: Vec<_> = unsafe { content.windows() }
         .iter()
         .filter(|w| unsafe {
             let frame = w.frame();
-            w.isOnScreen()
-                && w.windowLayer() == 0
+            w.windowLayer() == 0
                 && w.title().is_some_and(|t| !t.to_string().trim().is_empty())
                 && frame.size.width >= MIN_WINDOW_SIZE
                 && frame.size.height >= MIN_WINDOW_SIZE
                 && w.owningApplication().map(|a| a.processID()) != Some(own)
         })
-        .collect()
+        .collect();
+    list.sort_by_key(|w| !unsafe { w.isOnScreen() });
+    list
 }
 
 fn fit(width: f64, height: f64, max_width: f64, max_height: f64) -> (usize, usize) {
