@@ -104,7 +104,7 @@ fun SettingsScreen(isTab: Boolean, onDismiss: (() -> Unit)? = null) {
         label = "settings",
     ) { path ->
         when (path.lastOrNull()) {
-            null -> SettingsRoot(isTab, onDismiss) { stack = stack + it }
+            null -> SettingsRoot(isTab, onDismiss) { if (stack.lastOrNull() != it) stack = stack + it }
             SettingsPageId.profile -> ProfileSettings(pop)
             SettingsPageId.account -> AccountSettings(pop)
             SettingsPageId.privacy -> PrivacySettings(pop)
