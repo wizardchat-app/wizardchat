@@ -70,6 +70,7 @@ import org.wizardchat.android.matrix.MessageMention
 import org.wizardchat.android.matrix.ReducedMotion
 import org.wizardchat.android.matrix.deviceId
 import org.wizardchat.android.matrix.accountDataJSON
+import org.wizardchat.android.matrix.setAccountDataJSON
 import org.wizardchat.android.matrix.profile
 import org.wizardchat.android.matrix.TimelineModel
 import org.wizardchat.android.ui.ConfirmDialog
@@ -77,6 +78,10 @@ import org.wizardchat.android.ui.Spinner
 import org.wizardchat.android.ui.L10n
 import org.wizardchat.core.UserProfile
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.put
 import org.wizardchat.android.ui.Avatar
 import org.wizardchat.android.ui.GroupedRow
 import org.wizardchat.android.ui.PhIcon
@@ -475,8 +480,44 @@ internal fun PrivacySettings(onBack: () -> Unit) {
         SettingsSection(tr("settings.privacy.other"), tr("settings.privacy.presenceNote")) {
             ToggleRow(tr("settings.privacy.presence"), prefs.showPresence, { prefs.showPresence = it })
         }
+        BlockInvitesSection()
         IgnoredUsersSection()
     }
+}
+
+@Composable
+private fun BlockInvitesSection() {
+    val session = LocalSession.current
+    val scope = rememberCoroutineScope()
+    var eventType by remember { mutableStateOf<String?>(null) }
+    var blocked by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        val features = runCatching { session.client?.serverFeatures() }.getOrNull()?.unstableFeatures ?: return@LaunchedEffect
+        val type = when {
+            "org.matrix.msc4380.stable" in features -> "m.invite_permission_config"
+            "org.matrix.msc4380" in features -> "org.matrix.msc4380.invite_permission_config"
+            else -> return@LaunchedEffect
+        }
+        blocked = (session.accountDataJSON(type)?.get("default_action") as? JsonPrimitive)?.contentOrNull == "block"
+        eventType = type
+    }
+    val type = eventType ?: return
+    SettingsSection(note = tr("settings.privacy.blockInvitesNote")) {
+        ToggleRow(tr("settings.privacy.blockInvites"), blocked, { next ->
+            blocked = next
+            scope.launch {
+                try {
+                    session.setAccountDataJSON(type, if (next) buildJsonObject { put("default_action", "block") } else JsonObject(emptyMap()))
+                    error = null
+                } catch (e: Exception) {
+                    blocked = !next
+                    error = L10n.format("settings.privacy.blockInvitesFailed", e.message ?: e.toString())
+                }
+            }
+        })
+    }
+    error?.let { StatusText(it) }
 }
 
 @Composable

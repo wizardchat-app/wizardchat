@@ -241,6 +241,9 @@ struct PrivacySettings: View {
     @State private var ignoredLoaded = false
     @State private var unignoring: UserProfile?
     @State private var ignoreError: String?
+    @State private var inviteBlockingType: String?
+    @State private var blocksInvites = false
+    @State private var blockInvitesError: String?
 
     var body: some View {
         SettingsPage(title: "settings.privacy.title") {
@@ -257,6 +260,12 @@ struct PrivacySettings: View {
             SettingsSection(title: "settings.privacy.other", note: "settings.privacy.presenceNote") {
                 ToggleRow(label: "settings.privacy.presence", isOn: $prefs.showPresence)
             }
+            if inviteBlockingType != nil {
+                SettingsSection(note: "settings.privacy.blockInvitesNote", status: blockInvitesError.map { ($0, true) }) {
+                    ToggleRow(label: "settings.privacy.blockInvites",
+                              isOn: Binding(get: { blocksInvites }, set: { blocked in Task { await setBlocksInvites(blocked) } }))
+                }
+            }
             SettingsSection(title: "settings.privacy.ignoredUsers", status: ignoreError.map { ($0, true) }) {
                 if !ignoredLoaded {
                     ProgressView().tint(theme.accent).frame(maxWidth: .infinity)
@@ -272,6 +281,7 @@ struct PrivacySettings: View {
             Task { await session.applyPresence(visible) }
         }
         .task { await loadIgnored() }
+        .task { await loadInviteBlocking() }
         .alert(L10n.format("profile.unignoreUserConfirmTitle", unignoring.map(Self.name) ?? ""),
                isPresented: Binding(get: { unignoring != nil }, set: { if !$0 { unignoring = nil } }), presenting: unignoring) { user in
             Button(String(localized: "profile.unignoreUser")) { Task { await unignore(user) } }
@@ -315,6 +325,29 @@ struct PrivacySettings: View {
         }
         ignored = profiles
         ignoredLoaded = true
+    }
+
+    private func loadInviteBlocking() async {
+        guard let features = try? await session.client?.serverFeatures() else { return }
+        if features.unstableFeatures.contains("org.matrix.msc4380.stable") {
+            inviteBlockingType = "m.invite_permission_config"
+        } else if features.unstableFeatures.contains("org.matrix.msc4380") {
+            inviteBlockingType = "org.matrix.msc4380.invite_permission_config"
+        }
+        guard let inviteBlockingType else { return }
+        blocksInvites = await session.accountDataJSON(inviteBlockingType)?["default_action"] as? String == "block"
+    }
+
+    private func setBlocksInvites(_ blocked: Bool) async {
+        guard let inviteBlockingType else { return }
+        blocksInvites = blocked
+        do {
+            try await session.setAccountDataJSON(inviteBlockingType, blocked ? ["default_action": "block"] : [:])
+            blockInvitesError = nil
+        } catch {
+            blocksInvites = !blocked
+            blockInvitesError = L10n.format("settings.privacy.blockInvitesFailed", error.localizedDescription)
+        }
     }
 
     private func unignore(_ user: UserProfile) async {
