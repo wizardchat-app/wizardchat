@@ -190,7 +190,7 @@ fun MainScreen(roomList: RoomListModel) {
         Navigator(
             openRoom = ::show,
             openSpace = ::showSpace,
-            push = { route -> paths[tab] = paths[tab].orEmpty() + route },
+            push = { route -> if (paths[tab]?.lastOrNull() != route) paths[tab] = paths[tab].orEmpty() + route },
             pop = { paths[tab] = paths[tab].orEmpty().dropLast(1) },
         )
     }
@@ -368,7 +368,7 @@ private fun TabContent(
         label = "navigation",
     ) { stack ->
         val route = stack.lastOrNull()
-        stateHolder.SaveableStateProvider(route?.toString() ?: "root-$tab") {
+        stateHolder.SaveableStateProvider(route?.let { "${stack.size}:$it" } ?: "root-$tab") {
             when (route) {
                 null -> when (tab) {
                     Tab.home -> RoomListScreen(roomList, SidebarSelection.Home, onOpenInbox, onJoin, onExplore)
