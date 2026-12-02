@@ -1031,7 +1031,6 @@ data class ReadReceiptView(
 data class RecentEmoji(
     val emoji: String,
     val label: String? = null,
-    /** The image of a custom emoji */
     val url: String? = null,
     val total: Long? = null,
 )
@@ -2666,25 +2665,20 @@ class WizardClient(handle: Long, props: JsonObject) : Remote(handle, props) {
     fun watchAccountData(eventType: String, listener: (JsonElement?) -> Unit): Subscription =
         Runtime.watch("WizardClient.watchAccountData", handle, listOf(Arg.value<String>(eventType), Arg.listener<JsonElement?>(listener)), ::Subscription)
 
-    /** Recently used emoji, most recent first, now and on every change. */
     fun watchRecentEmoji(listener: (List<RecentEmoji>) -> Unit): Subscription =
         Runtime.watch("WizardClient.watchRecentEmoji", handle, listOf(Arg.listener<List<RecentEmoji>>(listener)), ::Subscription)
 
-    /** Moves the emoji to the front of the recent ones and counts the use. */
     suspend fun recordEmojiUsed(emoji: String, label: String? = null, url: String? = null) {
         Runtime.callUnit("WizardClient.recordEmojiUsed", handle, listOf(Arg.value<String>(emoji), Arg.value<String?>(label), Arg.value<String?>(url)))
     }
 
-    /** GIF favourites (URLs), newest first, now and on every change. */
     fun watchGifFavourites(listener: (List<String>) -> Unit): Subscription =
         Runtime.watch("WizardClient.watchGifFavourites", handle, listOf(Arg.listener<List<String>>(listener)), ::Subscription)
 
-    /** Adds the URLs to the GIF favourites (in front) or removes them. */
     suspend fun setGifFavourites(urls: List<String>, favourite: Boolean) {
         Runtime.callUnit("WizardClient.setGifFavourites", handle, listOf(Arg.value<List<String>>(urls), Arg.value<Boolean>(favourite)))
     }
 
-    /** The room ids in the order the user put Home in, now and on every change. */
     fun watchHomeOrder(listener: (List<String>) -> Unit): Subscription =
         Runtime.watch("WizardClient.watchHomeOrder", handle, listOf(Arg.listener<List<String>>(listener)), ::Subscription)
 

@@ -1603,7 +1603,6 @@ public struct ReadReceiptView: Codable, Hashable, Sendable {
 public struct RecentEmoji: Codable, Hashable, Sendable {
     public var emoji: String
     public var label: String?
-    /// The image of a custom emoji
     public var url: String?
     public var total: Int?
 
@@ -3871,29 +3870,24 @@ public final class WizardClient: Remote, @unchecked Sendable {
         watch("WizardClient.watchAccountData", [.value(eventType), .listener(JSONValue?.self, listener)])
     }
 
-    /// Recently used emoji, most recent first, now and on every change.
     @discardableResult
     public func watchRecentEmoji(listener: @escaping @Sendable ([RecentEmoji]) -> Void) -> Subscription {
         watch("WizardClient.watchRecentEmoji", [.listener([RecentEmoji].self, listener)])
     }
 
-    /// Moves the emoji to the front of the recent ones and counts the use.
     public func recordEmojiUsed(emoji: String, label: String? = nil, url: String? = nil) async throws {
         _ = try await call("WizardClient.recordEmojiUsed", [.value(emoji), .value(label), .value(url)]) as Empty
     }
 
-    /// GIF favourites (URLs), newest first, now and on every change.
     @discardableResult
     public func watchGifFavourites(listener: @escaping @Sendable ([String]) -> Void) -> Subscription {
         watch("WizardClient.watchGifFavourites", [.listener([String].self, listener)])
     }
 
-    /// Adds the URLs to the GIF favourites (in front) or removes them.
     public func setGifFavourites(urls: [String], favourite: Bool) async throws {
         _ = try await call("WizardClient.setGifFavourites", [.value(urls), .value(favourite)]) as Empty
     }
 
-    /// The room ids in the order the user put Home in, now and on every change.
     @discardableResult
     public func watchHomeOrder(listener: @escaping @Sendable ([String]) -> Void) -> Subscription {
         watch("WizardClient.watchHomeOrder", [.listener([String].self, listener)])

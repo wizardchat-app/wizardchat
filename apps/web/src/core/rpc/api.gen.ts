@@ -752,9 +752,6 @@ export type ReadReceiptView = { userId: string; timestamp: number | null };
 export type RecentEmoji = {
   emoji: string;
   label?: string | null;
-  /**
-   * The image of a custom emoji
-   */
   url?: string | null;
   total?: number | null;
 };
@@ -2501,27 +2498,22 @@ export class WizardClient extends Remote {
     );
   }
 
-  /** Recently used emoji, most recent first, now and on every change. */
   watchRecentEmoji(listener: (value: Array<RecentEmoji>) => void): Subscription {
     return runtime.watch('WizardClient.watchRecentEmoji', this, [listener], Subscription);
   }
 
-  /** Moves the emoji to the front of the recent ones and counts the use. */
   recordEmojiUsed(emoji: string, label?: string | null, url?: string | null): Promise<void> {
     return runtime.call('WizardClient.recordEmojiUsed', this, [emoji, label, url]) as Promise<void>;
   }
 
-  /** GIF favourites (URLs), newest first, now and on every change. */
   watchGifFavourites(listener: (value: Array<string>) => void): Subscription {
     return runtime.watch('WizardClient.watchGifFavourites', this, [listener], Subscription);
   }
 
-  /** Adds the URLs to the GIF favourites (in front) or removes them. */
   setGifFavourites(urls: Array<string>, favourite: boolean): Promise<void> {
     return runtime.call('WizardClient.setGifFavourites', this, [urls, favourite]) as Promise<void>;
   }
 
-  /** The room ids in the order the user put Home in, now and on every change. */
   watchHomeOrder(listener: (value: Array<string>) => void): Subscription {
     return runtime.watch('WizardClient.watchHomeOrder', this, [listener], Subscription);
   }
