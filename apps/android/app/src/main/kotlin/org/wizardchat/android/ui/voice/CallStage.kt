@@ -1,5 +1,6 @@
 package org.wizardchat.android.ui.voice
 
+import org.wizardchat.android.ui.WizardSwitch
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -71,8 +72,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -1056,11 +1055,7 @@ private fun ScreenMenu(participant: CallParticipantInfo, watching: Boolean, clos
             tr("call.showOwnScreen"),
             "monitor",
             trailing = {
-                Switch(
-                    checked = calls.showOwnScreen,
-                    onCheckedChange = { calls.showOwnScreen = it },
-                    colors = SwitchDefaults.colors(checkedTrackColor = theme.accent),
-                )
+                WizardSwitch(calls.showOwnScreen, { calls.showOwnScreen = it })
             },
         ) { calls.showOwnScreen = !calls.showOwnScreen }
         HorizontalDivider(color = theme.border)
@@ -1214,11 +1209,7 @@ private fun VolumeSheet(roomId: String, userId: String) {
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(tr("call.muteForMe"), Modifier.weight(1f), style = wizardFont(WZ.FontSize.md, FontWeight.Medium), color = theme.textPrimary)
-            Switch(
-                checked = participant?.locallyMuted ?: false,
-                onCheckedChange = { calls.toggleLocalMute(userId) },
-                colors = SwitchDefaults.colors(checkedTrackColor = theme.accent),
-            )
+            WizardSwitch(participant?.locallyMuted ?: false, { calls.toggleLocalMute(userId) })
         }
     }
 }

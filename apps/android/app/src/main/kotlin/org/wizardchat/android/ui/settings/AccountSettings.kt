@@ -1,5 +1,6 @@
 package org.wizardchat.android.ui.settings
 
+import org.wizardchat.android.ui.WizardSwitch
 import org.wizardchat.android.matrix.MediaMetadata
 import android.content.Context
 import android.graphics.Bitmap

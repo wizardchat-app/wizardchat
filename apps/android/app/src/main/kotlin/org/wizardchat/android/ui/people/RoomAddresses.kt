@@ -1,5 +1,6 @@
 package org.wizardchat.android.ui.people
 
+import org.wizardchat.android.ui.WizardSwitch
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable

@@ -36,7 +36,7 @@ import kotlinx.coroutines.withContext
 import org.wizardchat.android.LocalSession
 import org.wizardchat.android.matrix.rtc.Soundboard
 import org.wizardchat.android.matrix.canSendState
-import org.wizardchat.android.ui.people.WizardSwitch
+import org.wizardchat.android.ui.WizardSwitch
 import androidx.compose.ui.draw.alpha
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive

@@ -1,5 +1,6 @@
 package org.wizardchat.android.ui.settings
 
+import org.wizardchat.android.ui.WizardSwitch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -23,8 +24,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -212,25 +211,6 @@ internal fun ValueRow(label: String, value: @Composable RowScope.() -> Unit) {
         RowLabel(label, null, Modifier.weight(1f))
         value()
     }
-}
-
-@Composable
-internal fun WizardSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, enabled: Boolean = true, color: Color = theme.accent) {
-    Switch(
-        checked = checked,
-        onCheckedChange = onCheckedChange,
-        enabled = enabled,
-        colors = SwitchDefaults.colors(
-            checkedTrackColor = color,
-            checkedThumbColor = Color.White,
-            checkedBorderColor = color,
-            uncheckedTrackColor = theme.fill,
-            uncheckedThumbColor = Color.White,
-            uncheckedBorderColor = theme.fill,
-            disabledCheckedTrackColor = color.copy(alpha = 0.4f),
-            disabledUncheckedTrackColor = theme.fill,
-        ),
-    )
 }
 
 @Composable
