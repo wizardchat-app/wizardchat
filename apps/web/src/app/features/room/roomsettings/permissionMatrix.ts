@@ -121,7 +121,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
           'org.wizardchat.soundboard',
         ],
       },
-      STATE('modify_widgets', 'm.room.widget', true),
+      STATE('modify_widgets', 'im.vector.modular.widgets', true),
     ],
   },
   {

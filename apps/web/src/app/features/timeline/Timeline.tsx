@@ -43,7 +43,6 @@ import type { TimelineItem } from '@/app/hooks/useTimeline';
 import { itemMatchesQuery, useSearch } from '@/app/hooks/useSearch';
 import { useToast } from '@/app/hooks/useToast';
 import { useConfirm } from '@/app/hooks/useConfirm';
-import { useWidgets } from '@/app/hooks/useWidgets';
 import { useVirtualPaginator } from '@/app/hooks/useVirtualPaginator';
 import { useMessageHover } from './useMessageHover';
 import {
@@ -181,8 +180,6 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
   }, [events]);
   const eventsRef = useRef(entriesById);
   eventsRef.current = entriesById;
-
-  const { stickerWidget } = useWidgets(client, roomId);
 
   const callActions = useAtomValue(callActionsAtom);
   const callUi = useAtomValue(callUiAtom);
@@ -1089,7 +1086,6 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
                 timeline={sendTimeline}
                 replyTo={replyTo}
                 onClearReply={() => setReplyTo(null)}
-                stickerWidget={stickerWidget}
                 droppedFile={droppedFile}
                 onDroppedFileConsumed={clearDroppedFile}
               />

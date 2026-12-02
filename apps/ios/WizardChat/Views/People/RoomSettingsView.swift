@@ -22,7 +22,6 @@ struct RoomSettingsView: View {
     @State private var canEditTopic = false
     @State private var canEditAvatar = false
     @State private var canPin = false
-    @State private var canManageWidgets = false
     @State private var canAudit = false
     @State private var bridges: [RoomBridge] = []
     @State private var pinnedCount = 0
@@ -145,11 +144,6 @@ struct RoomSettingsView: View {
                             RoomSoundPacksView(roomId: room.id)
                         } label: {
                             Label(String(localized: "room.settings.sounds.title"), image: "ph-vinyl-record-regular")
-                        }
-                        NavigationLink {
-                            RoomWidgetsView(roomId: room.id, client: client, canManage: canManageWidgets)
-                        } label: {
-                            Label(String(localized: "room.settings.widgets.title"), image: "ph-puzzle-piece-regular")
                         }
                         if !bridges.isEmpty {
                             NavigationLink {
@@ -277,7 +271,6 @@ struct RoomSettingsView: View {
             canEditTopic = permissions.changeTopic
             canEditAvatar = permissions.changeAvatar
             canPin = permissions.pin
-            canManageWidgets = permissions.manageWidgets
             canAudit = permissions.kick || permissions.ban || permissions.redactOthers
         }
         bridges = await RoomBridge.load(client: client, roomId: room.id)

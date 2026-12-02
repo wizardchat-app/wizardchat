@@ -11,6 +11,7 @@ import {
   inboxOpenAtom,
   membersPanelOpenAtom,
   spaceMembersPanelOpenAtom,
+  widgetsPanelOpenAtom,
   threadsPanelViewAtom,
   themeEditorAtom,
   threadPanelExpandedAtom,
@@ -76,6 +77,7 @@ import * as sidePanelCss from './SidePanel.css';
 import { ThreadPanel } from './ThreadPanel';
 import { ThreadListPanel } from './ThreadListPanel';
 import { VoiceRoomChatPanel } from './VoiceRoomChatPanel';
+import { WidgetsPanel } from '@/app/features/widget/WidgetsPanel';
 import { VoiceRoomStage } from '@/app/features/calls/VoiceRoomStage';
 import { GlobalModals } from './GlobalModals';
 import { SpaceOverview } from './SpaceOverview';
@@ -326,6 +328,7 @@ export function ClientLayout() {
   const membersPanelVisible = spaceOverviewSpaceId ? spaceMembersPanelOpen : membersPanelOpen;
   const setMembersVisible = spaceOverviewSpaceId ? setSpaceMembersPanelOpen : setMembersPanelOpen;
   const [threadsPanelView, setThreadsPanelView] = useAtom(threadsPanelViewAtom);
+  const [widgetsPanelOpen, setWidgetsPanelOpen] = useAtom(widgetsPanelOpenAtom);
   const themeEditorOpen = useAtomValue(themeEditorAtom) !== null;
   const threadPanelExpanded = useAtomValue(threadPanelExpandedAtom);
 
@@ -510,6 +513,16 @@ export function ClientLayout() {
                   : sidebarCss.membersSidebarClosed
               }
             />
+
+            {widgetsPanelOpen && !spaceOverviewSpaceId && currentRoomId && client && (
+              <WidgetsPanel
+                key={currentRoomId}
+                client={client}
+                roomId={currentRoomId}
+                className={sidePanelCss.sidePanelOpen}
+                onClose={() => setWidgetsPanelOpen(false)}
+              />
+            )}
 
             {threadsPanelView && currentRoomId && client && (
               <>

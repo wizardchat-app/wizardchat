@@ -30,6 +30,9 @@ pub enum Error {
     Matrix { errcode: String, message: String },
     #[error("{0}")]
     InvalidSound(String),
+    /// The pasted link doesn't fit the chosen widget
+    #[error("this link can't be used for this widget")]
+    InvalidWidgetLink,
     #[error("the recovery key or passphrase is wrong")]
     WrongRecoveryKey,
     #[error("{0}")]

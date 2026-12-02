@@ -9,6 +9,7 @@ import {
   STORAGE_KEY_THREAD_PANEL_WIDTH,
   STORAGE_KEY_ROOM_LIST_WIDTH,
   STORAGE_KEY_MEMBERS_PANEL_WIDTH,
+  STORAGE_KEY_WIDGETS_PANEL_WIDTH,
   STORAGE_KEY_HIDDEN_MEDIA,
   STORAGE_KEY_EMOJI_FREQUENCY,
   STORAGE_KEY_RECENT_INVITES,
@@ -26,6 +27,9 @@ import {
   MEMBERS_PANEL_WIDTH_MIN,
   MEMBERS_PANEL_WIDTH_MAX,
   MEMBERS_PANEL_WIDTH_DEFAULT,
+  WIDGETS_PANEL_WIDTH_MIN,
+  WIDGETS_PANEL_WIDTH_MAX,
+  WIDGETS_PANEL_WIDTH_DEFAULT,
 } from '@/const/panelWidths';
 import { atomWithAccountStorage } from './accountStorage';
 
@@ -39,6 +43,9 @@ export {
   MEMBERS_PANEL_WIDTH_MIN,
   MEMBERS_PANEL_WIDTH_MAX,
   MEMBERS_PANEL_WIDTH_DEFAULT,
+  WIDGETS_PANEL_WIDTH_MIN,
+  WIDGETS_PANEL_WIDTH_MAX,
+  WIDGETS_PANEL_WIDTH_DEFAULT,
 };
 
 export type { SyncState } from '@wizardchat/core';
@@ -324,7 +331,8 @@ export const emojiPickerAtom = atom<EmojiPickerState | null>(null);
 
 export type ThreadsPanelView = { type: 'list' } | { type: 'thread'; rootEventId: string };
 
-type BasePanel = { kind: 'none' } | { kind: 'members' } | { kind: 'spaceMembers' };
+type BasePanel =
+  { kind: 'none' } | { kind: 'members' } | { kind: 'spaceMembers' } | { kind: 'widgets' };
 
 type SidePanel =
   BasePanel | { kind: 'threads'; view: ThreadsPanelView } | { kind: 'roomChat'; roomId: string };
@@ -383,7 +391,7 @@ function setRoomChat(get: Getter, set: Setter, roomId: string | null) {
   set(roomChatsAtom, { ...get(roomChatsAtom), [context]: roomId });
 }
 
-function basePanelAtom(kind: 'members' | 'spaceMembers') {
+function basePanelAtom(kind: 'members' | 'spaceMembers' | 'widgets') {
   return atom<boolean, [BoolUpdater], void>(
     (get) => get(sidePanelAtom).kind === kind,
     (get, set, updater) => {
@@ -403,6 +411,7 @@ function basePanelAtom(kind: 'members' | 'spaceMembers') {
 
 export const membersPanelOpenAtom = basePanelAtom('members');
 export const spaceMembersPanelOpenAtom = basePanelAtom('spaceMembers');
+export const widgetsPanelOpenAtom = basePanelAtom('widgets');
 
 export const threadsPanelViewAtom = atom<ThreadsPanelView | null, [ThreadsUpdater], void>(
   (get) => {
@@ -479,6 +488,13 @@ export const membersPanelWidthAtom = panelWidthAtom(
   MEMBERS_PANEL_WIDTH_MIN,
   MEMBERS_PANEL_WIDTH_MAX,
   MEMBERS_PANEL_WIDTH_DEFAULT
+);
+
+export const widgetsPanelWidthAtom = panelWidthAtom(
+  STORAGE_KEY_WIDGETS_PANEL_WIDTH,
+  WIDGETS_PANEL_WIDTH_MIN,
+  WIDGETS_PANEL_WIDTH_MAX,
+  WIDGETS_PANEL_WIDTH_DEFAULT
 );
 
 // Maps thread root event ID -> last-seen renderable reply event ID.

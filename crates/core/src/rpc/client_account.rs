@@ -6,7 +6,7 @@ use super::{Bytes, Listener, Subscription};
 use crate::{
     CustomStatus, EmojiPack, MentionRule, MutualRoom, NotificationGroup, NotificationLevel,
     NotificationMode, NotificationPrefs, NotificationRules, Presence, PresenceInfo, SearchHit,
-    UiaAuth, UiaOutcome, UserProfile, Widget, WizardClient,
+    UiaAuth, UiaOutcome, UserProfile, Widget, WidgetTemplate, WizardClient,
 };
 
 rpc_methods! {
@@ -209,9 +209,17 @@ rpc_methods! {
             }))
         }
 
-        /// Adds a web page widget (or replaces the one with `id`); returns its id.
-        call fn setWidget(room_id: String, id: Option<String>, name: String, url: String) -> String {
-            this.set_widget(&room_id, id.as_deref(), &name, &url).await
+        call fn widgetTemplates() -> Vec<WidgetTemplate> {
+            Ok(crate::widgets::widget_templates())
+        }
+
+        /// Adds a widget from the gallery (`link` for the ones that need one); returns its id.
+        call fn addWidget(room_id: String, template: String, name: String, link: Option<String>) -> String {
+            this.add_widget(&room_id, &template, &name, link.as_deref()).await
+        }
+
+        call fn editWidget(room_id: String, id: String, name: String, url: String) -> () {
+            this.edit_widget(&room_id, &id, &name, &url).await
         }
 
         call fn removeWidget(room_id: String, id: String) -> () {

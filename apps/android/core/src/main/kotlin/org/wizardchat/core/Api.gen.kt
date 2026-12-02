@@ -2024,6 +2024,15 @@ data class Widget(
     val data: JsonElement,
 )
 
+/** A widget offered in the "Add widget" gallery. Apps show their own name and icon per `id`. */
+@Serializable
+data class WidgetTemplate(
+    val id: String,
+    val kind: String,
+    /** The user pastes a link; otherwise the widget is created fresh */
+    val needsLink: Boolean,
+)
+
 @Serializable(with = WizardClient.Serializer::class)
 class WizardClient(handle: Long, props: JsonObject) : Remote(handle, props) {
     object Serializer : RemoteSerializer<WizardClient>("WizardClient", ::WizardClient)
@@ -2386,9 +2395,16 @@ class WizardClient(handle: Long, props: JsonObject) : Remote(handle, props) {
     fun watchWidgets(roomId: String, listener: (List<Widget>) -> Unit): Subscription =
         Runtime.watch("WizardClient.watchWidgets", handle, listOf(Arg.value<String>(roomId), Arg.listener<List<Widget>>(listener)), ::Subscription)
 
-    /** Adds a web page widget (or replaces the one with `id`); returns its id. */
-    suspend fun setWidget(roomId: String, id: String?, name: String, url: String): String =
-        Runtime.call("WizardClient.setWidget", handle, listOf(Arg.value<String>(roomId), Arg.value<String?>(id), Arg.value<String>(name), Arg.value<String>(url)))
+    suspend fun widgetTemplates(): List<WidgetTemplate> =
+        Runtime.call("WizardClient.widgetTemplates", handle, listOf())
+
+    /** Adds a widget from the gallery (`link` for the ones that need one); returns its id. */
+    suspend fun addWidget(roomId: String, template: String, name: String, link: String? = null): String =
+        Runtime.call("WizardClient.addWidget", handle, listOf(Arg.value<String>(roomId), Arg.value<String>(template), Arg.value<String>(name), Arg.value<String?>(link)))
+
+    suspend fun editWidget(roomId: String, id: String, name: String, url: String) {
+        Runtime.callUnit("WizardClient.editWidget", handle, listOf(Arg.value<String>(roomId), Arg.value<String>(id), Arg.value<String>(name), Arg.value<String>(url)))
+    }
 
     suspend fun removeWidget(roomId: String, id: String) {
         Runtime.callUnit("WizardClient.removeWidget", handle, listOf(Arg.value<String>(roomId), Arg.value<String>(id)))

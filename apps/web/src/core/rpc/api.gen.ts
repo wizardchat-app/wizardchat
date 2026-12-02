@@ -1615,6 +1615,18 @@ export type Widget = {
   data: JsonValue;
 };
 
+/**
+ * A widget offered in the "Add widget" gallery. Apps show their own name and icon per `id`.
+ */
+export type WidgetTemplate = {
+  id: string;
+  kind: string;
+  /**
+   * The user pastes a link; otherwise the widget is created fresh
+   */
+  needsLink: boolean;
+};
+
 export class WizardClient extends Remote {
   static readonly className = 'WizardClient';
 
@@ -2058,14 +2070,22 @@ export class WizardClient extends Remote {
     return runtime.watch('WizardClient.watchWidgets', this, [roomId, listener], Subscription);
   }
 
-  /** Adds a web page widget (or replaces the one with `id`); returns its id. */
-  setWidget(
-    roomId: string,
-    id: string | null | undefined,
-    name: string,
-    url: string
-  ): Promise<string> {
-    return runtime.call('WizardClient.setWidget', this, [roomId, id, name, url]) as Promise<string>;
+  widgetTemplates(): Promise<Array<WidgetTemplate>> {
+    return runtime.call('WizardClient.widgetTemplates', this, []) as Promise<Array<WidgetTemplate>>;
+  }
+
+  /** Adds a widget from the gallery (`link` for the ones that need one); returns its id. */
+  addWidget(roomId: string, template: string, name: string, link?: string | null): Promise<string> {
+    return runtime.call('WizardClient.addWidget', this, [
+      roomId,
+      template,
+      name,
+      link,
+    ]) as Promise<string>;
+  }
+
+  editWidget(roomId: string, id: string, name: string, url: string): Promise<void> {
+    return runtime.call('WizardClient.editWidget', this, [roomId, id, name, url]) as Promise<void>;
   }
 
   removeWidget(roomId: string, id: string): Promise<void> {

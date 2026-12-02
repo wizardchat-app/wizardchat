@@ -535,11 +535,11 @@ async fn main() -> Result<(), BoxError> {
     c.logout().await.ok();
 
     let widget = a
-        .set_widget(
+        .add_widget(
             &room,
-            None,
+            "custom",
             "Notes",
-            "https://pad.example/p/$matrix_room_id",
+            Some("https://pad.example/p/$matrix_room_id"),
         )
         .await?;
     let mut widgets = Vec::new();
@@ -556,6 +556,20 @@ async fn main() -> Result<(), BoxError> {
         url.ends_with(&room.replace('!', "%21").replace(':', "%3A")),
         "placeholder not filled: {url}"
     );
+    a.edit_widget(&room, &widget, "Board", "https://board.example/")
+        .await?;
+    for _ in 0..20 {
+        widgets = a.widgets(&room).await?;
+        if widgets[0].name.as_deref() == Some("Board") {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(500)).await;
+    }
+    assert_eq!(
+        widgets[0].url, "https://board.example/",
+        "widget not edited"
+    );
+    assert_eq!(widgets[0].kind, "m.custom");
     a.remove_widget(&room, &widget).await?;
     for _ in 0..20 {
         if a.widgets(&room).await?.is_empty() {
@@ -564,7 +578,7 @@ async fn main() -> Result<(), BoxError> {
         tokio::time::sleep(Duration::from_millis(500)).await;
     }
     assert!(a.widgets(&room).await?.is_empty(), "widget not removed");
-    println!("widget added, its URL filled in, and removed");
+    println!("widget added, its URL filled in, edited and removed");
 
     a.leave(&room).await.ok();
     a.logout().await.ok();

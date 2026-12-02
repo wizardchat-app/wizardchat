@@ -15,17 +15,14 @@ import {
   SpinnerGapIcon,
 } from '@phosphor-icons/react';
 import { formatFileSize } from '@/util/format';
-import { useAtomValue, useSetAtom } from 'jotai';
+import { useAtomValue } from 'jotai';
 import {
-  stickerPickerAtom,
   editMessageAtom,
   editComposerEmojiInserterAtom,
   threadsPanelViewAtom,
 } from '@/app/store/atoms';
 import { useMediaQuery } from '@/app/hooks/useMediaQuery';
 import { TOUCH_FIRST_QUERY } from '@/theme/uiDensity';
-import type { RoomWidget } from '@/app/hooks/useWidgets';
-import { StickerPicker } from '@/app/features/widget/StickerPicker';
 import {
   ComposerMediaPicker,
   type MediaTab,
@@ -66,7 +63,6 @@ interface Props {
   onClearReply: () => void;
   timeline?: RoomTimeline | null;
   onSent?: () => void;
-  stickerWidget?: RoomWidget | null;
   droppedFile?: File[] | null;
   onDroppedFileConsumed?: () => void;
   className?: string;
@@ -88,7 +84,6 @@ export function Composer({
   replyTo,
   onClearReply,
   onSent,
-  stickerWidget,
   droppedFile,
   onDroppedFileConsumed,
   className,
@@ -100,8 +95,6 @@ export function Composer({
     () => ({ roomId, threadId: threadId ?? null, getTimeline }),
     [roomId, threadId, getTimeline]
   );
-  const stickerPickerOpen = useAtomValue(stickerPickerAtom);
-  const setStickerPickerOpen = useSetAtom(stickerPickerAtom);
   const editState = useAtomValue(editMessageAtom);
   const editComposerEmojiInserter = useAtomValue(editComposerEmojiInserterAtom);
   const editingInThisRoom = editState?.roomId === roomId && editComposerEmojiInserter != null;
@@ -141,17 +134,10 @@ export function Composer({
           onClick: () => setVoiceOpen(true),
         },
       ];
-      if (stickerWidget) {
-        items.push({
-          label: stickerWidget.name || t('composer.stickers'),
-          icon: <StickerIcon size={14} />,
-          onClick: () => setStickerPickerOpen(true),
-        });
-      }
       setMoreOpener(trigger);
       openContextMenuAt(items, anchorFromElement(trigger), trigger);
     },
-    [openContextMenuAt, setStickerPickerOpen, stickerWidget, t]
+    [openContextMenuAt, t]
   );
 
   const {
@@ -556,19 +542,6 @@ export function Composer({
           </div>
         </div>
 
-        {stickerWidget && stickerPickerOpen && (
-          <div className={css.popoverLayerFixed} style={popoverStyle}>
-            <StickerPicker
-              client={client}
-              roomId={roomId}
-              threadId={threadId}
-              widgetUrl={stickerWidget.url}
-              widgetName={stickerWidget.name}
-              replyTo={replyTo}
-              onReplySent={onClearReply}
-            />
-          </div>
-        )}
         {mediaPickerOpen && (
           <div className={css.popoverLayerFixed} style={popoverStyle}>
             <ComposerMediaPicker

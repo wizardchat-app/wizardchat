@@ -407,10 +407,8 @@
       },
       "widgets": {
         "title": "Widgets",
+        "description": "Web-Apps, die an diesen Raum angeheftet sind. Alle können sie über den Widgets-Button in der Raumleiste öffnen.",
         "stickers": "Sticker",
-        "stickerPicker": "Sticker Picker",
-        "addedWidgets": "Hinzugefügte Widgets",
-        "customWidgets": "Benutzerdefinierte Widgets",
         "addCustomWidget": "Benutzerdefiniertes Widget hinzufügen",
         "addWidgetBtn": "Widget hinzufügen",
         "noWidgets": "Noch keine Widgets zu diesem Raum hinzugefügt.",
@@ -431,7 +429,6 @@
         "mustBeJsonObject": "Muss ein JSON-Objekt sein { ... }",
         "url": "Webadresse",
         "urlHint": "Platzhalter wie $matrix_room_id und $matrix_user_id werden ausgefüllt.",
-        "addedBy": "Hinzugefügt von {{user}}",
         "untitled": "Unbenanntes Widget",
         "privacy": "Widgets sind Webseiten von Dritten. Beim Öffnen erfahren sie deine Benutzer-ID, deinen Anzeigenamen und diesen Raum."
       },
@@ -633,6 +630,85 @@
         "emoji": "Emoji",
         "name": "Name",
         "removeSound": "Sound entfernen"
+      }
+    },
+    "widgets": {
+      "headerTooltip_one": "{{count}} Widget",
+      "headerTooltip_other": "{{count}} Widgets",
+      "allWidgets": "Alle Widgets",
+      "reload": "Neu laden",
+      "openInBrowser": "Im Browser öffnen",
+      "manage": "Widgets verwalten",
+      "blankHint": "Bleibt leer? Manche Seiten lassen sich nicht in Apps anzeigen. Öffne sie stattdessen im Browser.",
+      "addTitle": "Widget hinzufügen",
+      "or": "oder",
+      "invalidLink": "Dieser Link funktioniert nicht für {{name}}. Prüfe ihn und versuche es erneut.",
+      "invalidUrl": "Gib eine Webadresse ein, die mit https:// beginnt",
+      "editJson": "JSON bearbeiten",
+      "addJson": "Aus JSON hinzufügen",
+      "addJsonDescription": "Das rohe Status-Event eines Widgets einfügen",
+      "templates": {
+        "whiteboard": {
+          "name": "Whiteboard",
+          "description": "Ein neues Excalidraw-Board zum gemeinsamen Skizzieren"
+        },
+        "spotify": {
+          "name": "Spotify",
+          "description": "Ein Song, Album, eine Playlist oder ein Podcast",
+          "link": "Spotify-Link",
+          "placeholder": "https://open.spotify.com/playlist/…"
+        },
+        "googleCalendar": {
+          "name": "Google Kalender",
+          "description": "Ein öffentlicher oder geteilter Kalender",
+          "link": "Kalender-Link oder -ID",
+          "placeholder": "https://calendar.google.com/calendar/…"
+        },
+        "googleDocs": {
+          "name": "Google Docs",
+          "description": "Ein Dokument, eine Tabelle oder Präsentation",
+          "link": "Dokument-Link",
+          "placeholder": "https://docs.google.com/document/d/…"
+        },
+        "etherpad": {
+          "name": "Etherpad",
+          "description": "Ein Pad zum gemeinsamen Schreiben",
+          "link": "Pad-Link",
+          "placeholder": "https://pad.example.org/p/…"
+        },
+        "openStreetMap": {
+          "name": "OpenStreetMap",
+          "description": "Eine Karte von einem Ort oder Treffpunkt",
+          "link": "Karten-Link oder Koordinaten",
+          "placeholder": "https://www.openstreetmap.org/#map=… oder 52.52, 13.40"
+        },
+        "tradingView": {
+          "name": "TradingView",
+          "description": "Ein Live-Chart für eine Aktie, Kryptowährung oder ein Währungspaar",
+          "link": "Symbol oder Chart-Link",
+          "placeholder": "BTCUSD oder NASDAQ:AAPL"
+        },
+        "custom": {
+          "name": "Beliebige Webseite",
+          "description": "Eine Website über ihre Adresse hinzufügen",
+          "link": "Webadresse",
+          "placeholder": "https://…"
+        }
+      },
+      "permissions": {
+        "title": "{{name}} bittet um Erlaubnis",
+        "intro": "Dieses Widget möchte in diesem Raum für dich handeln. Erlaube nur, was du ihm zutraust.",
+        "sendEvent": "{{type}}-Events in deinem Namen senden",
+        "sendState": "{{type}} in diesem Raum in deinem Namen ändern",
+        "readState": "{{type}} in diesem Raum sehen",
+        "remember": "Meine Auswahl für dieses Widget merken",
+        "allow": "Erlauben",
+        "deny": "Ablehnen"
+      },
+      "consent": {
+        "addedBy": "Widget hinzugefügt von",
+        "shares": "Wenn du dieses Widget nutzt, kann es deine Benutzer-ID, deinen Anzeigenamen, deinen Avatar und diesen Raum mit {{host}} teilen.",
+        "cookies": "Die Seite kann Cookies verwenden, und was du darin tust, ist nicht Ende-zu-Ende-verschlüsselt."
       }
     },
     "dm": {

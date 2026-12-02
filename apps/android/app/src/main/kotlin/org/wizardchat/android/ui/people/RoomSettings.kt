@@ -80,7 +80,6 @@ internal sealed interface PeoplePage {
     data object Search : PeoplePage
     data object Media : PeoplePage
     data class Pinned(val canPin: Boolean) : PeoplePage
-    data class Widgets(val canManage: Boolean) : PeoplePage
     data object Bridges : PeoplePage
     data class Nickname(val roomId: String, val space: Boolean) : PeoplePage
     data class Security(val roomId: String, val space: Boolean, val direct: Boolean = false) : PeoplePage
@@ -137,7 +136,6 @@ fun RoomSettingsSheet(room: RoomSummary, client: WizardClient, onDismiss: () -> 
     var canEditTopic by remember { mutableStateOf(false) }
     var canEditAvatar by remember { mutableStateOf(false) }
     var canPin by remember { mutableStateOf(false) }
-    var canManageWidgets by remember { mutableStateOf(false) }
     var canAudit by remember { mutableStateOf(false) }
     var bridges by remember { mutableStateOf<List<RoomBridge>>(emptyList()) }
     var pinnedCount by remember { mutableStateOf(0) }
@@ -178,7 +176,6 @@ fun RoomSettingsSheet(room: RoomSummary, client: WizardClient, onDismiss: () -> 
             canEditTopic = permissions.changeTopic
             canEditAvatar = permissions.changeAvatar
             canPin = permissions.pin
-            canManageWidgets = permissions.manageWidgets
             canAudit = permissions.kick || permissions.ban || permissions.redactOthers
         }
         bridges = loadBridges(session, room.id)
@@ -235,7 +232,6 @@ fun RoomSettingsSheet(room: RoomSummary, client: WizardClient, onDismiss: () -> 
                             }, pop)
                             PeoplePage.Media -> RoomMediaScreen(room, client, pop)
                             is PeoplePage.Pinned -> PinnedMessagesScreen(room, client, page.canPin, pop)
-                            is PeoplePage.Widgets -> RoomWidgetsScreen(room.id, client, page.canManage, pop)
                             PeoplePage.Bridges -> RoomBridgesScreen(room.id, bridges, pop)
                             else -> {}
                         }
@@ -332,8 +328,6 @@ fun RoomSettingsSheet(room: RoomSummary, client: WizardClient, onDismiss: () -> 
                                 NavRow(tr("room.settings.emojis.title"), "smiley", { push(PeoplePage.Packs(room.id)) })
                                 RowDivider()
                                 NavRow(tr("room.settings.sounds.title"), "vinyl-record", { push(PeoplePage.SoundPacks(room.id)) })
-                                RowDivider()
-                                NavRow(tr("room.settings.widgets.title"), "puzzle-piece", { push(PeoplePage.Widgets(canManageWidgets)) })
                                 if (bridges.isNotEmpty()) {
                                     RowDivider()
                                     NavRow(tr("room.settings.bridges.title"), "plugs-connected", { push(PeoplePage.Bridges) }, value = "${bridges.size}")

@@ -37,8 +37,8 @@ export const ROOM_SETTINGS_INDEX: SettingsIndexEntry<RoomSettingsTab>[] = [
   ['general', 'room.settings.bridges.title'],
   ['general', 'room.upgrade.title'],
   ...permissions(false),
-  ['widgets', 'room.settings.widgets.addedWidgets'],
-  ['widgets', 'room.settings.widgets.customWidgets', 'room.settings.widgets.privacy'],
+  ['widgets', 'room.settings.widgets.description'],
+  ['widgets', 'room.settings.widgets.addWidgetBtn'],
   ['developer', 'room.settings.general.id'],
   ['developer', 'developer.roomState.title'],
 ];
