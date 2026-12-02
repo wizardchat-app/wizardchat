@@ -125,7 +125,7 @@ private val permissionGroups: List<Pair<String, List<PermissionRow>>> = listOf(
         PermissionRow("change_encryption", "m.room.encryption", RowKind.State, scope = RowScope.Room),
         PermissionRow("other_state_events", "state_default", RowKind.Scalar),
         PermissionRow("manage_emotes", "im.ponies.room_emotes", RowKind.State, linked = listOf("m.room.image_pack", "moe.crafty.room_soundboard", "org.wizardchat.soundboard")),
-        PermissionRow("modify_widgets", "m.room.widget", RowKind.State, scope = RowScope.Room),
+        PermissionRow("modify_widgets", "im.vector.modular.widgets", RowKind.State, scope = RowScope.Room),
     ),
     "spaces" to listOf(PermissionRow("space_child", "m.space.child", RowKind.State, scope = RowScope.Space)),
 )

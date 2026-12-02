@@ -43,7 +43,7 @@ export function buildWidgetEventJson(widget: RoomWidget, client: WizardClient): 
         },
         sender: client.userId() ?? '',
         state_key: widget.stateKey,
-        type: 'm.room.widget',
+        type: 'im.vector.modular.widgets',
         id: widget.stateKey,
       },
     },
@@ -196,7 +196,7 @@ export function WidgetEditorModal({
             '      "data": {}\n' +
             '    },\n' +
             '    "state_key": "my-widget",\n' +
-            '    "type": "m.room.widget",\n' +
+            '    "type": "im.vector.modular.widgets",\n' +
             '    "id": "my-widget"\n' +
             '  }\n' +
             '}'

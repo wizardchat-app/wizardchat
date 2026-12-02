@@ -34,7 +34,6 @@ import {
   THREAD_PANEL_WIDTH_DEFAULT,
 } from '@/app/store/atoms';
 import type { ReceiptUser } from '@/app/hooks/useRoomReceipts';
-import { useWidgets } from '@/app/hooks/useWidgets';
 import { PanelResizer } from '@/app/components/PanelResizer/PanelResizer';
 import { buildItems, useBuildContext } from '@/app/hooks/useTimeline';
 import type { TimelineItem } from '@/app/hooks/useTimeline';
@@ -126,8 +125,6 @@ export function ThreadPanel({
     () => items.filter((item) => item.event.eventId !== rootId).length,
     [items, rootId]
   );
-
-  const { stickerWidget } = useWidgets(client, roomId);
 
   const queryClient = useQueryClient();
   const markRead = useCallback(
@@ -431,7 +428,6 @@ export function ThreadPanel({
         threadId={rootId}
         replyTo={replyTo}
         onClearReply={() => setReplyTo(null)}
-        stickerWidget={stickerWidget}
         className={css.threadComposerBg}
         onSent={() => {}}
         droppedFile={droppedFile}

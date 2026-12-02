@@ -1,5 +1,5 @@
-//! Room widgets: web apps pinned to a room (`m.room.widget` state, plus `m.widget` and Element's
-//! older type).
+//! Room widgets: web apps pinned to a room. Written as Element's `im.vector.modular.widgets`, which
+//! other clients read too; `m.widget` and this app's older `m.room.widget` are read as well.
 
 use matrix_sdk::ruma::{
     api::client::state::{get_state_event_for_key, get_state_events},
@@ -12,11 +12,10 @@ use url::Url;
 
 use crate::{Error, Result, WizardClient};
 
-/// What the original app reads and writes
-pub(crate) const WIDGET_EVENT: &str = "m.room.widget";
-const WIDGET_EVENT_ELEMENT: &str = "im.vector.modular.widgets";
+pub(crate) const WIDGET_EVENT: &str = "im.vector.modular.widgets";
 const WIDGET_EVENT_STABLE: &str = "m.widget";
-const WIDGET_EVENTS: [&str; 3] = [WIDGET_EVENT, WIDGET_EVENT_ELEMENT, WIDGET_EVENT_STABLE];
+const WIDGET_EVENT_OLD: &str = "m.room.widget";
+const WIDGET_EVENTS: [&str; 3] = [WIDGET_EVENT, WIDGET_EVENT_STABLE, WIDGET_EVENT_OLD];
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[cfg_attr(feature = "typegen", derive(specta::Type))]
@@ -86,6 +85,260 @@ pub(crate) fn fill_url(widget: &Widget, values: &[(&str, &str)]) -> String {
     url
 }
 
+/// A widget offered in the "Add widget" gallery. Apps show their own name and icon per `id`.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[cfg_attr(feature = "typegen", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct WidgetTemplate {
+    pub id: String,
+    pub kind: String,
+    /// The user pastes a link; otherwise the widget is created fresh
+    pub needs_link: bool,
+}
+
+const TEMPLATES: [(&str, &str, bool); 8] = [
+    ("whiteboard", "m.custom", false),
+    ("spotify", "spotify", true),
+    ("googleCalendar", "googlecalendar", true),
+    ("googleDocs", "googledocs", true),
+    ("etherpad", "m.etherpad", true),
+    ("openStreetMap", "m.custom", true),
+    ("tradingView", "tradingview", true),
+    ("custom", "m.custom", true),
+];
+
+pub fn widget_templates() -> Vec<WidgetTemplate> {
+    TEMPLATES
+        .iter()
+        .map(|(id, kind, needs_link)| WidgetTemplate {
+            id: (*id).to_owned(),
+            kind: (*kind).to_owned(),
+            needs_link: *needs_link,
+        })
+        .collect()
+}
+
+fn web_url(link: &str) -> Option<Url> {
+    let link = link.trim();
+    let url = Url::parse(link)
+        .or_else(|_| Url::parse(&format!("https://{link}")))
+        .ok()?;
+    (matches!(url.scheme(), "https" | "http") && url.host_str().is_some()).then_some(url)
+}
+
+fn segments(url: &Url) -> Vec<&str> {
+    url.path_segments()
+        .map(|s| s.filter(|p| !p.is_empty()).collect())
+        .unwrap_or_default()
+}
+
+fn query(url: &Url, key: &str) -> Option<String> {
+    url.query_pairs()
+        .find(|(k, v)| k == key && !v.is_empty())
+        .map(|(_, v)| v.into_owned())
+}
+
+fn token(value: &str) -> bool {
+    !value.is_empty()
+        && value
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+}
+
+fn spotify_url(link: &str) -> Option<String> {
+    let url = web_url(link)?;
+    if url.host_str() != Some("open.spotify.com") {
+        return None;
+    }
+    let parts: Vec<&str> = segments(&url)
+        .into_iter()
+        .filter(|p| *p != "embed" && !p.starts_with("intl-"))
+        .collect();
+    match parts.as_slice() {
+        [kind @ ("track" | "album" | "playlist" | "episode" | "show" | "artist"), id, ..]
+            if token(id) =>
+        {
+            Some(format!("https://open.spotify.com/embed/{kind}/{id}"))
+        }
+        _ => None,
+    }
+}
+
+fn calendar_embed(calendar: &str) -> String {
+    let mut url = Url::parse("https://calendar.google.com/calendar/embed").expect("valid URL");
+    url.query_pairs_mut().append_pair("src", calendar);
+    url.into()
+}
+
+fn google_calendar_url(link: &str) -> Option<String> {
+    let link = link.trim();
+    if !link.contains('/') && link.contains('@') && !link.contains(char::is_whitespace) {
+        return Some(calendar_embed(link));
+    }
+    let url = web_url(link)?;
+    if url.host_str() != Some("calendar.google.com") {
+        return None;
+    }
+    if segments(&url).ends_with(&["embed"]) && query(&url, "src").is_some() {
+        return Some(url.into());
+    }
+    if let Some(src) = query(&url, "src") {
+        return Some(calendar_embed(&src));
+    }
+    use base64::Engine;
+    let cid = query(&url, "cid")?;
+    let decoded = base64::engine::general_purpose::STANDARD_NO_PAD
+        .decode(cid.trim_end_matches('='))
+        .ok()
+        .and_then(|bytes| String::from_utf8(bytes).ok())
+        .filter(|id| id.contains('@'))
+        .unwrap_or(cid);
+    Some(calendar_embed(&decoded))
+}
+
+fn google_docs_url(link: &str) -> Option<String> {
+    let url = web_url(link)?;
+    if url.host_str() != Some("docs.google.com") {
+        return None;
+    }
+    match segments(&url).as_slice() {
+        [kind @ ("document" | "spreadsheets" | "presentation" | "forms" | "drawings"), "d", id, ..]
+            if token(id) =>
+        {
+            Some(format!("https://docs.google.com/{kind}/d/{id}/edit"))
+        }
+        _ => None,
+    }
+}
+
+fn coordinates(text: &str) -> Option<(f64, f64)> {
+    let (lat, lon) = text.split_once(',')?;
+    let lat: f64 = lat.trim().parse().ok()?;
+    let lon: f64 = lon.trim().parse().ok()?;
+    ((-90.0..=90.0).contains(&lat) && (-180.0..=180.0).contains(&lon)).then_some((lat, lon))
+}
+
+fn map_embed(lat: f64, lon: f64, zoom: f64, marker: bool) -> String {
+    let span_lon = 360.0 / 2f64.powf(zoom.clamp(1.0, 19.0));
+    let span_lat = span_lon * lat.to_radians().cos() / 2.0;
+    let mut url = Url::parse("https://www.openstreetmap.org/export/embed.html").expect("valid URL");
+    url.query_pairs_mut()
+        .append_pair(
+            "bbox",
+            &format!(
+                "{:.5},{:.5},{:.5},{:.5}",
+                (lon - span_lon).max(-180.0),
+                (lat - span_lat).max(-90.0),
+                (lon + span_lon).min(180.0),
+                (lat + span_lat).min(90.0)
+            ),
+        )
+        .append_pair("layer", "mapnik");
+    if marker {
+        url.query_pairs_mut()
+            .append_pair("marker", &format!("{lat:.5},{lon:.5}"));
+    }
+    url.into()
+}
+
+/// An OpenStreetMap link (`#map=zoom/lat/lon`, optionally `mlat`/`mlon`), an embed link,
+/// `geo:` URI or plain `lat, lon` coordinates.
+fn open_street_map_url(link: &str) -> Option<String> {
+    let link = link.trim();
+    if let Some((lat, lon)) = coordinates(link.strip_prefix("geo:").unwrap_or(link)) {
+        return Some(map_embed(lat, lon, 16.0, true));
+    }
+    let url = web_url(link)?;
+    if !matches!(
+        url.host_str(),
+        Some("openstreetmap.org" | "www.openstreetmap.org" | "osm.org")
+    ) {
+        return None;
+    }
+    if segments(&url) == ["export", "embed.html"] && query(&url, "bbox").is_some() {
+        return Some(url.into());
+    }
+    let marker = query(&url, "mlat")
+        .zip(query(&url, "mlon"))
+        .and_then(|(lat, lon)| coordinates(&format!("{lat},{lon}")));
+    let view = url
+        .fragment()
+        .and_then(|f| f.split('&').find_map(|p| p.strip_prefix("map=")))
+        .and_then(|m| {
+            let mut parts = m.split('/');
+            let zoom: f64 = parts.next()?.parse().ok()?;
+            let (lat, lon) = coordinates(&format!("{},{}", parts.next()?, parts.next()?))?;
+            Some((zoom, lat, lon))
+        });
+    match (view, marker) {
+        (Some((zoom, _, _)), Some((lat, lon))) => Some(map_embed(lat, lon, zoom, true)),
+        (Some((zoom, lat, lon)), None) => Some(map_embed(lat, lon, zoom, false)),
+        (None, Some((lat, lon))) => Some(map_embed(lat, lon, 16.0, true)),
+        (None, None) => None,
+    }
+}
+
+fn ticker(symbol: &str) -> Option<String> {
+    let symbol = symbol.trim().to_ascii_uppercase();
+    let valid = !symbol.is_empty()
+        && symbol.len() <= 40
+        && symbol
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, ':' | '.' | '_' | '!' | '-'));
+    valid.then_some(symbol)
+}
+
+/// A TradingView chart for a symbol like `BTCUSD` or `NASDAQ:AAPL`, or a TradingView link to one.
+/// Theme and language follow the app's.
+fn trading_view_url(link: &str) -> Option<String> {
+    let link = link.trim();
+    let symbol = if link.contains('/') {
+        let url = web_url(link)?;
+        let host = url.host_str()?;
+        if host != "tradingview.com" && !host.ends_with(".tradingview.com") {
+            return None;
+        }
+        match segments(&url).as_slice() {
+            ["symbols", symbol, ..] => ticker(&symbol.replacen('-', ":", 1)),
+            _ => query(&url, "symbol").and_then(|s| ticker(&s)),
+        }
+    } else {
+        ticker(link)
+    }?;
+    let symbol: String = url::form_urlencoded::byte_serialize(symbol.as_bytes()).collect();
+    Some(format!(
+        "https://s.tradingview.com/widgetembed/?symbol={symbol}&interval=D&style=1&theme=$org.matrix.msc2873.client_theme&locale=$org.matrix.msc2873.client_language"
+    ))
+}
+
+fn whiteboard_url() -> Result<String> {
+    let mut room = [0u8; 10];
+    let mut key = [0u8; 16];
+    getrandom::fill(&mut room)
+        .and_then(|()| getrandom::fill(&mut key))
+        .map_err(|e| Error::Sdk(e.to_string()))?;
+    use base64::Engine;
+    let room: String = room.iter().map(|b| format!("{b:02x}")).collect();
+    let key = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(key);
+    Ok(format!("https://excalidraw.com/#room={room},{key}"))
+}
+
+/// The widget URL for a gallery entry, from the link the user pasted.
+pub(crate) fn template_url(template: &str, link: Option<&str>) -> Result<String> {
+    let link = link.unwrap_or_default();
+    let url = match template {
+        "whiteboard" => return whiteboard_url(),
+        "spotify" => spotify_url(link),
+        "googleCalendar" => google_calendar_url(link),
+        "googleDocs" => google_docs_url(link),
+        "openStreetMap" => open_street_map_url(link),
+        "tradingView" => trading_view_url(link),
+        "etherpad" | "custom" => web_url(link).map(Into::into),
+        other => return Err(Error::InvalidId(format!("unknown widget template {other}"))),
+    };
+    url.ok_or(Error::InvalidWidgetLink)
+}
+
 impl WizardClient {
     /// Read from the server: sliding sync doesn't send widget state.
     pub async fn widgets(&self, room_id: &str) -> Result<Vec<Widget>> {
@@ -152,28 +405,29 @@ impl WizardClient {
         }
     }
 
-    /// Adds a widget showing a web page, or replaces the one with this id.
-    pub async fn set_widget(
+    /// Adds a widget from the gallery; returns its id.
+    pub async fn add_widget(
         &self,
         room_id: &str,
-        id: Option<&str>,
+        template: &str,
         name: &str,
-        url: &str,
+        link: Option<&str>,
     ) -> Result<String> {
-        let parsed = Url::parse(url.trim()).map_err(|e| Error::InvalidId(e.to_string()))?;
-        if parsed.scheme() != "https" && parsed.scheme() != "http" {
-            return Err(Error::InvalidId("widgets must be web pages".into()));
-        }
-        let id = id
-            .map(ToOwned::to_owned)
-            .unwrap_or_else(|| format!("wizardchat_{}", matrix_sdk::ruma::TransactionId::new()));
+        let kind = TEMPLATES
+            .iter()
+            .find(|(id, ..)| *id == template)
+            .map(|(_, kind, _)| *kind)
+            .ok_or_else(|| Error::InvalidId(format!("unknown widget template {template}")))?;
+        let url = template_url(template, link)?;
+        let id = format!("wizardchat_{}", matrix_sdk::ruma::TransactionId::new());
         let content = json!({
-            "type": "m.custom",
-            "url": parsed.as_str(),
+            "type": kind,
+            "url": url,
             "name": name.trim(),
             "data": {},
             "creatorUserId": self.sdk().user_id().map(ToString::to_string),
             "id": id,
+            "waitForIframeLoad": true,
         });
         self.room(room_id)?
             .send_state_event_raw(WIDGET_EVENT, &id, content)
@@ -181,22 +435,43 @@ impl WizardClient {
         Ok(id)
     }
 
+    /// Renames a widget and changes its URL, keeping the rest of it. A widget stored under another
+    /// type moves to Element's, so other clients see it.
+    pub async fn edit_widget(&self, room_id: &str, id: &str, name: &str, url: &str) -> Result<()> {
+        let url = web_url(url).ok_or(Error::InvalidWidgetLink)?;
+        let room = self.room(room_id)?;
+        for event_type in WIDGET_EVENTS {
+            let Some(mut content) = self.widget_content(room_id, event_type, id).await else {
+                continue;
+            };
+            content["name"] = json!(name.trim());
+            content["url"] = json!(url.as_str());
+            room.send_state_event_raw(WIDGET_EVENT, id, content).await?;
+            if event_type != WIDGET_EVENT {
+                room.send_state_event_raw(event_type, id, json!({})).await?;
+            }
+            return Ok(());
+        }
+        Err(Error::InvalidId(format!("unknown widget {id}")))
+    }
+
+    async fn widget_content(&self, room_id: &str, event_type: &str, id: &str) -> Option<Value> {
+        let room = self.room(room_id).ok()?;
+        let request = get_state_event_for_key::v3::Request::new(
+            room.room_id().to_owned(),
+            StateEventType::from(event_type),
+            id.to_owned(),
+        );
+        let response = self.sdk().send(request).await.ok()?;
+        serde_json::from_str::<Value>(response.event_or_content.get())
+            .ok()
+            .filter(|c| c.as_object().is_some_and(|o| !o.is_empty()))
+    }
+
     pub async fn remove_widget(&self, room_id: &str, id: &str) -> Result<()> {
         let room = self.room(room_id)?;
         for event_type in WIDGET_EVENTS {
-            let request = get_state_event_for_key::v3::Request::new(
-                room.room_id().to_owned(),
-                StateEventType::from(event_type),
-                id.to_owned(),
-            );
-            let exists = self
-                .sdk()
-                .send(request)
-                .await
-                .ok()
-                .and_then(|r| serde_json::from_str::<Value>(r.event_or_content.get()).ok())
-                .is_some_and(|c| c.as_object().is_some_and(|o| !o.is_empty()));
-            if exists {
+            if self.widget_content(room_id, event_type, id).await.is_some() {
                 room.send_state_event_raw(event_type, id, json!({})).await?;
             }
         }
@@ -262,5 +537,93 @@ mod tests {
         assert!(parse_widget(&json!({ "state_key": "w3", "content": {} })).is_none());
         let untyped = json!({ "state_key": "w4", "content": { "url": "https://w.example/" } });
         assert!(parse_widget(&untyped).is_none());
+    }
+
+    #[test]
+    fn turns_links_into_widget_urls() {
+        let url = |t: &str, l: &str| template_url(t, Some(l)).ok();
+        assert_eq!(
+            url(
+                "spotify",
+                "https://open.spotify.com/intl-de/album/4aawyAB9vmqN3uQ7FjRGTy?si=1"
+            ),
+            Some("https://open.spotify.com/embed/album/4aawyAB9vmqN3uQ7FjRGTy".to_owned())
+        );
+        assert_eq!(url("spotify", "https://open.spotify.com/user/x"), None);
+        let holidays = Some(
+            "https://calendar.google.com/calendar/embed?src=en.german%23holiday%40group.v.calendar.google.com"
+                .to_owned(),
+        );
+        assert_eq!(
+            url(
+                "googleCalendar",
+                "en.german#holiday@group.v.calendar.google.com"
+            ),
+            holidays
+        );
+        assert_eq!(
+            url("googleCalendar", "https://calendar.google.com/calendar/u/0?cid=ZW4uZ2VybWFuI2hvbGlkYXlAZ3JvdXAudi5jYWxlbmRhci5nb29nbGUuY29t"),
+            holidays
+        );
+        assert_eq!(
+            url(
+                "googleDocs",
+                "https://docs.google.com/spreadsheets/d/abc-DEF_1/edit#gid=0"
+            ),
+            Some("https://docs.google.com/spreadsheets/d/abc-DEF_1/edit".to_owned())
+        );
+        let map = url(
+            "openStreetMap",
+            "https://www.openstreetmap.org/#map=15/52.52000/13.40500",
+        )
+        .unwrap();
+        assert!(map.starts_with("https://www.openstreetmap.org/export/embed.html?bbox=13.39"));
+        assert!(!map.contains("marker"));
+        let pinned = url(
+            "openStreetMap",
+            "https://www.openstreetmap.org/?mlat=52.52&mlon=13.405#map=17/52.52/13.405",
+        )
+        .unwrap();
+        assert!(pinned.ends_with("&marker=52.52000%2C13.40500"));
+        assert!(url("openStreetMap", "52.52, 13.405")
+            .unwrap()
+            .contains("marker="));
+        assert!(url("openStreetMap", "geo:52.52,13.405").is_some());
+        assert_eq!(url("openStreetMap", "91, 0"), None);
+        assert_eq!(
+            url("openStreetMap", "https://www.openstreetmap.org/node/1"),
+            None
+        );
+        let aapl = Some("https://s.tradingview.com/widgetembed/?symbol=NASDAQ%3AAAPL&interval=D&style=1&theme=$org.matrix.msc2873.client_theme&locale=$org.matrix.msc2873.client_language".to_owned());
+        assert_eq!(url("tradingView", "nasdaq:aapl"), aapl);
+        assert_eq!(
+            url(
+                "tradingView",
+                "https://www.tradingview.com/symbols/NASDAQ-AAPL/"
+            ),
+            aapl
+        );
+        assert_eq!(
+            url(
+                "tradingView",
+                "https://de.tradingview.com/chart/abc/?symbol=NASDAQ%3AAAPL"
+            ),
+            aapl
+        );
+        assert!(url("tradingView", "BTCUSD")
+            .unwrap()
+            .contains("symbol=BTCUSD&"));
+        assert_eq!(url("tradingView", "<script>"), None);
+        assert_eq!(url("custom", "javascript:alert(1)"), None);
+        assert_eq!(
+            url("custom", "pad.example.org/p/x"),
+            Some("https://pad.example.org/p/x".to_owned())
+        );
+        let board = template_url("whiteboard", None).unwrap();
+        assert!(board.starts_with("https://excalidraw.com/#room="));
+        assert_eq!(
+            board.len(),
+            "https://excalidraw.com/#room=".len() + 20 + 1 + 22
+        );
     }
 }

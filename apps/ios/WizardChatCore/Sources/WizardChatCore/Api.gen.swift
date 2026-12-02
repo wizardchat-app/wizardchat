@@ -3190,6 +3190,20 @@ public struct Widget: Codable, Hashable, Sendable {
     }
 }
 
+/// A widget offered in the "Add widget" gallery. Apps show their own name and icon per `id`.
+public struct WidgetTemplate: Codable, Hashable, Sendable {
+    public var id: String
+    public var kind: String
+    /// The user pastes a link; otherwise the widget is created fresh
+    public var needsLink: Bool
+
+    public init(id: String, kind: String, needsLink: Bool) {
+        self.id = id
+        self.kind = kind
+        self.needsLink = needsLink
+    }
+}
+
 public final class WizardClient: Remote, @unchecked Sendable {
     override public class var className: String { "WizardClient" }
 
@@ -3551,9 +3565,17 @@ public final class WizardClient: Remote, @unchecked Sendable {
         watch("WizardClient.watchWidgets", [.value(roomId), .listener([Widget].self, listener)])
     }
 
-    /// Adds a web page widget (or replaces the one with `id`); returns its id.
-    public func setWidget(roomId: String, id: String?, name: String, url: String) async throws -> String {
-        try await call("WizardClient.setWidget", [.value(roomId), .value(id), .value(name), .value(url)])
+    public func widgetTemplates() async throws -> [WidgetTemplate] {
+        try await call("WizardClient.widgetTemplates", [])
+    }
+
+    /// Adds a widget from the gallery (`link` for the ones that need one); returns its id.
+    public func addWidget(roomId: String, template: String, name: String, link: String? = nil) async throws -> String {
+        try await call("WizardClient.addWidget", [.value(roomId), .value(template), .value(name), .value(link)])
+    }
+
+    public func editWidget(roomId: String, id: String, name: String, url: String) async throws {
+        _ = try await call("WizardClient.editWidget", [.value(roomId), .value(id), .value(name), .value(url)]) as Empty
     }
 
     public func removeWidget(roomId: String, id: String) async throws {

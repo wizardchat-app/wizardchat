@@ -6,5 +6,4 @@ export * from './settings';
 export * from './streamer';
 export * from './ui';
 export * from './userProfile';
-export * from './widgets';
 export * from './mentionInsert';

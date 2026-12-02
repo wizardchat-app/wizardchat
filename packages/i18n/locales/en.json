@@ -407,10 +407,8 @@
       },
       "widgets": {
         "title": "Widgets",
+        "description": "Web apps pinned to this room. Everyone can open them from the widgets button in the room header.",
         "stickers": "Stickers",
-        "stickerPicker": "Sticker picker",
-        "addedWidgets": "Added widgets",
-        "customWidgets": "Custom widgets",
         "addCustomWidget": "Add custom widget",
         "addWidgetBtn": "Add widget",
         "noWidgets": "No widgets added to this room yet.",
@@ -431,7 +429,6 @@
         "mustBeJsonObject": "Must be a JSON object { ... }",
         "url": "Web address",
         "urlHint": "Placeholders like $matrix_room_id and $matrix_user_id are filled in.",
-        "addedBy": "Added by {{user}}",
         "untitled": "Untitled widget",
         "privacy": "Widgets are web pages run by others. Opening one tells it your user ID, display name and this room."
       },
@@ -633,6 +630,85 @@
         "emoji": "Emoji",
         "name": "Name",
         "removeSound": "Remove sound"
+      }
+    },
+    "widgets": {
+      "headerTooltip_one": "{{count}} widget",
+      "headerTooltip_other": "{{count}} widgets",
+      "allWidgets": "All widgets",
+      "reload": "Reload",
+      "openInBrowser": "Open in browser",
+      "manage": "Manage widgets",
+      "blankHint": "Stays blank? Some sites can't be shown inside apps. Open it in the browser instead.",
+      "addTitle": "Add a widget",
+      "or": "or",
+      "invalidLink": "This link doesn't work for {{name}}. Check it and try again.",
+      "invalidUrl": "Enter a web address starting with https://",
+      "editJson": "Edit JSON",
+      "addJson": "Add from JSON",
+      "addJsonDescription": "Paste a widget's raw state event",
+      "templates": {
+        "whiteboard": {
+          "name": "Whiteboard",
+          "description": "A fresh Excalidraw board to sketch on together"
+        },
+        "spotify": {
+          "name": "Spotify",
+          "description": "A song, album, playlist or podcast",
+          "link": "Spotify link",
+          "placeholder": "https://open.spotify.com/playlist/…"
+        },
+        "googleCalendar": {
+          "name": "Google Calendar",
+          "description": "A public or shared calendar",
+          "link": "Calendar link or ID",
+          "placeholder": "https://calendar.google.com/calendar/…"
+        },
+        "googleDocs": {
+          "name": "Google Docs",
+          "description": "A document, spreadsheet or slide deck",
+          "link": "Document link",
+          "placeholder": "https://docs.google.com/document/d/…"
+        },
+        "etherpad": {
+          "name": "Etherpad",
+          "description": "A pad to write in together",
+          "link": "Pad link",
+          "placeholder": "https://pad.example.org/p/…"
+        },
+        "openStreetMap": {
+          "name": "OpenStreetMap",
+          "description": "A map of a place or meeting point",
+          "link": "Map link or coordinates",
+          "placeholder": "https://www.openstreetmap.org/#map=… or 52.52, 13.40"
+        },
+        "tradingView": {
+          "name": "TradingView",
+          "description": "A live chart for a stock, crypto or currency pair",
+          "link": "Symbol or chart link",
+          "placeholder": "BTCUSD or NASDAQ:AAPL"
+        },
+        "custom": {
+          "name": "Any web page",
+          "description": "Add a website by its address",
+          "link": "Web address",
+          "placeholder": "https://…"
+        }
+      },
+      "permissions": {
+        "title": "{{name}} wants permission",
+        "intro": "This widget wants to act in this room for you. Only allow what you trust it with.",
+        "sendEvent": "Send {{type}} events as you",
+        "sendState": "Change {{type}} in this room as you",
+        "readState": "See {{type}} in this room",
+        "remember": "Remember my choice for this widget",
+        "allow": "Allow",
+        "deny": "Deny"
+      },
+      "consent": {
+        "addedBy": "Widget added by",
+        "shares": "Using this widget may share your user ID, display name, avatar and this room with {{host}}.",
+        "cookies": "The site may use cookies, and anything you do in it isn't end-to-end encrypted."
       }
     },
     "dm": {

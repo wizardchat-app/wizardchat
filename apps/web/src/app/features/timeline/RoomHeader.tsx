@@ -8,11 +8,17 @@ import {
   UsersIcon,
   ChatDotsIcon,
   ClockCounterClockwiseIcon,
+  PuzzlePieceIcon,
 } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
-import { useAtomValue, useSetAtom } from 'jotai';
+import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { Tooltip } from '@/app/components/Tooltip';
-import { membersPanelOpenAtom, threadsPanelViewAtom } from '@/app/store/atoms';
+import {
+  membersPanelOpenAtom,
+  threadsPanelViewAtom,
+  widgetsPanelOpenAtom,
+} from '@/app/store/atoms';
+import { useWidgets } from '@/app/hooks/useWidgets';
 import { useCanSendState } from '@/app/hooks/useCanSendState';
 import { useRoomThreadsUnread } from '@/app/hooks/useHasUnreadThreads';
 import { useRoom } from '@/app/data';
@@ -46,6 +52,8 @@ export function RoomHeader({
   const setThreadsPanelView = useSetAtom(threadsPanelViewAtom);
   const membersPanelOpen = useAtomValue(membersPanelOpenAtom);
   const threadsPanelView = useAtomValue(threadsPanelViewAtom);
+  const [widgetsPanelOpen, setWidgetsPanelOpen] = useAtom(widgetsPanelOpenAtom);
+  const { widgets } = useWidgets(client, roomId);
   const threadsUnread = useRoomThreadsUnread(roomId);
   const room = useRoom(roomId);
   const [showPinned, setShowPinned] = useState(false);
@@ -238,6 +246,19 @@ export function RoomHeader({
               </span>
             </button>
           </Tooltip>
+
+          {(widgets.length > 0 || widgetsPanelOpen) && (
+            <Tooltip content={t('room.widgets.headerTooltip', { count: widgets.length })}>
+              <button
+                type="button"
+                className={widgetsPanelOpen ? css.headerBtnActive : css.headerBtn}
+                aria-label={t('room.widgets.headerTooltip', { count: widgets.length })}
+                onClick={() => setWidgetsPanelOpen((v) => !v)}
+              >
+                <PuzzlePieceIcon size={16} weight={widgetsPanelOpen ? 'fill' : 'regular'} />
+              </button>
+            </Tooltip>
+          )}
 
           {/* Members toggle button */}
           <Tooltip content={t('common.members')}>
