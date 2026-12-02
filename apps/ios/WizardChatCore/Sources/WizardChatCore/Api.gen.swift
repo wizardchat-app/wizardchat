@@ -1599,6 +1599,22 @@ public struct ReadReceiptView: Codable, Hashable, Sendable {
     }
 }
 
+/// A recently used emoji; Element writes only `emoji` and `total`
+public struct RecentEmoji: Codable, Hashable, Sendable {
+    public var emoji: String
+    public var label: String?
+    /// The image of a custom emoji
+    public var url: String?
+    public var total: Int?
+
+    public init(emoji: String, label: String? = nil, url: String? = nil, total: Int? = nil) {
+        self.emoji = emoji
+        self.label = label
+        self.url = url
+        self.total = total
+    }
+}
+
 public struct RedactedEvent: Codable, Hashable, Sendable {
     public var roomId: String
     public var eventId: String
@@ -2459,8 +2475,9 @@ public enum SyncState: String, Codable, Hashable, Sendable, CaseIterable {
     case terminated = "terminated"
 }
 
-/// The app settings synced across the account's devices. Every field is optional: unset or
-/// invalid values are left out, and `updateSyncedSettings` only writes the fields that are set.
+/// The app settings synced across the account's devices, or across the devices of one form
+/// factor (layout and density). Every field is optional: unset or invalid values are left out,
+/// and `updateSyncedSettings` only writes the fields that are set.
 public struct SyncedSettings: Codable, Hashable, Sendable {
     /// A language code, or `system`
     public var language: String?
@@ -2468,7 +2485,6 @@ public struct SyncedSettings: Codable, Hashable, Sendable {
     public var messageLayout: String?
     public var typingIndicators: Bool?
     public var sendReadReceipts: Bool?
-    public var notificationSound: Bool?
     /// `always`, `private` or `never`
     public var mediaVisibility: String?
     /// `always`, `screenshare` or `off`
@@ -2496,17 +2512,21 @@ public struct SyncedSettings: Codable, Hashable, Sendable {
     public var alignOwnRight: Bool?
     /// `auto`, `12h` or `24h`
     public var timeFormat: String?
-    public var uiZoom: Int?
+    /// `compact`, `default` or `spacious`
+    public var uiDensity: String?
+    public var showLastMessage: Bool?
+    public var autoplayGifs: Bool?
+    /// `system`, `on` or `off`
+    public var reducedMotion: String?
     /// The theme of versions before light and dark themes, read only
     public var theme: String?
     public var activeCustomTheme: String?
 
-    public init(language: String? = nil, messageLayout: String? = nil, typingIndicators: Bool? = nil, sendReadReceipts: Bool? = nil, notificationSound: Bool? = nil, mediaVisibility: String? = nil, streamerMode: String? = nil, prettifyLinks: Bool? = nil, markdown: Bool? = nil, showRoomAvatars: Bool? = nil, mergeHomeAndDms: Bool? = nil, showPresenceDots: Bool? = nil, colorUsernames: Bool? = nil, groupImages: Bool? = nil, stripPhotoMetadata: Bool? = nil, compressImages: Bool? = nil, largeEmoji: Bool? = nil, emoticonsToEmoji: Bool? = nil, showJoinLeave: Bool? = nil, showProfileChanges: Bool? = nil, customThemes: [JSONValue]? = nil, lightTheme: String? = nil, darkTheme: String? = nil, themedAppIcon: Bool? = nil, chatFontSize: Int? = nil, chatDensity: String? = nil, alignOwnRight: Bool? = nil, timeFormat: String? = nil, uiZoom: Int? = nil, theme: String? = nil, activeCustomTheme: String? = nil) {
+    public init(language: String? = nil, messageLayout: String? = nil, typingIndicators: Bool? = nil, sendReadReceipts: Bool? = nil, mediaVisibility: String? = nil, streamerMode: String? = nil, prettifyLinks: Bool? = nil, markdown: Bool? = nil, showRoomAvatars: Bool? = nil, mergeHomeAndDms: Bool? = nil, showPresenceDots: Bool? = nil, colorUsernames: Bool? = nil, groupImages: Bool? = nil, stripPhotoMetadata: Bool? = nil, compressImages: Bool? = nil, largeEmoji: Bool? = nil, emoticonsToEmoji: Bool? = nil, showJoinLeave: Bool? = nil, showProfileChanges: Bool? = nil, customThemes: [JSONValue]? = nil, lightTheme: String? = nil, darkTheme: String? = nil, themedAppIcon: Bool? = nil, chatFontSize: Int? = nil, chatDensity: String? = nil, alignOwnRight: Bool? = nil, timeFormat: String? = nil, uiDensity: String? = nil, showLastMessage: Bool? = nil, autoplayGifs: Bool? = nil, reducedMotion: String? = nil, theme: String? = nil, activeCustomTheme: String? = nil) {
         self.language = language
         self.messageLayout = messageLayout
         self.typingIndicators = typingIndicators
         self.sendReadReceipts = sendReadReceipts
-        self.notificationSound = notificationSound
         self.mediaVisibility = mediaVisibility
         self.streamerMode = streamerMode
         self.prettifyLinks = prettifyLinks
@@ -2530,7 +2550,10 @@ public struct SyncedSettings: Codable, Hashable, Sendable {
         self.chatDensity = chatDensity
         self.alignOwnRight = alignOwnRight
         self.timeFormat = timeFormat
-        self.uiZoom = uiZoom
+        self.uiDensity = uiDensity
+        self.showLastMessage = showLastMessage
+        self.autoplayGifs = autoplayGifs
+        self.reducedMotion = reducedMotion
         self.theme = theme
         self.activeCustomTheme = activeCustomTheme
     }
@@ -3846,6 +3869,38 @@ public final class WizardClient: Remote, @unchecked Sendable {
     @discardableResult
     public func watchAccountData(eventType: String, listener: @escaping @Sendable (JSONValue?) -> Void) -> Subscription {
         watch("WizardClient.watchAccountData", [.value(eventType), .listener(JSONValue?.self, listener)])
+    }
+
+    /// Recently used emoji, most recent first, now and on every change.
+    @discardableResult
+    public func watchRecentEmoji(listener: @escaping @Sendable ([RecentEmoji]) -> Void) -> Subscription {
+        watch("WizardClient.watchRecentEmoji", [.listener([RecentEmoji].self, listener)])
+    }
+
+    /// Moves the emoji to the front of the recent ones and counts the use.
+    public func recordEmojiUsed(emoji: String, label: String? = nil, url: String? = nil) async throws {
+        _ = try await call("WizardClient.recordEmojiUsed", [.value(emoji), .value(label), .value(url)]) as Empty
+    }
+
+    /// GIF favourites (URLs), newest first, now and on every change.
+    @discardableResult
+    public func watchGifFavourites(listener: @escaping @Sendable ([String]) -> Void) -> Subscription {
+        watch("WizardClient.watchGifFavourites", [.listener([String].self, listener)])
+    }
+
+    /// Adds the URLs to the GIF favourites (in front) or removes them.
+    public func setGifFavourites(urls: [String], favourite: Bool) async throws {
+        _ = try await call("WizardClient.setGifFavourites", [.value(urls), .value(favourite)]) as Empty
+    }
+
+    /// The room ids in the order the user put Home in, now and on every change.
+    @discardableResult
+    public func watchHomeOrder(listener: @escaping @Sendable ([String]) -> Void) -> Subscription {
+        watch("WizardClient.watchHomeOrder", [.listener([String].self, listener)])
+    }
+
+    public func setHomeOrder(roomIds: [String]) async throws {
+        _ = try await call("WizardClient.setHomeOrder", [.value(roomIds)]) as Empty
     }
 
     public func syncedSettings() async throws -> SyncedSettings {

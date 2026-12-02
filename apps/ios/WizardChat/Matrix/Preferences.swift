@@ -17,37 +17,37 @@ final class AppPreferences: ObservableObject {
 
     private let defaults = UserDefaults.standard
 
-    // Per device like the system's light and dark mode, so not synced with the web
+    // Per device like the system's light and dark mode
     @Published var themeMode: ThemeMode { didSet { save("themeMode", themeMode.rawValue) } }
-    @Published var lightTheme: ThemeChoice { didSet { save("theme.light", lightTheme.rawValue) } }
-    @Published var darkTheme: ThemeChoice { didSet { save("theme.dark", darkTheme.rawValue) } }
+    @Published var lightTheme: ThemeChoice { didSet { save("theme.light", lightTheme.rawValue); syncIfNeeded() } }
+    @Published var darkTheme: ThemeChoice { didSet { save("theme.dark", darkTheme.rawValue); syncIfNeeded() } }
     @Published private(set) var customThemes: [CustomTheme] {
         didSet { defaults.set(try? JSONEncoder().encode(customThemes), forKey: "customThemes") }
     }
-    @Published var messageLayout: MessageLayout { didSet { save("messageLayout", messageLayout.rawValue) } }
-    @Published var timeFormat: TimeFormat { didSet { save("timeFormat", timeFormat.rawValue) } }
-    @Published var alignOwnRight: Bool { didSet { save("alignOwnRight", alignOwnRight) } }
-    @Published var chatFontSize: Double { didSet { save("chatFontSize", chatFontSize) } }
-    @Published var chatDensity: Density { didSet { save("chatDensity", chatDensity.rawValue) } }
-    @Published var uiDensity: Density { didSet { save("uiDensity", uiDensity.rawValue) } }
-    @Published var prettifyLinks: Bool { didSet { save("prettifyLinks", prettifyLinks) } }
+    @Published var messageLayout: MessageLayout { didSet { save("messageLayout", messageLayout.rawValue); syncIfNeeded() } }
+    @Published var timeFormat: TimeFormat { didSet { save("timeFormat", timeFormat.rawValue); syncIfNeeded() } }
+    @Published var alignOwnRight: Bool { didSet { save("alignOwnRight", alignOwnRight); syncIfNeeded() } }
+    @Published var chatFontSize: Double { didSet { save("chatFontSize", chatFontSize); syncIfNeeded() } }
+    @Published var chatDensity: Density { didSet { save("chatDensity", chatDensity.rawValue); syncIfNeeded() } }
+    @Published var uiDensity: Density { didSet { save("uiDensity", uiDensity.rawValue); syncIfNeeded() } }
+    @Published var prettifyLinks: Bool { didSet { save("prettifyLinks", prettifyLinks); syncIfNeeded() } }
     @Published var colorUsernames: Bool { didSet { save("colorUsernames", colorUsernames); syncIfNeeded() } }
     @Published var groupImages: Bool { didSet { save("groupImages", groupImages); syncIfNeeded() } }
     @Published var largeEmoji: Bool { didSet { save("largeEmoji", largeEmoji); syncIfNeeded() } }
     @Published var emoticonsToEmoji: Bool { didSet { save("emoticonsToEmoji", emoticonsToEmoji); syncIfNeeded() } }
     @Published var showJoinLeave: Bool { didSet { save("showJoinLeave", showJoinLeave); syncIfNeeded() } }
     @Published var showProfileChanges: Bool { didSet { save("showProfileChanges", showProfileChanges); syncIfNeeded() } }
-    @Published var themedAppIcon: Bool { didSet { save("themedAppIcon", themedAppIcon) } }
-    @Published var showRoomAvatars: Bool { didSet { save("showRoomAvatars", showRoomAvatars) } }
-    @Published var showLastMessage: Bool { didSet { save("showLastMessage", showLastMessage) } }
+    @Published var themedAppIcon: Bool { didSet { save("themedAppIcon", themedAppIcon); syncIfNeeded() } }
+    @Published var showRoomAvatars: Bool { didSet { save("showRoomAvatars", showRoomAvatars); syncIfNeeded() } }
+    @Published var showLastMessage: Bool { didSet { save("showLastMessage", showLastMessage); syncIfNeeded() } }
     @Published var mergeHomeAndDms: Bool { didSet { save("mergeHomeAndDms", mergeHomeAndDms); syncIfNeeded() } }
-    @Published var reducedMotion: ReducedMotion { didSet { save("reducedMotion", reducedMotion.rawValue) } }
-    @Published var autoplayGifs: Bool { didSet { save("autoplayGifs", autoplayGifs) } }
+    @Published var reducedMotion: ReducedMotion { didSet { save("reducedMotion", reducedMotion.rawValue); syncIfNeeded() } }
+    @Published var autoplayGifs: Bool { didSet { save("autoplayGifs", autoplayGifs); syncIfNeeded() } }
     @Published var typingIndicators: Bool { didSet { save("typingIndicators", typingIndicators); syncIfNeeded() } }
     @Published var sendReadReceipts: Bool { didSet { save("sendReadReceipts", sendReadReceipts); syncIfNeeded() } }
-    @Published var mediaVisibility: MediaVisibility { didSet { save("mediaVisibility", mediaVisibility.rawValue) } }
+    @Published var mediaVisibility: MediaVisibility { didSet { save("mediaVisibility", mediaVisibility.rawValue); syncIfNeeded() } }
     @Published var showPresence: Bool { didSet { save("showPresence", showPresence) } }
-    @Published var notificationSounds: Bool { didSet { save("notificationSounds", notificationSounds); syncIfNeeded() } }
+    @Published var notificationSounds: Bool { didSet { save("notificationSounds", notificationSounds) } }
     @Published var notificationBanners: Bool { didSet { save("notificationBanners", notificationBanners) } }
     @Published var language: String { didSet { save("language", language); applyLanguage(); syncIfNeeded() } }
     @Published var developerMode: Bool { didSet { save("developerMode", developerMode) } }
@@ -55,6 +55,7 @@ final class AppPreferences: ObservableObject {
 
     var onSyncedSettingsChange: ((SyncedSettings) -> Void)?
     private var isApplyingRemote = false
+    private var lastSynced: SyncedSettings?
     private var syncedSubscription: Subscription?
 
     init() {
@@ -158,47 +159,82 @@ final class AppPreferences: ObservableObject {
     var syncedSettings: SyncedSettings {
         SyncedSettings(
             language: language.isEmpty ? "system" : language,
+            messageLayout: messageLayout.rawValue,
             typingIndicators: typingIndicators,
             sendReadReceipts: sendReadReceipts,
-            notificationSound: notificationSounds,
+            mediaVisibility: mediaVisibility.rawValue,
+            prettifyLinks: prettifyLinks,
+            showRoomAvatars: showRoomAvatars,
             mergeHomeAndDms: mergeHomeAndDms,
             colorUsernames: colorUsernames,
             groupImages: groupImages,
             largeEmoji: largeEmoji,
             emoticonsToEmoji: emoticonsToEmoji,
             showJoinLeave: showJoinLeave,
-            showProfileChanges: showProfileChanges
+            showProfileChanges: showProfileChanges,
+            lightTheme: lightTheme.syncedValue,
+            darkTheme: darkTheme.syncedValue,
+            themedAppIcon: themedAppIcon,
+            chatFontSize: Int(chatFontSize),
+            chatDensity: chatDensity.rawValue,
+            alignOwnRight: alignOwnRight,
+            timeFormat: timeFormat == .automatic ? "auto" : timeFormat.rawValue,
+            uiDensity: uiDensity.rawValue,
+            showLastMessage: showLastMessage,
+            autoplayGifs: autoplayGifs,
+            reducedMotion: reducedMotion.rawValue
         )
     }
 
     func applySynced(_ settings: SyncedSettings) {
         isApplyingRemote = true
         defer { isApplyingRemote = false }
+        func apply<T: Equatable>(_ value: T?, to keyPath: ReferenceWritableKeyPath<AppPreferences, T>) {
+            if let value, self[keyPath: keyPath] != value { self[keyPath: keyPath] = value }
+        }
         if let value = settings.language {
             let language = value == "system" ? "" : value
             if language != self.language, language.isEmpty || Self.languages.contains(language) {
                 self.language = language
             }
         }
-        if let value = settings.sendReadReceipts, value != sendReadReceipts { sendReadReceipts = value }
-        if let value = settings.typingIndicators, value != typingIndicators { typingIndicators = value }
-        if let value = settings.notificationSound, value != notificationSounds { notificationSounds = value }
-        if let value = settings.colorUsernames, value != colorUsernames { colorUsernames = value }
-        if let value = settings.groupImages, value != groupImages { groupImages = value }
-        if let value = settings.largeEmoji, value != largeEmoji { largeEmoji = value }
-        if let value = settings.emoticonsToEmoji, value != emoticonsToEmoji { emoticonsToEmoji = value }
-        if let value = settings.showJoinLeave, value != showJoinLeave { showJoinLeave = value }
-        if let value = settings.showProfileChanges, value != showProfileChanges { showProfileChanges = value }
-        if let value = settings.mergeHomeAndDms, value != mergeHomeAndDms { mergeHomeAndDms = value }
         if let list = settings.customThemes {
             let themes = list.compactMap(CustomTheme.init(json:))
             if themes != customThemes { customThemes = themes }
         }
+        apply(settings.messageLayout.flatMap(MessageLayout.init(rawValue:)), to: \.messageLayout)
+        apply(settings.sendReadReceipts, to: \.sendReadReceipts)
+        apply(settings.typingIndicators, to: \.typingIndicators)
+        apply(settings.mediaVisibility.flatMap(MediaVisibility.init(rawValue:)), to: \.mediaVisibility)
+        apply(settings.prettifyLinks, to: \.prettifyLinks)
+        apply(settings.showRoomAvatars, to: \.showRoomAvatars)
+        apply(settings.mergeHomeAndDms, to: \.mergeHomeAndDms)
+        apply(settings.colorUsernames, to: \.colorUsernames)
+        apply(settings.groupImages, to: \.groupImages)
+        apply(settings.largeEmoji, to: \.largeEmoji)
+        apply(settings.emoticonsToEmoji, to: \.emoticonsToEmoji)
+        apply(settings.showJoinLeave, to: \.showJoinLeave)
+        apply(settings.showProfileChanges, to: \.showProfileChanges)
+        apply(settings.lightTheme.map(ThemeChoice.init(syncedValue:)), to: \.lightTheme)
+        apply(settings.darkTheme.map(ThemeChoice.init(syncedValue:)), to: \.darkTheme)
+        apply(settings.themedAppIcon, to: \.themedAppIcon)
+        apply(settings.chatFontSize.map(Double.init), to: \.chatFontSize)
+        apply(settings.chatDensity.flatMap(Density.init(rawValue:)), to: \.chatDensity)
+        apply(settings.alignOwnRight, to: \.alignOwnRight)
+        apply(settings.timeFormat.flatMap { TimeFormat(rawValue: $0 == "auto" ? "automatic" : $0) }, to: \.timeFormat)
+        apply(settings.uiDensity.flatMap(Density.init(rawValue:)), to: \.uiDensity)
+        apply(settings.showLastMessage, to: \.showLastMessage)
+        apply(settings.autoplayGifs, to: \.autoplayGifs)
+        apply(settings.reducedMotion.flatMap(ReducedMotion.init(rawValue:)), to: \.reducedMotion)
+        lastSynced = syncedSettings
     }
 
     private func syncIfNeeded() {
         guard !isApplyingRemote else { return }
-        onSyncedSettingsChange?(syncedSettings)
+        let current = syncedSettings
+        let changes = current.changes(since: lastSynced)
+        lastSynced = current
+        if let changes { onSyncedSettingsChange?(changes) }
     }
 
     private func save(_ key: String, _ value: Any) {
@@ -212,5 +248,21 @@ final class AppPreferences: ObservableObject {
         } else {
             defaults.set([language], forKey: "AppleLanguages")
         }
+    }
+}
+
+private extension SyncedSettings {
+    func changes(since old: SyncedSettings?) -> SyncedSettings? {
+        guard let old else { return self }
+        func fields(_ settings: SyncedSettings) -> [String: Any] {
+            (try? JSONSerialization.jsonObject(with: JSONEncoder().encode(settings))) as? [String: Any] ?? [:]
+        }
+        let before = fields(old)
+        let changed = fields(self).filter { key, value in
+            guard let previous = before[key] else { return true }
+            return !(previous as AnyObject).isEqual(value)
+        }
+        guard !changed.isEmpty, let data = try? JSONSerialization.data(withJSONObject: changed) else { return nil }
+        return try? JSONDecoder().decode(SyncedSettings.self, from: data)
     }
 }

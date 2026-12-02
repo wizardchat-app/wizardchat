@@ -47,6 +47,17 @@ enum ThemeChoice: Hashable {
         case .custom(let id): return "custom:\(id)"
         }
     }
+
+    init(syncedValue: String) {
+        self = WZ.Theme.allCases.first { $0.name == syncedValue }.map(ThemeChoice.builtin) ?? .custom(syncedValue)
+    }
+
+    var syncedValue: String {
+        switch self {
+        case .builtin(let theme): return theme.name
+        case .custom(let id): return id
+        }
+    }
 }
 
 struct CustomTheme: Hashable, Identifiable, Codable {

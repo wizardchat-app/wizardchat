@@ -91,6 +91,7 @@ pub struct WizardClient {
     pub(crate) sound_states: crate::sound_packs::PackStates,
     pub(crate) expected_rings: Mutex<crate::calls::ExpectedRings>,
     pub(crate) synced_settings: crate::synced_settings::SyncedSettingsState,
+    pub(crate) synced_data: crate::synced_data::SyncedDataState,
 }
 
 impl WizardClient {
@@ -155,6 +156,7 @@ impl WizardClient {
             sound_states: Default::default(),
             expected_rings: Mutex::new(Default::default()),
             synced_settings: Default::default(),
+            synced_data: Default::default(),
         }
     }
 

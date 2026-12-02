@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { WizardClient } from '@wizardchat/core';
-import { useAccountData, useClient } from '@/app/data';
+import { useClient } from '@/app/data';
 
 const ORDER_MIN = 0x20;
 const ORDER_MAX = 0x7e;
@@ -100,20 +100,18 @@ export async function saveSpaceChildOrders(
   }
 }
 
-export const HOME_ORDER_EVENT = 'org.wizardchat.home_order';
-
-export function getHomeOrder(content: Record<string, unknown> | null | undefined): string[] {
-  const rooms = content?.rooms;
-  return Array.isArray(rooms) ? rooms.filter((id): id is string => typeof id === 'string') : [];
-}
-
 export function useHomeOrder(): string[] {
-  const content = useAccountData(HOME_ORDER_EVENT);
-  return useMemo(() => getHomeOrder(content), [content]);
+  const client = useClient();
+  const [order, setOrder] = useState<string[]>([]);
+  useEffect(() => {
+    const subscription = client.watchHomeOrder(setOrder);
+    return () => subscription.cancel();
+  }, [client]);
+  return order;
 }
 
 export async function saveHomeOrder(client: WizardClient, roomIds: string[]): Promise<void> {
-  await client.setAccountData(HOME_ORDER_EVENT, { rooms: roomIds });
+  await client.setHomeOrder(roomIds);
 }
 
 export function sortByHomeOrder<T>(

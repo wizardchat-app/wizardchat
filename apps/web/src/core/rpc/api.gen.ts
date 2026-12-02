@@ -746,6 +746,19 @@ export type Reaction = {
 
 export type ReadReceiptView = { userId: string; timestamp: number | null };
 
+/**
+ * A recently used emoji; Element writes only `emoji` and `total`
+ */
+export type RecentEmoji = {
+  emoji: string;
+  label?: string | null;
+  /**
+   * The image of a custom emoji
+   */
+  url?: string | null;
+  total?: number | null;
+};
+
 export type RedactedEvent = { roomId: string; eventId: string };
 
 /**
@@ -1262,8 +1275,9 @@ export type StoreConfig = {
 export type SyncState = 'idle' | 'running' | 'offline' | 'error' | 'terminated';
 
 /**
- * The app settings synced across the account's devices. Every field is optional: unset or
- * invalid values are left out, and `updateSyncedSettings` only writes the fields that are set.
+ * The app settings synced across the account's devices, or across the devices of one form
+ * factor (layout and density). Every field is optional: unset or invalid values are left out,
+ * and `updateSyncedSettings` only writes the fields that are set.
  */
 export type SyncedSettings = {
   /**
@@ -1276,7 +1290,6 @@ export type SyncedSettings = {
   messageLayout?: string | null;
   typingIndicators?: boolean | null;
   sendReadReceipts?: boolean | null;
-  notificationSound?: boolean | null;
   /**
    * `always`, `private` or `never`
    */
@@ -1312,7 +1325,16 @@ export type SyncedSettings = {
    * `auto`, `12h` or `24h`
    */
   timeFormat?: string | null;
-  uiZoom?: number | null;
+  /**
+   * `compact`, `default` or `spacious`
+   */
+  uiDensity?: string | null;
+  showLastMessage?: boolean | null;
+  autoplayGifs?: boolean | null;
+  /**
+   * `system`, `on` or `off`
+   */
+  reducedMotion?: string | null;
   /**
    * The theme of versions before light and dark themes, read only
    */
@@ -2477,6 +2499,35 @@ export class WizardClient extends Remote {
       [eventType, listener],
       Subscription
     );
+  }
+
+  /** Recently used emoji, most recent first, now and on every change. */
+  watchRecentEmoji(listener: (value: Array<RecentEmoji>) => void): Subscription {
+    return runtime.watch('WizardClient.watchRecentEmoji', this, [listener], Subscription);
+  }
+
+  /** Moves the emoji to the front of the recent ones and counts the use. */
+  recordEmojiUsed(emoji: string, label?: string | null, url?: string | null): Promise<void> {
+    return runtime.call('WizardClient.recordEmojiUsed', this, [emoji, label, url]) as Promise<void>;
+  }
+
+  /** GIF favourites (URLs), newest first, now and on every change. */
+  watchGifFavourites(listener: (value: Array<string>) => void): Subscription {
+    return runtime.watch('WizardClient.watchGifFavourites', this, [listener], Subscription);
+  }
+
+  /** Adds the URLs to the GIF favourites (in front) or removes them. */
+  setGifFavourites(urls: Array<string>, favourite: boolean): Promise<void> {
+    return runtime.call('WizardClient.setGifFavourites', this, [urls, favourite]) as Promise<void>;
+  }
+
+  /** The room ids in the order the user put Home in, now and on every change. */
+  watchHomeOrder(listener: (value: Array<string>) => void): Subscription {
+    return runtime.watch('WizardClient.watchHomeOrder', this, [listener], Subscription);
+  }
+
+  setHomeOrder(roomIds: Array<string>): Promise<void> {
+    return runtime.call('WizardClient.setHomeOrder', this, [roomIds]) as Promise<void>;
   }
 
   syncedSettings(): Promise<SyncedSettings> {

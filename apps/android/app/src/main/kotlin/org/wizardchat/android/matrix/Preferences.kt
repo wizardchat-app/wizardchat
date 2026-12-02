@@ -13,6 +13,8 @@ import org.wizardchat.android.ui.theme.ThemeMode
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 import org.wizardchat.android.ui.theme.CustomTheme
 import org.wizardchat.android.ui.theme.ThemeChoice
 import org.wizardchat.android.ui.theme.WizardTheme
@@ -29,46 +31,46 @@ enum class ReducedMotion { system, on, off }
 enum class MediaVisibility { always, private, never }
 enum class TimeFormat { automatic, twelveHour, twentyFourHour }
 
-/** Settings on this device, plus the few that sync with the web through account data */
+/** Settings on this device, and the ones synced through account data */
 class AppPreferences(context: Context) {
     private val defaults = context.getSharedPreferences("preferences", Context.MODE_PRIVATE)
     val languages: List<String> = context.resources.getStringArray(R.array.app_languages).toList()
 
-    // Per device like the system's light and dark mode, so not synced with the web
+    // Per device like the system's light and dark mode
     private val legacyTheme = themeFrom(defaults.getString("theme.device", null))
     var themeMode by pref(enumPref("themeMode", legacyTheme?.let { if (it.isDark) ThemeMode.dark else ThemeMode.light } ?: ThemeMode.system)) {
         putString("themeMode", it.name)
     }
-    var lightTheme by pref(themeSlot("theme.light", dark = false)) { putString("theme.light", it.rawValue) }
-    var darkTheme by pref(themeSlot("theme.dark", dark = true)) { putString("theme.dark", it.rawValue) }
+    var lightTheme by pref(themeSlot("theme.light", dark = false), synced = true) { putString("theme.light", it.rawValue) }
+    var darkTheme by pref(themeSlot("theme.dark", dark = true), synced = true) { putString("theme.dark", it.rawValue) }
     var customThemes by pref(
         runCatching { Json.decodeFromString<List<CustomTheme>>(defaults.getString("customThemes", null) ?: "[]") }.getOrDefault(emptyList()),
     ) { putString("customThemes", Json.encodeToString(it)) }
         private set
-    var messageLayout by pref(enumPref("messageLayout", MessageLayout.modern)) { putString("messageLayout", it.name) }
-    var timeFormat by pref(enumPref("timeFormat", TimeFormat.automatic)) { putString("timeFormat", it.name) }
-    var alignOwnRight by pref(defaults.getBoolean("alignOwnRight", false)) { putBoolean("alignOwnRight", it) }
-    var chatFontSize by pref(defaults.getFloat("chatFontSize", DEFAULT_CHAT_FONT_SIZE)) { putFloat("chatFontSize", it) }
-    var chatDensity by pref(enumPref("chatDensity", Density.default)) { putString("chatDensity", it.name) }
-    var uiDensity by pref(enumPref("uiDensity", Density.default)) { putString("uiDensity", it.name) }
+    var messageLayout by pref(enumPref("messageLayout", MessageLayout.modern), synced = true) { putString("messageLayout", it.name) }
+    var timeFormat by pref(enumPref("timeFormat", TimeFormat.automatic), synced = true) { putString("timeFormat", it.name) }
+    var alignOwnRight by pref(defaults.getBoolean("alignOwnRight", false), synced = true) { putBoolean("alignOwnRight", it) }
+    var chatFontSize by pref(defaults.getFloat("chatFontSize", DEFAULT_CHAT_FONT_SIZE), synced = true) { putFloat("chatFontSize", it) }
+    var chatDensity by pref(enumPref("chatDensity", Density.default), synced = true) { putString("chatDensity", it.name) }
+    var uiDensity by pref(enumPref("uiDensity", Density.default), synced = true) { putString("uiDensity", it.name) }
     var groupImages by pref(defaults.getBoolean("groupImages", true), synced = true) { putBoolean("groupImages", it) }
     var colorUsernames by pref(defaults.getBoolean("colorUsernames", true), synced = true) { putBoolean("colorUsernames", it) }
     var largeEmoji by pref(defaults.getBoolean("largeEmoji", true), synced = true) { putBoolean("largeEmoji", it) }
     var emoticonsToEmoji by pref(defaults.getBoolean("emoticonsToEmoji", false), synced = true) { putBoolean("emoticonsToEmoji", it) }
     var showJoinLeave by pref(defaults.getBoolean("showJoinLeave", true), synced = true) { putBoolean("showJoinLeave", it) }
     var showProfileChanges by pref(defaults.getBoolean("showProfileChanges", false), synced = true) { putBoolean("showProfileChanges", it) }
-    var prettifyLinks by pref(defaults.getBoolean("prettifyLinks", false)) { putBoolean("prettifyLinks", it) }
-    var themedAppIcon by pref(defaults.getBoolean("themedAppIcon", false)) { putBoolean("themedAppIcon", it) }
-    var showRoomAvatars by pref(defaults.getBoolean("showRoomAvatars", true)) { putBoolean("showRoomAvatars", it) }
-    var showLastMessage by pref(defaults.getBoolean("showLastMessage", false)) { putBoolean("showLastMessage", it) }
+    var prettifyLinks by pref(defaults.getBoolean("prettifyLinks", false), synced = true) { putBoolean("prettifyLinks", it) }
+    var themedAppIcon by pref(defaults.getBoolean("themedAppIcon", false), synced = true) { putBoolean("themedAppIcon", it) }
+    var showRoomAvatars by pref(defaults.getBoolean("showRoomAvatars", true), synced = true) { putBoolean("showRoomAvatars", it) }
+    var showLastMessage by pref(defaults.getBoolean("showLastMessage", false), synced = true) { putBoolean("showLastMessage", it) }
     var mergeHomeAndDms by pref(defaults.getBoolean("mergeHomeAndDms", false), synced = true) { putBoolean("mergeHomeAndDms", it) }
-    var reducedMotion by pref(enumPref("reducedMotion", ReducedMotion.system)) { putString("reducedMotion", it.name) }
-    var autoplayGifs by pref(defaults.getBoolean("autoplayGifs", true)) { putBoolean("autoplayGifs", it) }
+    var reducedMotion by pref(enumPref("reducedMotion", ReducedMotion.system), synced = true) { putString("reducedMotion", it.name) }
+    var autoplayGifs by pref(defaults.getBoolean("autoplayGifs", true), synced = true) { putBoolean("autoplayGifs", it) }
     var typingIndicators by pref(defaults.getBoolean("typingIndicators", true), synced = true) { putBoolean("typingIndicators", it) }
     var sendReadReceipts by pref(defaults.getBoolean("sendReadReceipts", true), synced = true) { putBoolean("sendReadReceipts", it) }
-    var mediaVisibility by pref(enumPref("mediaVisibility", MediaVisibility.always)) { putString("mediaVisibility", it.name) }
+    var mediaVisibility by pref(enumPref("mediaVisibility", MediaVisibility.always), synced = true) { putString("mediaVisibility", it.name) }
     var showPresence by pref(defaults.getBoolean("showPresence", true)) { putBoolean("showPresence", it) }
-    var notificationSounds by pref(defaults.getBoolean("notificationSounds", true), synced = true) { putBoolean("notificationSounds", it) }
+    var notificationSounds by pref(defaults.getBoolean("notificationSounds", true)) { putBoolean("notificationSounds", it) }
     var notificationBanners by pref(defaults.getBoolean("notificationBanners", true)) { putBoolean("notificationBanners", it) }
     var language by pref(defaults.getString("language", "") ?: "", synced = true) {
         putString("language", it)
@@ -150,9 +152,12 @@ class AppPreferences(context: Context) {
     val syncedSettings: SyncedSettings
         get() = SyncedSettings(
             language = language.ifEmpty { "system" },
+            messageLayout = messageLayout.name,
             typingIndicators = typingIndicators,
             sendReadReceipts = sendReadReceipts,
-            notificationSound = notificationSounds,
+            mediaVisibility = mediaVisibility.name,
+            prettifyLinks = prettifyLinks,
+            showRoomAvatars = showRoomAvatars,
             mergeHomeAndDms = mergeHomeAndDms,
             colorUsernames = colorUsernames,
             groupImages = groupImages,
@@ -160,7 +165,27 @@ class AppPreferences(context: Context) {
             emoticonsToEmoji = emoticonsToEmoji,
             showJoinLeave = showJoinLeave,
             showProfileChanges = showProfileChanges,
+            lightTheme = lightTheme.syncedValue,
+            darkTheme = darkTheme.syncedValue,
+            themedAppIcon = themedAppIcon,
+            chatFontSize = chatFontSize.toLong(),
+            chatDensity = chatDensity.name,
+            alignOwnRight = alignOwnRight,
+            timeFormat = SYNCED_TIME_FORMATS.getValue(timeFormat),
+            uiDensity = uiDensity.name,
+            showLastMessage = showLastMessage,
+            autoplayGifs = autoplayGifs,
+            reducedMotion = reducedMotion.name,
         )
+
+    private var lastSynced: SyncedSettings? = null
+
+    private fun syncChanges() {
+        val current = syncedSettings
+        val changes = current.changesSince(lastSynced)
+        lastSynced = current
+        changes?.let { onSyncedSettingsChange?.invoke(it) }
+    }
 
     fun applySynced(settings: SyncedSettings) {
         isApplyingRemote = true
@@ -169,21 +194,39 @@ class AppPreferences(context: Context) {
                 val language = if (value == "system") "" else value
                 if (language != this.language && (language.isEmpty() || language in languages)) this.language = language
             }
+            settings.customThemes?.mapNotNull(CustomTheme::from)?.let { if (it != customThemes) customThemes = it }
+            settings.messageLayout?.let { enumOf<MessageLayout>(it) }?.let { if (it != messageLayout) messageLayout = it }
             settings.sendReadReceipts?.let { if (it != sendReadReceipts) sendReadReceipts = it }
             settings.typingIndicators?.let { if (it != typingIndicators) typingIndicators = it }
-            settings.notificationSound?.let { if (it != notificationSounds) notificationSounds = it }
+            settings.mediaVisibility?.let { enumOf<MediaVisibility>(it) }?.let { if (it != mediaVisibility) mediaVisibility = it }
+            settings.prettifyLinks?.let { if (it != prettifyLinks) prettifyLinks = it }
+            settings.showRoomAvatars?.let { if (it != showRoomAvatars) showRoomAvatars = it }
+            settings.mergeHomeAndDms?.let { if (it != mergeHomeAndDms) mergeHomeAndDms = it }
             settings.colorUsernames?.let { if (it != colorUsernames) colorUsernames = it }
             settings.groupImages?.let { if (it != groupImages) groupImages = it }
             settings.largeEmoji?.let { if (it != largeEmoji) largeEmoji = it }
             settings.emoticonsToEmoji?.let { if (it != emoticonsToEmoji) emoticonsToEmoji = it }
             settings.showJoinLeave?.let { if (it != showJoinLeave) showJoinLeave = it }
             settings.showProfileChanges?.let { if (it != showProfileChanges) showProfileChanges = it }
-            settings.mergeHomeAndDms?.let { if (it != mergeHomeAndDms) mergeHomeAndDms = it }
-            settings.customThemes?.mapNotNull(CustomTheme::from)?.let { if (it != customThemes) customThemes = it }
+            settings.lightTheme?.let(ThemeChoice::fromSynced)?.let { if (it != lightTheme) lightTheme = it }
+            settings.darkTheme?.let(ThemeChoice::fromSynced)?.let { if (it != darkTheme) darkTheme = it }
+            settings.themedAppIcon?.let { if (it != themedAppIcon) themedAppIcon = it }
+            settings.chatFontSize?.toFloat()?.let { if (it != chatFontSize) chatFontSize = it }
+            settings.chatDensity?.let { enumOf<Density>(it) }?.let { if (it != chatDensity) chatDensity = it }
+            settings.alignOwnRight?.let { if (it != alignOwnRight) alignOwnRight = it }
+            settings.timeFormat?.let { synced -> SYNCED_TIME_FORMATS.entries.firstOrNull { it.value == synced }?.key }
+                ?.let { if (it != timeFormat) timeFormat = it }
+            settings.uiDensity?.let { enumOf<Density>(it) }?.let { if (it != uiDensity) uiDensity = it }
+            settings.showLastMessage?.let { if (it != showLastMessage) showLastMessage = it }
+            settings.autoplayGifs?.let { if (it != autoplayGifs) autoplayGifs = it }
+            settings.reducedMotion?.let { enumOf<ReducedMotion>(it) }?.let { if (it != reducedMotion) reducedMotion = it }
         } finally {
             isApplyingRemote = false
         }
+        lastSynced = syncedSettings
     }
+
+    private inline fun <reified E : Enum<E>> enumOf(raw: String): E? = enumValues<E>().firstOrNull { it.name == raw }
 
     private inline fun <reified E : Enum<E>> enumPref(key: String, fallback: E): E =
         defaults.getString(key, null)?.let { raw -> enumValues<E>().firstOrNull { it.name == raw } } ?: fallback
@@ -196,7 +239,7 @@ class AppPreferences(context: Context) {
             override fun setValue(thisRef: Any?, property: kotlin.reflect.KProperty<*>, value: T) {
                 state.value = value
                 defaults.edit().apply { write(value) }.apply()
-                if (synced && !isApplyingRemote) onSyncedSettingsChange?.invoke(syncedSettings)
+                if (synced && !isApplyingRemote) syncChanges()
             }
         }
 
@@ -210,5 +253,21 @@ class AppPreferences(context: Context) {
     companion object {
         val CHAT_FONT_SIZES = listOf(12f, 14f, 15f, 16f, 18f, 20f, 24f)
         const val DEFAULT_CHAT_FONT_SIZE = 15f
+        private val SYNCED_TIME_FORMATS = mapOf(
+            TimeFormat.automatic to "auto",
+            TimeFormat.twelveHour to "12h",
+            TimeFormat.twentyFourHour to "24h",
+        )
     }
+}
+
+private val changesJson = Json { explicitNulls = false }
+
+private fun SyncedSettings.changesSince(old: SyncedSettings?): SyncedSettings? {
+    if (old == null) return this
+    val before = changesJson.encodeToJsonElement(SyncedSettings.serializer(), old).jsonObject
+    val after = changesJson.encodeToJsonElement(SyncedSettings.serializer(), this).jsonObject
+    val changed = after.filter { (key, value) -> before[key] != value }
+    if (changed.isEmpty()) return null
+    return changesJson.decodeFromJsonElement(SyncedSettings.serializer(), JsonObject(changed))
 }

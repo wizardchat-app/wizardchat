@@ -64,7 +64,17 @@ sealed interface ThemeChoice {
             is Custom -> "custom:$id"
         }
 
+    val syncedValue: String
+        get() = when (this) {
+            is Builtin -> theme.label
+            is Custom -> id
+        }
+
     companion object {
+        fun fromSynced(value: String): ThemeChoice =
+            WZ.Theme.entries.firstOrNull { it.label == value }?.let(::Builtin) ?: Custom(value)
+
+
         fun from(raw: String?): ThemeChoice? = when {
             raw == null -> null
             raw.startsWith("custom:") -> Custom(raw.removePrefix("custom:"))

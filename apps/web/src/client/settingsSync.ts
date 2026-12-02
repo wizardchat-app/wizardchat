@@ -29,7 +29,9 @@ export const SYNCED_PREFERENCE_KEYS = [
   'chatDensity',
   'alignOwnRight',
   'timeFormat',
-  'uiZoom',
+  'showLastMessage',
+  'autoplayGifs',
+  'reducedMotion',
 ] as const satisfies readonly (keyof Preferences & keyof CoreSyncedSettings)[];
 
 export type SyncedPreferenceKey = (typeof SYNCED_PREFERENCE_KEYS)[number];
@@ -73,9 +75,4 @@ export function pickSyncedPreferences(
     if (settings[key] !== undefined) (picked as Record<string, unknown>)[key] = settings[key];
   }
   return picked;
-}
-
-export function settingsEqual(a: Partial<SyncedSettings>, b: Partial<SyncedSettings>): boolean {
-  const keys: (keyof SyncedSettings)[] = ['messageLayout', 'language', ...SYNCED_PREFERENCE_KEYS];
-  return keys.every((key) => JSON.stringify(a[key] ?? null) === JSON.stringify(b[key] ?? null));
 }

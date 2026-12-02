@@ -5,9 +5,9 @@ use serde_json::Value;
 use super::{Bytes, Handle, Listener, Obj, Subscription};
 use crate::{
     CallSession, IncomingCall, IncomingCallEvent, Notification, PushedEvent, PusherConfig,
-    QrLoginControl, QrLoginStatus, RedactedEvent, ResolvedAlias, RoomSection, RoomSoundPacks,
-    RoomTag, ServerFeatures, SfuConfig, SoundCredit, SoundPack, SoundboardSound, SpaceNode,
-    StateChange, SyncedSettings, WizardClient,
+    QrLoginControl, QrLoginStatus, RecentEmoji, RedactedEvent, ResolvedAlias, RoomSection,
+    RoomSoundPacks, RoomTag, ServerFeatures, SfuConfig, SoundCredit, SoundPack, SoundboardSound,
+    SpaceNode, StateChange, SyncedSettings, WizardClient,
 };
 
 rpc_methods! {
@@ -36,6 +36,42 @@ rpc_methods! {
                     tracing::error!("account data stream failed: {error}");
                 }
             }))
+        }
+
+        watch fn watchRecentEmoji(listener: Listener<Vec<RecentEmoji>>) -> Subscription {
+            Ok(listener.clone().watch(async move {
+                if let Err(error) = this.watch_recent_emoji(|list| listener.emit(&list)).await {
+                    tracing::error!("recent emoji stream failed: {error}");
+                }
+            }))
+        }
+
+        call fn recordEmojiUsed(emoji: String, label: Option<String>, url: Option<String>) -> () {
+            this.record_emoji_used(emoji, label, url).await
+        }
+
+        watch fn watchGifFavourites(listener: Listener<Vec<String>>) -> Subscription {
+            Ok(listener.clone().watch(async move {
+                if let Err(error) = this.watch_gif_favourites(|urls| listener.emit(&urls)).await {
+                    tracing::error!("GIF favourites stream failed: {error}");
+                }
+            }))
+        }
+
+        call fn setGifFavourites(urls: Vec<String>, favourite: bool) -> () {
+            this.set_gif_favourites(urls, favourite).await
+        }
+
+        watch fn watchHomeOrder(listener: Listener<Vec<String>>) -> Subscription {
+            Ok(listener.clone().watch(async move {
+                if let Err(error) = this.watch_home_order(|order| listener.emit(&order)).await {
+                    tracing::error!("home order stream failed: {error}");
+                }
+            }))
+        }
+
+        call fn setHomeOrder(room_ids: Vec<String>) -> () {
+            this.set_home_order(room_ids).await
         }
 
         call fn syncedSettings() -> SyncedSettings {

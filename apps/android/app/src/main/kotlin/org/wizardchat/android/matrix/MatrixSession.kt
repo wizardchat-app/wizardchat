@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
@@ -313,12 +314,13 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
         return runCatching { client?.syncedSettings() }.getOrNull()
     }
 
-    // Runs in the session's scope: a language change recreates the activity, which would cancel it
+    // Runs in the session's scope: a language change recreates the activity, which would cancel it.
+    // Starts right away so the core knows the change before the next echo; the core orders the writes.
     fun saveSyncedSettings(settings: SyncedSettings) {
         val previous = settingsSave
-        settingsSave = scope.launch {
-            previous?.join()
+        settingsSave = scope.launch(start = CoroutineStart.UNDISPATCHED) {
             runCatching { client?.updateSyncedSettings(settings) }
+            previous?.join()
         }
     }
 

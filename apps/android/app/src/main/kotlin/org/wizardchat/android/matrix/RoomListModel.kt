@@ -8,7 +8,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -91,11 +90,7 @@ class RoomListModel(val client: WizardClient, private val scope: CoroutineScope)
             client.watchRoomSections { sections = it },
             client.watchRoomSectionOrder { sectionOrder = it },
             client.watchRoomAccountData("m.tag") { pairs -> applyTags(pairs) },
-            client.watchAccountData(HOME_ORDER_EVENT) { content ->
-                homeOrder = ((content as? JsonObject)?.get("rooms") as? JsonArray)
-                    ?.mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content }
-                    .orEmpty()
-            },
+            client.watchHomeOrder { homeOrder = it },
             client.watchSpaces { diffs ->
                 diffs.forEach { it.applyTo(spaceList) }
                 spaces = spaceList.toList()
@@ -245,8 +240,7 @@ class RoomListModel(val client: WizardClient, private val scope: CoroutineScope)
     }
 
     suspend fun saveHomeOrder(roomIds: List<String>) {
-        homeOrder = roomIds
-        runCatching { client.setAccountData(HOME_ORDER_EVENT, JsonObject(mapOf("rooms" to JsonArray(roomIds.map { JsonPrimitive(it) })))) }
+        runCatching { client.setHomeOrder(roomIds) }
     }
 
     private fun applyTags(pairs: List<List<JsonElement>>) {
@@ -315,4 +309,3 @@ data class RoomGroup(val kind: Kind, val rooms: List<RoomSummary>) {
 const val ROOMS_ANCHOR = "chats"
 const val PEOPLE_ANCHOR = "im.vector.fake.direct"
 const val HOME_SPACE = "home-space"
-private const val HOME_ORDER_EVENT = "org.wizardchat.home_order"

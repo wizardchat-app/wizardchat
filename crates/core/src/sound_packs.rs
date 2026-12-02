@@ -500,9 +500,7 @@ impl WizardClient {
     }
 
     async fn frequent_sounds(&self, packs: &[SoundPack]) -> Result<Vec<SoundboardSound>> {
-        let Some(content) = self.cached_account_data(FREQUENT_EVENT).await? else {
-            return Ok(Vec::new());
-        };
+        let content = self.synced_data(FREQUENT_EVENT).await?;
         let Some(counts) = content.get("sounds").and_then(Value::as_object) else {
             return Ok(Vec::new());
         };
@@ -525,30 +523,29 @@ impl WizardClient {
     }
 
     pub async fn record_sound_played(&self, url: &str) -> Result<()> {
-        let mut content = self
-            .cached_account_data(FREQUENT_EVENT)
-            .await?
-            .filter(|c| c.get("sounds").is_some_and(Value::is_object))
-            .unwrap_or_else(|| json!({ "sounds": {} }));
-        let counts = content
-            .get_mut("sounds")
-            .and_then(Value::as_object_mut)
-            .expect("checked above");
-        let count = counts.get(url).and_then(Value::as_u64).unwrap_or(0) + 1;
-        counts.insert(url.to_owned(), json!(count));
-        if counts.len() > FREQUENT_KEPT {
-            let mut ranked: Vec<(String, u64)> = counts
-                .iter()
-                .map(|(u, c)| (u.clone(), c.as_u64().unwrap_or(0)))
-                .collect();
-            ranked.sort_by_key(|r| std::cmp::Reverse(r.1));
-            for (stale, _) in ranked.into_iter().skip(FREQUENT_KEPT) {
-                if stale != url {
-                    counts.remove(&stale);
+        let url = url.to_owned();
+        self.change_synced_data(FREQUENT_EVENT, move |content| {
+            let mut counts = match content.remove("sounds") {
+                Some(Value::Object(counts)) => counts,
+                _ => Map::new(),
+            };
+            let count = counts.get(&url).and_then(Value::as_u64).unwrap_or(0) + 1;
+            counts.insert(url.clone(), json!(count));
+            if counts.len() > FREQUENT_KEPT {
+                let mut ranked: Vec<(String, u64)> = counts
+                    .iter()
+                    .map(|(u, c)| (u.clone(), c.as_u64().unwrap_or(0)))
+                    .collect();
+                ranked.sort_by_key(|r| std::cmp::Reverse(r.1));
+                for (stale, _) in ranked.into_iter().skip(FREQUENT_KEPT) {
+                    if stale != url {
+                        counts.remove(&stale);
+                    }
                 }
             }
-        }
-        self.set_account_data(FREQUENT_EVENT, content).await
+            content.insert("sounds".into(), Value::Object(counts));
+        })
+        .await
     }
 
     async fn listed_room_packs(&self, listed: &Value) -> Vec<SoundPack> {

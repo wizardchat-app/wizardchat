@@ -80,7 +80,6 @@ final class RoomListModel: ObservableObject {
     static let roomsAnchor = "chats"
     nonisolated static let peopleAnchor = "im.vector.fake.direct"
     static let homeSpace = "home-space"
-    private static let homeOrderEvent = "org.wizardchat.home_order"
 
     let client: WizardClient
     private var rooms: [RoomSummary] = []
@@ -107,14 +106,8 @@ final class RoomListModel: ObservableObject {
             client.watchRoomAccountData(eventType: "m.tag") { [weak self] pairs in
                 MainActor.assumeIsolated { self?.applyTags(pairs) }
             },
-            client.watchAccountData(eventType: Self.homeOrderEvent) { [weak self] content in
-                MainActor.assumeIsolated {
-                    guard case .object(let fields)? = content, case .array(let rooms)? = fields["rooms"] else {
-                        self?.homeOrder = []
-                        return
-                    }
-                    self?.homeOrder = rooms.compactMap { if case .string(let id) = $0 { id } else { nil } }
-                }
+            client.watchHomeOrder { [weak self] order in
+                MainActor.assumeIsolated { self?.homeOrder = order }
             },
             client.watchSpaces { [weak self] diffs in
                 MainActor.assumeIsolated {
@@ -299,9 +292,7 @@ final class RoomListModel: ObservableObject {
     }
 
     func saveHomeOrder(_ roomIds: [String]) async {
-        homeOrder = roomIds
-        try? await client.setAccountData(eventType: Self.homeOrderEvent,
-                                         content: .object(["rooms": .array(roomIds.map { .string($0) })]))
+        try? await client.setHomeOrder(roomIds: roomIds)
     }
 
     private func applyTags(_ pairs: [[JSONValue]]) {

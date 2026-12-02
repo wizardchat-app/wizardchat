@@ -15,16 +15,27 @@ struct GifPicker: View {
     private static let api = "https://gifs.wizardchat.org/v1/gifs"
 
     @Environment(\.theme) private var theme
+    @EnvironmentObject private var session: MatrixSession
     @AppStorage("gifConsent") private var consented = false
-    @AppStorage("gifFavourites") private var favouritesData = Data()
+    @AppStorage("gifFavourites") private var knownData = Data()
+    @AppStorage("gifFavouritesMoved") private var movedToAccount = false
+    @State private var favouriteUrls: [String] = []
     @State private var search = ""
     @State private var showFavourites = false
     @State private var results: [GiphyGif] = []
     @State private var loading = false
     @State private var sending = false
 
+    private var known: [GiphyGif] {
+        (try? JSONDecoder().decode([GiphyGif].self, from: knownData)) ?? []
+    }
+
     private var favourites: [GiphyGif] {
-        (try? JSONDecoder().decode([GiphyGif].self, from: favouritesData)) ?? []
+        let known = known
+        return favouriteUrls.map { url in
+            known.first { $0.url == url }
+                ?? GiphyGif(id: url, title: String(localized: "composer.gif"), url: url, previewUrl: url, width: 200, height: 200)
+        }
     }
 
     var body: some View {
@@ -81,6 +92,7 @@ struct GifPicker: View {
                     .foregroundStyle(theme.textMuted)
                     .padding(.vertical, WZ.Space.space3)
             }
+            .task { await watchFavourites() }
             .task(id: search) {
                 if !search.isEmpty { try? await Task.sleep(for: .milliseconds(350)) }
                 guard !Task.isCancelled else { return }
@@ -110,7 +122,7 @@ struct GifPicker: View {
                         }
                         .accessibilityAddTraits(.isButton)
                         .overlay(alignment: .topTrailing) {
-                            let isFavourite = favourites.contains(gif)
+                            let isFavourite = favouriteUrls.contains(gif.url)
                             Button {
                                 toggleFavourite(gif)
                             } label: {
@@ -152,10 +164,30 @@ struct GifPicker: View {
         }
     }
 
+    private func watchFavourites() async {
+        guard let client = session.client else { return }
+        if !movedToAccount {
+            let urls = known.map(\.url)
+            if urls.isEmpty {
+                movedToAccount = true
+            } else if (try? await client.setGifFavourites(urls: urls, favourite: true)) != nil {
+                movedToAccount = true
+            }
+        }
+        let (updates, continuation) = AsyncStream<[String]>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        let subscription = client.watchGifFavourites { continuation.yield($0) }
+        defer { subscription.cancel() }
+        for await urls in updates { favouriteUrls = urls }
+    }
+
     private func toggleFavourite(_ gif: GiphyGif) {
-        var list = favourites
-        if let index = list.firstIndex(of: gif) { list.remove(at: index) } else { list.insert(gif, at: 0) }
-        favouritesData = (try? JSONEncoder().encode(Array(list.prefix(50)))) ?? Data()
+        let favourite = !favouriteUrls.contains(gif.url)
+        if favourite {
+            let list = [gif] + known.filter { $0.url != gif.url }
+            knownData = (try? JSONEncoder().encode(Array(list.prefix(100)))) ?? Data()
+        }
+        let client = session.client
+        Task { try? await client?.setGifFavourites(urls: [gif.url], favourite: favourite) }
     }
 }
 

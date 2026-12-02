@@ -101,7 +101,8 @@ impl WizardClient {
         spaces
     }
 
-    /// Joined spaces as the space rail shows them; with `top_level_only`, those that no other
+    /// Joined spaces as the space rail shows them, in the order the user put them in
+    /// (`org.matrix.msc3230.space_order`, spaces without one after the rest); with `top_level_only`, those that no other
     /// joined space lists as a child.
     async fn space_summaries(&self, top_level_only: bool) -> Vec<SpaceSummary> {
         let spaces = self.joined_spaces().await;
@@ -114,9 +115,24 @@ impl WizardClient {
             .flat_map(|(_, children)| children.iter())
             .filter(|id| joined.contains(*id))
             .collect();
-        spaces
+        let mut spaces: Vec<_> = spaces
             .iter()
             .filter(|(room, _)| !top_level_only || !nested.contains(&room.room_id().to_string()))
+            .collect();
+        if top_level_only {
+            let mut orders = HashMap::new();
+            for (room, _) in &spaces {
+                if let Some(order) = space_order(room).await {
+                    orders.insert(room.room_id().to_owned(), order);
+                }
+            }
+            spaces.sort_by_key(|(room, _)| match orders.get(room.room_id()) {
+                Some(order) => (false, order.clone()),
+                None => (true, String::new()),
+            });
+        }
+        spaces
+            .into_iter()
             .map(|(room, children)| SpaceSummary {
                 id: room.room_id().to_string(),
                 name: crate::rooms::room_name(room).unwrap_or_else(|| room.room_id().to_string()),
@@ -460,4 +476,20 @@ impl WizardClient {
         }
         Ok(nodes)
     }
+}
+
+const SPACE_ORDER_EVENT: &str = "org.matrix.msc3230.space_order";
+
+/// The space's `space_order`, if it is valid: 1 to 50 printable ASCII characters
+async fn space_order(room: &Room) -> Option<String> {
+    use matrix_sdk::ruma::events::RoomAccountDataEventType;
+    let raw = room
+        .account_data(RoomAccountDataEventType::from(SPACE_ORDER_EVENT))
+        .await
+        .ok()??;
+    let event = raw.deserialize_as_unchecked::<serde_json::Value>().ok()?;
+    let order = event.get("content")?.get("order")?.as_str()?;
+    let valid =
+        (1..=50).contains(&order.len()) && order.bytes().all(|b| (0x20..=0x7e).contains(&b));
+    valid.then(|| order.to_owned())
 }

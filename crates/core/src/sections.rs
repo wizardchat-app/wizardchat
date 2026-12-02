@@ -112,45 +112,29 @@ fn read_sections(settings: &Map<String, Value>) -> Vec<RoomSection> {
         .collect()
 }
 
-fn as_settings(content: Option<Value>) -> Map<String, Value> {
-    match content {
-        Some(Value::Object(map)) => map,
-        _ => Map::new(),
-    }
-}
-
 impl WizardClient {
-    async fn web_settings(&self) -> Result<Map<String, Value>> {
-        let cached = self.cached_account_data(WEB_SETTINGS_EVENT).await?;
-        let content = match cached {
-            Some(content) => Some(content),
-            None => self.account_data(WEB_SETTINGS_EVENT).await?,
-        };
-        Ok(as_settings(content))
-    }
-
     async fn write_sections(
         &self,
-        mutate: impl FnOnce(&mut Vec<StoredSection>, &mut Vec<String>),
+        mutate: impl Fn(&mut Vec<StoredSection>, &mut Vec<String>) + Send + Sync + 'static,
     ) -> Result<()> {
-        let mut settings = self.web_settings().await?;
-        let mut data = read_data(&settings);
-        let mut order = read_order(&settings, &data);
-        mutate(&mut data, &mut order);
-        let data: Map<String, Value> = data
-            .into_iter()
-            .map(|s| {
-                let mut value = json!({ "tag": s.tag, "name": s.name });
-                if let Some(space_id) = s.space_id {
-                    value["spaceId"] = space_id.into();
-                }
-                (s.tag, value)
-            })
-            .collect();
-        settings.insert(SECTION_DATA_KEY.into(), Value::Object(data));
-        settings.insert(SECTION_ORDER_KEY.into(), json!(order));
-        self.set_account_data(WEB_SETTINGS_EVENT, Value::Object(settings))
-            .await
+        self.change_synced_data(WEB_SETTINGS_EVENT, move |settings| {
+            let mut data = read_data(settings);
+            let mut order = read_order(settings, &data);
+            mutate(&mut data, &mut order);
+            let data: Map<String, Value> = data
+                .into_iter()
+                .map(|s| {
+                    let mut value = json!({ "tag": s.tag, "name": s.name });
+                    if let Some(space_id) = s.space_id {
+                        value["spaceId"] = space_id.into();
+                    }
+                    (s.tag, value)
+                })
+                .collect();
+            settings.insert(SECTION_DATA_KEY.into(), Value::Object(data));
+            settings.insert(SECTION_ORDER_KEY.into(), json!(order));
+        })
+        .await
     }
 
     /// Calls `on_change` with the sections in list order, now and whenever they change.
@@ -158,8 +142,8 @@ impl WizardClient {
         &self,
         mut on_change: impl FnMut(Vec<RoomSection>),
     ) -> Result<()> {
-        self.watch_account_data(WEB_SETTINGS_EVENT, |content| {
-            on_change(read_sections(&as_settings(content)))
+        self.watch_synced_data(WEB_SETTINGS_EVENT, |settings| {
+            on_change(read_sections(&settings))
         })
         .await
     }
@@ -170,8 +154,7 @@ impl WizardClient {
         &self,
         mut on_change: impl FnMut(Vec<String>),
     ) -> Result<()> {
-        self.watch_account_data(WEB_SETTINGS_EVENT, |content| {
-            let settings = as_settings(content);
+        self.watch_synced_data(WEB_SETTINGS_EVENT, |settings| {
             on_change(read_order(&settings, &read_data(&settings)))
         })
         .await
@@ -180,26 +163,31 @@ impl WizardClient {
     /// Adds a section right above the rooms that are in none; returns its tag.
     pub async fn create_room_section(&self, name: &str, space_id: &str) -> Result<String> {
         let tag = format!("{SECTION_TAG_PREFIX}{}", random_uuid()?);
-        self.write_sections(|data, order| {
+        let (new_tag, name, space_id) = (tag.clone(), name.to_owned(), space_id.to_owned());
+        self.write_sections(move |data, order| {
+            if data.iter().any(|s| s.tag == new_tag) {
+                return;
+            }
             data.push(StoredSection {
-                tag: tag.clone(),
-                name: name.to_owned(),
-                space_id: Some(space_id.to_owned()),
+                tag: new_tag.clone(),
+                name: name.clone(),
+                space_id: Some(space_id.clone()),
             });
             let at = order
                 .iter()
                 .position(|t| t == CHATS_TAG)
                 .unwrap_or(order.len());
-            order.insert(at, tag.clone());
+            order.insert(at, new_tag.clone());
         })
         .await?;
         Ok(tag)
     }
 
     pub async fn rename_room_section(&self, tag: &str, name: &str) -> Result<()> {
-        self.write_sections(|data, _| {
+        let (tag, name) = (tag.to_owned(), name.to_owned());
+        self.write_sections(move |data, _| {
             if let Some(section) = data.iter_mut().find(|s| s.tag == tag) {
-                section.name = name.to_owned();
+                section.name = name.clone();
             }
         })
         .await
@@ -208,7 +196,7 @@ impl WizardClient {
     /// Puts the given sections (and `chats` for the rooms in none) in this order, keeping
     /// every other entry where it is.
     pub async fn set_room_section_order(&self, tags: Vec<String>) -> Result<()> {
-        self.write_sections(|_, order| {
+        self.write_sections(move |_, order| {
             let slots: Vec<usize> = order
                 .iter()
                 .enumerate()
@@ -218,8 +206,8 @@ impl WizardClient {
             if slots.len() != tags.len() {
                 return;
             }
-            for (slot, tag) in slots.into_iter().zip(tags) {
-                order[slot] = tag;
+            for (slot, tag) in slots.into_iter().zip(&tags) {
+                order[slot] = tag.clone();
             }
         })
         .await
@@ -227,9 +215,10 @@ impl WizardClient {
 
     /// Removes a section; its rooms go back to the rooms that are in none.
     pub async fn delete_room_section(&self, tag: &str) -> Result<()> {
-        self.write_sections(|data, order| {
-            data.retain(|s| s.tag != tag);
-            if let Some(index) = order.iter().position(|t| t == tag) {
+        let removed = tag.to_owned();
+        self.write_sections(move |data, order| {
+            data.retain(|s| s.tag != removed);
+            if let Some(index) = order.iter().position(|t| *t == removed) {
                 order.remove(index);
             }
         })

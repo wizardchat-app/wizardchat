@@ -1,5 +1,6 @@
 package org.wizardchat.android.ui.composer
 
+import org.wizardchat.android.LocalSession
 import org.wizardchat.android.matrix.MediaMetadata
 import android.graphics.drawable.AnimatedImageDrawable
 import android.graphics.drawable.BitmapDrawable
@@ -27,6 +28,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -96,7 +98,9 @@ internal suspend fun download(url: String): ByteArray? = withContext(Dispatchers
 @Composable
 fun GifPicker(onPick: suspend (GiphyGif) -> Unit) {
     var consented by remember { mutableStateOf(composerDefaults.getBoolean("gifConsent", false)) }
-    var favouritesRaw by remember { mutableStateOf(composerDefaults.getString("gifFavourites", null)) }
+    val client = LocalSession.current.client
+    var knownRaw by remember { mutableStateOf(composerDefaults.getString("gifFavourites", null)) }
+    var favouriteUrls by remember { mutableStateOf(listOf<String>()) }
     var search by remember { mutableStateOf("") }
     var showFavourites by remember { mutableStateOf(false) }
     var results by remember { mutableStateOf(listOf<GiphyGif>()) }
@@ -104,13 +108,33 @@ fun GifPicker(onPick: suspend (GiphyGif) -> Unit) {
     var sending by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
-    val favourites = favouritesRaw?.let { runCatching { Json.decodeFromString(favouritesSerializer, it) }.getOrNull() }.orEmpty()
+    val known = knownRaw?.let { runCatching { Json.decodeFromString(favouritesSerializer, it) }.getOrNull() }.orEmpty()
+    val gifTitle = tr("composer.gif")
+    val favourites = favouriteUrls.map { url ->
+        known.firstOrNull { it.url == url } ?: GiphyGif(url, gifTitle, url, url, 200, 200)
+    }
+
+    DisposableEffect(client) {
+        if (client == null) return@DisposableEffect onDispose {}
+        if (!composerDefaults.getBoolean("gifFavouritesMoved", false)) {
+            val urls = known.map { it.url }
+            scope.launch {
+                if (urls.isEmpty() || runCatching { client.setGifFavourites(urls, true) }.isSuccess) {
+                    composerDefaults.edit().putBoolean("gifFavouritesMoved", true).apply()
+                }
+            }
+        }
+        val subscription = client.watchGifFavourites { favouriteUrls = it }
+        onDispose { subscription.cancel() }
+    }
 
     fun toggleFavourite(gif: GiphyGif) {
-        val list = favourites.toMutableList()
-        if (!list.remove(gif)) list.add(0, gif)
-        favouritesRaw = Json.encodeToString(favouritesSerializer, list.take(50))
-        composerDefaults.edit().putString("gifFavourites", favouritesRaw).apply()
+        val favourite = gif.url !in favouriteUrls
+        if (favourite) {
+            knownRaw = Json.encodeToString(favouritesSerializer, (listOf(gif) + known.filter { it.url != gif.url }).take(100))
+            composerDefaults.edit().putString("gifFavourites", knownRaw).apply()
+        }
+        scope.launch { runCatching { client?.setGifFavourites(listOf(gif.url), favourite) } }
     }
 
     if (!consented) {
@@ -171,7 +195,7 @@ fun GifPicker(onPick: suspend (GiphyGif) -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(WZ.Space.space3),
             ) {
                 items(gifs, key = { it.id }) { gif ->
-                    val isFavourite = favourites.contains(gif)
+                    val isFavourite = gif.url in favouriteUrls
                     Box(Modifier.semantics { contentDescription = gif.title }) {
                         RemoteAnimatedImage(
                             gif.previewUrl,

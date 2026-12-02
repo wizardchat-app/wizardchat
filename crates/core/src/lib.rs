@@ -41,6 +41,7 @@ mod settings;
 mod sound_packs;
 mod soundboard;
 mod spaces;
+mod synced_data;
 mod synced_settings;
 mod timeline;
 #[cfg(not(target_arch = "wasm32"))]
@@ -96,6 +97,7 @@ pub use sound_packs::{RoomSoundPacks, SoundPack, SoundPackSource};
 pub use soundboard::{soundboard_credits, SoundCredit, SoundboardSound};
 pub use spaces::SpaceHierarchy;
 pub use spaces::{SpaceChild, SpaceLink, SpaceNode, SpaceSummary};
+pub use synced_data::RecentEmoji;
 pub use synced_settings::SyncedSettings;
 pub use timeline::{
     Attachment, MentionsInput, MentionsView, MessageKind, Reaction, ReadReceiptView, RoomTimeline,

@@ -122,6 +122,7 @@ settings and common questions. Still stuck? Ask in [#wizardchat-app:matrix.org](
 - [Building and releasing](docs/BUILDING.md)
 - [Working on the codebase](docs/CODEBASE.md): where code goes and the conventions
 - [Unread indicators](docs/UNREAD-INDICATORS.md): what the dots and badges mean on every platform
+- [Account data sync](docs/ACCOUNT-DATA-SYNC.md): what is synced where, and what stays on the device
 - [Contributing](CONTRIBUTING.md): reporting bugs, suggesting features and contributing code
 
 ## Self-hosting

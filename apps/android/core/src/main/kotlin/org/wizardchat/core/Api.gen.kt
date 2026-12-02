@@ -1026,6 +1026,16 @@ data class ReadReceiptView(
     val timestamp: Long? = null,
 )
 
+/** A recently used emoji; Element writes only `emoji` and `total` */
+@Serializable
+data class RecentEmoji(
+    val emoji: String,
+    val label: String? = null,
+    /** The image of a custom emoji */
+    val url: String? = null,
+    val total: Long? = null,
+)
+
 @Serializable
 data class RedactedEvent(
     val roomId: String,
@@ -1574,8 +1584,9 @@ enum class SyncState {
 }
 
 /**
- * The app settings synced across the account's devices. Every field is optional: unset or
- * invalid values are left out, and `updateSyncedSettings` only writes the fields that are set.
+ * The app settings synced across the account's devices, or across the devices of one form
+ * factor (layout and density). Every field is optional: unset or invalid values are left out,
+ * and `updateSyncedSettings` only writes the fields that are set.
  */
 @Serializable
 data class SyncedSettings(
@@ -1585,7 +1596,6 @@ data class SyncedSettings(
     val messageLayout: String? = null,
     val typingIndicators: Boolean? = null,
     val sendReadReceipts: Boolean? = null,
-    val notificationSound: Boolean? = null,
     /** `always`, `private` or `never` */
     val mediaVisibility: String? = null,
     /** `always`, `screenshare` or `off` */
@@ -1613,7 +1623,12 @@ data class SyncedSettings(
     val alignOwnRight: Boolean? = null,
     /** `auto`, `12h` or `24h` */
     val timeFormat: String? = null,
-    val uiZoom: Long? = null,
+    /** `compact`, `default` or `spacious` */
+    val uiDensity: String? = null,
+    val showLastMessage: Boolean? = null,
+    val autoplayGifs: Boolean? = null,
+    /** `system`, `on` or `off` */
+    val reducedMotion: String? = null,
     /** The theme of versions before light and dark themes, read only */
     val theme: String? = null,
     val activeCustomTheme: String? = null,
@@ -2650,6 +2665,32 @@ class WizardClient(handle: Long, props: JsonObject) : Remote(handle, props) {
     /** Calls `listener` with an account data event's content now and on every change. */
     fun watchAccountData(eventType: String, listener: (JsonElement?) -> Unit): Subscription =
         Runtime.watch("WizardClient.watchAccountData", handle, listOf(Arg.value<String>(eventType), Arg.listener<JsonElement?>(listener)), ::Subscription)
+
+    /** Recently used emoji, most recent first, now and on every change. */
+    fun watchRecentEmoji(listener: (List<RecentEmoji>) -> Unit): Subscription =
+        Runtime.watch("WizardClient.watchRecentEmoji", handle, listOf(Arg.listener<List<RecentEmoji>>(listener)), ::Subscription)
+
+    /** Moves the emoji to the front of the recent ones and counts the use. */
+    suspend fun recordEmojiUsed(emoji: String, label: String? = null, url: String? = null) {
+        Runtime.callUnit("WizardClient.recordEmojiUsed", handle, listOf(Arg.value<String>(emoji), Arg.value<String?>(label), Arg.value<String?>(url)))
+    }
+
+    /** GIF favourites (URLs), newest first, now and on every change. */
+    fun watchGifFavourites(listener: (List<String>) -> Unit): Subscription =
+        Runtime.watch("WizardClient.watchGifFavourites", handle, listOf(Arg.listener<List<String>>(listener)), ::Subscription)
+
+    /** Adds the URLs to the GIF favourites (in front) or removes them. */
+    suspend fun setGifFavourites(urls: List<String>, favourite: Boolean) {
+        Runtime.callUnit("WizardClient.setGifFavourites", handle, listOf(Arg.value<List<String>>(urls), Arg.value<Boolean>(favourite)))
+    }
+
+    /** The room ids in the order the user put Home in, now and on every change. */
+    fun watchHomeOrder(listener: (List<String>) -> Unit): Subscription =
+        Runtime.watch("WizardClient.watchHomeOrder", handle, listOf(Arg.listener<List<String>>(listener)), ::Subscription)
+
+    suspend fun setHomeOrder(roomIds: List<String>) {
+        Runtime.callUnit("WizardClient.setHomeOrder", handle, listOf(Arg.value<List<String>>(roomIds)))
+    }
 
     suspend fun syncedSettings(): SyncedSettings =
         Runtime.call("WizardClient.syncedSettings", handle, listOf())
