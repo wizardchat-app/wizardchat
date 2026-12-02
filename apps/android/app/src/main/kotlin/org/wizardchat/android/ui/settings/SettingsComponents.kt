@@ -190,14 +190,14 @@ internal fun ActionRow(
 }
 
 @Composable
-internal fun EditRow(label: String, value: String, placeholder: String = "", enabled: Boolean = true, onClick: () -> Unit) {
+internal fun EditRow(label: String, value: String, enabled: Boolean = true, onClick: () -> Unit) {
     RowFrame(onClick = onClick, enabled = enabled) {
         Text(label, style = wizardFont(WZ.FontSize.lg), color = theme.textPrimary)
         Text(
-            value.ifEmpty { placeholder },
+            value.ifEmpty { tr("common.notSet") },
             Modifier.weight(1f),
             style = wizardFont(WZ.FontSize.lg),
-            color = theme.textMuted,
+            color = if (value.isEmpty()) theme.textDisabled else theme.textSecondary,
             textAlign = TextAlign.End,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

@@ -1,11 +1,11 @@
 package org.wizardchat.android.ui.home
 
+import org.wizardchat.android.ui.PredictiveBackStack
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import org.wizardchat.android.ui.people.CreateRoomSheet
 import org.wizardchat.android.matrix.SessionStore
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
 import org.wizardchat.android.ui.expressiveClickable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.width
@@ -18,11 +18,8 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -246,9 +243,6 @@ fun MainScreen(roomList: RoomListModel) {
     val readRooms = roomList.joinedRooms.filter { it.unreadCount == 0 && it.mentionCount == 0 }.map { "${it.id}|${it.latestEventTs ?: it.lastActivity}" }
     LaunchedEffect(readRooms) { notifier.clearRead(roomList.joinedRooms) }
 
-    BackHandler(enabled = paths[tab].orEmpty().isNotEmpty()) {
-        paths[tab] = paths[tab].orEmpty().dropLast(1)
-    }
     BackHandler(enabled = paths[tab].orEmpty().isEmpty() && tab != Tab.home) { tab = Tab.home }
 
     val stateHolder = rememberSaveableStateHolder()
@@ -355,18 +349,7 @@ private fun TabContent(
     }
     val navigator = LocalNavigator.current
     val stateHolder = rememberSaveableStateHolder()
-    AnimatedContent(
-        targetState = path,
-        transitionSpec = {
-            if (targetState.size >= initialState.size) {
-                slideInHorizontally { it } togetherWith slideOutHorizontally { -it / 3 }
-            } else {
-                slideInHorizontally { -it / 3 } togetherWith slideOutHorizontally { it }
-            }
-        },
-        contentKey = { it.size to it.lastOrNull() },
-        label = "navigation",
-    ) { stack ->
+    PredictiveBackStack(path, navigator.pop, "navigation") { stack ->
         val route = stack.lastOrNull()
         stateHolder.SaveableStateProvider(route?.let { "${stack.size}:$it" } ?: "root-$tab") {
             when (route) {

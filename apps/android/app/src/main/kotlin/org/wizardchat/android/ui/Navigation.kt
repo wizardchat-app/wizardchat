@@ -1,4 +1,23 @@
 package org.wizardchat.android.ui
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedContentScope
+import androidx.compose.animation.core.SeekableTransitionState
+import androidx.compose.animation.core.rememberTransition
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import kotlin.coroutines.cancellation.CancellationException
 
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -315,5 +334,46 @@ fun ConfirmDialog(
                 Text(tr("common.cancel"), color = theme.control, style = wizardFont(WZ.FontSize.lg))
             }
         },
+    )
+}
+
+/** A push/pop page stack whose pop follows the system back gesture as it's dragged */
+@Composable
+fun <T> PredictiveBackStack(
+    stack: List<T>,
+    onPop: () -> Unit,
+    label: String,
+    content: @Composable AnimatedContentScope.(List<T>) -> Unit,
+) {
+    val state = remember { SeekableTransitionState(stack) }
+    val scope = rememberCoroutineScope()
+    var dragging by remember { mutableStateOf(false) }
+    LaunchedEffect(stack) { state.animateTo(stack) }
+    PredictiveBackHandler(enabled = stack.isNotEmpty()) { progress ->
+        val previous = stack.dropLast(1)
+        dragging = true
+        try {
+            progress.collect { state.seekTo(it.progress, previous) }
+            onPop()
+        } catch (e: CancellationException) {
+            scope.launch { state.animateTo(stack) }
+            throw e
+        } finally {
+            dragging = false
+        }
+    }
+    rememberTransition(state, label).AnimatedContent(
+        transitionSpec = {
+            // Seeking a spring runs ahead of the finger, so a drag gets a linear slide
+            val spec = if (dragging) tween<IntOffset>(300, easing = LinearEasing) else spring(visibilityThreshold = IntOffset.VisibilityThreshold)
+            if (targetState.size >= initialState.size) {
+                slideInHorizontally(spec) { it } togetherWith slideOutHorizontally(spec) { -it / 3 }
+            } else {
+                // The page underneath stays below the one sliding away
+                (slideInHorizontally(spec) { -it / 3 } togetherWith slideOutHorizontally(spec) { it }).apply { targetContentZIndex = -1f }
+            }
+        },
+        contentKey = { it.size to it.lastOrNull() },
+        content = content,
     )
 }

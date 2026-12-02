@@ -198,7 +198,7 @@ internal fun ProfileSettings(onBack: () -> Unit) {
             }
             if (canSetPronouns) {
                 SettingsDivider()
-                EditRow(tr("profile.pronouns"), savedPronouns, tr("profile.pronounsPlaceholder"), enabled = !savingPronouns) {
+                EditRow(tr("profile.pronouns"), savedPronouns, enabled = !savingPronouns) {
                     pronouns = savedPronouns
                     editingPronouns = true
                 }

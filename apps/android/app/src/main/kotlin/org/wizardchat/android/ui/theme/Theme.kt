@@ -244,6 +244,7 @@ class WizardTheme(val id: WZ.Theme, val custom: CustomTheme? = null) {
     val textPrimary get() = colors.textPrimary
     val textSecondary get() = colors.textSecondary
     val textMuted get() = colors.textMuted
+    val textDisabled get() = colors.textDisabled
     val textOnAccent get() = colors.textOnAccent
     val control get() = colors.textPrimary
     val border get() = colors.borderDefault

@@ -1,12 +1,8 @@
 package org.wizardchat.android.ui.settings
 
+import org.wizardchat.android.ui.PredictiveBackStack
 import androidx.compose.runtime.LaunchedEffect
 import org.wizardchat.android.matrix.SessionStore
-import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -88,21 +84,9 @@ private val stackSaver = Saver<List<SettingsPageId>, ArrayList<String>>(
 fun SettingsScreen(isTab: Boolean, onDismiss: (() -> Unit)? = null) {
     // Saveable so a language switch (which recreates the activity) stays on its page
     var stack by rememberSaveable(stateSaver = stackSaver) { mutableStateOf(listOf<SettingsPageId>()) }
-    BackHandler(enabled = stack.isNotEmpty()) { stack = stack.dropLast(1) }
     val pop = { stack = stack.dropLast(1) }
 
-    AnimatedContent(
-        targetState = stack,
-        transitionSpec = {
-            if (targetState.size >= initialState.size) {
-                slideInHorizontally { it } togetherWith slideOutHorizontally { -it / 3 }
-            } else {
-                slideInHorizontally { -it / 3 } togetherWith slideOutHorizontally { it }
-            }
-        },
-        contentKey = { it.size to it.lastOrNull() },
-        label = "settings",
-    ) { path ->
+    PredictiveBackStack(stack, pop, "settings") { path ->
         when (path.lastOrNull()) {
             null -> SettingsRoot(isTab, onDismiss) { if (stack.lastOrNull() != it) stack = stack + it }
             SettingsPageId.profile -> ProfileSettings(pop)

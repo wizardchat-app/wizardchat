@@ -356,7 +356,6 @@ struct ActionRow: View {
 struct EditRow: View {
     let label: LocalizedStringKey
     let value: String
-    var placeholder: String = ""
     let action: () -> Void
     @Environment(\.theme) private var theme
 
@@ -365,8 +364,8 @@ struct EditRow: View {
             HStack(spacing: WZ.Space.space4) {
                 Text(label).foregroundStyle(theme.textPrimary)
                 Spacer(minLength: WZ.Space.space4)
-                Text(value.isEmpty ? placeholder : value)
-                    .foregroundStyle(theme.textMuted)
+                Text(value.isEmpty ? String(localized: "common.notSet") : value)
+                    .foregroundStyle(value.isEmpty ? theme.textDisabled : theme.textSecondary)
                     .lineLimit(1)
                     .truncationMode(.tail)
             }

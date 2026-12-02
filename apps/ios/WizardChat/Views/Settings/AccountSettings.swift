@@ -46,8 +46,7 @@ struct ProfileSettings: View {
                 }
                 .disabled(savingName)
                 if canSetPronouns {
-                    EditRow(label: "profile.pronouns", value: savedPronouns,
-                            placeholder: String(localized: "profile.pronounsPlaceholder")) {
+                    EditRow(label: "profile.pronouns", value: savedPronouns) {
                         pronouns = savedPronouns
                         editingPronouns = true
                     }
