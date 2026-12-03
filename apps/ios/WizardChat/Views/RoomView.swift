@@ -1017,16 +1017,20 @@ struct MessageRow: View {
                 .onTapGesture { if !entry.spoilers.isEmpty { withAnimation { spoilersRevealed.toggle() } } }
                 .accessibilityHint(entry.spoilers.isEmpty || spoilersRevealed ? "" : String(localized: "timeline.containsASpoilerTap"))
         case .redacted:
-            Label(String(localized: "timeline.messageDeleted"), image: "ph-trash-regular")
-                .foregroundStyle(theme.textMuted)
-                .italic()
+            tombstone(String(localized: "timeline.messageDeleted"), icon: "ph-trash-regular")
         case .undecryptable:
-            Label(String(localized: "timeline.waitingForThisMessage"), image: "ph-lock-regular")
-                .foregroundStyle(theme.textMuted)
-                .italic()
+            tombstone(String(localized: "timeline.waitingForThisMessage"), icon: "ph-lock-regular")
         default:
             EmptyView()
         }
+    }
+
+    private func tombstone(_ text: String, icon: String) -> some View {
+        (Text(Image(icon)).font(.system(size: 13 * scale)) + Text(verbatim: " ") + Text(text).italic())
+            .font(.wizard(WZ.FontSize.sm * scale))
+            .lineSpacing(3 * scale)
+            .frame(minHeight: (WZ.FontSize.lg * 1.2 + 3) * scale)
+            .foregroundStyle(theme.textMuted)
     }
 
     private func captionText(_ caption: String) -> some View {
