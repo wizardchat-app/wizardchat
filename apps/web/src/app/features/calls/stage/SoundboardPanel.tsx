@@ -11,7 +11,7 @@ import {
 import { VolumeSlider } from '../VolumeSlider';
 import { Popover } from '@/app/components/Popover';
 import type { SoundPack, SoundboardSound } from '@wizardchat/core';
-import type { CallMedia } from '@/call/media';
+import type { ActiveCall } from '@/call/activeCall';
 import { SOUNDBOARD_COOLDOWN_MS, soundboardEmoji } from '@/call/soundboard';
 import { useClient, useRoom } from '@/app/data';
 import { Tooltip } from '@/app/components/Tooltip';
@@ -31,7 +31,13 @@ import * as css from './CallStage.css';
 import * as editorCss from '@/app/features/soundboard/SoundPackEditor.css';
 import * as pickerCss from '@/app/features/widget/NativeStickerPicker.css';
 
-export function SoundboardPanel({ session, onClose }: { session: CallMedia; onClose: () => void }) {
+export function SoundboardPanel({
+  session,
+  onClose,
+}: {
+  session: ActiveCall;
+  onClose: () => void;
+}) {
   const { t } = useTranslation();
   const client = useClient();
   const ref = useRef<HTMLDivElement>(null);

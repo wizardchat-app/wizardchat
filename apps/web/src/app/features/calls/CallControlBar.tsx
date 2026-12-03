@@ -32,6 +32,7 @@ import {
   callPanelAtom,
   callUiAtom,
   callSessionAtom,
+  callWindowAtom,
   showNonVideoParticipantsAtom,
 } from '@/app/store/atoms/call';
 import {
@@ -64,6 +65,7 @@ export function CallControlBar() {
   const actions = useAtomValue(callActionsAtom);
   const view = useAtomValue(callEffectiveViewAtom);
   const isVoiceCall = useAtomValue(callIsVoiceRoomAtom);
+  const callWindow = useAtomValue(callWindowAtom);
   const callSession = useAtomValue(callSessionAtom);
   const soundboardEnabled = useSoundboardEnabled(callSession?.roomId);
   const panel = useAtomValue(callPanelAtom);
@@ -136,34 +138,39 @@ export function CallControlBar() {
 
   return (
     <>
-      {view !== 'tile' && !isFullscreen && (isVoiceCall || view === 'fullscreen') && (
-        <div className={css.chatCorner}>
-          <Tooltip content={chatTitle}>
-            <button
-              type="button"
-              className={chatOpen ? css.ctrlAccent : css.ctrl}
-              onClick={toggleChat}
-              aria-label={chatTitle}
-              aria-pressed={chatOpen}
-            >
-              <ChatTextIcon size={20} />
-            </button>
-          </Tooltip>
-        </div>
-      )}
+      {!callWindow &&
+        view !== 'tile' &&
+        !isFullscreen &&
+        (isVoiceCall || view === 'fullscreen') && (
+          <div className={css.chatCorner}>
+            <Tooltip content={chatTitle}>
+              <button
+                type="button"
+                className={chatOpen ? css.ctrlAccent : css.ctrl}
+                onClick={toggleChat}
+                aria-label={chatTitle}
+                aria-pressed={chatOpen}
+              >
+                <ChatTextIcon size={20} />
+              </button>
+            </Tooltip>
+          </div>
+        )}
       {(view === 'docked' || view === 'fullscreen') && (
         <div className={css.viewCorner}>
-          <Tooltip content={t('call.popOut')}>
-            <button
-              type="button"
-              className={css.ctrl}
-              onClick={() => actions.setPresentation('tile')}
-              aria-label={t('call.popOut')}
-            >
-              <ArrowSquareOutIcon size={20} />
-            </button>
-          </Tooltip>
-          {!isVoiceCall && (
+          {!callWindow && (
+            <Tooltip content={t('call.popOut')}>
+              <button
+                type="button"
+                className={css.ctrl}
+                onClick={() => actions.setPresentation('tile')}
+                aria-label={t('call.popOut')}
+              >
+                <ArrowSquareOutIcon size={20} />
+              </button>
+            </Tooltip>
+          )}
+          {!callWindow && !isVoiceCall && (
             <Tooltip content={expandTitle}>
               <button
                 type="button"

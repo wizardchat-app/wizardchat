@@ -1,5 +1,6 @@
 #![recursion_limit = "256"]
 
+mod browser_call;
 mod clipboard;
 mod global_keys;
 mod keep_awake;
@@ -158,6 +159,7 @@ pub fn run() {
         .manage(update::PendingUpdate::default())
         .manage(screen_share::Capture::default())
         .manage(media_stream::Streams::default())
+        .manage(browser_call::BrowserCall::default())
         .register_asynchronous_uri_scheme_protocol(media_stream::SCHEME, media_stream::handle)
         // Calls, screen sharing and location sharing
         .on_permission_request(|_, kind| match kind {
@@ -237,6 +239,9 @@ pub fn run() {
             screen_share::set_screen_capture_fps,
             screen_share::stop_screen_capture,
             screen_share::open_share_picker,
+            browser_call::browser_call_open,
+            browser_call::browser_call_send,
+            browser_call::browser_call_close,
         ])
         .build(tauri::generate_context!())
         .expect("error while running WizardChat");

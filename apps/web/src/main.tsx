@@ -41,8 +41,10 @@ const queryClient = new QueryClient({
   },
 });
 
-const sharePicker =
-  import.meta.env.DESKTOP && new URLSearchParams(location.search).get('window') === 'share-picker';
+const windowKind = new URLSearchParams(location.search).get('window');
+const sharePicker = import.meta.env.DESKTOP && windowKind === 'share-picker';
+const callWindow =
+  import.meta.env.DESKTOP && windowKind === 'call' && !('__TAURI_INTERNALS__' in window);
 
 // The share picker window shows only the picker; the sign-in popup only hands its URL back and closes
 if (sharePicker) {
@@ -59,6 +61,10 @@ if (sharePicker) {
       </StrictMode>
     );
   });
+} else if (callWindow) {
+  void import('@/app/features/calls/callWindow/CallWindow').then(({ startCallWindow }) =>
+    startCallWindow()
+  );
 } else if (!handleAuthCallbackPopup()) {
   void loadCore();
   void registerNotificationServiceWorker();

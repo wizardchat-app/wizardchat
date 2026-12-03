@@ -11,6 +11,7 @@ import {
   callIsVoiceRoomAtom,
   callUiAtom,
   callSessionAtom,
+  callWindowAtom,
 } from '@/app/store/atoms/call';
 import type { CallPresentation, CallView } from '@/app/store/atoms/call';
 import { useRoom } from '@/app/data';
@@ -57,7 +58,8 @@ export function CallLayer({ client }: Props) {
   const setUi = useSetAtom(callUiAtom);
   const { containerRef } = useCallContainer();
 
-  const { accept, decline } = useIncomingCall(client);
+  const callWindow = useAtomValue(callWindowAtom);
+  const { accept, decline } = useIncomingCall(callWindow ? null : client);
 
   const inCall = ui.roomId !== null;
   const { t } = useTranslation();
