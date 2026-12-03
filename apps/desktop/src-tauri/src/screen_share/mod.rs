@@ -30,6 +30,8 @@ use linux as platform;
 mod windows;
 #[cfg(target_os = "windows")]
 use windows as platform;
+#[cfg(target_os = "windows")]
+pub use windows::track_webview;
 
 #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
 mod unsupported;

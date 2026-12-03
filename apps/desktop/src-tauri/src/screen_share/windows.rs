@@ -7,7 +7,7 @@ use std::{
     mem::{size_of, ManuallyDrop},
     ptr::null_mut,
     sync::{
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicU32, Ordering},
         mpsc, Arc, Mutex,
     },
     time::{Duration, Instant},
@@ -556,15 +556,40 @@ fn window_process(window: HWND) -> Option<u32> {
     Some(if found.1 != 0 { found.1 } else { pid })
 }
 
+static BROWSER_PROCESS: AtomicU32 = AtomicU32::new(0);
+
+pub fn track_webview(webview: &tauri::WebviewWindow) {
+    let _ = webview.with_webview(|webview| {
+        let mut pid = 0;
+        let found = unsafe {
+            webview
+                .controller()
+                .CoreWebView2()
+                .and_then(|core| core.BrowserProcessId(&mut pid))
+        };
+        if found.is_ok() && pid != 0 {
+            BROWSER_PROCESS.store(pid, Ordering::Relaxed);
+        }
+    });
+}
+
+fn browser_process() -> u32 {
+    match BROWSER_PROCESS.load(Ordering::Relaxed) {
+        0 => std::process::id(),
+        pid => pid,
+    }
+}
+
 /// A loopback client for one app's audio (`app`, with its child processes), or for everything
-/// playing except this process and its children (the webview), so the call's own audio doesn't
-/// echo back to everyone. Needs Windows 10 2004 or later.
+/// playing except the webview's processes, so the call's own audio doesn't echo back to everyone.
+/// WebView2 may start its browser process under explorer.exe, outside this app's process tree.
+/// Needs Windows 10 2004 or later.
 fn loopback_client(app: Option<u32>) -> windows::core::Result<IAudioClient> {
     let params = AUDIOCLIENT_ACTIVATION_PARAMS {
         ActivationType: AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK,
         Anonymous: AUDIOCLIENT_ACTIVATION_PARAMS_0 {
             ProcessLoopbackParams: AUDIOCLIENT_PROCESS_LOOPBACK_PARAMS {
-                TargetProcessId: app.unwrap_or_else(std::process::id),
+                TargetProcessId: app.unwrap_or_else(browser_process),
                 ProcessLoopbackMode: if app.is_some() {
                     PROCESS_LOOPBACK_MODE_INCLUDE_TARGET_PROCESS_TREE
                 } else {

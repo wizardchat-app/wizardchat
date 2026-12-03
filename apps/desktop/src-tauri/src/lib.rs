@@ -187,6 +187,7 @@ pub fn run() {
             #[cfg(windows)]
             if let Some(window) = app.get_webview_window("main") {
                 window.set_decorations(false)?;
+                screen_share::track_webview(&window);
             }
             #[cfg(target_os = "linux")]
             if let Some(window) = app.get_webview_window("main") {
