@@ -605,7 +605,11 @@ fun ComposerView(
                             .focusRequester(focusRequester)
                             .onFocusChanged { focused = it.isFocused }
                             .contentReceiver { content ->
-                                if (content.hasMediaType(MediaType.Text) && !content.hasMediaType(MediaType.Image)) return@contentReceiver content
+                                if (content.hasMediaType(MediaType.Text) && !content.hasMediaType(MediaType.Image)) {
+                                    val clip = content.clipEntry.clipData
+                                    val pasted = clip.takeIf { it.itemCount == 1 }?.getItemAt(0)?.text?.toString()
+                                    return@contentReceiver if (pasted != null && linkSelection(draft, pasted)) null else content
+                                }
                                 content.consume { item ->
                                     val uri = item.uri ?: return@consume false
                                     addUri(uri, keepName = false)
@@ -747,6 +751,26 @@ internal fun emotesIn(blocks: List<RichBlock>): Map<String, PackImage> =
         val code = text.trim(':')
         code to PackImage(shortcode = code, url = url, emoticon = true, sticker = false)
     }
+
+private val linkUrlPattern = Regex("^https?://[^\\s<>\"()]+$", RegexOption.IGNORE_CASE)
+
+internal fun markdownLink(label: String, url: String): String? {
+    val link = url.trim()
+    if (!linkUrlPattern.matches(link) || label.isBlank() || linkUrlPattern.matches(label.trim())) return null
+    if (label.any { it == '[' || it == ']' || it == '\n' || it == '\r' }) return null
+    return "[$label]($link)"
+}
+
+private fun linkSelection(state: TextFieldState, pasted: String): Boolean {
+    val selection = state.selection
+    if (selection.collapsed) return false
+    val link = markdownLink(state.text.substring(selection.min, selection.max), pasted) ?: return false
+    state.edit {
+        replace(selection.min, selection.max, link)
+        placeCursorAfterCharAt(selection.min + link.length - 1)
+    }
+    return true
+}
 
 private val shortcodePattern = Regex("$EMOTE_MARK:([^\\s:]+):")
 
