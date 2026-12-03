@@ -52,28 +52,45 @@ const registry = image
   ? (await all('/registry/repositories')).find((r) => r.location === image)
   : undefined;
 
+// The registry answers 403, not 404, for image tags that don't exist
+const images = new Set(
+  registry ? (await all(`/registry/repositories/${registry.id}/tags`)).map((t) => t.name) : []
+);
+
+async function remove(path) {
+  if (!dryRun) await request('DELETE', path, { allow404: true });
+}
+
+let failed = 0;
 for (const tag of old) {
-  if (dryRun) {
-    console.log(`DRY RUN: would delete ${tag}`);
-    continue;
+  const id = encodeURIComponent(tag);
+  const removed = [];
+  try {
+    if ((await request('GET', `/releases/${id}`, { allow404: true })).data) {
+      await remove(`/releases/${id}`);
+      removed.push('release');
+    }
+    const packages = (
+      await all(
+        `/packages?package_type=generic&package_name=wizardchat-desktop&package_version=${id}`
+      )
+    ).filter((p) => p.name === 'wizardchat-desktop' && p.version === tag);
+    for (const pkg of packages) await remove(`/packages/${pkg.id}`);
+    if (packages.length) removed.push(`${packages.length} package(s)`);
+    if (images.has(tag)) {
+      await remove(`/registry/repositories/${registry.id}/tags/${id}`);
+      removed.push('image');
+    }
+    await remove(`/repository/tags/${id}`);
+    removed.push('tag');
+    console.log(`${dryRun ? 'DRY RUN: would delete' : 'Deleted'} ${tag}: ${removed.join(', ')}`);
+  } catch (error) {
+    failed++;
+    const done = removed.length ? ` after deleting ${removed.join(', ')}` : '';
+    console.error(`Failed on ${tag}${done}: ${error.message}`);
   }
-  const release = `/releases/${encodeURIComponent(tag)}`;
-  if ((await request('GET', release, { allow404: true })).data) await request('DELETE', release);
-  const packages = await all(
-    `/packages?package_type=generic&package_name=wizardchat-desktop&package_version=${encodeURIComponent(tag)}`
-  );
-  for (const pkg of packages.filter((p) => p.name === 'wizardchat-desktop' && p.version === tag)) {
-    await request('DELETE', `/packages/${pkg.id}`);
-  }
-  if (registry) {
-    await request(
-      'DELETE',
-      `/registry/repositories/${registry.id}/tags/${encodeURIComponent(tag)}`,
-      {
-        allow404: true,
-      }
-    );
-  }
-  await request('DELETE', `/repository/tags/${encodeURIComponent(tag)}`, { allow404: true });
-  console.log(`Deleted ${tag}`);
+}
+if (failed) {
+  console.error(`${failed} of ${old.length} next releases couldn't be deleted`);
+  process.exitCode = 1;
 }
