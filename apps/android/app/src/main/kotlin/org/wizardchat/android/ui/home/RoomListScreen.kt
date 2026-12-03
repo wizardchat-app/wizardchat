@@ -516,7 +516,12 @@ fun RoomRow(room: RoomSummary, showsHashIcon: Boolean, modifier: Modifier = Modi
             }
         } else {
             Box {
-                Avatar(room.displayName, room.avatarUrl, avatarSize, initial = !room.isDirect)
+                Avatar(
+                    room.displayName, room.avatarUrl, avatarSize, initial = !room.isDirect,
+                    presenceOf = if (room.isDirect && !inCall) room.dmUserId else null,
+                    presenceRing = theme.bgPrimary,
+                    presenceSize = WZ.SizeAvatar.md,
+                )
                 if (!room.isDirect || inCall) {
                     Box(
                         Modifier

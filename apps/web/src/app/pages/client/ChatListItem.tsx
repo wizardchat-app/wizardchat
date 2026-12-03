@@ -8,6 +8,7 @@ import {
 } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
 import { Avatar } from '@/app/components/Avatar';
+import type { PresenceState } from '@/app/store/atoms';
 import { Tooltip } from '@/app/components/Tooltip';
 import { RoomVoiceParticipants } from '@/app/features/voice/VoiceParticipants';
 import { getMatrixClientOrNull } from '@/client/initMatrix';
@@ -34,6 +35,7 @@ interface ChatListItemProps {
   voiceMembers?: string[];
   compactVoice?: boolean;
   preview?: string | null;
+  presence?: PresenceState;
   onClick: () => void;
   onDoubleClick?: () => void;
   onContextMenu?: (e: React.MouseEvent) => void;
@@ -58,6 +60,7 @@ export function ChatListItem({
   voiceMembers,
   compactVoice,
   preview,
+  presence,
   onClick,
   onDoubleClick,
   onContextMenu,
@@ -138,7 +141,7 @@ export function ChatListItem({
           </span>
         ) : (
           <span className={css.avatarWrap}>
-            <span className={css.chatAvatar}>
+            <span className={avatarUrl ? css.chatAvatar : css.chatAvatarOpen}>
               {avatarUrl ? (
                 <img src={avatarUrl} alt={name} className={css.chatAvatarImg} />
               ) : (
@@ -148,6 +151,7 @@ export function ChatListItem({
                   client={client ?? undefined}
                   size="sm"
                   placeholder={avatarPlaceholder}
+                  presence={presence}
                 />
               )}
             </span>

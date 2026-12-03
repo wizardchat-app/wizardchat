@@ -20,6 +20,7 @@ struct AvatarView: View {
     var initial = false
     var presenceOf: String? = nil
     var presenceRing: Color? = nil
+    var presenceSize: CGFloat? = nil
 
     @Environment(\.mediaLoader) private var mediaLoader
     @Environment(\.theme) private var theme
@@ -48,7 +49,7 @@ struct AvatarView: View {
             .clipShape(shape)
             .frame(width: size, height: size)
             .overlay(alignment: .bottomTrailing) {
-                if let presenceOf { PresenceBadge(userId: presenceOf, avatarSize: size, ring: presenceRing) }
+                if let presenceOf { PresenceBadge(userId: presenceOf, avatarSize: presenceSize ?? size, ring: presenceRing) }
             }
             .task(id: url) {
                 guard let url, let mediaLoader else {

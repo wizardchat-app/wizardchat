@@ -101,6 +101,8 @@ export const chatAvatar = style({
   position: 'relative',
 });
 
+export const chatAvatarOpen = style([chatAvatar, { overflow: 'visible' }]);
+
 export const avatarWrap = style({
   position: 'relative',
   width: uiSize('roomAvatar'),

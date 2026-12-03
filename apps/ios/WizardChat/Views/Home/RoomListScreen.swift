@@ -557,7 +557,9 @@ struct RoomRow: View {
                     .frame(width: avatarSize, height: avatarSize)
                     .background(theme.fill, in: Circle())
             } else {
-                AvatarView(name: room.displayName, url: room.avatarUrl, size: avatarSize, initial: !room.isDirect)
+                AvatarView(name: room.displayName, url: room.avatarUrl, size: avatarSize, initial: !room.isDirect,
+                           presenceOf: room.isDirect && !inCall ? room.dmUserId : nil, presenceRing: theme.bgPrimary,
+                           presenceSize: WZ.SizeAvatar.md)
                     .overlay(alignment: .bottomTrailing) {
                         if !room.isDirect || inCall {
                             typeIcon(size: WZ.SizeIcon.xs)

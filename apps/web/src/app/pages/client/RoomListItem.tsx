@@ -23,6 +23,8 @@ import {
   favouriteRoomsAtom,
   currentSpaceIdAtom,
   sidebarViewAtom,
+  presenceMapAtom,
+  presenceVisibleAtom,
 } from '@/app/store/atoms';
 import { HOME_SPACE, getRoomSectionTag } from '@/app/features/room/roomSections';
 import { usePrompt } from '@/app/hooks/usePrompt';
@@ -358,6 +360,8 @@ export const DmListItem = memo(function DmListItem({
   const { level, setLevel } = useRoomNotifLevel(entry.roomId);
   const client = getMatrixClientOrNull();
   const sendReadReceipts = useAtomValue(sendReadReceiptsAtom);
+  const presenceVisible = useAtomValue(presenceVisibleAtom);
+  const partnerPresence = useAtomValue(presenceMapAtom)[entry.partnerId];
   const showLastMessage = useAtomValue(showLastMessageAtom);
   const [, setRoomSettings] = useAtom(roomSettingsRoomIdAtom);
   const { favouriteItem, sectionItem } = useOrganizeMenu(entry.roomId);
@@ -450,6 +454,7 @@ export const DmListItem = memo(function DmListItem({
       isInCall={isInCall}
       isMuted={level === 'mute'}
       preview={showLastMessage ? lastMessagePreview(entry.room, client?.userId(), t) : null}
+      presence={presenceVisible ? partnerPresence : undefined}
       onClick={handleClick}
       onContextMenu={handleContextMenu}
       onMenuClick={handleContextMenu}

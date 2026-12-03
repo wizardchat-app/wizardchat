@@ -102,6 +102,7 @@ fun Avatar(
     initial: Boolean = false,
     presenceOf: String? = null,
     presenceRing: Color? = null,
+    presenceSize: Dp? = null,
 ) {
     if (presenceOf == null) {
         AvatarImage(name, url, size, cornerRadius, modifier, fallback, initial)
@@ -109,7 +110,7 @@ fun Avatar(
     }
     Box(modifier.size(size)) {
         AvatarImage(name, url, size, cornerRadius, Modifier, fallback, initial)
-        PresenceBadge(presenceOf, size, presenceRing, Modifier.align(Alignment.BottomEnd))
+        PresenceBadge(presenceOf, presenceSize ?: size, presenceRing, Modifier.align(Alignment.BottomEnd))
     }
 }
 
