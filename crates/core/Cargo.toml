@@ -4,6 +4,7 @@ description = "WizardChat's platform-independent client core: Matrix sync, rooms
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 
 [dependencies]
 matrix-sdk = { version = "0.19.1", default-features = false, features = ["e2e-encryption", "automatic-room-key-forwarding", "markdown", "experimental-send-custom-to-device", "qrcode"] }

@@ -4,6 +4,7 @@ description = "Carries wizardchat-core RPC calls between the web app and the cor
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 publish = false
 
 [lib]
