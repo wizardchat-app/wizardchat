@@ -1867,6 +1867,7 @@
       "devicesDescription": "Verwalte deine angemeldeten Geräte. Verifiziere bekannte Sitzungen und entferne unbekannte.",
       "noSessionsFound": "Keine Sitzungen gefunden.",
       "yourDevices": "Deine Geräte",
+      "otherDevices": "Andere Geräte",
       "currentDevice": "Aktuelles Gerät",
       "unverified": "Nicht verifiziert",
       "verify": "Verifizieren",

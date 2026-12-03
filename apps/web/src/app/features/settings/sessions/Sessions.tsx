@@ -353,7 +353,6 @@ export function Sessions() {
         return (
           <>
             <div className={layoutCss.section}>
-              <h3 className={layoutCss.sectionTitle}>{t('settings.sessions.currentDevice')}</h3>
               {loading ? (
                 <div className={css.spinner}>
                   <SpinnerGapIcon size={20} className="icon-spin" />
@@ -365,15 +364,15 @@ export function Sessions() {
                   onVerify={handleVerify}
                   onRemove={handleRemove}
                   onRename={handleRename}
-                  belowRow={
+                  footer={
                     currentDevice.isVerified === false ? (
-                      <div className={css.recoveryKeyBox}>
-                        <p className={css.recoveryKeyHint}>
+                      <div className={css.verifyFooter}>
+                        <p className={css.verifyHint}>
                           {canVerify
                             ? t('settings.sessions.verifyThisSession')
                             : t('settings.sessions.cannotVerifyThisSession')}
                         </p>
-                        <div className={css.recoveryKeyActions}>
+                        <div className={css.verifyActions}>
                           {hasOtherVerifiedSession && (
                             <Button
                               variant="primary"
@@ -428,11 +427,33 @@ export function Sessions() {
               )}
             </div>
 
-            <div className={layoutCss.divider} />
-
             <div className={layoutCss.section}>
-              <h3 className={layoutCss.sectionTitle}>{t('settings.sessions.yourDevices')}</h3>
-              <p className={css.sessionNote}>{t('settings.sessions.devicesDescription')}</p>
+              <div className={css.devicesHeader}>
+                <h3 className={css.devicesTitle}>
+                  {t('settings.sessions.otherDevices')}
+                  {!loading && <span className={css.devicesCount}>{otherDevices.length}</span>}
+                </h3>
+                {!uiaChallenge && (
+                  <>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      tooltip={t('common.refresh')}
+                      aria-label={t('common.refresh')}
+                      onClick={loadDevices}
+                      disabled={loading}
+                    >
+                      <ArrowClockwiseIcon size={14} />
+                    </Button>
+                    {qrLinkAvailable && sessionStatus === 'verified' && (
+                      <Button variant="secondary" size="sm" onClick={() => setLinkingDevice(true)}>
+                        <QrCodeIcon size={14} />
+                        {t('auth.qr.linkTitle')}
+                      </Button>
+                    )}
+                  </>
+                )}
+              </div>
 
               {uiaChallenge && (
                 <UiaPanel
@@ -442,30 +463,6 @@ export function Sessions() {
                   onCancel={handleUiaCancel}
                   submitting={uiaSubmitting}
                 />
-              )}
-
-              {!uiaChallenge && (
-                <div className={css.sessionActions}>
-                  <button
-                    type="button"
-                    className={layoutCss.actionBtnSecondary}
-                    onClick={loadDevices}
-                    disabled={loading}
-                  >
-                    <ArrowClockwiseIcon size={14} />
-                    {t('common.refresh')}
-                  </button>
-                  {qrLinkAvailable && sessionStatus === 'verified' && (
-                    <button
-                      type="button"
-                      className={layoutCss.actionBtn}
-                      onClick={() => setLinkingDevice(true)}
-                    >
-                      <QrCodeIcon size={14} />
-                      {t('auth.qr.linkTitle')}
-                    </button>
-                  )}
-                </div>
               )}
 
               {loading ? (

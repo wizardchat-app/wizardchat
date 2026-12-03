@@ -43,6 +43,7 @@ export const primary = variantBase({
 
 export const secondary = variantBase({
   backgroundColor: vars.color.bgTertiary,
+  boxShadow: `inset 0 0 0 1px ${vars.color.border}`,
   color: vars.color.textPrimary,
   ':disabled': { opacity: 0.5, cursor: 'not-allowed' },
   selectors: {
