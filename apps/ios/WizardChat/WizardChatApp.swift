@@ -10,6 +10,7 @@ struct WizardChatApp: App {
     @StateObject private var calls = CallManager()
     @StateObject private var recentEmoji = RecentEmoji()
     @StateObject private var verificationRequests = VerificationRequests()
+    @StateObject private var presence = PresenceStore()
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.scenePhase) private var scenePhase
@@ -69,6 +70,7 @@ struct WizardChatApp: App {
             .environmentObject(notifier)
             .environmentObject(calls)
             .environmentObject(recentEmoji)
+            .environmentObject(presence)
             .environment(\.mediaLoader, session.media)
             }
             .transaction { transaction in
@@ -84,12 +86,21 @@ struct WizardChatApp: App {
             switch phase {
             case .background:
                 UIApplication.shared.ignoreSnapshotOnNextApplicationLaunch()
-                Task { await session.pauseSync(keepRunning: calls.isInCall) }
+                Task {
+                    await session.applyPresence(prefs.ownPresence(active: false))
+                    await session.pauseSync(keepRunning: calls.isInCall)
+                }
             case .active:
-                Task { await session.resumeSync() }
+                Task {
+                    await session.resumeSync()
+                    await session.applyPresence(prefs.ownPresence(active: true))
+                }
             default:
                 break
             }
+        }
+        .onChange(of: prefs.presenceOverride) { _, _ in
+            Task { await session.applyPresence(prefs.ownPresence(active: scenePhase == .active)) }
         }
     }
 
@@ -102,7 +113,10 @@ struct WizardChatApp: App {
         MemberDirectory.shared.reset()
         prefs.onSyncedSettingsChange = nil
         prefs.stopWatchingSynced()
-        guard session.state == .loggedIn, session.client != nil else { return }
+        guard session.state == .loggedIn, session.client != nil else {
+            await presence.start(nil, userId: nil)
+            return
+        }
         if openNotificationAccount() { return }
         if let synced = await session.loadSyncedSettings() {
             prefs.applySynced(synced)
@@ -111,7 +125,9 @@ struct WizardChatApp: App {
             Task { await session?.saveSyncedSettings(settings) }
         }
         if let client = session.client { prefs.watchSynced(client) }
-        await session.applyPresence(prefs.showPresence)
+        await session.applyPresence(prefs.ownPresence(active: scenePhase == .active))
+        await presence.start(session.client, userId: session.userId)
+        await session.applyPresence(prefs.ownPresence(active: scenePhase == .active))
         if let roomList = session.roomList {
             roomList.prefs = prefs
             notifier.start(roomList: roomList, prefs: prefs)

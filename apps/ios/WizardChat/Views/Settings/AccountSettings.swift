@@ -39,6 +39,10 @@ struct ProfileSettings: View {
                 .listRowInsets(EdgeInsets())
             }
 
+            SettingsSection(title: "presence.changeStatus") {
+                PresenceStatusMenu()
+            }
+
             SettingsSection(status: status) {
                 EditRow(label: "settings.account.displayName", value: session.displayName ?? "") {
                     displayName = session.displayName ?? ""
@@ -156,6 +160,7 @@ private struct ProfileCard: View {
     let onStatus: () -> Void
 
     @EnvironmentObject private var session: MatrixSession
+    @EnvironmentObject private var presence: PresenceStore
     @Environment(\.mediaLoader) private var mediaLoader
     @Environment(\.theme) private var theme
     @State private var bannerImage: UIImage?
@@ -193,7 +198,12 @@ private struct ProfileCard: View {
                     AvatarView(name: name, url: session.avatarUrl, size: avatarSize)
                         .padding(ring)
                         .background(theme.groupedRow, in: Circle())
-                        .overlay(alignment: .bottomTrailing) { editBadge.scaleEffect(0.8).offset(x: -ring, y: -ring) }
+                        .overlay(alignment: .topTrailing) { editBadge.scaleEffect(0.8).offset(x: -ring, y: ring) }
+                }
+                .overlay(alignment: .bottomTrailing) {
+                    if presence.visible {
+                        PresenceStatusMenu(dotRing: theme.groupedRow).padding(8)
+                    }
                 }
                 .accessibilityLabel(String(localized: "settings.profile.editAvatar"))
                 .padding(.top, -(avatarSize / 2 + ring))

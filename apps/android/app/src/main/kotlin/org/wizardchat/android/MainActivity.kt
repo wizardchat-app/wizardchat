@@ -118,11 +118,17 @@ class MainActivity : AppCompatActivity() {
             override fun onStop(owner: LifecycleOwner) {
                 val calls = CallManager.shared
                 calls.leftApp()
-                lifecycleScope.launch { app.session.pauseSync(keepRunning = calls.isInCall || calls.isRinging) }
+                lifecycleScope.launch {
+                    app.session.applyPresence(app.prefs.ownPresence(active = false))
+                    app.session.pauseSync(keepRunning = calls.isInCall || calls.isRinging)
+                }
             }
 
             override fun onStart(owner: LifecycleOwner) {
-                lifecycleScope.launch { app.session.resumeSync() }
+                lifecycleScope.launch {
+                    app.session.resumeSync()
+                    app.session.applyPresence(app.prefs.ownPresence(active = true))
+                }
             }
         })
     }

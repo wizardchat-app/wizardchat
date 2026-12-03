@@ -105,6 +105,8 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import org.wizardchat.tokens.WZ
+import org.wizardchat.android.ui.PresenceStatusMenu
+import org.wizardchat.android.matrix.PresenceStore
 
 /** Reads a picked image as bytes (off the main thread) */
 internal suspend fun readBytes(context: Context, uri: Uri): ByteArray? = withContext(Dispatchers.IO) {
@@ -189,6 +191,10 @@ internal fun ProfileSettings(onBack: () -> Unit) {
                 onRemoveBanner = if (banner != null) ({ confirmRemoveBanner = true }) else null,
                 onStatus = { editingStatus = true },
             )
+        }
+
+        SettingsSection(tr("presence.changeStatus")) {
+            PresenceStatusMenu()
         }
 
         SettingsSection {
@@ -344,7 +350,10 @@ private fun ProfileCard(
                     ) {
                         Avatar(name, session.avatarUrl, size = avatarSize)
                     }
-                    EditBadge(Modifier.align(Alignment.BottomEnd).padding(ring))
+                    EditBadge(Modifier.align(Alignment.TopEnd).padding(ring))
+                    if (PresenceStore.visible) {
+                        PresenceStatusMenu(theme.groupedRow, Modifier.align(Alignment.BottomEnd).padding(8.dp))
+                    }
                     WizardMenu(
                         avatarMenu,
                         { avatarMenu = false },

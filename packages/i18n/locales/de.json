@@ -1660,8 +1660,6 @@
       "blockInvitesNote": "Niemand kann dich in Räume einladen oder DMs mit dir starten. Dein Homeserver lehnt die Einladungen ab.",
       "blockInvitesFailed": "Einladungsblockierung konnte nicht geändert werden: {{error}}",
       "readReceiptsNote": "Zeige anderen, wenn du ihre Nachrichten gelesen hast.",
-      "presence": "Online-Status anzeigen",
-      "presenceNote": "Zeigt an, ob Nutzer online, offline oder nicht verfügbar sind. Dein Status ist für andere sichtbar.",
       "streamerMode": "Streamer-Modus",
       "streamerModeNote": "Blendet deine E-Mail-Adressen, Sitzungsdetails und ignorierten Personen aus.",
       "streamerModeAlways": "Immer an",

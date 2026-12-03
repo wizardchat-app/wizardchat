@@ -1,4 +1,5 @@
 import SwiftUI
+import WizardChatCore
 
 private struct MediaLoaderKey: EnvironmentKey {
     static let defaultValue: MediaLoader? = nil
@@ -17,6 +18,8 @@ struct AvatarView: View {
     var size: CGFloat = WZ.SizeAvatar.md
     var cornerRadius: CGFloat? = nil
     var initial = false
+    var presenceOf: String? = nil
+    var presenceRing: Color? = nil
 
     @Environment(\.mediaLoader) private var mediaLoader
     @Environment(\.theme) private var theme
@@ -44,6 +47,9 @@ struct AvatarView: View {
             }
             .clipShape(shape)
             .frame(width: size, height: size)
+            .overlay(alignment: .bottomTrailing) {
+                if let presenceOf { PresenceBadge(userId: presenceOf, avatarSize: size, ring: presenceRing) }
+            }
             .task(id: url) {
                 guard let url, let mediaLoader else {
                     image = nil
@@ -65,6 +71,179 @@ struct AvatarView: View {
         let code = Double(name.unicodeScalars.first?.value ?? 63)
         let hue = (code * 137.508).truncatingRemainder(dividingBy: 360) / 360
         return Color(hue: hue, saturation: 0.75, brightness: 0.672)
+    }
+}
+
+extension WizardTheme {
+    func presenceColor(_ presence: Presence) -> Color {
+        switch presence {
+        case .online: return presenceOnline
+        case .unavailable: return presenceAway
+        case .offline: return presenceOffline
+        }
+    }
+}
+
+extension PresenceOverride {
+    var label: String {
+        switch self {
+        case .auto: return String(localized: "presence.auto")
+        case .online: return String(localized: "presence.online")
+        case .unavailable: return String(localized: "presence.away")
+        case .offline: return String(localized: "presence.offline")
+        }
+    }
+
+    init(_ presence: Presence) {
+        switch presence {
+        case .online: self = .online
+        case .unavailable: self = .unavailable
+        case .offline: self = .offline
+        }
+    }
+}
+
+/// Someone's online, away or offline dot on their avatar, when the server shares presence
+struct PresenceBadge: View {
+    let userId: String
+    let avatarSize: CGFloat
+    var ring: Color?
+
+    @EnvironmentObject private var session: MatrixSession
+    @EnvironmentObject private var presence: PresenceStore
+    @EnvironmentObject private var prefs: AppPreferences
+    @Environment(\.theme) private var theme
+
+    private var isMe: Bool { userId == session.userId }
+
+    private var state: Presence? {
+        guard prefs.showPresenceDots, presence.visible else { return nil }
+        return isMe ? session.ownPresence : presence.states[userId]
+    }
+
+    var body: some View {
+        let dot = min(21, max(9, (avatarSize * 0.36).rounded()))
+        ZStack {
+            if let state {
+                Circle()
+                    .fill(theme.presenceColor(state))
+                    .overlay(Circle().strokeBorder(ring ?? theme.groupedRow, lineWidth: 2))
+                    .frame(width: dot, height: dot)
+                    .offset(x: avatarSize >= 64 ? -1 : 1, y: avatarSize >= 64 ? -1 : 1)
+                    .accessibilityLabel(PresenceOverride(state).label)
+            }
+        }
+        .task(id: presence.visible && !isMe ? userId : nil) {
+            guard presence.visible, !isMe else { return }
+            await presence.track(userId)
+        }
+    }
+}
+
+/// The status picker's dot; `auto` is an outlined ring
+struct PresenceDot: View {
+    let state: PresenceOverride
+    var size: CGFloat = 10
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        Image(uiImage: Self.image(state, size: size, theme: theme))
+    }
+
+    static func image(_ state: PresenceOverride, size: CGFloat, theme: WizardTheme) -> UIImage {
+        let color: UIColor
+        switch state {
+        case .auto: color = .label
+        case .online: color = UIColor(theme.presenceOnline)
+        case .unavailable: color = UIColor(theme.presenceAway)
+        case .offline: color = UIColor(theme.presenceOffline)
+        }
+        let image = UIGraphicsImageRenderer(size: CGSize(width: size, height: size)).image { _ in
+            let rect = CGRect(x: 0, y: 0, width: size, height: size)
+            if state == .auto {
+                let path = UIBezierPath(ovalIn: rect.insetBy(dx: 1, dy: 1))
+                path.lineWidth = 2
+                color.setStroke()
+                path.stroke()
+            } else {
+                color.setFill()
+                UIBezierPath(ovalIn: rect).fill()
+            }
+        }
+        return image.withRenderingMode(.alwaysOriginal)
+    }
+}
+
+/// Your own status: auto, online, away or offline, as in the web's status menu
+struct PresenceStatusMenu: View {
+    /// Just the dot in a ring, for the profile page's avatar as on the web
+    var dotRing: Color?
+
+    @EnvironmentObject private var prefs: AppPreferences
+    @EnvironmentObject private var session: MatrixSession
+    @EnvironmentObject private var presence: PresenceStore
+    @Environment(\.theme) private var theme
+    @State private var explainUnsupported = false
+
+    private var shown: PresenceOverride {
+        prefs.presenceOverride == .auto ? PresenceOverride(session.ownPresence) : prefs.presenceOverride
+    }
+
+    var body: some View {
+        Menu {
+            if presence.supported == false {
+                Button { explainUnsupported = true } label: {
+                    Label(menu: String(localized: "presence.unsupported"), icon: "ph-warning-circle-regular", destructive: true)
+                }
+                Divider()
+            }
+            Picker(selection: $prefs.presenceOverride) {
+                ForEach(PresenceOverride.allCases, id: \.self) { option in
+                    Label { Text(option.label) } icon: { PresenceDot(state: option, size: 12) }
+                        .tag(option)
+                }
+            } label: {
+                EmptyView()
+            }
+            .pickerStyle(.inline)
+        } label: {
+            if let dotRing {
+                PresenceDot(state: shown, size: 20)
+                    .padding(5)
+                    .background(dotRing, in: Circle())
+            } else {
+                row
+            }
+        }
+        .accessibilityLabel(String(localized: "presence.changeStatus"))
+        .alert(String(localized: "presence.unsupportedTitle"), isPresented: $explainUnsupported) {
+            Button(String(localized: "common.ok"), role: .cancel) {}
+        } message: {
+            Text(L10n.format("presence.unsupportedMessage", serverName))
+        }
+    }
+
+    private var row: some View {
+            HStack(spacing: WZ.Space.space4) {
+                PresenceDot(state: shown, size: 12)
+                Text(shown.label)
+                    .font(.wizard(WZ.FontSize.lg))
+                    .foregroundStyle(theme.textPrimary)
+                Spacer()
+                if prefs.presenceOverride == .auto {
+                    Text(PresenceOverride.auto.label)
+                        .font(.wizard(WZ.FontSize.md))
+                        .foregroundStyle(theme.textMuted)
+                }
+                Image("ph-caret-up-down-regular")
+                    .font(.system(size: WZ.SizeIcon.xs))
+                    .foregroundStyle(theme.textMuted)
+            }
+            .contentShape(Rectangle())
+    }
+
+    private var serverName: String {
+        (session.userId ?? "").split(separator: ":").dropFirst().joined(separator: ":")
     }
 }
 

@@ -72,7 +72,7 @@ struct SettingsView: View {
                     NavigationLink(value: Page.profile) {
                         HStack(spacing: WZ.Space.space5) {
                             let name = session.displayName ?? session.userId ?? ""
-                            AvatarView(name: name, url: session.avatarUrl, size: WZ.SizeAvatar.lg)
+                            AvatarView(name: name, url: session.avatarUrl, size: WZ.SizeAvatar.lg, presenceOf: session.userId)
                             VStack(alignment: .leading, spacing: WZ.Space.space1) {
                                 Text(name)
                                     .font(.wizard(WZ.FontSize.xxl, .semibold))

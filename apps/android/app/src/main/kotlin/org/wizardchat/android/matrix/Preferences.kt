@@ -20,6 +20,7 @@ import org.wizardchat.android.ui.theme.ThemeChoice
 import org.wizardchat.android.ui.theme.WizardTheme
 import org.wizardchat.android.ui.theme.fallbackTheme
 import org.wizardchat.android.ui.theme.themeFrom
+import org.wizardchat.core.Presence
 import org.wizardchat.core.Subscription
 import org.wizardchat.core.SyncedSettings
 import org.wizardchat.core.WizardClient
@@ -29,6 +30,7 @@ enum class MessageLayout { modern, classic, compact }
 enum class Density { compact, default, spacious }
 enum class ReducedMotion { system, on, off }
 enum class MediaVisibility { always, private, never }
+enum class PresenceOverride { auto, online, unavailable, offline }
 enum class TimeFormat { automatic, twelveHour, twentyFourHour }
 
 /** Settings on this device, and the ones synced through account data */
@@ -69,7 +71,8 @@ class AppPreferences(context: Context) {
     var typingIndicators by pref(defaults.getBoolean("typingIndicators", true), synced = true) { putBoolean("typingIndicators", it) }
     var sendReadReceipts by pref(defaults.getBoolean("sendReadReceipts", true), synced = true) { putBoolean("sendReadReceipts", it) }
     var mediaVisibility by pref(enumPref("mediaVisibility", MediaVisibility.always), synced = true) { putString("mediaVisibility", it.name) }
-    var showPresence by pref(defaults.getBoolean("showPresence", true)) { putBoolean("showPresence", it) }
+    var presenceOverride by pref(enumPref("presenceOverride", PresenceOverride.auto)) { putString("presenceOverride", it.name) }
+    var showPresenceDots by pref(defaults.getBoolean("showPresenceDots", true), synced = true) { putBoolean("showPresenceDots", it) }
     var notificationSounds by pref(defaults.getBoolean("notificationSounds", true)) { putBoolean("notificationSounds", it) }
     var notificationBanners by pref(defaults.getBoolean("notificationBanners", true)) { putBoolean("notificationBanners", it) }
     var language by pref(defaults.getString("language", "") ?: "", synced = true) {
@@ -149,6 +152,20 @@ class AppPreferences(context: Context) {
         ReducedMotion.off -> false
     }
 
+    fun presenceSupported(userId: String): Boolean? =
+        if (defaults.contains("presenceSupported.$userId")) defaults.getBoolean("presenceSupported.$userId", false) else null
+
+    fun setPresenceSupported(userId: String, supported: Boolean) {
+        defaults.edit().putBoolean("presenceSupported.$userId", supported).apply()
+    }
+
+    fun ownPresence(active: Boolean): Presence = when (presenceOverride) {
+        PresenceOverride.auto -> if (active) Presence.online else Presence.unavailable
+        PresenceOverride.online -> Presence.online
+        PresenceOverride.unavailable -> Presence.unavailable
+        PresenceOverride.offline -> Presence.offline
+    }
+
     val syncedSettings: SyncedSettings
         get() = SyncedSettings(
             language = language.ifEmpty { "system" },
@@ -159,6 +176,7 @@ class AppPreferences(context: Context) {
             prettifyLinks = prettifyLinks,
             showRoomAvatars = showRoomAvatars,
             mergeHomeAndDms = mergeHomeAndDms,
+            showPresenceDots = showPresenceDots,
             colorUsernames = colorUsernames,
             groupImages = groupImages,
             largeEmoji = largeEmoji,
@@ -202,6 +220,7 @@ class AppPreferences(context: Context) {
             settings.prettifyLinks?.let { if (it != prettifyLinks) prettifyLinks = it }
             settings.showRoomAvatars?.let { if (it != showRoomAvatars) showRoomAvatars = it }
             settings.mergeHomeAndDms?.let { if (it != mergeHomeAndDms) mergeHomeAndDms = it }
+            settings.showPresenceDots?.let { if (it != showPresenceDots) showPresenceDots = it }
             settings.colorUsernames?.let { if (it != colorUsernames) colorUsernames = it }
             settings.groupImages?.let { if (it != groupImages) groupImages = it }
             settings.largeEmoji?.let { if (it != largeEmoji) largeEmoji = it }

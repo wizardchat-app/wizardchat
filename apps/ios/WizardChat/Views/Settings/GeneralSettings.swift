@@ -170,6 +170,10 @@ struct AppearanceSettings: View {
                 SettingsDivider()
                 ToggleRow(label: "settings.appearance.mergeHomeAndDms", isOn: $prefs.mergeHomeAndDms)
             }
+
+            SettingsSection(note: "settings.appearance.showPresenceDotsNote") {
+                ToggleRow(label: "settings.appearance.showPresenceDots", isOn: $prefs.showPresenceDots)
+            }
         }
     }
 }
@@ -257,9 +261,6 @@ struct PrivacySettings: View {
                 PickerRow(label: "settings.privacy.mediaVisibility", selection: $prefs.mediaVisibility,
                           options: [(.always, "settings.privacy.mediaVisibilityAlways"), (.private, "settings.privacy.mediaVisibilityPrivate"), (.never, "settings.privacy.mediaVisibilityNever")])
             }
-            SettingsSection(title: "settings.privacy.other", note: "settings.privacy.presenceNote") {
-                ToggleRow(label: "settings.privacy.presence", isOn: $prefs.showPresence)
-            }
             if inviteBlockingType != nil {
                 SettingsSection(note: "settings.privacy.blockInvitesNote", status: blockInvitesError.map { ($0, true) }) {
                     ToggleRow(label: "settings.privacy.blockInvites",
@@ -276,9 +277,6 @@ struct PrivacySettings: View {
                 }
                 ForEach(ignored, id: \.userId) { user in ignoredRow(user) }
             }
-        }
-        .onChange(of: prefs.showPresence) { _, visible in
-            Task { await session.applyPresence(visible) }
         }
         .task { await loadIgnored() }
         .task { await loadInviteBlocking() }

@@ -100,6 +100,28 @@ fun Avatar(
     modifier: Modifier = Modifier,
     fallback: Bitmap? = null,
     initial: Boolean = false,
+    presenceOf: String? = null,
+    presenceRing: Color? = null,
+) {
+    if (presenceOf == null) {
+        AvatarImage(name, url, size, cornerRadius, modifier, fallback, initial)
+        return
+    }
+    Box(modifier.size(size)) {
+        AvatarImage(name, url, size, cornerRadius, Modifier, fallback, initial)
+        PresenceBadge(presenceOf, size, presenceRing, Modifier.align(Alignment.BottomEnd))
+    }
+}
+
+@Composable
+private fun AvatarImage(
+    name: String,
+    url: String?,
+    size: Dp,
+    cornerRadius: Dp?,
+    modifier: Modifier,
+    fallback: Bitmap?,
+    initial: Boolean,
 ) {
     val media = LocalMedia.current
     var image by remember(url, fallback) { mutableStateOf(url?.let { media?.cachedThumbnail(it) } ?: fallback) }

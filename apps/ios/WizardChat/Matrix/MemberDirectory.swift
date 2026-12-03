@@ -75,3 +75,51 @@ final class StatusDirectory {
         return status
     }
 }
+
+/// Others' presence for the avatars on screen, refreshed every minute while shown
+@MainActor
+final class PresenceStore: ObservableObject {
+    private static let refreshInterval: TimeInterval = 60
+
+    @Published private(set) var states: [String: Presence] = [:]
+    /// `nil` until the server has been asked
+    @Published private(set) var supported: Bool?
+
+    private var client: WizardClient?
+    private var fetchedAt: [String: Date] = [:]
+    private var pending: Set<String> = []
+
+    var visible: Bool { supported == true }
+
+    /// Shows the last known answer right away; the check itself sets you online, so send your status after it
+    func start(_ client: WizardClient?, userId: String?) async {
+        self.client = client
+        states = [:]
+        fetchedAt = [:]
+        let key = userId.map { "presenceSupported.\($0)" }
+        supported = key.flatMap { UserDefaults.standard.object(forKey: $0) as? Bool }
+        guard let client else { return }
+        let supported = (try? await client.presenceSupported()) ?? false
+        guard self.client === client else { return }
+        self.supported = supported
+        if let key { UserDefaults.standard.set(supported, forKey: key) }
+    }
+
+    func track(_ userId: String) async {
+        while !Task.isCancelled {
+            await refresh(userId)
+            try? await Task.sleep(for: .seconds(Self.refreshInterval))
+        }
+    }
+
+    private func refresh(_ userId: String) async {
+        guard visible, let client, !pending.contains(userId) else { return }
+        if let at = fetchedAt[userId], Date.now.timeIntervalSince(at) < Self.refreshInterval - 1 { return }
+        pending.insert(userId)
+        let info = try? await client.presence(userId: userId)
+        pending.remove(userId)
+        guard self.client === client else { return }
+        fetchedAt[userId] = .now
+        if let state = info?.state, states[userId] != state { states[userId] = state }
+    }
+}

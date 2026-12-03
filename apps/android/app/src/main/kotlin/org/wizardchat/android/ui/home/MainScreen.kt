@@ -93,6 +93,9 @@ import org.wizardchat.android.ui.voice.VoiceRoomScreen
 import org.wizardchat.tokens.WZ
 import org.wizardchat.android.ui.MentionBadge
 import org.wizardchat.android.matrix.unreadState
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ProcessLifecycleOwner
+import org.wizardchat.android.matrix.PresenceStore
 
 enum class Tab { home, dms, spaces, me }
 
@@ -208,12 +211,19 @@ fun MainScreen(roomList: RoomListModel) {
         if (roomList.isLoaded) org.wizardchat.android.matrix.ShareShortcuts.publish(context, userId, recentRooms, session.media)
     }
 
+    LaunchedEffect(session.client, prefs.presenceOverride) {
+        if (session.client == null) return@LaunchedEffect
+        val active = ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        session.applyPresence(prefs.ownPresence(active))
+    }
     LaunchedEffect(session.client) {
         val client = session.client ?: return@LaunchedEffect
         session.loadSyncedSettings()?.let(prefs::applySynced)
         prefs.onSyncedSettingsChange = { settings -> session.saveSyncedSettings(settings) }
         prefs.watchSynced(client)
-        session.applyPresence(prefs.showPresence)
+        PresenceStore.start(client, session.userId, prefs)
+        val active = ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        session.applyPresence(prefs.ownPresence(active))
         notifier.start(roomList, prefs)
         calls.watchIncoming(client)
         RecentEmoji.shared.start(client)

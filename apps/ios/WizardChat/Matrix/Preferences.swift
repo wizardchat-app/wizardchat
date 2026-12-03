@@ -6,6 +6,7 @@ enum MessageLayout: String, CaseIterable { case modern, classic, compact }
 enum Density: String, CaseIterable { case compact, `default`, spacious }
 enum ReducedMotion: String, CaseIterable { case system, on, off }
 enum MediaVisibility: String, CaseIterable { case always, `private`, never }
+enum PresenceOverride: String, CaseIterable { case auto, online, unavailable, offline }
 
 @MainActor
 final class AppPreferences: ObservableObject {
@@ -46,7 +47,8 @@ final class AppPreferences: ObservableObject {
     @Published var typingIndicators: Bool { didSet { save("typingIndicators", typingIndicators); syncIfNeeded() } }
     @Published var sendReadReceipts: Bool { didSet { save("sendReadReceipts", sendReadReceipts); syncIfNeeded() } }
     @Published var mediaVisibility: MediaVisibility { didSet { save("mediaVisibility", mediaVisibility.rawValue); syncIfNeeded() } }
-    @Published var showPresence: Bool { didSet { save("showPresence", showPresence) } }
+    @Published var presenceOverride: PresenceOverride { didSet { save("presenceOverride", presenceOverride.rawValue) } }
+    @Published var showPresenceDots: Bool { didSet { save("showPresenceDots", showPresenceDots); syncIfNeeded() } }
     @Published var notificationSounds: Bool { didSet { save("notificationSounds", notificationSounds) } }
     @Published var notificationBanners: Bool { didSet { save("notificationBanners", notificationBanners) } }
     @Published var language: String { didSet { save("language", language); applyLanguage(); syncIfNeeded() } }
@@ -92,7 +94,8 @@ final class AppPreferences: ObservableObject {
         typingIndicators = d.object(forKey: "typingIndicators") as? Bool ?? true
         sendReadReceipts = d.object(forKey: "sendReadReceipts") as? Bool ?? true
         mediaVisibility = MediaVisibility(rawValue: d.string(forKey: "mediaVisibility") ?? "") ?? .always
-        showPresence = d.object(forKey: "showPresence") as? Bool ?? true
+        presenceOverride = PresenceOverride(rawValue: d.string(forKey: "presenceOverride") ?? "") ?? .auto
+        showPresenceDots = d.object(forKey: "showPresenceDots") as? Bool ?? true
         notificationSounds = d.object(forKey: "notificationSounds") as? Bool ?? true
         notificationBanners = d.object(forKey: "notificationBanners") as? Bool ?? true
         language = d.string(forKey: "language") ?? ""
@@ -148,6 +151,15 @@ final class AppPreferences: ObservableObject {
     var roomAvatarSize: CGFloat { [Density.compact: 32, .default: 44, .spacious: 52][uiDensity]! }
     var roomRowPadding: CGFloat { [Density.compact: 6, .default: 9, .spacious: 12][uiDensity]! }
 
+    func ownPresence(active: Bool) -> Presence {
+        switch presenceOverride {
+        case .auto: return active ? .online : .unavailable
+        case .online: return .online
+        case .unavailable: return .unavailable
+        case .offline: return .offline
+        }
+    }
+
     func reducesMotion(systemSetting: Bool) -> Bool {
         switch reducedMotion {
         case .system: return systemSetting
@@ -166,6 +178,7 @@ final class AppPreferences: ObservableObject {
             prettifyLinks: prettifyLinks,
             showRoomAvatars: showRoomAvatars,
             mergeHomeAndDms: mergeHomeAndDms,
+            showPresenceDots: showPresenceDots,
             colorUsernames: colorUsernames,
             groupImages: groupImages,
             largeEmoji: largeEmoji,
@@ -209,6 +222,7 @@ final class AppPreferences: ObservableObject {
         apply(settings.prettifyLinks, to: \.prettifyLinks)
         apply(settings.showRoomAvatars, to: \.showRoomAvatars)
         apply(settings.mergeHomeAndDms, to: \.mergeHomeAndDms)
+        apply(settings.showPresenceDots, to: \.showPresenceDots)
         apply(settings.colorUsernames, to: \.colorUsernames)
         apply(settings.groupImages, to: \.groupImages)
         apply(settings.largeEmoji, to: \.largeEmoji)

@@ -55,6 +55,7 @@ import org.wizardchat.core.Member
 import org.wizardchat.core.MemberEntry
 import org.wizardchat.core.MutualRoom
 import org.wizardchat.tokens.WZ
+import org.wizardchat.android.ui.PresenceStatusMenu
 
 /** A room's members grouped by role (a page inside room or space settings) */
 @Composable
@@ -190,7 +191,7 @@ private fun MemberRow(member: Member, onClick: () -> Unit) {
         if (!own && !member.isInvite) fetched = StatusDirectory.status(member.userId, client)?.text
     }
     val status = if (own) session.customStatus?.text else fetched
-    PersonRow(member.displayName, member.userId, member.avatarUrl, onClick, subtitle = status, showUserId = false) {
+    PersonRow(member.displayName, member.userId, member.avatarUrl, onClick, subtitle = status, showUserId = false, presence = !member.isInvite) {
         RoleBadge(member.level)
     }
 }
@@ -377,7 +378,7 @@ fun UserProfileSheet(userId: String, roomId: String?, onDismiss: () -> Unit, onC
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(WZ.Space.space4),
                 ) {
-                    Avatar(name ?: userId, avatarUrl, WZ.SizeAvatar.xl)
+                    Avatar(name ?: userId, avatarUrl, WZ.SizeAvatar.xl, presenceOf = userId, presenceRing = theme.bgPrimary)
                     Text(
                         name ?: userId,
                         style = wizardFont(WZ.FontSize.xxl, FontWeight.Bold),
@@ -401,6 +402,9 @@ fun UserProfileSheet(userId: String, roomId: String?, onDismiss: () -> Unit, onC
                     }
                     if (isMember) RoleBadge(level)
                 }
+            }
+            if (isMe) {
+                item { GroupedSection { PresenceStatusMenu() } }
             }
             if (roomId != null && isMember && rights.canChange(level, isMe)) {
                 item {

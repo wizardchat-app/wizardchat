@@ -50,7 +50,8 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
         private set
     var customStatus by mutableStateOf<CustomStatus?>(null)
         private set
-    private var presenceVisible = true
+    var ownPresence by mutableStateOf(Presence.online)
+        private set
     private var statusExpiry: Job? = null
     var accounts by mutableStateOf<List<Account>>(emptyList())
         private set
@@ -324,14 +325,15 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
         }
     }
 
-    suspend fun applyPresence(visible: Boolean) {
-        presenceVisible = visible
-        runCatching { client?.setPresence(if (visible) Presence.online else Presence.offline, customStatus?.text) }
+    suspend fun applyPresence(presence: Presence) {
+        ownPresence = presence
+        // A PUT without status_msg clears it, so always send the current one (none while invisible)
+        runCatching { client?.setPresence(presence, if (presence == Presence.offline) "" else customStatus?.text.orEmpty()) }
     }
 
     suspend fun setCustomStatus(text: String, expiresAt: Long?) {
         val trimmed = text.trim()
-        val presence = if (presenceVisible) Presence.online else Presence.offline
+        val presence = ownPresence
         if (trimmed.isEmpty()) {
             requireClient.clearCustomStatus(presence)
             showCustomStatus(null)

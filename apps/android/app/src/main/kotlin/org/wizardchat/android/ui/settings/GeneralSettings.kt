@@ -222,6 +222,9 @@ internal fun AppearanceSettings(onBack: () -> Unit) {
             SettingsDivider()
             ToggleRow(tr("settings.appearance.mergeHomeAndDms"), prefs.mergeHomeAndDms, { prefs.mergeHomeAndDms = it })
         }
+        SettingsSection(note = tr("settings.appearance.showPresenceDotsNote")) {
+            ToggleRow(tr("settings.appearance.showPresenceDots"), prefs.showPresenceDots, { prefs.showPresenceDots = it })
+        }
     }
 }
 
@@ -450,11 +453,6 @@ internal fun AccessibilitySettings(onBack: () -> Unit) {
 internal fun PrivacySettings(onBack: () -> Unit) {
     val prefs = LocalPrefs.current
     val session = LocalSession.current
-    var presenceChanged by remember { mutableStateOf(false) }
-    LaunchedEffect(prefs.showPresence) {
-        if (presenceChanged) session.applyPresence(prefs.showPresence)
-        presenceChanged = true
-    }
     SettingsPage(tr("settings.privacy.title"), onBack) {
         SettingsSection(tr("settings.privacy.chat")) {
             ToggleRow(
@@ -477,9 +475,6 @@ internal fun PrivacySettings(onBack: () -> Unit) {
                 ),
                 { prefs.mediaVisibility = it },
             )
-        }
-        SettingsSection(tr("settings.privacy.other"), tr("settings.privacy.presenceNote")) {
-            ToggleRow(tr("settings.privacy.presence"), prefs.showPresence, { prefs.showPresence = it })
         }
         BlockInvitesSection()
         IgnoredUsersSection()

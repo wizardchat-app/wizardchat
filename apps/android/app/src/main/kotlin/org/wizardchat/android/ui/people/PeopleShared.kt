@@ -379,6 +379,7 @@ internal fun PersonRow(
     enabled: Boolean = true,
     subtitle: String? = null,
     showUserId: Boolean = true,
+    presence: Boolean = false,
     trailing: @Composable () -> Unit = {},
 ) {
     Row(
@@ -389,7 +390,7 @@ internal fun PersonRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
     ) {
-        org.wizardchat.android.ui.Avatar(name ?: userId, avatarUrl, WZ.SizeAvatar.md)
+        org.wizardchat.android.ui.Avatar(name ?: userId, avatarUrl, WZ.SizeAvatar.md, presenceOf = userId.takeIf { presence })
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(WZ.Space.space0)) {
             Text(
                 name ?: userId,

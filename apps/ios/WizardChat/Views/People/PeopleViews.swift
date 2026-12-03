@@ -163,7 +163,8 @@ private struct MemberRow: View {
 
     var body: some View {
         HStack(spacing: WZ.Space.space5) {
-            AvatarView(name: member.displayName ?? member.userId, url: member.avatarUrl, size: WZ.SizeAvatar.md)
+            AvatarView(name: member.displayName ?? member.userId, url: member.avatarUrl, size: WZ.SizeAvatar.md,
+                       presenceOf: member.isInvite ? nil : member.userId)
             VStack(alignment: .leading, spacing: WZ.Space.space0) {
                 Text(member.displayName ?? member.userId)
                     .font(.wizard(WZ.FontSize.lg, .medium))
@@ -257,7 +258,8 @@ struct UserProfileSheet: View {
             ThemedList {
                 Section {
                     VStack(spacing: WZ.Space.space4) {
-                        AvatarView(name: name ?? userId, url: avatarUrl, size: WZ.SizeAvatar.xl)
+                        AvatarView(name: name ?? userId, url: avatarUrl, size: WZ.SizeAvatar.xl,
+                                   presenceOf: userId, presenceRing: theme.groupedBackground)
                         Text(name ?? userId)
                             .font(.wizard(WZ.FontSize.xxl, .bold))
                             .foregroundStyle(theme.textPrimary)
@@ -282,6 +284,11 @@ struct UserProfileSheet: View {
                     }
                     .frame(maxWidth: .infinity)
                     .listRowBackground(Color.clear)
+                }
+                if isMe {
+                    Section {
+                        PresenceStatusMenu()
+                    }
                 }
                 if let roomId, isMember, rights.canChange(targetLevel: level, isSelf: isMe) {
                     Section {
