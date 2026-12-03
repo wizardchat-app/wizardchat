@@ -360,7 +360,7 @@ private fun PreviewMessage(
     val spacing = prefs.chatSpacing
     val isClassic = prefs.messageLayout == MessageLayout.classic
     val alignRight = isClassic && isOwn && prefs.alignOwnRight
-    val linkColor = if (isClassic && isOwn && theme.isDark) theme.textOnAccent else theme.linkColor
+    val linkColor = theme.linkColor
     val text = MessageText.attributed(
         body,
         prefs.prettifyLinks,
@@ -368,6 +368,7 @@ private fun PreviewMessage(
         mentions = listOf(MessageMention(mention, "", isOwn = mentionsMe)),
         mentionColors = MentionColors(theme.danger, if (isClassic && isOwn && theme.isDark) theme.textOnAccent else theme.accent),
         onMention = {},
+        underlineLinks = isClassic && isOwn && theme.isDark,
     )
     Row(
         Modifier

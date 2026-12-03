@@ -923,7 +923,7 @@ struct MessageRow: View {
             textContent
                 .font(.wizard(WZ.FontSize.lg * (isEmojiOnly ? 2.5 : 1) * scale))
                 .lineSpacing(3 * scale)
-                .tint(onAccent ? theme.textOnAccent : theme.linkColor)
+                .tint(theme.linkColor)
                 .padding(.horizontal, isClassic ? WZ.Space.space5 : 0)
                 .padding(.vertical, isClassic ? WZ.Space.space4 : 0)
                 .background {
@@ -1293,6 +1293,11 @@ enum MessageText {
             text[lower..<upper].backgroundColor = theme.danger.opacity(0.16)
             text[lower..<upper].inlinePresentationIntent = .stronglyEmphasized
         }
+        if onAccent {
+            for run in text.runs where run.link != nil && run.backgroundColor == nil {
+                text[run.range].underlineStyle = .single
+            }
+        }
         return text
     }
 
@@ -1586,7 +1591,7 @@ extension MessageText {
             }
             result += part
         }
-        return withMentions(result, [], theme: theme)
+        return withMentions(result, [], theme: theme, onAccent: style.onAccent)
     }
 }
 

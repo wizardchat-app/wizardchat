@@ -13,6 +13,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
@@ -87,6 +88,7 @@ object MessageText {
         mentions: List<MessageMention> = emptyList(),
         mentionColors: MentionColors? = null,
         onMention: ((String) -> Unit)? = null,
+        underlineLinks: Boolean = false,
     ): AnnotatedString {
         val parts = mutableListOf<Pair<String, String?>>()
         var cursor = 0
@@ -105,7 +107,7 @@ object MessageText {
             for ((part, url) in parts) {
                 val range = offset until offset + part.length
                 if (url != null && hidden.none { it.overlaps(range) }) {
-                    pushLink(LinkAnnotation.Url(url, TextLinkStyles(SpanStyle(color = linkColor))))
+                    pushLink(LinkAnnotation.Url(url, TextLinkStyles(SpanStyle(color = linkColor, textDecoration = if (underlineLinks) TextDecoration.Underline else null))))
                     append(part)
                     pop()
                     linked += range

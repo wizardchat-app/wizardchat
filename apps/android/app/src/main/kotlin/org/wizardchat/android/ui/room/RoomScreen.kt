@@ -1257,7 +1257,7 @@ private fun TextContent(
                 RichStyle(
                     text = style,
                     color = if (kind.isNotice) theme.textMuted else theme.textPrimary,
-                    linkColor = if (linkOnAccent) theme.textOnAccent else theme.linkColor,
+                    linkColor = theme.linkColor,
                     mentionColors = MentionColors(theme.danger, if (linkOnAccent) theme.textOnAccent else theme.accent),
                     mentions = entry.mentions,
                     revealSpoilers = spoilersRevealed || entry.spoilers.isEmpty(),
@@ -1268,6 +1268,7 @@ private fun TextContent(
                     roomName = { RoomLinks.knownName(it, session.roomList) },
                     codeBackground = theme.fill,
                     cover = theme.textMuted,
+                    underlineLinks = linkOnAccent,
                 ),
             )
             if (entry.isEdited) {
@@ -1283,7 +1284,7 @@ private fun TextContent(
     }
     when (val kind = entry.kind) {
         is ChatEntry.Kind.Message -> {
-            val linkColor = if (linkOnAccent) theme.textOnAccent else theme.linkColor
+            val linkColor = theme.linkColor
             val body = if (kind.isEmote) "* ${entry.senderName} ${kind.body}" else kind.body
             val text = MessageText.attributed(
                 body,
@@ -1294,6 +1295,7 @@ private fun TextContent(
                 entry.mentions,
                 MentionColors(theme.danger, if (linkOnAccent) theme.textOnAccent else theme.accent),
                 onMention,
+                underlineLinks = linkOnAccent,
             )
             val edited = tr("timeline.edited")
             val hint = if (entry.spoilers.isEmpty() || spoilersRevealed) null else tr("timeline.containsASpoilerTap")
@@ -1346,6 +1348,7 @@ private data class RichStyle(
     val roomName: (String) -> String? = { null },
     val codeBackground: Color,
     val cover: Color,
+    val underlineLinks: Boolean = false,
 )
 
 /** A formatted message as the web shows it: paragraphs, headings, quotes, lists and code blocks */
@@ -1488,7 +1491,7 @@ private fun richText(spans: List<RichSpan>, style: RichStyle): AnnotatedString =
                 pop()
             }
             link != null -> {
-                pushLink(LinkAnnotation.Url(link, TextLinkStyles(SpanStyle(color = style.linkColor))))
+                pushLink(LinkAnnotation.Url(link, TextLinkStyles(SpanStyle(color = style.linkColor, textDecoration = if (style.underlineLinks) TextDecoration.Underline else null))))
                 val pretty = if (style.prettifyLinks) MessageText.prettifiedLink(span.text, link) else null
                 withStyle(spanStyle) { append(pretty ?: span.text) }
                 pop()
