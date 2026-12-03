@@ -3,7 +3,7 @@ import { useAtomValue, useSetAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import { ImageIcon, PencilSimpleIcon, PlusCircleIcon, TrashIcon } from '@phosphor-icons/react';
 import { ownPresenceAtom, presenceOverrideAtom, presenceVisibleAtom } from '@/app/store/atoms';
-import { Avatar, useAvatarBlobUrl } from '@/app/components/Avatar';
+import { Avatar } from '@/app/components/Avatar';
 import { CopyButton } from '@/app/components/Button';
 import { Tooltip } from '@/app/components/Tooltip';
 import { useProfile } from '@/app/hooks/useProfile';
@@ -43,8 +43,7 @@ export function ProfileSettings() {
   const userId = profile?.userId ?? null;
   const { banner, saveBanner, removeBanner } = useUserBanner(client, userId);
   const { data: bannerSrc } = useUserBannerBlob(client, banner?.mxc);
-  const { data: avatarBlob } = useAvatarBlobUrl(profile?.avatarUrl ?? null, client);
-  const bannerGradient = useBannerGradient(avatarBlob, profile?.displayName ?? '');
+  const bannerGradient = useBannerGradient(client, profile?.avatarUrl, profile?.displayName ?? '');
 
   const statusText = useUserStatusText(client, userId);
   const openStatusDialog = useSetAtom(customStatusDialogOpenAtom);

@@ -229,6 +229,12 @@ rpc_methods! {
             Ok(Bytes(this.thumbnail(&mxc, width, height, crop.unwrap_or(false)).await?))
         }
 
+        /// A representative colour (`#rrggbb`) of an `mxc://` avatar, computed from its small
+        /// cropped thumbnail; null for greyscale or undecodable images.
+        call fn avatarColor(mxc: String) -> Option<String> {
+            this.avatar_color(&mxc).await
+        }
+
         /// The MIME type of media bytes, from their first bytes (images, audio, video, PDF).
         bare fn sniffMimeType(head: Bytes) -> Option<String> {
             Ok(crate::sniff_mime_type(&head).map(ToOwned::to_owned))

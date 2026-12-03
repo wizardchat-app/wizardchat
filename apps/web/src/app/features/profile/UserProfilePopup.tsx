@@ -115,7 +115,7 @@ export function UserProfilePopup() {
   const { banner } = useUserBanner(client, profileState?.userId ?? null);
   const { data: bannerSrc } = useUserBannerBlob(client, banner?.mxc);
   const { data: avatarBlob } = useAvatarBlobUrl(profile?.avatarMxc, client);
-  const bannerGradient = useBannerGradient(avatarBlob, profile?.displayName ?? '');
+  const bannerGradient = useBannerGradient(client, profile?.avatarMxc, profile?.displayName ?? '');
   const [bannerLightboxOpen, setBannerLightboxOpen] = useState(false);
 
   const showPresence = useAtomValue(presenceVisibleAtom);

@@ -19,7 +19,7 @@ import type { CallParticipant, RingState, TrackHandle } from '@/call/media';
 import type { ActiveCall } from '@/call/activeCall';
 import { useClient, useMembers, useRoom } from '@/app/data';
 import { isDmRoom } from '@/util/matrix';
-import { Avatar, useAvatarBlobUrl } from '@/app/components/Avatar';
+import { Avatar } from '@/app/components/Avatar';
 import { useBannerGradient } from '@/app/hooks/useBannerGradient';
 import { Tooltip } from '@/app/components/Tooltip';
 import {
@@ -89,8 +89,7 @@ interface WatchTile {
 type StageTile = ParticipantTile | WatchTile;
 
 function UserBackdrop({ name, mxc }: { name: string; mxc: string | null }) {
-  const { data: avatarSrc } = useAvatarBlobUrl(mxc, useClient());
-  const gradient = useBannerGradient(avatarSrc, name);
+  const gradient = useBannerGradient(useClient(), mxc, name);
   return <span className={css.backdrop} style={{ backgroundImage: gradient }} />;
 }
 

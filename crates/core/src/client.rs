@@ -1,4 +1,5 @@
 use std::{
+    collections::HashMap,
     sync::{Arc, Mutex},
     time::Duration,
 };
@@ -92,6 +93,7 @@ pub struct WizardClient {
     pub(crate) expected_rings: Mutex<crate::calls::ExpectedRings>,
     pub(crate) synced_settings: crate::synced_settings::SyncedSettingsState,
     pub(crate) synced_data: crate::synced_data::SyncedDataState,
+    avatar_colors: Mutex<HashMap<String, Option<String>>>,
 }
 
 impl WizardClient {
@@ -157,6 +159,7 @@ impl WizardClient {
             expected_rings: Mutex::new(Default::default()),
             synced_settings: Default::default(),
             synced_data: Default::default(),
+            avatar_colors: Mutex::new(HashMap::new()),
         }
     }
 
@@ -478,6 +481,19 @@ impl WizardClient {
             .media()
             .get_media_content(&request, true)
             .await?)
+    }
+
+    pub async fn avatar_color(&self, mxc: &str) -> Result<Option<String>> {
+        if let Some(color) = self.avatar_colors.lock().unwrap().get(mxc) {
+            return Ok(color.clone());
+        }
+        let bytes = self.thumbnail(mxc, 64, 64, true).await?;
+        let color = crate::avatar_color::representative_color(&bytes);
+        self.avatar_colors
+            .lock()
+            .unwrap()
+            .insert(mxc.to_owned(), color.clone());
+        Ok(color)
     }
 }
 

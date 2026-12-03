@@ -13,6 +13,7 @@
 mod account;
 mod audit_log;
 mod auth;
+mod avatar_color;
 mod call_history;
 mod call_log;
 mod calls;

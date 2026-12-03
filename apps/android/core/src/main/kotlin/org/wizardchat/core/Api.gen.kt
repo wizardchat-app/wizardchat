@@ -2248,6 +2248,13 @@ class WizardClient(handle: Long, props: JsonObject) : Remote(handle, props) {
     suspend fun thumbnail(mxc: String, width: Long, height: Long, crop: Boolean? = null): Bytes =
         Runtime.call("WizardClient.thumbnail", handle, listOf(Arg.value<String>(mxc), Arg.value<Long>(width), Arg.value<Long>(height), Arg.value<Boolean?>(crop)))
 
+    /**
+     * A representative colour (`#rrggbb`) of an `mxc://` avatar, computed from its small
+     * cropped thumbnail; null for greyscale or undecodable images.
+     */
+    suspend fun avatarColor(mxc: String): String? =
+        Runtime.call("WizardClient.avatarColor", handle, listOf(Arg.value<String>(mxc)))
+
     suspend fun userProfile(userId: String): UserProfile =
         Runtime.call("WizardClient.userProfile", handle, listOf(Arg.value<String>(userId)))
 

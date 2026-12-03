@@ -3385,6 +3385,12 @@ public final class WizardClient: Remote, @unchecked Sendable {
         try await call("WizardClient.thumbnail", [.value(mxc), .value(width), .value(height), .value(crop)])
     }
 
+    /// A representative colour (`#rrggbb`) of an `mxc://` avatar, computed from its small
+    /// cropped thumbnail; null for greyscale or undecodable images.
+    public func avatarColor(mxc: String) async throws -> String? {
+        try await call("WizardClient.avatarColor", [.value(mxc)])
+    }
+
     /// The MIME type of media bytes, from their first bytes (images, audio, video, PDF).
     public static func sniffMimeType(head: Data) async throws -> String? {
         try await Runtime.shared.call("WizardClient.sniffMimeType", this: nil, [.bytes(head)])
