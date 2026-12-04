@@ -86,7 +86,6 @@ export function ContextMenu() {
     return [...enabledIndexes(menu.items), ...enabledIndexes(submenuItems ?? [], totalMainCount)];
   }, [menu, submenuItems, totalMainCount]);
 
-  // Close on outside click, Escape, or scroll
   useEffect(() => {
     if (!menu) return;
 
@@ -104,8 +103,13 @@ export function ContextMenu() {
     const handleContextmenu = (e: MouseEvent) => {
       if (!isInsidePicker(e.target)) closeMenu();
     };
-    const handleScroll = (e: Event) => {
-      if (e.target instanceof Node && menuRef.current?.contains(e.target)) return;
+    const handleUserScroll = (e: Event) => {
+      if (
+        e.target instanceof Node &&
+        (menuRef.current?.contains(e.target) || submenuRef.current?.contains(e.target))
+      ) {
+        return;
+      }
       if (!isInsidePicker(e.target)) closeMenu();
     };
     const handleBlur = () => closeMenu();
@@ -114,14 +118,16 @@ export function ContextMenu() {
     document.addEventListener('contextmenu', handleContextmenu);
     document.addEventListener('keydown', handleKeyDown);
     window.addEventListener('blur', handleBlur);
-    window.addEventListener('scroll', handleScroll, true);
+    window.addEventListener('wheel', handleUserScroll, { capture: true, passive: true });
+    window.addEventListener('touchmove', handleUserScroll, { capture: true, passive: true });
 
     return () => {
       document.removeEventListener('mousedown', handleMousedown);
       document.removeEventListener('contextmenu', handleContextmenu);
       document.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('blur', handleBlur);
-      window.removeEventListener('scroll', handleScroll, true);
+      window.removeEventListener('wheel', handleUserScroll, true);
+      window.removeEventListener('touchmove', handleUserScroll, true);
     };
   }, [menu, closeMenu]);
 
