@@ -2514,6 +2514,7 @@ public struct SyncedSettings: Codable, Hashable, Sendable {
     /// `compact`, `default` or `spacious`
     public var uiDensity: String?
     public var showLastMessage: Bool?
+    public var spacesSidebar: Bool?
     public var autoplayGifs: Bool?
     /// `system`, `on` or `off`
     public var reducedMotion: String?
@@ -2521,7 +2522,7 @@ public struct SyncedSettings: Codable, Hashable, Sendable {
     public var theme: String?
     public var activeCustomTheme: String?
 
-    public init(language: String? = nil, messageLayout: String? = nil, typingIndicators: Bool? = nil, sendReadReceipts: Bool? = nil, mediaVisibility: String? = nil, streamerMode: String? = nil, prettifyLinks: Bool? = nil, markdown: Bool? = nil, showRoomAvatars: Bool? = nil, mergeHomeAndDms: Bool? = nil, showPresenceDots: Bool? = nil, colorUsernames: Bool? = nil, groupImages: Bool? = nil, stripPhotoMetadata: Bool? = nil, compressImages: Bool? = nil, largeEmoji: Bool? = nil, emoticonsToEmoji: Bool? = nil, showJoinLeave: Bool? = nil, showProfileChanges: Bool? = nil, customThemes: [JSONValue]? = nil, lightTheme: String? = nil, darkTheme: String? = nil, themedAppIcon: Bool? = nil, chatFontSize: Int? = nil, chatDensity: String? = nil, alignOwnRight: Bool? = nil, timeFormat: String? = nil, uiDensity: String? = nil, showLastMessage: Bool? = nil, autoplayGifs: Bool? = nil, reducedMotion: String? = nil, theme: String? = nil, activeCustomTheme: String? = nil) {
+    public init(language: String? = nil, messageLayout: String? = nil, typingIndicators: Bool? = nil, sendReadReceipts: Bool? = nil, mediaVisibility: String? = nil, streamerMode: String? = nil, prettifyLinks: Bool? = nil, markdown: Bool? = nil, showRoomAvatars: Bool? = nil, mergeHomeAndDms: Bool? = nil, showPresenceDots: Bool? = nil, colorUsernames: Bool? = nil, groupImages: Bool? = nil, stripPhotoMetadata: Bool? = nil, compressImages: Bool? = nil, largeEmoji: Bool? = nil, emoticonsToEmoji: Bool? = nil, showJoinLeave: Bool? = nil, showProfileChanges: Bool? = nil, customThemes: [JSONValue]? = nil, lightTheme: String? = nil, darkTheme: String? = nil, themedAppIcon: Bool? = nil, chatFontSize: Int? = nil, chatDensity: String? = nil, alignOwnRight: Bool? = nil, timeFormat: String? = nil, uiDensity: String? = nil, showLastMessage: Bool? = nil, spacesSidebar: Bool? = nil, autoplayGifs: Bool? = nil, reducedMotion: String? = nil, theme: String? = nil, activeCustomTheme: String? = nil) {
         self.language = language
         self.messageLayout = messageLayout
         self.typingIndicators = typingIndicators
@@ -2551,6 +2552,7 @@ public struct SyncedSettings: Codable, Hashable, Sendable {
         self.timeFormat = timeFormat
         self.uiDensity = uiDensity
         self.showLastMessage = showLastMessage
+        self.spacesSidebar = spacesSidebar
         self.autoplayGifs = autoplayGifs
         self.reducedMotion = reducedMotion
         self.theme = theme
@@ -3901,6 +3903,10 @@ public final class WizardClient: Remote, @unchecked Sendable {
 
     public func setHomeOrder(roomIds: [String]) async throws {
         _ = try await call("WizardClient.setHomeOrder", [.value(roomIds)]) as Empty
+    }
+
+    public func moveSpace(spaceId: String, index: Int) async throws {
+        _ = try await call("WizardClient.moveSpace", [.value(spaceId), .value(index)]) as Empty
     }
 
     public func syncedSettings() async throws -> SyncedSettings {

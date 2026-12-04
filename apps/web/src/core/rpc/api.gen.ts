@@ -1327,6 +1327,7 @@ export type SyncedSettings = {
    */
   uiDensity?: string | null;
   showLastMessage?: boolean | null;
+  spacesSidebar?: boolean | null;
   autoplayGifs?: boolean | null;
   /**
    * `system`, `on` or `off`
@@ -2528,6 +2529,10 @@ export class WizardClient extends Remote {
 
   setHomeOrder(roomIds: Array<string>): Promise<void> {
     return runtime.call('WizardClient.setHomeOrder', this, [roomIds]) as Promise<void>;
+  }
+
+  moveSpace(spaceId: string, index: number): Promise<void> {
+    return runtime.call('WizardClient.moveSpace', this, [spaceId, index]) as Promise<void>;
   }
 
   syncedSettings(): Promise<SyncedSettings> {

@@ -373,7 +373,7 @@ private fun TabContent(
                 null -> when (tab) {
                     Tab.home -> RoomListScreen(roomList, SidebarSelection.Home, onOpenInbox, onJoin, onExplore)
                     Tab.dms -> RoomListScreen(roomList, SidebarSelection.Dms, onOpenInbox)
-                    else -> SpacesScreen(roomList, onCreateSpace = onCreateSpace, onExplore = onExplore)
+                    else -> SpacesScreen(roomList, onCreateSpace = onCreateSpace, onExplore = onExplore, onJoin = onJoin)
                 }
                 is Route.Space -> RoomListScreen(roomList, SidebarSelection.Space(route.id), null, onJoin)
                 is Route.Room, is Route.Chat -> {

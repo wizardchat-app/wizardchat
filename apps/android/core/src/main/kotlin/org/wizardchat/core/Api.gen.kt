@@ -1625,6 +1625,7 @@ data class SyncedSettings(
     /** `compact`, `default` or `spacious` */
     val uiDensity: String? = null,
     val showLastMessage: Boolean? = null,
+    val spacesSidebar: Boolean? = null,
     val autoplayGifs: Boolean? = null,
     /** `system`, `on` or `off` */
     val reducedMotion: String? = null,
@@ -2691,6 +2692,10 @@ class WizardClient(handle: Long, props: JsonObject) : Remote(handle, props) {
 
     suspend fun setHomeOrder(roomIds: List<String>) {
         Runtime.callUnit("WizardClient.setHomeOrder", handle, listOf(Arg.value<List<String>>(roomIds)))
+    }
+
+    suspend fun moveSpace(spaceId: String, index: Long) {
+        Runtime.callUnit("WizardClient.moveSpace", handle, listOf(Arg.value<String>(spaceId), Arg.value<Long>(index)))
     }
 
     suspend fun syncedSettings(): SyncedSettings =

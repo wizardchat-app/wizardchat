@@ -66,6 +66,8 @@ class AppPreferences(context: Context) {
     var showRoomAvatars by pref(defaults.getBoolean("showRoomAvatars", true), synced = true) { putBoolean("showRoomAvatars", it) }
     var showLastMessage by pref(defaults.getBoolean("showLastMessage", false), synced = true) { putBoolean("showLastMessage", it) }
     var mergeHomeAndDms by pref(defaults.getBoolean("mergeHomeAndDms", false), synced = true) { putBoolean("mergeHomeAndDms", it) }
+    var spacesSidebar by pref(defaults.getBoolean("spacesSidebar", false), synced = true) { putBoolean("spacesSidebar", it) }
+    var spacesSidebarSpace by pref(defaults.getString("spacesSidebarSpace", "") ?: "") { putString("spacesSidebarSpace", it) }
     var reducedMotion by pref(enumPref("reducedMotion", ReducedMotion.system), synced = true) { putString("reducedMotion", it.name) }
     var autoplayGifs by pref(defaults.getBoolean("autoplayGifs", true), synced = true) { putBoolean("autoplayGifs", it) }
     var typingIndicators by pref(defaults.getBoolean("typingIndicators", true), synced = true) { putBoolean("typingIndicators", it) }
@@ -192,6 +194,7 @@ class AppPreferences(context: Context) {
             timeFormat = SYNCED_TIME_FORMATS.getValue(timeFormat),
             uiDensity = uiDensity.name,
             showLastMessage = showLastMessage,
+            spacesSidebar = spacesSidebar,
             autoplayGifs = autoplayGifs,
             reducedMotion = reducedMotion.name,
         )
@@ -237,6 +240,7 @@ class AppPreferences(context: Context) {
                 ?.let { if (it != timeFormat) timeFormat = it }
             settings.uiDensity?.let { enumOf<Density>(it) }?.let { if (it != uiDensity) uiDensity = it }
             settings.showLastMessage?.let { if (it != showLastMessage) showLastMessage = it }
+            settings.spacesSidebar?.let { if (it != spacesSidebar) spacesSidebar = it }
             settings.autoplayGifs?.let { if (it != autoplayGifs) autoplayGifs = it }
             settings.reducedMotion?.let { enumOf<ReducedMotion>(it) }?.let { if (it != reducedMotion) reducedMotion = it }
         } finally {

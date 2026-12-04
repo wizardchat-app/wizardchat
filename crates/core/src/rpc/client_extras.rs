@@ -74,6 +74,10 @@ rpc_methods! {
             this.set_home_order(room_ids).await
         }
 
+        call fn moveSpace(space_id: String, index: u32) -> () {
+            this.move_space(&space_id, index as usize).await
+        }
+
         call fn syncedSettings() -> SyncedSettings {
             this.synced_settings().await
         }

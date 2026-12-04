@@ -169,6 +169,8 @@ struct AppearanceSettings: View {
                 ToggleRow(label: "settings.appearance.showLastMessage", isOn: $prefs.showLastMessage)
                 SettingsDivider()
                 ToggleRow(label: "settings.appearance.mergeHomeAndDms", isOn: $prefs.mergeHomeAndDms)
+                SettingsDivider()
+                ToggleRow(label: "settings.appearance.spacesSidebar", isOn: $prefs.spacesSidebar)
             }
 
             SettingsSection(note: "settings.appearance.showPresenceDotsNote") {

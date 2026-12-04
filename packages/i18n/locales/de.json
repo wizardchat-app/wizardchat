@@ -1636,7 +1636,8 @@
       "chat": "Chat",
       "interface": "Oberfläche",
       "showLastMessage": "Nachrichtenvorschau anzeigen",
-      "mergeHomeAndDms": "Direktnachrichten in Home anzeigen"
+      "mergeHomeAndDms": "Direktnachrichten in Home anzeigen",
+      "spacesSidebar": "Spaces als Seitenleiste anzeigen"
     },
     "accessibility": {
       "title": "Barrierefreiheit",

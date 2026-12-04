@@ -103,6 +103,8 @@ fun RoomListScreen(
     onOpenInbox: (() -> Unit)?,
     onJoin: (() -> Unit)? = null,
     onExplore: (() -> Unit)? = null,
+    embedded: Boolean = false,
+    leading: (@Composable () -> Unit)? = null,
 ) {
     val prefs = LocalPrefs.current
     val navigator = LocalNavigator.current
@@ -164,9 +166,9 @@ fun RoomListScreen(
 
     Column(Modifier.fillMaxSize().background(theme.bgPrimary)) {
         WizardTopBar(
-            title,
-            large = true,
-            onBack = if (spaceId != null) navigator.pop else null,
+            if (embedded) "" else title,
+            large = !embedded,
+            onBack = if (spaceId != null && !embedded) navigator.pop else null,
         ) {
             Box {
                 BarButton("plus", tr("nav.new"), { menuOpen = true })
@@ -195,104 +197,122 @@ fun RoomListScreen(
             tr("nav.searchPlaceholder"),
             Modifier.padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space2),
         )
-        Box(Modifier.weight(1f)) {
-            LazyColumn(
-                Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = LocalBottomBarInset.current + WZ.Space.space6),
-            ) {
-                if (onOpenInbox != null) {
-                    item(key = "verify") {
-                        Box(Modifier.padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space2)) {
-                            VerificationBanner { showVerify = true }
-                        }
-                    }
-                }
-                if (selection == SidebarSelection.Home && search.isBlank() && roomList.isLoaded) {
-                    item(key = "active-now") { ActiveNowSection(roomList) }
-                    val recent = recentRooms(roomList.joinedRooms)
-                    if (recent.isNotEmpty()) {
-                        item(key = "jump-back-in") { JumpBackInSection(recent) }
-                    } else if (onJoin != null && onExplore != null) {
-                        item(key = "starter-actions") {
-                            StarterActionsSection({ showNewMessage = true }, onJoin, onExplore)
-                        }
-                    }
-                }
-                if (!roomList.isLoaded) {
-                    items(8) { Box(Modifier.padding(horizontal = WZ.Space.space6)) { SkeletonRow() } }
-                } else if (rooms.isEmpty()) {
-                    val emptyRooms = RoomGroup(RoomGroup.Kind.Rooms, emptyList())
-                    val sectioned = selection != SidebarSelection.Dms && search.isBlank()
-                    val hasRoomsGroup = groups.any { it.kind == RoomGroup.Kind.Rooms }
-                    if (sectioned && !hasRoomsGroup) {
-                        item(key = "header-empty") {
-                            GroupHeader(
-                                emptyRooms,
-                                listOf(emptyRooms.id),
-                                closed = collapseKey(emptyRooms) in collapsed,
-                                onToggle = { toggle(emptyRooms) },
-                                onRename = {},
-                                onMove = {},
-                                onDelete = {},
+        Row(Modifier.weight(1f)) {
+            leading?.invoke()
+            Box(Modifier.weight(1f)) {
+                LazyColumn(
+                    Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(bottom = LocalBottomBarInset.current + WZ.Space.space6),
+                ) {
+                    if (embedded) {
+                        item(key = "title") {
+                            Text(
+                                title,
+                                Modifier
+                                    .padding(horizontal = WZ.Space.space6)
+                                    .padding(top = WZ.Space.space2, bottom = WZ.Space.space2)
+                                    .semantics { heading() },
+                                style = wizardFont(WZ.FontSize.xxl, FontWeight.Bold),
+                                color = theme.textPrimary,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
-                    if (!sectioned || (!hasRoomsGroup && collapseKey(emptyRooms) !in collapsed)) {
-                        item(key = "empty") {
-                            Note(
-                                tr(if (selection == SidebarSelection.Dms) "nav.noDirectMessagesYet" else "nav.noRoomsHereYet"),
-                                Modifier.padding(vertical = if (sectioned) WZ.Space.space6 else WZ.Space.space9),
+                    if (onOpenInbox != null) {
+                        item(key = "verify") {
+                            Box(Modifier.padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space2)) {
+                                VerificationBanner { showVerify = true }
+                            }
+                        }
+                    }
+                    if (selection == SidebarSelection.Home && search.isBlank() && roomList.isLoaded) {
+                        item(key = "active-now") { ActiveNowSection(roomList) }
+                        val recent = recentRooms(roomList.joinedRooms)
+                        if (recent.isNotEmpty()) {
+                            item(key = "jump-back-in") { JumpBackInSection(recent) }
+                        } else if (onJoin != null && onExplore != null) {
+                            item(key = "starter-actions") {
+                                StarterActionsSection({ showNewMessage = true }, onJoin, onExplore)
+                            }
+                        }
+                    }
+                    if (!roomList.isLoaded) {
+                        items(8) { Box(Modifier.padding(horizontal = WZ.Space.space6)) { SkeletonRow() } }
+                    } else if (rooms.isEmpty()) {
+                        val emptyRooms = RoomGroup(RoomGroup.Kind.Rooms, emptyList())
+                        val sectioned = selection != SidebarSelection.Dms && search.isBlank()
+                        val hasRoomsGroup = groups.any { it.kind == RoomGroup.Kind.Rooms }
+                        if (sectioned && !hasRoomsGroup) {
+                            item(key = "header-empty") {
+                                GroupHeader(
+                                    emptyRooms,
+                                    listOf(emptyRooms.id),
+                                    closed = collapseKey(emptyRooms) in collapsed,
+                                    onToggle = { toggle(emptyRooms) },
+                                    onRename = {},
+                                    onMove = {},
+                                    onDelete = {},
+                                )
+                            }
+                        }
+                        if (!sectioned || (!hasRoomsGroup && collapseKey(emptyRooms) !in collapsed)) {
+                            item(key = "empty") {
+                                Note(
+                                    tr(if (selection == SidebarSelection.Dms) "nav.noDirectMessagesYet" else "nav.noRoomsHereYet"),
+                                    Modifier.padding(vertical = if (sectioned) WZ.Space.space6 else WZ.Space.space9),
+                                )
+                            }
+                        }
+                    }
+                    val headers = selection != SidebarSelection.Dms
+                    groups.forEach { group ->
+                        if (headers) {
+                            item(key = "header-${group.id}") {
+                                GroupHeader(
+                                    group,
+                                    anchors,
+                                    closed = collapseKey(group) in collapsed && !reordering,
+                                    onToggle = { if (!reordering) toggle(group) },
+                                    onRename = { renaming = it },
+                                    onMove = { offset -> sectionTask { roomList.moveGroup(group.id, offset, groups) } },
+                                    onDelete = { deleting = it },
+                                )
+                            }
+                        }
+                        val closed = headers && collapseKey(group) in collapsed && !reordering
+                        val builtIn = group.kind == RoomGroup.Kind.Rooms || group.kind == RoomGroup.Kind.Dms
+                        if (headers && !closed && builtIn && group.rooms.isEmpty() && search.isBlank()) {
+                            item(key = "empty-${group.id}") {
+                                Note(
+                                    tr(if (group.kind == RoomGroup.Kind.Dms) "nav.noDirectMessagesYet" else "nav.noRoomsHereYet"),
+                                    Modifier.padding(vertical = WZ.Space.space6),
+                                )
+                            }
+                        }
+                        val shown = if (closed) emptyList() else group.rooms
+                        itemsIndexed(shown, key = { _, room -> room.id }) { index, room ->
+                            SwipeableRoomRow(
+                                room,
+                                showsHashIcon = !prefs.showRoomAvatars && !room.isDirect,
+                                onOpen = { navigator.push(Route.Room(room.id)) },
+                                onOpenChat = { navigator.push(Route.Chat(room.id)) },
+                                onInvite = { invitingRoom = room },
+                                onToggleRead = { read -> scope.launch { roomList.setRead(room, read) } },
+                                onLeave = { leaving = room },
+                                onOpenSettings = { settingsRoom = room },
+                                onToggleFavourite = { sectionTask { roomList.client.setFavourite(room.id, !room.isFavourite) } },
+                                onMoveToSection = if (selection == SidebarSelection.Dms) null else ({ movingRoom = room }),
+                                notificationMode = roomList.notificationMode(room),
+                                onSetNotificationMode = { mode -> scope.launch { roomList.setNotificationMode(room, mode) } },
+                                reorder = if (canReorder(group)) ({ offset -> move(group, index, offset) }) else null,
                             )
                         }
                     }
                 }
-                val headers = selection != SidebarSelection.Dms
-                groups.forEach { group ->
-                    if (headers) {
-                        item(key = "header-${group.id}") {
-                            GroupHeader(
-                                group,
-                                anchors,
-                                closed = collapseKey(group) in collapsed && !reordering,
-                                onToggle = { if (!reordering) toggle(group) },
-                                onRename = { renaming = it },
-                                onMove = { offset -> sectionTask { roomList.moveGroup(group.id, offset, groups) } },
-                                onDelete = { deleting = it },
-                            )
-                        }
-                    }
-                    val closed = headers && collapseKey(group) in collapsed && !reordering
-                    val builtIn = group.kind == RoomGroup.Kind.Rooms || group.kind == RoomGroup.Kind.Dms
-                    if (headers && !closed && builtIn && group.rooms.isEmpty() && search.isBlank()) {
-                        item(key = "empty-${group.id}") {
-                            Note(
-                                tr(if (group.kind == RoomGroup.Kind.Dms) "nav.noDirectMessagesYet" else "nav.noRoomsHereYet"),
-                                Modifier.padding(vertical = WZ.Space.space6),
-                            )
-                        }
-                    }
-                    val shown = if (closed) emptyList() else group.rooms
-                    itemsIndexed(shown, key = { _, room -> room.id }) { index, room ->
-                        SwipeableRoomRow(
-                            room,
-                            showsHashIcon = !prefs.showRoomAvatars && !room.isDirect,
-                            onOpen = { navigator.push(Route.Room(room.id)) },
-                            onOpenChat = { navigator.push(Route.Chat(room.id)) },
-                            onInvite = { invitingRoom = room },
-                            onToggleRead = { read -> scope.launch { roomList.setRead(room, read) } },
-                            onLeave = { leaving = room },
-                            onOpenSettings = { settingsRoom = room },
-                            onToggleFavourite = { sectionTask { roomList.client.setFavourite(room.id, !room.isFavourite) } },
-                            onMoveToSection = if (selection == SidebarSelection.Dms) null else ({ movingRoom = room }),
-                            notificationMode = roomList.notificationMode(room),
-                            onSetNotificationMode = { mode -> scope.launch { roomList.setNotificationMode(room, mode) } },
-                            reorder = if (canReorder(group)) ({ offset -> move(group, index, offset) }) else null,
-                        )
-                    }
+                if (search.isNotBlank()) {
+                    GlobalSearchResults(roomList, search.trim(), onOpenRoom = { navigator.openRoom(it) })
                 }
-            }
-            if (search.isNotBlank()) {
-                GlobalSearchResults(roomList, search.trim(), onOpenRoom = { navigator.openRoom(it) })
             }
         }
     }

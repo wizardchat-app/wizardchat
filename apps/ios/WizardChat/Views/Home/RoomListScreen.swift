@@ -14,6 +14,7 @@ struct RoomListScreen: View {
     var onOpenInbox: (() -> Void)?
     var onJoin: (() -> Void)?
     var onExplore: (() -> Void)?
+    var embedded = false
 
     @EnvironmentObject private var prefs: AppPreferences
     @EnvironmentObject private var notifier: MessageNotifier
@@ -63,6 +64,16 @@ struct RoomListScreen: View {
 
     var body: some View {
         List {
+            if embedded {
+                Text(title)
+                    .font(.wizard(WZ.FontSize.xxl, .bold))
+                    .foregroundStyle(theme.textPrimary)
+                    .lineLimit(2)
+                    .accessibilityAddTraits(.isHeader)
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 4, trailing: 16))
+            }
             if onOpenInbox != nil {
                 VerificationBanner()
                     .listRowBackground(Color.clear)
@@ -130,7 +141,7 @@ struct RoomListScreen: View {
         .environment(\.defaultMinListHeaderHeight, 0)
         .scrollContentBackground(.hidden)
         .background(theme.bgPrimary.ignoresSafeArea())
-        .modifier(RootTitle(title: title, isRoot: spaceId == nil))
+        .modifier(RootTitle(title: title, isRoot: spaceId == nil, embedded: embedded))
         // Under the title: iOS 26 would otherwise put it at the bottom, behind the tab island.
         // Typing searches everything, not just this list.
         .overlay {
@@ -619,9 +630,12 @@ struct SkeletonRow: View {
 private struct RootTitle: ViewModifier {
     let title: String
     let isRoot: Bool
+    var embedded = false
 
     func body(content: Content) -> some View {
-        if isRoot {
+        if embedded {
+            content.navigationBarTitleDisplayMode(.inline)
+        } else if isRoot {
             content.tabTitle(title)
         } else {
             content.navigationTitle(title).navigationBarTitleDisplayMode(.large)

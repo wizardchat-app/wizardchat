@@ -15,7 +15,7 @@ const FORM_FACTOR_EVENT: &str = "org.wizardchat.settings.mobile";
 #[cfg(not(any(target_os = "ios", target_os = "android")))]
 const FORM_FACTOR_EVENT: &str = "org.wizardchat.settings.desktop";
 
-const FORM_FACTOR_KEYS: [&str; 9] = [
+const FORM_FACTOR_KEYS: [&str; 10] = [
     "messageLayout",
     "groupImages",
     "chatDensity",
@@ -25,6 +25,7 @@ const FORM_FACTOR_KEYS: [&str; 9] = [
     "showLastMessage",
     "streamerMode",
     "themedAppIcon",
+    "spacesSidebar",
 ];
 
 #[cfg(any(target_os = "ios", target_os = "android"))]
@@ -135,6 +136,9 @@ pub struct SyncedSettings {
     pub show_last_message: Option<bool>,
     #[cfg_attr(feature = "typegen", specta(optional))]
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub spaces_sidebar: Option<bool>,
+    #[cfg_attr(feature = "typegen", specta(optional))]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub autoplay_gifs: Option<bool>,
     /// `system`, `on` or `off`
     #[cfg_attr(feature = "typegen", specta(optional))]
@@ -206,6 +210,7 @@ impl SyncedSettings {
             time_format: one_of("timeFormat", &["auto", "12h", "24h"]),
             ui_density: one_of("uiDensity", &["compact", "default", "spacious"]),
             show_last_message: bool_of("showLastMessage"),
+            spaces_sidebar: bool_of("spacesSidebar"),
             autoplay_gifs: bool_of("autoplayGifs"),
             reduced_motion: one_of("reducedMotion", &["system", "on", "off"]),
             theme: string_of("theme").map(str::to_owned),

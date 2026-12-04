@@ -199,7 +199,7 @@ struct MainTabView: View {
                                                onJoin: openJoin, onExplore: { showExplore = true })
                     case .dms: RoomListScreen(roomList: roomList, selection: .dms) { showInbox = true }
                     default: SpacesScreen(roomList: roomList, onCreateSpace: openCreateOrJoin,
-                                          onExplore: { showExplore = true })
+                                          onExplore: { showExplore = true }, onJoin: openJoin)
                     }
                 }
                 .navigationDestination(for: Route.self) { route in

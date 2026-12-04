@@ -42,6 +42,7 @@ final class AppPreferences: ObservableObject {
     @Published var showRoomAvatars: Bool { didSet { save("showRoomAvatars", showRoomAvatars); syncIfNeeded() } }
     @Published var showLastMessage: Bool { didSet { save("showLastMessage", showLastMessage); syncIfNeeded() } }
     @Published var mergeHomeAndDms: Bool { didSet { save("mergeHomeAndDms", mergeHomeAndDms); syncIfNeeded() } }
+    @Published var spacesSidebar: Bool { didSet { save("spacesSidebar", spacesSidebar); syncIfNeeded() } }
     @Published var reducedMotion: ReducedMotion { didSet { save("reducedMotion", reducedMotion.rawValue); syncIfNeeded() } }
     @Published var autoplayGifs: Bool { didSet { save("autoplayGifs", autoplayGifs); syncIfNeeded() } }
     @Published var typingIndicators: Bool { didSet { save("typingIndicators", typingIndicators); syncIfNeeded() } }
@@ -89,6 +90,7 @@ final class AppPreferences: ObservableObject {
         showRoomAvatars = d.object(forKey: "showRoomAvatars") as? Bool ?? true
         showLastMessage = d.bool(forKey: "showLastMessage")
         mergeHomeAndDms = d.bool(forKey: "mergeHomeAndDms")
+        spacesSidebar = d.bool(forKey: "spacesSidebar")
         reducedMotion = ReducedMotion(rawValue: d.string(forKey: "reducedMotion") ?? "") ?? .system
         autoplayGifs = d.object(forKey: "autoplayGifs") as? Bool ?? true
         typingIndicators = d.object(forKey: "typingIndicators") as? Bool ?? true
@@ -194,6 +196,7 @@ final class AppPreferences: ObservableObject {
             timeFormat: timeFormat == .automatic ? "auto" : timeFormat.rawValue,
             uiDensity: uiDensity.rawValue,
             showLastMessage: showLastMessage,
+            spacesSidebar: spacesSidebar,
             autoplayGifs: autoplayGifs,
             reducedMotion: reducedMotion.rawValue
         )
@@ -238,6 +241,7 @@ final class AppPreferences: ObservableObject {
         apply(settings.timeFormat.flatMap { TimeFormat(rawValue: $0 == "auto" ? "automatic" : $0) }, to: \.timeFormat)
         apply(settings.uiDensity.flatMap(Density.init(rawValue:)), to: \.uiDensity)
         apply(settings.showLastMessage, to: \.showLastMessage)
+        apply(settings.spacesSidebar, to: \.spacesSidebar)
         apply(settings.autoplayGifs, to: \.autoplayGifs)
         apply(settings.reducedMotion.flatMap(ReducedMotion.init(rawValue:)), to: \.reducedMotion)
         lastSynced = syncedSettings
