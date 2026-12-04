@@ -41,7 +41,8 @@ everything. Only when all builds pass does it publish, and the tag is created la
   (`wizardchat-desktop/<channel>/WizardChat_arm64.apk` and `..._foss.apk`), which Obtainium can follow, since it can't
   tell next releases from stable ones on the releases page
 - uploads the `gplay` bundle to Google Play (`publish-play` in `.gitlab/ci/mobile.yml`, `.gitlab/scripts/play-upload.py`),
-  to the track in `PLAY_TRACK` for the channel (both on `alpha`, closed testing, for now), with fixed release notes
+  to the track in `PLAY_TRACK` for the channel (both on `beta`, open testing, for now; builds are promoted to
+  production by hand in Play Console), with fixed release notes
 - with a stable release, rebuilds our own F-Droid repository (`.gitlab/ci/fdroid.yml`, `.gitlab/scripts/fdroid-repo.sh`)
   and publishes it on the project's GitLab Pages: the Google-free APK of this and the previous two stable releases, the
   metadata from `packaging/fdroid/` and the store screenshots, signed with the repository key
@@ -68,6 +69,9 @@ date: 2026-11-01
 
 ## A section
 ```
+
+Keep the notes short and concise: only new features and important changes, no small fixes or tweaks. Commit them
+as `chore(release): release notes for <version>`, e.g. `chore(release): release notes for 26.12.5`.
 
 CI needs `CLOUDFLARE_API_TOKEN` and
 `CLOUDFLARE_ACCOUNT_ID` (the Pages projects `wizardchat` and `wizardchat-next`) and the updater key. The updates are signed with Tauri's updater key, which CI reads from the `TAURI_SIGNING_PRIVATE_KEY`,

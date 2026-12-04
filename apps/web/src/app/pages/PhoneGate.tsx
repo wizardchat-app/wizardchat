@@ -3,12 +3,18 @@ import { useTranslation } from 'react-i18next';
 import { LogoHover } from '@/app/components/AppLoading';
 import { Button } from '@/app/components/Button';
 import { isDesktop } from '@/bridge/desktop';
+import { GooglePlayBadge } from '@/app/features/getApps/GooglePlayBadge';
+import { WithoutGoogleLink } from '@/app/features/getApps/WithoutGoogleLink';
 import * as css from './PhoneGate.css';
 
 const IS_PHONE =
   !isDesktop &&
   ((navigator as { userAgentData?: { mobile?: boolean } }).userAgentData?.mobile ??
     /iPhone|iPod|Android.+Mobile/i.test(navigator.userAgent));
+
+const IS_ANDROID = /Android/i.test(navigator.userAgent);
+
+const DOWNLOADS_URL = `${import.meta.env.APP_HOME_URL}/download/#mobile`;
 
 export function PhoneGate({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
@@ -20,13 +26,21 @@ export function PhoneGate({ children }: { children: ReactNode }) {
         <LogoHover size={72} />
         <h1 className={css.title}>{t('phoneGate.title')}</h1>
         <p className={css.body}>{t('phoneGate.body')}</p>
-        <Button
-          fullWidth
-          size="lg"
-          onClick={() => window.location.assign(`${import.meta.env.APP_HOME_URL}/download/#mobile`)}
-        >
-          {t('phoneGate.getApp')}
-        </Button>
+        {IS_ANDROID ? (
+          <>
+            <GooglePlayBadge height={56} />
+            <div className={css.altLinks}>
+              <WithoutGoogleLink />
+              <a href={DOWNLOADS_URL} className={css.altLink}>
+                {t('phoneGate.allDownloads')}
+              </a>
+            </div>
+          </>
+        ) : (
+          <Button fullWidth size="lg" onClick={() => window.location.assign(DOWNLOADS_URL)}>
+            {t('phoneGate.getApp')}
+          </Button>
+        )}
       </div>
     </div>
   );

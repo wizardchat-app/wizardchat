@@ -37,3 +37,22 @@ export const body = style({
   lineHeight: 1.5,
   marginBottom: '8px',
 });
+
+export const altLinks = style({
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'center',
+  gap: '6px',
+});
+
+export const altLink = style({
+  color: vars.color.textMuted,
+  fontSize: vars.font.size.sm,
+  textDecoration: 'underline',
+  textUnderlineOffset: '3px',
+  selectors: {
+    '&:hover': {
+      color: vars.color.textPrimary,
+    },
+  },
+});

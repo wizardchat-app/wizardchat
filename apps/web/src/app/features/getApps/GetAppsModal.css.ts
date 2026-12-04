@@ -93,6 +93,10 @@ export const actions = style({
   marginTop: 'auto',
 });
 
+export const playBadge = style({
+  alignSelf: 'flex-start',
+});
+
 export const button = style({
   display: 'inline-flex',
   alignItems: 'center',

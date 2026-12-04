@@ -9,7 +9,6 @@ import {
   CheckCircleIcon,
   DownloadSimpleIcon,
   GlobeSimpleIcon,
-  GooglePlayLogoIcon,
   LinuxLogoIcon,
   WindowsLogoIcon,
 } from '@phosphor-icons/react';
@@ -18,8 +17,6 @@ import { Popover } from '@/app/components/Popover';
 import { getAppsOpenAtom } from '@/app/store/atoms';
 import { isDesktop } from '@/bridge/desktop';
 import {
-  ANDROID_BETA_URL,
-  ANDROID_OPTIONS_URL,
   IOS_OPTIONS_URL,
   RELEASES_URL,
   WEB_APP_URL,
@@ -28,6 +25,8 @@ import {
   type DesktopAsset,
   type DesktopPlatform,
 } from './releaseFeed';
+import { GooglePlayBadge } from './GooglePlayBadge';
+import { WithoutGoogleLink } from './WithoutGoogleLink';
 import * as css from './GetAppsModal.css';
 
 interface Variant {
@@ -212,14 +211,8 @@ function MobileSection() {
           </div>
           <p className={css.note}>{t('getApps.androidNote')}</p>
           <div className={css.actions}>
-            <ExternalButton href={ANDROID_BETA_URL} primary={isDesktop}>
-              <GooglePlayLogoIcon size={16} weight="fill" />
-              {t('getApps.joinBeta')}
-            </ExternalButton>
-            <ExternalButton href={ANDROID_OPTIONS_URL}>
-              <ArrowSquareOutIcon size={16} />
-              {t('getApps.withoutPlay')}
-            </ExternalButton>
+            <GooglePlayBadge height={40} className={css.playBadge} />
+            <WithoutGoogleLink />
           </div>
         </div>
         <div className={css.card}>

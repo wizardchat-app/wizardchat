@@ -217,7 +217,8 @@
   "phoneGate": {
     "title": "Hol dir die WizardChat-App",
     "body": "Die Web-App funktioniert nicht auf Handys. Lade dir stattdessen die WizardChat-App für dein Handy herunter.",
-    "getApp": "App herunterladen"
+    "getApp": "App herunterladen",
+    "allDownloads": "Alle Downloads"
   },
   "nav": {
     "reorderFailed": "Neue Reihenfolge konnte nicht gespeichert werden: {{error}}",
@@ -2090,9 +2091,10 @@
     "arch": "Arch-Paket",
     "flatpak": "Flatpak",
     "tarball": ".tar.gz",
-    "androidNote": "Hol sie dir auf Google Play, oder ohne Google über F-Droid oder Obtainium.",
-    "joinBeta": "Google Play",
-    "withoutPlay": "Ohne Google Play",
+    "androidNote": "Hol dir WizardChat auf Google Play.",
+    "googlePlay": "Jetzt bei Google Play",
+    "withoutGoogle": "Ohne Google?",
+    "withoutGoogleLink": "F-Droid oder Obtainium",
     "appStoreSoon": "Bald im App Store",
     "sideload": "Per Sideload installieren",
     "iosNote": "WizardChat kommt bald in den App Store. Bis dahin kannst du die App mit SideStore oder AltStore installieren.",

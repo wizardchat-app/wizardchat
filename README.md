@@ -29,12 +29,12 @@ macOS and Linux, and as a native app for iOS and Android. All apps share one Rus
 
 ## Get WizardChat
 
-| Platform              | Get it                                                                |
-| --------------------- | --------------------------------------------------------------------- |
-| Web                   | [![Open in your browser][b-web]][web]                                 |
-| Windows, macOS, Linux | [![Download][b-desktop]][desktop]                                     |
-| Android               | [![F-Droid][b-fdroid]][fdroid] [![Obtainium][b-obtainium]][obtainium] |
-| iOS                   | [![SideStore or AltStore][b-ios]](#ios)                               |
+| Platform              | Get it                                                                                               |
+| --------------------- | ---------------------------------------------------------------------------------------------------- |
+| Web                   | [![Open in your browser][b-web]][web]                                                                |
+| Windows, macOS, Linux | [![Download][b-desktop]][desktop]                                                                    |
+| Android               | [![Google Play][b-play]][play] [![F-Droid][b-fdroid]][fdroid] [![Obtainium][b-obtainium]][obtainium] |
+| iOS                   | [![SideStore or AltStore][b-ios]](#ios)                                                              |
 
 ### Desktop
 
@@ -48,7 +48,7 @@ yay -S wizardchat-bin
 
 ### Android
 
-Not in the Play Store yet. Install it with one of these, and it stays up to date:
+Get it on [Google Play][play]. Rather skip Google? Install it with one of these, and it stays up to date:
 
 - **F-Droid** (or Droid-ify, Neo Store): open <https://fdroid.wizardchat.org/repo> on your phone, tap the link to add
   our repository, then install WizardChat.
@@ -92,7 +92,7 @@ With a free Apple account, push notifications, the share sheet and widgets may n
   makepkg -si
   ```
 
-- **Android**: [next with Obtainium][obtainium-next] (or [with Firebase][obtainium-next-firebase])
+- **Android**: [open testing on Google Play][play-testing], or [next with Obtainium][obtainium-next] (or [with Firebase][obtainium-next-firebase])
 - **iOS**: add `https://gitlab.com/api/v4/projects/wizardchat%2Fwizardchat/packages/generic/wizardchat-desktop/next/sidestore.json` as a source instead
 
 </details>
@@ -107,6 +107,9 @@ With a free Apple account, push notifications, the share sheet and widgets may n
 [obtainium-next-firebase]: https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22org.wizardchat.android%22%2C%22url%22%3A%22https%3A%2F%2Fgitlab.com%2Fwizardchat%2Fwizardchat%22%2C%22author%22%3A%22WizardChat%22%2C%22name%22%3A%22WizardChat%20Next%22%2C%22preferredApkIndex%22%3A0%2C%22additionalSettings%22%3A%22%7B%5C%22about%5C%22%3A%5C%22A%20Matrix%20chat%20app%20for%20communities%5C%22%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22_arm64%5C%5C%5C%5C.apk%24%5C%22%2C%5C%22fallbackToOlderReleases%5C%22%3Atrue%2C%5C%22includePrereleases%5C%22%3Atrue%7D%22%2C%22overrideSource%22%3A%22GitLab%22%7D
 [b-web]: https://img.shields.io/badge/Web-5865F2?style=for-the-badge&logo=firefoxbrowser&logoColor=white
 [b-desktop]: https://img.shields.io/badge/Desktop-0078D6?style=for-the-badge&logo=tauri&logoColor=white
+[play]: https://play.google.com/store/apps/details?id=org.wizardchat.android
+[play-testing]: https://play.google.com/apps/testing/org.wizardchat.android
+[b-play]: https://img.shields.io/badge/Google_Play-414141?style=for-the-badge&logo=googleplay&logoColor=white
 [b-fdroid]: https://img.shields.io/badge/F--Droid-1976D2?style=for-the-badge&logo=fdroid&logoColor=white
 [b-obtainium]: https://img.shields.io/badge/Obtainium-6750A3?style=for-the-badge
 [b-ios]: https://img.shields.io/badge/iOS-000000?style=for-the-badge&logo=apple&logoColor=white
