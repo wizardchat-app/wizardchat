@@ -332,8 +332,12 @@ fun ImageMessageView(
         } else if (media.isAnimated && !animate) {
             Text(
                 tr("composer.gif"),
-                Modifier.background(theme.overlay, CircleShape).padding(horizontal = WZ.Space.space4, vertical = WZ.Space.space2),
-                style = wizardFont(WZ.FontSize.sm, FontWeight.Bold),
+                Modifier
+                    .align(Alignment.TopStart)
+                    .padding(WZ.Space.space3)
+                    .background(theme.overlay, RoundedCornerShape(WZ.Radius.md))
+                    .padding(horizontal = WZ.Space.space3, vertical = WZ.Space.space1),
+                style = wizardFont(WZ.FontSize.xs, FontWeight.Bold),
                 color = theme.textOnAccent,
             )
         }

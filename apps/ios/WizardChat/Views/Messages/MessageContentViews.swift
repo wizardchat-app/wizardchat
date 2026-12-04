@@ -71,10 +71,13 @@ struct ImageMessageView: View {
                 }
             } else if media.isAnimated && !animate {
                 Text(String(localized: "composer.gif"))
-                    .font(.wizard(WZ.FontSize.sm, .bold))
+                    .font(.wizard(WZ.FontSize.xs, .bold))
                     .foregroundStyle(theme.textOnAccent)
-                    .padding(.horizontal, WZ.Space.space4).padding(.vertical, WZ.Space.space2)
-                    .background(theme.overlay, in: Capsule())
+                    .padding(.horizontal, WZ.Space.space3).padding(.vertical, WZ.Space.space1)
+                    .background(theme.overlay, in: RoundedRectangle(cornerRadius: WZ.Radius.md))
+                    .padding(WZ.Space.space3)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .allowsHitTesting(false)
             }
         }
         .frame(width: displaySize.width, height: displaySize.height)
