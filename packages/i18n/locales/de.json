@@ -70,7 +70,6 @@
     "leave": "Verlassen",
     "accept": "Annehmen",
     "decline": "Ablehnen",
-    "offlineReconnecting": "Offline - verbinde erneut...",
     "useAnotherDeviceOr": "Nutze ein anderes Gerät oder deinen Wiederherstellungsschlüssel, um verschlüsselte Nachrichten zu lesen.",
     "noResults": "Keine Ergebnisse",
     "joinFailed": "Beitreten fehlgeschlagen: {{error}}",

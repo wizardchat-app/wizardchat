@@ -63,7 +63,9 @@ struct MainTabView: View {
             CopyToastView().padding(.top, WZ.Space.space2)
         }
         .overlay(alignment: .top) {
-            ConnectionBanner().padding(.top, WZ.Space.space1)
+            if showsConnectionBanner(in: tab) {
+                ConnectionBanner()
+            }
         }
         .animation(.spring(duration: WZ.MotionDuration.slow), value: session.connectionLost)
         .overlay(alignment: .top) {
@@ -253,6 +255,14 @@ struct MainTabView: View {
         guard calls.isInCall, calls.room?.id != nil else { return false }
         switch paths[item]?.last {
         case .room?, .chat?, .thread?: return false
+        default: return true
+        }
+    }
+
+    private func showsConnectionBanner(in item: Tab) -> Bool {
+        switch paths[item]?.last {
+        case .chat?, .thread?: return false
+        case .room(let id)?: return roomList.room(id: id)?.isVoice ?? true
         default: return true
         }
     }

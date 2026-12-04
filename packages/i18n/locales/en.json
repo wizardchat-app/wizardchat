@@ -70,7 +70,6 @@
     "leave": "Leave",
     "accept": "Accept",
     "decline": "Decline",
-    "offlineReconnecting": "Offline - reconnecting...",
     "useAnotherDeviceOr": "Use another device or your recovery key to read encrypted messages.",
     "noResults": "No results",
     "joinFailed": "Failed to join: {{error}}",

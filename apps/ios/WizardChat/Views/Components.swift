@@ -538,12 +538,12 @@ struct ConnectionBanner: View {
         if session.connectionLost {
             HStack(spacing: WZ.Space.space4) {
                 ProgressView().controlSize(.small).tint(theme.textOnAccent)
-                Text(String(localized: "common.offlineReconnecting"))
+                Text(String(localized: "banner.offline"))
                     .font(.wizard(WZ.FontSize.md, .semibold))
             }
             .foregroundStyle(theme.textOnAccent)
-            .padding(.horizontal, WZ.Space.space5)
-            .padding(.vertical, WZ.Space.space4)
+            .padding(.horizontal, WZ.Space.space6)
+            .frame(minHeight: WZ.Size.touchTarget)
             .background(theme.warningColor, in: Capsule())
             .accessibilityElement(children: .combine)
             .transition(.move(edge: .top).combined(with: .opacity))

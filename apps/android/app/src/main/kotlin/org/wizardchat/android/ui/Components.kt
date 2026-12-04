@@ -416,19 +416,20 @@ fun CopyToastView(modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun ConnectionBanner(modifier: Modifier = Modifier) {
+fun ConnectionBanner(modifier: Modifier = Modifier, visible: Boolean = true) {
     val session = LocalSession.current
-    AnimatedVisibility(session.connectionLost, modifier, enter = slideInVertically() + fadeIn(), exit = slideOutVertically() + fadeOut()) {
+    AnimatedVisibility(session.connectionLost && visible, modifier, enter = slideInVertically() + fadeIn(), exit = slideOutVertically() + fadeOut()) {
         Row(
             Modifier
                 .clip(CircleShape)
                 .background(theme.warningColor)
-                .padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space4),
+                .heightIn(min = WZ.Space.space11)
+                .padding(horizontal = WZ.Space.space6),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4),
         ) {
             Spinner(size = 14.dp, color = theme.textOnAccent)
-            Text(tr("common.offlineReconnecting"), style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold), color = theme.textOnAccent)
+            Text(tr("banner.offline"), style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold), color = theme.textOnAccent)
         }
     }
 }
