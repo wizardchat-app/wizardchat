@@ -32,7 +32,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = appVersionCode
-        versionName = appVersion
+        versionName = appVersion.substringBefore('-')
         ndk { abiFilters += "arm64-v8a" }
     }
 

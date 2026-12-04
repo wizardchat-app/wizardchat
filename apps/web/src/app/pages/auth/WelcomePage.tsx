@@ -17,6 +17,7 @@ import { Select } from '@/app/components/Select';
 import { TitleBar } from '@/app/components/TitleBar';
 import { isDesktop } from '@/bridge/desktop';
 import { loadCredentials, loadCore, normalizeUrl } from '@/client/initMatrix';
+import { displayVersion } from '@/util/versionCheck';
 import { languageAtom } from '@/app/store/atoms';
 import { SUPPORTED_LANGUAGES, languageLabel } from '@/i18n/languages';
 import { GITLAB_URL, PRIVACY_POLICY_URL } from '@/const/links';
@@ -201,7 +202,7 @@ function WelcomeContent({ canGoBack }: { canGoBack: boolean }) {
           rel="noopener noreferrer"
           className={css.footerLink}
         >
-          v{version}
+          v{displayVersion(version)}
         </a>
         <a
           href="https://matrix.org"

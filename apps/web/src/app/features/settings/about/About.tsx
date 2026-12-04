@@ -18,6 +18,7 @@ import { latestWhatsNew } from '@/app/features/whatsNew';
 import * as css from '../Settings.css';
 import { GITLAB_URL, PRIVACY_POLICY_URL } from '@/const/links';
 import * as heroCss from './About.css';
+import { displayVersion } from '@/util/versionCheck';
 
 const LIBERAPAY_URL = 'https://liberapay.com/JPK/donate';
 
@@ -86,7 +87,7 @@ export function About() {
         <div className={heroCss.heroInfo}>
           <div className={heroCss.nameRow}>
             <span className={heroCss.appName}>WizardChat</span>
-            <span className={heroCss.versionTag}>v{version}</span>
+            <span className={heroCss.versionTag}>v{displayVersion(version)}</span>
           </div>
           <div className={heroCss.heroActions}>
             <button
