@@ -31,7 +31,7 @@ export const keywordButton = style({
   justifyContent: 'center',
   gap: '6px',
   padding: '10px 14px',
-  fontSize: '0.9rem',
+  fontSize: vars.font.size.md,
   fontWeight: 500,
   color: vars.color.textPrimary,
   backgroundColor: vars.color.bgTertiary,
@@ -74,7 +74,7 @@ export const keywordItem = style({
 });
 
 export const keywordText = style({
-  fontSize: '0.9rem',
+  fontSize: vars.font.size.md,
   color: vars.color.textPrimary,
   minWidth: 0,
   overflow: 'hidden',
@@ -105,6 +105,6 @@ export const keywordDel = style({
 
 export const errorText = style({
   color: vars.color.error,
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
   marginTop: '8px',
 });

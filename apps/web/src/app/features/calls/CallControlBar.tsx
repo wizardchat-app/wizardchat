@@ -25,6 +25,7 @@ import {
 } from '@phosphor-icons/react';
 import { Tooltip } from '@/app/components/Tooltip';
 import { Popover } from '@/app/components/Popover';
+import { Spinner } from '@/app/components/Spinner';
 import {
   callActionsAtom,
   callEffectiveViewAtom,
@@ -204,7 +205,7 @@ export function CallControlBar() {
       <div className={css.bar} role="group" aria-label={t('call.controls')}>
         {callSnapshot && status !== 'connected' && (
           <div className={css.reconnecting} role="status" aria-live="polite">
-            <span className={css.reconnectingSpinner} aria-hidden="true" />
+            <Spinner size="xs" tone="warning" aria-hidden="true" />
             {status === 'reconnecting'
               ? t('call.reconnecting')
               : status === 'joiningSlow'

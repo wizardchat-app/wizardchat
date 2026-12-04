@@ -60,10 +60,10 @@ export const spoilerChip = style({
   top: '50%',
   transform: 'translate(-50%, -50%)',
   padding: '3px 10px',
-  borderRadius: '999px',
+  borderRadius: vars.radius.full,
   backgroundColor: 'rgba(0, 0, 0, 0.6)',
   color: '#fff',
-  fontSize: '0.72rem',
+  fontSize: vars.font.size.xs,
   fontWeight: 700,
   letterSpacing: '0.04em',
   textTransform: 'uppercase',
@@ -71,7 +71,7 @@ export const spoilerChip = style({
 });
 
 export const fileExt = style({
-  fontSize: '0.72rem',
+  fontSize: vars.font.size.xs,
   fontWeight: 700,
   textTransform: 'uppercase',
   letterSpacing: '0.04em',
@@ -98,15 +98,23 @@ const ellipsis = {
   whiteSpace: 'nowrap',
 } as const;
 
-export const name = style({ ...ellipsis, fontSize: '0.82rem', color: vars.color.textPrimary });
+export const name = style({
+  ...ellipsis,
+  fontSize: vars.font.size.sm,
+  color: vars.color.textPrimary,
+});
 
-export const detail = style({ ...ellipsis, fontSize: '0.72rem', color: vars.color.textMuted });
+export const detail = style({
+  ...ellipsis,
+  fontSize: vars.font.size.xs,
+  color: vars.color.textMuted,
+});
 
 export const detailError = style({
   display: 'flex',
   alignItems: 'flex-start',
   gap: '4px',
-  fontSize: '0.72rem',
+  fontSize: vars.font.size.xs,
   lineHeight: 1.35,
   color: vars.color.error,
 });
@@ -119,14 +127,14 @@ export const detailErrorIcon = style({
 export const progressTrack = style({
   height: '3px',
   marginTop: '3px',
-  borderRadius: '2px',
+  borderRadius: vars.radius.xs,
   backgroundColor: vars.color.border,
   overflow: 'hidden',
 });
 
 export const progressFill = style({
   height: '100%',
-  borderRadius: '2px',
+  borderRadius: vars.radius.xs,
   backgroundColor: vars.color.accent,
   transition: `width ${fast} linear`,
 });
@@ -140,14 +148,14 @@ const indeterminateSlide = keyframes({
 export const progressIndeterminate = style({
   width: '40%',
   height: '100%',
-  borderRadius: '2px',
+  borderRadius: vars.radius.xs,
   backgroundColor: vars.color.accent,
   animation: `${indeterminateSlide} 1.2s ease-in-out infinite`,
 });
 
 export const caption = style({
   ...ellipsis,
-  fontSize: '0.75rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textSecondary,
   fontStyle: 'italic',
 });
@@ -220,7 +228,7 @@ globalStyle(`${editPreview} ${fileIcon}`, {
   color: vars.color.textMuted,
 });
 
-globalStyle(`${editPreview} ${fileExt}`, { fontSize: '0.9rem' });
+globalStyle(`${editPreview} ${fileExt}`, { fontSize: vars.font.size.md });
 
 export const editBody = style({
   display: 'flex',

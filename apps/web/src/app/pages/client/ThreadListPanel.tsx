@@ -379,7 +379,7 @@ export function ThreadListPanel({
                             markThreadRead(thread);
                           }}
                         >
-                          <EnvelopeSimpleOpenIcon size={14} />
+                          <EnvelopeSimpleOpenIcon size={16} />
                         </button>
                       </Tooltip>
                     )}

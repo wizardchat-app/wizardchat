@@ -349,7 +349,7 @@ export function MediaLightbox({
             onClick={onPrev}
             aria-label={t('mediaLightbox.previous')}
           >
-            <CaretLeftIcon size={18} weight="bold" />
+            <CaretLeftIcon size={20} weight="bold" />
           </button>
           <button
             type="button"
@@ -357,7 +357,7 @@ export function MediaLightbox({
             onClick={onNext}
             aria-label={t('mediaLightbox.next')}
           >
-            <CaretRightIcon size={18} weight="bold" />
+            <CaretRightIcon size={20} weight="bold" />
           </button>
         </>
       )}
@@ -371,7 +371,7 @@ export function MediaLightbox({
             disabled={!canZoomOut}
             aria-label={t('mediaLightbox.zoomOut')}
           >
-            <MinusIcon size={14} />
+            <MinusIcon size={16} />
           </button>
 
           <button
@@ -390,24 +390,24 @@ export function MediaLightbox({
             disabled={!canZoomIn}
             aria-label={t('mediaLightbox.zoomIn')}
           >
-            <PlusIcon size={14} />
+            <PlusIcon size={16} />
           </button>
         </>
       )}
 
       {onReplace && (
         <button type="button" className={css.actionBtn} onClick={onReplace}>
-          <UploadSimpleIcon size={14} /> {t('mediaLightbox.replace')}
+          <UploadSimpleIcon size={16} /> {t('mediaLightbox.replace')}
         </button>
       )}
       {onRemove && (
         <button type="button" className={css.actionBtn} onClick={onRemove}>
-          <TrashIcon size={14} /> {t('common.remove')}
+          <TrashIcon size={16} /> {t('common.remove')}
         </button>
       )}
       {curSrc && (
         <a href={curSrc} download={curFilename || 'image.png'} className={css.downloadBtn}>
-          <DownloadSimpleIcon size={14} />
+          <DownloadSimpleIcon size={16} />
           {t('common.download')}
         </a>
       )}

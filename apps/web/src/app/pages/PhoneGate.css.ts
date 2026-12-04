@@ -26,14 +26,14 @@ export const card = style({
 });
 
 export const title = style({
-  fontSize: '1.4rem',
+  fontSize: vars.font.size.xxl,
   fontWeight: 700,
   color: vars.color.textPrimary,
 });
 
 export const body = style({
   color: vars.color.textMuted,
-  fontSize: '0.95rem',
+  fontSize: vars.font.size.md,
   lineHeight: 1.5,
   marginBottom: '8px',
 });

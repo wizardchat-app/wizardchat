@@ -57,7 +57,7 @@ function DefaultPack({ onEdit }: { onEdit: (pack: SoundPack) => void }) {
               disabled={!pack}
               onClick={() => pack && onEdit(pack)}
             >
-              <PencilSimpleIcon size={14} className={panelCss.iconBefore} />
+              <PencilSimpleIcon size={16} className={panelCss.iconBefore} />
               {t('common.edit')}
             </Button>
           </div>
@@ -139,7 +139,7 @@ function SelectPacks({
                   onClick={() => onToggle(pack)}
                 >
                   <span className={css.popPackThumb}>
-                    <VinylRecordIcon size={14} />
+                    <VinylRecordIcon size={16} />
                   </span>
                   <span className={css.popPackName}>{pack.name}</span>
                   <span
@@ -149,7 +149,7 @@ function SelectPacks({
                         : css.popPackCheckbox
                     }
                   >
-                    {pack.everywhere && <CheckIcon size={11} weight="bold" />}
+                    {pack.everywhere && <CheckIcon size={12} weight="bold" />}
                   </span>
                 </button>
               ))}
@@ -233,7 +233,7 @@ function FavoritePacks() {
                     aria-label={t('settings.emojisStickers.removeFavorite')}
                     tooltip={t('settings.emojisStickers.removeFavorite')}
                   >
-                    <XIcon size={14} />
+                    <XIcon size={16} />
                   </IconButton>
                 </div>
               </div>

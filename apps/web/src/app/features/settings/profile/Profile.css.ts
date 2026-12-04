@@ -12,7 +12,7 @@ const focusRing = {
 export const card = style({
   maxWidth: '600px',
   margin: '0 auto',
-  borderRadius: vars.radius.lg,
+  borderRadius: vars.radius.xl,
   border: `1px solid ${vars.color.border}`,
   backgroundColor: vars.color.bgTertiary,
   overflow: 'hidden',
@@ -160,7 +160,7 @@ export const nameBtn = style({
 });
 
 const nameText = {
-  fontSize: '1.6rem',
+  fontSize: vars.font.size.xxl,
   fontWeight: 700,
   lineHeight: 1.25,
 } as const;
@@ -197,7 +197,7 @@ export const userIdRow = style({
 });
 
 export const pronounsText = style({
-  fontSize: '0.9rem',
+  fontSize: vars.font.size.md,
   color: vars.color.textPrimary,
 });
 
@@ -209,7 +209,7 @@ export const pronounsBtn = style({
   background: 'none',
   color: vars.color.textPrimary,
   fontFamily: 'inherit',
-  fontSize: '0.9rem',
+  fontSize: vars.font.size.md,
   cursor: 'text',
   transition: `background-color ${fast}`,
   ':hover': { backgroundColor: vars.color.bgHover },
@@ -230,12 +230,12 @@ export const pronounsInput = style({
   backgroundColor: vars.color.bgSecondary,
   color: vars.color.textPrimary,
   fontFamily: 'inherit',
-  fontSize: '0.9rem',
+  fontSize: vars.font.size.md,
   outline: 'none',
 });
 
 export const userId = style({
-  fontSize: '0.9rem',
+  fontSize: vars.font.size.md,
   color: vars.color.textMuted,
   wordBreak: 'break-all',
 });
@@ -282,7 +282,7 @@ export const navProfileText = style({
 });
 
 export const navProfileName = style({
-  fontSize: '1rem',
+  fontSize: vars.font.size.md,
   fontWeight: 700,
   overflow: 'hidden',
   textOverflow: 'ellipsis',
@@ -293,6 +293,6 @@ export const navProfileEdit = style({
   display: 'inline-flex',
   alignItems: 'center',
   gap: '4px',
-  fontSize: '0.8rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
 });

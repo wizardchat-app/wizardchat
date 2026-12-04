@@ -31,13 +31,13 @@ export const heading = style({
   display: 'inline-flex',
   alignItems: 'baseline',
   gap: '8px',
-  fontSize: '0.95rem',
+  fontSize: vars.font.size.md,
   fontWeight: 700,
   color: TEXT,
 });
 
 export const count = style({
-  fontSize: '0.75rem',
+  fontSize: vars.font.size.sm,
   fontWeight: 600,
   color: MUTED,
   fontVariantNumeric: 'tabular-nums',
@@ -92,7 +92,7 @@ export const addInput = style({
   borderRadius: vars.radius.sm,
   backgroundColor: 'rgba(255, 255, 255, 0.08)',
   color: TEXT,
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
   outline: 'none',
   ':focus': { borderColor: vars.color.accent },
   '::placeholder': { color: MUTED },
@@ -109,7 +109,7 @@ export const addButton = style({
   borderRadius: vars.radius.sm,
   backgroundColor: vars.color.accent,
   color: '#fff',
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
   fontWeight: 600,
   cursor: 'pointer',
   ':hover': { backgroundColor: vars.color.accentHover },
@@ -118,7 +118,7 @@ export const addButton = style({
 
 export const notice = style({
   padding: '0 14px 8px',
-  fontSize: '0.78rem',
+  fontSize: vars.font.size.sm,
   color: MUTED,
 });
 
@@ -133,7 +133,7 @@ export const body = style({
 
 export const sectionLabel = style({
   padding: '10px 8px 4px',
-  fontSize: '0.7rem',
+  fontSize: vars.font.size.xs,
   fontWeight: 700,
   letterSpacing: '0.04em',
   textTransform: 'uppercase',
@@ -192,7 +192,7 @@ export const thumb = style({
   height: '36px',
   flexShrink: 0,
   objectFit: 'cover',
-  borderRadius: '4px',
+  borderRadius: vars.radius.sm,
   backgroundColor: '#000',
 });
 
@@ -204,7 +204,7 @@ export const text = style({
 });
 
 export const title = style({
-  fontSize: '0.82rem',
+  fontSize: vars.font.size.sm,
   fontWeight: 600,
   color: TEXT,
   whiteSpace: 'nowrap',
@@ -222,7 +222,7 @@ export const metaRow = style({
 });
 
 export const meta = style({
-  fontSize: '0.72rem',
+  fontSize: vars.font.size.xs,
   color: MUTED,
   whiteSpace: 'nowrap',
   overflow: 'hidden',
@@ -239,7 +239,7 @@ export const actions = style({
 
 export const empty = style({
   padding: '6px 8px',
-  fontSize: '0.8rem',
+  fontSize: vars.font.size.sm,
   color: MUTED,
 });
 
@@ -253,7 +253,7 @@ export const historyToggle = style({
   borderRadius: vars.radius.sm,
   background: 'none',
   color: MUTED,
-  fontSize: '0.7rem',
+  fontSize: vars.font.size.xs,
   fontWeight: 700,
   letterSpacing: '0.04em',
   textTransform: 'uppercase',

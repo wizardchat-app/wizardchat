@@ -20,7 +20,7 @@ const entryBase = style({
   gap: '7px',
   padding: `${px((desktop.row - desktop.avatar) / 2)} 6px ${px((desktop.row - desktop.avatar) / 2)} 4px`,
   borderRadius: vars.radius.sm,
-  fontSize: '0.82rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
   cursor: 'default',
   transition: `background-color ${fast}`,
@@ -40,7 +40,7 @@ const ringBase = style({
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
-  fontSize: '0.6rem',
+  fontSize: vars.font.size.xs,
   fontWeight: 700,
 });
 
@@ -58,7 +58,7 @@ export const name = style({
   overflow: 'hidden',
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
-  fontSize: '0.82rem',
+  fontSize: vars.font.size.sm,
 });
 
 export const icons = style({
@@ -70,7 +70,7 @@ export const icons = style({
 });
 
 const iconBase = style({
-  fontSize: '0.68rem',
+  fontSize: vars.font.size.xs,
   display: 'inline-flex',
   alignItems: 'center',
   flexShrink: 0,
@@ -79,21 +79,6 @@ const iconBase = style({
 export const iconMicMuted = style([iconBase, { color: vars.color.error }]);
 
 export const iconCamera = style([iconBase, { color: vars.color.success }]);
-
-export const livePill = style({
-  display: 'inline-flex',
-  alignItems: 'center',
-  padding: '0 5px',
-  borderRadius: '999px',
-  background: '#593695',
-  color: '#ffffff',
-  fontSize: '0.56rem',
-  fontWeight: 700,
-  lineHeight: '14px',
-  textTransform: 'uppercase',
-  letterSpacing: '0.03em',
-  userSelect: 'none',
-});
 
 export const compactWrap = style({
   display: 'flex',
@@ -122,7 +107,7 @@ export const compactAvatarSpeaking = style([
 ]);
 
 export const compactMore = style({
-  fontSize: '0.75rem',
+  fontSize: vars.font.size.sm,
   fontWeight: 600,
   color: vars.color.textMuted,
   whiteSpace: 'nowrap',

@@ -79,7 +79,7 @@ export function NewDmModal() {
       open={open}
       onClose={close}
       title={t('room.dm.newDm')}
-      titleIcon={<ChatCircleIcon size={18} weight="fill" />}
+      titleIcon={<ChatCircleIcon size={20} weight="fill" />}
       size="sm"
       footer={
         <>

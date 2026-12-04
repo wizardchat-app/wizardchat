@@ -38,7 +38,7 @@ export const spaceInfo = style({
 });
 
 export const spaceName = style({
-  fontSize: '1.25rem',
+  fontSize: vars.font.size.xl,
   fontWeight: 700,
   color: vars.color.textPrimary,
   margin: 0,
@@ -49,7 +49,7 @@ export const spaceName = style({
 });
 
 export const spaceTopic = style({
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
   marginTop: '4px',
   overflow: 'hidden',
@@ -59,7 +59,7 @@ export const spaceTopic = style({
 });
 
 export const spaceMeta = style({
-  fontSize: '0.8rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
   marginTop: '4px',
 });
@@ -68,9 +68,9 @@ export const errorBanner = style({
   margin: '8px 16px',
   padding: '10px 14px',
   borderRadius: vars.radius.sm,
-  backgroundColor: 'rgba(220, 60, 60, 0.12)',
-  color: vars.color.error ?? '#d43b3b',
-  fontSize: '0.85rem',
+  backgroundColor: `color-mix(in srgb, ${vars.color.error} 12%, transparent)`,
+  color: vars.color.error,
+  fontSize: vars.font.size.sm,
   textAlign: 'center',
   wordBreak: 'break-word',
 });
@@ -120,7 +120,7 @@ export const roomInfo = style({
 });
 
 export const roomName = style({
-  fontSize: '0.88rem',
+  fontSize: vars.font.size.md,
   fontWeight: 500,
   color: vars.color.textPrimary,
   display: 'flex',
@@ -130,7 +130,7 @@ export const roomName = style({
 });
 
 export const roomMeta = style({
-  fontSize: '0.76rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
   display: 'flex',
   alignItems: 'center',
@@ -171,7 +171,7 @@ export const emptyState = style({
   backgroundColor: vars.color.bgPrimary,
   border: `1px solid ${vars.color.border}`,
   color: vars.color.textMuted,
-  fontSize: '0.82rem',
+  fontSize: vars.font.size.sm,
 });
 
 export const noPreviewScreen = style({
@@ -187,7 +187,7 @@ export const noPreviewScreen = style({
 
 export const noPreviewText = style({
   color: vars.color.textMuted,
-  fontSize: '0.9rem',
+  fontSize: vars.font.size.md,
   maxWidth: '320px',
 });
 
@@ -425,7 +425,7 @@ export const spaceSectionTitle = style({
 });
 
 export const spaceSectionName = style({
-  fontSize: '0.92rem',
+  fontSize: vars.font.size.md,
   fontWeight: 600,
   color: vars.color.textPrimary,
   overflow: 'hidden',
@@ -434,7 +434,7 @@ export const spaceSectionName = style({
 });
 
 export const spaceSectionMeta = style({
-  fontSize: '0.76rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
   display: 'flex',
   alignItems: 'center',

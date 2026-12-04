@@ -30,7 +30,7 @@ export const avatar = style({
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
-  fontSize: '1rem',
+  fontSize: vars.font.size.md,
   fontWeight: 600,
   color: '#fff',
   flexShrink: 0,
@@ -38,17 +38,29 @@ export const avatar = style({
   userSelect: 'none',
 });
 
-export const avatarXs = style([avatar, { width: '20px', height: '20px', fontSize: '0.6rem' }]);
-export const avatarSm = style([avatar, { width: '28px', height: '28px', fontSize: '0.75rem' }]);
-export const avatarLg = style([avatar, { width: '56px', height: '56px', fontSize: '1.4rem' }]);
-export const avatarXl = style([avatar, { width: '80px', height: '80px', fontSize: '2rem' }]);
+export const avatarXs = style([
+  avatar,
+  { width: '20px', height: '20px', fontSize: vars.font.size.xs },
+]);
+export const avatarSm = style([
+  avatar,
+  { width: '28px', height: '28px', fontSize: vars.font.size.sm },
+]);
+export const avatarLg = style([
+  avatar,
+  { width: '56px', height: '56px', fontSize: vars.font.size.xxl },
+]);
+export const avatarXl = style([
+  avatar,
+  { width: '80px', height: '80px', fontSize: vars.font.size.display },
+]);
 
 export const avatarFill = style([
   avatar,
   {
     width: '100%',
     height: '100%',
-    fontSize: '1rem',
+    fontSize: vars.font.size.md,
     borderRadius: 'inherit',
   },
 ]);
@@ -135,9 +147,9 @@ export const presenceDotFill = style([
   },
 ]);
 
-export const presenceOnline = style({ backgroundColor: '#4ade80' });
-export const presenceUnavailable = style({ backgroundColor: '#facc15' });
-export const presenceOffline = style({ backgroundColor: '#6b7280' });
+export const presenceOnline = style({ backgroundColor: vars.color.presenceOnline });
+export const presenceUnavailable = style({ backgroundColor: vars.color.presenceAway });
+export const presenceOffline = style({ backgroundColor: vars.color.presenceOffline });
 
 export const presenceDotButton = style({
   pointerEvents: 'auto',

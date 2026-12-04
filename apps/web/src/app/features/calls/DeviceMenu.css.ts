@@ -61,7 +61,7 @@ export const item = style({
   borderRadius: vars.radius.sm,
   backgroundColor: 'transparent',
   color: vars.color.textPrimary,
-  fontSize: '0.86rem',
+  fontSize: vars.font.size.sm,
   textAlign: 'left',
   cursor: 'pointer',
   transition: `background-color ${fast}`,
@@ -115,7 +115,7 @@ export const rowCurrent = style({
   overflow: 'hidden',
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
-  fontSize: '0.75rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
 });
 
@@ -160,7 +160,7 @@ export const previewVideo = style({
 
 export const previewError = style({
   padding: '0 12px',
-  fontSize: '0.75rem',
+  fontSize: vars.font.size.sm,
   textAlign: 'center',
   color: vars.color.textMuted,
 });

@@ -183,7 +183,7 @@ function ChoiceRow({
           <span className={css.itemLabel}>{heading}</span>
           <span className={css.rowCurrent}>{currentName}</span>
         </span>
-        <CaretRightIcon size={14} weight="bold" className={css.rowArrow} />
+        <CaretRightIcon size={16} weight="bold" className={css.rowArrow} />
       </button>
       {open && options.length > 0 && (
         <div
@@ -393,7 +393,7 @@ function CameraPreviewPanel({
   return (
     <div className={css.menu}>
       <button type="button" className={css.item} onClick={onBack}>
-        <CaretLeftIcon size={14} weight="bold" className={css.itemIcon} />
+        <CaretLeftIcon size={16} weight="bold" className={css.itemIcon} />
         <span className={css.itemLabel}>{t('settings.voiceVideo.previewCamera')}</span>
       </button>
       <MenuCameraPreview deviceId={selected} />

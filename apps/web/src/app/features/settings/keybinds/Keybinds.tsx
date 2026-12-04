@@ -157,7 +157,7 @@ export function Keybinds() {
                         onClick={() => setBind(item.id, fallback)}
                         aria-label={t('settings.keybinds.resetDefault')}
                       >
-                        <ArrowCounterClockwiseIcon size={14} />
+                        <ArrowCounterClockwiseIcon size={16} />
                       </button>
                     </Tooltip>
                   )}
@@ -169,7 +169,7 @@ export function Keybinds() {
                         onClick={() => setBind(item.id, '')}
                         aria-label={t('common.clear')}
                       >
-                        <XIcon size={14} />
+                        <XIcon size={16} />
                       </button>
                     </Tooltip>
                   )}

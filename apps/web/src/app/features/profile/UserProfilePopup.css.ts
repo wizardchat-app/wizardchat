@@ -112,7 +112,7 @@ export const nameSection = style({
 });
 
 export const displayName = style({
-  fontSize: '1.05rem',
+  fontSize: vars.font.size.lg,
   fontWeight: 700,
   color: vars.color.textPrimary,
   wordBreak: 'break-word',
@@ -139,7 +139,7 @@ export const userIdRow = style({
 });
 
 export const userId = style({
-  fontSize: '0.8rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
   fontFamily: 'monospace',
   wordBreak: 'break-all',
@@ -147,7 +147,7 @@ export const userId = style({
 });
 
 export const pronouns = style({
-  fontSize: '0.8rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textPrimary,
   lineHeight: 1.3,
   overflowWrap: 'anywhere',
@@ -157,7 +157,7 @@ export const infoRow = style({
   display: 'flex',
   alignItems: 'center',
   gap: '8px',
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
 });
 
 export const infoIcon = style({
@@ -178,7 +178,7 @@ export const infoValue = style({
 });
 
 export const roleBadge = style({
-  fontSize: '0.75rem',
+  fontSize: vars.font.size.sm,
   fontWeight: 600,
   padding: '2px 8px 2px 6px',
   borderRadius: vars.radius.sm,
@@ -262,7 +262,7 @@ export const status = style({
   border: `1px solid ${vars.color.border}`,
   borderRadius: '10px 16px 16px 10px',
   backgroundColor: vars.color.bgSecondary,
-  fontSize: '0.8rem',
+  fontSize: vars.font.size.sm,
   lineHeight: 1.35,
   color: vars.color.textPrimary,
   '::before': {
@@ -299,7 +299,7 @@ export const statusButtonEmpty = style([
 ]);
 
 export const statusBig = style({
-  fontSize: '1.6rem',
+  fontSize: vars.font.size.xxl,
   lineHeight: 1.1,
   padding: '4px 12px',
 });
@@ -359,7 +359,7 @@ export const mutualGroup = style({
 
 export const mutualHeading = style({
   padding: '6px 6px 2px',
-  fontSize: '0.72rem',
+  fontSize: vars.font.size.xs,
   fontWeight: 600,
   color: vars.color.textMuted,
 });
@@ -375,7 +375,7 @@ export const mutualItem = style({
   background: 'none',
   color: vars.color.textPrimary,
   fontFamily: 'inherit',
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
   textAlign: 'left',
   cursor: 'pointer',
   ':hover': { backgroundColor: vars.color.bgHover },
@@ -408,7 +408,7 @@ export const ownMenuItem = style({
   background: 'none',
   color: vars.color.textPrimary,
   fontFamily: 'inherit',
-  fontSize: '0.9rem',
+  fontSize: vars.font.size.md,
   fontWeight: 600,
   textAlign: 'left',
   cursor: 'pointer',
@@ -438,7 +438,7 @@ export const ownMenuLabel = style({
 
 export const ownMenuHint = style({
   flexShrink: 0,
-  fontSize: '0.78rem',
+  fontSize: vars.font.size.sm,
   fontWeight: 500,
   color: vars.color.textMuted,
 });

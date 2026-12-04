@@ -485,7 +485,7 @@ export function GeneralPanel({ roomId, onClose }: GeneralPanelProps) {
               onClick={handleUpgrade}
               disabled={saving}
             >
-              <ArrowUpIcon size={14} className={css.iconBefore} />
+              <ArrowUpIcon size={16} className={css.iconBefore} />
               {t('room.upgrade.title')}
             </Button>
           </div>
@@ -496,7 +496,7 @@ export function GeneralPanel({ roomId, onClose }: GeneralPanelProps) {
 
       <div className={css.section}>
         <Button variant="danger" onClick={handleReportRoom}>
-          <FlagIcon size={14} className={css.iconBefore} />
+          <FlagIcon size={16} className={css.iconBefore} />
           {t('room.reportRoom')}
         </Button>
       </div>

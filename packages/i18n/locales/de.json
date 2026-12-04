@@ -862,7 +862,8 @@
     "settingsTitle": "Space-Einstellungen",
     "addSpace": "Space hinzufügen",
     "addSpaceHint": "Fasse Räume für eine Community, ein Team oder ein Projekt zusammen.",
-    "joinHint": "Füge einen Einladungslink oder die Adresse eines Space oder Raums ein."
+    "joinHint": "Füge einen Einladungslink oder die Adresse eines Space oder Raums ein.",
+    "editProfile": "Profil für diesen Space bearbeiten"
   },
   "composer": {
     "typeMessage": "Schreibe eine Nachricht...",
@@ -945,7 +946,7 @@
       "playFailed": "Aufnahme konnte nicht abgespielt werden: {{error}}"
     },
     "favourites": "Favoriten",
-    "noFavourites": "Noch keine Favoriten - tippe auf den Stern eines GIFs, um es hier zu sehen",
+    "noFavourites": "Noch keine Favoriten. Markiere ein GIF mit dem Stern, um es hier zu sehen.",
     "addFavourite": "Zu Favoriten hinzufügen",
     "removeFavourite": "Aus Favoriten entfernen",
     "favouritesFull": "Favoriten voll",

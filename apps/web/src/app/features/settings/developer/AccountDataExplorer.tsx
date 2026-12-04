@@ -11,6 +11,7 @@ import {
 import { Modal } from '@/app/components/Modal';
 import { Button, CopyButton } from '@/app/components/Button';
 import { Input, Textarea } from '@/app/components/Input';
+import { EmptyState } from '@/app/components/EmptyState';
 import { useToast } from '@/app/hooks/useToast';
 import { getErrorMessage } from '@/util/error';
 import * as settingsCss from '../Settings.css';
@@ -44,7 +45,7 @@ export function AccountDataExplorer({ client }: { client: MatrixClient }) {
         aria-expanded={expanded}
         onClick={() => setExpanded(!expanded)}
       >
-        {expanded ? <CaretUpIcon size={14} /> : <CaretDownIcon size={14} />}
+        {expanded ? <CaretUpIcon size={16} /> : <CaretDownIcon size={16} />}
         {t('developer.accountData.title')}
       </button>
       {expanded && (
@@ -52,12 +53,12 @@ export function AccountDataExplorer({ client }: { client: MatrixClient }) {
           <div className={css.toolbar}>
             <span className={css.count}>{t('developer.typeCount', { count: types.length })}</span>
             <Button variant="secondary" size="sm" onClick={() => setEditing('')}>
-              <PlusIcon size={14} />
+              <PlusIcon size={16} />
               {t('common.add')}
             </Button>
           </div>
           {types.length === 0 ? (
-            <div className={settingsCss.noResults}>{t('developer.accountData.empty')}</div>
+            <EmptyState>{t('developer.accountData.empty')}</EmptyState>
           ) : (
             <div className={css.list}>
               {types.map((type) => (
@@ -68,7 +69,7 @@ export function AccountDataExplorer({ client }: { client: MatrixClient }) {
                   onClick={() => setEditing(type)}
                 >
                   <code className={css.rowType}>{type}</code>
-                  <CaretRightIcon size={14} className={css.rowCaret} />
+                  <CaretRightIcon size={16} className={css.rowCaret} />
                 </button>
               ))}
             </div>
@@ -160,7 +161,7 @@ function AccountDataEditor({
       onClose={onClose}
       size="lg"
       title={isNew ? t('developer.accountData.new') : t('developer.accountData.title')}
-      titleIcon={<CodeIcon size={18} />}
+      titleIcon={<CodeIcon size={20} />}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>

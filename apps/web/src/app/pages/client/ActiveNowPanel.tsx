@@ -6,6 +6,7 @@ import { SpeakerHighIcon } from '@phosphor-icons/react';
 import { Avatar } from '@/app/components/Avatar';
 import { Button } from '@/app/components/Button';
 import { Tooltip } from '@/app/components/Tooltip';
+import { EmptyState } from '@/app/components/EmptyState';
 import { useDms } from '@/app/hooks/useDms';
 import { useJoinVoiceRoom } from '@/app/features/calls/useJoinVoiceRoom';
 import {
@@ -105,7 +106,7 @@ export function ActiveNowPanel({ client }: { client: WizardClient }) {
       </div>
       <div className={css.list}>
         {cards.length === 0 ? (
-          <div className={css.empty}>{t('nav.activeNowEmpty')}</div>
+          <EmptyState>{t('nav.activeNowEmpty')}</EmptyState>
         ) : (
           cards.map(({ roomId, roomName, spaceName, people, includesMe }) => {
             const shown = people.slice(0, PEOPLE_LIMIT);
@@ -113,7 +114,7 @@ export function ActiveNowPanel({ client }: { client: WizardClient }) {
               <div key={roomId} className={css.card}>
                 <div className={css.room}>
                   <span className={css.roomName}>
-                    <SpeakerHighIcon size={14} weight="fill" className={css.liveIcon} />
+                    <SpeakerHighIcon size={16} weight="fill" className={css.liveIcon} />
                     <Tooltip content={roomName} multiline>
                       <span className={css.roomNameText}>{roomName}</span>
                     </Tooltip>

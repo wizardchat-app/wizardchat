@@ -23,7 +23,7 @@ export const hero = style({
   alignItems: 'center',
   gap: '18px',
   padding: '24px 28px',
-  borderRadius: vars.radius.lg,
+  borderRadius: vars.radius.xl,
   border: `1px solid ${vars.color.border}`,
   backgroundColor: vars.color.bgSecondary,
 });
@@ -38,7 +38,7 @@ export const heroText = style({
 
 export const heroTitle = style({
   margin: 0,
-  fontSize: '1.6rem',
+  fontSize: vars.font.size.xxl,
   fontWeight: 700,
   color: vars.color.textPrimary,
   overflow: 'hidden',
@@ -60,7 +60,7 @@ export const heroButton = style({
   color: vars.color.textPrimary,
   fontFamily: 'inherit',
   fontWeight: 600,
-  fontSize: '0.88rem',
+  fontSize: vars.font.size.md,
   cursor: 'pointer',
   transition: `background-color ${fast}`,
   ':hover': { backgroundColor: vars.color.bgHover },
@@ -85,7 +85,7 @@ export const section = style({ display: 'flex', flexDirection: 'column', gap: '1
 
 export const sectionTitle = style({
   margin: 0,
-  fontSize: '1.05rem',
+  fontSize: vars.font.size.lg,
   fontWeight: 600,
   color: vars.color.textPrimary,
 });
@@ -104,13 +104,13 @@ export const action = style({
   justifyContent: 'center',
   gap: '10px',
   padding: '22px 12px',
-  borderRadius: vars.radius.lg,
+  borderRadius: vars.radius.xl,
   border: `1px solid ${vars.color.border}`,
   backgroundColor: vars.color.bgSecondary,
   color: vars.color.textPrimary,
   fontFamily: 'inherit',
   fontWeight: 600,
-  fontSize: '0.9rem',
+  fontSize: vars.font.size.md,
   textAlign: 'center',
   cursor: 'pointer',
   transition: `background-color ${fast}, border-color ${fast}`,
@@ -127,7 +127,7 @@ export const appsCard = style({
   alignItems: 'center',
   gap: '14px',
   padding: '16px 20px',
-  borderRadius: vars.radius.lg,
+  borderRadius: vars.radius.xl,
   border: `1px solid ${vars.color.border}`,
   backgroundColor: vars.color.bgSecondary,
 });
@@ -154,4 +154,4 @@ export const appsText = style({
 
 export const appsTitle = style({ fontWeight: 600, color: vars.color.textPrimary });
 
-export const appsSub = style({ fontSize: '0.85rem', color: vars.color.textMuted });
+export const appsSub = style({ fontSize: vars.font.size.sm, color: vars.color.textMuted });

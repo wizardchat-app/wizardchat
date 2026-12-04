@@ -207,11 +207,11 @@ export function WidgetEditorModal({
         {jsonRaw.trim() ? (
           jsonResult.valid ? (
             <span className={css.validOk}>
-              <CheckCircleIcon size={14} /> {t('room.settings.widgets.validJson')}
+              <CheckCircleIcon size={16} /> {t('room.settings.widgets.validJson')}
             </span>
           ) : (
             <span className={css.validErr}>
-              <WarningCircleIcon size={14} /> {jsonResult.error}
+              <WarningCircleIcon size={16} /> {jsonResult.error}
             </span>
           )
         ) : null}

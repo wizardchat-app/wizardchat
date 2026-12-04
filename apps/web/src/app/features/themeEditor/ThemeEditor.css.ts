@@ -22,7 +22,7 @@ export const section = style({
 });
 
 export const sectionTitle = style({
-  fontSize: '13px',
+  fontSize: vars.font.size.sm,
   fontWeight: 600,
   color: vars.color.textMuted,
 });
@@ -34,7 +34,7 @@ export const textInput = style({
   border: `1px solid ${vars.color.border}`,
   backgroundColor: vars.color.bgInput,
   color: vars.color.textPrimary,
-  fontSize: '14px',
+  fontSize: vars.font.size.md,
   ':focus': { outline: 'none', borderColor: vars.color.accent },
 });
 
@@ -78,7 +78,7 @@ export const strip = style({
 export const stop = style({
   width: '24px',
   height: '24px',
-  borderRadius: '6px',
+  borderRadius: vars.radius.md,
   border: '2px solid rgba(255, 255, 255, 0.85)',
   boxShadow: '0 1px 3px rgba(0, 0, 0, 0.4)',
   cursor: 'pointer',
@@ -125,7 +125,7 @@ export const squareThumb = style(thumb);
 export const hue = style({
   position: 'relative',
   height: '12px',
-  borderRadius: '999px',
+  borderRadius: vars.radius.full,
   background:
     'linear-gradient(to right, #ff0000, #ffff00, #00ff00, #00ffff, #0000ff, #ff00ff, #ff0000)',
   cursor: 'pointer',
@@ -148,7 +148,7 @@ export const hexRow = style({
 export const hexSwatch = style({
   width: '28px',
   height: '28px',
-  borderRadius: '6px',
+  borderRadius: vars.radius.md,
   flexShrink: 0,
   boxShadow: 'inset 0 0 0 1px rgba(128, 128, 128, 0.35)',
 });
@@ -160,7 +160,7 @@ export const hexInput = style({
   background: 'transparent',
   color: vars.color.textPrimary,
   fontFamily: 'monospace',
-  fontSize: '14px',
+  fontSize: vars.font.size.md,
   ':focus': { outline: 'none' },
 });
 
@@ -187,7 +187,7 @@ export const control = style({
 export const controlLabel = style({
   display: 'flex',
   justifyContent: 'space-between',
-  fontSize: '14px',
+  fontSize: vars.font.size.md,
   color: vars.color.textPrimary,
 });
 

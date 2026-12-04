@@ -17,12 +17,12 @@ export const actionBtn = style({
   gap: '6px',
   padding: '9px 20px',
   borderRadius: vars.radius.sm,
-  fontSize: '0.9rem',
+  fontSize: vars.font.size.md,
   fontWeight: 500,
   cursor: 'pointer',
   border: 'none',
   backgroundColor: vars.color.accent,
-  color: '#fff',
+  color: vars.color.onAccent,
   ':hover': { backgroundColor: vars.color.accentHover },
   ':disabled': { opacity: 0.5, cursor: 'not-allowed' },
 });
@@ -38,7 +38,7 @@ export const inputCss = style({
   color: vars.color.textPrimary,
   border: `1px solid ${vars.color.border}`,
   borderRadius: vars.radius.sm,
-  fontSize: '0.9rem',
+  fontSize: vars.font.size.md,
   outline: 'none',
   ':focus': { borderColor: vars.color.accent },
 });
@@ -58,7 +58,7 @@ export const settingRowColumn = style({
 
 export const fieldLabel = style({
   display: 'block',
-  fontSize: '0.82rem',
+  fontSize: vars.font.size.sm,
   fontWeight: 600,
   color: vars.color.textMuted,
   letterSpacing: '0.05em',
@@ -66,13 +66,13 @@ export const fieldLabel = style({
 });
 
 export const statusText = style({
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
   flexShrink: 0,
 });
 
 export const versionText = style({
   color: vars.color.textMuted,
-  fontSize: '0.9rem',
+  fontSize: vars.font.size.md,
 });
 
 export const accessTokenBtn = style({
@@ -84,7 +84,7 @@ export const accessTokenBtn = style({
   color: vars.color.textPrimary,
   cursor: 'pointer',
   fontWeight: 600,
-  fontSize: '0.95rem',
+  fontSize: vars.font.size.md,
 });
 
 export const tokenSection = style({
@@ -99,9 +99,9 @@ export const warningBox = style({
   alignItems: 'center',
   gap: '8px',
   padding: '8px',
-  backgroundColor: 'rgba(248,81,73,0.1)',
-  borderRadius: '6px',
-  fontSize: '0.82rem',
+  backgroundColor: `color-mix(in srgb, ${vars.color.error} 10%, transparent)`,
+  borderRadius: vars.radius.md,
+  fontSize: vars.font.size.sm,
   color: vars.color.error,
 });
 
@@ -110,7 +110,7 @@ export const clearBtn = style({
   background: 'none',
   color: vars.color.textMuted,
   cursor: 'pointer',
-  fontSize: '0.9rem',
+  fontSize: vars.font.size.md,
   display: 'flex',
   alignItems: 'center',
 });
@@ -128,7 +128,7 @@ export const keybindHint = style({
   justifyContent: 'flex-end',
   gap: '6px',
   margin: '-4px 0 10px',
-  fontSize: '0.8rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
 });
 
@@ -167,7 +167,7 @@ export const keybindEditIcon = style({
 
 export const keybindPlaceholder = style({
   padding: '0 4px',
-  fontSize: '0.8rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
   whiteSpace: 'nowrap',
 });
@@ -178,7 +178,7 @@ export const externalLink = style({
   gap: '6px',
   color: vars.color.accent,
   textDecoration: 'none',
-  fontSize: '0.9rem',
+  fontSize: vars.font.size.md,
   fontWeight: 500,
   transition: `color ${fast}`,
   ':hover': {
@@ -188,7 +188,7 @@ export const externalLink = style({
   ':focus-visible': {
     outline: `2px solid ${vars.color.accent}`,
     outlineOffset: '2px',
-    borderRadius: '2px',
+    borderRadius: vars.radius.xs,
   },
 });
 

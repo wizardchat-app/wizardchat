@@ -22,14 +22,6 @@ export const list = style({
   padding: '12px',
 });
 
-export const empty = style({
-  padding: '16px 4px',
-  textAlign: 'center',
-  fontSize: '0.82rem',
-  lineHeight: 1.5,
-  color: vars.color.textMuted,
-});
-
 export const card = style({
   display: 'flex',
   flexDirection: 'column',
@@ -58,7 +50,7 @@ export const roomName = style({
   display: 'flex',
   alignItems: 'center',
   gap: '6px',
-  fontSize: '0.88rem',
+  fontSize: vars.font.size.md,
   fontWeight: 600,
   color: vars.color.textPrimary,
 });
@@ -69,7 +61,7 @@ export const roomNameText = style({ ...ellipsis, minWidth: 0 });
 
 export const spaceName = style({
   ...ellipsis,
-  fontSize: '0.75rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
 });
 
@@ -84,7 +76,7 @@ export const person = style({
   alignItems: 'center',
   gap: '8px',
   minWidth: 0,
-  fontSize: '0.82rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textSecondary,
 });
 
@@ -93,7 +85,7 @@ export const personKnown = style([person, { color: vars.color.textPrimary }]);
 export const personName = style({ ...ellipsis, minWidth: 0 });
 
 export const more = style({
-  fontSize: '0.75rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
   paddingLeft: '28px',
 });

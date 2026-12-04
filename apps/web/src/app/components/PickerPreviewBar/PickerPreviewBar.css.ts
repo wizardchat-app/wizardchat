@@ -21,14 +21,14 @@ export const image = style({
 
 export const emoji = style({
   width: 28,
-  fontSize: '1.5rem',
+  fontSize: vars.font.size.xxl,
   lineHeight: 1,
   textAlign: 'center',
   flexShrink: 0,
 });
 
 export const text = style({
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
   fontWeight: 600,
   color: vars.color.textPrimary,
   overflow: 'hidden',

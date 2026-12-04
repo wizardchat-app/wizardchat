@@ -168,9 +168,9 @@ export function ChatListItem({
                 title={hasVoiceRoom ? t('room.joinVoice') : undefined}
               >
                 {hasVoiceRoom ? (
-                  <SpeakerHighIcon size={11} weight="fill" />
+                  <SpeakerHighIcon size={12} weight="fill" />
                 ) : (
-                  <HashStraightIcon size={11} weight="bold" />
+                  <HashStraightIcon size={12} weight="bold" />
                 )}
               </span>
             )}
@@ -189,13 +189,13 @@ export function ChatListItem({
         <span className={css.itemBadges}>
           {hasActiveCall && (
             <span className={css.callBadge} title={t('call.joinCall')}>
-              <PhoneIcon size={14} weight="fill" />
+              <PhoneIcon size={16} weight="fill" />
             </span>
           )}
 
           {isMuted && (
             <span className={css.mutedBadge} title={t('room.notifications.mute')}>
-              <BellSlashIcon size={13} />
+              <BellSlashIcon size={12} />
             </span>
           )}
 

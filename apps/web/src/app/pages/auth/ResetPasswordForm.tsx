@@ -246,9 +246,9 @@ export function ResetPasswordForm({
                         return (
                           <li key={key} className={css.reqItem}>
                             {met ? (
-                              <CheckIcon size={14} weight="bold" color={vars.color.success} />
+                              <CheckIcon size={16} weight="bold" color={vars.color.success} />
                             ) : (
-                              <XIcon size={14} weight="bold" color={vars.color.error} />
+                              <XIcon size={16} weight="bold" color={vars.color.error} />
                             )}
                             {label}
                           </li>

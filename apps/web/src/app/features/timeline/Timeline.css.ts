@@ -78,7 +78,7 @@ export const skeletonLines = style({
 
 export const skeletonLine = style({
   height: '12px',
-  borderRadius: '6px',
+  borderRadius: vars.radius.md,
   backgroundImage: `linear-gradient(90deg, ${vars.color.bgTertiary} 25%, ${vars.color.bgHover} 50%, ${vars.color.bgTertiary} 75%)`,
   backgroundSize: '800px 100%',
   animationName: shimmer,
@@ -143,19 +143,6 @@ export const timelineStartTitle = style({
   color: vars.color.textSecondary,
 });
 
-const spin = keyframes({ to: { transform: 'rotate(360deg)' } });
-export const spinner = style({
-  width: '24px',
-  height: '24px',
-  border: `2px solid ${vars.color.border}`,
-  borderTopColor: vars.color.accent,
-  borderRadius: '50%',
-  animationName: spin,
-  animationDuration: '0.8s',
-  animationTimingFunction: 'linear',
-  animationIterationCount: 'infinite',
-});
-
 export const dateSeparator = style({
   display: 'flex',
   alignItems: 'center',
@@ -205,7 +192,7 @@ export const msgHoverRegion = style({
   flex: 1,
   minWidth: 0,
   position: 'relative',
-  borderRadius: '12px',
+  borderRadius: vars.radius.lg,
   selectors: {
     '&:hover': { backgroundColor: vars.color.bgHover },
     [`${msgRow}:hover &`]: { backgroundColor: vars.color.bgHover },
@@ -286,7 +273,7 @@ globalStyle(`${msgContentGrouped} > *`, { minWidth: 0 });
 const msgBubbleBase = {
   backgroundColor: vars.color.msgOtherBg,
   padding: '7px 12px',
-  borderRadius: '12px',
+  borderRadius: vars.radius.lg,
 };
 
 export const msgContentClassic = style([
@@ -494,7 +481,7 @@ export const mediaSpoilerChip = style({
   display: 'inline-flex',
   alignItems: 'center',
   padding: '2px 10px',
-  borderRadius: '999px',
+  borderRadius: vars.radius.full,
   lineHeight: '20px',
   fontSize: chatSize(0.72),
   fontWeight: 600,
@@ -528,12 +515,12 @@ export const animatedImageBadge = style({
   zIndex: 1,
   padding: '0 6px',
   lineHeight: '18px',
-  fontSize: '10px',
+  fontSize: vars.font.size.xs,
   fontWeight: 700,
   letterSpacing: '0.5px',
   color: '#fff',
   backgroundColor: 'rgba(0, 0, 0, 0.6)',
-  borderRadius: '6px',
+  borderRadius: vars.radius.md,
   pointerEvents: 'none',
   userSelect: 'none',
 });
@@ -543,7 +530,7 @@ export const gallery = style({
   gap: '4px',
   maxWidth: '400px',
   width: '100%',
-  borderRadius: '12px',
+  borderRadius: vars.radius.lg,
   padding: '2px',
   selectors: {
     [`${msgContentClassic} &, ${msgContentClassicOwn} &, ${msgContentClassicGrouped} &, ${msgContentClassicGroupedOwn} &`]:
@@ -563,7 +550,7 @@ export const galleryTile = style({
   minHeight: 0,
   minWidth: 0,
   width: '100%',
-  borderRadius: '8px',
+  borderRadius: vars.radius.md,
   backgroundColor: vars.color.border,
   cursor: 'zoom-in',
   ':hover': {
@@ -921,7 +908,7 @@ export const replyQuote = style({
   paddingLeft: '8px',
   marginBottom: '4px',
   fontSize: chatSize(0.95),
-  borderRadius: '2px',
+  borderRadius: vars.radius.xs,
   cursor: 'pointer',
   ':hover': {
     color: vars.color.textPrimary,
@@ -943,7 +930,7 @@ export const replyMediaThumb = style({
   width: '36px',
   height: '36px',
   objectFit: 'cover',
-  borderRadius: '4px',
+  borderRadius: vars.radius.sm,
   flexShrink: 0,
   verticalAlign: 'middle',
 });
@@ -963,7 +950,7 @@ export const replyMediaIcon = style({
   display: 'inline-flex',
   alignItems: 'center',
   justifyContent: 'center',
-  borderRadius: '4px',
+  borderRadius: vars.radius.sm,
   backgroundColor: vars.color.bgTertiary,
   border: `1px solid ${vars.color.border}`,
   color: vars.color.accent,
@@ -982,7 +969,7 @@ export const replyMediaCover = style({
   gap: '4px',
   height: '20px',
   padding: '0 8px',
-  borderRadius: '10px',
+  borderRadius: vars.radius.lg,
   backgroundColor: vars.color.bgTertiary,
   border: `1px solid ${vars.color.border}`,
   color: vars.color.textSecondary,
@@ -1008,7 +995,7 @@ export const reactionChip = style({
   gap: '4px',
   backgroundColor: vars.color.bgTertiary,
   border: `1px solid ${vars.color.border}`,
-  borderRadius: '12px',
+  borderRadius: vars.radius.lg,
   padding: '2px 8px',
   fontSize: chatSize(0.95),
   cursor: 'pointer',
@@ -1047,7 +1034,7 @@ const EMOJI_GLYPH_URI =
 
 const inlineEmojiPlaceholder = {
   aspectRatio: '1 / 1',
-  borderRadius: '3px',
+  borderRadius: vars.radius.xs,
   backgroundColor: vars.color.border,
   backgroundImage: `url("${EMOJI_GLYPH_URI}")`,
   backgroundRepeat: 'no-repeat',
@@ -1155,7 +1142,7 @@ export const msgActionBtnPinned = style([
 ]);
 
 export const editContainer = style({
-  borderRadius: '10px',
+  borderRadius: vars.radius.lg,
   border: `2px solid ${vars.color.accent}`,
   backgroundColor: vars.color.bgSecondary,
   padding: '8px',
@@ -1197,14 +1184,14 @@ globalStyle(`${editRichEditor} pre`, {
   margin: '2px 0',
   padding: '4px 8px',
   backgroundColor: vars.color.bgTertiary,
-  borderRadius: '4px',
+  borderRadius: vars.radius.sm,
   fontFamily: 'monospace',
   fontSize: '0.9em',
   overflowX: 'auto',
 });
 globalStyle(`${editRichEditor} code`, {
   backgroundColor: vars.color.bgTertiary,
-  borderRadius: '3px',
+  borderRadius: vars.radius.xs,
   padding: '1px 4px',
   fontFamily: 'monospace',
   fontSize: '0.9em',
@@ -1223,7 +1210,7 @@ globalStyle(`${editRichEditor} .mention-pill`, {
   display: 'inline-block',
   backgroundColor: `color-mix(in srgb, ${vars.color.accent} 15%, transparent)`,
   color: vars.color.accent,
-  borderRadius: '4px',
+  borderRadius: vars.radius.sm,
   padding: '0 4px',
   fontSize: '0.9em',
   fontWeight: 600,
@@ -1253,7 +1240,7 @@ export const editBtnSave = style([
   editBtn,
   {
     backgroundColor: vars.color.accent,
-    color: '#fff',
+    color: vars.color.onAccent,
     ':hover': { backgroundColor: vars.color.accentHover },
     ':disabled': { opacity: 0.5, cursor: 'default' },
   },
@@ -1309,7 +1296,7 @@ export const unreadDividerDismiss = style({
   borderRadius: '50%',
   border: 'none',
   backgroundColor: vars.color.accent,
-  color: '#fff',
+  color: vars.color.onAccent,
   cursor: 'pointer',
   padding: 0,
   opacity: 0.8,
@@ -1335,7 +1322,7 @@ export const scrollToBottomBtn = style({
   height: '36px',
   borderRadius: '50%',
   backgroundColor: vars.color.accent,
-  color: '#fff',
+  color: vars.color.onAccent,
   border: 'none',
   cursor: 'pointer',
   fontSize: chatSize(0.9),
@@ -1370,7 +1357,7 @@ export const tombstoneBannerBtn = style({
   borderRadius: vars.radius.sm,
   border: 'none',
   backgroundColor: vars.color.accent,
-  color: '#fff',
+  color: vars.color.onAccent,
   fontSize: chatSize(0.85),
   fontWeight: 600,
   cursor: 'pointer',
@@ -1394,7 +1381,7 @@ export const searchBanner = style({
 export const searchMatchActive = style({
   outline: `2px solid ${vars.color.accent}`,
   outlineOffset: '-2px',
-  borderRadius: '4px',
+  borderRadius: vars.radius.sm,
 });
 
 const jumpFlashKeyframes = keyframes({
@@ -1408,7 +1395,7 @@ export const msgJumpFlash = style({
       content: '""',
       position: 'absolute',
       inset: 0,
-      borderRadius: '12px',
+      borderRadius: vars.radius.lg,
       pointerEvents: 'none',
       zIndex: 0,
       animationName: jumpFlashKeyframes,
@@ -1464,7 +1451,7 @@ export const systemMsgName = style({
     '&:focus-visible': {
       outline: `2px solid ${vars.color.accent}`,
       outlineOffset: '2px',
-      borderRadius: '2px',
+      borderRadius: vars.radius.xs,
     },
   },
 });
@@ -1546,7 +1533,7 @@ globalStyle('blockquote', {
 
 globalStyle('code', {
   backgroundColor: vars.color.bgTertiary,
-  borderRadius: '4px',
+  borderRadius: vars.radius.sm,
   padding: '1px 5px',
   fontSize: '0.88em',
   fontFamily: "'SF Mono', 'Fira Code', 'JetBrains Mono', monospace",
@@ -1554,7 +1541,7 @@ globalStyle('code', {
 
 globalStyle('pre', {
   backgroundColor: vars.color.bgTertiary,
-  borderRadius: '6px',
+  borderRadius: vars.radius.md,
   padding: '12px',
   margin: '8px 0',
   overflowX: 'auto',
@@ -1574,7 +1561,7 @@ export const richHtmlSegment = style({
 
 export const codeBlock = style({
   margin: '8px 0',
-  borderRadius: '6px',
+  borderRadius: vars.radius.md,
   overflow: 'hidden',
 });
 
@@ -1609,7 +1596,7 @@ globalStyle('.mention-pill', {
   display: 'inline',
   backgroundColor: `rgba(${vars.color.accentRgb}, 0.18)`,
   color: vars.color.accent,
-  borderRadius: '4px',
+  borderRadius: vars.radius.sm,
   padding: '0 4px',
   fontSize: '0.92em',
   fontWeight: 600,
@@ -1640,7 +1627,7 @@ globalStyle('.mention-pill-self', {
 globalStyle('.room-mention', {
   backgroundColor: `color-mix(in srgb, ${vars.color.danger} 16%, transparent)`,
   color: vars.color.danger,
-  borderRadius: '3px',
+  borderRadius: vars.radius.xs,
   padding: '0 2px',
   fontWeight: 600,
   whiteSpace: 'nowrap',
@@ -1697,7 +1684,7 @@ globalStyle('a.prettified-link', {
   position: 'relative',
   backgroundColor: `color-mix(in srgb, ${vars.color.link} 12%, transparent)`,
   color: vars.color.link,
-  borderRadius: '4px',
+  borderRadius: vars.radius.sm,
   padding: '0 6px',
   fontSize: '0.85em',
   fontWeight: 500,
@@ -1773,7 +1760,7 @@ export const threadBadge = style({
   marginTop: '4px',
   padding: '3px 10px 3px 7px',
   border: `1px solid ${vars.color.border}`,
-  borderRadius: vars.radius.lg,
+  borderRadius: vars.radius.xl,
   background: vars.color.bgSecondary,
   color: vars.color.textSecondary,
   fontSize: chatSize(0.8125),
@@ -1990,7 +1977,7 @@ export const sendFailedText = style({
 const failedPill = style({
   fontSize: chatSize(0.72),
   padding: '2px 8px',
-  borderRadius: '10px',
+  borderRadius: vars.radius.lg,
   border: `1px solid ${vars.color.border}`,
   cursor: 'pointer',
   fontFamily: 'inherit',
@@ -2022,7 +2009,7 @@ export const chatDropZone = style({
   inset: 0,
   backgroundColor: `color-mix(in srgb, ${vars.color.accent} 12%, color-mix(in srgb, ${vars.color.bgPrimary} 75%, transparent))`,
   border: `2px dashed ${vars.color.accent}`,
-  borderRadius: '12px',
+  borderRadius: vars.radius.lg,
   display: 'flex',
   flexDirection: 'column',
   alignItems: 'center',

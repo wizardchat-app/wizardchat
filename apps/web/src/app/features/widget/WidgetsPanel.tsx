@@ -24,6 +24,7 @@ import {
 import * as panelCss from '@/app/pages/client/SidePanel.css';
 import { SkeletonRow } from '@/app/features/timeline/SkeletonRow';
 import { Spinner } from '@/app/components/Spinner';
+import { EmptyState } from '@/app/components/EmptyState';
 import { WidgetConsent, hasWidgetConsent } from './WidgetConsent';
 import { WidgetFrame } from './WidgetFrame';
 import { widgetHost, widgetIcon, widgetLoadUrl } from './widgetKinds';
@@ -168,7 +169,7 @@ export function WidgetsPanel({ client, roomId, className, onClose }: Props) {
                 </>
               )}
               {loaded && widgets.length === 0 && (
-                <div className={css.empty}>{t('room.settings.widgets.noWidgets')}</div>
+                <EmptyState>{t('room.settings.widgets.noWidgets')}</EmptyState>
               )}
               {widgets.map((widget) => (
                 <button

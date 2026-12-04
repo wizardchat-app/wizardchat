@@ -5,7 +5,7 @@ import { fast } from '@/theme/animations.css';
 export const dialog = style({
   selectors: {
     '&&': {
-      borderRadius: vars.radius.lg,
+      borderRadius: vars.radius.xl,
       boxShadow: '0 24px 64px rgba(0, 0, 0, 0.5)',
     },
   },
@@ -21,7 +21,7 @@ export const dialogBody = style({
 });
 
 export const infoDesc = style({
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
   lineHeight: '1.5',
   color: vars.color.textMuted,
   marginBottom: '14px',
@@ -38,7 +38,7 @@ export const reasonInput = style({
   border: `1px solid ${vars.color.border}`,
   borderRadius: vars.radius.md,
   outline: 'none',
-  fontSize: '0.9rem',
+  fontSize: vars.font.size.md,
   lineHeight: '1.5',
   fontFamily: 'inherit',
   transition: `border-color ${fast}, box-shadow ${fast}`,

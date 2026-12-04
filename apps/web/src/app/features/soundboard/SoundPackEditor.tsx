@@ -207,7 +207,7 @@ export function SoundPackEditor({
             disabled={readOnly}
             onClick={() => fileRef.current?.click()}
           >
-            <UploadSimpleIcon size={14} />
+            <UploadSimpleIcon size={16} />
             {t('room.settings.sounds.addSounds')}
           </Button>
           <input

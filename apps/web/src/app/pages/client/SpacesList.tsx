@@ -8,7 +8,7 @@ import {
   DownloadSimpleIcon,
   SpeakerHighIcon,
 } from '@phosphor-icons/react';
-import { useAtom, useAtomValue } from 'jotai';
+import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import { Tooltip } from '@/app/components/Tooltip';
 import {
@@ -31,6 +31,8 @@ import {
 import { Avatar } from '@/app/components/Avatar';
 import {
   spaceSettingsRoomIdAtom,
+  spaceSettingsHighlightAtom,
+  createRoomOpenAtom,
   createSpaceOpenAtom,
   exploreOpenAtom,
   getAppsOpenAtom,
@@ -155,6 +157,8 @@ export function SpacesList({ sidebarView, currentSpaceId, onSelectView }: Spaces
   const pinnedSubSpaces = useMemo(() => new Set(pinnedSubSpacesArr), [pinnedSubSpacesArr]);
   const roomActions = useRoomActions();
   const [, setSpaceSettings] = useAtom(spaceSettingsRoomIdAtom);
+  const setSpaceSettingsHighlight = useSetAtom(spaceSettingsHighlightAtom);
+  const setCreateRoomOpen = useSetAtom(createRoomOpenAtom);
   const [createSpaceOpen, setCreateSpaceOpen] = useAtom(createSpaceOpenAtom);
   const [exploreOpen, openExplore] = useAtom(exploreOpenAtom);
   const [getAppsOpen, openGetApps] = useAtom(getAppsOpenAtom);
@@ -204,10 +208,17 @@ export function SpacesList({ sidebarView, currentSpaceId, onSelectView }: Spaces
         setPinnedSubSpacesArr,
         setSpaceSettings,
         markSpaceAsRead: handleMarkSpaceAsRead,
+        onCreateRoom: (spaceId, spaceName) => setCreateRoomOpen({ open: true, spaceId, spaceName }),
+        onEditSpaceProfile: (spaceId) => {
+          setSpaceSettingsHighlight(t('room.nickname.title'));
+          setSpaceSettings(spaceId);
+        },
       });
     },
     [
       navigate,
+      setCreateRoomOpen,
+      setSpaceSettingsHighlight,
       rooms,
       graph,
       roomActions,

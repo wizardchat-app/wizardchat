@@ -65,7 +65,7 @@ export function Select<T extends string = string>({
       {icon && <span className={css.icon}>{icon}</span>}
       <span className={css.value}>{selected?.label ?? ''}</span>
       <span className={css.caret}>
-        <CaretDownIcon size={14} />
+        <CaretDownIcon size={16} />
       </span>
     </button>
   );

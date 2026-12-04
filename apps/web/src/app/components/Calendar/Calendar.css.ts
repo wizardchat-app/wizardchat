@@ -17,7 +17,7 @@ export const header = style({
 });
 
 export const title = style({
-  fontSize: '15px',
+  fontSize: vars.font.size.md,
   fontWeight: 600,
   color: vars.color.textPrimary,
 });
@@ -53,7 +53,7 @@ export const grid = style({
 
 export const weekday = style({
   textAlign: 'center',
-  fontSize: '12px',
+  fontSize: vars.font.size.sm,
   fontWeight: 600,
   color: vars.color.textMuted,
   padding: '4px 0',
@@ -65,7 +65,7 @@ export const day = style({
   borderRadius: vars.radius.md,
   background: 'transparent',
   color: vars.color.textPrimary,
-  fontSize: '14px',
+  fontSize: vars.font.size.md,
   fontVariantNumeric: 'tabular-nums',
   cursor: 'pointer',
   transition: `background-color ${fast}, color ${fast}`,
@@ -87,7 +87,7 @@ export const today = style({
 
 export const selected = style({
   backgroundColor: vars.color.accent,
-  color: '#fff',
+  color: vars.color.onAccent,
   fontWeight: 600,
   selectors: {
     '&:hover:not(:disabled)': { backgroundColor: vars.color.accentHover },

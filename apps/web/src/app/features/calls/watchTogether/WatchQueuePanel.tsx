@@ -151,15 +151,15 @@ function SortableRow({ item, addedByName, onPlay, onPlayNext, onRemove }: Sortab
         }
       >
         <IconAction label={t('call.watchTogether.queue.playNow')} onClick={onPlay}>
-          <PlayIcon size={14} weight="fill" />
+          <PlayIcon size={16} weight="fill" />
         </IconAction>
         {onPlayNext && (
           <IconAction label={t('call.watchTogether.queue.playNext')} onClick={onPlayNext}>
-            <ArrowLineUpIcon size={14} />
+            <ArrowLineUpIcon size={16} />
           </IconAction>
         )}
         <IconAction label={t('call.watchTogether.queue.remove')} onClick={onRemove} danger>
-          <XIcon size={14} />
+          <XIcon size={16} />
         </IconAction>
       </VideoRow>
     </li>
@@ -320,7 +320,7 @@ export function WatchQueuePanel({ nameOf }: { nameOf: (userId: string) => string
                 )
               }
             >
-              <ArrowSquareOutIcon size={14} />
+              <ArrowSquareOutIcon size={16} />
             </IconAction>
           </VideoRow>
         </div>
@@ -334,7 +334,7 @@ export function WatchQueuePanel({ nameOf }: { nameOf: (userId: string) => string
                   label={t('call.watchTogether.queue.shuffle')}
                   onClick={() => actions.shuffle()}
                 >
-                  <ShuffleIcon size={15} />
+                  <ShuffleIcon size={16} />
                 </IconAction>
               )}
               <IconAction
@@ -342,7 +342,7 @@ export function WatchQueuePanel({ nameOf }: { nameOf: (userId: string) => string
                 onClick={() => void clear()}
                 destructive
               >
-                <TrashIcon size={15} />
+                <TrashIcon size={16} />
               </IconAction>
             </span>
           )}
@@ -395,7 +395,7 @@ export function WatchQueuePanel({ nameOf }: { nameOf: (userId: string) => string
                         label={t('call.watchTogether.queue.playAgain')}
                         onClick={() => actions.playNow(item)}
                       >
-                        <PlayIcon size={14} weight="fill" />
+                        <PlayIcon size={16} weight="fill" />
                       </IconAction>
                     </VideoRow>
                   </li>

@@ -1,15 +1,27 @@
 import * as css from './Spinner.css';
 
-export type SpinnerSize = 'sm' | 'md' | 'lg' | 'xl';
+export type SpinnerSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
+export type SpinnerTone = 'accent' | 'warning' | 'muted' | 'inverse';
 
-interface SpinnerProps {
+interface SpinnerProps extends React.HTMLAttributes<HTMLSpanElement> {
   size?: SpinnerSize;
+  tone?: SpinnerTone;
   centered?: boolean;
-  className?: string;
 }
 
-export function Spinner({ size = 'md', centered = false, className }: SpinnerProps) {
-  const spinner = <div className={[css.sizes[size], className].filter(Boolean).join(' ')} />;
+export function Spinner({
+  size = 'md',
+  tone = 'accent',
+  centered = false,
+  className,
+  ...rest
+}: SpinnerProps) {
+  const spinner = (
+    <span
+      className={[css.sizes[size], css.tones[tone], className].filter(Boolean).join(' ')}
+      {...rest}
+    />
+  );
   if (centered) return <div className={css.wrap}>{spinner}</div>;
   return spinner;
 }

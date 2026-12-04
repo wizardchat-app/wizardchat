@@ -76,7 +76,7 @@ export function Widgets({ roomId, client }: Props) {
       </p>
 
       <Button variant="primary" onClick={() => setAdding(true)} disabled={!canManage}>
-        <PlusIcon size={14} className={panelCss.iconBefore} />
+        <PlusIcon size={16} className={panelCss.iconBefore} />
         {t('room.settings.widgets.addWidgetBtn')}
       </Button>
 
@@ -109,7 +109,7 @@ export function Widgets({ roomId, client }: Props) {
                   tooltip={t('common.edit')}
                   disabled={!canManage}
                 >
-                  <PencilSimpleIcon size={14} />
+                  <PencilSimpleIcon size={16} />
                 </IconButton>
                 <IconButton
                   size="sm"
@@ -118,7 +118,7 @@ export function Widgets({ roomId, client }: Props) {
                   tooltip={t('room.widgets.editJson')}
                   disabled={!canManage}
                 >
-                  <BracketsCurlyIcon size={14} />
+                  <BracketsCurlyIcon size={16} />
                 </IconButton>
                 <IconButton
                   size="sm"
@@ -127,7 +127,7 @@ export function Widgets({ roomId, client }: Props) {
                   tooltip={t('room.settings.widgets.removeWidget')}
                   disabled={!canManage}
                 >
-                  <TrashIcon size={14} className={css.dangerIcon} />
+                  <TrashIcon size={16} className={css.dangerIcon} />
                 </IconButton>
               </div>
             </div>

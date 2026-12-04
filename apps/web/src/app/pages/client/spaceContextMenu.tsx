@@ -11,6 +11,7 @@ import {
   ChatCircleIcon,
   LinkSimpleIcon,
   FolderSimplePlusIcon,
+  UserCircleIcon,
 } from '@phosphor-icons/react';
 import type { TFunction } from 'i18next';
 import type { NavigateFunction } from 'react-router-dom';
@@ -60,7 +61,7 @@ export function buildHomeMenu(deps: ViewMenuDeps): ContextMenuItem[] {
   const items: ContextMenuItem[] = [];
   items.push({
     label: t('common.markRead'),
-    icon: <EnvelopeSimpleOpenIcon size={14} />,
+    icon: <EnvelopeSimpleOpenIcon size={16} />,
     disabled: !hasJoinedUnreadRooms(rooms, homeIds),
     onClick: () => markRoomsAsRead(client, sendReadReceipts, unreadRoomIds(rooms, homeIds)),
   });
@@ -68,21 +69,21 @@ export function buildHomeMenu(deps: ViewMenuDeps): ContextMenuItem[] {
     items.push({ divider: true, label: '', onClick: () => {} });
     items.push({
       label: t('room.create.title'),
-      icon: <PlusIcon size={14} />,
+      icon: <PlusIcon size={16} />,
       onClick: onCreateRoom,
     });
   }
   if (deps.includeDms && deps.onNewDm) {
     items.push({
       label: t('room.dm.newDm'),
-      icon: <ChatCircleIcon size={14} />,
+      icon: <ChatCircleIcon size={16} />,
       onClick: deps.onNewDm,
     });
   }
   if (onCreateSection) {
     items.push({
       label: t('room.sections.new'),
-      icon: <FolderSimplePlusIcon size={14} />,
+      icon: <FolderSimplePlusIcon size={16} />,
       onClick: onCreateSection,
     });
   }
@@ -95,7 +96,7 @@ export function buildDmsMenu(deps: ViewMenuDeps): ContextMenuItem[] {
   const items: ContextMenuItem[] = [];
   items.push({
     label: t('common.markRead'),
-    icon: <EnvelopeSimpleOpenIcon size={14} />,
+    icon: <EnvelopeSimpleOpenIcon size={16} />,
     disabled: !hasJoinedUnreadRooms(rooms, dmIds),
     onClick: () => markRoomsAsRead(client, sendReadReceipts, unreadRoomIds(rooms, dmIds)),
   });
@@ -103,7 +104,7 @@ export function buildDmsMenu(deps: ViewMenuDeps): ContextMenuItem[] {
     items.push({ divider: true, label: '', onClick: () => {} });
     items.push({
       label: t('room.dm.newDm'),
-      icon: <ChatCircleIcon size={14} />,
+      icon: <ChatCircleIcon size={16} />,
       onClick: onNewDm,
     });
   }
@@ -130,6 +131,8 @@ export interface SpaceMenuDeps {
   setSpaceSettings: (roomId: string) => void;
   markSpaceAsRead: (spaceId: string) => void;
   onCreateSection?: () => void;
+  onCreateRoom?: (spaceId: string, spaceName: string) => void;
+  onEditSpaceProfile?: (spaceId: string) => void;
 }
 
 export function buildSpaceMenu(space: SpaceEntry, deps: SpaceMenuDeps): ContextMenuItem[] {
@@ -148,30 +151,38 @@ export function buildSpaceMenu(space: SpaceEntry, deps: SpaceMenuDeps): ContextM
   const items: ContextMenuItem[] = [];
   items.push({
     label: t('common.markRead'),
-    icon: <EnvelopeSimpleOpenIcon size={14} />,
+    icon: <EnvelopeSimpleOpenIcon size={16} />,
     disabled: !spaceHasJoinedUnread(rooms, graph, space.roomId),
     onClick: () => markSpaceAsRead(space.roomId),
   });
   items.push({ divider: true, label: '', onClick: () => {} });
   items.push({
     label: t('space.overview'),
-    icon: <StackIcon size={14} />,
+    icon: <StackIcon size={16} />,
     onClick: () =>
       navigate(`/space/${encodeURIComponent(space.roomId)}`, {
         state: { sidebarView: 'space', currentSpaceId: space.roomId },
       }),
   });
+  if (deps.onCreateRoom) {
+    const { onCreateRoom } = deps;
+    items.push({
+      label: t('room.create.title'),
+      icon: <PlusIcon size={16} />,
+      onClick: () => onCreateRoom(space.roomId, space.name),
+    });
+  }
   if (deps.onCreateSection) {
     items.push({
       label: t('room.sections.new'),
-      icon: <FolderSimplePlusIcon size={14} />,
+      icon: <FolderSimplePlusIcon size={16} />,
       onClick: deps.onCreateSection,
     });
   }
   if (pinnedSubSpaces.has(space.roomId)) {
     items.push({
       label: t('space.unpinFromSidebar'),
-      icon: <PushPinIcon size={14} weight="fill" />,
+      icon: <PushPinIcon size={16} weight="fill" />,
       onClick: () => setPinnedSubSpacesArr((prev) => prev.filter((id) => id !== space.roomId)),
     });
     items.push({ divider: true, label: '', onClick: () => {} });
@@ -179,20 +190,29 @@ export function buildSpaceMenu(space: SpaceEntry, deps: SpaceMenuDeps): ContextM
   items.push(
     {
       label: t('common.invite'),
-      icon: <UserPlusIcon size={14} />,
+      icon: <UserPlusIcon size={16} />,
       onClick: () =>
         roomActions.inviteToRoom({ roomId: space.roomId, name: space.name, isSpace: true }),
     },
     {
       label: t('common.copyLink'),
-      icon: <LinkSimpleIcon size={14} />,
+      icon: <LinkSimpleIcon size={16} />,
       onClick: () => {
         navigator.clipboard.writeText(makeRoomPermalink({ id: space.roomId })).catch(() => {});
       },
     },
+    ...(deps.onEditSpaceProfile
+      ? [
+          {
+            label: t('space.editProfile'),
+            icon: <UserCircleIcon size={16} />,
+            onClick: () => deps.onEditSpaceProfile?.(space.roomId),
+          },
+        ]
+      : []),
     {
       label: t('common.settings'),
-      icon: <GearIcon size={14} />,
+      icon: <GearIcon size={16} />,
       onClick: () => setSpaceSettings(space.roomId),
     },
     {
@@ -202,7 +222,7 @@ export function buildSpaceMenu(space: SpaceEntry, deps: SpaceMenuDeps): ContextM
     },
     {
       label: t('space.leave'),
-      icon: <SignOutIcon size={14} />,
+      icon: <SignOutIcon size={16} />,
       danger: true,
       onClick: () => roomActions.leaveSpace(space.roomId, space.name),
     }

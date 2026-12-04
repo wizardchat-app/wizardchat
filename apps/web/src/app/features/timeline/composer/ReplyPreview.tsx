@@ -32,7 +32,7 @@ export function ReplyPreview({ replyTo, onClear, roomId }: ReplyPreviewProps) {
 
   return (
     <div className={css.replyPreview}>
-      <ArrowBendUpLeftIcon size={14} className={css.replyIcon} />
+      <ArrowBendUpLeftIcon size={16} className={css.replyIcon} />
       <span className={css.replyText}>
         <Trans
           i18nKey="composer.replyingTo"
@@ -50,7 +50,7 @@ export function ReplyPreview({ replyTo, onClear, roomId }: ReplyPreviewProps) {
           onClick={onClear}
           aria-label={t('composer.cancelReply')}
         >
-          <XIcon size={14} />
+          <XIcon size={16} />
         </button>
       </Tooltip>
     </div>

@@ -22,7 +22,7 @@ export const text = style({
 
 export const protocol = style({
   fontWeight: 600,
-  fontSize: '0.92rem',
+  fontSize: vars.font.size.md,
   color: vars.color.textPrimary,
 });
 
@@ -31,7 +31,7 @@ export const target = style({
   alignItems: 'center',
   flexWrap: 'wrap',
   gap: '4px',
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textPrimary,
   wordBreak: 'break-word',
 });
@@ -50,7 +50,7 @@ export const channelLink = style({
 });
 
 export const meta = style({
-  fontSize: '0.78rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
 });
 

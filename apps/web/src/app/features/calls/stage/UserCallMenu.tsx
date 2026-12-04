@@ -182,7 +182,7 @@ export function StreamCallMenu({
         <>
           <div className={css.userMenuDivider} />
           <label className={css.userMenuRow}>
-            <MonitorIcon size={18} className={css.userMenuIcon} />
+            <MonitorIcon size={20} className={css.userMenuIcon} />
             <span className={css.userMenuText}>{t('call.showOwnScreen')}</span>
             <Toggle
               size="sm"
@@ -201,7 +201,7 @@ export function StreamCallMenu({
               onClose();
             }}
           >
-            <MonitorArrowUpIcon size={18} className={css.userMenuIcon} />
+            <MonitorArrowUpIcon size={20} className={css.userMenuIcon} />
             <span className={css.userMenuText}>{t('call.stopShare')}</span>
           </button>
         </>
@@ -210,7 +210,7 @@ export function StreamCallMenu({
         <>
           <div className={css.userMenuDivider} />
           <div className={css.userMenuRow}>
-            <SpeakerHighIcon size={18} className={css.userMenuIcon} />
+            <SpeakerHighIcon size={20} className={css.userMenuIcon} />
             <VolumeSlider
               value={participant.streamVolume}
               label={t('call.streamVolume')}
@@ -231,7 +231,7 @@ export function StreamCallMenu({
               onClose();
             }}
           >
-            <EyeSlashIcon size={18} className={css.userMenuIcon} />
+            <EyeSlashIcon size={20} className={css.userMenuIcon} />
             <span className={css.userMenuText}>{t('call.stopWatching')}</span>
           </button>
         </>
@@ -304,7 +304,7 @@ export function UserCallMenu({
       {!isSelf && (
         <>
           <div className={css.userMenuRow}>
-            <SpeakerSlashIcon size={18} className={css.userMenuIcon} />
+            <SpeakerSlashIcon size={20} className={css.userMenuIcon} />
             <span className={css.userMenuText}>{t('call.muteForMe')}</span>
             <Toggle
               size="sm"
@@ -314,7 +314,7 @@ export function UserCallMenu({
             />
           </div>
           <div className={css.userMenuRow}>
-            <SpeakerHighIcon size={18} className={css.userMenuIcon} />
+            <SpeakerHighIcon size={20} className={css.userMenuIcon} />
             <VolumeSlider
               value={volume}
               label={t('call.userVolume')}
@@ -336,9 +336,9 @@ export function UserCallMenu({
           }}
         >
           {participant.cameraHidden ? (
-            <EyeIcon size={18} className={css.userMenuIcon} />
+            <EyeIcon size={20} className={css.userMenuIcon} />
           ) : (
-            <EyeSlashIcon size={18} className={css.userMenuIcon} />
+            <EyeSlashIcon size={20} className={css.userMenuIcon} />
           )}
           <span className={css.userMenuText}>
             {participant.cameraHidden ? t('call.showVideo') : t('call.hideVideo')}
@@ -346,7 +346,7 @@ export function UserCallMenu({
         </button>
       )}
       <button type="button" role="menuitem" className={css.userMenuItem} onClick={openProfile}>
-        <UserIcon size={18} className={css.userMenuIcon} />
+        <UserIcon size={20} className={css.userMenuIcon} />
         <span className={css.userMenuText}>{t('call.viewProfile')}</span>
       </button>
     </div>,

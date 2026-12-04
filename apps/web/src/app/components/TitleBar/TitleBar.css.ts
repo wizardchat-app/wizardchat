@@ -92,7 +92,7 @@ export const search = style({
   border: `1px solid ${vars.color.border}`,
   backgroundColor: vars.color.bgSecondary,
   color: vars.color.textMuted,
-  fontSize: '0.82rem',
+  fontSize: vars.font.size.sm,
   cursor: 'pointer',
   transition: `border-color ${fast}, color ${fast}`,
   ':hover': {

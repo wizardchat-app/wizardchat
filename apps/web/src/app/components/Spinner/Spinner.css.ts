@@ -6,6 +6,7 @@ const spin = keyframes({
 });
 
 const base = style({
+  display: 'block',
   borderRadius: '50%',
   borderStyle: 'solid',
   borderColor: vars.color.border,
@@ -24,10 +25,18 @@ const base = style({
 });
 
 export const sizes = styleVariants({
+  xs: [base, { width: '12px', height: '12px', borderWidth: '2px' }],
   sm: [base, { width: '16px', height: '16px', borderWidth: '2px' }],
   md: [base, { width: '24px', height: '24px', borderWidth: '2px' }],
   lg: [base, { width: '32px', height: '32px', borderWidth: '3px' }],
   xl: [base, { width: '36px', height: '36px', borderWidth: '3px' }],
+});
+
+export const tones = styleVariants({
+  accent: {},
+  warning: { borderTopColor: vars.color.warning },
+  muted: { borderTopColor: vars.color.textMuted },
+  inverse: { borderColor: 'rgba(255, 255, 255, 0.3)', borderTopColor: '#fff' },
 });
 
 export const wrap = style({

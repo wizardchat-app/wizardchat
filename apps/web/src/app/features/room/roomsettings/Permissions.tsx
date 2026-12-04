@@ -20,6 +20,7 @@ import { Avatar } from '@/app/components/Avatar';
 import { Input } from '@/app/components/Input';
 import { Select } from '@/app/components/Select';
 import { IconButton } from '@/app/components/Button';
+import { EmptyState } from '@/app/components/EmptyState';
 import { useToast } from '@/app/hooks/useToast';
 import { useMembers, useKnockRequests, useBannedMembers } from '@/app/features/room/useMembers';
 import type { MemberEntry } from '@/app/features/room/useMembers';
@@ -241,7 +242,7 @@ export function PermissionsPanel({ roomId }: PermissionsPanelProps) {
           handleUnbanMember(m);
         }}
       >
-        <ArrowCounterClockwiseIcon size={14} />
+        <ArrowCounterClockwiseIcon size={16} />
       </IconButton>
     </div>
   );
@@ -258,12 +259,12 @@ export function PermissionsPanel({ roomId }: PermissionsPanelProps) {
               placeholder={t('room.settings.members.searchMembersPlaceholder')}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              leadingIcon={<MagnifyingGlassIcon size={14} />}
+              leadingIcon={<MagnifyingGlassIcon size={16} />}
             />
           </div>
 
           <Select
-            icon={<FunnelSimpleIcon size={14} />}
+            icon={<FunnelSimpleIcon size={16} />}
             value={activeRoleFilter}
             options={filterOptions}
             aria-label={t('room.members.filterByRole')}
@@ -271,7 +272,7 @@ export function PermissionsPanel({ roomId }: PermissionsPanelProps) {
           />
 
           <Select
-            icon={<ArrowsDownUpIcon size={14} />}
+            icon={<ArrowsDownUpIcon size={16} />}
             value={sort}
             options={sortOptions}
             aria-label={t('room.members.sortTitle')}
@@ -281,7 +282,7 @@ export function PermissionsPanel({ roomId }: PermissionsPanelProps) {
 
         {searchResults !== null ? (
           searchResults.length === 0 ? (
-            <div className={css.noResults}>{t('room.settings.members.noMembersFound')}</div>
+            <EmptyState>{t('room.settings.members.noMembersFound')}</EmptyState>
           ) : (
             <div className={css.permResults}>{searchResults.map(renderMemberRow)}</div>
           )
@@ -332,7 +333,7 @@ export function PermissionsPanel({ roomId }: PermissionsPanelProps) {
             <span className={css.permGroupBadge}>{knockRequests.length}</span>
           </div>
           {knockRequests.length === 0 ? (
-            <div className={css.noResults}>{t('room.members.noPendingRequests')}</div>
+            <EmptyState>{t('room.members.noPendingRequests')}</EmptyState>
           ) : (
             <>
               {(pendingExpanded ? knockRequests : knockRequests.slice(0, INITIAL_VISIBLE)).map(
@@ -363,7 +364,7 @@ export function PermissionsPanel({ roomId }: PermissionsPanelProps) {
             <span className={css.permGroupBadge}>{bannedMembers.length}</span>
           </div>
           {bannedMembers.length === 0 ? (
-            <div className={css.noResults}>{t('room.members.noBannedMembers')}</div>
+            <EmptyState>{t('room.members.noBannedMembers')}</EmptyState>
           ) : (
             <>
               {(bannedExpanded ? bannedMembers : bannedMembers.slice(0, INITIAL_VISIBLE)).map(

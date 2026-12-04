@@ -230,7 +230,7 @@ export function PollCreatorModal({
       open={open}
       onClose={handleClose}
       title={t(isEditing ? 'composer.poll.editTitle' : 'composer.poll.create')}
-      titleIcon={<ChartBarHorizontalIcon size={18} />}
+      titleIcon={<ChartBarHorizontalIcon size={20} />}
       size="md"
       footer={
         <>
@@ -289,7 +289,7 @@ export function PollCreatorModal({
                   disabled={answers.length <= MIN_OPTIONS || sending}
                   aria-label={t('composer.poll.removeOption')}
                 >
-                  <TrashIcon size={15} />
+                  <TrashIcon size={16} />
                 </button>
               </div>
             ))}
@@ -302,7 +302,7 @@ export function PollCreatorModal({
             onClick={addOption}
             disabled={answers.length >= MAX_OPTIONS || sending}
           >
-            <PlusIcon size={14} />
+            <PlusIcon size={16} />
             {t('composer.poll.addOption')}
           </button>
         </div>

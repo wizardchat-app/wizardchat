@@ -134,7 +134,7 @@ export function Notifications() {
           {t('settings.notifications.messagesLabel')}
           <Tooltip content={t('settings.notifications.levelHint')} multiline placement="right">
             <span className={css.levelHint} aria-label={t('settings.notifications.levelHint')}>
-              <InfoIcon size={14} />
+              <InfoIcon size={16} />
             </span>
           </Tooltip>
         </h3>
@@ -149,7 +149,7 @@ export function Notifications() {
           {t('settings.notifications.otherEventsLabel')}
           <Tooltip content={t('settings.notifications.levelHint')} multiline placement="right">
             <span className={css.levelHint} aria-label={t('settings.notifications.levelHint')}>
-              <InfoIcon size={14} />
+              <InfoIcon size={16} />
             </span>
           </Tooltip>
         </h3>
@@ -195,7 +195,7 @@ export function Notifications() {
             disabled={!ready}
             onClick={handleAddKeyword}
           >
-            <PlusIcon size={14} />
+            <PlusIcon size={16} />
             {t('common.add')}
           </button>
         </div>
@@ -216,7 +216,7 @@ export function Notifications() {
                   onClick={() => handleRemoveKeyword(keyword)}
                   aria-label={t('common.remove')}
                 >
-                  <XIcon size={14} />
+                  <XIcon size={16} />
                 </button>
               </li>
             ))}

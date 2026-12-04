@@ -21,7 +21,7 @@ export const optionInput = style({
   border: `1px solid ${vars.color.border}`,
   borderRadius: vars.radius.md,
   color: vars.color.textPrimary,
-  fontSize: '0.95rem',
+  fontSize: vars.font.size.md,
   fontFamily: 'inherit',
   outline: 'none',
   transition: `border-color ${fast}, box-shadow ${fast}`,
@@ -65,7 +65,7 @@ export const addOptionBtn = style({
   border: `1px dashed ${vars.color.border}`,
   background: 'none',
   color: vars.color.textMuted,
-  fontSize: '0.88rem',
+  fontSize: vars.font.size.md,
   cursor: 'pointer',
   transition: `border-color ${fast}, color ${fast}, background-color ${fast}`,
   ':hover': {

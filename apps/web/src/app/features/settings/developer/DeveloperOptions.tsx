@@ -1,17 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAtom } from 'jotai';
-import {
-  CaretUpIcon,
-  CaretDownIcon,
-  WarningIcon,
-  EyeIcon,
-  EyeSlashIcon,
-} from '@phosphor-icons/react';
+import { CaretUpIcon, CaretDownIcon, WarningIcon } from '@phosphor-icons/react';
 import { developerModeAtom } from '@/app/store/atoms';
 import { getMatrixClientOrNull } from '@/client/initMatrix';
 import { ToggleRow } from '@/app/components/Toggle';
-import { CopyButton, IconButton } from '@/app/components/Button';
+import { CopyButton } from '@/app/components/Button';
+import { HIDDEN_TEXT, RevealButton } from '@/app/components/Secret';
 import { AccountDataExplorer } from './AccountDataExplorer';
 import * as css from '../Settings.css';
 
@@ -62,27 +57,22 @@ export function DeveloperOptions() {
               className={css.accessTokenBtn}
               onClick={() => setTokenExpanded(!tokenExpanded)}
             >
-              {tokenExpanded ? <CaretUpIcon size={14} /> : <CaretDownIcon size={14} />}
+              {tokenExpanded ? <CaretUpIcon size={16} /> : <CaretDownIcon size={16} />}
               {t('developer.accessToken')}
             </button>
 
             {tokenExpanded && (
               <div className={css.tokenSection}>
                 <div className={css.warningBox}>
-                  <WarningIcon size={14} />
+                  <WarningIcon size={16} />
                   {t('developer.accessTokenWarning')}
                 </div>
                 <div className={css.tokenRow}>
-                  <code className={css.tokenField}>
-                    {tokenVisible ? token : '••••••••••••••••'}
-                  </code>
-                  <IconButton
-                    size="sm"
-                    onClick={() => setTokenVisible(!tokenVisible)}
-                    aria-label={tokenVisible ? t('common.hide') : t('common.show')}
-                  >
-                    {tokenVisible ? <EyeSlashIcon size={14} /> : <EyeIcon size={14} />}
-                  </IconButton>
+                  <code className={css.tokenField}>{tokenVisible ? token : HIDDEN_TEXT}</code>
+                  <RevealButton
+                    shown={tokenVisible}
+                    onToggle={() => setTokenVisible(!tokenVisible)}
+                  />
                   <CopyButton text={token} />
                 </div>
               </div>

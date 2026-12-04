@@ -38,7 +38,7 @@ export function TitleBarSearch() {
   if (roomSearch && roomSearch.roomId === currentRoomId) return <RoomSearchField />;
   return (
     <button type="button" className={css.search} onClick={() => openGlobalSearch(true)}>
-      <MagnifyingGlassIcon size={14} />
+      <MagnifyingGlassIcon size={16} />
       <span className={css.searchLabel}>{t('titleBar.search')}</span>
       <KeyCaps keys={[MODIFIER_KEY, 'K']} size="sm" />
     </button>

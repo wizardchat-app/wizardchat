@@ -14,7 +14,7 @@ export const tab = style({
   border: 'none',
   background: 'none',
   color: vars.color.textMuted,
-  fontSize: '0.88rem',
+  fontSize: vars.font.size.md,
   fontWeight: 600,
   cursor: 'pointer',
   transition: `background-color ${fast}, color ${fast}`,
@@ -64,7 +64,7 @@ export const sourceName = style({
   alignItems: 'center',
   gap: '6px',
   minWidth: 0,
-  fontSize: '0.82rem',
+  fontSize: vars.font.size.sm,
 });
 
 export const appIcon = style({ width: '16px', height: '16px', flexShrink: 0 });
@@ -87,7 +87,7 @@ export const toggle = style({
   alignItems: 'center',
   gap: '8px',
   color: vars.color.textPrimary,
-  fontSize: '0.88rem',
+  fontSize: vars.font.size.md,
   cursor: 'pointer',
 });
 

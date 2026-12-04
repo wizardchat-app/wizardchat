@@ -42,7 +42,7 @@ function SoundCredits() {
         aria-expanded={expanded}
         onClick={() => setExpanded(!expanded)}
       >
-        {expanded ? <CaretUpIcon size={14} /> : <CaretDownIcon size={14} />}
+        {expanded ? <CaretUpIcon size={16} /> : <CaretDownIcon size={16} />}
         {t('settings.about.sounds')}
       </button>
       {expanded &&
@@ -185,7 +185,7 @@ export function About() {
             className={heroCss.footerLink}
             onClick={() => setWhatsNewOpen(true)}
           >
-            <SparkleIcon size={14} />
+            <SparkleIcon size={16} />
             {t('whatsNew.title')}
           </button>
         )}
@@ -195,7 +195,7 @@ export function About() {
           rel="noopener noreferrer"
           className={heroCss.footerLink}
         >
-          <ShieldCheckIcon size={14} />
+          <ShieldCheckIcon size={16} />
           {t('settings.about.privacyPolicy')}
         </a>
       </div>

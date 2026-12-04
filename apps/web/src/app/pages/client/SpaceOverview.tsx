@@ -120,7 +120,7 @@ function RoomRow({
           {entry.isSuggested && (
             <Tooltip content={t('space.suggested')}>
               <span className={css.suggestedBadge}>
-                <StarIcon size={14} weight="fill" />
+                <StarIcon size={16} weight="fill" />
               </span>
             </Tooltip>
           )}
@@ -129,7 +129,7 @@ function RoomRow({
           <div className={css.roomMeta}>
             {entry.memberCount > 0 && (
               <span className={css.memberCount}>
-                <UsersIcon size={10} />
+                <UsersIcon size={12} />
                 {entry.memberCount}
               </span>
             )}
@@ -397,7 +397,7 @@ function SpaceSectionView({
           aria-label={isRoot ? t('nav.rooms') : section.spaceName}
         >
           <CaretDownIcon
-            size={14}
+            size={16}
             className={[css.spaceSectionChevron, !isOpen ? css.spaceSectionChevronClosed : '']
               .filter(Boolean)
               .join(' ')}
@@ -419,14 +419,14 @@ function SpaceSectionView({
             {!isRoot && section.isSuggested && (
               <Tooltip content={t('space.suggested')}>
                 <span className={css.suggestedBadge}>
-                  <StarIcon size={14} weight="fill" />
+                  <StarIcon size={16} weight="fill" />
                 </span>
               </Tooltip>
             )}
           </div>
           {!isRoot && memberCount > 0 && (
             <span className={css.spaceSectionMeta}>
-              <UsersIcon size={10} />
+              <UsersIcon size={12} />
               {memberCount}
             </span>
           )}
@@ -461,7 +461,7 @@ function SpaceSectionView({
                 openContextMenu(e, buildAddMenu(section.spaceId ?? rootSpaceId, section.spaceName))
               }
             >
-              <PlusIcon size={14} />
+              <PlusIcon size={16} />
             </IconButton>
           )}
           {!isRoot && section.isJoined && (
@@ -680,12 +680,12 @@ export function SpaceOverview({ spaceId }: SpaceOverviewProps) {
     (targetSpaceId: string, targetSpaceName: string): ContextMenuItem[] => [
       {
         label: t('room.create.title'),
-        icon: <HashStraightIcon size={14} />,
+        icon: <HashStraightIcon size={16} />,
         onClick: () => handleAddRoom(targetSpaceId, targetSpaceName),
       },
       {
         label: t('space.addExistingRoom'),
-        icon: <CubeIcon size={14} />,
+        icon: <CubeIcon size={16} />,
         onClick: () => handleAddExistingRoom(targetSpaceId, targetSpaceName),
       },
       {
@@ -695,12 +695,12 @@ export function SpaceOverview({ spaceId }: SpaceOverviewProps) {
       },
       {
         label: t('space.createSubspace'),
-        icon: <StackIcon size={14} />,
+        icon: <StackIcon size={16} />,
         onClick: () => handleAddSubSpace(targetSpaceId, targetSpaceName),
       },
       {
         label: t('space.addExistingSubSpace'),
-        icon: <StackIcon size={14} />,
+        icon: <StackIcon size={16} />,
         onClick: () => handleAddExistingSubSpace(targetSpaceId, targetSpaceName),
       },
     ],
@@ -752,7 +752,7 @@ export function SpaceOverview({ spaceId }: SpaceOverviewProps) {
       const items: ContextMenuItem[] = [
         {
           label: t('common.invite'),
-          icon: <UserPlusIcon size={14} />,
+          icon: <UserPlusIcon size={16} />,
           onClick: () =>
             roomActions.inviteToRoom({
               roomId: entry.roomId,
@@ -762,14 +762,14 @@ export function SpaceOverview({ spaceId }: SpaceOverviewProps) {
         },
         {
           label: t('common.settings'),
-          icon: <GearIcon size={14} />,
+          icon: <GearIcon size={16} />,
           onClick: () => setRoomSettings(entry.roomId),
         },
       ];
       if (canRemoveFromSpace) {
         items.push({
           label: entry.isSuggested ? t('space.unsetSuggested') : t('space.setSuggested'),
-          icon: <StarIcon size={14} weight={entry.isSuggested ? 'fill' : 'regular'} />,
+          icon: <StarIcon size={16} weight={entry.isSuggested ? 'fill' : 'regular'} />,
           onClick: () => handleToggleSuggested(entry.roomId, fromSpaceId),
         });
       }
@@ -777,14 +777,14 @@ export function SpaceOverview({ spaceId }: SpaceOverviewProps) {
       if (canRemoveFromSpace) {
         items.push({
           label: t('space.removeRoom'),
-          icon: <XIcon size={14} />,
+          icon: <XIcon size={16} />,
           danger: true,
           onClick: () => handleRemoveFromSpace(entry.roomId),
         });
       }
       items.push({
         label: t('room.leaveRoom'),
-        icon: <SignOutIcon size={14} />,
+        icon: <SignOutIcon size={16} />,
         danger: true,
         onClick: () => roomActions.leaveRoom(entry.roomId, entry.name),
       });
@@ -806,7 +806,7 @@ export function SpaceOverview({ spaceId }: SpaceOverviewProps) {
       const items: ContextMenuItem[] = [
         {
           label: isPinned ? t('space.unpinFromSidebar') : t('space.pinToSidebar'),
-          icon: <PushPinIcon size={14} weight={isPinned ? 'fill' : 'regular'} />,
+          icon: <PushPinIcon size={16} weight={isPinned ? 'fill' : 'regular'} />,
           onClick: () => {
             setPinnedSubSpacesArr((prev) => {
               const next = new Set(prev);
@@ -821,7 +821,7 @@ export function SpaceOverview({ spaceId }: SpaceOverviewProps) {
         },
         {
           label: t('common.invite'),
-          icon: <UserPlusIcon size={14} />,
+          icon: <UserPlusIcon size={16} />,
           onClick: () =>
             roomActions.inviteToRoom({
               roomId: section.spaceId!,
@@ -831,14 +831,14 @@ export function SpaceOverview({ spaceId }: SpaceOverviewProps) {
         },
         {
           label: t('common.settings'),
-          icon: <GearIcon size={14} />,
+          icon: <GearIcon size={16} />,
           onClick: () => setSpaceSettings(section.spaceId!),
         },
       ];
       if (canRemoveFromSpace) {
         items.push({
           label: section.isSuggested ? t('space.unsetSuggested') : t('space.setSuggested'),
-          icon: <StarIcon size={14} weight={section.isSuggested ? 'fill' : 'regular'} />,
+          icon: <StarIcon size={16} weight={section.isSuggested ? 'fill' : 'regular'} />,
           onClick: () => handleToggleSuggested(section.spaceId!, spaceId),
         });
       }
@@ -846,14 +846,14 @@ export function SpaceOverview({ spaceId }: SpaceOverviewProps) {
       if (canRemoveFromSpace) {
         items.push({
           label: t('space.removeRoom'),
-          icon: <XIcon size={14} />,
+          icon: <XIcon size={16} />,
           danger: true,
           onClick: () => handleRemoveFromSpace(section.spaceId!),
         });
       }
       items.push({
         label: t('space.leave'),
-        icon: <SignOutIcon size={14} />,
+        icon: <SignOutIcon size={16} />,
         danger: true,
         onClick: () => roomActions.leaveSpace(section.spaceId!, section.spaceName),
       });
@@ -1019,11 +1019,11 @@ export function SpaceOverview({ spaceId }: SpaceOverviewProps) {
                 </div>
                 <div className={css.spaceActions}>
                   <Button variant="secondary" size="sm" onClick={handleInvite}>
-                    <UserPlusIcon size={14} />
+                    <UserPlusIcon size={16} />
                     {t('common.invite')}
                   </Button>
                   <Button variant="secondary" size="sm" onClick={handleSettings}>
-                    <GearIcon size={14} />
+                    <GearIcon size={16} />
                     {t('common.settings')}
                   </Button>
                   <Button
@@ -1031,7 +1031,7 @@ export function SpaceOverview({ spaceId }: SpaceOverviewProps) {
                     size="sm"
                     onClick={() => toggleMembersPanel((v) => !v)}
                   >
-                    <UsersIcon size={14} />
+                    <UsersIcon size={16} />
                     {t('common.members')}
                   </Button>
                 </div>

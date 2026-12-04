@@ -37,7 +37,7 @@ export const threadTab = style({
   border: 'none',
   background: 'transparent',
   color: vars.color.textMuted,
-  fontSize: '0.8rem',
+  fontSize: vars.font.size.sm,
   fontWeight: 600,
   cursor: 'pointer',
   borderBottom: '2px solid transparent',
@@ -58,10 +58,10 @@ export const threadTabActive = style([
 export const threadTabCount = style({
   minWidth: '16px',
   padding: '0 5px',
-  borderRadius: '8px',
+  borderRadius: vars.radius.md,
   backgroundColor: vars.color.bgTertiary,
   color: vars.color.textMuted,
-  fontSize: '0.68rem',
+  fontSize: vars.font.size.xs,
   fontWeight: 700,
   lineHeight: '16px',
   textAlign: 'center',
@@ -71,7 +71,7 @@ export const threadTabCountAccent = style([
   threadTabCount,
   {
     backgroundColor: vars.color.accent,
-    color: '#fff',
+    color: vars.color.onAccent,
   },
 ]);
 
@@ -97,7 +97,7 @@ export const threadListEmpty = style({
   justifyContent: 'center',
   padding: '32px 16px',
   color: vars.color.textMuted,
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
   fontStyle: 'italic',
   flex: 1,
 });
@@ -110,7 +110,7 @@ export const threadListError = style({
   gap: '12px',
   padding: '32px 16px',
   color: vars.color.textMuted,
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
   flex: 1,
 });
 
@@ -146,7 +146,7 @@ export const threadItemMeta = style({
 });
 
 export const threadItemSender = style({
-  fontSize: '0.82rem',
+  fontSize: vars.font.size.sm,
   fontWeight: 600,
   color: vars.color.textPrimary,
   overflow: 'hidden',
@@ -155,14 +155,14 @@ export const threadItemSender = style({
 });
 
 export const threadItemTime = style({
-  fontSize: '0.72rem',
+  fontSize: vars.font.size.xs,
   color: vars.color.textMuted,
   flexShrink: 0,
   whiteSpace: 'nowrap',
 });
 
 export const threadItemBody = style({
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textPrimary,
   lineHeight: '1.4',
   overflow: 'hidden',
@@ -178,7 +178,7 @@ export const threadItemBodyUndecryptable = style({
   gap: '4px',
   fontStyle: 'italic',
   color: vars.color.textMuted,
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
 });
 
 export const threadItemFooter = style({
@@ -209,7 +209,7 @@ export const markReadButton = style({
 });
 
 export const threadItemReplyCount = style({
-  fontSize: '0.74rem',
+  fontSize: vars.font.size.xs,
   color: vars.color.textMuted,
   display: 'flex',
   alignItems: 'center',

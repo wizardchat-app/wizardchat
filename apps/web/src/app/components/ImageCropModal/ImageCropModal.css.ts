@@ -43,7 +43,7 @@ export const maskRounded = style([mask, { borderRadius: '22%' }]);
 
 export const hint = style({
   margin: 0,
-  fontSize: '13px',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
 });
 

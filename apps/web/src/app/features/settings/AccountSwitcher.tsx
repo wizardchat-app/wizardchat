@@ -40,11 +40,11 @@ export function AccountSwitcher({ onAddAccount }: { onAddAccount: () => void }) 
           },
         };
       }),
-      { label: t('settings.accounts.add'), icon: <PlusIcon size={14} />, onClick: onAddAccount },
+      { label: t('settings.accounts.add'), icon: <PlusIcon size={16} />, onClick: onAddAccount },
       { label: '', divider: true, onClick: () => {} },
       {
         label: t('settings.accounts.logoutOf', { name: displayName }),
-        icon: <SignOutIcon size={14} />,
+        icon: <SignOutIcon size={16} />,
         danger: true,
         onClick: () => void logout(),
       },
@@ -70,7 +70,7 @@ export function AccountSwitcher({ onAddAccount }: { onAddAccount: () => void }) 
       aria-haspopup="menu"
       aria-label={t('settings.accounts.switch')}
     >
-      <UserIcon size={18} className={css.accountCardCaret} />
+      <UserIcon size={20} className={css.accountCardCaret} />
       <span className={css.accountCardText}>
         <span className={css.accountCardName}>{t('settings.accounts.switch')}</span>
       </span>

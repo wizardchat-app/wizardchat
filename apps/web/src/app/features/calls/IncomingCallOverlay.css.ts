@@ -46,7 +46,7 @@ export const callerInfo = style({
 });
 
 export const callerName = style({
-  fontSize: '0.92rem',
+  fontSize: vars.font.size.md,
   fontWeight: 600,
   color: vars.color.textPrimary,
   overflow: 'hidden',
@@ -59,7 +59,7 @@ export const callKind = style({
   alignItems: 'center',
   gap: '4px',
   minWidth: 0,
-  fontSize: '0.78rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
   whiteSpace: 'nowrap',
 });
@@ -70,7 +70,7 @@ export const ellipsis = style({
 });
 
 export const roomName = style({
-  fontSize: '0.78rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
   overflow: 'hidden',
   textOverflow: 'ellipsis',
@@ -103,7 +103,7 @@ export const acceptBtn = style([
   roundBtn,
   {
     backgroundColor: vars.color.accent,
-    color: '#fff',
+    color: vars.color.onAccent,
     ':hover': { backgroundColor: vars.color.accentHover },
   },
 ]);

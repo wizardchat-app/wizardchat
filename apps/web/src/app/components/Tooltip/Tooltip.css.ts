@@ -9,7 +9,7 @@ export const tooltipPortal = style({
   zIndex: 9500,
   padding: '5px 10px',
   borderRadius: vars.radius.sm,
-  fontSize: '0.75rem',
+  fontSize: vars.font.size.sm,
   fontWeight: 500,
   lineHeight: 1.4,
   letterSpacing: '0.01em',

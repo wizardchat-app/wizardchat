@@ -198,7 +198,7 @@ export function SignInWithQrModal({
       onClose={onClose}
       size="sm"
       title={t('auth.qr.signInTitle')}
-      titleIcon={<QrCodeIcon size={18} />}
+      titleIcon={<QrCodeIcon size={20} />}
       footer={
         phase.kind === 'enterCheckCode' ? (
           <>

@@ -15,6 +15,7 @@ import {
 } from '@phosphor-icons/react';
 import { useToast } from '@/app/hooks/useToast';
 import { Tooltip } from '@/app/components/Tooltip';
+import { Spinner } from '@/app/components/Spinner';
 import { getErrorMessage } from '@/util/error';
 import { sendVoiceMessage } from './sendVoiceMessage';
 import { useComposerTimeline } from './composerTimeline';
@@ -315,7 +316,7 @@ export function VoiceRecordComposerTile({
   return (
     <div className={css.tile}>
       <div className={css.statusRow}>
-        <SpinnerGapIcon size={15} className="icon-spin" />
+        <Spinner size="xs" />
         {t('composer.voice.requesting')}
       </div>
       <div className={css.controls}>

@@ -14,7 +14,7 @@ export const header = style({
   alignItems: 'center',
   gap: '6px',
   padding: '2px 4px 8px',
-  fontSize: '0.95rem',
+  fontSize: vars.font.size.md,
   fontWeight: 700,
   color: vars.color.textPrimary,
   borderBottom: `1px solid ${vars.color.border}`,
@@ -31,13 +31,6 @@ export const list = style({
   flexDirection: 'column',
   gap: '2px',
   paddingTop: '6px',
-});
-
-export const empty = style({
-  padding: '28px 12px',
-  textAlign: 'center',
-  color: vars.color.textMuted,
-  fontSize: '0.82rem',
 });
 
 export const item = style({
@@ -65,7 +58,7 @@ export const meta = style({
 });
 
 export const sender = style({
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
   fontWeight: 600,
   color: vars.color.textPrimary,
   overflow: 'hidden',
@@ -75,12 +68,12 @@ export const sender = style({
 
 export const time = style({
   flexShrink: 0,
-  fontSize: '0.72rem',
+  fontSize: vars.font.size.xs,
   color: vars.color.textMuted,
 });
 
 export const text = style({
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textSecondary,
   lineHeight: 1.45,
   wordBreak: 'break-word',
@@ -98,7 +91,7 @@ export const mediaRow = style({
   alignItems: 'flex-start',
   gap: '4px',
   maxWidth: '100%',
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textSecondary,
 });
 

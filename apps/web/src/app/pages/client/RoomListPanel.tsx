@@ -16,6 +16,7 @@ import { useTranslation } from 'react-i18next';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { Tooltip } from '@/app/components/Tooltip';
 import { IconButton } from '@/app/components/Button';
+import { EmptyState } from '@/app/components/EmptyState';
 import {
   currentRoomIdAtom,
   currentSpaceIdAtom,
@@ -25,6 +26,7 @@ import {
   closedNavCategoriesAtom,
   pinnedSubSpacesAtom,
   spaceSettingsRoomIdAtom,
+  spaceSettingsHighlightAtom,
   favouriteRoomsAtom,
   openRoomChatAtom,
   roomListWidthAtom,
@@ -189,7 +191,7 @@ function SubspaceCategoryHeader({
         )}
         <span className={css.subspaceName}>{item.isRoot ? 'Rooms' : item.name}</span>
         <CaretDownIcon
-          size={10}
+          size={12}
           weight="bold"
           className={[css.subspaceChevron, isClosed ? css.subspaceChevronClosed : '']
             .filter(Boolean)
@@ -222,7 +224,7 @@ function SubspaceCategoryHeader({
               onMenu(e);
             }}
           >
-            <DotsThreeVerticalIcon size={14} weight="bold" />
+            <DotsThreeVerticalIcon size={16} weight="bold" />
           </button>
         </Tooltip>
       )}
@@ -270,7 +272,7 @@ function HomeCategoryHeader({
       >
         <span className={css.subspaceName}>{label}</span>
         <CaretDownIcon
-          size={10}
+          size={12}
           weight="bold"
           className={[css.subspaceChevron, isClosed ? css.subspaceChevronClosed : '']
             .filter(Boolean)
@@ -305,7 +307,7 @@ function HomeCategoryHeader({
               onMenu(e);
             }}
           >
-            <DotsThreeVerticalIcon size={14} weight="bold" />
+            <DotsThreeVerticalIcon size={16} weight="bold" />
           </button>
         </Tooltip>
       )}
@@ -335,6 +337,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
   const [pinnedSubSpacesArr, setPinnedSubSpacesArr] = useAtom(pinnedSubSpacesAtom);
   const pinnedSubSpaces = useMemo(() => new Set(pinnedSubSpacesArr), [pinnedSubSpacesArr]);
   const [, setSpaceSettings] = useAtom(spaceSettingsRoomIdAtom);
+  const setSpaceSettingsHighlight = useSetAtom(spaceSettingsHighlightAtom);
   const sendReadReceipts = useAtomValue(sendReadReceiptsAtom);
   const showRoomAvatars = useAtomValue(showRoomAvatarsAtom);
   const { spaces } = useSpaces();
@@ -378,10 +381,17 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
       setPinnedSubSpacesArr,
       setSpaceSettings,
       markSpaceAsRead: handleMarkSpaceAsRead,
+      onCreateRoom: (spaceId, spaceName) => setCreateRoomOpen({ open: true, spaceId, spaceName }),
+      onEditSpaceProfile: (spaceId) => {
+        setSpaceSettingsHighlight(t('room.nickname.title'));
+        setSpaceSettings(spaceId);
+      },
       onCreateSection: () => void handleNewSectionRef.current(),
     });
   }, [
     currentSpaceEntry,
+    setCreateRoomOpen,
+    setSpaceSettingsHighlight,
     t,
     navigate,
     allRooms,
@@ -534,13 +544,13 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
       return [
         {
           label: t('room.sections.moveUp'),
-          icon: <ArrowUpIcon size={14} />,
+          icon: <ArrowUpIcon size={16} />,
           disabled: index <= 0,
           onClick: () => move(-1),
         },
         {
           label: t('room.sections.moveDown'),
-          icon: <ArrowDownIcon size={14} />,
+          icon: <ArrowDownIcon size={16} />,
           disabled: index === -1 || index >= anchors.length - 1,
           onClick: () => move(1),
         },
@@ -565,7 +575,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
       openContextMenu(e, [
         {
           label: t('common.rename'),
-          icon: <PencilSimpleIcon size={14} />,
+          icon: <PencilSimpleIcon size={16} />,
           onClick: async () => {
             const name = (
               await prompt({ title: t('room.sections.renameTitle'), defaultValue: section.name })
@@ -579,7 +589,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
         { divider: true, label: '', onClick: () => {} },
         {
           label: t('room.sections.delete'),
-          icon: <TrashIcon size={14} />,
+          icon: <TrashIcon size={16} />,
           danger: true,
           onClick: async () => {
             const ok = await confirmDialog({
@@ -1736,7 +1746,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
     if (dms.length === 0) {
       return (
         <div ref={roomListRef} className={css.roomList}>
-          <div className={css.emptyList}>{t('nav.noDms')}</div>
+          <EmptyState>{t('nav.noDms')}</EmptyState>
         </div>
       );
     }
@@ -1835,7 +1845,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
           >
             <span className={itemCss.avatarWrap}>
               <span className={`${itemCss.chatAvatar} ${css.overviewIcon}`}>
-                <HouseIcon size={18} weight={location.pathname === '/' ? 'fill' : 'regular'} />
+                <HouseIcon size={20} weight={location.pathname === '/' ? 'fill' : 'regular'} />
               </span>
             </span>
             <span className={itemCss.chatTextContent}>{t('home.overview')}</span>

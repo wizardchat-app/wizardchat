@@ -32,7 +32,7 @@ export const sidePanelHeader = style({
   alignItems: 'center',
   gap: '8px',
   padding: '12px',
-  fontSize: '1rem',
+  fontSize: vars.font.size.md,
   fontWeight: 700,
   color: vars.color.textMuted,
   letterSpacing: '0.04em',

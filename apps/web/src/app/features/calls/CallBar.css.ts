@@ -35,7 +35,7 @@ export const info = style({
 });
 
 export const callStatus = style({
-  fontSize: '0.72rem',
+  fontSize: vars.font.size.xs,
   fontWeight: 600,
   letterSpacing: '0.02em',
   textTransform: 'uppercase',
@@ -43,7 +43,7 @@ export const callStatus = style({
 });
 
 export const callerName = style({
-  fontSize: '0.82rem',
+  fontSize: vars.font.size.sm,
   fontWeight: 500,
   color: vars.color.textMuted,
   overflow: 'hidden',
@@ -81,7 +81,7 @@ export const ctrl = style({
   cursor: 'pointer',
   border: 'none',
   color: vars.color.textMuted,
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
   backgroundColor: 'transparent',
   transition: `background-color ${fast}, color ${fast}`,
   ':hover': { backgroundColor: vars.color.bgHover, color: vars.color.textPrimary },

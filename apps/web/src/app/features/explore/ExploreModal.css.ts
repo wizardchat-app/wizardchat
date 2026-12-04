@@ -79,7 +79,7 @@ const pillBase = style({
   background: 'transparent',
   color: vars.color.textMuted,
   fontFamily: vars.font.body,
-  fontSize: '0.9rem',
+  fontSize: vars.font.size.md,
   fontWeight: 500,
   lineHeight: '1',
   whiteSpace: 'nowrap',
@@ -130,7 +130,7 @@ export const pillOtherInput = style({
   minWidth: 0,
   color: vars.color.textMuted,
   fontFamily: vars.font.body,
-  fontSize: '0.9rem',
+  fontSize: vars.font.size.md,
   fontWeight: 500,
   lineHeight: '1',
   width: '38px',
@@ -193,7 +193,7 @@ export const searchInput = style({
   border: `1px solid ${vars.color.border}`,
   backgroundColor: vars.color.bgInput,
   color: vars.color.textPrimary,
-  fontSize: '0.9rem',
+  fontSize: vars.font.size.md,
   fontFamily: vars.font.body,
   outline: 'none',
   transition: `border-color ${fast}`,
@@ -214,7 +214,7 @@ export const scrollArea = style({
 });
 
 export const sectionTitle = style({
-  fontSize: '0.75rem',
+  fontSize: vars.font.size.sm,
   fontWeight: 700,
   letterSpacing: '0.06em',
   color: vars.color.textMuted,
@@ -266,7 +266,7 @@ export const cardAvatar = style({
   height: '40px',
   borderRadius: vars.radius.sm,
   flexShrink: 0,
-  fontSize: '1rem',
+  fontSize: vars.font.size.md,
   fontWeight: 700,
   display: 'flex',
   alignItems: 'center',
@@ -282,7 +282,7 @@ export const cardInfo = style({
 
 export const cardName = style({
   fontWeight: 600,
-  fontSize: '0.9rem',
+  fontSize: vars.font.size.md,
   color: vars.color.textPrimary,
   overflow: 'hidden',
   textOverflow: 'ellipsis',
@@ -290,7 +290,7 @@ export const cardName = style({
 });
 
 export const cardAlias = style({
-  fontSize: '0.74rem',
+  fontSize: vars.font.size.xs,
   color: vars.color.textMuted,
   overflow: 'hidden',
   textOverflow: 'ellipsis',
@@ -299,19 +299,19 @@ export const cardAlias = style({
 });
 
 export const cardTypeBadge = style({
-  fontSize: '0.66rem',
+  fontSize: vars.font.size.xs,
   fontWeight: 700,
 
   letterSpacing: '0.04em',
   padding: '2px 7px',
-  borderRadius: '99px',
+  borderRadius: vars.radius.full,
   backgroundColor: `${vars.color.accent}20`,
   color: vars.color.accent,
   flexShrink: 0,
 });
 
 export const cardTopic = style({
-  fontSize: '0.8rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textSecondary,
   overflow: 'hidden',
   display: '-webkit-box',
@@ -330,7 +330,7 @@ export const cardFooter = style({
 });
 
 export const cardMembers = style({
-  fontSize: '0.76rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
   display: 'flex',
   alignItems: 'center',
@@ -342,8 +342,8 @@ export const joinBtn = style({
   borderRadius: vars.radius.sm,
   border: 'none',
   backgroundColor: vars.color.accent,
-  color: '#fff',
-  fontSize: '0.78rem',
+  color: vars.color.onAccent,
+  fontSize: vars.font.size.sm,
   fontWeight: 600,
   cursor: 'pointer',
   transition: `background-color ${fast}, opacity ${fast}`,
@@ -362,7 +362,7 @@ export const joinedBadge = style({
   borderRadius: vars.radius.sm,
   border: `1px solid ${vars.color.success}`,
   color: vars.color.success,
-  fontSize: '0.78rem',
+  fontSize: vars.font.size.sm,
   fontWeight: 600,
   flexShrink: 0,
 });
@@ -386,7 +386,7 @@ export const pageBtn = style({
   backgroundColor: vars.color.bgSecondary,
   color: vars.color.textPrimary,
   fontFamily: vars.font.body,
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
   fontWeight: 500,
   cursor: 'pointer',
   flexShrink: 0,
@@ -407,7 +407,7 @@ export const pageBtn = style({
 });
 
 export const pageIndicator = style({
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
   padding: '0 4px',
   userSelect: 'none',
@@ -427,12 +427,12 @@ export const emptyState = style({
 
 export const emptyTitle = style({
   color: vars.color.textPrimary,
-  fontSize: '1.05rem',
+  fontSize: vars.font.size.lg,
   fontWeight: 600,
 });
 
 export const emptyBody = style({
-  fontSize: '0.88rem',
+  fontSize: vars.font.size.md,
   lineHeight: '1.55',
   maxWidth: '340px',
 });
@@ -470,6 +470,6 @@ export const errorBanner = style({
   backgroundColor: `${vars.color.error}18`,
   border: `1px solid ${vars.color.error}44`,
   color: vars.color.error,
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
   textAlign: 'center',
 });

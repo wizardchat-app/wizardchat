@@ -96,7 +96,7 @@ export const stripToggle = style({
   gap: '6px',
   height: '32px',
   padding: '0 12px',
-  borderRadius: '999px',
+  borderRadius: vars.radius.full,
   border: 'none',
   backgroundColor: 'rgba(30, 31, 36, 0.92)',
   color: '#fff',
@@ -203,7 +203,7 @@ export const label = style({
   borderRadius: vars.radius.sm,
   backgroundColor: 'rgba(0, 0, 0, 0.6)',
   color: '#fff',
-  fontSize: '0.8rem',
+  fontSize: vars.font.size.sm,
   fontWeight: 600,
 });
 
@@ -229,10 +229,10 @@ export const viewersChip = style({
   alignItems: 'center',
   gap: '4px',
   padding: '0 7px',
-  borderRadius: '999px',
+  borderRadius: vars.radius.full,
   background: 'rgba(0, 0, 0, 0.6)',
   color: '#ffffff',
-  fontSize: '0.68rem',
+  fontSize: vars.font.size.xs,
   fontWeight: 700,
   lineHeight: '18px',
   fontVariantNumeric: 'tabular-nums',
@@ -250,19 +250,6 @@ export const qualityChipButton = style([
   },
 ]);
 
-export const liveBadge = style({
-  padding: '0 7px',
-  borderRadius: '999px',
-  background: '#593695',
-  color: '#ffffff',
-  fontSize: '0.68rem',
-  fontWeight: 700,
-  lineHeight: '18px',
-  textTransform: 'uppercase',
-  letterSpacing: '0.03em',
-  userSelect: 'none',
-});
-
 export const keyMissing = style({
   position: 'absolute',
   top: '8px',
@@ -273,10 +260,10 @@ export const keyMissing = style({
   gap: '5px',
   maxWidth: 'calc(100% - 96px)',
   padding: '3px 9px',
-  borderRadius: '999px',
+  borderRadius: vars.radius.full,
   backgroundColor: 'rgba(0, 0, 0, 0.65)',
   color: '#ffd166',
-  fontSize: '0.72rem',
+  fontSize: vars.font.size.xs,
   fontWeight: 600,
   whiteSpace: 'nowrap',
   overflow: 'hidden',
@@ -309,7 +296,7 @@ export const reaction = style({
   position: 'absolute',
   top: '8px',
   right: '10px',
-  fontSize: '2rem',
+  fontSize: vars.font.size.display,
   animation: `${pop} 3s ease-out forwards`,
   pointerEvents: 'none',
 });
@@ -345,7 +332,7 @@ export const reactionBtn = style({
   borderRadius: vars.radius.sm,
   border: 'none',
   background: 'none',
-  fontSize: '1.3rem',
+  fontSize: vars.font.size.xl,
   cursor: 'pointer',
   transition: `background-color ${fast}`,
   ':hover': { backgroundColor: vars.color.bgHover },
@@ -427,20 +414,20 @@ export const bubbleHand = style({
 
 export const bubbleReaction = style([
   reaction,
-  { top: '-10px', right: '-14px', fontSize: '1.6rem' },
+  { top: '-10px', right: '-14px', fontSize: vars.font.size.xxl },
 ]);
 
 export const previewHidden = style({
   padding: '0 16px',
   color: 'rgba(255, 255, 255, 0.7)',
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
   textAlign: 'center',
 });
 
 export const empty = style({
   margin: 'auto',
   color: vars.color.textMuted,
-  fontSize: '0.9rem',
+  fontSize: vars.font.size.md,
 });
 
 export const tileMenuBtn = style({
@@ -499,10 +486,10 @@ export const watchBtn = style({
   gap: '8px',
   padding: '8px 16px',
   border: 'none',
-  borderRadius: '999px',
+  borderRadius: vars.radius.full,
   backgroundColor: 'rgba(255, 255, 255, 0.92)',
   color: '#111',
-  fontSize: '0.88rem',
+  fontSize: vars.font.size.md,
   fontWeight: 700,
   cursor: 'pointer',
   boxShadow: '0 4px 14px rgba(0, 0, 0, 0.35)',
@@ -557,7 +544,7 @@ export const userMenu = style({
 
 export const userMenuName = style({
   padding: '6px 8px 4px',
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
   fontWeight: 700,
   color: vars.color.textPrimary,
   overflow: 'hidden',
@@ -579,7 +566,7 @@ export const userMenuIcon = style({ flexShrink: 0, color: vars.color.textMuted }
 export const userMenuText = style({
   flex: 1,
   minWidth: 0,
-  fontSize: '0.88rem',
+  fontSize: vars.font.size.md,
   color: vars.color.textPrimary,
 });
 
@@ -597,7 +584,7 @@ export const volumeRange = style({
 
 const rangeTrack = {
   height: '4px',
-  borderRadius: '2px',
+  borderRadius: vars.radius.xs,
   background: `linear-gradient(to right, ${vars.color.accent} var(--volume, 100%), ${vars.color.border} var(--volume, 100%))`,
 };
 const rangeThumb = {
@@ -635,7 +622,7 @@ export const userMenuItem = style({
   border: 'none',
   background: 'none',
   color: vars.color.textPrimary,
-  fontSize: '0.88rem',
+  fontSize: vars.font.size.md,
   textAlign: 'left',
   cursor: 'pointer',
   transition: `background-color ${fast}`,
@@ -676,21 +663,9 @@ export const callingRow = style({
 
 export const callingStatus = style({
   color: vars.color.textPrimary,
-  fontSize: '0.95rem',
+  fontSize: vars.font.size.md,
   fontWeight: 600,
   textAlign: 'center',
-});
-
-const connectingSpin = keyframes({ to: { transform: 'rotate(360deg)' } });
-
-export const connectingSpinner = style({
-  flexShrink: 0,
-  width: '11px',
-  height: '11px',
-  borderRadius: '50%',
-  border: '2px solid rgba(255, 255, 255, 0.3)',
-  borderTopColor: '#fff',
-  animation: `${connectingSpin} 0.8s linear infinite`,
 });
 
 export const connecting = style({ opacity: 0.5 });
@@ -727,13 +702,13 @@ export const soundBtn = style({
 });
 
 export const soundEmoji = style({
-  fontSize: '1.5rem',
+  fontSize: vars.font.size.xxl,
   lineHeight: 1,
 });
 
 export const soundLabel = style({
   maxWidth: '100%',
-  fontSize: '0.75rem',
+  fontSize: vars.font.size.sm,
   textAlign: 'center',
   lineHeight: 1.2,
   overflow: 'hidden',
@@ -745,7 +720,7 @@ export const soundLabel = style({
 
 export const soundNote = style({
   margin: 0,
-  fontSize: '0.75rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
   textAlign: 'center',
 });
@@ -789,7 +764,7 @@ export const soundBody = style({
 });
 
 export const soundNavEmoji = style({
-  fontSize: '1rem',
+  fontSize: vars.font.size.md,
   lineHeight: 1,
 });
 
@@ -808,7 +783,7 @@ export const soundVolumePop = style({
 });
 
 export const soundVolumeTitle = style({
-  fontSize: '0.8rem',
+  fontSize: vars.font.size.sm,
   fontWeight: 600,
   color: vars.color.textPrimary,
 });

@@ -43,7 +43,7 @@ export const searchInput = style({
   border: `1px solid ${vars.color.border}`,
   borderRadius: vars.radius.sm,
   color: vars.color.textPrimary,
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
   outline: 'none',
   '::placeholder': {
     color: vars.color.textMuted,
@@ -117,7 +117,7 @@ export const navBtn = style({
   cursor: 'pointer',
   border: 'none',
   background: 'none',
-  fontSize: '1rem',
+  fontSize: vars.font.size.md,
   lineHeight: 1,
   padding: 0,
   position: 'relative',
@@ -165,7 +165,7 @@ export const navImg = style({
   width: '18px',
   height: '18px',
   objectFit: 'contain',
-  borderRadius: '2px',
+  borderRadius: vars.radius.xs,
 });
 
 export const contentCol = style({
@@ -190,7 +190,7 @@ export const packSection = style({
 });
 
 export const packLabel = style({
-  fontSize: '0.75rem',
+  fontSize: vars.font.size.sm,
   fontWeight: 600,
   color: vars.color.textMuted,
   padding: '4px 8px',
@@ -232,21 +232,13 @@ export const image = style({
   objectFit: 'contain',
 });
 
-export const emptyState = style({
-  padding: '24px 16px',
-  textAlign: 'center',
-  color: vars.color.textMuted,
-  fontSize: '0.85rem',
-  fontStyle: 'italic',
-});
-
 export const emptyLink = style({
   color: vars.color.accent,
   cursor: 'pointer',
   textDecoration: 'underline',
   background: 'none',
   border: 'none',
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
   padding: 0,
   ':hover': { color: vars.color.accentHover },
 });

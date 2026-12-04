@@ -44,7 +44,7 @@ export function CallBar() {
       <div className={css.bar}>
         <div className={css.info}>
           <div className={connected ? css.statusRow : css.statusRowConnecting}>
-            <SpeakerHighIcon size={14} weight="fill" />
+            <SpeakerHighIcon size={16} weight="fill" />
             <span className={css.callStatus}>
               {reconnecting
                 ? t('call.statusReconnecting')

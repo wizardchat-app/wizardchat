@@ -84,7 +84,7 @@ export function FavoritePacks({ client }: Props) {
             aria-label={t('settings.emojisStickers.removeFavorite')}
             tooltip={t('settings.emojisStickers.removeFavorite')}
           >
-            <XIcon size={14} />
+            <XIcon size={16} />
           </IconButton>
         </div>
       </div>

@@ -77,7 +77,7 @@ globalStyle('::-webkit-scrollbar-thumb:hover', {
 
 globalStyle('::selection', {
   backgroundColor: vars.color.accent,
-  color: '#fff',
+  color: vars.color.onAccent,
 });
 
 globalStyle(

@@ -12,7 +12,7 @@ export const roomItem = style({
   borderRadius: vars.radius.sm,
   margin: '0 4px',
   transition: `background-color ${fast}`,
-  fontSize: '0.95rem',
+  fontSize: vars.font.size.md,
   color: vars.color.textMuted,
   ':hover': {
     backgroundColor: vars.color.bgHover,
@@ -97,7 +97,7 @@ export const chatAvatar = style({
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
   position: 'relative',
 });
 
@@ -196,8 +196,8 @@ export const mentionBadge = style({
   marginLeft: 'auto',
   backgroundColor: vars.color.danger,
   color: '#fff',
-  borderRadius: '10px',
-  fontSize: '0.72rem',
+  borderRadius: vars.radius.lg,
+  fontSize: vars.font.size.xs,
   fontWeight: 700,
   padding: '1px 6px',
   minWidth: '18px',

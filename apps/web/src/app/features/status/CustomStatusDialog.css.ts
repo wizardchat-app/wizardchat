@@ -28,7 +28,7 @@ export const emojiSlot = style({
 });
 
 export const emoji = style({
-  fontSize: '20px',
+  fontSize: vars.font.size.xl,
   lineHeight: 1,
 });
 

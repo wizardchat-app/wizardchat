@@ -143,7 +143,7 @@ export function SoundsPanel({ client, roomId }: { client: WizardClient; roomId: 
       <div className={panelCss.divider} />
 
       <Button variant="primary" onClick={() => setCreateModalOpen(true)} disabled={!canManage}>
-        <PlusIcon size={14} className={panelCss.iconBefore} />
+        <PlusIcon size={16} className={panelCss.iconBefore} />
         {t('room.settings.sounds.createPack')}
       </Button>
 
@@ -184,7 +184,7 @@ export function SoundsPanel({ client, roomId }: { client: WizardClient; roomId: 
                     tooltip={t('common.edit')}
                     disabled={!canManage}
                   >
-                    <PencilSimpleIcon size={14} />
+                    <PencilSimpleIcon size={16} />
                   </IconButton>
                   <IconButton
                     size="sm"
@@ -193,7 +193,7 @@ export function SoundsPanel({ client, roomId }: { client: WizardClient; roomId: 
                     tooltip={t('common.delete')}
                     disabled={!canManage}
                   >
-                    <TrashIcon size={14} className={css.dangerIcon} />
+                    <TrashIcon size={16} className={css.dangerIcon} />
                   </IconButton>
                 </div>
               </div>

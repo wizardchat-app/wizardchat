@@ -21,7 +21,7 @@ export const text = style({
   backgroundColor: vars.color.bgTertiary,
   color: vars.color.textPrimary,
   fontFamily: 'monospace',
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
   lineHeight: 1.5,
   whiteSpace: 'pre-wrap',
   overflowWrap: 'anywhere',

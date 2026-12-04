@@ -354,7 +354,7 @@ export function ContextMenu() {
           {(item.submenu || item.chevron) && (
             <CaretRightIcon size={12} weight="bold" className={css.menuItemCarat} />
           )}
-          {item.checked && <CheckIcon size={14} weight="bold" className={css.menuItemCheck} />}
+          {item.checked && <CheckIcon size={16} weight="bold" className={css.menuItemCheck} />}
         </div>
       );
     });

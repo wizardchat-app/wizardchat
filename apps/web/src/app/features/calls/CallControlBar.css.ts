@@ -1,4 +1,4 @@
-import { globalStyle, keyframes, style } from '@vanilla-extract/css';
+import { globalStyle, style } from '@vanilla-extract/css';
 import { stage } from './stage/CallStage.css';
 import { vars } from '@/theme/vars.css';
 import { YOUTUBE_RED } from './watchTogether/WatchTogether.css';
@@ -94,7 +94,7 @@ export const menuItem = style({
   borderRadius: vars.radius.sm,
   backgroundColor: 'transparent',
   color: vars.color.textPrimary,
-  fontSize: '0.88rem',
+  fontSize: vars.font.size.md,
   fontWeight: 500,
   cursor: 'pointer',
   textAlign: 'left',
@@ -129,8 +129,6 @@ export const menuDivider = style({
   margin: '4px 0',
 });
 
-const spin = keyframes({ to: { transform: 'rotate(360deg)' } });
-
 export const reconnecting = style({
   position: 'absolute',
   left: '50%',
@@ -140,23 +138,14 @@ export const reconnecting = style({
   alignItems: 'center',
   gap: '8px',
   padding: '4px 12px',
-  borderRadius: '999px',
+  borderRadius: vars.radius.full,
   border: `1px solid ${vars.color.border}`,
   backgroundColor: vars.color.bgSecondary,
   color: vars.color.warning,
-  fontSize: '0.8rem',
+  fontSize: vars.font.size.sm,
   fontWeight: 500,
   whiteSpace: 'nowrap',
   pointerEvents: 'none',
-});
-
-export const reconnectingSpinner = style({
-  width: '12px',
-  height: '12px',
-  borderRadius: '50%',
-  border: `2px solid ${vars.color.border}`,
-  borderTopColor: vars.color.warning,
-  animation: `${spin} 0.8s linear infinite`,
 });
 
 export const chatCorner = style({

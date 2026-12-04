@@ -31,13 +31,13 @@ export const packCardInfo = style({
 });
 
 export const packCardName = style({
-  fontSize: '0.95rem',
+  fontSize: vars.font.size.md,
   fontWeight: 600,
   color: vars.color.textPrimary,
 });
 
 export const packCardMeta = style({
-  fontSize: '0.78rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
   display: 'flex',
   gap: '8px',
@@ -48,10 +48,10 @@ export const badge = style({
   display: 'inline-flex',
   alignItems: 'center',
   gap: '4px',
-  fontSize: '0.72rem',
+  fontSize: vars.font.size.xs,
   fontWeight: 600,
   padding: '2px 8px',
-  borderRadius: '10px',
+  borderRadius: vars.radius.lg,
   backgroundColor: vars.color.bgHover,
   color: vars.color.textMuted,
   textTransform: 'capitalize',
@@ -84,7 +84,7 @@ export const emptyPacks = style({
   padding: '20px',
   textAlign: 'center',
   color: vars.color.textMuted,
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
   backgroundColor: vars.color.bgSecondary,
   border: `1px dashed ${vars.color.border}`,
   borderRadius: vars.radius.md,
@@ -103,7 +103,7 @@ export const editorTitle = style({
   display: 'flex',
   alignItems: 'center',
   gap: '8px',
-  fontSize: '1.1rem',
+  fontSize: vars.font.size.lg,
   fontWeight: 600,
   color: vars.color.textPrimary,
 });
@@ -136,7 +136,7 @@ export const imagePreview = style({
 });
 
 export const imageShortcode = style({
-  fontSize: '0.76rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textPrimary,
   fontWeight: 500,
   overflow: 'hidden',

@@ -77,7 +77,7 @@ export function VerifySessionGate() {
                   disabled={busy !== null}
                   onClick={verifyWithOtherDevice}
                 >
-                  <DevicesIcon size={18} />
+                  <DevicesIcon size={20} />
                   {t('verification.session.useOtherDevice')}
                 </Button>
               )}
@@ -89,7 +89,7 @@ export function VerifySessionGate() {
                   disabled={busy !== null}
                   onClick={verifyWithRecoveryKey}
                 >
-                  <KeyIcon size={18} />
+                  <KeyIcon size={20} />
                   {t('verification.session.useRecoveryKey')}
                 </Button>
               )}

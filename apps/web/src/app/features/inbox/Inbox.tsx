@@ -10,6 +10,7 @@ import {
 } from '@phosphor-icons/react';
 import { Tooltip } from '@/app/components/Tooltip';
 import { Avatar } from '@/app/components/Avatar';
+import { EmptyState } from '@/app/components/EmptyState';
 import { Popover } from '@/app/components/Popover/Popover';
 import { inboxOpenAtom, openRoomThreadAtom } from '@/app/store/atoms';
 import { sendReadReceiptsAtom } from '@/app/store/atoms/settings';
@@ -121,7 +122,7 @@ function InboxContent() {
     <>
       <div className={css.header}>
         <span id="inbox-title" className={css.title}>
-          <TrayIcon size={18} weight="fill" className={css.titleIcon} />
+          <TrayIcon size={20} weight="fill" className={css.titleIcon} />
           {t('inbox.title')}
         </span>
         {markAllButton}
@@ -180,13 +181,13 @@ function InboxContent() {
 
       <div className={css.content}>
         {activeCount === 0 ? (
-          <div className={css.empty}>
+          <EmptyState className={css.empty}>
             {tab === 'invites'
               ? t('inbox.emptyInvites')
               : tab === 'mentions'
                 ? t('inbox.emptyMentions')
                 : t('inbox.emptyThreads')}
-          </div>
+          </EmptyState>
         ) : tab === 'invites' ? (
           invites.map((invite) => {
             const inviterName = invite.inviterDisplayName ?? t('invite.unknownInviter');
@@ -203,7 +204,7 @@ function InboxContent() {
                 <div className={css.info}>
                   <span className={css.name}>
                     <span className={css.kindPrefix}>
-                      {invite.kind === 'dm' ? '@' : <KindIcon size={13} weight="regular" />}
+                      {invite.kind === 'dm' ? '@' : <KindIcon size={12} weight="regular" />}
                     </span>
                     {invite.name}
                   </span>
@@ -319,7 +320,7 @@ function InboxContent() {
                       handleMarkRead(mention.roomId);
                     }}
                   >
-                    <EnvelopeSimpleOpenIcon size={14} />
+                    <EnvelopeSimpleOpenIcon size={16} />
                   </button>
                 </Tooltip>
               </span>
@@ -360,7 +361,7 @@ export function Inbox() {
             aria-expanded={open}
             onClick={() => setOpen((v) => !v)}
           >
-            <TrayIcon size={18} weight={open ? 'fill' : 'regular'} />
+            <TrayIcon size={20} weight={open ? 'fill' : 'regular'} />
             {badge.show && <span className={badge.mention ? css.notifDotMention : css.notifDot} />}
           </button>
         </Tooltip>

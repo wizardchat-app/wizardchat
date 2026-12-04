@@ -23,7 +23,7 @@ export const icon = style({
 });
 
 export const question = style({
-  fontSize: '0.95rem',
+  fontSize: vars.font.size.md,
   fontWeight: 600,
   color: vars.color.textPrimary,
   lineHeight: '1.4',
@@ -96,14 +96,14 @@ export const radioCircleSelected = style({
 });
 
 export const optionLabel = style({
-  fontSize: '0.9rem',
+  fontSize: vars.font.size.md,
   color: vars.color.textPrimary,
   flex: 1,
   lineHeight: '1.3',
 });
 
 export const voteCount = style({
-  fontSize: '0.78rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
   whiteSpace: 'nowrap',
 });
@@ -112,14 +112,14 @@ export const footer = style({
   display: 'flex',
   alignItems: 'center',
   gap: '6px',
-  fontSize: '0.78rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
   marginTop: '4px',
   padding: '0 2px',
 });
 
 export const endedBadge = style({
-  fontSize: '0.72rem',
+  fontSize: vars.font.size.xs,
   fontWeight: 600,
   textTransform: 'uppercase',
   letterSpacing: '0.04em',
@@ -127,7 +127,7 @@ export const endedBadge = style({
 });
 
 export const loadingText = style({
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
   opacity: 0.7,
 });

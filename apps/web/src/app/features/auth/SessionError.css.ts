@@ -24,14 +24,14 @@ export const box = style({
 });
 
 export const heading = style({
-  fontSize: '1.1rem',
+  fontSize: vars.font.size.lg,
   fontWeight: 600,
   color: vars.color.textPrimary,
   margin: 0,
 });
 
 export const details = style({
-  fontSize: '0.8rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
   fontFamily: 'monospace',
   backgroundColor: vars.color.bgTertiary,

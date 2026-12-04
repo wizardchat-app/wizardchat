@@ -56,7 +56,7 @@ export function VoiceRoomStage({ client, roomId }: Props) {
                 className={css.stageJoinBtn}
                 onClick={() => void joinVoiceRoom(roomId)}
               >
-                <SpeakerHighIcon size={18} weight="fill" />
+                <SpeakerHighIcon size={20} weight="fill" />
                 {t('room.joinVoice')}
               </button>
               <button
@@ -64,7 +64,7 @@ export function VoiceRoomStage({ client, roomId }: Props) {
                 className={css.stageChatBtn}
                 onClick={() => openRoomChat(roomId)}
               >
-                <ChatTextIcon size={18} />
+                <ChatTextIcon size={20} />
                 {t('room.openChat')}
               </button>
             </div>

@@ -324,7 +324,7 @@ export function CallLayer({ client }: Props) {
         createPortal(
           <div className={css.header}>
             <span className={css.headerTitle}>
-              <SpeakerHighIcon size={14} className={css.headerIcon} />
+              <SpeakerHighIcon size={16} className={css.headerIcon} />
               {roomName}
             </span>
           </div>,
@@ -336,7 +336,7 @@ export function CallLayer({ client }: Props) {
         createPortal(
           <div className={css.pipNav} onMouseDown={handlePipDragStart}>
             <span className={css.pipNavTitle}>
-              <SpeakerHighIcon size={14} />
+              <SpeakerHighIcon size={16} />
               {roomName}
             </span>
             <Tooltip content={t('call.returnToCall')}>
@@ -347,7 +347,7 @@ export function CallLayer({ client }: Props) {
                 onClick={returnToCall}
                 aria-label={t('call.returnToCall')}
               >
-                <ArrowSquareInIcon size={18} />
+                <ArrowSquareInIcon size={20} />
               </button>
             </Tooltip>
             <Tooltip content={t('common.close')}>
@@ -361,7 +361,7 @@ export function CallLayer({ client }: Props) {
                 }}
                 aria-label={t('common.close')}
               >
-                <XIcon size={18} />
+                <XIcon size={20} />
               </button>
             </Tooltip>
           </div>,

@@ -80,9 +80,9 @@ export function ComposerMediaPicker({
             type="button"
             className={`${css.tab} ${tab === 'gif' ? css.tabActive : ''}`}
             onClick={() => onTabChange('gif')}
+            aria-label="GIF"
           >
-            <GifIcon size={16} weight="bold" />
-            GIF
+            <GifIcon size={20} weight="bold" />
           </button>
         </div>
         <button

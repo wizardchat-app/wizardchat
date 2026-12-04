@@ -1023,7 +1023,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
                     )}
                     <div className={css.timelineStart}>
                       <div className={css.timelineStartIcon}>
-                        <ChatTeardropTextIcon size={22} weight="duotone" />
+                        <ChatTeardropTextIcon size={20} weight="duotone" />
                       </div>
                       <span className={css.timelineStartTitle}>
                         {isDm && dmPartnerName
@@ -1073,7 +1073,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
                     onClick={handleJumpToLatest}
                     aria-label={t('timeline.jumpToLatest')}
                   >
-                    <CaretDownIcon size={18} />
+                    <CaretDownIcon size={20} />
                   </button>
                 </Tooltip>
               )}

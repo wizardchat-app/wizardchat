@@ -6,11 +6,12 @@ import { presenceOverrideAtom, presenceSupportAtom, userIdAtom } from '@/app/sto
 import type { PresenceOverride } from '@/app/store/atoms';
 import type { ContextMenuItem } from '@/app/features/contextMenu/contextMenuAtom';
 import { useConfirm } from '@/app/hooks/useConfirm';
+import { vars } from '@/theme/vars.css';
 
 const PRESENCE_DOT_COLOR: Record<Exclude<PresenceOverride, 'auto'>, string> = {
-  online: '#4ade80',
-  unavailable: '#facc15',
-  offline: '#6b7280',
+  online: vars.color.presenceOnline,
+  unavailable: vars.color.presenceAway,
+  offline: vars.color.presenceOffline,
 };
 
 export function PresenceDot({ state, size = 10 }: { state: PresenceOverride; size?: number }) {

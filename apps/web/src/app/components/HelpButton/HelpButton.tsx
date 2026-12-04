@@ -17,7 +17,7 @@ export function HelpButton() {
         className={css.button}
         aria-label={label}
       >
-        <QuestionIcon size={18} />
+        <QuestionIcon size={20} />
       </a>
     </Tooltip>
   );

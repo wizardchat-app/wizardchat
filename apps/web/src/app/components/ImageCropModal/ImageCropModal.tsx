@@ -207,7 +207,7 @@ export function ImageCropModal() {
             onClick={() => zoomTo(zoom / 1.25)}
             aria-label={t('mediaLightbox.zoomOut')}
           >
-            <MagnifyingGlassMinusIcon size={18} />
+            <MagnifyingGlassMinusIcon size={20} />
           </button>
           <input
             type="range"
@@ -226,7 +226,7 @@ export function ImageCropModal() {
             onClick={() => zoomTo(zoom * 1.25)}
             aria-label={t('mediaLightbox.zoomIn')}
           >
-            <MagnifyingGlassPlusIcon size={18} />
+            <MagnifyingGlassPlusIcon size={20} />
           </button>
         </div>
       </div>

@@ -862,7 +862,8 @@
     "settingsTitle": "Space settings",
     "addSpace": "Add a space",
     "addSpaceHint": "Group rooms together for a community, team or project.",
-    "joinHint": "Paste an invite link or the address of a space or room."
+    "joinHint": "Paste an invite link or the address of a space or room.",
+    "editProfile": "Edit per-space profile"
   },
   "composer": {
     "typeMessage": "Type your message...",
@@ -945,7 +946,7 @@
       "playFailed": "Could not play recording: {{error}}"
     },
     "favourites": "Favourites",
-    "noFavourites": "No favourites yet - tap the star on any GIF to see it here",
+    "noFavourites": "No favourites yet. Star a GIF to see it here.",
     "addFavourite": "Add to favourites",
     "removeFavourite": "Remove from favourites",
     "favouritesFull": "Favourites full",

@@ -1,9 +1,10 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { WizardClient as MatrixClient } from '@wizardchat/core';
-import { MapPinIcon, SpinnerGapIcon, CrosshairIcon } from '@phosphor-icons/react';
+import { MapPinIcon, CrosshairIcon } from '@phosphor-icons/react';
 import { Modal } from '@/app/components/Modal';
 import { Button } from '@/app/components/Button';
+import { Spinner } from '@/app/components/Spinner';
 import { Field } from '@/app/components/Field';
 import { useToast } from '@/app/hooks/useToast';
 import { getErrorMessage } from '@/util/error';
@@ -144,7 +145,7 @@ export function LocationShareModal({
       open={open}
       onClose={handleClose}
       title={t('composer.location.share')}
-      titleIcon={<MapPinIcon size={18} />}
+      titleIcon={<MapPinIcon size={20} />}
       size="md"
       footer={
         <>
@@ -159,12 +160,12 @@ export function LocationShareModal({
     >
       {status === 'requesting' ? (
         <div className={css.status}>
-          <SpinnerGapIcon size={16} className="icon-spin" />
+          <Spinner size="xs" />
           <span>{t('composer.location.requesting')}</span>
         </div>
       ) : (
         <button type="button" className={css.retryBtn} onClick={requestLocation} disabled={sending}>
-          <CrosshairIcon size={15} />
+          <CrosshairIcon size={16} />
           {t('composer.location.useCurrent')}
         </button>
       )}

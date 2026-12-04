@@ -16,7 +16,7 @@ export const section = style({
 
 export const sectionTitle = style({
   margin: 0,
-  fontSize: '0.8rem',
+  fontSize: vars.font.size.sm,
   fontWeight: 600,
   color: vars.color.textMuted,
 });
@@ -63,10 +63,10 @@ export const platformName = style({
 export const badge = style({
   marginLeft: 'auto',
   padding: '2px 8px',
-  borderRadius: '999px',
+  borderRadius: vars.radius.full,
   backgroundColor: vars.color.accent,
-  color: '#fff',
-  fontSize: '0.7rem',
+  color: vars.color.onAccent,
+  fontSize: vars.font.size.xs,
   fontWeight: 600,
   whiteSpace: 'nowrap',
 });
@@ -81,7 +81,7 @@ export const badgeMuted = style([
 
 export const note = style({
   margin: 0,
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
   lineHeight: 1.4,
   color: vars.color.textMuted,
 });
@@ -103,7 +103,7 @@ export const button = style({
   border: `1px solid ${vars.color.border}`,
   backgroundColor: vars.color.bgSecondary,
   color: vars.color.textPrimary,
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
   fontWeight: 500,
   textDecoration: 'none',
   selectors: {
@@ -118,7 +118,7 @@ export const buttonPrimary = style([
   {
     borderColor: vars.color.accent,
     backgroundColor: vars.color.accent,
-    color: '#fff',
+    color: vars.color.onAccent,
     selectors: {
       '&:hover': {
         backgroundColor: vars.color.accentHover,
@@ -140,7 +140,7 @@ export const menuItem = style({
   padding: '7px 10px',
   borderRadius: vars.radius.sm,
   color: vars.color.textPrimary,
-  fontSize: '0.86rem',
+  fontSize: vars.font.size.sm,
   textDecoration: 'none',
   selectors: {
     '&:hover, &:focus-visible': {
@@ -154,12 +154,12 @@ export const installed = style({
   alignItems: 'center',
   gap: '6px',
   padding: '8px 0',
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.success,
 });
 
 export const link = style({
-  fontSize: '0.8rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.link,
   textDecoration: 'none',
   selectors: {
@@ -174,6 +174,6 @@ export const footer = style({
   alignItems: 'center',
   justifyContent: 'flex-end',
   gap: '12px',
-  fontSize: '0.8rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
 });

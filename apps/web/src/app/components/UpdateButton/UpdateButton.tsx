@@ -33,7 +33,7 @@ export function UpdateButton() {
         onClick={handleUpdate}
         aria-label={t('update.action')}
       >
-        <DownloadSimpleIcon size={18} weight="bold" />
+        <DownloadSimpleIcon size={20} weight="bold" />
       </button>
     </Tooltip>
   );

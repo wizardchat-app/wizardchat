@@ -6,6 +6,7 @@ import { ArrowBendDownRightIcon, PushPinIcon, PushPinSlashIcon } from '@phosphor
 import { Popover } from '@/app/components/Popover/Popover';
 import { Tooltip } from '@/app/components/Tooltip';
 import { Avatar } from '@/app/components/Avatar';
+import { EmptyState } from '@/app/components/EmptyState';
 import { useRoomDetails, useTimeline } from '@/app/data';
 import { useToast } from '@/app/hooks/useToast';
 import { getErrorMessage } from '@/util/error';
@@ -89,7 +90,7 @@ export function PinnedMessagesPopover({
             <SkeletonRow width1="35%" width2="55%" />
           </>
         ) : pinned.length === 0 ? (
-          <div className={css.empty}>{t('room.header.noPinnedMessages')}</div>
+          <EmptyState>{t('room.header.noPinnedMessages')}</EmptyState>
         ) : (
           pinned.map((event) => (
             <PinnedItem
@@ -188,7 +189,7 @@ function PinnedItem({ client, roomId, timeline, event, canUnpin, onJumpTo }: Pin
             onClick={onJumpTo}
             aria-label={t('room.header.jumpToMessage')}
           >
-            <ArrowBendDownRightIcon size={15} />
+            <ArrowBendDownRightIcon size={16} />
           </button>
         </Tooltip>
         {canUnpin && (
@@ -200,7 +201,7 @@ function PinnedItem({ client, roomId, timeline, event, canUnpin, onJumpTo }: Pin
               disabled={unpinning}
               aria-label={t('timeline.unpin')}
             >
-              <PushPinSlashIcon size={15} />
+              <PushPinSlashIcon size={16} />
             </button>
           </Tooltip>
         )}

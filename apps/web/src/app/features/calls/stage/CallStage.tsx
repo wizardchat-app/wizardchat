@@ -22,6 +22,8 @@ import { isDmRoom } from '@/util/matrix';
 import { Avatar } from '@/app/components/Avatar';
 import { useBannerGradient } from '@/app/hooks/useBannerGradient';
 import { Tooltip } from '@/app/components/Tooltip';
+import { LiveBadge } from '@/app/components/LiveBadge';
+import { Spinner } from '@/app/components/Spinner';
 import {
   callEffectiveViewAtom,
   callUiAtom,
@@ -208,7 +210,7 @@ function Tile({
       )}
       {screen && (
         <span className={css.liveRow}>
-          <span className={css.liveBadge}>{t('call.live')}</span>
+          <LiveBadge />
           {streamStats &&
             (participant.isLocal ? (
               <button
@@ -223,7 +225,7 @@ function Tile({
                 }}
               >
                 {t('call.streamQuality', { height: streamStats.height, fps: streamStats.fps })}
-                <CaretDownIcon size={10} weight="bold" />
+                <CaretDownIcon size={12} weight="bold" />
               </button>
             ) : (
               <span className={css.viewersChip}>
@@ -260,7 +262,7 @@ function Tile({
           multiline
         >
           <span className={css.keyMissing} role="status">
-            <LockKeyIcon size={13} weight="bold" />
+            <LockKeyIcon size={12} weight="bold" />
             {t('call.keyMissing')}
           </span>
         </Tooltip>
@@ -284,21 +286,17 @@ function Tile({
             onMenu(rect.right, rect.bottom + 4);
           }}
         >
-          <DotsThreeIcon size={18} weight="bold" />
+          <DotsThreeIcon size={20} weight="bold" />
         </button>
       )}
       <span className={css.label}>
-        {screen && <MonitorIcon size={13} weight="fill" />}
+        {screen && <MonitorIcon size={12} weight="fill" />}
         {!screen && participant.audioMuted && (
-          <MicrophoneSlashIcon size={13} weight="fill" className={css.mutedIcon} />
+          <MicrophoneSlashIcon size={12} weight="fill" className={css.mutedIcon} />
         )}
         <span className={css.labelName}>{name}</span>
         {!screen && !participant.connected && (
-          <span
-            className={css.connectingSpinner}
-            role="status"
-            aria-label={t('call.statusConnecting')}
-          />
+          <Spinner size="xs" tone="inverse" role="status" aria-label={t('call.statusConnecting')} />
         )}
       </span>
     </div>
@@ -346,12 +344,12 @@ function AvatarBubble({
           role="status"
           aria-label={t('call.statusConnecting')}
         >
-          <span className={css.connectingSpinner} />
+          <Spinner size="xs" tone="inverse" />
         </span>
       )}
       {participant.audioMuted && (
         <span className={css.bubbleMuted} aria-label={t('call.mute')}>
-          <MicrophoneSlashIcon size={14} weight="fill" />
+          <MicrophoneSlashIcon size={16} weight="fill" />
         </span>
       )}
       {participant.handRaised && (
@@ -767,11 +765,11 @@ export function CallStage() {
                   aria-label={membersLabel}
                 >
                   {hideMembers ? (
-                    <CaretUpIcon size={14} weight="bold" />
+                    <CaretUpIcon size={16} weight="bold" />
                   ) : (
-                    <CaretDownIcon size={14} weight="bold" />
+                    <CaretDownIcon size={16} weight="bold" />
                   )}
-                  <UsersThreeIcon size={18} weight="fill" />
+                  <UsersThreeIcon size={20} weight="fill" />
                 </button>
               </Tooltip>
             )}

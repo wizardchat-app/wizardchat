@@ -42,7 +42,7 @@ export function RevealButton({
       aria-label={shown ? t('common.hide') : t('common.show')}
       onClick={onToggle}
     >
-      {shown ? <EyeSlashIcon size={14} /> : <EyeIcon size={14} />}
+      {shown ? <EyeSlashIcon size={16} /> : <EyeIcon size={16} />}
     </IconButton>
   );
 }

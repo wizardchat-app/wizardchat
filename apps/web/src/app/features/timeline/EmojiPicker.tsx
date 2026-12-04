@@ -25,6 +25,7 @@ import { useImagePacks } from '@/app/hooks/useImagePacks';
 import { useDelayedFlag } from '@/app/hooks/useDelayedFlag';
 import { AuthMediaImg } from '@/app/components/AuthMediaImg';
 import { Tooltip } from '@/app/components/Tooltip';
+import { EmptyState } from '@/app/components/EmptyState';
 import { PickerPreviewBar, type PreviewItem } from '@/app/components/PickerPreviewBar';
 import {
   getAllCategories,
@@ -459,9 +460,7 @@ export function EmojiPicker({
           </div>
         );
       })}
-      {!hasResults && !packsLoading && (
-        <div className={css.noResults}>{t('composer.noEmojiFound')}</div>
-      )}
+      {!hasResults && !packsLoading && <EmptyState>{t('composer.noEmojiFound')}</EmptyState>}
     </>
   );
 
@@ -495,7 +494,7 @@ export function EmojiPicker({
               className={css.navImg}
             />
           ) : (
-            <StickerIcon size={18} />
+            <StickerIcon size={20} />
           );
         } else {
           icon = EMOJI_NAV_ICONS[cat.id] ?? <SmileyIcon size={16} />;
@@ -541,7 +540,7 @@ export function EmojiPicker({
                     aria-label={t('common.clear')}
                     style={{ visibility: searchQuery ? 'visible' : 'hidden' }}
                   >
-                    <XIcon size={14} />
+                    <XIcon size={16} />
                   </button>
                 </div>
               </div>
@@ -575,7 +574,7 @@ export function EmojiPicker({
                   aria-label={t('common.clear')}
                   style={{ visibility: searchQuery ? 'visible' : 'hidden' }}
                 >
-                  <XIcon size={14} />
+                  <XIcon size={16} />
                 </button>
               </div>
               {!embedded && (

@@ -25,9 +25,9 @@ export function EncryptionWarningButton() {
     <Tooltip placement="bottom" content={label}>
       <button type="button" className={css.button} onClick={handleClick} aria-label={label}>
         {notSetUp ? (
-          <LockKeyIcon size={18} weight="regular" />
+          <LockKeyIcon size={20} weight="regular" />
         ) : (
-          <ShieldWarningIcon size={18} weight="regular" />
+          <ShieldWarningIcon size={20} weight="regular" />
         )}
       </button>
     </Tooltip>

@@ -20,7 +20,7 @@ const typeOptionBase = style({
   background: vars.color.bgSecondary,
   color: vars.color.textPrimary,
   fontFamily: vars.font.body,
-  fontSize: '0.9rem',
+  fontSize: vars.font.size.md,
   fontWeight: 500,
   lineHeight: '1.2',
   textAlign: 'left',
@@ -63,7 +63,7 @@ export const typeText = style({
 
 export const typeNote = style({
   color: vars.color.textMuted,
-  fontSize: '0.8rem',
+  fontSize: vars.font.size.sm,
   fontWeight: 400,
   lineHeight: '1.3',
 });

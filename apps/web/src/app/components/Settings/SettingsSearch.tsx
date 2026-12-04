@@ -89,7 +89,7 @@ export function SettingsSearchInput({
         }}
         placeholder={t('settings.search')}
         aria-label={t('settings.search')}
-        leadingIcon={<MagnifyingGlassIcon size={14} />}
+        leadingIcon={<MagnifyingGlassIcon size={16} />}
       />
     </div>
   );

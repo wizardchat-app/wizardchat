@@ -448,7 +448,7 @@ export function UserProfilePopup() {
     const items: ContextMenuItem[] = [
       {
         label: t('common.copyLink'),
-        icon: <LinkSimpleIcon size={14} />,
+        icon: <LinkSimpleIcon size={16} />,
         onClick: () => {
           void navigator.clipboard
             .writeText(makeUserPermalink(userId))
@@ -460,13 +460,13 @@ export function UserProfilePopup() {
       items.push(
         {
           label: isIgnored ? t('profile.unignoreUser') : t('profile.ignoreUser'),
-          icon: <ProhibitInsetIcon size={14} />,
+          icon: <ProhibitInsetIcon size={16} />,
           danger: !isIgnored,
           onClick: () => void handleIgnore(),
         },
         {
           label: t('profile.reportUser'),
-          icon: <FlagIcon size={14} />,
+          icon: <FlagIcon size={16} />,
           danger: true,
           onClick: () => void handleReport(),
         }
@@ -480,7 +480,7 @@ export function UserProfilePopup() {
     if (canRedactAny) {
       items.push({
         label: t('profile.removeMessages'),
-        icon: <EraserIcon size={14} />,
+        icon: <EraserIcon size={16} />,
         danger: true,
         disabled: removingMessages,
         onClick: handleRemoveMessages,
@@ -489,7 +489,7 @@ export function UserProfilePopup() {
     if (canKick) {
       items.push({
         label: t('room.members.kick'),
-        icon: <SignOutIcon size={14} />,
+        icon: <SignOutIcon size={16} />,
         danger: true,
         onClick: handleKick,
       });
@@ -497,7 +497,7 @@ export function UserProfilePopup() {
     if (canBan) {
       items.push({
         label: t('room.members.ban'),
-        icon: <ProhibitInsetIcon size={14} />,
+        icon: <ProhibitInsetIcon size={16} />,
         danger: true,
         onClick: handleBan,
       });
@@ -612,7 +612,7 @@ export function UserProfilePopup() {
                     <span className={css.statusText}>{statusText}</span>
                   ) : (
                     <>
-                      <PlusCircleIcon size={14} weight="fill" />
+                      <PlusCircleIcon size={16} weight="fill" />
                       {t('status.addStatus')}
                     </>
                   )}
@@ -641,7 +641,7 @@ export function UserProfilePopup() {
               {userVerification.verified && (
                 <Tooltip content={t('common.verified')}>
                   <ShieldCheckIcon
-                    size={18}
+                    size={20}
                     weight="fill"
                     className={css.verifiedBadge}
                     aria-label={t('common.verified')}
@@ -660,7 +660,7 @@ export function UserProfilePopup() {
 
         <div className={css.infoRow}>
           <span className={css.infoIcon}>
-            <HardDrivesIcon size={14} />
+            <HardDrivesIcon size={16} />
           </span>
           <Tooltip content={profile.homeserver}>
             <span className={css.infoValue}>{profile.homeserver}</span>
@@ -719,7 +719,7 @@ export function UserProfilePopup() {
         {isOwn && (
           <div className={css.ownMenu}>
             <button type="button" className={css.ownMenuItem} onClick={editProfile}>
-              <PencilSimpleIcon size={18} className={css.ownMenuIcon} />
+              <PencilSimpleIcon size={20} className={css.ownMenuIcon} />
               <span className={css.ownMenuLabel}>{t('profile.editProfile')}</span>
             </button>
             <button
@@ -799,7 +799,7 @@ export function UserProfilePopup() {
                 disabled={startingVerification}
                 onClick={handleVerifyUser}
               >
-                <ShieldCheckIcon size={18} />
+                <ShieldCheckIcon size={20} />
               </IconButton>
             )}
             {hasModActions && (
@@ -817,7 +817,7 @@ export function UserProfilePopup() {
                   openModMenu();
                 }}
               >
-                <DotsThreeVerticalIcon size={18} />
+                <DotsThreeVerticalIcon size={20} />
               </IconButton>
             )}
           </div>

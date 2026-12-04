@@ -12,7 +12,6 @@ import {
   GifIcon,
   MapPinIcon,
   MicrophoneIcon,
-  SpinnerGapIcon,
 } from '@phosphor-icons/react';
 import { formatFileSize } from '@/util/format';
 import { useAtomValue } from 'jotai';
@@ -28,6 +27,7 @@ import {
   type MediaTab,
 } from '@/app/features/timeline/composer/ComposerMediaPicker';
 import { Tooltip } from '@/app/components/Tooltip';
+import { Spinner } from '@/app/components/Spinner';
 import { AutocompleteDropdown } from '../AutocompleteDropdown';
 import { ReplyPreview } from './ReplyPreview';
 import { FormatToolbar } from './FormatToolbar';
@@ -120,17 +120,17 @@ export function Composer({
       const items: ContextMenuItem[] = [
         {
           label: t('composer.poll.create'),
-          icon: <ChartBarHorizontalIcon size={14} />,
+          icon: <ChartBarHorizontalIcon size={16} />,
           onClick: () => setPollOpen(true),
         },
         {
           label: t('composer.location.share'),
-          icon: <MapPinIcon size={14} />,
+          icon: <MapPinIcon size={16} />,
           onClick: () => setLocationOpen(true),
         },
         {
           label: t('composer.voice.record'),
-          icon: <MicrophoneIcon size={14} />,
+          icon: <MicrophoneIcon size={16} />,
           onClick: () => setVoiceOpen(true),
         },
       ];
@@ -341,13 +341,13 @@ export function Composer({
             <IdentityWarning client={client} roomId={roomId} />
             {gifSending && (
               <div className={css.statusStrip} role="status">
-                <SpinnerGapIcon size={14} className={`icon-spin ${css.replyIcon}`} />
+                <Spinner size="xs" />
                 <span className={css.replyText}>{t('composer.sendingGif')}</span>
               </div>
             )}
             {uploadProgress !== null && uploadFileInfo && (
               <div className={css.uploadStrip} role="status">
-                <SpinnerGapIcon size={14} className={`icon-spin ${css.replyIcon}`} />
+                <Spinner size="xs" />
                 <span className={css.replyText}>
                   <span className={css.statusName}>{uploadFileInfo.name}</span>
                   <span className={css.statusMeta}>
@@ -364,7 +364,7 @@ export function Composer({
                     onClick={cancelUpload}
                     aria-label={t('composer.cancelUpload')}
                   >
-                    <XIcon size={14} />
+                    <XIcon size={16} />
                   </button>
                 </Tooltip>
                 <div className={css.uploadProgressTrack}>
@@ -400,7 +400,7 @@ export function Composer({
                   onClick={() => fileInputRef.current?.click()}
                   aria-label={t('composer.attach')}
                 >
-                  <PlusIcon size={18} />
+                  <PlusIcon size={20} />
                 </button>
               </Tooltip>
               <input
@@ -533,7 +533,7 @@ export function Composer({
                       }
                       aria-label={t('composer.send')}
                     >
-                      <PaperPlaneRightIcon size={18} weight="fill" />
+                      <PaperPlaneRightIcon size={20} weight="fill" />
                     </button>
                   </Tooltip>
                 </>

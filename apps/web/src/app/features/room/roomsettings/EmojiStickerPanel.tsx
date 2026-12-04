@@ -295,7 +295,7 @@ export function EmojiStickerPanel({ client, roomId }: Props) {
       </p>
 
       <Button variant="primary" onClick={() => setCreateModalOpen(true)} disabled={!canManage}>
-        <PlusIcon size={14} className={panelCss.iconBefore} />
+        <PlusIcon size={16} className={panelCss.iconBefore} />
         {t('room.settings.emojis.createPack')}
       </Button>
 
@@ -342,7 +342,7 @@ export function EmojiStickerPanel({ client, roomId }: Props) {
                     tooltip={t('common.edit')}
                     disabled={!canManage}
                   >
-                    <PencilSimpleIcon size={14} />
+                    <PencilSimpleIcon size={16} />
                   </IconButton>
                   <IconButton
                     size="sm"
@@ -351,7 +351,7 @@ export function EmojiStickerPanel({ client, roomId }: Props) {
                     tooltip={t('common.delete')}
                     disabled={!canManage}
                   >
-                    <TrashIcon size={14} className={css.dangerIcon} />
+                    <TrashIcon size={16} className={css.dangerIcon} />
                   </IconButton>
                 </div>
               </div>

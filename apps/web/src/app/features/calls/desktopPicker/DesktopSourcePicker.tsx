@@ -30,7 +30,7 @@ export function DesktopSourcePicker() {
       onClose={() => picker.finish(null)}
       size="lg"
       title={t('desktopPicker.title')}
-      titleIcon={<MonitorIcon size={18} />}
+      titleIcon={<MonitorIcon size={20} />}
       footer={picker.footer}
     >
       {picker.body}

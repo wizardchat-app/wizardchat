@@ -3,6 +3,6 @@ import { vars } from '@/theme/vars.css';
 
 export const errorText = style({
   color: vars.color.error,
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
   marginTop: '8px',
 });

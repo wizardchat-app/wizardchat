@@ -1,10 +1,12 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { XIcon, SpinnerGapIcon, StarIcon } from '@phosphor-icons/react';
+import { XIcon, StarIcon, TrendUpIcon } from '@phosphor-icons/react';
 import type { WizardClient as MatrixClient } from '@wizardchat/core';
 import { useRoom } from '@/app/data';
 import { useToast } from '@/app/hooks/useToast';
 import { Tooltip } from '@/app/components/Tooltip';
+import { Spinner } from '@/app/components/Spinner';
+import { EmptyState } from '@/app/components/EmptyState';
 import { useCoarsePointer } from '@/app/hooks/useCoarsePointer';
 import { probeIsAnimated } from '../utils/imageAnimation';
 import { getImageDimensions } from './imageDimensions';
@@ -296,7 +298,7 @@ export function GifPicker({
             }}
             aria-label={favLabel}
           >
-            <StarIcon size={14} weight={fav ? 'fill' : 'regular'} />
+            <StarIcon size={16} weight={fav ? 'fill' : 'regular'} />
           </button>
         </Tooltip>
       </div>
@@ -346,7 +348,7 @@ export function GifPicker({
             aria-label={t('common.clear')}
             style={{ visibility: query ? 'visible' : 'hidden' }}
           >
-            <XIcon size={14} />
+            <XIcon size={16} />
           </button>
         </div>
       </div>
@@ -359,6 +361,7 @@ export function GifPicker({
             className={`${css.tabSub} ${activeTab === 'trending' ? css.tabSubActive : ''}`}
             onClick={() => setActiveTab('trending')}
           >
+            <TrendUpIcon size={16} weight={activeTab === 'trending' ? 'bold' : 'regular'} />
             {t('composer.trending')}
           </button>
           <button
@@ -368,24 +371,26 @@ export function GifPicker({
             className={`${css.tabSub} ${activeTab === 'favourites' ? css.tabSubActive : ''}`}
             onClick={() => setActiveTab('favourites')}
           >
+            <StarIcon size={16} weight={activeTab === 'favourites' ? 'fill' : 'regular'} />
             {t('composer.favourites')}
+            {favourites.length > 0 && <span className={css.tabCount}>{favourites.length}</span>}
           </button>
         </div>
       )}
       <div className={css.gridWrap}>
         {hasQuery && searching && (
           <div className={css.loadingState}>
-            <SpinnerGapIcon size={20} className="icon-spin" />
+            <Spinner size="sm" />
           </div>
         )}
         {hasQuery && !searching && results.length === 0 && (
-          <div className={css.emptyState}>{t('composer.noResults')}</div>
+          <EmptyState>{t('composer.noResults')}</EmptyState>
         )}
         {!hasQuery && activeTab === 'trending' && trending.length === 0 && !searching && (
-          <div className={css.emptyState}>{t('composer.searchGifsHint')}</div>
+          <EmptyState>{t('composer.searchGifsHint')}</EmptyState>
         )}
         {!hasQuery && activeTab === 'favourites' && favourites.length === 0 && (
-          <div className={css.emptyState}>{t('composer.noFavourites')}</div>
+          <EmptyState>{t('composer.noFavourites')}</EmptyState>
         )}
         {displayItems.length > 0 && (hasQuery && searching ? null : renderMasonry(displayItems))}
       </div>

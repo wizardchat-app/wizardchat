@@ -38,7 +38,7 @@ export const logo = style({
 });
 
 export const title = style({
-  fontSize: '1.5rem',
+  fontSize: vars.font.size.xxl,
   fontWeight: 700,
   color: vars.color.textPrimary,
   textAlign: 'center',
@@ -46,7 +46,7 @@ export const title = style({
 
 export const tagline = style({
   color: vars.color.textMuted,
-  fontSize: '0.9rem',
+  fontSize: vars.font.size.md,
   textAlign: 'center',
   marginBottom: '8px',
 });
@@ -59,7 +59,7 @@ export const footer = style({
 });
 
 export const footerLink = style({
-  fontSize: '0.8rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
   textDecoration: 'none',
   ':hover': {
@@ -75,7 +75,7 @@ export const formSection = style({
 });
 
 export const formTitle = style({
-  fontSize: '1.1rem',
+  fontSize: vars.font.size.lg,
   fontWeight: 600,
   color: vars.color.textPrimary,
 });
@@ -91,7 +91,7 @@ export const divider = style({
   alignItems: 'center',
   gap: '12px',
   color: vars.color.textMuted,
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
   '::before': {
     content: '""',
     flex: 1,
@@ -119,11 +119,11 @@ export const checkingServer = style({
   gap: '10px',
   minHeight: '120px',
   color: vars.color.textMuted,
-  fontSize: '0.9rem',
+  fontSize: vars.font.size.md,
 });
 
 export const statusText = style({
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.error,
   textAlign: 'center',
   minHeight: '20px',
@@ -132,14 +132,14 @@ export const statusText = style({
 export const statusSuccess = style([statusText, { color: vars.color.success }]);
 
 export const infoText = style({
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
   textAlign: 'center',
   minHeight: '20px',
 });
 
 export const switchText = style({
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
   textAlign: 'center',
 });
@@ -157,7 +157,7 @@ export const switchLink = style({
 });
 
 export const passwordReqs = style({
-  fontSize: '0.8rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
   paddingLeft: '4px',
 });
@@ -175,7 +175,7 @@ export const strength = style({
   gap: '10px',
   marginTop: '-4px',
   paddingLeft: '2px',
-  fontSize: '0.8rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
 });
 
@@ -188,7 +188,7 @@ export const strengthBars = style({
 export const strengthBar = style({
   flex: 1,
   height: '4px',
-  borderRadius: '2px',
+  borderRadius: vars.radius.xs,
   backgroundColor: vars.color.border,
   transition: 'background-color 0.2s',
 });
@@ -209,7 +209,7 @@ export const backButton = style({
   borderRadius: vars.radius.sm,
   background: 'none',
   color: vars.color.textMuted,
-  fontSize: '0.9rem',
+  fontSize: vars.font.size.md,
   fontWeight: 500,
   cursor: 'pointer',
   ':hover': {

@@ -345,7 +345,7 @@ function MediaError({
   const { t } = useTranslation();
   return (
     <span className={inBox ? css.mediaBoxError : css.mediaError}>
-      {failure === 'decrypt' ? <LockIcon size={14} /> : <WarningIcon size={14} />}
+      {failure === 'decrypt' ? <LockIcon size={16} /> : <WarningIcon size={16} />}
       <span>
         {failure === 'decrypt' ? t('timeline.mediaDecryptFailed') : t('timeline.mediaLoadFailed')}
       </span>
@@ -532,7 +532,7 @@ export function MessageContent({
       event.content.type === 'redacted' ? event.content.by === event.sender : true;
     return (
       <span className={css.redactedMsg}>
-        {isUserDeleted ? <TrashIcon size={14} /> : <ProhibitIcon size={14} />}{' '}
+        {isUserDeleted ? <TrashIcon size={16} /> : <ProhibitIcon size={16} />}{' '}
         {t('timeline.messageDeleted')}
       </span>
     );
@@ -542,7 +542,7 @@ export function MessageContent({
     const reason = event.content.type === 'unableToDecrypt' ? event.content.reason : null;
     return (
       <span className={css.redactedMsg}>
-        <LockIcon size={14} /> {t(decryptionFailureKey(reason, sessionVerified))}
+        <LockIcon size={16} /> {t(decryptionFailureKey(reason, sessionVerified))}
       </span>
     );
   }
@@ -550,7 +550,7 @@ export function MessageContent({
   if (isEventDecrypting) {
     return (
       <span className={css.redactedMsg}>
-        <LockIcon size={14} /> {t('timeline.decrypting')}
+        <LockIcon size={16} /> {t('timeline.decrypting')}
       </span>
     );
   }
@@ -564,7 +564,7 @@ export function MessageContent({
   if (content.type === 'verificationRequest') {
     return (
       <span className={css.redactedMsg}>
-        <ShieldCheckIcon size={14} /> {t('timeline.verificationRequest')}
+        <ShieldCheckIcon size={16} /> {t('timeline.verificationRequest')}
       </span>
     );
   }
@@ -860,7 +860,7 @@ export function MessageContent({
     const label = content.description;
     return (
       <span className={css.locationMsg}>
-        <MapPinIcon size={14} weight="fill" />
+        <MapPinIcon size={16} weight="fill" />
         <span>{label ?? t('timeline.locationShared')}</span>
         {geo && (
           <a

@@ -27,7 +27,7 @@ export const notice = style({
 
 export const noticeTitle = style({
   margin: 0,
-  fontSize: '1.3rem',
+  fontSize: vars.font.size.xl,
   fontWeight: 700,
 });
 

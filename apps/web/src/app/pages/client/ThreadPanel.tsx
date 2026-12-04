@@ -343,7 +343,7 @@ export function ThreadPanel({
           <div ref={replyListRef} className={css.threadReplyList}>
             {starter && starterName && (
               <div className={css.threadStartedBy}>
-                <ChatDotsIcon size={14} />
+                <ChatDotsIcon size={16} />
                 <span>
                   <Trans
                     i18nKey="timeline.threadStartedBy"

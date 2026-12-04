@@ -170,7 +170,7 @@ export function CreateRoomModal() {
       size="md"
       title={t('room.create.title')}
       titleIcon={
-        voiceRoom ? <SpeakerHighIcon size={18} weight="fill" /> : <HashStraightIcon size={18} />
+        voiceRoom ? <SpeakerHighIcon size={20} weight="fill" /> : <HashStraightIcon size={20} />
       }
       footer={
         <>

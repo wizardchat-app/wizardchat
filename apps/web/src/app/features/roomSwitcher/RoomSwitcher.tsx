@@ -22,6 +22,7 @@ import { getErrorMessage } from '@/util/error';
 import { Avatar } from '@/app/components/Avatar';
 import { Dialog } from '@/app/components/Dialog/Dialog';
 import { KeyCaps } from '@/app/components/KeyCaps';
+import { EmptyState } from '@/app/components/EmptyState';
 import * as css from './RoomSwitcher.css';
 import { HighlightedText, useRoomEntries, type RoomEntry } from './roomEntries';
 import { useKeyboardHints } from '@/app/hooks/useKeyboardHints';
@@ -255,10 +256,10 @@ export function RoomSwitcher() {
               name: spaceName,
             })
       }
-      titleIcon={inForwardMode ? <ArrowBendUpRightIcon size={18} /> : <CubeIcon size={18} />}
+      titleIcon={inForwardMode ? <ArrowBendUpRightIcon size={20} /> : <CubeIcon size={20} />}
     >
       <div className={css.searchBar}>
-        <MagnifyingGlassIcon size={18} weight="fill" className={css.searchIcon} />
+        <MagnifyingGlassIcon size={20} weight="fill" className={css.searchIcon} />
         <input
           className={css.searchInput}
           type="text"
@@ -293,7 +294,7 @@ export function RoomSwitcher() {
       </div>
       <div className={css.results} ref={resultsRef} id={listboxId} role="listbox">
         {displayed.length === 0 ? (
-          <div className={css.emptyState}>
+          <EmptyState>
             {inForwardMode
               ? t('search.switcher.noResults')
               : query
@@ -303,7 +304,7 @@ export function RoomSwitcher() {
                       : 'space.addExistingRoomNoResults'
                   )
                 : t(isSubspace ? 'space.addExistingSubSpaceEmpty' : 'space.addExistingRoomEmpty')}
-          </div>
+          </EmptyState>
         ) : (
           displayed.map((entry, idx) => {
             const isPending = loadingId === entry.roomId;
@@ -332,15 +333,15 @@ export function RoomSwitcher() {
                 {entry.kind === 'room' && (
                   <span className={css.typeIcon}>
                     {entry.isVoice ? (
-                      <SpeakerHighIcon size={14} weight="fill" />
+                      <SpeakerHighIcon size={16} weight="fill" />
                     ) : (
-                      <HashStraightIcon size={14} weight="bold" />
+                      <HashStraightIcon size={16} weight="bold" />
                     )}
                   </span>
                 )}
                 {entry.kind === 'space' && (
                   <span className={css.typeIcon}>
-                    <StackIcon size={14} weight="bold" />
+                    <StackIcon size={16} weight="bold" />
                   </span>
                 )}
                 <span className={css.resultName}>

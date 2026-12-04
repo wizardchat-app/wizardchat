@@ -3,7 +3,7 @@ import { vars } from '@/theme/vars.css';
 
 export const intro = style({
   margin: 0,
-  fontSize: '0.875rem',
+  fontSize: vars.font.size.md,
   color: vars.color.textMuted,
 });
 
@@ -49,12 +49,12 @@ export const cardText = style({
 });
 
 export const cardName = style({
-  fontSize: '0.9rem',
+  fontSize: vars.font.size.md,
   fontWeight: 600,
 });
 
 export const cardDescription = style({
-  fontSize: '0.78rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
 });
 
@@ -68,7 +68,7 @@ export const or = style({
   alignItems: 'center',
   gap: '10px',
   margin: '14px 0',
-  fontSize: '0.75rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
   '::before': { content: '""', flex: 1, height: '1px', backgroundColor: vars.color.border },
   '::after': { content: '""', flex: 1, height: '1px', backgroundColor: vars.color.border },
@@ -102,7 +102,7 @@ export const customCard = style({
 
 export const privacy = style({
   margin: '16px 0 0',
-  fontSize: '0.78rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
 });
 
@@ -114,6 +114,6 @@ export const form = style({
 
 export const error = style({
   margin: 0,
-  fontSize: '0.8rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.danger,
 });

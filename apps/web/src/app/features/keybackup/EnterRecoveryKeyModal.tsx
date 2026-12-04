@@ -39,7 +39,7 @@ export function EnterRecoveryKeyModal() {
             disabled={trimmed.length === 0}
             onClick={() => close(trimmed)}
           >
-            <LockOpenIcon size={14} className={css.iconMargin} />
+            <LockOpenIcon size={16} className={css.iconMargin} />
             {t('settings.keyBackup.restoreBtn')}
           </Button>
         </>

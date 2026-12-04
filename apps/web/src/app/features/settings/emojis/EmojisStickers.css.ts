@@ -45,7 +45,7 @@ export const packCardInfo = style({
 });
 
 export const packCardName = style({
-  fontSize: '0.95rem',
+  fontSize: vars.font.size.md,
   fontWeight: 600,
   color: vars.color.textPrimary,
   overflow: 'hidden',
@@ -54,7 +54,7 @@ export const packCardName = style({
 });
 
 export const packCardMeta = style({
-  fontSize: '0.78rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
 });
 
@@ -69,7 +69,7 @@ export const emptyPacks = style({
   padding: '16px',
   textAlign: 'center',
   color: vars.color.textMuted,
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
   backgroundColor: vars.color.bgSecondary,
   border: `1px dashed ${vars.color.border}`,
   borderRadius: vars.radius.md,
@@ -92,7 +92,7 @@ export const popEmpty = style({
   padding: '16px',
   textAlign: 'center',
   color: vars.color.textMuted,
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
 });
 
 export const popRoomGroup = style({
@@ -102,7 +102,7 @@ export const popRoomGroup = style({
 });
 
 export const popRoomName = style({
-  fontSize: '0.72rem',
+  fontSize: vars.font.size.xs,
   fontWeight: 700,
   color: vars.color.textMuted,
   padding: '8px 10px 4px',
@@ -120,7 +120,7 @@ export const popPackRow = style({
   cursor: 'pointer',
   color: vars.color.textPrimary,
   textAlign: 'left',
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
   transition: `background-color ${fast}`,
   ':hover': { backgroundColor: vars.color.bgHover },
 });
@@ -162,14 +162,14 @@ export const popPackName = style({
 export const popPackCheckbox = style({
   width: '18px',
   height: '18px',
-  borderRadius: '4px',
+  borderRadius: vars.radius.sm,
   border: `2px solid ${vars.color.border}`,
   backgroundColor: 'transparent',
   flexShrink: 0,
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
-  color: '#fff',
+  color: vars.color.onAccent,
   transition: `background-color ${fast}, border-color ${fast}`,
 });
 

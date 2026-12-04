@@ -111,7 +111,7 @@ function TileMenu({ state }: { state: WatchState }) {
             aria-haspopup="menu"
             aria-expanded={open}
           >
-            <DotsThreeVerticalIcon size={18} weight="bold" />
+            <DotsThreeVerticalIcon size={20} weight="bold" />
           </button>
         </Tooltip>
       </span>
@@ -196,7 +196,7 @@ function WatchTile({ state, nameOf }: MainProps) {
       <Backdrop videoId={state.videoId} />
       <div className={tileCss.header}>
         <span className={tileCss.label}>
-          <YoutubeLogoIcon size={14} weight="fill" className={tileCss.labelIcon} />
+          <YoutubeLogoIcon size={16} weight="fill" className={tileCss.labelIcon} />
           {t('call.watchTogether.name')}
         </span>
         <WatchViewers className={tileCss.viewers} />
@@ -341,7 +341,7 @@ function WatchMini({ state, watching, startedByName, onSelect }: MiniProps) {
         }}
         aria-label={focusLabel}
       >
-        <YoutubeLogoIcon size={14} weight="fill" className={tileCss.miniIcon} />
+        <YoutubeLogoIcon size={16} weight="fill" className={tileCss.miniIcon} />
         <span className={tileCss.headerTitle}>
           <TitleText videoId={state.videoId} />
         </span>

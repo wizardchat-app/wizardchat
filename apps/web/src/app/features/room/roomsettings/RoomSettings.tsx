@@ -179,7 +179,7 @@ export function RoomSettings() {
               onClick={close}
               aria-label={t('common.close')}
             >
-              <XIcon size={18} />
+              <XIcon size={20} />
             </button>
             {panel}
           </div>

@@ -11,7 +11,7 @@ export const field = style({
 
 export const label = style({
   display: 'block',
-  fontSize: '0.82rem',
+  fontSize: vars.font.size.sm,
   fontWeight: 600,
   color: vars.color.textMuted,
   letterSpacing: '0.05em',
@@ -19,11 +19,11 @@ export const label = style({
 });
 
 export const hint = style({
-  fontSize: '0.78rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
 });
 
 export const error = style({
-  fontSize: '0.78rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.danger,
 });

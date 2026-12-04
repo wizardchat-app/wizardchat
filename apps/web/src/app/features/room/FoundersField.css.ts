@@ -35,7 +35,7 @@ export const info = style({
 });
 
 export const name = style({
-  fontSize: '0.88rem',
+  fontSize: vars.font.size.md,
   fontWeight: 500,
   color: vars.color.textPrimary,
   overflow: 'hidden',
@@ -44,7 +44,7 @@ export const name = style({
 });
 
 export const userId = style({
-  fontSize: '0.76rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
   overflow: 'hidden',
   textOverflow: 'ellipsis',

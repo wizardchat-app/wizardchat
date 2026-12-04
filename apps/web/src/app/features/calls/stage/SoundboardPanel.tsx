@@ -15,6 +15,7 @@ import type { ActiveCall } from '@/call/activeCall';
 import { SOUNDBOARD_COOLDOWN_MS, soundboardEmoji } from '@/call/soundboard';
 import { useClient, useRoom } from '@/app/data';
 import { Tooltip } from '@/app/components/Tooltip';
+import { EmptyState } from '@/app/components/EmptyState';
 import {
   roomSettingsRoomIdAtom,
   roomSettingsTabAtom,
@@ -144,12 +145,13 @@ export function SoundboardPanel({
   };
 
   const navIcon = (pack: SoundPack | 'room') => {
-    if (pack === 'room') return <HashIcon size={18} />;
-    if (pack.source === 'frequent') return <ClockIcon size={18} />;
+    if (pack === 'room') return <HashIcon size={20} />;
+    if (pack.source === 'frequent') return <ClockIcon size={20} />;
     const first = pack.sounds[0];
+    if (!first) return <SpeakerHighIcon size={20} />;
     return (
       <span className={css.soundNavEmoji} aria-hidden>
-        {first ? soundboardEmoji(first.shortcode, first.emoji) : '🔊'}
+        {soundboardEmoji(first.shortcode, first.emoji)}
       </span>
     );
   };
@@ -180,7 +182,7 @@ export function SoundboardPanel({
             aria-label={t('common.clear')}
             style={{ visibility: query ? 'visible' : 'hidden' }}
           >
-            <XIcon size={14} />
+            <XIcon size={16} />
           </button>
         </div>
         <span ref={volumeRef} className={css.soundVolumeAnchor}>
@@ -192,7 +194,7 @@ export function SoundboardPanel({
               aria-expanded={volumeOpen}
               onClick={() => setVolumeOpen((open) => !open)}
             >
-              {volume > 0 ? <SpeakerHighIcon size={18} /> : <SpeakerSlashIcon size={18} />}
+              {volume > 0 ? <SpeakerHighIcon size={20} /> : <SpeakerSlashIcon size={20} />}
             </button>
           </Tooltip>
         </span>
@@ -235,7 +237,7 @@ export function SoundboardPanel({
         <div className={pickerCss.contentCol}>
           <div ref={bodyRef} className={pickerCss.stickerBody}>
             {failed && !packs ? (
-              <div className={pickerCss.emptyState}>{t('call.soundboard.failed')}</div>
+              <EmptyState>{t('call.soundboard.failed')}</EmptyState>
             ) : !packs ? (
               <div className={pickerCss.packSection} aria-busy="true">
                 <div className={pickerCss.packLabel}>
@@ -248,7 +250,7 @@ export function SoundboardPanel({
                 </div>
               </div>
             ) : sections.length === 0 ? (
-              <div className={pickerCss.emptyState}>{t('call.soundboard.noResults')}</div>
+              <EmptyState>{t('call.soundboard.noResults')}</EmptyState>
             ) : (
               sections.map((pack) => {
                 const id = sectionId(pack);
@@ -262,17 +264,19 @@ export function SoundboardPanel({
                   >
                     <div className={pickerCss.packLabel}>{titleOf(pack)}</div>
                     {pack === 'room' ? (
-                      <div className={pickerCss.emptyState}>
+                      <EmptyState
+                        action={
+                          <button
+                            type="button"
+                            className={pickerCss.emptyLink}
+                            onClick={openRoomSettings}
+                          >
+                            {t('room.settings.sounds.title')}
+                          </button>
+                        }
+                      >
                         {t('call.soundboard.noRoomSounds')}
-                        <br />
-                        <button
-                          type="button"
-                          className={pickerCss.emptyLink}
-                          onClick={openRoomSettings}
-                        >
-                          {t('room.settings.sounds.title')}
-                        </button>
-                      </div>
+                      </EmptyState>
                     ) : (
                       <div className={pickerCss.grid}>
                         {pack.sounds.map((sound) => {

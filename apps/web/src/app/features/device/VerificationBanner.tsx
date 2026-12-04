@@ -83,7 +83,7 @@ export function VerificationBanner() {
   return (
     <div className={css.banner}>
       <div className={css.icon}>
-        <ShieldIcon size={18} />
+        <ShieldIcon size={20} />
       </div>
       <div className={css.body}>
         <strong className={css.title}>{t('banner.incomingVerification')}</strong>

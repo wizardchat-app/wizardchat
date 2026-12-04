@@ -48,7 +48,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     <button ref={ref} className={classes} disabled={disabled || loading} type="button" {...rest}>
       {loading ? (
         <>
-          <SpinnerGapIcon size={14} className="icon-spin" />
+          <SpinnerGapIcon size={16} className="icon-spin" />
           {spinnerWhileLoading ? children : t('common.loading')}
         </>
       ) : (

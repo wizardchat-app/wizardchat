@@ -25,6 +25,7 @@ import { getMatrixClientOrNull } from '@/client/initMatrix';
 import { useProfile } from '@/app/data';
 import { formatUserId } from '@/util/matrix';
 import { RevealButton } from '@/app/components/Secret';
+import { EmptyState } from '@/app/components/EmptyState';
 import * as css from '../Settings.css';
 
 const MEDIA_VISIBILITY_OPTIONS: Record<MediaVisibility, string> = {
@@ -171,7 +172,7 @@ function IgnoredUsers() {
     <div className={css.section}>
       <h3 className={css.sectionTitle}>{t('settings.privacy.ignoredUsers')}</h3>
       {ignored.length === 0 ? (
-        <div className={css.noResults}>{t('settings.privacy.noIgnoredUsers')}</div>
+        <EmptyState>{t('settings.privacy.noIgnoredUsers')}</EmptyState>
       ) : streamer && !revealed ? (
         <div className={css.settingRow}>
           <span className={css.settingNote}>
@@ -218,7 +219,7 @@ function IgnoredUserRow({
         aria-label={t('profile.unignoreUser')}
         onClick={() => void onUnignore(userId, name)}
       >
-        <ArrowCounterClockwiseIcon size={14} />
+        <ArrowCounterClockwiseIcon size={16} />
       </IconButton>
     </div>
   );

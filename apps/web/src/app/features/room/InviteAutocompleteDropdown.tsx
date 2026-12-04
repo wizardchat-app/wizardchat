@@ -1,5 +1,6 @@
 import type { WizardClient as MatrixClient } from '@wizardchat/core';
 import { Avatar } from '@/app/components/Avatar';
+import { Spinner } from '@/app/components/Spinner';
 import { useTranslation } from 'react-i18next';
 import type { InviteAutocompleteState, UserSuggestion } from './useInviteAutocomplete';
 import * as css from './InviteAutocompleteDropdown.css';
@@ -96,7 +97,7 @@ export function InviteAutocompleteDropdown({
       {/* Directory section */}
       <div className={css.sectionHeader}>
         <span>{t('invite.directory')}</span>
-        {state.loading && <span className={css.spinner} />}
+        {state.loading && <Spinner size="xs" tone="muted" />}
       </div>
 
       {hasDirectory &&

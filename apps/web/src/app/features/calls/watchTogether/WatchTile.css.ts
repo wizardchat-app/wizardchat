@@ -57,9 +57,9 @@ export const label = style({
   gap: '6px',
   flexShrink: 0,
   padding: '0 10px',
-  borderRadius: '999px',
+  borderRadius: vars.radius.full,
   backgroundColor: 'rgba(255, 255, 255, 0.14)',
-  fontSize: '0.72rem',
+  fontSize: vars.font.size.xs,
   fontWeight: 700,
   lineHeight: '22px',
   whiteSpace: 'nowrap',
@@ -74,10 +74,10 @@ export const viewers = style({
   flexShrink: 0,
   gap: '4px',
   padding: '0 8px',
-  borderRadius: '999px',
+  borderRadius: vars.radius.full,
   backgroundColor: 'rgba(255, 255, 255, 0.14)',
   color: '#fff',
-  fontSize: '0.72rem',
+  fontSize: vars.font.size.xs,
   fontWeight: 700,
   lineHeight: '22px',
   fontVariantNumeric: 'tabular-nums',
@@ -87,7 +87,7 @@ export const viewers = style({
 export const headerTitle = style({
   flex: 1,
   minWidth: 0,
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
   fontWeight: 600,
 });
 
@@ -121,10 +121,10 @@ export const badge = style({
   right: '-6px',
   minWidth: '16px',
   padding: '0 4px',
-  borderRadius: '999px',
+  borderRadius: vars.radius.full,
   backgroundColor: vars.color.accent,
   color: '#fff',
-  fontSize: '0.62rem',
+  fontSize: vars.font.size.xs,
   fontWeight: 700,
   lineHeight: '16px',
   textAlign: 'center',
@@ -235,7 +235,7 @@ export const controls = style({
   gap: '6px',
   height: `${CONTROLS_HEIGHT}px`,
   padding: '0 6px',
-  borderRadius: '999px',
+  borderRadius: vars.radius.full,
   backgroundColor: 'rgba(0, 0, 0, 0.32)',
   border: '1px solid rgba(255, 255, 255, 0.08)',
   backdropFilter: 'blur(12px)',
@@ -285,7 +285,7 @@ export const miniPlayButton = style({
 
 const track = {
   height: '4px',
-  borderRadius: '2px',
+  borderRadius: vars.radius.xs,
   background:
     'linear-gradient(to right, #fff var(--progress, 0%), rgba(255, 255, 255, 0.25) var(--progress, 0%))',
 } as const;
@@ -327,7 +327,7 @@ export const seek = style({ ...range, flex: 1, minWidth: '60px', marginLeft: '6p
 export const time = style({
   flexShrink: 0,
   padding: '0 4px',
-  fontSize: '0.75rem',
+  fontSize: vars.font.size.sm,
   fontVariantNumeric: 'tabular-nums',
   whiteSpace: 'nowrap',
 });
@@ -337,7 +337,7 @@ export const timeTotal = style({ color: 'rgba(255, 255, 255, 0.6)' });
 export const waiting = style({
   flexShrink: 1,
   minWidth: 0,
-  fontSize: '0.75rem',
+  fontSize: vars.font.size.sm,
   color: 'rgba(255, 255, 255, 0.75)',
   whiteSpace: 'nowrap',
   overflow: 'hidden',
@@ -361,7 +361,7 @@ export const volumePopover = style({
       backgroundColor: 'rgba(0, 0, 0, 0.32)',
       boxShadow: 'none',
       backdropFilter: 'blur(12px)',
-      borderRadius: '999px',
+      borderRadius: vars.radius.full,
     },
   },
 });

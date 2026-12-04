@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
-import { CheckCircleIcon, SpinnerGapIcon } from '@phosphor-icons/react';
+import { CheckCircleIcon } from '@phosphor-icons/react';
+import { Spinner } from '@/app/components/Spinner';
 import {
   excludeInsecureSessionsAtom,
   recoveryKeyModalAtom,
@@ -79,14 +80,14 @@ export function Encryption() {
             </span>
           </div>
           {status === 'checking' ? (
-            <SpinnerGapIcon size={18} className="icon-spin" />
+            <Spinner size="sm" />
           ) : status === 'no-identity' ? (
             <Button variant="primary" loading={recovery.loading} onClick={resetIdentity}>
               {t('verification.session.setupButton')}
             </Button>
           ) : (
             <span className={encryptionCss.activeBadge}>
-              <CheckCircleIcon size={14} weight="fill" />
+              <CheckCircleIcon size={16} weight="fill" />
               {t('settings.encryption.active')}
             </span>
           )}

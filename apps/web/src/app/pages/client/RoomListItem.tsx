@@ -56,14 +56,14 @@ function notifMenuItems(
   t: (key: string) => string
 ) {
   const options: { value: NotifLevel; label: string; icon: React.ReactNode }[] = [
-    { value: 'default', label: t('room.notifications.default'), icon: <BellIcon size={14} /> },
-    { value: 'all', label: t('room.notifications.all'), icon: <BellRingingIcon size={14} /> },
+    { value: 'default', label: t('room.notifications.default'), icon: <BellIcon size={16} /> },
+    { value: 'all', label: t('room.notifications.all'), icon: <BellRingingIcon size={16} /> },
     {
       value: 'mentions',
       label: t('room.notifications.mentions'),
-      icon: <BellSimpleIcon size={14} />,
+      icon: <BellSimpleIcon size={16} />,
     },
-    { value: 'mute', label: t('room.notifications.mute'), icon: <BellSlashIcon size={14} /> },
+    { value: 'mute', label: t('room.notifications.mute'), icon: <BellSlashIcon size={16} /> },
   ];
   return options.map((opt) => ({
     label: opt.label,
@@ -80,7 +80,7 @@ function notifMenuItem(
 ) {
   return {
     label: t('room.notifications.title'),
-    icon: <BellIcon size={14} />,
+    icon: <BellIcon size={16} />,
     submenu: notifMenuItems(level, setLevel, t),
     onClick: () => {},
   };
@@ -99,7 +99,7 @@ function useOrganizeMenu(roomId: string) {
   const favouriteItem = useCallback(
     (): ContextMenuItem => ({
       label: favourite ? t('room.removeFavourite') : t('room.addFavourite'),
-      icon: <StarIcon size={14} weight={favourite ? 'fill' : 'regular'} />,
+      icon: <StarIcon size={16} weight={favourite ? 'fill' : 'regular'} />,
       onClick: async () => {
         if (!client) return;
         try {
@@ -124,7 +124,7 @@ function useOrganizeMenu(roomId: string) {
     const context = sidebarView === 'space' && currentSpaceId ? currentSpaceId : HOME_SPACE;
     return {
       label: t('room.sections.moveTo'),
-      icon: <FolderSimpleIcon size={14} />,
+      icon: <FolderSimpleIcon size={16} />,
       onClick: () => {},
       submenu: [
         ...sections.map((sec) => ({
@@ -135,7 +135,7 @@ function useOrganizeMenu(roomId: string) {
         ...(sections.length > 0 ? [{ divider: true, label: '', onClick: () => {} }] : []),
         {
           label: t('room.sections.new'),
-          icon: <FolderSimplePlusIcon size={14} />,
+          icon: <FolderSimplePlusIcon size={16} />,
           onClick: async () => {
             const name = (await prompt({ title: t('room.sections.newTitle') }))?.trim();
             if (!name || !client) return;
@@ -149,7 +149,7 @@ function useOrganizeMenu(roomId: string) {
           ? [
               {
                 label: t('room.sections.remove'),
-                icon: <FolderSimpleMinusIcon size={14} />,
+                icon: <FolderSimpleMinusIcon size={16} />,
                 onClick: () => move(null),
               },
             ]
@@ -225,7 +225,7 @@ export const RoomListItem = memo(function RoomListItem({
           ? [
               {
                 label: t('room.openChat'),
-                icon: <ChatTextIcon size={14} />,
+                icon: <ChatTextIcon size={16} />,
                 onClick: () => onOpenChatOnly?.(entry.roomId),
               },
             ]
@@ -233,12 +233,12 @@ export const RoomListItem = memo(function RoomListItem({
         !roomCanMarkRead(entry.room)
           ? {
               label: t('nav.markAsUnread'),
-              icon: <EnvelopeSimpleIcon size={14} />,
+              icon: <EnvelopeSimpleIcon size={16} />,
               onClick: handleMarkAsUnread,
             }
           : {
               label: t('common.markRead'),
-              icon: <EnvelopeSimpleOpenIcon size={14} />,
+              icon: <EnvelopeSimpleOpenIcon size={16} />,
               onClick: handleMarkAsRead,
             },
         {
@@ -255,18 +255,18 @@ export const RoomListItem = memo(function RoomListItem({
         },
         {
           label: t('common.invite'),
-          icon: <UserPlusIcon size={14} />,
+          icon: <UserPlusIcon size={16} />,
           onClick: () =>
             roomActions.inviteToRoom({ roomId: entry.roomId, name: entry.name, isSpace: false }),
         },
         {
           label: t('common.copyLink'),
-          icon: <LinkSimpleIcon size={14} />,
+          icon: <LinkSimpleIcon size={16} />,
           onClick: handleCopyLink,
         },
         {
           label: t('common.settings'),
-          icon: <GearIcon size={14} />,
+          icon: <GearIcon size={16} />,
           onClick: () => setRoomSettings(entry.roomId),
         },
         {
@@ -282,7 +282,7 @@ export const RoomListItem = memo(function RoomListItem({
         },
         {
           label: t('room.leaveRoom'),
-          icon: <SignOutIcon size={14} />,
+          icon: <SignOutIcon size={16} />,
           danger: true,
           onClick: () => roomActions.leaveRoom(entry.roomId, entry.name),
         },
@@ -385,12 +385,12 @@ export const DmListItem = memo(function DmListItem({
         !roomCanMarkRead(entry.room)
           ? {
               label: t('nav.markAsUnread'),
-              icon: <EnvelopeSimpleIcon size={14} />,
+              icon: <EnvelopeSimpleIcon size={16} />,
               onClick: handleMarkAsUnread,
             }
           : {
               label: t('common.markRead'),
-              icon: <EnvelopeSimpleOpenIcon size={14} />,
+              icon: <EnvelopeSimpleOpenIcon size={16} />,
               onClick: handleMarkAsRead,
             },
         {
@@ -401,7 +401,7 @@ export const DmListItem = memo(function DmListItem({
         ...(organize ? [favouriteItem(), sectionItem()] : []),
         {
           label: t('common.settings'),
-          icon: <GearIcon size={14} />,
+          icon: <GearIcon size={16} />,
           onClick: () => setRoomSettings(entry.roomId),
         },
         {
@@ -417,7 +417,7 @@ export const DmListItem = memo(function DmListItem({
         },
         {
           label: t('room.dm.leaveDm'),
-          icon: <SignOutIcon size={14} />,
+          icon: <SignOutIcon size={16} />,
           danger: true,
           onClick: () => roomActions.leaveRoom(entry.roomId, entry.partnerName),
         },

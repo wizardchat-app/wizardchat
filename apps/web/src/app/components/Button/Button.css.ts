@@ -19,9 +19,9 @@ const base = style({
 });
 
 export const sizes = styleVariants({
-  sm: [base, { padding: '5px 12px', fontSize: '0.82rem' }],
-  md: [base, { padding: '8px 18px', fontSize: '0.9rem' }],
-  lg: [base, { padding: '11px 20px', fontSize: '0.95rem', width: '100%' }],
+  sm: [base, { padding: '5px 12px', fontSize: vars.font.size.sm }],
+  md: [base, { padding: '8px 18px', fontSize: vars.font.size.md }],
+  lg: [base, { padding: '11px 20px', fontSize: vars.font.size.md, width: '100%' }],
 });
 
 const variantBase = (extra: object) =>
@@ -33,7 +33,7 @@ const variantBase = (extra: object) =>
 
 export const primary = variantBase({
   backgroundColor: vars.color.accent,
-  color: '#fff',
+  color: vars.color.onAccent,
   ':disabled': { opacity: 0.5, cursor: 'not-allowed' },
   selectors: {
     '&:hover:not(:disabled)': { backgroundColor: vars.color.accentHover },
@@ -90,10 +90,10 @@ const iconBase = style({
 });
 
 export const iconSizes = styleVariants({
-  xs: [iconBase, { width: '22px', height: '22px', fontSize: '0.75rem' }],
-  sm: [iconBase, { width: '28px', height: '28px', fontSize: '0.9rem' }],
-  md: [iconBase, { width: '32px', height: '32px', fontSize: '1rem' }],
-  lg: [iconBase, { width: '36px', height: '36px', fontSize: '1rem' }],
+  xs: [iconBase, { width: '22px', height: '22px', fontSize: vars.font.size.sm }],
+  sm: [iconBase, { width: '28px', height: '28px', fontSize: vars.font.size.md }],
+  md: [iconBase, { width: '32px', height: '32px', fontSize: vars.font.size.md }],
+  lg: [iconBase, { width: '36px', height: '36px', fontSize: vars.font.size.md }],
 });
 
 export const iconDefault = style({

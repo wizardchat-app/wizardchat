@@ -100,7 +100,7 @@ export function FilePreviewModal({ load, filename, kind, onClose }: FilePreviewM
       open
       onClose={onClose}
       title={filename}
-      titleIcon={<FileTextIcon size={18} />}
+      titleIcon={<FileTextIcon size={20} />}
       size="xxl"
     >
       <div className={css.body}>

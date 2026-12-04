@@ -43,7 +43,7 @@ export const body = style({
 });
 
 export const title = style({
-  fontSize: '13px',
+  fontSize: vars.font.size.sm,
   fontWeight: 600,
   color: vars.color.textPrimary,
   textDecoration: 'none',
@@ -59,7 +59,7 @@ export const title = style({
 });
 
 export const description = style({
-  fontSize: '12px',
+  fontSize: vars.font.size.sm,
   color: vars.color.textSecondary,
   overflow: 'hidden',
   textOverflow: 'ellipsis',
@@ -70,7 +70,7 @@ export const description = style({
 });
 
 export const siteName = style({
-  fontSize: '11px',
+  fontSize: vars.font.size.xs,
   color: vars.color.textMuted,
   overflow: 'hidden',
   textOverflow: 'ellipsis',

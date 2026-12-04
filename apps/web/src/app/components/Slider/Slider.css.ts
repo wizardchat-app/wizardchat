@@ -24,7 +24,7 @@ export const tick = style({
   padding: 0,
   border: 'none',
   background: 'none',
-  fontSize: '0.72rem',
+  fontSize: vars.font.size.xs,
   fontVariantNumeric: 'tabular-nums',
   lineHeight: '16px',
   color: vars.color.textMuted,

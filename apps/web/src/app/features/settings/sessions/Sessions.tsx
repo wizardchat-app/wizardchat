@@ -3,7 +3,6 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSetAtom, useAtomValue } from 'jotai';
 import {
-  SpinnerGapIcon,
   ArrowClockwiseIcon,
   QrCodeIcon,
   SignOutIcon,
@@ -31,6 +30,8 @@ import {
 } from './UiaPanel';
 import type { UiaChallenge } from './UiaPanel';
 import { Button } from '@/app/components/Button';
+import { Spinner } from '@/app/components/Spinner';
+import { EmptyState } from '@/app/components/EmptyState';
 import { DeviceCard } from './DeviceCard';
 import type { DeviceEntry } from './DeviceCard';
 import { LinkDeviceModal } from '@/app/features/qrLogin/LinkDeviceModal';
@@ -355,7 +356,7 @@ export function Sessions() {
             <div className={layoutCss.section}>
               {loading ? (
                 <div className={css.spinner}>
-                  <SpinnerGapIcon size={20} className="icon-spin" />
+                  <Spinner size="sm" />
                 </div>
               ) : currentDevice ? (
                 <DeviceCard
@@ -381,7 +382,7 @@ export function Sessions() {
                               disabled={verifyBusy !== null}
                               onClick={verifyWithOtherDevice}
                             >
-                              <DevicesIcon size={14} />
+                              <DevicesIcon size={16} />
                               {t('verification.session.useOtherDevice')}
                             </Button>
                           )}
@@ -396,7 +397,7 @@ export function Sessions() {
                                 await loadDevices();
                               }}
                             >
-                              <KeyIcon size={14} />
+                              <KeyIcon size={16} />
                               {t('verification.session.useRecoveryKey')}
                             </Button>
                           )}
@@ -423,7 +424,7 @@ export function Sessions() {
                   ]}
                 />
               ) : (
-                <p className={css.emptyState}>{t('settings.sessions.noSessionsFound')}</p>
+                <EmptyState>{t('settings.sessions.noSessionsFound')}</EmptyState>
               )}
             </div>
 
@@ -443,11 +444,11 @@ export function Sessions() {
                       onClick={loadDevices}
                       disabled={loading}
                     >
-                      <ArrowClockwiseIcon size={14} />
+                      <ArrowClockwiseIcon size={16} />
                     </Button>
                     {qrLinkAvailable && sessionStatus === 'verified' && (
                       <Button variant="secondary" size="sm" onClick={() => setLinkingDevice(true)}>
-                        <QrCodeIcon size={14} />
+                        <QrCodeIcon size={16} />
                         {t('auth.qr.linkTitle')}
                       </Button>
                     )}
@@ -467,10 +468,10 @@ export function Sessions() {
 
               {loading ? (
                 <div className={css.spinner}>
-                  <SpinnerGapIcon size={20} className="icon-spin" />
+                  <Spinner size="sm" />
                 </div>
               ) : otherDevices.length === 0 ? (
-                <p className={css.emptyState}>{t('settings.sessions.noSessionsFound')}</p>
+                <EmptyState>{t('settings.sessions.noSessionsFound')}</EmptyState>
               ) : (
                 <div className={css.deviceList}>
                   {otherDevices.map((d) => (

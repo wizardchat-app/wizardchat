@@ -199,7 +199,7 @@ export function ThemeEditorPanel() {
                 setSelected(theme.colors.length);
               }}
             >
-              <PlusIcon size={14} weight="bold" /> {t('themeEditor.addColor')}
+              <PlusIcon size={16} weight="bold" /> {t('themeEditor.addColor')}
             </Button>
           )}
         </section>

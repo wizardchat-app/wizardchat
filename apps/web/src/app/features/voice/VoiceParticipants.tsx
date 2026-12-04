@@ -10,6 +10,7 @@ import { callUiAtom } from '@/app/store/atoms/call';
 import { useCallLiveState } from '@/app/features/calls/useCallParticipants';
 import { useMemberLookup } from '@/app/features/calls/useMemberLookup';
 import { Avatar } from '@/app/components/Avatar';
+import { LiveBadge } from '@/app/components/LiveBadge';
 import { UserCallMenu, type UserMenuAnchor } from '@/app/features/calls/stage/UserCallMenu';
 import { getMatrixClientOrNull } from '@/client/initMatrix';
 import * as css from './VoiceParticipants.css';
@@ -25,7 +26,6 @@ function ParticipantRow({
   showIcons: boolean;
   roomId?: string;
 }) {
-  const { t } = useTranslation();
   const client = getMatrixClientOrNull();
   const setProfile = useSetAtom(userProfileAtom);
   const [menu, setMenu] = useState<UserMenuAnchor | null>(null);
@@ -93,7 +93,7 @@ function ParticipantRow({
                 <VideoCameraIcon size={12} weight="fill" />
               </span>
             )}
-            {p.screensharing && <span className={css.livePill}>{t('call.live')}</span>}
+            {p.screensharing && <LiveBadge size="sm" />}
           </div>
         )}
       </div>

@@ -190,7 +190,7 @@ export function ProfileSettings() {
               disabled={uploading === 'banner'}
               onClick={(e) => bannerMenu(e.currentTarget)}
             >
-              <PencilSimpleIcon size={18} weight="fill" />
+              <PencilSimpleIcon size={20} weight="fill" />
             </button>
           </Tooltip>
         </div>
@@ -214,7 +214,7 @@ export function ProfileSettings() {
                 placeholder="logo"
               />
               <span className={css.avatarOverlay}>
-                <PencilSimpleIcon size={26} weight="fill" />
+                <PencilSimpleIcon size={24} weight="fill" />
               </span>
             </button>
             {presence && (
@@ -254,7 +254,7 @@ export function ProfileSettings() {
                 <span className={popupCss.statusText}>{statusText}</span>
               ) : (
                 <>
-                  <PlusCircleIcon size={14} weight="fill" />
+                  <PlusCircleIcon size={16} weight="fill" />
                   {t('status.addStatus')}
                 </>
               )}

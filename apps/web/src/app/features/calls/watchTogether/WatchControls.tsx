@@ -228,7 +228,7 @@ export function WatchControls({ state, actions }: { state: WatchState; actions: 
           }
           aria-label={t('call.watchTogether.previous')}
         >
-          <SkipBackIcon size={18} weight="fill" />
+          <SkipBackIcon size={20} weight="fill" />
         </button>
       </Tooltip>
       <PlayPauseButton state={state} actions={actions} className={css.playButton} />
@@ -240,7 +240,7 @@ export function WatchControls({ state, actions }: { state: WatchState; actions: 
           disabled={state.queue.length === 0}
           aria-label={t('call.watchTogether.next')}
         >
-          <SkipForwardIcon size={18} weight="fill" />
+          <SkipForwardIcon size={20} weight="fill" />
         </button>
       </Tooltip>
       <Seek state={state} actions={actions} />

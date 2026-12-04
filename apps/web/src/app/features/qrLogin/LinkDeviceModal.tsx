@@ -145,7 +145,7 @@ export function LinkDeviceModal({
       case 'done':
         return (
           <>
-            <CheckCircleIcon size={40} weight="fill" />
+            <CheckCircleIcon size={48} weight="fill" />
             <p className={css.text}>{t('auth.qr.linkDone')}</p>
           </>
         );
@@ -179,7 +179,7 @@ export function LinkDeviceModal({
       onClose={phase.kind === 'done' || phase.kind === 'error' ? onClose : decline}
       size="sm"
       title={t('auth.qr.linkTitle')}
-      titleIcon={<QrCodeIcon size={18} />}
+      titleIcon={<QrCodeIcon size={20} />}
       footer={footer}
     >
       <div className={css.body}>{renderBody()}</div>

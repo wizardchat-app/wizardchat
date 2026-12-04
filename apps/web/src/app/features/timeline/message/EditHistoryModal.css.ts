@@ -21,7 +21,7 @@ export const version = style({
 export const meta = style({
   display: 'flex',
   gap: '8px',
-  fontSize: '0.8rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
 });
 

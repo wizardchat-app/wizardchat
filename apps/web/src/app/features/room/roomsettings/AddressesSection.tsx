@@ -130,7 +130,7 @@ export function AddressesSection({ roomId }: { roomId: string }) {
               padding: '2px 8px',
               borderRadius: 10,
               backgroundColor: vars.color.accent,
-              color: '#fff',
+              color: vars.color.onAccent,
               flexShrink: 0,
             }}
           >
@@ -142,7 +142,7 @@ export function AddressesSection({ roomId }: { roomId: string }) {
             aria-label={t('common.remove')}
             disabled={!canEdit}
           >
-            <TrashIcon size={14} />
+            <TrashIcon size={16} />
           </IconButton>
         </div>
       ) : (
@@ -166,7 +166,7 @@ export function AddressesSection({ roomId }: { roomId: string }) {
             aria-label={t('common.remove')}
             disabled={!canEdit}
           >
-            <TrashIcon size={14} />
+            <TrashIcon size={16} />
           </IconButton>
         </div>
       ))}

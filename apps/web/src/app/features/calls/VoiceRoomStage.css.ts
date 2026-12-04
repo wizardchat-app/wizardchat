@@ -34,7 +34,7 @@ export const stageContent = style({
 
 export const stageTitle = style({
   margin: 0,
-  fontSize: '1.5rem',
+  fontSize: vars.font.size.xxl,
   fontWeight: 700,
   color: vars.color.textPrimary,
   wordBreak: 'break-word',
@@ -42,7 +42,7 @@ export const stageTitle = style({
 
 export const stageNote = style({
   margin: 0,
-  fontSize: '0.95rem',
+  fontSize: vars.font.size.md,
   color: vars.color.textMuted,
 });
 
@@ -61,7 +61,7 @@ const stageButtonBase = {
   padding: '10px 20px',
   borderRadius: vars.radius.md,
   border: 'none',
-  fontSize: '0.95rem',
+  fontSize: vars.font.size.md,
   fontWeight: 600,
   cursor: 'pointer',
   transition: 'background-color 0.15s ease, opacity 0.15s ease',
@@ -71,7 +71,7 @@ export const stageJoinBtn = style([
   stageButtonBase,
   {
     backgroundColor: vars.color.accent,
-    color: '#fff',
+    color: vars.color.onAccent,
     ':hover': { backgroundColor: vars.color.accentHover },
     ':disabled': { opacity: 0.5, cursor: 'not-allowed' },
     ':focus-visible': {

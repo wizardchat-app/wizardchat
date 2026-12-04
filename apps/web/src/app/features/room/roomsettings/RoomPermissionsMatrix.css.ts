@@ -15,7 +15,7 @@ export const customInput = style({
   color: vars.color.textPrimary,
   border: `1px solid ${vars.color.border}`,
   borderRadius: vars.radius.sm,
-  fontSize: '0.9rem',
+  fontSize: vars.font.size.md,
   outline: 'none',
   appearance: 'none',
   MozAppearance: 'textfield',
@@ -32,14 +32,14 @@ export const invalidInput = style({
 });
 
 export const note = style({
-  fontSize: '0.8rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
   marginTop: '-16px',
   marginBottom: '24px',
 });
 
 export const errorNote = style({
-  fontSize: '0.8rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.error,
   marginBottom: '16px',
 });

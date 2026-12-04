@@ -102,7 +102,7 @@ export function UiaPanel({
   return (
     <div className={css.uiaPanel}>
       <div className={css.uiaPanelHeader}>
-        <LockIcon size={18} />
+        <LockIcon size={20} />
         <span>{t('settings.sessions.authRequired')}</span>
       </div>
       <p className={css.uiaPanelDesc}>
@@ -129,7 +129,7 @@ export function UiaPanel({
               disabled={submitting || !password}
             >
               {submitting ? (
-                <SpinnerGapIcon size={14} className="icon-spin" />
+                <SpinnerGapIcon size={16} className="icon-spin" />
               ) : (
                 (submitLabel ?? t('settings.sessions.confirmRemove'))
               )}
@@ -156,9 +156,9 @@ export function UiaPanel({
             disabled={submitting}
           >
             {submitting ? (
-              <SpinnerGapIcon size={14} className="icon-spin" />
+              <SpinnerGapIcon size={16} className="icon-spin" />
             ) : (
-              <ArrowSquareOutIcon size={14} />
+              <ArrowSquareOutIcon size={16} />
             )}
             {t('common.continueWithSso')}
           </button>

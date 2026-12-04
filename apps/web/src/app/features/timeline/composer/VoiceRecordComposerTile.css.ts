@@ -33,7 +33,7 @@ export const recordDotPaused = style({
 export const timer = style({
   flexShrink: 0,
   fontVariantNumeric: 'tabular-nums',
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
   minWidth: '42px',
 });
@@ -57,7 +57,7 @@ export const bar = style({
   width: '3px',
   flexShrink: 0,
   minHeight: '2px',
-  borderRadius: '2px',
+  borderRadius: vars.radius.xs,
   backgroundColor: vars.color.accent,
   transition: `height ${fast} ease`,
 });
@@ -109,7 +109,7 @@ export const accentBtn = style([
     width: '32px',
     height: '32px',
     backgroundColor: vars.color.accent,
-    color: '#fff',
+    color: vars.color.onAccent,
     ':hover': { backgroundColor: vars.color.accentHover },
   },
 ]);
@@ -119,7 +119,7 @@ export const statusRow = style({
   alignItems: 'center',
   gap: '6px',
   maxWidth: '200px',
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
   whiteSpace: 'nowrap',
   overflow: 'hidden',
@@ -128,7 +128,7 @@ export const statusRow = style({
 
 export const errorText = style({
   maxWidth: '220px',
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.danger,
   whiteSpace: 'nowrap',
   overflow: 'hidden',

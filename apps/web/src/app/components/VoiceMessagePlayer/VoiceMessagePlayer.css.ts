@@ -46,7 +46,7 @@ export const waveformLoading = style({
 });
 
 export const time = style({
-  fontSize: '0.78rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
   fontVariantNumeric: 'tabular-nums',
   flexShrink: 0,

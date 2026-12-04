@@ -47,7 +47,7 @@ export const iconCircle = style({
 
 export const title = style({
   margin: 0,
-  fontSize: '1.4rem',
+  fontSize: vars.font.size.xxl,
   fontWeight: 700,
   color: vars.color.textPrimary,
   textAlign: 'center',
@@ -55,7 +55,7 @@ export const title = style({
 
 export const body = style({
   margin: 0,
-  fontSize: '0.92rem',
+  fontSize: vars.font.size.md,
   lineHeight: 1.5,
   color: vars.color.textMuted,
   textAlign: 'center',
@@ -74,7 +74,7 @@ const linkBase = style({
   background: 'none',
   padding: '4px',
   cursor: 'pointer',
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
   transition: `color ${fast}`,
   ':disabled': { opacity: 0.5, cursor: 'not-allowed' },
 });
@@ -93,14 +93,14 @@ export const footer = style({
   alignItems: 'center',
   gap: '6px',
   marginTop: '16px',
-  fontSize: '0.78rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
 });
 
 export const footerLink = style([
   linkBase,
   {
-    fontSize: '0.78rem',
+    fontSize: vars.font.size.sm,
     color: vars.color.textMuted,
     ':hover': { color: vars.color.textPrimary },
   },

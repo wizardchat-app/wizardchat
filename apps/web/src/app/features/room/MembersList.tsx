@@ -14,6 +14,7 @@ import {
 import type { PresenceState } from '@/app/store/atoms';
 import { getMatrixClientOrNull } from '@/client/initMatrix';
 import { Avatar } from '@/app/components/Avatar';
+import { EmptyState } from '@/app/components/EmptyState';
 import { useSyncReady } from '@/app/hooks/useSync';
 import { useRoomSettings } from '@/app/data';
 import { useMembers } from './useMembers';
@@ -177,7 +178,7 @@ export function MembersList({ roomId: propRoomId }: MembersListProps = {}) {
           ))}
         </div>
       ) : roleSections.length === 0 ? (
-        <div className={css.emptyState}>{t('room.noMembers')}</div>
+        <EmptyState>{t('room.noMembers')}</EmptyState>
       ) : (
         <div ref={scrollRef} className={css.membersScrollArea}>
           <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>

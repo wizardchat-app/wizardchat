@@ -19,7 +19,7 @@ export const eqPlaying = style([eq]);
 export const eqBar = style({
   width: '3px',
   height: '100%',
-  borderRadius: '1px',
+  borderRadius: vars.radius.xs,
   backgroundColor: 'currentColor',
   transform: 'scaleY(0.3)',
   transformOrigin: 'bottom',
@@ -85,7 +85,7 @@ export const pillArtist = style({
   alignItems: 'center',
   gap: '6px',
   minWidth: 0,
-  fontSize: '0.75rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
 });
 
@@ -107,7 +107,7 @@ export const marquee = style({
   display: 'block',
   minWidth: 0,
   overflow: 'hidden',
-  fontSize: '0.82rem',
+  fontSize: vars.font.size.sm,
   fontWeight: 600,
   lineHeight: 1.35,
   whiteSpace: 'nowrap',

@@ -32,7 +32,7 @@ export const threadPanelHeader = style({
   alignItems: 'center',
   gap: '8px',
   padding: '12px',
-  fontSize: '1rem',
+  fontSize: vars.font.size.md,
   fontWeight: 700,
   color: vars.color.textMuted,
   letterSpacing: '0.04em',
@@ -111,7 +111,7 @@ export const dateSeparator = style({
   alignItems: 'center',
   gap: '10px',
   padding: '12px 12px 4px',
-  fontSize: '0.78rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
   fontWeight: 600,
   letterSpacing: '0.04em',
@@ -132,7 +132,7 @@ export const threadStartedBy = style({
   gap: '6px',
   padding: '4px 16px 0',
   color: vars.color.textMuted,
-  fontSize: '0.8rem',
+  fontSize: vars.font.size.sm,
 });
 
 export const threadStartedByName = style({
@@ -147,7 +147,7 @@ export const threadStartedByName = style({
   ':focus-visible': {
     outline: `2px solid ${vars.color.accent}`,
     outlineOffset: '2px',
-    borderRadius: '2px',
+    borderRadius: vars.radius.xs,
   },
 });
 
@@ -157,7 +157,7 @@ export const threadEmpty = style({
   justifyContent: 'center',
   padding: '32px 16px',
   color: vars.color.textMuted,
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
   fontStyle: 'italic',
   flex: 1,
 });

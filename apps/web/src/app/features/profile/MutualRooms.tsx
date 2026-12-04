@@ -48,10 +48,10 @@ export function MutualRooms({
         onClick={() => setOpen((v) => !v)}
       >
         <span className={css.infoIcon}>
-          <UsersThreeIcon size={14} />
+          <UsersThreeIcon size={16} />
         </span>
         <span className={css.infoValue}>{t('profile.mutualRooms', { count: rooms.length })}</span>
-        <CaretDownIcon size={14} className={open ? css.mutualCaretOpen : css.mutualCaret} />
+        <CaretDownIcon size={16} className={open ? css.mutualCaretOpen : css.mutualCaret} />
       </button>
       {open && (
         <div className={css.mutualList}>

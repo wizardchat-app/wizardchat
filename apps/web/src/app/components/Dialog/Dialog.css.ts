@@ -53,7 +53,7 @@ export const header = style({
 });
 
 export const title = style({
-  fontSize: '1.1rem',
+  fontSize: vars.font.size.lg,
   fontWeight: 700,
   color: vars.color.textPrimary,
   display: 'flex',
@@ -69,7 +69,7 @@ export const titleGroup = style({
 });
 
 export const subtitle = style({
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
 });
 
@@ -99,6 +99,6 @@ export const footer = style({
 
 export const dialogMessage = style({
   color: vars.color.textMuted,
-  fontSize: '0.95rem',
+  fontSize: vars.font.size.md,
   margin: 0,
 });

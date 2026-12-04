@@ -40,7 +40,7 @@ export const roomIcon = style({
 
 export const roomName = style({
   fontWeight: 700,
-  fontSize: '1rem',
+  fontSize: vars.font.size.md,
   color: vars.color.textPrimary,
   overflow: 'hidden',
   textOverflow: 'ellipsis',
@@ -58,7 +58,7 @@ export const topicDivider = style({
 });
 
 export const topicTrigger = style({
-  fontSize: '0.8rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
   overflow: 'hidden',
   textOverflow: 'ellipsis',
@@ -106,7 +106,7 @@ export const headerBtn = style({
   cursor: 'pointer',
   border: 'none',
   color: vars.color.textMuted,
-  fontSize: '0.9rem',
+  fontSize: vars.font.size.md,
   flexShrink: 0,
   transition: `background-color ${fast}, color ${fast}`,
   ':disabled': {
@@ -194,7 +194,7 @@ export const topicPanel = style({
 
 export const topicPanelText = style({
   margin: 0,
-  fontSize: '0.9rem',
+  fontSize: vars.font.size.md,
   lineHeight: 1.5,
   color: vars.color.textPrimary,
   whiteSpace: 'normal',
@@ -204,7 +204,7 @@ export const topicPanelText = style({
 
 export const searchHighlight = style({
   backgroundColor: `rgba(${vars.color.accentRgb}, 0.35)`,
-  borderRadius: '2px',
+  borderRadius: vars.radius.xs,
   padding: '0 1px',
 });
 

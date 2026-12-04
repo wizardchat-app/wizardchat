@@ -11,6 +11,7 @@ import { useRoomImagePacks, type ImagePack, type ImagePackImage } from '@/app/ho
 import { useDelayedFlag } from '@/app/hooks/useDelayedFlag';
 import { AuthMediaImg } from '@/app/components/AuthMediaImg';
 import { Tooltip } from '@/app/components/Tooltip';
+import { EmptyState } from '@/app/components/EmptyState';
 import { PickerPreviewBar, type PreviewItem } from '@/app/components/PickerPreviewBar';
 import { fetchMediaBlobUrl } from '@/app/components/Avatar';
 import { getImageDimensions } from '@/app/features/timeline/composer/imageDimensions';
@@ -276,13 +277,15 @@ export function NativeStickerPicker({
       )}
 
       {!loading && filteredPacks.length === 0 && !hasResults && (
-        <div className={css.emptyState}>
+        <EmptyState
+          action={
+            <button type="button" className={css.emptyLink} onClick={openRoomSettings}>
+              {t('room.settings.emojis.title')}
+            </button>
+          }
+        >
           {searchQuery ? t('composer.noEmojiFound') : t('room.settings.emojis.noStickers')}
-          <br />
-          <button type="button" className={css.emptyLink} onClick={openRoomSettings}>
-            {t('room.settings.emojis.title')}
-          </button>
-        </div>
+        </EmptyState>
       )}
 
       {filteredPacks.map((pack) => (
@@ -343,7 +346,7 @@ export function NativeStickerPicker({
                   placeholder="sticker"
                 />
               ) : (
-                <StickerIcon size={18} />
+                <StickerIcon size={20} />
               )}
             </button>
           </Tooltip>
@@ -370,7 +373,7 @@ export function NativeStickerPicker({
           aria-label={t('common.clear')}
           style={{ visibility: searchQuery ? 'visible' : 'hidden' }}
         >
-          <XIcon size={14} />
+          <XIcon size={16} />
         </button>
       </div>
     </div>

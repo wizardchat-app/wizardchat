@@ -168,7 +168,7 @@ export function AddWidgetModal({ open, client, roomId, onClose, onAdd }: Props) 
                     {t(`room.widgets.templates.${template.id}.description`)}
                   </span>
                 </span>
-                <CaretRightIcon size={14} className={css.cardCaret} />
+                <CaretRightIcon size={16} className={css.cardCaret} />
               </button>
             ))}
           </div>

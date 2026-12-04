@@ -126,6 +126,7 @@ export const roomSettingsTabAtom = atom<
   'general' | 'members' | 'permissions' | 'widgets' | 'emojis' | 'sounds' | 'developer' | null
 >(null);
 export const spaceSettingsRoomIdAtom = atom<string | null>(null);
+export const spaceSettingsHighlightAtom = atom<string | null>(null);
 
 export interface AddRoomToSpaceState {
   open: boolean;

@@ -30,7 +30,7 @@ export const userPanelIdentity = style({
 });
 
 export const userPanelId = style({
-  fontSize: '0.82rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
   minWidth: 0,
   overflow: 'hidden',
@@ -46,7 +46,7 @@ export const userPanelText = style({
 });
 
 export const userPanelStatus = style({
-  fontSize: '0.72rem',
+  fontSize: vars.font.size.xs,
   color: vars.color.textMuted,
   opacity: 0.85,
   minWidth: 0,
@@ -83,7 +83,7 @@ export const deafenStrikeOutline = style({
   left: '1px',
   right: '1px',
   height: '1px',
-  borderRadius: '1px',
+  borderRadius: vars.radius.xs,
   background: vars.color.bgSecondary,
 });
 
@@ -93,7 +93,7 @@ export const deafenStrikeCore = style({
   left: '1px',
   right: '1px',
   height: '1px',
-  borderRadius: '1px',
+  borderRadius: vars.radius.xs,
   background: 'currentColor',
 });
 

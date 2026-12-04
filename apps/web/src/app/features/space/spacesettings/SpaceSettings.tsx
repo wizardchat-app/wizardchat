@@ -11,7 +11,11 @@ import {
   XIcon,
   type Icon as PhosphorIcon,
 } from '@phosphor-icons/react';
-import { spaceSettingsRoomIdAtom, emojiPickerAtom } from '@/app/store/atoms';
+import {
+  spaceSettingsRoomIdAtom,
+  spaceSettingsHighlightAtom,
+  emojiPickerAtom,
+} from '@/app/store/atoms';
 import { getMatrixClientOrNull } from '@/client/initMatrix';
 import {
   canViewAuditLog,
@@ -86,12 +90,20 @@ export function SpaceSettings() {
   const details = useRoomDetails(spaceId);
   const space = spaceId && graph.some((s) => s.spaceId === spaceId) ? (details ?? null) : null;
 
+  const [pendingHighlight, setPendingHighlight] = useAtom(spaceSettingsHighlightAtom);
+
   useLayoutEffect(() => {
     if (spaceId) {
       setQuery('');
       setActiveTab('general');
     }
   }, [spaceId]);
+
+  useLayoutEffect(() => {
+    if (!spaceId || !pendingHighlight) return;
+    setHighlight(pendingHighlight);
+    setPendingHighlight(null);
+  }, [spaceId, pendingHighlight, setPendingHighlight]);
 
   const close = useCallback(() => setSpaceId(null), [setSpaceId]);
 
@@ -171,7 +183,7 @@ export function SpaceSettings() {
               onClick={close}
               aria-label={t('common.close')}
             >
-              <XIcon size={18} />
+              <XIcon size={20} />
             </button>
             {panel}
           </div>

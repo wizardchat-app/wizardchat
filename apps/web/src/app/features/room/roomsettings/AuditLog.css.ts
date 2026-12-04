@@ -30,7 +30,7 @@ export const body = style({
 });
 
 export const line = style({
-  fontSize: '0.9rem',
+  fontSize: vars.font.size.md,
   color: vars.color.textMuted,
   overflowWrap: 'anywhere',
 });
@@ -41,7 +41,7 @@ export const name = style({
 });
 
 export const quote = style({
-  fontSize: '0.82rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
   overflowWrap: 'anywhere',
   whiteSpace: 'pre-wrap',
@@ -49,7 +49,7 @@ export const quote = style({
 
 export const time = style({
   flexShrink: 0,
-  fontSize: '0.75rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
 });
 

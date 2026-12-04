@@ -93,7 +93,7 @@ export function InviteModal() {
       open={!!state}
       onClose={close}
       title={state ? t('invite.inviteTo', { name: state.name }) : t('invite.title')}
-      titleIcon={<UserPlusIcon size={18} weight="fill" />}
+      titleIcon={<UserPlusIcon size={20} weight="fill" />}
       size="md"
       footer={
         <>

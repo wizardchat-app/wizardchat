@@ -48,7 +48,7 @@ export function CameraPreview({ deviceId, onAccess }: { deviceId?: string; onAcc
         {previewing ? (
           <video ref={videoRef} className={css.previewVideo} autoPlay muted playsInline />
         ) : (
-          <VideoCameraIcon size={40} className={css.previewIcon} />
+          <VideoCameraIcon size={48} className={css.previewIcon} />
         )}
       </div>
       <Button

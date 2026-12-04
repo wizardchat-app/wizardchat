@@ -8,6 +8,7 @@ import { Avatar } from '@/app/components/Avatar';
 import { Button, IconButton } from '@/app/components/Button';
 import { Select } from '@/app/components/Select';
 import { Spinner } from '@/app/components/Spinner';
+import { EmptyState } from '@/app/components/EmptyState';
 import { useMembers, useRoom } from '@/app/data';
 import { getErrorMessage } from '@/util/error';
 import { getRoleLabel } from '../memberRoles';
@@ -131,7 +132,7 @@ export function AuditLogPanel({ roomId, client }: { roomId: string; client: Wiza
       <div className={panelCss.section}>
         <div className={css.toolbar}>
           <Select
-            icon={<FunnelSimpleIcon size={14} />}
+            icon={<FunnelSimpleIcon size={16} />}
             value={filter}
             options={filterOptions}
             aria-label={t('room.settings.audit.filterLabel')}
@@ -153,11 +154,11 @@ export function AuditLogPanel({ roomId, client }: { roomId: string; client: Wiza
             <Spinner size="md" />
           </div>
         ) : query.isError ? (
-          <div className={panelCss.noResults}>
+          <EmptyState>
             {t('room.settings.audit.loadFailed', { error: getErrorMessage(query.error) })}
-          </div>
+          </EmptyState>
         ) : shown.length === 0 && !query.hasNextPage ? (
-          <div className={panelCss.noResults}>{t('room.settings.audit.empty')}</div>
+          <EmptyState>{t('room.settings.audit.empty')}</EmptyState>
         ) : (
           <div className={css.list}>
             {shown.map((item) => {

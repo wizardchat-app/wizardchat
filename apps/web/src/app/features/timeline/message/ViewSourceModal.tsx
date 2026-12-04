@@ -56,7 +56,7 @@ export function ViewSourceModal({ event, roomId, client, onClose }: ViewSourceMo
       open={!!event}
       onClose={onClose}
       title={t('timeline.viewSourceTitle')}
-      titleIcon={<CodeIcon size={18} />}
+      titleIcon={<CodeIcon size={20} />}
       size="xl"
     >
       <div className={css.metaRow}>

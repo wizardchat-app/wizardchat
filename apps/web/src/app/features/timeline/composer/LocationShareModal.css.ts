@@ -10,7 +10,7 @@ export const input = style({
   border: `1px solid ${vars.color.border}`,
   borderRadius: vars.radius.md,
   color: vars.color.textPrimary,
-  fontSize: '0.95rem',
+  fontSize: vars.font.size.md,
   fontFamily: 'inherit',
   outline: 'none',
   transition: `border-color ${fast}, box-shadow ${fast}`,
@@ -32,12 +32,12 @@ export const status = style({
   alignItems: 'center',
   gap: '8px',
   color: vars.color.textSecondary,
-  fontSize: '0.9rem',
+  fontSize: vars.font.size.md,
 });
 
 export const errorText = style({
   color: vars.color.danger,
-  fontSize: '0.9rem',
+  fontSize: vars.font.size.md,
 });
 
 export const retryBtn = style({
@@ -49,7 +49,7 @@ export const retryBtn = style({
   border: 'none',
   background: 'none',
   color: vars.color.accent,
-  fontSize: '0.88rem',
+  fontSize: vars.font.size.md,
   cursor: 'pointer',
   ':disabled': { opacity: 0.5, cursor: 'default' },
 });

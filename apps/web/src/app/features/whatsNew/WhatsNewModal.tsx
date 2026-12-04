@@ -63,16 +63,16 @@ export function WhatsNewModal() {
   };
 
   const socials = [
-    { href: GITLAB_URL, label: 'GitLab', icon: <GitlabLogoSimpleIcon size={18} /> },
+    { href: GITLAB_URL, label: 'GitLab', icon: <GitlabLogoSimpleIcon size={20} /> },
     {
       href: MATRIX_ROOM_URL,
       label: '#wizardchat-app:matrix.org',
-      icon: <MatrixLogoIcon size={18} />,
+      icon: <MatrixLogoIcon size={20} />,
     },
     {
       href: import.meta.env.APP_HOME_URL,
       label: t('whatsNew.website'),
-      icon: <GlobeSimpleIcon size={18} />,
+      icon: <GlobeSimpleIcon size={20} />,
     },
   ];
 
@@ -114,7 +114,7 @@ export function WhatsNewModal() {
             rel="noopener noreferrer"
           >
             {t('whatsNew.fullChangelog')}
-            <ArrowSquareOutIcon size={14} />
+            <ArrowSquareOutIcon size={16} />
           </a>
         </>
       }

@@ -13,6 +13,7 @@ import { Modal } from '@/app/components/Modal';
 import { Button, CopyButton } from '@/app/components/Button';
 import { Input, Textarea } from '@/app/components/Input';
 import { ToggleRow } from '@/app/components/Toggle';
+import { EmptyState } from '@/app/components/EmptyState';
 import { useToast } from '@/app/hooks/useToast';
 import { getErrorMessage } from '@/util/error';
 import * as panelCss from '@/app/components/Settings/Settings.css';
@@ -125,7 +126,7 @@ export function DeveloperPanel({ roomId, client }: { roomId: string; client: Wiz
             variant="secondary"
             onClick={() => setComposing({ type: '', stateKey: '', content: '{}', state: true })}
           >
-            <PaperPlaneTiltIcon size={14} className={panelCss.iconBefore} />
+            <PaperPlaneTiltIcon size={16} className={panelCss.iconBefore} />
             {t('developer.roomState.sendEvent')}
           </Button>
         </div>
@@ -133,12 +134,12 @@ export function DeveloperPanel({ roomId, client }: { roomId: string; client: Wiz
           <div className={css.toolbar}>
             <span className={css.count}>{t('developer.typeCount', { count: groups.length })}</span>
             <Button variant="ghost" size="sm" loading={loading} onClick={refresh}>
-              <ArrowClockwiseIcon size={14} className={panelCss.iconBefore} />
+              <ArrowClockwiseIcon size={16} className={panelCss.iconBefore} />
               {t('common.refresh')}
             </Button>
           </div>
           {events && groups.length === 0 ? (
-            <div className={panelCss.noResults}>{t('developer.roomState.empty')}</div>
+            <EmptyState>{t('developer.roomState.empty')}</EmptyState>
           ) : (
             <div className={css.list}>
               {groups.map(({ type, events: list }) => {
@@ -155,9 +156,9 @@ export function DeveloperPanel({ roomId, client }: { roomId: string; client: Wiz
                       <code className={css.rowType}>{type}</code>
                       {!single && <span className={css.count}>{list.length}</span>}
                       {single || !expanded ? (
-                        <CaretRightIcon size={14} className={css.rowCaret} />
+                        <CaretRightIcon size={16} className={css.rowCaret} />
                       ) : (
-                        <CaretDownIcon size={14} className={css.rowCaret} />
+                        <CaretDownIcon size={16} className={css.rowCaret} />
                       )}
                     </button>
                     {!single &&
@@ -172,7 +173,7 @@ export function DeveloperPanel({ roomId, client }: { roomId: string; client: Wiz
                           <code className={css.rowType}>
                             {event.state_key || t('developer.roomState.emptyKey')}
                           </code>
-                          <CaretRightIcon size={14} className={css.rowCaret} />
+                          <CaretRightIcon size={16} className={css.rowCaret} />
                         </button>
                       ))}
                   </div>
@@ -231,7 +232,7 @@ function StateEventModal({
       onClose={onClose}
       size="lg"
       title={t('developer.roomState.stateEvent')}
-      titleIcon={<CodeIcon size={18} />}
+      titleIcon={<CodeIcon size={20} />}
       footer={
         <>
           <CopyButton text={json} />
@@ -239,7 +240,7 @@ function StateEventModal({
             {t('common.close')}
           </Button>
           <Button variant="primary" onClick={onEdit}>
-            <PencilSimpleIcon size={14} className={panelCss.iconBefore} />
+            <PencilSimpleIcon size={16} className={panelCss.iconBefore} />
             {t('common.edit')}
           </Button>
         </>
@@ -300,7 +301,7 @@ function SendEventModal({
       onClose={onClose}
       size="lg"
       title={t('developer.roomState.sendEvent')}
-      titleIcon={<PaperPlaneTiltIcon size={18} />}
+      titleIcon={<PaperPlaneTiltIcon size={20} />}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>

@@ -31,7 +31,7 @@ export const memberRow = style({
 });
 
 export const memberName = style({
-  fontSize: '0.88rem',
+  fontSize: vars.font.size.md,
   color: vars.color.textPrimary,
   flex: 1,
   overflow: 'hidden',
@@ -50,20 +50,13 @@ export const memberText = style({
 export const memberNameStacked = style([memberName, { flex: 'none', lineHeight: '16px' }]);
 
 export const memberStatus = style({
-  fontSize: '0.7rem',
+  fontSize: vars.font.size.xs,
   lineHeight: '12px',
   color: vars.color.textMuted,
   opacity: 0.8,
   overflow: 'hidden',
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
-});
-
-export const emptyState = style({
-  padding: '16px',
-  fontSize: '0.85rem',
-  color: vars.color.textMuted,
-  textAlign: 'center',
 });
 
 const skeletonPulseKeyframes = keyframes({
@@ -116,7 +109,7 @@ export const roleHeader = style({
 
 export const roleHeaderLabel = style({
   zoom: uiZoom,
-  fontSize: '0.75rem',
+  fontSize: vars.font.size.sm,
   fontWeight: 600,
   color: vars.color.textMuted,
   overflow: 'hidden',
@@ -126,7 +119,7 @@ export const roleHeaderLabel = style({
 
 export const roleHeaderCount = style({
   zoom: uiZoom,
-  fontSize: '0.75rem',
+  fontSize: vars.font.size.sm,
   fontWeight: 600,
   color: vars.color.textMuted,
   opacity: 0.7,

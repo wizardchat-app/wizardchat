@@ -5,6 +5,7 @@ import { useAtomValue } from 'jotai';
 import { connectionLostAtom, typingIndicatorsAtom } from '@/app/store/atoms';
 import { useMembers, useTypingUsers as useTimelineTypingUsers } from '@/app/data';
 import { Avatar } from '@/app/components/Avatar';
+import { Spinner } from '@/app/components/Spinner';
 import { useUsernameColor } from '@/app/hooks/useUsernameColor';
 import { formatUserId } from '@/util/matrix';
 import * as css from './TypingIndicator.css';
@@ -95,7 +96,7 @@ export function ComposerStatus({ client, roomId, timeline, showTyping }: Compose
 
   return (
     <div className={css.offline} role="status" aria-live="polite" aria-atomic="true">
-      <span className={css.spinner} aria-hidden="true" />
+      <Spinner size="xs" tone="warning" className={css.spinner} aria-hidden="true" />
       <span className={css.text}>{t('banner.offline')}</span>
     </div>
   );

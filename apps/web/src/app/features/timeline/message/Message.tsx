@@ -880,7 +880,7 @@ export const Message = memo(function Message({
           aria-label={t('timeline.react')}
         >
           <span className={css.reactionQuickAddIconWrap}>
-            <SmileyIcon size={14} />
+            <SmileyIcon size={16} />
             <span className={css.reactionQuickAddPlus}>+</span>
           </span>
         </button>
@@ -915,7 +915,7 @@ export const Message = memo(function Message({
 
   const failedUI = showFailedUI && (
     <div className={css.sendFailedRow}>
-      <WarningIcon size={14} className={css.sendFailedIcon} />
+      <WarningIcon size={16} className={css.sendFailedIcon} />
       {sendError ? (
         <Tooltip content={sendError} multiline>
           <span className={css.sendFailedText}>{t('timeline.sendFailedGeneric')}</span>

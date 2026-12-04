@@ -23,14 +23,14 @@ export const errorBox = style({
 });
 
 export const heading = style({
-  fontSize: '1.1rem',
+  fontSize: vars.font.size.lg,
   fontWeight: 600,
   color: vars.color.textPrimary,
   margin: 0,
 });
 
 export const message = style({
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
   fontFamily: 'monospace',
   backgroundColor: vars.color.bgTertiary,
@@ -42,13 +42,13 @@ export const message = style({
 
 export const refreshBtn = style({
   padding: '8px 20px',
-  borderRadius: '8px',
+  borderRadius: vars.radius.md,
   border: 'none',
   cursor: 'pointer',
   fontWeight: 600,
-  fontSize: '0.9rem',
+  fontSize: vars.font.size.md,
   backgroundColor: vars.color.accent,
-  color: '#fff',
+  color: vars.color.onAccent,
   ':hover': {
     backgroundColor: vars.color.accentHover,
   },

@@ -20,7 +20,7 @@ export const keyActions = style({
 
 export const keyText = style({
   fontFamily: 'monospace',
-  fontSize: '0.9rem',
+  fontSize: vars.font.size.md,
   color: vars.color.textPrimary,
   wordBreak: 'break-all',
   flex: 1,
@@ -40,7 +40,7 @@ export const copyBtn = style({
   flexShrink: 0,
   padding: '4px 10px',
   borderRadius: vars.radius.sm,
-  fontSize: '0.8rem',
+  fontSize: vars.font.size.sm,
   fontWeight: 500,
   cursor: 'pointer',
   border: `1px solid ${vars.color.border}`,
@@ -59,7 +59,7 @@ export const downloadBtn = style([
 const alertBase = style({
   borderRadius: vars.radius.sm,
   padding: '10px 14px',
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
   display: 'flex',
   gap: '8px',
   alignItems: 'flex-start',
@@ -69,23 +69,23 @@ const alertBase = style({
 export const alertWarning = style([
   alertBase,
   {
-    backgroundColor: 'rgba(255,165,0,0.1)',
-    border: '1px solid rgba(255,165,0,0.45)',
-    color: 'orange',
+    backgroundColor: `color-mix(in srgb, ${vars.color.warning} 10%, transparent)`,
+    border: `1px solid color-mix(in srgb, ${vars.color.warning} 45%, transparent)`,
+    color: vars.color.warning,
   },
 ]);
 
 export const alertDanger = style([
   alertBase,
   {
-    backgroundColor: 'rgba(237,66,69,0.1)',
-    border: '1px solid rgba(237,66,69,0.45)',
-    color: '#f87171',
+    backgroundColor: `color-mix(in srgb, ${vars.color.danger} 10%, transparent)`,
+    border: `1px solid color-mix(in srgb, ${vars.color.danger} 45%, transparent)`,
+    color: vars.color.danger,
   },
 ]);
 
 export const hint = style({
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
   lineHeight: '1.55',
 });

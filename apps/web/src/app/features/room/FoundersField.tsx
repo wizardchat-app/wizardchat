@@ -104,7 +104,7 @@ export function FoundersField({ client, founders, onChange }: FoundersFieldProps
               disabled={founder.fixed}
               onClick={() => onChange(founders.filter((f) => f.userId !== founder.userId))}
             >
-              <XIcon size={14} />
+              <XIcon size={16} />
             </IconButton>
           </div>
         ))}

@@ -12,7 +12,7 @@ export const header = style({
 });
 
 export const title = style({
-  fontSize: '1.2rem',
+  fontSize: vars.font.size.xl,
   fontWeight: 700,
   color: vars.color.textPrimary,
 });
@@ -28,7 +28,7 @@ export const tabs = style({
 export const tab = style({
   flex: 1,
   padding: '7px 0',
-  fontSize: '0.88rem',
+  fontSize: vars.font.size.md,
   fontWeight: 500,
   display: 'flex',
   alignItems: 'center',
@@ -59,7 +59,7 @@ export const panel = style({
 });
 
 export const hint = style({
-  fontSize: '0.8rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
   marginTop: '-8px',
 });
@@ -75,13 +75,13 @@ export const textLink = style({
   padding: 0,
   cursor: 'pointer',
   font: 'inherit',
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.link,
   textDecoration: 'underline',
   ':hover': { color: vars.color.textPrimary },
   ':focus-visible': {
     outline: `2px solid ${vars.color.accent}`,
     outlineOffset: '2px',
-    borderRadius: '2px',
+    borderRadius: vars.radius.xs,
   },
 });

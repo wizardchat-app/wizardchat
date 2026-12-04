@@ -43,7 +43,7 @@ export function EditHistoryModal({ roomId, eventId, client, onClose }: EditHisto
       open={!!eventId}
       onClose={onClose}
       title={t('timeline.editHistory')}
-      titleIcon={<ClockCounterClockwiseIcon size={18} />}
+      titleIcon={<ClockCounterClockwiseIcon size={20} />}
       size="lg"
     >
       {failed ? (

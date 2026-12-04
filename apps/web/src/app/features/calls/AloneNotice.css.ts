@@ -20,7 +20,7 @@ export const card = style({
   gap: '14px',
   width: 'min(340px, 100%)',
   padding: '24px 22px 20px',
-  borderRadius: vars.radius.lg,
+  borderRadius: vars.radius.xl,
   border: `1px solid ${vars.color.border}`,
   backgroundColor: vars.color.bgSecondary,
   boxShadow: '0 16px 40px rgba(0, 0, 0, 0.45)',
@@ -46,13 +46,13 @@ export const copy = style({
 
 export const title = style({
   color: vars.color.textPrimary,
-  fontSize: '1.05rem',
+  fontSize: vars.font.size.lg,
   fontWeight: 700,
 });
 
 export const subtitle = style({
   color: vars.color.textMuted,
-  fontSize: '0.88rem',
+  fontSize: vars.font.size.md,
   fontVariantNumeric: 'tabular-nums',
 });
 

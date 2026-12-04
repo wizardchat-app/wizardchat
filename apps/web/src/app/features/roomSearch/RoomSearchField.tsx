@@ -34,9 +34,9 @@ export function RoomSearchField() {
 
   return (
     <div className={css.field}>
-      <MagnifyingGlassIcon size={14} />
+      <MagnifyingGlassIcon size={16} />
       <span className={css.scope}>
-        <HashStraightIcon size={11} weight="bold" />
+        <HashStraightIcon size={12} weight="bold" />
         <span className={css.scopeName}>{roomName}</span>
       </span>
       <input
@@ -72,7 +72,7 @@ export function RoomSearchField() {
             disabled={matchCount === 0}
             aria-label={t('room.header.prevMatch')}
           >
-            <CaretUpIcon size={14} />
+            <CaretUpIcon size={16} />
           </button>
           <button
             type="button"
@@ -81,12 +81,12 @@ export function RoomSearchField() {
             disabled={matchCount === 0}
             aria-label={t('room.header.nextMatch')}
           >
-            <CaretDownIcon size={14} />
+            <CaretDownIcon size={16} />
           </button>
         </>
       )}
       <button type="button" className={css.iconBtn} onClick={close} aria-label={t('common.close')}>
-        <XIcon size={14} />
+        <XIcon size={16} />
       </button>
     </div>
   );

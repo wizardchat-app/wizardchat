@@ -22,9 +22,9 @@ import {
   LockKeyIcon,
   InfoIcon,
   XIcon,
-  SpinnerGapIcon,
   type Icon as PhosphorIcon,
 } from '@phosphor-icons/react';
+import { Spinner } from '@/app/components/Spinner';
 import {
   settingsHighlightAtom,
   settingsOpenAtom,
@@ -79,7 +79,7 @@ function AccountPage() {
             className={css.externalLink}
           >
             {t('settings.account.manageAccount')}
-            <ArrowSquareOutIcon size={14} aria-hidden />
+            <ArrowSquareOutIcon size={16} aria-hidden />
           </a>
         </div>
       </div>
@@ -91,7 +91,7 @@ function AccountPage() {
       <h2 className={css.panelTitle}>{t('settings.account.title')}</h2>
       {loading ? (
         <div className={css.actions}>
-          <SpinnerGapIcon size={20} className="icon-spin" />
+          <Spinner size="sm" />
         </div>
       ) : (
         <>
@@ -323,7 +323,7 @@ export function Settings() {
             onClick={close}
             aria-label={t('common.close')}
           >
-            <XIcon size={18} />
+            <XIcon size={20} />
           </button>
           {page}
         </div>

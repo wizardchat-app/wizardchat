@@ -412,7 +412,7 @@ export function ExploreModal() {
       open={open}
       onClose={handleClose}
       title={t('explore.title')}
-      titleIcon={<CompassIcon size={18} weight="fill" />}
+      titleIcon={<CompassIcon size={20} weight="fill" />}
       zIndex={8000}
       maxWidth="1000px"
       height="80vh"
@@ -467,7 +467,7 @@ export function ExploreModal() {
                 onClick={commitOtherServer}
                 aria-label={t('explore.go')}
               >
-                <ArrowRightIcon size={13} weight="bold" />
+                <ArrowRightIcon size={12} weight="bold" />
               </button>
             )}
           </div>
@@ -481,7 +481,7 @@ export function ExploreModal() {
         >
           <div className={css.searchWrapper}>
             <span className={css.searchIcon}>
-              <MagnifyingGlassIcon size={14} />
+              <MagnifyingGlassIcon size={16} />
             </span>
             <input
               className={css.searchInput}
@@ -542,7 +542,7 @@ export function ExploreModal() {
                   onClick={handlePrevPage}
                   disabled={currentPage === 0 || loading}
                 >
-                  <ArrowLeftIcon size={14} weight="bold" />
+                  <ArrowLeftIcon size={16} weight="bold" />
                   {t('explore.prevPage')}
                 </button>
                 <span className={css.pageIndicator}>
@@ -555,7 +555,7 @@ export function ExploreModal() {
                   disabled={!nextBatch || loading}
                 >
                   {t('explore.nextPage')}
-                  <ArrowRightIcon size={14} weight="bold" />
+                  <ArrowRightIcon size={16} weight="bold" />
                 </button>
               </div>
             )}

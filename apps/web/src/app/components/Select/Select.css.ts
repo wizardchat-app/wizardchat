@@ -26,7 +26,7 @@ export const triggerMd = style([
   triggerBase,
   {
     padding: '8px 12px',
-    fontSize: '0.9rem',
+    fontSize: vars.font.size.md,
     backgroundColor: vars.color.bgInput,
     color: vars.color.textPrimary,
     border: `1px solid ${vars.color.border}`,
@@ -44,7 +44,7 @@ export const triggerPill = style([
   {
     gap: '6px',
     padding: '2px 8px 2px 6px',
-    fontSize: '0.75rem',
+    fontSize: vars.font.size.sm,
     fontWeight: 600,
     textTransform: 'capitalize',
     backgroundColor: vars.color.bgTertiary,
@@ -79,7 +79,7 @@ export const caret = style({
 export const option = style({
   padding: '6px 8px',
   borderRadius: vars.radius.sm,
-  fontSize: '0.9rem',
+  fontSize: vars.font.size.md,
   color: vars.color.textPrimary,
   whiteSpace: 'nowrap',
   overflow: 'hidden',

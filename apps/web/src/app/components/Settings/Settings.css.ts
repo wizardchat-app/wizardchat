@@ -27,7 +27,7 @@ export const nav = style({
 
 export const navLabel = style({
   padding: '8px 10px',
-  fontSize: '0.8rem',
+  fontSize: vars.font.size.sm,
   fontWeight: 700,
   color: vars.color.textMuted,
   letterSpacing: '0.01em',
@@ -45,7 +45,7 @@ export const navItem = style({
   border: 'none',
   background: 'none',
   color: vars.color.textMuted,
-  fontSize: '0.9rem',
+  fontSize: vars.font.size.md,
   fontWeight: 500,
   transition: `background-color ${fast}, color ${fast}`,
   textAlign: 'left',
@@ -91,7 +91,7 @@ export const closeBtn = style({
   border: 'none',
   background: 'none',
   color: vars.color.textMuted,
-  fontSize: '1rem',
+  fontSize: vars.font.size.md,
   transition: `background-color ${fast}, color ${fast}`,
   ':hover': {
     backgroundColor: vars.color.bgHover,
@@ -100,7 +100,7 @@ export const closeBtn = style({
 });
 
 export const panelTitle = style({
-  fontSize: '1.6rem',
+  fontSize: vars.font.size.xxl,
   fontWeight: 700,
   color: vars.color.textPrimary,
   letterSpacing: '-0.01em',
@@ -113,7 +113,7 @@ export const section = style({
 });
 
 export const sectionTitle = style({
-  fontSize: '1rem',
+  fontSize: vars.font.size.md,
   fontWeight: 700,
   color: vars.color.textMuted,
   letterSpacing: '0.01em',
@@ -213,14 +213,14 @@ export const settingInfo = style({
 });
 
 export const settingLabel = style({
-  fontSize: '0.95rem',
+  fontSize: vars.font.size.md,
   fontWeight: 500,
   color: vars.color.textPrimary,
   lineHeight: 1.4,
 });
 
 export const settingNote = style({
-  fontSize: '0.82rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
   lineHeight: 1.5,
 });
@@ -237,7 +237,7 @@ export const tokenField = style({
   border: `1px solid ${vars.color.border}`,
   borderRadius: vars.radius.sm,
   padding: '8px 12px',
-  fontSize: '0.82rem',
+  fontSize: vars.font.size.sm,
   fontFamily: 'monospace',
   wordBreak: 'break-all',
   color: vars.color.textMuted,
@@ -290,19 +290,12 @@ export const permResults = style({
   padding: '8px',
 });
 
-export const noResults = style({
-  padding: '16px',
-  textAlign: 'center',
-  color: vars.color.textMuted,
-  fontSize: '0.85rem',
-});
-
 export const permGroupHeader = style({
   display: 'flex',
   alignItems: 'center',
   gap: '8px',
   padding: '16px 10px 6px',
-  fontSize: '1rem',
+  fontSize: vars.font.size.md,
   fontWeight: 700,
   color: vars.color.textMuted,
   letterSpacing: '0.01em',
@@ -315,10 +308,10 @@ export const permGroupHeader = style({
 });
 
 export const permGroupBadge = style({
-  fontSize: '0.7rem',
+  fontSize: vars.font.size.xs,
   fontWeight: 600,
   padding: '1px 7px',
-  borderRadius: '10px',
+  borderRadius: vars.radius.lg,
   backgroundColor: vars.color.bgHover,
   color: vars.color.textMuted,
 });
@@ -328,7 +321,7 @@ export const permShowMore = style({
   alignItems: 'center',
   gap: '6px',
   padding: '6px 10px',
-  fontSize: '0.82rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.accent,
   cursor: 'pointer',
   border: 'none',
@@ -352,7 +345,7 @@ export const permRow = style({
 export const permRowName = style({
   flex: 1,
   minWidth: 0,
-  fontSize: '0.88rem',
+  fontSize: vars.font.size.md,
   color: vars.color.textPrimary,
   overflow: 'hidden',
   textOverflow: 'ellipsis',
@@ -360,7 +353,7 @@ export const permRowName = style({
 });
 
 export const permRowId = style({
-  fontSize: '0.72rem',
+  fontSize: vars.font.size.xs,
   color: vars.color.textMuted,
   overflow: 'hidden',
   textOverflow: 'ellipsis',
@@ -397,7 +390,7 @@ const ellipsis = {
   whiteSpace: 'nowrap',
 } as const;
 
-export const accountCardName = style({ ...ellipsis, fontSize: '0.9rem', fontWeight: 600 });
+export const accountCardName = style({ ...ellipsis, fontSize: vars.font.size.md, fontWeight: 600 });
 
 export const accountCardCaret = style({ flexShrink: 0, color: vars.color.textMuted });
 
@@ -407,7 +400,7 @@ export const navSearch = style({
 
 export const navNoMatches = style({
   padding: '8px 12px',
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
 });
 
@@ -421,7 +414,7 @@ export const navResult = style({
 });
 
 export const navResultPage = style({
-  fontSize: '0.75rem',
+  fontSize: vars.font.size.sm,
   fontWeight: 400,
   color: vars.color.textMuted,
 });

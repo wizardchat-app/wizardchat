@@ -25,14 +25,14 @@ export const nameRow = style({
 });
 
 export const appName = style({
-  fontSize: '1.4rem',
+  fontSize: vars.font.size.xxl,
   fontWeight: 700,
   lineHeight: 1.2,
   color: vars.color.textPrimary,
 });
 
 export const versionTag = style({
-  fontSize: '0.75rem',
+  fontSize: vars.font.size.sm,
   fontWeight: 600,
   padding: '2px 8px',
   borderRadius: vars.radius.sm,
@@ -60,7 +60,7 @@ export const sourceBtn = style({
   cursor: 'pointer',
   textDecoration: 'none',
   fontFamily: vars.font.body,
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
   fontWeight: 500,
   whiteSpace: 'nowrap',
   transition: `border-color ${fast}, background-color ${fast}`,
@@ -72,7 +72,7 @@ export const downloadBtn = style([
   {
     backgroundColor: vars.color.accent,
     borderColor: vars.color.accent,
-    color: '#fff',
+    color: vars.color.onAccent,
     selectors: {
       '&:hover': {
         backgroundColor: vars.color.accentHover,
@@ -112,7 +112,7 @@ export const footerLink = style({
   background: 'none',
   color: vars.color.textMuted,
   font: 'inherit',
-  fontSize: '0.82rem',
+  fontSize: vars.font.size.sm,
   textDecoration: 'none',
   cursor: 'pointer',
   transition: `color ${fast}`,

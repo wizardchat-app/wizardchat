@@ -207,7 +207,7 @@ function MobileSection() {
       <div className={css.grid}>
         <div className={isDesktop ? css.cardCurrent : css.card}>
           <div className={css.cardHeader}>
-            <AndroidLogoIcon size={28} weight="fill" className={css.platformIcon} />
+            <AndroidLogoIcon size={32} weight="fill" className={css.platformIcon} />
             <span className={css.platformName}>Android</span>
           </div>
           <p className={css.note}>{t('getApps.androidNote')}</p>
@@ -224,7 +224,7 @@ function MobileSection() {
         </div>
         <div className={css.card}>
           <div className={css.cardHeader}>
-            <AppleLogoIcon size={28} weight="fill" className={css.platformIcon} />
+            <AppleLogoIcon size={32} weight="fill" className={css.platformIcon} />
             <span className={css.platformName}>iOS</span>
             <span className={css.badgeMuted}>{t('getApps.appStoreSoon')}</span>
           </div>
@@ -239,7 +239,7 @@ function MobileSection() {
         {isDesktop && (
           <div className={css.card}>
             <div className={css.cardHeader}>
-              <GlobeSimpleIcon size={28} weight="fill" className={css.platformIcon} />
+              <GlobeSimpleIcon size={32} weight="fill" className={css.platformIcon} />
               <span className={css.platformName}>{t('getApps.web')}</span>
             </div>
             <p className={css.note}>{t('getApps.webNote')}</p>

@@ -10,7 +10,7 @@ export const jsonTextarea = style({
   border: `1px solid ${vars.color.border}`,
   borderRadius: vars.radius.sm,
   fontFamily: 'monospace',
-  fontSize: '0.8rem',
+  fontSize: vars.font.size.sm,
   lineHeight: '1.6',
   resize: 'vertical',
   outline: 'none',
@@ -22,9 +22,9 @@ const validationRow = style({
   display: 'flex',
   alignItems: 'center',
   gap: '5px',
-  fontSize: '0.78rem',
+  fontSize: vars.font.size.sm,
 });
 
-export const validOk = style([validationRow, { color: '#3ba55d' }]);
+export const validOk = style([validationRow, { color: vars.color.success }]);
 
 export const validErr = style([validationRow, { color: vars.color.danger }]);

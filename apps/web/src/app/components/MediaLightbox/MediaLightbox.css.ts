@@ -68,7 +68,7 @@ export const closeBtn = style({
   border: 'none',
   backgroundColor: 'rgba(0,0,0,0.5)',
   color: '#fff',
-  fontSize: '1.5rem',
+  fontSize: vars.font.size.xxl,
   cursor: 'pointer',
   display: 'flex',
   alignItems: 'center',
@@ -117,7 +117,7 @@ export const toolbar = style({
   borderRadius: vars.radius.md,
   zIndex: 8001,
   color: '#fff',
-  fontSize: '14px',
+  fontSize: vars.font.size.md,
   userSelect: 'none',
 });
 
@@ -130,7 +130,7 @@ export const toolbarMeta = style({
 
 export const senderName = style({
   fontWeight: 600,
-  fontSize: '13px',
+  fontSize: vars.font.size.sm,
   whiteSpace: 'nowrap',
   overflow: 'hidden',
   textOverflow: 'ellipsis',
@@ -138,7 +138,7 @@ export const senderName = style({
 });
 
 export const imageName = style({
-  fontSize: '11px',
+  fontSize: vars.font.size.xs,
   opacity: 0.7,
   whiteSpace: 'nowrap',
   overflow: 'hidden',
@@ -153,11 +153,11 @@ export const zoomBtn = style({
   width: '28px',
   height: '28px',
   border: 'none',
-  borderRadius: '6px',
+  borderRadius: vars.radius.md,
   background: 'rgba(255,255,255,0.15)',
   color: '#fff',
   cursor: 'pointer',
-  fontSize: '16px',
+  fontSize: vars.font.size.md,
   fontWeight: 600,
   lineHeight: 1,
   ':hover': {
@@ -170,7 +170,7 @@ export const zoomBtn = style({
 });
 
 export const zoomLabel = style({
-  fontSize: '13px',
+  fontSize: vars.font.size.sm,
   fontWeight: 600,
   opacity: 0.85,
   minWidth: '44px',
@@ -180,7 +180,7 @@ export const zoomLabel = style({
   color: '#fff',
   cursor: 'pointer',
   padding: '2px 4px',
-  borderRadius: '4px',
+  borderRadius: vars.radius.sm,
   ':hover': {
     background: 'rgba(255,255,255,0.15)',
   },
@@ -198,9 +198,9 @@ export const downloadBtn = style({
   background: 'rgba(255,255,255,0.15)',
   color: '#fff',
   padding: '4px 10px',
-  borderRadius: '6px',
+  borderRadius: vars.radius.md,
   cursor: 'pointer',
-  fontSize: '13px',
+  fontSize: vars.font.size.sm,
   fontWeight: 500,
   textDecoration: 'none',
   ':hover': {
@@ -212,7 +212,7 @@ export const downloadBtn = style({
 export const actionBtn = style([downloadBtn]);
 
 export const counter = style({
-  fontSize: '12px',
+  fontSize: vars.font.size.sm,
   opacity: 0.8,
   marginRight: '4px',
   minWidth: '40px',
@@ -226,7 +226,7 @@ export const navBtn = style({
   width: '28px',
   height: '28px',
   border: 'none',
-  borderRadius: '6px',
+  borderRadius: vars.radius.md,
   background: 'rgba(255,255,255,0.15)',
   color: '#fff',
   cursor: 'pointer',

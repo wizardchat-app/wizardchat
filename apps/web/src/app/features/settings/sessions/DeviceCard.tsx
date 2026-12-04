@@ -113,7 +113,7 @@ export function DeviceCard({
       <div className={css.deviceRow}>
         <div className={css.deviceIconWrap}>
           <div className={css.deviceIcon}>
-            <DevicesIcon size={18} />
+            <DevicesIcon size={20} />
           </div>
           {d.isVerified === false ? (
             <Tooltip content={t('settings.sessions.unverified')}>
@@ -201,7 +201,7 @@ export function DeviceCard({
                   }
                   onClick={() => setDetailsOpen((v) => !v)}
                 >
-                  {detailsOpen ? <CaretUpIcon size={14} /> : <CaretDownIcon size={14} />}
+                  {detailsOpen ? <CaretUpIcon size={16} /> : <CaretDownIcon size={16} />}
                 </button>
               </Tooltip>
             </div>
@@ -225,7 +225,7 @@ export function DeviceCard({
             onClick={() => onVerify(d.deviceId)}
           >
             {actionLoading === d.deviceId ? (
-              <SpinnerGapIcon size={14} className="icon-spin" />
+              <SpinnerGapIcon size={16} className="icon-spin" />
             ) : (
               t('settings.sessions.verify')
             )}

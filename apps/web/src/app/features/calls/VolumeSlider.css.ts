@@ -19,7 +19,7 @@ export const bubble = style({
   border: `1px solid ${vars.color.border}`,
   boxShadow: '0 4px 12px rgba(0, 0, 0, 0.3)',
   color: vars.color.textPrimary,
-  fontSize: '0.75rem',
+  fontSize: vars.font.size.sm,
   fontWeight: 600,
   fontVariantNumeric: 'tabular-nums',
   whiteSpace: 'nowrap',

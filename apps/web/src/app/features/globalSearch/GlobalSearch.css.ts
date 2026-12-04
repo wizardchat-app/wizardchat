@@ -49,7 +49,7 @@ export const input = style({
   background: 'none',
   outline: 'none',
   color: vars.color.textPrimary,
-  fontSize: '0.88rem',
+  fontSize: vars.font.size.md,
   '::placeholder': { color: vars.color.textMuted },
 });
 
@@ -72,7 +72,7 @@ export const section = style({
 
 export const sectionTitle = style({
   padding: '6px 8px 4px',
-  fontSize: '0.75rem',
+  fontSize: vars.font.size.sm,
   fontWeight: 700,
   color: vars.color.textPrimary,
 });
@@ -87,7 +87,7 @@ export const item = style({
   cursor: 'pointer',
   userSelect: 'none',
   color: vars.color.textPrimary,
-  fontSize: '0.88rem',
+  fontSize: vars.font.size.md,
   transition: `background-color ${fast}`,
   selectors: {
     '&[data-highlighted="true"]': { backgroundColor: vars.color.bgHover },
@@ -112,7 +112,7 @@ export const itemText = style({
 
 export const itemMeta = style({
   color: vars.color.textMuted,
-  fontSize: '0.8rem',
+  fontSize: vars.font.size.sm,
 });
 
 export const messageItem = style([item, { alignItems: 'flex-start', paddingTop: '6px' }]);
@@ -133,19 +133,19 @@ export const messageHead = style({
 
 export const messageSender = style({
   fontWeight: 600,
-  fontSize: '0.82rem',
+  fontSize: vars.font.size.sm,
 });
 
 export const messageTime = style({
   marginLeft: 'auto',
   flexShrink: 0,
   color: vars.color.textMuted,
-  fontSize: '0.72rem',
+  fontSize: vars.font.size.xs,
 });
 
 export const messageSnippet = style({
   color: vars.color.textSecondary,
-  fontSize: '0.84rem',
+  fontSize: vars.font.size.sm,
   overflow: 'hidden',
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
@@ -154,7 +154,7 @@ export const messageSnippet = style({
 export const sectionEmpty = style({
   padding: '6px 8px 8px',
   color: vars.color.textMuted,
-  fontSize: '0.82rem',
+  fontSize: vars.font.size.sm,
 });
 
 export const footer = style({
@@ -165,7 +165,7 @@ export const footer = style({
   padding: '6px 12px',
   borderTop: `1px solid ${vars.color.border}`,
   color: vars.color.textMuted,
-  fontSize: '0.72rem',
+  fontSize: vars.font.size.xs,
   flexShrink: 0,
 });
 
@@ -179,10 +179,10 @@ export const badgeMention = style({
   flexShrink: 0,
   minWidth: '18px',
   padding: '1px 6px',
-  borderRadius: '10px',
+  borderRadius: vars.radius.lg,
   backgroundColor: vars.color.danger,
   color: '#fff',
-  fontSize: '0.72rem',
+  fontSize: vars.font.size.xs,
   fontWeight: 700,
   textAlign: 'center',
 });

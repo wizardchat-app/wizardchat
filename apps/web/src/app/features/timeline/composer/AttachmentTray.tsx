@@ -220,7 +220,7 @@ function AttachmentTile({
               aria-label={spoilerLabel}
               aria-pressed={spoiler}
             >
-              {spoiler ? <EyeSlashIcon size={15} weight="bold" /> : <EyeIcon size={15} />}
+              {spoiler ? <EyeSlashIcon size={16} weight="bold" /> : <EyeIcon size={16} />}
             </button>
           </Tooltip>
         )}
@@ -231,7 +231,7 @@ function AttachmentTile({
             onClick={onEdit}
             aria-label={t('attachment.edit')}
           >
-            <PencilSimpleIcon size={15} />
+            <PencilSimpleIcon size={16} />
           </button>
         </Tooltip>
         <Tooltip content={t('common.remove')}>
@@ -241,7 +241,7 @@ function AttachmentTile({
             onClick={onRemove}
             aria-label={t('common.remove')}
           >
-            <TrashIcon size={15} />
+            <TrashIcon size={16} />
           </button>
         </Tooltip>
       </div>

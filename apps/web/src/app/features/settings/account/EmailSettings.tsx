@@ -1,7 +1,8 @@
 import { Secret } from '@/app/components/Secret';
 import { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { XIcon, SpinnerGapIcon } from '@phosphor-icons/react';
+import { XIcon } from '@phosphor-icons/react';
+import { Spinner } from '@/app/components/Spinner';
 import { getMatrixClientOrNull } from '@/client/initMatrix';
 import { useToast } from '@/app/hooks/useToast';
 import { useConfirm } from '@/app/hooks/useConfirm';
@@ -173,7 +174,7 @@ export function EmailSettings() {
     <div className={css.fieldGroup}>
       {loading ? (
         <div className={css.actions}>
-          <SpinnerGapIcon size={16} className="icon-spin" />
+          <Spinner size="sm" />
         </div>
       ) : (
         <>

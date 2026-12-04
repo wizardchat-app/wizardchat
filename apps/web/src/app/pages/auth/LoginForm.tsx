@@ -163,7 +163,7 @@ export function LoginForm({
 
           {oidcMetadata && qrAvailable && (
             <Button fullWidth size="lg" variant="secondary" onClick={() => setQrOpen(true)}>
-              <QrCodeIcon size={18} />
+              <QrCodeIcon size={20} />
               {t('auth.qr.signInTitle')}
             </Button>
           )}

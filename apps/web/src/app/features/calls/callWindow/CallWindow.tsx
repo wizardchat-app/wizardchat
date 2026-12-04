@@ -239,7 +239,7 @@ function CallWindow({
     <CallContainerProvider>
       <main className={css.window}>
         <header className={headerCss.header}>
-          <SpeakerHighIcon size={18} className={headerCss.roomIcon} />
+          <SpeakerHighIcon size={20} className={headerCss.roomIcon} />
           <span className={headerCss.roomName}>{room?.name ?? ''}</span>
         </header>
         <CallContainer />

@@ -200,7 +200,7 @@ export function CreateSpaceModal() {
       onClose={resetAndClose}
       size="md"
       title={title}
-      titleIcon={<StackIcon size={18} weight="fill" />}
+      titleIcon={<StackIcon size={20} weight="fill" />}
       footer={
         view === 'create' ? (
           <>
@@ -243,7 +243,7 @@ export function CreateSpaceModal() {
             size="sm"
             style={{ paddingTop: 12, paddingBottom: 12 }}
           >
-            <StackPlusIcon size={14} className={css.iconMargin} />
+            <StackPlusIcon size={16} className={css.iconMargin} />
             {t('space.create.title')}
           </Button>
           <Button
@@ -252,7 +252,7 @@ export function CreateSpaceModal() {
             size="sm"
             style={{ paddingTop: 12, paddingBottom: 12 }}
           >
-            <LinkIcon size={14} className={css.iconMargin} />
+            <LinkIcon size={16} className={css.iconMargin} />
             {t('space.join.title')}
           </Button>
           <button
@@ -341,7 +341,7 @@ export function CreateSpaceModal() {
             }}
             style={{ paddingTop: 12, paddingBottom: 12 }}
           >
-            <CompassIcon size={14} className={css.iconMargin} />
+            <CompassIcon size={16} className={css.iconMargin} />
             {t('space.join.discoverSpaces')}
           </Button>
         </div>

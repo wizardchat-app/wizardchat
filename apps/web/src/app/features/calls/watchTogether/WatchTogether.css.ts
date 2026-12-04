@@ -33,7 +33,7 @@ export const playerError = style({
   padding: '24px',
   textAlign: 'center',
   color: '#fff',
-  fontSize: '0.9rem',
+  fontSize: vars.font.size.md,
   backgroundColor: 'rgba(0, 0, 0, 0.75)',
 });
 
@@ -53,10 +53,10 @@ export const viewersChip = style({
   flexShrink: 0,
   gap: '4px',
   padding: '0 7px',
-  borderRadius: '999px',
+  borderRadius: vars.radius.full,
   background: 'rgba(0, 0, 0, 0.6)',
   color: '#ffffff',
-  fontSize: '0.68rem',
+  fontSize: vars.font.size.xs,
   fontWeight: 700,
   lineHeight: '20px',
   fontVariantNumeric: 'tabular-nums',
@@ -71,7 +71,7 @@ export const dialogBody = style({
 });
 
 export const dialogNote = style({
-  fontSize: '0.8rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
   lineHeight: 1.45,
 });
@@ -115,13 +115,13 @@ export const inviteHide = style({
 });
 
 export const inviteTitle = style({
-  fontSize: '0.95rem',
+  fontSize: vars.font.size.md,
   fontWeight: 600,
 });
 
 export const inviteBody = style({
   maxWidth: '360px',
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
   lineHeight: 1.5,
   color: 'rgba(255, 255, 255, 0.72)',
 });
@@ -135,7 +135,7 @@ const inviteButton = {
   padding: '8px 16px',
   border: 'none',
   borderRadius: vars.radius.sm,
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
   fontWeight: 600,
   cursor: 'pointer',
 } as const;
@@ -158,7 +158,7 @@ export const inviteLink = style({
   display: 'inline-flex',
   alignItems: 'center',
   gap: '6px',
-  fontSize: '0.8rem',
+  fontSize: vars.font.size.sm,
   color: 'rgba(255, 255, 255, 0.72)',
   textDecoration: 'none',
   ':hover': { color: '#fff', textDecoration: 'underline' },

@@ -18,26 +18,26 @@ export const emojiItem = style({
 });
 
 export const emojiChar = style({
-  fontSize: '2rem',
+  fontSize: vars.font.size.display,
   lineHeight: '1',
 });
 
 export const emojiName = style({
-  fontSize: '0.7rem',
+  fontSize: vars.font.size.xs,
   color: vars.color.textMuted,
   textAlign: 'center',
   textTransform: 'capitalize',
 });
 
 export const instructions = style({
-  fontSize: '0.88rem',
+  fontSize: vars.font.size.md,
   color: vars.color.textMuted,
   lineHeight: '1.55',
   textAlign: 'center',
 });
 
 export const waitingMsg = style({
-  fontSize: '0.9rem',
+  fontSize: vars.font.size.md,
   color: vars.color.textMuted,
   textAlign: 'center',
   padding: '24px 0',
@@ -48,7 +48,7 @@ export const waitingMsg = style({
 });
 
 export const doneMsg = style({
-  fontSize: '0.95rem',
+  fontSize: vars.font.size.md,
   textAlign: 'center',
   padding: '16px 0',
   display: 'flex',
@@ -64,7 +64,7 @@ export const doneMsgTitle = style({
 
 export const doneMsgSubtitle = style({
   color: vars.color.textMuted,
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
 });
 
 export const iconBefore = style({

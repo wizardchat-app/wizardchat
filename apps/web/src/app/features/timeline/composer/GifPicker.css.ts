@@ -42,7 +42,7 @@ export const searchInput = style({
   border: `1px solid ${vars.color.border}`,
   borderRadius: vars.radius.sm,
   color: vars.color.textPrimary,
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
   outline: 'none',
   '::placeholder': { color: vars.color.textMuted },
   ':focus': { borderColor: vars.color.accent },
@@ -150,21 +150,29 @@ export const favBtn = style({
 
 export const tabsSub = style({
   display: 'flex',
-  alignItems: 'center',
-  gap: '4px',
-  padding: '6px 8px 0',
+  gap: '2px',
+  margin: '8px 8px 0',
+  padding: '3px',
+  borderRadius: vars.radius.md,
+  backgroundColor: vars.color.bgTertiary,
   flexShrink: 0,
 });
 
 export const tabSub = style({
-  padding: '3px 8px',
+  flex: 1,
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: '6px',
+  padding: '5px 8px',
   borderRadius: vars.radius.sm,
-  fontSize: '0.82rem',
+  fontSize: vars.font.size.sm,
+  fontWeight: 500,
   cursor: 'pointer',
   border: 'none',
   background: 'none',
   color: vars.color.textMuted,
-  ':hover': { backgroundColor: vars.color.bgHover, color: vars.color.textPrimary },
+  ':hover': { color: vars.color.textPrimary },
   ':focus-visible': {
     outline: `2px solid ${vars.color.accent}`,
     outlineOffset: 1,
@@ -174,6 +182,18 @@ export const tabSub = style({
 export const tabSubActive = style({
   backgroundColor: vars.color.bgPrimary,
   color: vars.color.textPrimary,
+  boxShadow: `0 0 0 1px ${vars.color.border}, 0 1px 2px rgba(0, 0, 0, 0.08)`,
+});
+
+export const tabCount = style({
+  minWidth: '18px',
+  padding: '0 6px',
+  borderRadius: vars.radius.full,
+  backgroundColor: vars.color.bgHover,
+  color: vars.color.textMuted,
+  fontSize: vars.font.size.xs,
+  lineHeight: '16px',
+  textAlign: 'center',
 });
 
 export const loadingState = style({
@@ -182,16 +202,6 @@ export const loadingState = style({
   justifyContent: 'center',
   padding: '40px 0',
   color: vars.color.textMuted,
-});
-
-export const emptyState = style({
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  textAlign: 'center',
-  padding: '60px 16px',
-  color: vars.color.textMuted,
-  fontSize: '0.9rem',
 });
 
 export const consentWrap = style({
@@ -206,13 +216,13 @@ export const consentWrap = style({
 });
 
 export const consentTitle = style({
-  fontSize: '1rem',
+  fontSize: vars.font.size.md,
   fontWeight: 700,
   color: vars.color.textPrimary,
 });
 
 export const consentBody = style({
-  fontSize: '0.88rem',
+  fontSize: vars.font.size.md,
   lineHeight: 1.5,
   color: vars.color.textMuted,
   maxWidth: '300px',
@@ -223,8 +233,8 @@ export const consentBtn = style({
   borderRadius: vars.radius.sm,
   border: 'none',
   backgroundColor: vars.color.accent,
-  color: '#fff',
-  fontSize: '0.85rem',
+  color: vars.color.onAccent,
+  fontSize: vars.font.size.sm,
   fontWeight: 600,
   cursor: 'pointer',
   ':hover': { opacity: 0.9 },

@@ -23,7 +23,7 @@ export const roomHeader = style({
   justifyContent: 'space-between',
   padding: '12px 12px 8px',
   fontWeight: 700,
-  fontSize: '1rem',
+  fontSize: vars.font.size.md,
   color: vars.color.textMuted,
   letterSpacing: '0.04em',
   borderBottom: `1px solid ${vars.color.border}`,
@@ -74,13 +74,6 @@ export const overviewItem = style({
 
 export const overviewIcon = style({
   backgroundColor: vars.color.bgTertiary,
-});
-
-export const emptyList = style({
-  padding: '16px',
-  color: vars.color.textMuted,
-  fontSize: '0.85rem',
-  textAlign: 'center',
 });
 
 const skeletonPulseKeyframes = keyframes({
@@ -149,7 +142,7 @@ export const subspaceCategoryHeader = style({
   background: 'none',
   border: 'none',
   color: vars.color.textMuted,
-  fontSize: '0.78rem',
+  fontSize: vars.font.size.sm,
   fontWeight: 600,
   letterSpacing: '0.02em',
   transition: `background-color ${fast}, color ${fast}`,

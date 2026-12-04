@@ -123,7 +123,7 @@ export function ThemeSlotPicker({ mode }: { mode: ColorMode }) {
                   onClick={() => edit(theme.id)}
                   className={css.slotEdit}
                 >
-                  <PencilSimpleIcon size={11} weight="bold" />
+                  <PencilSimpleIcon size={12} weight="bold" />
                 </button>
               </Tooltip>
             </div>

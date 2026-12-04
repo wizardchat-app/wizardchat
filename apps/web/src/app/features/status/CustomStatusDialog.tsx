@@ -130,7 +130,7 @@ export function CustomStatusDialog() {
                   aria-label={t('status.removeEmoji')}
                   onClick={() => setEmoji('')}
                 >
-                  <XIcon size={10} weight="bold" />
+                  <XIcon size={12} weight="bold" />
                 </button>
               )}
             </div>

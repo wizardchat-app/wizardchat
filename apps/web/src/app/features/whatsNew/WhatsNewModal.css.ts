@@ -8,7 +8,7 @@ export const scroll = style({
 });
 
 export const body = style({
-  fontSize: '0.95rem',
+  fontSize: vars.font.size.md,
   lineHeight: 1.5,
   color: vars.color.textPrimary,
   overflowWrap: 'anywhere',
@@ -19,7 +19,7 @@ globalStyle(`${body} h1, ${body} h2, ${body} h3`, {
   alignItems: 'center',
   gap: '12px',
   margin: '24px 0 8px',
-  fontSize: '1rem',
+  fontSize: vars.font.size.md,
   fontWeight: 700,
   color: vars.color.accent,
 });
@@ -74,7 +74,7 @@ export const changelogLink = style({
   alignItems: 'center',
   gap: '6px',
   marginLeft: 'auto',
-  fontSize: '0.85rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
   textDecoration: 'none',
   transition: `color ${fast}`,

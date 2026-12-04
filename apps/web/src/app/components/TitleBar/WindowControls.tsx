@@ -27,7 +27,7 @@ export function WindowControls() {
         aria-label={t('titleBar.minimize')}
         onClick={() => void appWindow.minimize()}
       >
-        <MinusIcon size={14} />
+        <MinusIcon size={16} />
       </button>
       <button
         type="button"
@@ -35,7 +35,7 @@ export function WindowControls() {
         aria-label={t(maximized ? 'titleBar.restore' : 'titleBar.maximize')}
         onClick={() => void appWindow.toggleMaximize()}
       >
-        {maximized ? <CopySimpleIcon size={13} /> : <SquareIcon size={12} />}
+        {maximized ? <CopySimpleIcon size={12} /> : <SquareIcon size={12} />}
       </button>
       <button
         type="button"
@@ -43,7 +43,7 @@ export function WindowControls() {
         aria-label={t('common.close')}
         onClick={() => void appWindow.close()}
       >
-        <XIcon size={14} />
+        <XIcon size={16} />
       </button>
     </div>
   );

@@ -71,7 +71,7 @@ export function ReplyMediaThumb({
   if (covered) {
     return (
       <span className={css.replyMediaCover} aria-hidden="true">
-        <EyeSlashIcon size={13} weight="bold" />
+        <EyeSlashIcon size={12} weight="bold" />
         {spoiler.isSpoiler ? t('timeline.spoilerMedia') : t('timeline.showMedia')}
       </span>
     );

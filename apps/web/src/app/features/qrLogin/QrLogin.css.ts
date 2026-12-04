@@ -18,7 +18,7 @@ export const qr = style({
 
 export const text = style({
   margin: 0,
-  fontSize: '0.92rem',
+  fontSize: vars.font.size.md,
   lineHeight: 1.5,
   color: vars.color.textMuted,
   maxWidth: '360px',
@@ -28,7 +28,7 @@ export const steps = style({
   margin: 0,
   paddingLeft: '20px',
   textAlign: 'left',
-  fontSize: '0.9rem',
+  fontSize: vars.font.size.md,
   lineHeight: 1.6,
   color: vars.color.textPrimary,
 });
@@ -44,12 +44,12 @@ export const checkCode = style({
 export const codeInput = style({
   width: '120px',
   textAlign: 'center',
-  fontSize: '1.4rem',
+  fontSize: vars.font.size.xxl,
   letterSpacing: '0.3em',
 });
 
 export const error = style({
   margin: 0,
-  fontSize: '0.88rem',
+  fontSize: vars.font.size.md,
   color: vars.color.error,
 });

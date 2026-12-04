@@ -140,7 +140,7 @@ export function UserPack({ client, editing, onEdit, onBack }: Props) {
         </div>
         <div className={css.packCardActions}>
           <Button variant="secondary" size="sm" onClick={onEdit} disabled={saving}>
-            <PencilSimpleIcon size={14} className={panelCss.iconBefore} />
+            <PencilSimpleIcon size={16} className={panelCss.iconBefore} />
             {t('common.edit')}
           </Button>
         </div>

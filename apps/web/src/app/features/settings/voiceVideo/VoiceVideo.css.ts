@@ -25,7 +25,7 @@ export const meter = style({
   position: 'relative',
   flex: 1,
   height: '10px',
-  borderRadius: '999px',
+  borderRadius: vars.radius.full,
   overflow: 'hidden',
   backgroundColor: vars.color.bgTertiary,
 });

@@ -21,7 +21,7 @@ export const icon = style({
   height: '36px',
   borderRadius: '50%',
   backgroundColor: vars.color.accent,
-  color: '#fff',
+  color: vars.color.onAccent,
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
@@ -37,12 +37,12 @@ export const body = style({
 
 export const title = style({
   fontWeight: 600,
-  fontSize: '0.9rem',
+  fontSize: vars.font.size.md,
   color: vars.color.textPrimary,
 });
 
 export const text = style({
-  fontSize: '0.82rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
 });
 
@@ -55,13 +55,16 @@ export const actions = style({
 const btn = style({
   padding: '5px 12px',
   borderRadius: vars.radius.sm,
-  fontSize: '0.82rem',
+  fontSize: vars.font.size.sm,
   fontWeight: 500,
   cursor: 'pointer',
   border: 'none',
 });
 
-export const btnAccept = style([btn, { backgroundColor: vars.color.accent, color: '#fff' }]);
+export const btnAccept = style([
+  btn,
+  { backgroundColor: vars.color.accent, color: vars.color.onAccent },
+]);
 export const btnDecline = style([
   btn,
   {

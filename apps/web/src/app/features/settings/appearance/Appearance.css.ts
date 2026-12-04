@@ -29,7 +29,7 @@ export const swatch = style({
   position: 'relative',
   width: '32px',
   height: '32px',
-  borderRadius: '10px',
+  borderRadius: vars.radius.lg,
   border: 'none',
   padding: 0,
   cursor: 'pointer',
@@ -66,7 +66,11 @@ export const slotEdit = style({
   cursor: 'pointer',
   transition: `background-color ${fast}, color ${fast}, transform ${fast}`,
   selectors: {
-    '&:hover': { transform: 'scale(1.12)', backgroundColor: vars.color.accent, color: '#ffffff' },
+    '&:hover': {
+      transform: 'scale(1.12)',
+      backgroundColor: vars.color.accent,
+      color: vars.color.onAccent,
+    },
   },
 });
 
@@ -117,7 +121,7 @@ export const modeSegment = style({
   borderRadius: vars.radius.sm,
   backgroundColor: 'transparent',
   color: vars.color.textMuted,
-  fontSize: '0.875rem',
+  fontSize: vars.font.size.md,
   fontWeight: 500,
   cursor: 'pointer',
   transition: `background-color ${fast}, color ${fast}`,

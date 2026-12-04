@@ -1,15 +1,10 @@
 import { useAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
-import {
-  SpinnerGapIcon,
-  CheckCircleIcon,
-  XCircleIcon,
-  XIcon,
-  CheckIcon,
-} from '@phosphor-icons/react';
+import { CheckCircleIcon, XCircleIcon, XIcon, CheckIcon } from '@phosphor-icons/react';
 import { emojiVerificationAtom } from '@/app/store/atoms';
 import { Modal } from '@/app/components/Modal';
 import { Button } from '@/app/components/Button';
+import { Spinner } from '@/app/components/Spinner';
 import { vars } from '@/theme/vars.css';
 import * as css from './EmojiVerificationModal.css';
 
@@ -53,7 +48,7 @@ export function EmojiVerificationModal() {
     if (state.phase === 'waiting') {
       return (
         <div className={css.waitingMsg}>
-          <SpinnerGapIcon size={24} className="icon-spin" style={{ color: vars.color.accent }} />
+          <Spinner size="md" />
           <span>
             {state.otherUserId
               ? t('verification.waitingFor', { user: state.otherUserId })
@@ -123,11 +118,11 @@ export function EmojiVerificationModal() {
       return (
         <>
           <Button variant="secondary" size="md" onClick={handleMismatch}>
-            <XIcon size={14} className={css.iconBefore} />
+            <XIcon size={16} className={css.iconBefore} />
             {t('verification.theyDontMatch')}
           </Button>
           <Button variant="primary" size="md" onClick={handleConfirm}>
-            <CheckIcon size={14} className={css.iconBefore} />
+            <CheckIcon size={16} className={css.iconBefore} />
             {t('verification.theyMatch')}
           </Button>
         </>

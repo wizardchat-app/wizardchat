@@ -26,7 +26,7 @@ export const scope = style({
   borderRadius: vars.radius.sm,
   backgroundColor: `rgba(${vars.color.accentRgb}, 0.15)`,
   color: vars.color.textPrimary,
-  fontSize: '0.75rem',
+  fontSize: vars.font.size.sm,
   fontWeight: 500,
 });
 
@@ -43,13 +43,13 @@ export const input = style({
   background: 'none',
   outline: 'none',
   color: vars.color.textPrimary,
-  fontSize: '0.82rem',
+  fontSize: vars.font.size.sm,
   '::placeholder': { color: vars.color.textMuted },
 });
 
 export const count = style({
   flexShrink: 0,
-  fontSize: '0.75rem',
+  fontSize: vars.font.size.sm,
   whiteSpace: 'nowrap',
 });
 

@@ -79,7 +79,7 @@ export const title = style({
   display: 'inline-flex',
   alignItems: 'center',
   gap: '6px',
-  fontSize: '0.95rem',
+  fontSize: vars.font.size.md,
   fontWeight: 700,
   color: vars.color.textPrimary,
 });
@@ -126,7 +126,7 @@ export const tab = style({
   border: 'none',
   background: 'transparent',
   color: vars.color.textMuted,
-  fontSize: '0.8rem',
+  fontSize: vars.font.size.sm,
   fontWeight: 600,
   cursor: 'pointer',
   borderBottom: '2px solid transparent',
@@ -147,10 +147,10 @@ export const tabActive = style([
 export const tabCount = style({
   minWidth: '16px',
   padding: '0 5px',
-  borderRadius: '8px',
+  borderRadius: vars.radius.md,
   backgroundColor: vars.color.bgTertiary,
   color: vars.color.textMuted,
-  fontSize: '0.68rem',
+  fontSize: vars.font.size.xs,
   fontWeight: 700,
   lineHeight: '16px',
   textAlign: 'center',
@@ -160,7 +160,7 @@ export const tabCountAccent = style([
   tabCount,
   {
     backgroundColor: vars.color.accent,
-    color: '#fff',
+    color: vars.color.onAccent,
   },
 ]);
 
@@ -185,13 +185,6 @@ export const content = style({
 
 export const empty = style({
   flex: 1,
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  padding: '28px 12px',
-  textAlign: 'center',
-  color: vars.color.textMuted,
-  fontSize: '0.8rem',
 });
 
 export const item = style({
@@ -222,7 +215,7 @@ export const info = style({
 });
 
 export const name = style({
-  fontSize: '0.83rem',
+  fontSize: vars.font.size.sm,
   fontWeight: 600,
   color: vars.color.textPrimary,
   overflow: 'hidden',
@@ -231,7 +224,7 @@ export const name = style({
 });
 
 export const sub = style({
-  fontSize: '0.72rem',
+  fontSize: vars.font.size.xs,
   color: vars.color.textMuted,
   overflow: 'hidden',
   textOverflow: 'ellipsis',
@@ -258,7 +251,7 @@ export const kindPrefix = style({
 });
 
 export const time = style({
-  fontSize: '0.7rem',
+  fontSize: vars.font.size.xs,
   color: vars.color.textMuted,
   flexShrink: 0,
   whiteSpace: 'nowrap',
@@ -301,8 +294,8 @@ export const acceptButton = style({
   border: 'none',
   borderRadius: vars.radius.sm,
   backgroundColor: vars.color.accent,
-  color: '#fff',
-  fontSize: '0.72rem',
+  color: vars.color.onAccent,
+  fontSize: vars.font.size.xs,
   fontWeight: 600,
   padding: '5px 10px',
   cursor: 'pointer',
@@ -320,7 +313,7 @@ export const declineButton = style({
   borderRadius: vars.radius.sm,
   backgroundColor: vars.color.bgTertiary,
   color: vars.color.textMuted,
-  fontSize: '0.72rem',
+  fontSize: vars.font.size.xs,
   fontWeight: 600,
   padding: '5px 10px',
   cursor: 'pointer',

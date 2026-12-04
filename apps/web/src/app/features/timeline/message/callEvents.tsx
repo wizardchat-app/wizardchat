@@ -80,11 +80,11 @@ export function CallHistoryDisplay({ call, client, roomId }: CallHistoryProps) {
         aria-label={t(call.video ? 'timeline.videoCall' : 'timeline.voiceCall')}
       >
         {!answered ? (
-          <PhoneXIcon size={18} weight="fill" />
+          <PhoneXIcon size={20} weight="fill" />
         ) : call.video ? (
-          <VideoCameraIcon size={18} weight="fill" />
+          <VideoCameraIcon size={20} weight="fill" />
         ) : (
-          <PhoneIcon size={18} weight="fill" />
+          <PhoneIcon size={20} weight="fill" />
         )}
       </span>
       <span className={css.callLineText}>

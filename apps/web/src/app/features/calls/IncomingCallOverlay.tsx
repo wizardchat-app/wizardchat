@@ -50,7 +50,7 @@ export function IncomingCallOverlay({
           onClick={onDecline}
           aria-label={t('common.decline')}
         >
-          <PhoneXIcon size={18} weight="fill" />
+          <PhoneXIcon size={20} weight="fill" />
         </button>
       </Tooltip>
       <Tooltip content={t('common.accept')}>
@@ -60,7 +60,7 @@ export function IncomingCallOverlay({
           onClick={onAccept}
           aria-label={t('common.accept')}
         >
-          <CallIcon size={18} weight="fill" />
+          <CallIcon size={20} weight="fill" />
         </button>
       </Tooltip>
     </div>

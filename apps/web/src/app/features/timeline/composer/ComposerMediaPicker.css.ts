@@ -36,7 +36,7 @@ export const tab = style({
   border: 'none',
   background: 'none',
   color: vars.color.textMuted,
-  fontSize: '0.82rem',
+  fontSize: vars.font.size.sm,
   fontWeight: 500,
   borderBottom: '2px solid transparent',
   ':hover': {

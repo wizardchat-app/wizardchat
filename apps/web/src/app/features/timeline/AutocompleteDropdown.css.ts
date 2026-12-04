@@ -20,7 +20,7 @@ export const suggestionsList = style({
 
 export const header = style({
   padding: '6px 12px 4px',
-  fontSize: '0.72rem',
+  fontSize: vars.font.size.xs,
   fontWeight: 700,
   color: vars.color.textMuted,
   letterSpacing: '0.06em',
@@ -34,7 +34,7 @@ export const item = style({
   gap: '10px',
   padding: '7px 12px',
   cursor: 'pointer',
-  fontSize: '0.9rem',
+  fontSize: vars.font.size.md,
   color: vars.color.textMuted,
   transition: `background-color ${fast}, color ${fast}`,
   ':hover': {
@@ -52,7 +52,7 @@ export const itemSelected = style([
 ]);
 
 export const emojiChar = style({
-  fontSize: '1.3rem',
+  fontSize: vars.font.size.xl,
   lineHeight: 1,
   flexShrink: 0,
   width: '24px',
@@ -67,13 +67,13 @@ export const emojiImg = style({
 });
 
 export const emojiName = style({
-  fontSize: '0.88rem',
+  fontSize: vars.font.size.md,
   color: 'inherit',
   fontFamily: 'monospace',
 });
 
 export const mentionName = style({
-  fontSize: '0.88rem',
+  fontSize: vars.font.size.md,
   color: 'inherit',
   fontWeight: 500,
   overflow: 'hidden',
@@ -82,7 +82,7 @@ export const mentionName = style({
 });
 
 export const mentionId = style({
-  fontSize: '0.78rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
   overflow: 'hidden',
   textOverflow: 'ellipsis',
@@ -93,7 +93,7 @@ export const mentionId = style({
 
 export const hint = style({
   padding: '6px 12px',
-  fontSize: '0.75rem',
+  fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
   borderTop: `1px solid ${vars.color.border}`,
   backgroundColor: vars.color.bgTertiary,

@@ -38,7 +38,7 @@ export function WatchTogetherInvite({ state, startedByName, compact }: Props) {
         }}
         aria-label={t('call.watchTogether.hide')}
       >
-        <MinusIcon size={14} weight="bold" />
+        <MinusIcon size={16} weight="bold" />
       </button>
     </Tooltip>
   );
@@ -100,7 +100,7 @@ export function WatchTogetherInvite({ state, startedByName, compact }: Props) {
             e.currentTarget.href = youtubeWatchUrl(state.videoId, expectedPosition(state));
           }}
         >
-          <ArrowSquareOutIcon size={14} />
+          <ArrowSquareOutIcon size={16} />
           {t('call.watchTogether.openOnYouTube')}
         </a>
       )}

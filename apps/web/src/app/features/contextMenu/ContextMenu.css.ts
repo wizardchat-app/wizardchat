@@ -32,7 +32,7 @@ export const menuItem = style({
   alignItems: 'center',
   gap: '10px',
   padding: '8px 14px',
-  fontSize: '0.88rem',
+  fontSize: vars.font.size.md,
   color: vars.color.textPrimary,
   cursor: 'pointer',
   transition: `background-color ${fast}`,
@@ -58,7 +58,7 @@ export const menuItemActive = style({
 });
 
 export const menuItemDangerActive = style({
-  backgroundColor: 'rgba(255, 107, 107, 0.12)',
+  backgroundColor: `color-mix(in srgb, ${vars.color.error} 12%, transparent)`,
 });
 
 export const menuItemDanger = style([
@@ -66,7 +66,7 @@ export const menuItemDanger = style([
   {
     color: vars.color.error,
     ':hover': {
-      backgroundColor: 'rgba(255, 107, 107, 0.12)',
+      backgroundColor: `color-mix(in srgb, ${vars.color.error} 12%, transparent)`,
     },
     selectors: {
       '[data-suppress-hover="true"] &:hover': {
@@ -106,7 +106,7 @@ export const menuItemLabel = style({
 
 export const menuItemCheck = style({
   color: vars.color.accent,
-  fontSize: '0.8rem',
+  fontSize: vars.font.size.sm,
   flexShrink: 0,
 });
 

@@ -37,41 +37,41 @@ export function FormatToolbar({ activeFormats, onFormat }: FormatToolbarProps) {
   const buttons: { fmt: FormatType; icon: React.ReactNode; label: string; keys?: string[] }[] = [
     {
       fmt: 'bold',
-      icon: <TextBIcon size={14} />,
+      icon: <TextBIcon size={16} />,
       label: t('composer.formatting.bold'),
       keys: [MODIFIER_KEY, 'B'],
     },
     {
       fmt: 'italic',
-      icon: <TextItalicIcon size={14} />,
+      icon: <TextItalicIcon size={16} />,
       label: t('composer.formatting.italic'),
       keys: [MODIFIER_KEY, 'I'],
     },
     {
       fmt: 'strike',
-      icon: <TextStrikethroughIcon size={14} />,
+      icon: <TextStrikethroughIcon size={16} />,
       label: t('composer.formatting.strikethrough'),
       keys: [MODIFIER_KEY, SHIFT_KEY, 'S'],
     },
     {
       fmt: 'code',
-      icon: <CodeIcon size={14} />,
+      icon: <CodeIcon size={16} />,
       label: t('composer.formatting.code'),
       keys: [MODIFIER_KEY, 'E'],
     },
-    { fmt: 'heading', icon: <TextHIcon size={14} />, label: t('composer.formatting.heading') },
+    { fmt: 'heading', icon: <TextHIcon size={16} />, label: t('composer.formatting.heading') },
     {
       fmt: 'bulletList',
-      icon: <ListBulletsIcon size={14} />,
+      icon: <ListBulletsIcon size={16} />,
       label: t('composer.formatting.bulletList'),
     },
     {
       fmt: 'numberedList',
-      icon: <ListNumbersIcon size={14} />,
+      icon: <ListNumbersIcon size={16} />,
       label: t('composer.formatting.numberedList'),
     },
-    { fmt: 'quote', icon: <QuotesIcon size={14} />, label: t('composer.formatting.quote') },
-    { fmt: 'link', icon: <LinkIcon size={14} />, label: t('composer.formatting.link') },
+    { fmt: 'quote', icon: <QuotesIcon size={16} />, label: t('composer.formatting.quote') },
+    { fmt: 'link', icon: <LinkIcon size={16} />, label: t('composer.formatting.link') },
   ];
 
   const isToggle = (fmt: FormatType) => fmt !== 'link';

@@ -31,8 +31,8 @@ export const key = styleVariants({
       minWidth: '22px',
       height: '22px',
       padding: '0 6px',
-      borderRadius: '5px',
-      fontSize: '0.75rem',
+      borderRadius: vars.radius.sm,
+      fontSize: vars.font.size.sm,
     },
   ],
   sm: [
@@ -41,8 +41,8 @@ export const key = styleVariants({
       minWidth: '18px',
       height: '18px',
       padding: '0 4px',
-      borderRadius: '4px',
-      fontSize: '0.68rem',
+      borderRadius: vars.radius.sm,
+      fontSize: vars.font.size.xs,
     },
   ],
 });

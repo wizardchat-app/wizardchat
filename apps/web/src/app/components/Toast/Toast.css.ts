@@ -19,7 +19,7 @@ export const toast = style({
   gap: '10px',
   padding: '10px 16px',
   borderRadius: vars.radius.md,
-  fontSize: '0.88rem',
+  fontSize: vars.font.size.md,
   fontWeight: 500,
   color: vars.color.textPrimary,
   backgroundColor: vars.color.bgSecondary,
@@ -55,7 +55,7 @@ export const message = style({
 
 export const action = style({
   fontWeight: 600,
-  fontSize: '0.82rem',
+  fontSize: vars.font.size.sm,
   whiteSpace: 'nowrap',
   padding: '4px 10px',
   borderRadius: vars.radius.sm,

@@ -107,7 +107,7 @@ export function FavoritePacksSelect({ client, current, onSave }: Props) {
                             className={css.popPackThumbImg}
                           />
                         ) : (
-                          <StickerIcon size={14} />
+                          <StickerIcon size={16} />
                         )}
                       </span>
                       <span className={css.popPackName}>{pack.displayName}</span>
@@ -118,7 +118,7 @@ export function FavoritePacksSelect({ client, current, onSave }: Props) {
                             : css.popPackCheckbox
                         }
                       >
-                        {isSelected && <CheckIcon size={11} weight="bold" />}
+                        {isSelected && <CheckIcon size={12} weight="bold" />}
                       </span>
                     </button>
                   );
