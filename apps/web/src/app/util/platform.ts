@@ -2,7 +2,7 @@ function isMac(): boolean {
   if (typeof navigator === 'undefined') return false;
   const uaData = (navigator as Navigator & { userAgentData?: { platform: string } }).userAgentData;
   if (uaData?.platform) {
-    return uaData.platform.includes('Mac');
+    return /mac/i.test(uaData.platform);
   }
   return /Mac/.test(navigator.userAgent);
 }

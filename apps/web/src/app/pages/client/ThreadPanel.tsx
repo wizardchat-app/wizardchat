@@ -273,6 +273,7 @@ export function ThreadPanel({
 
   return (
     <aside
+      data-chat-pane="thread"
       className={`${css.threadPanel}${className ? ` ${className}` : ''}${expanded ? ` ${css.threadPanelExpanded}` : ''}`}
       aria-label={t('timeline.threadPanel')}
       style={!expanded ? { width: `${threadPanelWidth}px` } : undefined}

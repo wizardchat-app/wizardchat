@@ -14,10 +14,12 @@ import {
   MicrophoneIcon,
 } from '@phosphor-icons/react';
 import { formatFileSize } from '@/util/format';
-import { useAtomValue } from 'jotai';
+import { useAtom, useAtomValue } from 'jotai';
 import {
   editMessageAtom,
   editComposerEmojiInserterAtom,
+  editComposerEditorAtom,
+  activeChatPaneAtom,
   threadsPanelViewAtom,
 } from '@/app/store/atoms';
 import { useMediaQuery } from '@/app/hooks/useMediaQuery';
@@ -53,6 +55,7 @@ import type { ReplyTarget } from './sendMessageContent';
 import { DEFAULT_KEYBINDS, keybindsAtom, pushToTalkEnabledAtom } from '@/app/store/atoms';
 import { isInCallAtom } from '@/app/store/atoms/call';
 import { matchesComboDown, parseCombo } from '@/app/features/keyboardShortcuts/keyCombo';
+import { IS_MAC } from '@/app/util/platform';
 import * as css from '../Composer.css';
 
 interface Props {
@@ -98,6 +101,13 @@ export function Composer({
   const editState = useAtomValue(editMessageAtom);
   const editComposerEmojiInserter = useAtomValue(editComposerEmojiInserterAtom);
   const editingInThisRoom = editState?.roomId === roomId && editComposerEmojiInserter != null;
+  const editEditor = useAtomValue(editComposerEditorAtom);
+  const shortcutEditor =
+    editEditor &&
+    editState?.roomId === roomId &&
+    (editState.threadId ?? null) === (threadId ?? null)
+      ? editEditor
+      : null;
   const [mediaPickerOpen, setMediaPickerOpen] = useState(false);
   const [mediaPickerTab, setMediaPickerTab] = useState<MediaTab>('emoji');
   const emojiActive = mediaPickerOpen && mediaPickerTab === 'emoji';
@@ -186,16 +196,30 @@ export function Composer({
   const threadOpen = useAtomValue(threadsPanelViewAtom)?.type === 'thread';
   const touchFirst = useMediaQuery(TOUCH_FIRST_QUERY);
   const composerBoxRef = useRef<HTMLDivElement>(null);
-  const [softFocus, setSoftFocus] = useState(false);
   const [typeTarget, setTypeTarget] = useState(false);
-  const isTypeTarget = !threadOpen || !!threadId;
+  const pane = threadId ? 'thread' : 'main';
+  const [activePanes, setActivePane] = useAtom(activeChatPaneAtom);
+  const activePane = activePanes[roomId] ?? 'main';
+  const isTypeTarget = !threadOpen || activePane === pane;
+  const activePaneRef = useRef(activePane);
+  activePaneRef.current = activePane;
 
   useEffect(() => {
-    if (!threadId || touchFirst) return;
+    if (!threadOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      const own = composerWrapRef.current?.closest('[data-chat-pane]');
+      if (own && e.target instanceof Node && own.contains(e.target))
+        setActivePane({ roomId, pane });
+    };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    return () => document.removeEventListener('pointerdown', onPointerDown, true);
+  }, [threadOpen, pane, roomId, composerWrapRef, setActivePane]);
+
+  useEffect(() => {
+    if (!threadId || touchFirst || activePaneRef.current !== 'thread') return;
     const frame = requestAnimationFrame(() => {
       try {
         Transforms.select(editor, Editor.end(editor, []));
-        setSoftFocus(true);
         ReactEditor.focus(editor);
       } catch {
         // editor not mounted
@@ -242,8 +266,28 @@ export function Composer({
 
   useEffect(() => {
     if (!isTypeTarget) return;
+    const composerVisible = () => {
+      const wrap = composerWrapRef.current;
+      return !!wrap && wrap.isConnected && wrap.getClientRects().length > 0;
+    };
+    const focusTarget = () => {
+      const target = shortcutEditor ?? editor;
+      ReactEditor.focus(target);
+      Transforms.select(target, Editor.end(target, []));
+      return target;
+    };
     const handler = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.defaultPrevented || e.isComposing) return;
+      const selectAll =
+        (IS_MAC ? e.metaKey : e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'a';
+      if (selectAll) {
+        if (typeToFocusBlocked() || !composerVisible()) return;
+        e.preventDefault();
+        const target = focusTarget();
+        Transforms.select(target, Editor.range(target, []));
+        return;
+      }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key.length !== 1) return;
       if (typeToFocusBlocked()) return;
       if (e.key === ' ' && document.activeElement?.closest('button, a, [role="button"]')) return;
@@ -257,17 +301,37 @@ export function Composer({
         ];
         if (bound.some((combo) => matchesComboDown(e, parseCombo(combo)))) return;
       }
-      const wrap = composerWrapRef.current;
-      if (!wrap || !wrap.isConnected || wrap.getClientRects().length === 0) return;
+      if (!composerVisible()) return;
       e.preventDefault();
-      setSoftFocus(true);
-      ReactEditor.focus(editor);
-      Transforms.select(editor, Editor.end(editor, []));
-      editor.insertText(e.key);
+      focusTarget().insertText(e.key);
+    };
+    const pasteHandler = (e: ClipboardEvent) => {
+      if (e.defaultPrevented || !e.clipboardData) return;
+      if (typeToFocusBlocked() || !composerVisible()) return;
+      const target = focusTarget();
+      if (target === editor) {
+        handlePaste(e as unknown as React.ClipboardEvent<HTMLDivElement>);
+        if (e.defaultPrevented) return;
+      }
+      e.preventDefault();
+      target.insertData(e.clipboardData);
     };
     window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  }, [isTypeTarget, editor, composerWrapRef, inCall, keybinds, pushToTalk]);
+    window.addEventListener('paste', pasteHandler);
+    return () => {
+      window.removeEventListener('keydown', handler);
+      window.removeEventListener('paste', pasteHandler);
+    };
+  }, [
+    isTypeTarget,
+    editor,
+    shortcutEditor,
+    handlePaste,
+    composerWrapRef,
+    inCall,
+    keybinds,
+    pushToTalk,
+  ]);
 
   useLayoutEffect(() => {
     const wrap = composerWrapRef.current;
@@ -326,16 +390,8 @@ export function Composer({
             />
           )}
 
-          <div
-            ref={composerBoxRef}
-            className={css.composerBox}
-            data-soft-focus={softFocus ? '' : undefined}
-            onPointerDown={() => setSoftFocus(false)}
-            onBlur={(e) => {
-              if (!e.currentTarget.contains(e.relatedTarget)) setSoftFocus(false);
-            }}
-          >
-            {typeTarget && (
+          <div ref={composerBoxRef} className={css.composerBox}>
+            {typeTarget && !shortcutEditor && (
               <IdleCaret editor={editor} value={editorValue} boxRef={composerBoxRef} />
             )}
             <IdentityWarning client={client} roomId={roomId} />

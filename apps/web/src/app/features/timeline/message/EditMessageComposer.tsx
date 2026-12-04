@@ -18,6 +18,7 @@ import {
   optimisticEditBodiesAtom,
   editMessageAtom,
   editComposerEmojiInserterAtom,
+  editComposerEditorAtom,
   composerFocusRequestAtom,
   composerDraftKey,
 } from '@/app/store/atoms';
@@ -115,6 +116,7 @@ export function EditMessageComposer({ client, editState, onClose }: EditMessageC
   const setEditMessage = useSetAtom(editMessageAtom);
   const requestComposerFocus = useSetAtom(composerFocusRequestAtom);
   const setEditComposerEmojiInserter = useSetAtom(editComposerEmojiInserterAtom);
+  const setEditComposerEditor = useSetAtom(editComposerEditorAtom);
   const toast = useToast();
   const containerRef = useRef<HTMLDivElement>(null);
   const savingRef = useRef(false);
@@ -343,6 +345,11 @@ export function EditMessageComposer({ client, editState, onClose }: EditMessageC
     );
     return () => setEditComposerEmojiInserter(null);
   }, [setEditComposerEmojiInserter, editor]);
+
+  useEffect(() => {
+    setEditComposerEditor(editor);
+    return () => setEditComposerEditor(null);
+  }, [setEditComposerEditor, editor]);
 
   return (
     <div className={css.editContainer} ref={containerRef}>

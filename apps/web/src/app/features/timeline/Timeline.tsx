@@ -937,7 +937,10 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
   return (
     <ImagePacksProvider client={client} roomId={roomId}>
       <TimelineEntriesContext.Provider value={entriesById}>
-        <div style={{ display: 'flex', height: '100%', overflow: 'hidden', position: 'relative' }}>
+        <div
+          data-chat-pane="main"
+          style={{ display: 'flex', height: '100%', overflow: 'hidden', position: 'relative' }}
+        >
           <div
             style={{
               display: 'flex',

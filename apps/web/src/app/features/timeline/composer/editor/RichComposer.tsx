@@ -1,6 +1,20 @@
 import { useCallback, type KeyboardEvent, type ClipboardEvent } from 'react';
-import { Slate, Editable, type RenderElementProps, type RenderLeafProps } from 'slate-react';
-import { Element as SlateElement, Node, Text, type Descendant, type NodeEntry } from 'slate';
+import {
+  Slate,
+  Editable,
+  ReactEditor,
+  type RenderElementProps,
+  type RenderLeafProps,
+} from 'slate-react';
+import {
+  Editor,
+  Element as SlateElement,
+  Node,
+  Text,
+  Transforms,
+  type Descendant,
+  type NodeEntry,
+} from 'slate';
 import type { WizardClient as MatrixClient } from '@wizardchat/core';
 import type { CustomEditor } from './types';
 import { Element, Leaf, MatrixClientContext } from './Elements';
@@ -92,6 +106,18 @@ export function RichComposer({
     [editor]
   );
 
+  const handleFocus = useCallback(() => {
+    if (editor.selection) return;
+    setTimeout(() => {
+      if (editor.selection || !ReactEditor.isFocused(editor)) return;
+      const domSelection = window.getSelection();
+      const fromDom =
+        domSelection &&
+        ReactEditor.toSlateRange(editor, domSelection, { exactMatch: false, suppressThrow: true });
+      Transforms.select(editor, fromDom ?? Editor.end(editor, []));
+    });
+  }, [editor]);
+
   const handleChange = useCallback(
     (newValue: Descendant[]) => {
       onChange(newValue);
@@ -111,6 +137,7 @@ export function RichComposer({
           placeholder={placeholder}
           onKeyDown={handleKeyDown}
           onSelect={onSelectionChange}
+          onFocus={handleFocus}
           onPaste={onPaste}
           autoFocus={autoFocus}
           readOnly={readOnly}

@@ -179,9 +179,8 @@ export const composerBox = style({
   borderRadius: vars.radius.md,
   transition: `border-color ${fast}, box-shadow ${fast}`,
   selectors: {
-    '&:focus-within:not([data-soft-focus])': {
-      borderColor: vars.color.accent,
-      boxShadow: `0 0 0 2px color-mix(in srgb, ${vars.color.accent} 18%, transparent)`,
+    '&:focus-within': {
+      borderColor: `color-mix(in srgb, ${vars.color.accent} 45%, ${vars.color.border})`,
     },
   },
 });
