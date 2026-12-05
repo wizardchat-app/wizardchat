@@ -8,8 +8,7 @@ enum Badge {
     // Rooms marked unread without notifying messages, which the server's push count leaves out
     private static let markedKey = "markedBadges"
     private static var defaults: UserDefaults? {
-        UserDefaults(suiteName: Bundle.main.object(forInfoDictionaryKey: "WZAppGroup") as? String
-            ?? "group.org.wizardchat.app")
+        UserDefaults(suiteName: AppGroup.id)
     }
 
     static func set(_ count: Int, marked: Int? = nil, for userId: String) -> Int {

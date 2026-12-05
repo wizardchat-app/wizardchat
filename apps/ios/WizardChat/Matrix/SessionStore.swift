@@ -1,6 +1,7 @@
 import Foundation
 import UIKit
 import Security
+import os
 import WizardChatCore
 
 struct StoredSession: Codable {
@@ -38,7 +39,8 @@ private struct StoredAccounts: Codable {
 enum SessionStore {
     private static let service = "org.wizardchat.ios.session"
     private static let accountsKey = "accounts"
-    private static let group = Bundle.main.object(forInfoDictionaryKey: "WZAppGroup") as? String ?? "group.org.wizardchat.app"
+    private static let group = AppGroup.id
+    private static let log = Logger(subsystem: "org.wizardchat.ios", category: "Session")
     static let appProcess = "main"
     static let extensionProcess = "nse"
     static let pushProcess = "push"
@@ -95,18 +97,26 @@ enum SessionStore {
 
     private static func write(_ state: StoredAccounts) {
         guard let data = try? JSONEncoder().encode(state) else { return }
-        let query: [String: Any] = [
+        var status = store(data, group: group)
+        if status == errSecMissingEntitlement {
+            log.error("no keychain access to \(group, privacy: .public), saving the accounts to the app's own keychain")
+            status = store(data, group: nil)
+        }
+        if status != errSecSuccess { log.error("couldn't save the accounts: OSStatus \(status)") }
+    }
+
+    private static func store(_ data: Data, group: String?) -> OSStatus {
+        var query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecAttrAccount as String: accountsKey,
-            kSecAttrAccessGroup as String: group,
         ]
-        if SecItemUpdate(query as CFDictionary, [kSecValueData as String: data] as CFDictionary) == errSecItemNotFound {
-            var item = query
-            item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-            item[kSecValueData as String] = data
-            SecItemAdd(item as CFDictionary, nil)
-        }
+        if let group { query[kSecAttrAccessGroup as String] = group }
+        let status = SecItemUpdate(query as CFDictionary, [kSecValueData as String: data] as CFDictionary)
+        guard status == errSecItemNotFound else { return status }
+        query[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        query[kSecValueData as String] = data
+        return SecItemAdd(query as CFDictionary, nil)
     }
 
     private static func item(_ account: String) -> Data? {

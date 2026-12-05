@@ -1,8 +1,15 @@
 import Foundation
 
 enum ShareInbox {
-    // Per build (Config/Signing.xcconfig), since app groups belong to one Apple team
-    static let group = Bundle.main.object(forInfoDictionaryKey: "WZAppGroup") as? String ?? "group.org.wizardchat.app"
+    // Per build (Config/Signing.xcconfig), since app groups belong to one Apple team; SideStore and AltStore rename
+    // them in ALTAppGroups. Like WizardChatCore's AppGroup, which the share extension doesn't link
+    static let group: String = {
+        let configured = Bundle.main.object(forInfoDictionaryKey: "WZAppGroup") as? String ?? "group.org.wizardchat.app"
+        let renamed = Bundle.main.object(forInfoDictionaryKey: "ALTAppGroups") as? [String] ?? []
+        return ([configured] + renamed).first {
+            FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0) != nil
+        } ?? configured
+    }()
 
     struct RoomEntry: Codable, Identifiable, Hashable {
         let id: String

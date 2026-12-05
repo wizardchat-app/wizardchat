@@ -16,8 +16,7 @@ public final class Runtime: @unchecked Sendable {
 
     /// The app's and its extensions' log files, in the app group so the app can share them all
     public static var logDirectory: URL {
-        let group = Bundle.main.object(forInfoDictionaryKey: "WZAppGroup") as? String ?? "group.org.wizardchat.app"
-        let base = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)
+        let base = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: AppGroup.id)
             ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         return base.appendingPathComponent("logs", isDirectory: true)
     }
