@@ -64,6 +64,7 @@ struct RoomView: View {
     @State private var canPin = false
     @State private var canRedactOthers = false
     @State private var canSendMessage = true
+    @State private var replacementRoom: String?
     @State private var reporting: ChatEntry?
     @State private var deleting: ChatEntry?
     @State private var knockRequest: KnockRequest?
@@ -191,8 +192,12 @@ struct RoomView: View {
                 } else if prefs.typingIndicators && !timeline.typingNames.isEmpty {
                     TypingIndicator(names: timeline.typingNames, ids: timeline.typingIds)
                 }
-                ComposerView(timeline: timeline, room: room, replyTo: $replyTo, editing: $editing, threadRoot: threadRoot) { typing in
-                    if prefs.typingIndicators { timeline.setTyping(typing) }
+                if let replacementRoom {
+                    TombstoneBar(roomId: room.id, replacementRoom: replacementRoom, client: timeline.client)
+                } else {
+                    ComposerView(timeline: timeline, room: room, replyTo: $replyTo, editing: $editing, threadRoot: threadRoot) { typing in
+                        if prefs.typingIndicators { timeline.setTyping(typing) }
+                    }
                 }
             }
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { composerTop = $0 }
@@ -324,6 +329,10 @@ struct RoomView: View {
         }
         .sheet(item: Binding(get: { profileUserId.map(IdentifiedString.init) }, set: { profileUserId = $0?.id })) { item in
             UserProfileSheet(userId: item.id, roomId: room.id)
+        }
+        .task(id: room.isTombstoned) {
+            guard room.isTombstoned else { replacementRoom = nil; return }
+            replacementRoom = (try? await timeline.client.roomSettings(roomId: room.id))?.tombstone?.replacementRoom
         }
         .task { await timeline.start() }
         .onChange(of: prefs.groupImages, initial: true) { _, group in timeline.groupImages = group }
@@ -1596,6 +1605,59 @@ extension MessageText {
             result += part
         }
         return withMentions(result, [], theme: theme, onAccent: style.onAccent)
+    }
+}
+
+private struct TombstoneBar: View {
+    let roomId: String
+    let replacementRoom: String
+    let client: WizardClient
+
+    @EnvironmentObject private var notifier: MessageNotifier
+    @Environment(\.theme) private var theme
+    @State private var joined = false
+    @State private var busy = false
+
+    var body: some View {
+        HStack(spacing: WZ.Space.space4) {
+            Image("ph-arrow-up-regular")
+                .font(.system(size: WZ.SizeIcon.md))
+                .foregroundStyle(theme.textMuted)
+            Text(String(localized: "timeline.roomUpgraded"))
+                .font(.wizard(WZ.FontSize.sm))
+                .foregroundStyle(theme.textPrimary)
+            Spacer(minLength: WZ.Space.space0)
+            Button {
+                Task { await open() }
+            } label: {
+                if busy {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Text(String(localized: joined ? "timeline.viewNewRoom" : "common.join"))
+                }
+            }
+            .font(.wizard(WZ.FontSize.sm, .semibold))
+            .foregroundStyle(theme.control)
+            .disabled(busy)
+        }
+        .padding(WZ.Space.space4)
+        .background(theme.bgTertiary, in: RoundedRectangle(cornerRadius: WZ.Radius.lg, style: .continuous))
+        .padding(.horizontal, WZ.Space.space5)
+        .padding(.bottom, WZ.Space.space2)
+        .task(id: replacementRoom) {
+            joined = (try? await client.roomDetails(roomId: replacementRoom)) != nil
+        }
+    }
+
+    private func open() async {
+        busy = true
+        defer { busy = false }
+        do {
+            let newRoom = try await client.joinUpgradedRoom(roomId: roomId)
+            openRoom(newRoom, notifier: notifier)
+        } catch {
+            CopyToast.shared.show(error.localizedDescription)
+        }
     }
 }
 

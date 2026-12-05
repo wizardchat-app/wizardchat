@@ -9,6 +9,7 @@ struct RoomSettingsView: View {
 
     @EnvironmentObject private var session: MatrixSession
     @EnvironmentObject private var prefs: AppPreferences
+    @EnvironmentObject private var notifier: MessageNotifier
     @Environment(\.dismiss) private var dismiss
     @Environment(\.theme) private var theme
     @State private var name = ""
@@ -23,6 +24,10 @@ struct RoomSettingsView: View {
     @State private var canEditAvatar = false
     @State private var canPin = false
     @State private var canAudit = false
+    @State private var canUpgrade = false
+    @State private var roomVersion: String?
+    @State private var confirmUpgrade = false
+    @State private var upgrading = false
     @State private var bridges: [RoomBridge] = []
     @State private var pinnedCount = 0
     @State private var confirmLeave = false
@@ -157,6 +162,21 @@ struct RoomSettingsView: View {
                     }
                 }
 
+                if canUpgrade, let roomVersion {
+                    Section {
+                        Button { confirmUpgrade = true } label: {
+                            HStack {
+                                Label(String(localized: "room.upgrade.title"), image: "ph-arrow-up-regular")
+                                Spacer(minLength: WZ.Space.space4)
+                                if upgrading { ProgressView().tint(theme.textMuted) }
+                            }
+                        }
+                        .disabled(upgrading)
+                    } footer: {
+                        Text(L10n.format("room.upgrade.currentVersion", roomVersion))
+                    }
+                }
+
                 Section {
                     Button(role: .destructive) { confirmLeave = true } label: {
                         Label(room.isDirect ? String(localized: "room.dm.leaveDm") : String(localized: "room.leaveRoom"),
@@ -186,6 +206,12 @@ struct RoomSettingsView: View {
                         dismiss()
                     }
                 }
+            }
+            .alert(String(localized: "room.upgrade.title"), isPresented: $confirmUpgrade) {
+                Button(String(localized: "room.upgrade.title"), role: .destructive) { Task { await upgrade() } }
+                Button(String(localized: "common.cancel"), role: .cancel) {}
+            } message: {
+                Text(String(localized: "room.upgrade.confirm"))
             }
             .alert(String(localized: "room.reportRoomTitle"), isPresented: $reportingRoom) {
                 TextField(String(localized: "common.reasonOptional"), text: $reportReason)
@@ -274,6 +300,38 @@ struct RoomSettingsView: View {
             canAudit = permissions.kick || permissions.ban || permissions.redactOthers
         }
         bridges = await RoomBridge.load(client: client, roomId: room.id)
+        if !room.isDirect, await session.canSendState("m.room.tombstone", in: room.id) {
+            roomVersion = (try? await client.roomSettings(roomId: room.id))?.roomVersion
+            canUpgrade = roomVersion != nil
+        }
+    }
+
+    private func upgrade() async {
+        upgrading = true
+        defer { upgrading = false }
+        do {
+            let parents = ((try? await client.spaceGraph()) ?? [])
+                .filter { $0.children.contains { $0.roomId == room.id } }
+                .map(\.spaceId)
+            let joinRule = (try? await client.roomSettings(roomId: room.id))?.joinRule
+            let members = (try? await client.members(roomId: room.id)) ?? []
+            let version = try await client.serverCapabilities().defaultRoomVersion
+            let newRoom = try await client.upgradeRoom(roomId: room.id, version: version)
+            await withTaskGroup(of: Void.self) { group in
+                if joinRule != "public" {
+                    for member in members where !member.isInvite && member.userId != session.userId {
+                        group.addTask { try? await client.invite(roomId: newRoom, userId: member.userId) }
+                    }
+                }
+                for parent in parents {
+                    group.addTask { try? await client.addToSpace(spaceId: parent, childId: newRoom, suggested: false) }
+                }
+            }
+            dismiss()
+            openRoom(newRoom, notifier: notifier)
+        } catch {
+            self.error = L10n.format("room.upgrade.failed", error.localizedDescription)
+        }
     }
 
     private func save() async {

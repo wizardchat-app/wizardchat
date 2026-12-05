@@ -36,11 +36,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ProcessLifecycleOwner
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import org.wizardchat.android.LocalSession
 import org.wizardchat.android.LocalPrefs
+import org.wizardchat.android.matrix.canSendState
 import org.wizardchat.android.matrix.displayName
 import org.wizardchat.android.matrix.memberProfile
 import org.wizardchat.android.ui.Avatar
@@ -121,6 +127,7 @@ fun RoomSettingsSheet(room: RoomSummary, client: WizardClient, onDismiss: () -> 
     val context = LocalContext.current
     val session = LocalSession.current
     val prefs = LocalPrefs.current
+    val navigator = LocalNavigator.current
     val scope = rememberCoroutineScope()
     var stack by remember { mutableStateOf(listOf<PeoplePage>()) }
     var name by remember { mutableStateOf("") }
@@ -137,6 +144,9 @@ fun RoomSettingsSheet(room: RoomSummary, client: WizardClient, onDismiss: () -> 
     var canEditAvatar by remember { mutableStateOf(false) }
     var canPin by remember { mutableStateOf(false) }
     var canAudit by remember { mutableStateOf(false) }
+    var roomVersion by remember { mutableStateOf<String?>(null) }
+    var confirmUpgrade by remember { mutableStateOf(false) }
+    var upgrading by remember { mutableStateOf(false) }
     var bridges by remember { mutableStateOf<List<RoomBridge>>(emptyList()) }
     var pinnedCount by remember { mutableStateOf(0) }
     var showJumpToDate by remember { mutableStateOf(false) }
@@ -179,6 +189,38 @@ fun RoomSettingsSheet(room: RoomSummary, client: WizardClient, onDismiss: () -> 
             canAudit = permissions.kick || permissions.ban || permissions.redactOthers
         }
         bridges = loadBridges(session, room.id)
+        if (!room.isDirect && session.canSendState("m.room.tombstone", room.id)) {
+            roomVersion = runCatching { client.roomSettings(room.id) }.getOrNull()?.roomVersion
+        }
+    }
+
+    fun upgrade() {
+        // The old room leaves the room list once it's replaced, taking this sheet and its scope with it
+        ProcessLifecycleOwner.get().lifecycleScope.launch {
+            upgrading = true
+            try {
+                val parents = runCatching { client.spaceGraph() }.getOrDefault(emptyList())
+                    .filter { node -> node.children.any { it.roomId == room.id } }
+                    .map { it.spaceId }
+                val joinRule = runCatching { client.roomSettings(room.id) }.getOrNull()?.joinRule
+                val members = runCatching { client.members(room.id) }.getOrDefault(emptyList())
+                val version = client.serverCapabilities().defaultRoomVersion
+                val newRoom = client.upgradeRoom(room.id, version)
+                coroutineScope {
+                    val invites = if (joinRule == "public") emptyList() else members
+                        .filter { !it.isInvite && it.userId != session.userId }
+                        .map { member -> async { runCatching { client.invite(newRoom, member.userId) } } }
+                    val links = parents.map { parent -> async { runCatching { client.addToSpace(parent, newRoom, false) } } }
+                    (invites + links).awaitAll()
+                }
+                onDismiss()
+                navigator.openRoom(newRoom)
+            } catch (e: Exception) {
+                error = L10n.format("room.upgrade.failed", errorText(e))
+            } finally {
+                upgrading = false
+            }
+        }
     }
 
     fun save() {
@@ -336,6 +378,14 @@ fun RoomSettingsSheet(room: RoomSummary, client: WizardClient, onDismiss: () -> 
                         }
                     }
 
+                    roomVersion?.let { version ->
+                        item {
+                            GroupedSection(footer = L10n.format("room.upgrade.currentVersion", version)) {
+                                ActionRow(tr("room.upgrade.title"), "arrow-up", { confirmUpgrade = true }, enabled = !upgrading)
+                            }
+                        }
+                    }
+
                     item {
                         GroupedSection {
                             ActionRow(
@@ -372,6 +422,15 @@ fun RoomSettingsSheet(room: RoomSummary, client: WizardClient, onDismiss: () -> 
                         }
                     },
                     onDismiss = { confirmResetAvatar = false },
+                )
+            }
+            if (confirmUpgrade) {
+                ConfirmDialog(
+                    title = tr("room.upgrade.title"),
+                    message = tr("room.upgrade.confirm"),
+                    confirmLabel = tr("room.upgrade.title"),
+                    onConfirm = ::upgrade,
+                    onDismiss = { confirmUpgrade = false },
                 )
             }
             if (reportingRoom) {

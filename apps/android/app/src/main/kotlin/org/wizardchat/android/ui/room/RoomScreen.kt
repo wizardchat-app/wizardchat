@@ -127,6 +127,7 @@ import org.wizardchat.android.matrix.canSendMessage
 import org.wizardchat.android.ui.Avatar
 import org.wizardchat.android.ui.BarButton
 import org.wizardchat.android.ui.ConfirmDialog
+import org.wizardchat.android.ui.BarTextButton
 import org.wizardchat.android.ui.CopyToast
 import org.wizardchat.android.ui.L10n
 import org.wizardchat.android.ui.LocalBottomBarInset
@@ -219,6 +220,7 @@ fun RoomScreen(room: RoomSummary, client: WizardClient, onBack: () -> Unit, thre
     var canPin by remember { mutableStateOf(false) }
     var canRedactOthers by remember { mutableStateOf(false) }
     var canSendMessage by remember { mutableStateOf(true) }
+    var replacementRoom by remember { mutableStateOf<String?>(null) }
     var reporting by remember { mutableStateOf<ChatEntry?>(null) }
     var deleting by remember { mutableStateOf<ChatEntry?>(null) }
     var knockRequest by remember { mutableStateOf<KnockRequest?>(null) }
@@ -342,6 +344,9 @@ fun RoomScreen(room: RoomSummary, client: WizardClient, onBack: () -> Unit, thre
             canRedactOthers = it.redactOthers
         }
         canSendMessage = session.canSendMessage(room.id)
+    }
+    LaunchedEffect(room.isTombstoned) {
+        replacementRoom = if (room.isTombstoned) runCatching { client.roomSettings(room.id) }.getOrNull()?.tombstone?.replacementRoom else null
     }
     LaunchedEffect(notifier.eventToFocus) {
         val (roomId, eventId) = notifier.eventToFocus ?: return@LaunchedEffect
@@ -532,16 +537,21 @@ fun RoomScreen(room: RoomSummary, client: WizardClient, onBack: () -> Unit, thre
             } else if (prefs.typingIndicators && timeline.typingNames.isNotEmpty()) {
                 TypingIndicator(timeline.typingNames, timeline.typingIds)
             }
-            ComposerView(
-                timeline = timeline,
-                room = room,
-                replyTo = replyTo,
-                onReplyToChange = { replyTo = it },
-                editing = editing,
-                onEditingChange = { editing = it },
-                onTyping = { typing -> if (prefs.typingIndicators) timeline.setTyping(typing) },
-                threadRoot = threadRoot,
-            )
+            val replacement = replacementRoom
+            if (replacement != null) {
+                TombstoneBar(room.id, replacement, client) { navigator.openRoom(it) }
+            } else {
+                ComposerView(
+                    timeline = timeline,
+                    room = room,
+                    replyTo = replyTo,
+                    onReplyToChange = { replyTo = it },
+                    editing = editing,
+                    onEditingChange = { editing = it },
+                    onTyping = { typing -> if (prefs.typingIndicators) timeline.setTyping(typing) },
+                    threadRoot = threadRoot,
+                )
+            }
         }
     }
     }
@@ -1665,6 +1675,46 @@ internal fun ReportDialog(
             TextButton(onClick = onDismiss) { Text(tr("common.cancel"), style = wizardFont(WZ.FontSize.lg), color = theme.control) }
         },
     )
+}
+
+@Composable
+private fun TombstoneBar(roomId: String, replacementRoom: String, client: WizardClient, onOpen: (String) -> Unit) {
+    val scope = rememberCoroutineScope()
+    var joined by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    LaunchedEffect(replacementRoom) {
+        joined = runCatching { client.roomDetails(replacementRoom) }.isSuccess
+    }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(start = WZ.Space.space5, end = WZ.Space.space5, bottom = WZ.Space.space2)
+            .clip(RoundedCornerShape(WZ.Radius.lg))
+            .background(theme.bgTertiary)
+            .padding(WZ.Space.space4),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4),
+    ) {
+        PhIcon("arrow-up", size = WZ.SizeIcon.md, tint = theme.textMuted)
+        Text(tr("timeline.roomUpgraded"), Modifier.weight(1f), style = wizardFont(WZ.FontSize.sm), color = theme.textPrimary)
+        if (busy) {
+            Spinner(size = WZ.SizeIcon.xs, color = theme.textMuted)
+        } else {
+            BarTextButton(
+                tr(if (joined) "timeline.viewNewRoom" else "common.join"),
+                {
+                    busy = true
+                    scope.launch {
+                        runCatching { client.joinUpgradedRoom(roomId) }
+                            .onSuccess(onOpen)
+                            .onFailure { CopyToast.show(it.message ?: "") }
+                        busy = false
+                    }
+                },
+                bold = true,
+            )
+        }
+    }
 }
 
 @Composable
