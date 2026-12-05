@@ -2,6 +2,7 @@ use std::collections::HashMap;
 
 use eyeball_im::VectorDiff;
 use futures_util::{pin_mut, stream, Stream, StreamExt};
+use matrix_sdk::ruma::events::room::message::{OriginalSyncRoomMessageEvent, Relation};
 use matrix_sdk::{
     ruma::RoomVersionId,
     ruma::{
@@ -404,6 +405,7 @@ impl WizardClient {
         // Thread and unthreaded receipts change nothing the room list watches, so reading a thread
         // (here or on another device) would only show after the room's next event
         let (receipt_sender, receipts) = futures_channel::mpsc::unbounded();
+        let receipt_sender_for_edits = receipt_sender.clone();
         let receipt_handle =
             self.sdk()
                 .add_event_handler(move |event: SyncReceiptEvent, room: Room| {
@@ -426,6 +428,18 @@ impl WizardClient {
                     }
                 });
         let _receipt_guard = self.sdk().event_handler_drop_guard(receipt_handle);
+        let edit_sender = receipt_sender_for_edits;
+        let edit_handle =
+            self.sdk()
+                .add_event_handler(move |event: OriginalSyncRoomMessageEvent, room: Room| {
+                    let sender = edit_sender.clone();
+                    async move {
+                        if matches!(event.content.relates_to, Some(Relation::Replacement(_))) {
+                            let _ = sender.unbounded_send(room.room_id().to_owned());
+                        }
+                    }
+                });
+        let _edit_guard = self.sdk().event_handler_drop_guard(edit_handle);
         // Call memberships also run out without a new event, so rooms in a call are checked
         // again now and then
         let ticks = stream::unfold((), |_| async {
@@ -1340,17 +1354,26 @@ pub(crate) async fn room_extras(room: &Room) -> RoomExtras {
             .await
             .ok()
             .flatten();
-        let tracked = tracked_last_message(room).await;
-        let latest = match tracked {
+        let latest = match tracked_last_message(room).await {
             Some(latest) => Some(latest),
             None => cache
                 .rfind_map_event_in_memory_by(|event| {
                     let value = event.raw().deserialize_as_unchecked::<Value>().ok()?;
-                    last_message_of(&value)
+                    last_message_of(&value).is_some().then_some(value)
                 })
                 .await
                 .ok()
                 .flatten(),
+        };
+        let latest = match latest {
+            Some(event) => {
+                let edit = match str_at(&event, "/event_id") {
+                    Some(id) => latest_edit_content(&cache, id, str_at(&event, "/sender")).await,
+                    None => None,
+                };
+                last_message_of(&with_content(event, edit))
+            }
+            None => None,
         };
         if let Some(mut latest) = latest {
             if let Ok(id) = parse_user_id(&latest.sender) {
@@ -1367,7 +1390,36 @@ pub(crate) async fn room_extras(room: &Room) -> RoomExtras {
     extras
 }
 
-async fn tracked_last_message(room: &Room) -> Option<LastMessage> {
+async fn latest_edit_content(
+    cache: &matrix_sdk::event_cache::RoomEventCache,
+    event_id: &str,
+    sender: Option<&str>,
+) -> Option<Value> {
+    cache
+        .rfind_map_event_in_memory_by(|event| {
+            let value = event.raw().deserialize_as_unchecked::<Value>().ok()?;
+            let relation = value.pointer("/content/m.relates_to")?;
+            let is_edit = str_at(relation, "/rel_type") == Some("m.replace")
+                && str_at(relation, "/event_id") == Some(event_id)
+                && str_at(&value, "/sender") == sender;
+            if !is_edit {
+                return None;
+            }
+            value.pointer("/content/m.new_content").cloned()
+        })
+        .await
+        .ok()
+        .flatten()
+}
+
+fn with_content(mut event: Value, content: Option<Value>) -> Value {
+    if let (Some(content), Some(object)) = (content, event.as_object_mut()) {
+        object.insert("content".to_owned(), content);
+    }
+    event
+}
+
+async fn tracked_last_message(room: &Room) -> Option<Value> {
     use matrix_sdk::latest_events::LatestEventValue;
     let _ = room
         .client()
@@ -1390,7 +1442,7 @@ async fn tracked_last_message(room: &Room) -> Option<LastMessage> {
         }
         _ => return None,
     };
-    last_message_of(&event)
+    last_message_of(&event).is_some().then_some(event)
 }
 
 const PREVIEW_CHARS: usize = 200;
