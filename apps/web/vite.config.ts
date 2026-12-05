@@ -9,15 +9,19 @@ import { vanillaExtractPlugin } from '@vanilla-extract/vite-plugin';
 const readJson = (path: string) =>
   JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf-8'));
 const packageJson = readJson('./package.json');
-// One version for the whole repo, in the root package.json
-const appVersion: string = readJson('../../package.json').version;
+// One version for the whole repo, in the root package.json, with the build number CI adds to it
+const rootPackage = readJson('../../package.json');
+const appVersion: string = rootPackage.version;
+const appBuild: number =
+  rootPackage.buildNumber ??
+  appVersion.split('.').reduce((sum: number, part: string) => sum * 100 + Number(part), 0) * 100;
 
 // Emits version.txt so the running app can notice a new deployment
 function versionFilePlugin(): Plugin {
   return {
     name: 'version-file',
     generateBundle() {
-      this.emitFile({ type: 'asset', fileName: 'version.txt', source: appVersion });
+      this.emitFile({ type: 'asset', fileName: 'version.txt', source: String(appBuild) });
     },
   };
 }
@@ -151,6 +155,7 @@ export default defineConfig(({ mode }) => {
     },
     define: {
       'import.meta.env.APP_VERSION': JSON.stringify(appVersion),
+      'import.meta.env.APP_BUILD': JSON.stringify(appBuild),
       'import.meta.env.DESKTOP': JSON.stringify(desktop),
       'import.meta.env.GIF_API_URL': JSON.stringify(
         process.env.GIF_API_URL ?? 'https://gifs.wizardchat.org'

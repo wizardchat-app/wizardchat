@@ -7,9 +7,9 @@ import { createHash } from 'node:crypto';
 import { cpSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
-const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
-const pkgrel = process.env.PKGREL || '1';
-if (!/^[1-9]\d*$/.test(pkgrel)) throw new Error(`PKGREL must be a positive number, got ${pkgrel}`);
+const { version, buildNumber } = JSON.parse(readFileSync('package.json', 'utf8'));
+const tag = process.env.RELEASE_TAG;
+if (!tag || !buildNumber) throw new Error('run this in a CI release pipeline, after stamp-version');
 const bundle = 'target/release/bundle';
 
 function find(dir, suffix) {
@@ -51,9 +51,9 @@ rmSync(stage, { recursive: true });
 const sha256 = createHash('sha256').update(readFileSync(tarball)).digest('hex');
 const pkgbuild = readFileSync('packaging/aur/wizardchat-bin/PKGBUILD', 'utf8')
   .replace(/^#.*\n/, '')
+  .replace(/^_tag=.*$/m, `_tag=${tag}`)
   .replace(/^_version=.*$/m, `_version=${version}`)
-  .replace(/^pkgver=.*$/m, `pkgver=${version.replaceAll('-', '_')}`)
-  .replace(/^pkgrel=.*$/m, `pkgrel=${pkgrel}`)
+  .replace(/^pkgver=.*$/m, `pkgver=${version}.${buildNumber % 100}`)
   .replace(/^sha256sums=.*$/m, `sha256sums=('${sha256}')`);
 writeFileSync(join(out, 'PKGBUILD'), pkgbuild);
 console.log(`packaged ${tarball} and its PKGBUILD`);

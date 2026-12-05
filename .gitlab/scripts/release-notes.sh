@@ -1,5 +1,4 @@
 #!/bin/sh
-# Writes release-notes.md from the conventional commits since the previous release of the same channel.
 set -e
 
 git fetch --tags
@@ -59,6 +58,9 @@ OTHER=$(echo "$COMMITS" | grep -ivE "^[a-f0-9]+ (feat|fix|perf|refactor|docs|cho
   fi
   printf "\nComparing [%s...%s](https://gitlab.com/%s/-/compare/%s...%s)\n" \
     "$PREV_LABEL" "$RELEASE_TAG" "$CI_PROJECT_PATH" "${PREV_TAG:-}" "$RELEASE_TAG"
+  if [ -n "${PROMOTE_TAG:-}" ]; then
+    printf "\nSame build as [%s](https://gitlab.com/%s/-/releases/%s)\n" "$PROMOTE_TAG" "$CI_PROJECT_PATH" "$PROMOTE_TAG"
+  fi
   section "New Features" "feat(\([^)]*\))?!?:"
   section "Bug Fixes" "fix(\([^)]*\))?!?:"
   section "Performance" "perf(\([^)]*\))?!?:"

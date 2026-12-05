@@ -1,6 +1,3 @@
-// Builds the SideStore / AltStore source (https://faq.altstore.io/developers/make-a-source) from
-// every release with an unsigned .ipa, plus the one being published. The stable source lists stable
-// releases only, the next source everything.
 import { existsSync, readFileSync, statSync } from 'node:fs';
 
 const RAW = 'https://gitlab.com/wizardchat/wizardchat/-/raw/main';
@@ -29,12 +26,10 @@ function iosFacts() {
   };
 }
 
-// Same numbers as apps/ios/scripts/set-version.sh writes into the app
-function versionOf(tag) {
-  const version = tag.replace(/^v/, '');
-  const release = version.replace(/-.*$/, '');
+function versionOf(tag, builtAs = tag) {
+  const release = tag.replace(/^v/, '').replace(/-.*$/, '');
   const [major, minor, patch] = release.split('.').map(Number);
-  const next = version.match(/-next\.(\d+)$/)?.[1];
+  const next = builtAs.match(/-next\.(\d+)$/)?.[1];
   const build = major * 1000000 + minor * 10000 + patch * 100 + (next ? Number(next) : 99);
   return { version: release, buildVersion: String(build) };
 }
@@ -62,6 +57,7 @@ async function publishedIpas(api, project) {
       ? [
           {
             tag: release.tag_name,
+            builtAs: release.description?.match(/Same build as \[(v[\d.]+-next\.\d+)\]/)?.[1],
             date: release.released_at,
             url: link.direct_asset_url ?? link.url,
           },
@@ -70,10 +66,11 @@ async function publishedIpas(api, project) {
   });
 }
 
-export async function sidestoreSources({ api, project, tag, ipaFile, ipaUrl }) {
+export async function sidestoreSources({ api, project, tag, builtAs, ipaFile, ipaUrl }) {
   const facts = iosFacts();
   const current = {
     tag,
+    builtAs,
     date: new Date().toISOString(),
     url: ipaUrl,
     size: statSync(ipaFile).size,
@@ -85,7 +82,7 @@ export async function sidestoreSources({ api, project, tag, ipaFile, ipaUrl }) {
     releases.map(async (release) => ({
       tag: release.tag,
       entry: {
-        ...versionOf(release.tag),
+        ...versionOf(release.tag, release.builtAs),
         date: release.date,
         localizedDescription: notesOf(release.tag),
         downloadURL: release.url,

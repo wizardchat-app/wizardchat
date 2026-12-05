@@ -1,6 +1,4 @@
 #!/bin/sh
-# Creates the GitLab release, and with it the tag, with the notes and the installers. Safe to retry: an
-# existing release is left as it is.
 set -e
 
 if [ "$DRY_RUN" = "true" ]; then

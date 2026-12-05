@@ -6,12 +6,13 @@ stages:
   - release
 
 variables:
-  CHANNEL:
-    value: none
-    options: [none, next, stable]
-    description: Release this commit of main as next or stable. none only runs the checks.
+  RELEASE:
+    value: checks only
+    options: [checks only, new next release, promote newest next to stable]
+    description: >-
+      A new next release builds and publishes this commit of main for testing. Promoting makes the newest next the
+      stable release without building anything; it has to be the latest commit of main.
   DRY_RUN: 'false'
-  PKGREL: '1'
   CARGO_HOME: $CI_PROJECT_DIR/.cargo
   RUSTUP_HOME: $CI_PROJECT_DIR/.rustup
   CARGO_TERM_COLOR: always
@@ -32,7 +33,6 @@ workflow:
     - if: '$CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS'
       when: never
     - if: '$CI_COMMIT_BRANCH'
-    - if: '$CI_COMMIT_TAG && $CI_PIPELINE_SOURCE == "web"'
 
 .node-cache:
   cache:
@@ -77,25 +77,39 @@ workflow:
 
 .branch-rules:
   rules:
-    - if: '$CHANNEL == "next" || $CHANNEL == "stable"'
+    - if: '$RELEASE != "checks only"'
       when: never
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_COMMIT_BRANCH'
 
 .release-rules:
   rules:
-    - if: '$CI_PIPELINE_SOURCE != "web"'
+    - if: '$CI_COMMIT_BRANCH != $CI_DEFAULT_BRANCH || ($CI_PIPELINE_SOURCE != "web" && $CI_PIPELINE_SOURCE != "pipeline")'
       when: never
-    - if: '($CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CHANNEL == "stable") || $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/'
+    - if: '$RELEASE == "promote newest next to stable"'
       variables:
+        RELEASE_KIND: stable
         PAGES_PROJECT: wizardchat
         WEB_URL: https://app.wizardchat.org
         RELEASE_NAME: Release
-    - if: '($CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CHANNEL == "next") || $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+-next\.\d+$/'
+    - if: '$RELEASE == "new next release"'
       variables:
+        RELEASE_KIND: next
         PAGES_PROJECT: wizardchat-next
         WEB_URL: https://next.wizardchat.org
         RELEASE_NAME: Pre-release
+
+.next-rules:
+  rules:
+    - if: '$CI_COMMIT_BRANCH != $CI_DEFAULT_BRANCH || ($CI_PIPELINE_SOURCE != "web" && $CI_PIPELINE_SOURCE != "pipeline")'
+      when: never
+    - if: '$RELEASE == "new next release"'
+
+.stable-rules:
+  rules:
+    - if: '$CI_COMMIT_BRANCH != $CI_DEFAULT_BRANCH || ($CI_PIPELINE_SOURCE != "web" && $CI_PIPELINE_SOURCE != "pipeline")'
+      when: never
+    - if: '$RELEASE == "promote newest next to stable"'
 
 .stamp-version:
   script:

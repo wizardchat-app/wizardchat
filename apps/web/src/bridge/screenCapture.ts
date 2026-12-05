@@ -72,7 +72,7 @@ function pickSource(): Promise<Choice> {
   });
 }
 
-const AUDIO_WORKLET_URL = `/assets/screen-share/worklet.js?v=${import.meta.env.APP_VERSION}`;
+const AUDIO_WORKLET_URL = `/assets/screen-share/worklet.js?v=${import.meta.env.APP_BUILD}`;
 
 async function audioTrack(channel: Channel<ArrayBuffer>) {
   const context = new AudioContext({ sampleRate: 48000 });

@@ -9,14 +9,10 @@ plugins {
 
 val packages = rootProject.layout.projectDirectory.dir("../../packages")
 
-// 26.12.2-next.1 -> 26120201, 26.12.2 -> 26120299
-val appVersion: String = Regex("\"version\"\\s*:\\s*\"([^\"]+)\"")
-    .find(rootProject.file("../../package.json").readText())!!.groupValues[1]
-val appVersionCode: Int = Regex("^(\\d+)\\.(\\d+)\\.(\\d+)(?:-next\\.(\\d+))?").find(appVersion)!!
-    .destructured.let { (major, minor, patch, next) ->
-        major.toInt() * 1_000_000 + minor.toInt() * 10_000 + patch.toInt() * 100 +
-            (next.toIntOrNull() ?: 99)
-    }
+val rootPackage: String = rootProject.file("../../package.json").readText()
+val appVersion: String = Regex("\"version\"\\s*:\\s*\"([^\"]+)\"").find(rootPackage)!!.groupValues[1]
+val appVersionCode: Int = Regex("\"buildNumber\"\\s*:\\s*(\\d+)").find(rootPackage)?.groupValues?.get(1)?.toInt()
+    ?: appVersion.split('.').fold(0) { sum, part -> sum * 100 + part.toInt() } * 100
 
 val keystoreProperties = Properties().apply {
     val file = rootProject.file("keystore.properties")
@@ -32,7 +28,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = appVersionCode
-        versionName = appVersion.substringBefore('-')
+        versionName = appVersion
         ndk { abiFilters += "arm64-v8a" }
     }
 

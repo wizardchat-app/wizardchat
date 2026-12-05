@@ -1,8 +1,4 @@
 #!/bin/sh
-# Builds the iOS app in apps/ios. With IOS_DISTRIBUTION_P12 set, it signs for the App Store with that Apple
-# Distribution certificate (.p12, base64; password in IOS_DISTRIBUTION_P12_PASSWORD) and App Store profiles it finds
-# or creates through the App Store Connect API key (APPLE_API_KEY, APPLE_API_ISSUER, APPLE_API_KEY_P8), then uploads
-# to TestFlight, or only validates the build on dry runs. Without it, it builds unsigned. Either way it writes the sideloading .ipa.
 set -e
 
 VERSION=$(node -p "require('../../package.json').version")

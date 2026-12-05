@@ -22,6 +22,7 @@ export interface ReleaseAssets {
 interface Feed {
   version?: string;
   platforms?: Record<string, { url?: string }>;
+  downloads?: Record<DesktopAsset, string>;
 }
 
 function assetsFrom(feed: Feed): ReleaseAssets {
@@ -29,6 +30,7 @@ function assetsFrom(feed: Feed): ReleaseAssets {
   const dir = (url('windows-x86_64') ?? url('linux-x86_64') ?? '').replace(/[^/]*$/, '');
   const v = feed.version;
   if (!v || !dir || v.includes('-next')) throw new Error('Unexpected release feed');
+  if (feed.downloads) return { version: v, links: feed.downloads };
   return {
     version: v,
     links: {

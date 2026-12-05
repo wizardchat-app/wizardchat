@@ -1,10 +1,6 @@
-# Signing the desktop updates needs the CI variables TAURI_SIGNING_PRIVATE_KEY,
-# TAURI_SIGNING_PRIVATE_KEY_PASSWORD and TAURI_UPDATER_PUBKEY, signing and notarizing the macOS app
-# APPLE_CERTIFICATE, APPLE_CERTIFICATE_PASSWORD, APPLE_SIGNING_IDENTITY, APPLE_API_KEY,
-# APPLE_API_ISSUER and APPLE_API_KEY_P8 (docs/BUILDING.md)
 .desktop-build:
   stage: build
-  extends: [.release-rules, .rust-cache]
+  extends: [.next-rules, .rust-cache]
   tags: [saas-linux-large-amd64]
   needs: [release-version]
   variables:
@@ -81,16 +77,13 @@ build-desktop-linux:
     - node apps/desktop/scripts/release-config.mjs
     - npm run tokens
     - npm run build:release -w @wizardchat/desktop -- --bundles appimage,deb
-    # RPM versions can't contain '-': a pre-release 26.12.1-next.1 becomes 26.12.1 with release 0.next.1
-    - |
-      RPM_CONFIG=$(node -p "const [v, pre] = require('./package.json').version.split('-'); JSON.stringify(pre ? { version: v, bundle: { linux: { rpm: { release: '0.' + pre } } } } : {})")
-      npm run tauri -w @wizardchat/desktop -- bundle --bundles rpm --config src-tauri/tauri.release.conf.json --config "$RPM_CONFIG"
+    - npm run tauri -w @wizardchat/desktop -- bundle --bundles rpm --config src-tauri/tauri.release.conf.json
     - node apps/desktop/scripts/package-linux.mjs
     - sccache --show-stats
 
 build-desktop-arch:
   stage: build
-  extends: .release-rules
+  extends: .next-rules
   image: archlinux:base-devel
   needs: [build-desktop-linux]
   script:
@@ -105,7 +98,7 @@ build-desktop-arch:
 
 build-desktop-flatpak:
   stage: build
-  extends: .release-rules
+  extends: .next-rules
   image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
   needs: [build-desktop-linux]
   variables:
@@ -163,26 +156,39 @@ publish-desktop:
   resource_group: desktop-feed
   needs:
     - release-version
-    - build-desktop-mac
-    - build-desktop-linux
-    - build-desktop-win
-    - build-desktop-arch
-    - build-desktop-flatpak
-    - build-android
-    - build-ios
+    - job: build-desktop-mac
+      optional: true
+    - job: build-desktop-linux
+      optional: true
+    - job: build-desktop-win
+      optional: true
+    - job: build-desktop-arch
+      optional: true
+    - job: build-desktop-flatpak
+      optional: true
+    - job: build-android
+      optional: true
+    - job: build-ios
+      optional: true
     - job: build-fdroid
       artifacts: false
       optional: true
     - job: build-web-release
       artifacts: false
+      optional: true
     - job: build-docker
       artifacts: false
+      optional: true
+    - job: promote-docker
+      artifacts: false
+      optional: true
     - job: release-notes
       artifacts: false
     - job: cleanup-next
       artifacts: false
       optional: true
   script:
+    - if [ -n "$PROMOTE_TAG" ]; then node .gitlab/scripts/fetch-release.mjs; fi
     - node .gitlab/scripts/publish-desktop.mjs
   artifacts:
     paths:

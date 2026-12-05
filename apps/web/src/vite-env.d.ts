@@ -2,6 +2,7 @@
 
 interface ImportMetaEnv {
   readonly APP_VERSION: string;
+  readonly APP_BUILD: number;
   readonly APP_HOME_URL: string;
   readonly GIF_API_URL: string;
   readonly DESKTOP: boolean;
@@ -64,6 +65,7 @@ interface DesktopAPI {
   >;
   onUpdateDownloaded?: (cb: () => void) => void;
   installUpdate?: () => void;
+  getUpdateChannel?: () => Promise<'stable' | 'next' | null>;
   getPlatform?: () => string;
   setTitleBarTheme?: (background: string, foreground: string) => void;
   getWindowSettings?: () => Promise<DesktopWindowSettings>;

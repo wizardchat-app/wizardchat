@@ -17,7 +17,7 @@ rust-check:
   image: node:22-bookworm
   tags: [saas-linux-large-amd64]
   rules:
-    - if: '$CHANNEL == "next" || $CHANNEL == "stable"'
+    - if: '$RELEASE != "checks only"'
       when: never
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes:

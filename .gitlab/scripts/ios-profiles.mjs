@@ -1,6 +1,3 @@
-// Finds or creates an App Store profile for each bundle ID with the distribution certificate of the given serial
-// number, through the App Store Connect API, and writes them as <bundle ID>.mobileprovision into the output directory.
-// Usage: node ios-profiles.mjs <key.p8> <certificate serial> <output directory> <bundle ID>...
 import { createPrivateKey, sign } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

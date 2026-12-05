@@ -160,6 +160,7 @@ pub fn run() {
         .manage(global_keys::GlobalKeys::default())
         .manage(keep_awake::KeepAwake::default())
         .manage(update::PendingUpdate::default())
+        .manage(update::UpdateChannel::default())
         .manage(screen_share::Capture::default())
         .manage(media_stream::Streams::default())
         .manage(browser_call::BrowserCall::default())
@@ -241,6 +242,7 @@ pub fn run() {
             tray::set_tray_state,
             update::update_ready,
             update::install_update,
+            update::update_channel,
             screen_share::screen_capture_supported,
             screen_share::desktop_sources,
             screen_share::start_screen_capture,

@@ -1,4 +1,4 @@
-const VERSION = `?v=${import.meta.env.APP_VERSION}`;
+const VERSION = `?v=${import.meta.env.APP_BUILD}`;
 const WASM_URL = `/assets/denoise/denoise.wasm${VERSION}`;
 const WORKLET_URL = `/assets/denoise/worklet.js${VERSION}`;
 

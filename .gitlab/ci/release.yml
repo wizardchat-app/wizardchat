@@ -1,4 +1,3 @@
-# Run pipeline on main with CHANNEL next or stable to release the version in package.json
 release-version:
   stage: prepare
   extends: .release-rules
@@ -29,9 +28,35 @@ create-release:
   stage: release
   extends: .release-rules
   image: registry.gitlab.com/gitlab-org/release-cli:latest
-  needs: [release-version, release-notes, build-docker, deploy, publish-desktop]
+  needs:
+    - release-version
+    - release-notes
+    - job: build-docker
+      optional: true
+    - job: promote-docker
+      artifacts: false
+      optional: true
+    - deploy
+    - publish-desktop
   script:
     - sh .gitlab/scripts/create-release.sh
+
+promote-to-stable:
+  stage: release
+  needs: [create-release]
+  rules:
+    - if: '$CI_COMMIT_BRANCH != $CI_DEFAULT_BRANCH || ($CI_PIPELINE_SOURCE != "web" && $CI_PIPELINE_SOURCE != "pipeline") || $DRY_RUN == "true"'
+      when: never
+    - if: '$RELEASE == "new next release"'
+      when: manual
+      allow_failure: true
+  inherit:
+    variables: false
+  variables:
+    RELEASE: promote newest next to stable
+  trigger:
+    project: $CI_PROJECT_PATH
+    branch: $CI_DEFAULT_BRANCH
 
 cleanup-next:
   stage: build
@@ -41,10 +66,8 @@ cleanup-next:
   variables:
     NEXT_KEEP: '20'
   rules:
-    - if: '$CI_PIPELINE_SOURCE != "web" || $CI_COMMIT_BRANCH != $CI_DEFAULT_BRANCH'
-      when: never
     - if: '$CLEANUP_TOKEN == null || $CLEANUP_TOKEN == ""'
       when: never
-    - if: '$CHANNEL == "next" || $CHANNEL == "stable"'
+    - !reference [.next-rules, rules]
   script:
     - node .gitlab/scripts/cleanup-next.mjs

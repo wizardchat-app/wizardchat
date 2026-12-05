@@ -113,7 +113,7 @@ export function installLogCapture(): void {
   if (import.meta.env.DESKTOP) return;
   storing = true;
   appendLog(
-    `INFO web: WizardChat ${import.meta.env.APP_VERSION ?? 'unknown'} ${navigator.userAgent}`
+    `INFO web: WizardChat ${import.meta.env.APP_VERSION ?? 'unknown'} (${import.meta.env.APP_BUILD}) ${navigator.userAgent}`
   );
   database = openDatabase().then((db) => {
     if (db) prune(db);

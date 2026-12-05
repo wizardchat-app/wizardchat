@@ -1,11 +1,3 @@
-// Publishes a desktop release from the CI build artifacts: uploads the installers and update bundles
-// to the GitLab package registry (`wizardchat-desktop/<tag>/`) and writes the update feed the apps
-// check (`wizardchat-desktop/<channel>/latest.json`), stable releases to stable and next releases to
-// next. The installers are listed in desktop-assets.json for the release page. Uploading again
-// replaces the files, so the job is safe to retry.
-// The Linux tarball's PKGBUILD goes next to the feed (`<channel>/PKGBUILD`) for Arch users, and the
-// Android APKs too (`<channel>/WizardChat_arm64.apk`), a fixed link per channel for Obtainium, and the
-// SideStore source for the iOS build (`<channel>/sidestore.json`); a stable release goes to both sources.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { sidestoreSources } from './sidestore-source.mjs';
@@ -15,11 +7,16 @@ const {
   CI_PROJECT_ID: project,
   CI_JOB_TOKEN: token,
   RELEASE_TAG: tag,
+  RELEASE_VERSION: version,
+  RELEASE_BUILD: build,
+  PROMOTE_TAG: builtAs,
   DRY_RUN: dryRun,
 } = process.env;
-if (!api || !project || !token || !tag) throw new Error('run this in a CI release pipeline');
+if (!api || !project || !token || !tag || !version || !build) {
+  throw new Error('run this in a CI release pipeline');
+}
 
-const version = tag.replace(/^v/, '');
+const channel = tag.includes('-next') ? 'next' : 'stable';
 const bundle = 'target/release/bundle';
 const registry = `${api}/projects/${project}/packages/generic/wizardchat-desktop`;
 
@@ -57,7 +54,6 @@ async function upload(file, folder = tag, name = basename(file)) {
   return url;
 }
 
-// Each platform's update bundle with the signature the build wrote next to it
 const updates = {
   'darwin-aarch64': find('macos', '.app.tar.gz', macBundle('aarch64')),
   'darwin-x86_64': find('macos', '.app.tar.gz', macBundle('x86_64')),
@@ -76,9 +72,16 @@ const installers = [
   find('ios', '.ipa', 'target'),
 ];
 
+const pkgbuildFile = join(bundle, 'tarball/PKGBUILD');
+if (channel === 'stable') {
+  const pkgbuild = readFileSync(pkgbuildFile, 'utf8')
+    .replace(/^_tag=.*$/m, `_tag=${tag}`)
+    .replace(/^pkgver=.*$/m, `pkgver=${version}`);
+  writeFileSync(pkgbuildFile, pkgbuild);
+}
+
 const platforms = {};
 for (const [platform, file] of Object.entries(updates)) {
-  // Both Macs' bundles are called WizardChat.app.tar.gz
   const name = platform.startsWith('darwin-')
     ? `WizardChat_${version}_${platform.slice('darwin-'.length)}.app.tar.gz`
     : basename(file);
@@ -103,18 +106,31 @@ const assets = downloads.map((file) => ({
 }));
 writeFileSync('desktop-assets.json', JSON.stringify(assets));
 
-const notesFile = `whatsnew/${version.replace(/-.*$/, '')}.md`;
+const link = (file) => `${registry}/${tag}/${encodeURIComponent(basename(file))}`;
+const notesFile = `whatsnew/${version}.md`;
 const feed = JSON.stringify({
   version,
+  build: Number(build),
+  tag,
   notes: existsSync(notesFile)
     ? readFileSync(notesFile, 'utf8').replace(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/, '')
     : '',
   pub_date: new Date().toISOString(),
   platforms,
+  downloads: {
+    windows: platforms['windows-x86_64'].url,
+    'mac-arm': link(installers[0]),
+    'mac-intel': link(installers[1]),
+    appimage: platforms['linux-x86_64'].url,
+    deb: platforms['linux-x86_64-deb'].url,
+    rpm: platforms['linux-x86_64-rpm'].url,
+    arch: link(find('arch', '.pkg.tar.zst')),
+    flatpak: link(find('flatpak', '.flatpak')),
+    tarball: link(find('tarball', '.tar.gz')),
+  },
 });
 const feedFile = join(bundle, 'latest.json');
 writeFileSync(feedFile, feed);
-const channel = version.includes('-next') ? 'next' : 'stable';
 await upload(feedFile, channel, 'latest.json');
 
 for (const apk of findAll('android', '.apk', 'target')) {
@@ -126,6 +142,7 @@ const sources = await sidestoreSources({
   api,
   project,
   tag,
+  builtAs: builtAs || undefined,
   ipaFile,
   ipaUrl: `${registry}/${tag}/${encodeURIComponent(basename(ipaFile))}`,
 });
@@ -136,6 +153,5 @@ for (const [name, source] of Object.entries(sources)) {
   await upload(file, name, 'sidestore.json');
 }
 
-const pkgbuildFile = join(bundle, 'tarball/PKGBUILD');
 await upload(pkgbuildFile);
 await upload(pkgbuildFile, channel, 'PKGBUILD');

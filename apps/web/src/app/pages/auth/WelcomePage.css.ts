@@ -67,6 +67,11 @@ export const footerLink = style({
   },
 });
 
+export const footerText = style({
+  fontSize: vars.font.size.sm,
+  color: vars.color.textMuted,
+});
+
 export const formSection = style({
   width: '100%',
   display: 'flex',

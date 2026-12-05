@@ -1,5 +1,6 @@
-# CI fills in _version, pkgver, pkgrel and sha256sums and publishes this with every release (docs/BUILDING.md)
+# CI fills in _tag, _version, pkgver and sha256sums and publishes this with every release (docs/BUILDING.md)
 pkgname=wizardchat-bin
+_tag=v0.0.0
 _version=0.0.0
 pkgver=0.0.0
 pkgrel=1
@@ -12,7 +13,7 @@ optdepends=('gst-plugins-bad: voice and video calls' 'gst-libav: more video form
 provides=('wizardchat')
 conflicts=('wizardchat')
 options=('!debug')
-source=("https://gitlab.com/api/v4/projects/wizardchat%2Fwizardchat/packages/generic/wizardchat-desktop/v${_version}/wizardchat-${_version}-linux-x86_64.tar.gz")
+source=("https://gitlab.com/api/v4/projects/wizardchat%2Fwizardchat/packages/generic/wizardchat-desktop/${_tag}/wizardchat-${_version}-linux-x86_64.tar.gz")
 sha256sums=('SKIP')
 
 package() {

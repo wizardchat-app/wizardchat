@@ -8,55 +8,76 @@
 | Android | `npm run android:build` | `apps/android/app/build/outputs/apk/gplay/release/app-gplay-release.apk` |
 
 Releases upload to TestFlight from CI. To upload by hand, `npm run ios:release` builds the release core and opens
-Xcode: choose **Any iOS Device**, then **Product -> Archive** and **Distribute App**. Raise the version in `package.json` first, since the build
-number comes from it and App Store Connect rejects one it already has.
+Xcode: choose **Any iOS Device**, then **Product -> Archive** and **Distribute App**. Raise the version in
+`package.json` first, since the build number comes from it (`26.12.4` builds `26120400`) and App Store Connect rejects
+one it already has.
 
 ## Releases
 
-`package.json` holds the version being worked on, and releases are made from it:
+Every build is a next release; a stable release promotes the newest next, so stable users get exactly what testers
+had, without building anything. `package.json` holds the version being worked on:
 
 1. At the start of a version, bump `package.json` to it (`npm version <version> --no-git-tag-version`) and commit it
    as `chore(release): prepare v<version>`.
-2. Start a release from **Build -> Pipelines -> Run pipeline** on `main` and pick the **CHANNEL**: `next` releases
-   `26.12.4-next.1`, then `-next.2` and so on, counting up from the existing tags; `stable` releases `26.12.4`. It's
-   `none` by default, which only runs the checks. Add `DRY_RUN=true` to try a release without publishing.
-3. After the stable release, bump `package.json` to the next version.
+2. Release a next from **Build -> Pipelines -> Run pipeline** on `main` with **RELEASE** `new next release`. It tags
+   `v26.12.4-next.1`, then `-next.2` and so on, counting up from the existing tags.
+3. To release the newest next as stable, click **promote-to-stable** in its pipeline, or run the pipeline with
+   **RELEASE** `promote newest next to stable`. It tags `v26.12.4` on the same commit, so the next must be on the
+   latest commit of `main`: to release later changes, release them as a next first, then promote that.
+4. After the stable release, bump `package.json` to the next version.
 
-The pipeline first checks that the commit is the latest on `main` and that the version isn't released yet, then builds
-everything. Only when all builds pass does it publish, and the tag is created last, with the GitLab release. The release:
+`checks only`, the default, only runs the checks. Add `DRY_RUN=true` to try a release without publishing.
 
-- builds the web app and deploys it, stable to <https://app.wizardchat.org>, next to <https://next.wizardchat.org>
-- pushes the Docker image to the container registry
-- builds the desktop apps for macOS, Windows and Linux and publishes them with the update feed the installed apps check.
-  Linux gets an AppImage, `.deb` and `.rpm`, which install their updates, and a tarball, its `PKGBUILD` (from
-  `packaging/aur/wizardchat-bin/`) and the Arch package built from it, which point to the new release instead
-  (`apps/desktop/scripts/package-linux.mjs`). Like the web app, stable installs only get stable releases and next
-  installs only next ones. The `PKGBUILD` gets `pkgrel=1`; when the package of a release has to change, run the
-  pipeline on the release's tag with `PKGREL=2` (then 3, ...), which rebuilds and republishes that release
+Every app carries the plain version (`26.12.4`) and a build number: `26.12.4-next.3` builds `26120403`, which Android
+uses as its versionCode, iOS and macOS as their build number, the rpm as its release (`3`) and the desktop updater to
+order releases. Local builds get `…00`. CI writes both into `package.json` (`.gitlab/scripts/release-version.sh`,
+`.gitlab/scripts/stamp-version.mjs`). Only when all builds pass does a release publish, and the tag is created last,
+with the GitLab release. A next release:
+
+- builds the web app and deploys it to <https://next.wizardchat.org>
+- pushes the Docker image to the container registry as `v26.12.4-next.3` and `next`
+- builds the desktop apps for macOS, Windows and Linux and publishes them with the next update feed. Linux gets an
+  AppImage, `.deb` and `.rpm`, which install their updates, and a tarball, its `PKGBUILD` (from
+  `packaging/aur/wizardchat-bin/`, `pkgver=26.12.4.3`) and the Arch package built from it, which point to the new
+  release instead (`apps/desktop/scripts/package-linux.mjs`)
 - repackages the Linux tarball as a Flatpak bundle on the GNOME runtime (`packaging/flatpak/`, x86_64 only), which
-  installs the runtime from Flathub and, like the tarball, points to the new release.
+  installs the runtime from Flathub and, like the tarball, points to the new release
 - builds two signed Android APKs (arm64) and lists them with the installers, for people who don't use Google Play: the
   `gplay` flavor (`WizardChat_<version>_arm64.apk`) and the `fdroid` flavor without Google code
   (`WizardChat_<version>_arm64_foss.apk`). Both also go to a fixed link per channel
   (`wizardchat-desktop/<channel>/WizardChat_arm64.apk` and `..._foss.apk`), which Obtainium can follow, since it can't
   tell next releases from stable ones on the releases page
-- uploads the `gplay` bundle to Google Play (`publish-play` in `.gitlab/ci/mobile.yml`, `.gitlab/scripts/play-upload.py`),
-  to the track in `PLAY_TRACK` for the channel (both on `beta`, open testing, for now; builds are promoted to
-  production by hand in Play Console), with fixed release notes
-- with a stable release, rebuilds our own F-Droid repository (`.gitlab/ci/fdroid.yml`, `.gitlab/scripts/fdroid-repo.sh`)
-  and publishes it on the project's GitLab Pages: the Google-free APK of this and the previous two stable releases, the
-  metadata from `packaging/fdroid/` and the store screenshots, signed with the repository key
-- archives the iOS app and uploads it to TestFlight (`.gitlab/scripts/build-ios.sh`, `apps/ios/Config/ExportOptions.plist`);
-  testers get it once it's added to their TestFlight group
-- builds an iOS `.ipa` for sideloading and lists it with the installers. The SideStore / AltStore source
-  (`wizardchat-desktop/<channel>/sidestore.json`, from `.gitlab/scripts/sidestore-source.mjs`) lists it with every
-  earlier release's: stable releases go to both channels' sources, next releases only to next
-- creates the tag and the GitLab release with the notes from the commits and the installers
+- uploads the `gplay` bundle to Google Play's open testing track (`publish-play` in `.gitlab/ci/mobile.yml`,
+  `.gitlab/scripts/play-upload.py`), with fixed release notes
+- archives the iOS app and uploads it to TestFlight (`.gitlab/scripts/build-ios.sh`,
+  `apps/ios/Config/ExportOptions.plist`); testers get it once it's added to their TestFlight group
+- builds an iOS `.ipa` for sideloading and lists it with the installers, in the next SideStore / AltStore source
+  (`wizardchat-desktop/<channel>/sidestore.json`, from `.gitlab/scripts/sidestore-source.mjs`) with every earlier
+  release's
 - deletes all but the newest 20 next releases (`NEXT_KEEP` in `cleanup-next`, `.gitlab/scripts/cleanup-next.mjs`)
   with their tag, installers in the package registry and Docker image tag, before the new release is published.
   Stable releases and the channel folders aren't touched. It needs `CLEANUP_TOKEN`, a project access token with the
   Maintainer role and the `api` scope (masked, protected), and is skipped without it; a dry run only lists what it would
   delete
+- creates the tag and the GitLab release with the notes from the commits and the installers
+
+A stable release builds nothing and ships the next's files:
+
+- tags the next's Docker image as `v26.12.4` and `latest` and deploys the web app inside it to
+  <https://app.wizardchat.org> (`promote-docker` in `.gitlab/ci/web.yml`)
+- publishes the next's installers, apps and update bundles again under its own tag
+  (`.gitlab/scripts/fetch-release.mjs`), with the stable update feed, the fixed APK links and the stable SideStore
+  source, and the next's `PKGBUILD` as the stable one (`pkgver=26.12.4`, `pkgrel=1`)
+- moves the next's build on Google Play from open testing to production, to everyone, or with `PLAY_USER_FRACTION=0.2`
+  (for example) to that share of users first
+- rebuilds our own F-Droid repository (`.gitlab/ci/fdroid.yml`, `.gitlab/scripts/fdroid-repo.sh`) and publishes it on
+  the project's GitLab Pages: the Google-free APK of this and the previous two stable releases, the metadata from
+  `packaging/fdroid/` and the store screenshots, signed with the repository key
+- doesn't touch TestFlight or the App Store yet; later it'll submit the next's TestFlight build for review
+- creates the tag and the GitLab release, whose notes name the next it ships
+
+A desktop install keeps the channel it starts with: stable when it's no newer than the stable release, next otherwise
+(`apps/desktop/src-tauri/src/update.rs`). To switch, install the other channel's build from the releases page.
 
 The "What's new" notes in the apps come from `whatsnew/<version>.md`, with translations in `whatsnew/<version>.<lang>.md`.
 Each section starts with a `##` heading. Optional frontmatter sets the release date
@@ -101,10 +122,10 @@ keystore, `base64 -i wizardchat-release.jks`) and `ANDROID_KEYSTORE_PASSWORD`; t
 
 Google Play re-signs the bundle with its app signing key; ours is the upload key. The Play upload uses a Google Cloud
 service account with the Google Play Android Developer API enabled, invited in Play Console under **Users and
-permissions** with **Release apps to testing tracks** for WizardChat only. Its JSON key goes base64-encoded into the
-masked, protected variable `PLAY_SERVICE_ACCOUNT_JSON_BASE64` (`base64 -i key.json | tr -d '\n'`); without it, the
-upload is skipped. Releasing to production needs **Release to production, exclude devices, and use Play App Signing**
-and `PLAY_TRACK: production`. To upload without rolling out, run the pipeline with `PLAY_RELEASE_STATUS=draft`.
+permissions** with **Release apps to testing tracks** and, for stable releases, **Release to production, exclude
+devices, and use Play App Signing**, for WizardChat only. Its JSON key goes base64-encoded into the masked, protected
+variable `PLAY_SERVICE_ACCOUNT_JSON_BASE64` (`base64 -i key.json | tr -d '\n'`); without it, the upload is skipped. To
+upload without rolling out, run the pipeline with `PLAY_RELEASE_STATUS=draft`.
 
 Both build the `gplay` flavor, which gets push notifications through Firebase. Its config in
 `apps/android/app/src/gplay/res/values/firebase.xml` comes from the Firebase project's `google-services.json`. The

@@ -196,14 +196,7 @@ function WelcomeContent({ canGoBack }: { canGoBack: boolean }) {
         >
           {t('settings.about.privacyPolicy')}
         </a>
-        <a
-          href={`${GITLAB_URL}/-/releases/v${version}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={css.footerLink}
-        >
-          v{displayVersion(version)}
-        </a>
+        <span className={css.footerText}>v{displayVersion(version)}</span>
         <a
           href="https://matrix.org"
           target="_blank"

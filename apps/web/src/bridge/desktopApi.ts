@@ -95,6 +95,7 @@ export const desktopApi: DesktopAPI = {
   installUpdate() {
     void invoke('install_update');
   },
+  getUpdateChannel: () => invoke<'stable' | 'next' | null>('update_channel'),
   getWindowSettings: () => invoke<DesktopWindowSettings>('window_settings'),
   setWindowSettings: (patch) => invoke<DesktopWindowSettings>('set_window_settings', { patch }),
   setTrayState(state) {
