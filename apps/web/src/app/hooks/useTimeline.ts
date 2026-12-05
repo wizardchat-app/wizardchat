@@ -28,6 +28,7 @@ import type { ItemRange } from '@/app/hooks/useVirtualPaginator';
 export type { EventEntry };
 
 const PAGINATION_LIMIT = 80;
+const PAGE_EVENTS = 30;
 const PAGINATION_TIMEOUT_MS = 25000;
 
 const JOIN_CHANGES = new Set(['Joined', 'InvitationAccepted']);
@@ -661,7 +662,7 @@ export function useTimeline(
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       const reachedStart = await Promise.race([
-        tl.paginateBack(PAGINATION_LIMIT),
+        tl.paginateBack(PAGE_EVENTS),
         new Promise<never>((_, reject) => {
           timer = setTimeout(
             () => reject(new Error('Scrollback request timed out')),

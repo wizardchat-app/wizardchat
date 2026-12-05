@@ -1,5 +1,5 @@
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{HashMap, HashSet, VecDeque},
     future::IntoFuture,
     sync::Arc,
 };
@@ -17,7 +17,7 @@ use matrix_sdk::{
     ruma::{
         api::client::receipt::create_receipt::v3::ReceiptType,
         events::room::message::{RoomMessageEventContent, RoomMessageEventContentWithoutRelation},
-        EventId, OwnedEventId, OwnedTransactionId, OwnedUserId, UInt,
+        EventId, OwnedEventId, OwnedRoomId, OwnedTransactionId, OwnedUserId, RoomId, UInt,
     },
 };
 use matrix_sdk_ui::timeline::{
@@ -341,11 +341,82 @@ impl TimelineEntry {
     }
 }
 
+const MIN_NEW_ITEMS: usize = 10;
+const MAIN_ROUNDS: usize = 10;
+const MAX_MAIN_BATCH: u16 = 200;
+const THREAD_ROUNDS: usize = 40;
+const THREAD_PAGE: u16 = 30;
+const PREFETCHED_ITEMS: usize = 20;
+
 /// A live timeline of one room. Keep it alive as long as the room is shown.
 pub struct RoomTimeline {
     timeline: Arc<Timeline>,
+    paginating: Arc<tokio::sync::Mutex<()>>,
     own_user: Option<OwnedUserId>,
     thread_root: Option<OwnedEventId>,
+}
+
+const CACHED_THREADS: usize = 4;
+const PREFETCHING_THREADS: usize = 3;
+
+struct CachedThread {
+    room_id: OwnedRoomId,
+    root: OwnedEventId,
+    timeline: Arc<Timeline>,
+    paginating: Arc<tokio::sync::Mutex<()>>,
+}
+
+pub(crate) struct ThreadTimelines {
+    recent: std::sync::Mutex<VecDeque<CachedThread>>,
+    prefetching: tokio::sync::Semaphore,
+}
+
+impl Default for ThreadTimelines {
+    fn default() -> Self {
+        Self {
+            recent: std::sync::Mutex::new(VecDeque::new()),
+            prefetching: tokio::sync::Semaphore::new(PREFETCHING_THREADS),
+        }
+    }
+}
+
+impl ThreadTimelines {
+    fn get(
+        &self,
+        room_id: &RoomId,
+        root: &EventId,
+    ) -> Option<(Arc<Timeline>, Arc<tokio::sync::Mutex<()>>)> {
+        let mut recent = self.recent.lock().unwrap();
+        let index = recent
+            .iter()
+            .position(|cached| cached.room_id == room_id && cached.root == root)?;
+        let cached = recent.remove(index)?;
+        let found = (cached.timeline.clone(), cached.paginating.clone());
+        recent.push_front(cached);
+        Some(found)
+    }
+
+    fn insert(
+        &self,
+        room_id: &RoomId,
+        root: &EventId,
+        timeline: Timeline,
+    ) -> (Arc<Timeline>, Arc<tokio::sync::Mutex<()>>) {
+        if let Some(found) = self.get(room_id, root) {
+            return found;
+        }
+        let cached = CachedThread {
+            room_id: room_id.to_owned(),
+            root: root.to_owned(),
+            timeline: Arc::new(timeline),
+            paginating: Arc::default(),
+        };
+        let found = (cached.timeline.clone(), cached.paginating.clone());
+        let mut recent = self.recent.lock().unwrap();
+        recent.push_front(cached);
+        recent.truncate(CACHED_THREADS);
+        found
+    }
 }
 
 /// Which part of a room a timeline shows
@@ -378,17 +449,13 @@ impl WizardClient {
                     .await;
             }
         }
-        let thread_root = match &kind {
-            TimelineKind::Thread { root_event_id } => Some(parse_event_id(root_event_id)?),
-            _ => None,
-        };
         let focus = match kind {
             TimelineKind::Main => TimelineFocus::Live {
                 hide_threaded_events: true,
             },
-            TimelineKind::Thread { root_event_id } => TimelineFocus::Thread {
-                root_event_id: parse_event_id(&root_event_id)?,
-            },
+            TimelineKind::Thread { root_event_id } => {
+                return self.thread_timeline(&room, &root_event_id).await;
+            }
             TimelineKind::Pinned => TimelineFocus::PinnedEvents,
             TimelineKind::Event { event_id } => TimelineFocus::Event {
                 target: parse_event_id(&event_id)?,
@@ -398,20 +465,53 @@ impl WizardClient {
                 },
             },
         };
-        let timeline = room
-            .timeline_builder()
-            .with_focus(focus)
-            .track_read_marker_and_receipts(
-                matrix_sdk_ui::timeline::TimelineReadReceiptTracking::AllEvents,
-            )
-            .event_filter(|event, rules| default_event_filter(event, rules) || shown_too(event))
-            .build()
-            .await?;
         Ok(RoomTimeline {
-            timeline: Arc::new(timeline),
+            timeline: Arc::new(build_timeline(&room, focus).await?),
+            paginating: Arc::default(),
             own_user: self.sdk().user_id().map(ToOwned::to_owned),
-            thread_root,
+            thread_root: None,
         })
+    }
+
+    async fn thread_timeline(
+        &self,
+        room: &matrix_sdk::Room,
+        root_event_id: &str,
+    ) -> Result<RoomTimeline> {
+        let root = parse_event_id(root_event_id)?;
+        let (timeline, paginating) = match self.thread_timelines.get(room.room_id(), &root) {
+            Some(found) => found,
+            None => {
+                let focus = TimelineFocus::Thread {
+                    root_event_id: root.clone(),
+                };
+                let timeline = build_timeline(room, focus).await?;
+                self.thread_timelines
+                    .insert(room.room_id(), &root, timeline)
+            }
+        };
+        Ok(RoomTimeline {
+            timeline,
+            paginating,
+            own_user: self.sdk().user_id().map(ToOwned::to_owned),
+            thread_root: Some(root),
+        })
+    }
+
+    pub async fn prefetch_thread(&self, room_id: &str, root_event_id: &str) -> Result<()> {
+        let _permit = self.thread_timelines.prefetching.acquire().await;
+        let timeline = self
+            .timeline_of(
+                room_id,
+                TimelineKind::Thread {
+                    root_event_id: root_event_id.to_owned(),
+                },
+            )
+            .await?;
+        if timeline.shown_count().await < PREFETCHED_ITEMS {
+            timeline.paginate_back(THREAD_PAGE).await?;
+        }
+        Ok(())
     }
 
     /// "Mark as read": the room and all its threads, up to the latest message (a private
@@ -476,6 +576,18 @@ impl WizardClient {
         let joined = self.sdk().join_room_by_id_or_alias(&target, &via).await?;
         Ok(joined.room_id().to_string())
     }
+}
+
+async fn build_timeline(room: &matrix_sdk::Room, focus: TimelineFocus) -> Result<Timeline> {
+    Ok(room
+        .timeline_builder()
+        .with_focus(focus)
+        .track_read_marker_and_receipts(
+            matrix_sdk_ui::timeline::TimelineReadReceiptTracking::AllEvents,
+        )
+        .event_filter(|event, rules| default_event_filter(event, rules) || shown_too(event))
+        .build()
+        .await?)
 }
 
 /// What the SDK hides by default but should be shown: custom msgtypes and stable polls
@@ -885,9 +997,36 @@ impl RoomTimeline {
         crate::call_history::call_tiles(&calls, live, &own.0)
     }
 
-    /// Loads older events. Returns `true` once the start of the room has been reached.
+    /// Loads older events until a few more items show. Returns `true` once the start has been
+    /// reached.
     pub async fn paginate_back(&self, events: u16) -> Result<bool> {
-        Ok(self.timeline.paginate_backwards(events).await?)
+        let _paginating = self.paginating.lock().await;
+        let wanted = self.shown_count().await + MIN_NEW_ITEMS;
+        let (rounds, max_batch) = if self.thread_root.is_some() {
+            (THREAD_ROUNDS, events)
+        } else {
+            (MAIN_ROUNDS, MAX_MAIN_BATCH.max(events))
+        };
+        let mut batch = events.max(1);
+        for _ in 0..rounds {
+            if self.timeline.paginate_backwards(batch).await? {
+                return Ok(true);
+            }
+            if self.shown_count().await >= wanted {
+                return Ok(false);
+            }
+            batch = batch.saturating_mul(2).min(max_batch);
+        }
+        Ok(false)
+    }
+
+    async fn shown_count(&self) -> usize {
+        self.timeline
+            .items()
+            .await
+            .iter()
+            .filter(|item| item.as_event().is_some())
+            .count()
     }
 
     /// Loads newer messages in a timeline opened at an event; true once it reached the latest.

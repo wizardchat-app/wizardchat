@@ -148,6 +148,7 @@ rpc_methods! {
             this.paginate_forward(events).await
         }
 
+        /// Loads older events until a few more items show (or the start); `events` is the page size.
         call fn paginateBack(events: u16) -> bool {
             this.paginate_back(events).await
         }

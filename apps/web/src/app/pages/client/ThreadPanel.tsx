@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
+import { useState, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { useQueryClient } from '@tanstack/react-query';
@@ -40,8 +40,10 @@ import type { TimelineItem } from '@/app/hooks/useTimeline';
 import { useMessageHover } from '@/app/features/timeline/useMessageHover';
 import {
   editStateFor,
+  findPublishedEntry,
   publishTimelineEntries,
 } from '@/app/features/timeline/message/editNavigation';
+import { entryEventId } from '@/app/features/timeline/message/entry';
 import { ImagePacksProvider } from '@/app/hooks/useImagePacks';
 import { useFileDrop } from '@/app/features/timeline/useFileDrop';
 import { SkeletonRow } from '@/app/features/timeline/SkeletonRow';
@@ -49,9 +51,13 @@ import { chatDropZone } from '@/app/features/timeline/Timeline.css';
 import * as css from './ThreadPanel.css';
 import { useUsernameColor } from '@/app/hooks/useUsernameColor';
 
-const MAX_PAGES = 10;
+const WINDOW = 40;
+const LOAD_OLDER_MARGIN = 400;
+const MAX_EMPTY_REFILLS = 5;
 
 type EventEntry = Extract<TimelineEntry, { kind: 'event' }>;
+
+const itemKeyOf = (item: TimelineItem) => item.event.eventId ?? item.event.itemKey;
 
 interface ThreadPanelProps {
   client: WizardClient;
@@ -95,36 +101,55 @@ export function ThreadPanel({
     rootEventId,
   });
   useEffect(() => publishTimelineEntries(roomId, rootId, entries), [roomId, rootId, entries]);
-  const [loaded, setLoaded] = useState(false);
-  const pagesRef = useRef(0);
   const { data: members } = useMembers(roomId);
   const layout = useAtomValue(messageLayoutAtom);
+  const [firstShown, setFirstShown] = useState<string | null>(null);
 
   useEffect(() => {
-    setLoaded(false);
     setReplyTo(null);
-    pagesRef.current = 0;
+    setFirstShown(null);
   }, [roomId, rootEventId]);
 
-  useEffect(() => {
-    if (!timeline || loading) return;
-    if (!atStart && pagesRef.current < MAX_PAGES) {
-      pagesRef.current += 1;
-      void loadOlder();
-      return;
-    }
-    setLoaded(true);
-  }, [timeline, loading, atStart, loadOlder]);
+  const loaded = entries.length > 0 || atStart || (timeline !== null && !loading);
+
+  const borrowedRoot = useMemo(() => {
+    if (
+      atStart ||
+      entries.some((entry) => entry.kind === 'event' && entryEventId(entry) === rootId)
+    )
+      return null;
+    return findPublishedEntry(roomId, rootId);
+  }, [atStart, entries, roomId, rootId]);
 
   const buildContext = useBuildContext(client, roomId);
-  const items = useMemo<TimelineItem[]>(
-    () => buildItems(entries, buildContext, t, i18n.language),
-    [entries, buildContext, t, i18n.language]
+  const allItems = useMemo<TimelineItem[]>(
+    () =>
+      buildItems(
+        borrowedRoot ? [borrowedRoot, ...entries] : entries,
+        buildContext,
+        t,
+        i18n.language
+      ),
+    [borrowedRoot, entries, buildContext, t, i18n.language]
   );
-  const replyCount = useMemo(
-    () => items.filter((item) => item.event.eventId !== rootId).length,
-    [items, rootId]
+  const rootFirst = allItems[0]?.event.eventId === rootId;
+  const minStart = rootFirst ? 1 : 0;
+  const pinnedStart = firstShown
+    ? allItems.findIndex((item) => itemKeyOf(item) === firstShown)
+    : -1;
+  const start = pinnedStart >= 0 ? pinnedStart : Math.max(allItems.length - WINDOW, minStart);
+  const hiddenOlder = start - minStart;
+  const items = useMemo(
+    () => (rootFirst ? [allItems[0], ...allItems.slice(start)] : allItems.slice(start)),
+    [allItems, rootFirst, start]
   );
+  useEffect(() => {
+    if (firstShown === null && allItems[start]) setFirstShown(itemKeyOf(allItems[start]));
+  }, [firstShown, allItems, start]);
+  const rootItem = allItems.find((item) => item.event.eventId === rootId);
+  const loadedReplies = allItems.length - (rootItem ? 1 : 0);
+  const replyCount = Math.max(loadedReplies, rootItem?.event.thread?.replies ?? 0);
+  const olderMissing = hiddenOlder > 0 || !atStart;
 
   const queryClient = useQueryClient();
   const markRead = useCallback(
@@ -147,7 +172,7 @@ export function ThreadPanel({
   const memberById = useMemo(() => new Map((members ?? []).map((m) => [m.userId, m])), [members]);
 
   const starter =
-    items[0]?.event.eventId === rootId
+    !olderMissing && items[0]?.event.eventId === rootId
       ? items.find((item) => item.event.eventId !== rootId)
       : undefined;
   const starterName = starter
@@ -265,11 +290,57 @@ export function ThreadPanel({
   );
 
   const replyListRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  const stickToBottomRef = useRef(true);
+  const keepFromBottomRef = useRef<number | null>(null);
+  const emptyRefillsRef = useRef({ length: 0, count: 0 });
+
+  const showOlder = useCallback(() => {
     const el = replyListRef.current;
     if (!el) return;
-    el.scrollTop = el.scrollHeight;
-  }, [items.length]);
+    if (hiddenOlder === 0 && (atStart || loading)) return;
+    if (hiddenOlder > 0) {
+      keepFromBottomRef.current = el.scrollHeight - el.scrollTop;
+      setFirstShown(itemKeyOf(allItems[Math.max(start - WINDOW, minStart)]));
+    }
+    if (hiddenOlder < WINDOW && !atStart && !loading) void loadOlder();
+  }, [hiddenOlder, atStart, loading, loadOlder, allItems, start, minStart]);
+
+  useEffect(() => {
+    stickToBottomRef.current = true;
+    keepFromBottomRef.current = null;
+    emptyRefillsRef.current = { length: 0, count: 0 };
+  }, [roomId, rootEventId]);
+
+  useLayoutEffect(() => {
+    const el = replyListRef.current;
+    if (!el) return;
+    if (keepFromBottomRef.current !== null) {
+      el.scrollTop = el.scrollHeight - keepFromBottomRef.current;
+      keepFromBottomRef.current = null;
+    } else if (stickToBottomRef.current) {
+      el.scrollTop = el.scrollHeight;
+    }
+  }, [items, loaded]);
+
+  useEffect(() => {
+    const el = replyListRef.current;
+    if (!el || !loaded || loading || !olderMissing) return;
+    const refills = emptyRefillsRef.current;
+    refills.count = allItems.length > refills.length ? 0 : refills.count + 1;
+    refills.length = allItems.length;
+    if (refills.count > MAX_EMPTY_REFILLS) return;
+    if (el.scrollTop < LOAD_OLDER_MARGIN) showOlder();
+  }, [loaded, loading, olderMissing, allItems.length, showOlder]);
+
+  const onReplyListScroll = useCallback(() => {
+    const el = replyListRef.current;
+    if (!el) return;
+    stickToBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+    if (el.scrollTop < LOAD_OLDER_MARGIN) {
+      emptyRefillsRef.current.count = 0;
+      showOlder();
+    }
+  }, [showOlder]);
 
   return (
     <aside
@@ -341,7 +412,7 @@ export function ThreadPanel({
         </div>
       ) : (
         <ImagePacksProvider client={client} roomId={roomId}>
-          <div ref={replyListRef} className={css.threadReplyList}>
+          <div ref={replyListRef} className={css.threadReplyList} onScroll={onReplyListScroll}>
             {starter && starterName && (
               <div className={css.threadStartedBy}>
                 <ChatDotsIcon size={16} />
@@ -375,11 +446,15 @@ export function ThreadPanel({
                 </span>
               </div>
             )}
+            {olderMissing && !rootFirst && <SkeletonRow width1="45%" width2="65%" />}
             {items.map((item) => {
               const eventId = item.event.eventId ?? item.event.itemKey;
               return (
                 <div key={eventId}>
                   {item.showDateSep && <div className={css.dateSeparator}>{item.dateSepLabel}</div>}
+                  {olderMissing && rootFirst && item === items[1] && (
+                    <SkeletonRow width1="45%" width2="65%" />
+                  )}
                   <Message
                     roomId={roomId}
                     timeline={timeline}

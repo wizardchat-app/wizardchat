@@ -2232,6 +2232,11 @@ class WizardClient(handle: Long, props: JsonObject) : Remote(handle, props) {
     suspend fun timelineOf(roomId: String, kind: TimelineKind): RoomTimeline =
         Runtime.call("WizardClient.timelineOf", handle, listOf(Arg.value<String>(roomId), Arg.value<TimelineKind>(kind)))
 
+    /** Loads a thread's newest replies ahead of opening it (when its summary is hovered). */
+    suspend fun prefetchThread(roomId: String, rootEventId: String) {
+        Runtime.callUnit("WizardClient.prefetchThread", handle, listOf(Arg.value<String>(roomId), Arg.value<String>(rootEventId)))
+    }
+
     suspend fun timeline(roomId: String): RoomTimeline =
         Runtime.call("WizardClient.timeline", handle, listOf(Arg.value<String>(roomId)))
 
@@ -3060,6 +3065,7 @@ class RoomTimeline(handle: Long, props: JsonObject) : Remote(handle, props) {
     suspend fun paginateForward(events: Long): Boolean =
         Runtime.call("RoomTimeline.paginateForward", handle, listOf(Arg.value<Long>(events)))
 
+    /** Loads older events until a few more items show (or the start); `events` is the page size. */
     suspend fun paginateBack(events: Long): Boolean =
         Runtime.call("RoomTimeline.paginateBack", handle, listOf(Arg.value<Long>(events)))
 

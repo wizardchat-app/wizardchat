@@ -347,7 +347,7 @@ final class TimelineModel: ObservableObject {
         isPaginating = true
         defer { isPaginating = false }
         let result: Bool? = await withTaskGroup(of: Bool?.self) { group in
-            group.addTask { try? await timeline.paginateBack(events: 80) }
+            group.addTask { try? await timeline.paginateBack(events: 30) }
             group.addTask { try? await Task.sleep(for: .seconds(25)); return nil }
             let first = await group.next() ?? nil
             group.cancelAll()

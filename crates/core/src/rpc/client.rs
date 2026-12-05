@@ -213,6 +213,11 @@ rpc_methods! {
             Ok(Handle::new(this.timeline_of(&room_id, kind.into()).await?))
         }
 
+        /// Loads a thread's newest replies ahead of opening it (when its summary is hovered).
+        call fn prefetchThread(room_id: String, root_event_id: String) -> () {
+            this.prefetch_thread(&room_id, &root_event_id).await
+        }
+
         call fn timeline(room_id: String) -> Handle<RoomTimeline> {
             Ok(Handle::new(this.timeline(&room_id).await?))
         }

@@ -1805,6 +1805,14 @@ export class WizardClient extends Remote {
     return runtime.call('WizardClient.timelineOf', this, [roomId, kind]) as Promise<RoomTimeline>;
   }
 
+  /** Loads a thread's newest replies ahead of opening it (when its summary is hovered). */
+  prefetchThread(roomId: string, rootEventId: string): Promise<void> {
+    return runtime.call('WizardClient.prefetchThread', this, [
+      roomId,
+      rootEventId,
+    ]) as Promise<void>;
+  }
+
   timeline(roomId: string): Promise<RoomTimeline> {
     return runtime.call('WizardClient.timeline', this, [roomId]) as Promise<RoomTimeline>;
   }
@@ -3205,6 +3213,7 @@ export class RoomTimeline extends Remote {
     return runtime.call('RoomTimeline.paginateForward', this, [events]) as Promise<boolean>;
   }
 
+  /** Loads older events until a few more items show (or the start); `events` is the page size. */
   paginateBack(events: number): Promise<boolean> {
     return runtime.call('RoomTimeline.paginateBack', this, [events]) as Promise<boolean>;
   }

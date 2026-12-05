@@ -507,7 +507,7 @@ struct RoomView: View {
         proxy.scrollTo(Self.bottomId, anchor: .top)
     }
 
-    /// Loads one page of older messages (80 events). They're added at the far
+    /// Loads older messages. They're added at the far
     /// end of the flipped list, so nothing on screen moves. Keeps going only while the chat
     /// is too short to fill the screen.
     private func loadOlder() {

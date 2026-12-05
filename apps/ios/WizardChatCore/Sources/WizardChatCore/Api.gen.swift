@@ -3371,6 +3371,11 @@ public final class WizardClient: Remote, @unchecked Sendable {
         try await call("WizardClient.timelineOf", [.value(roomId), .value(kind)])
     }
 
+    /// Loads a thread's newest replies ahead of opening it (when its summary is hovered).
+    public func prefetchThread(roomId: String, rootEventId: String) async throws {
+        _ = try await call("WizardClient.prefetchThread", [.value(roomId), .value(rootEventId)]) as Empty
+    }
+
     public func timeline(roomId: String) async throws -> RoomTimeline {
         try await call("WizardClient.timeline", [.value(roomId)])
     }
@@ -4378,6 +4383,7 @@ public final class RoomTimeline: Remote, @unchecked Sendable {
         try await call("RoomTimeline.paginateForward", [.value(events)])
     }
 
+    /// Loads older events until a few more items show (or the start); `events` is the page size.
     public func paginateBack(events: Int) async throws -> Bool {
         try await call("RoomTimeline.paginateBack", [.value(events)])
     }

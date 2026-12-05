@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAtom, useAtomValue } from 'jotai';
 import type { ThreadInfo, WizardClient } from '@wizardchat/core';
+import { prefetchThreadOnHover } from '@/app/features/timeline/prefetchThread';
 import { sendReadReceiptsAtom } from '@/app/store/atoms/settings';
 import {
   ChatDotsIcon,
@@ -329,6 +330,7 @@ export function ThreadListPanel({
                 role="button"
                 tabIndex={0}
                 onClick={() => onSelectThread(rootId)}
+                {...prefetchThreadOnHover(client, roomId, rootId)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();

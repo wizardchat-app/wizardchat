@@ -359,7 +359,7 @@ class TimelineModel(
         if (isPaginating || reachedStart) return
         isPaginating = true
         try {
-            val atStart = withTimeoutOrNull(25_000) { timeline.paginateBack(80) }
+            val atStart = withTimeoutOrNull(25_000) { timeline.paginateBack(30) }
             if (atStart == null) {
                 loadFailed = true
             } else {
