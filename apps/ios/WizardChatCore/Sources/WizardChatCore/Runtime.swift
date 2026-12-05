@@ -6,7 +6,27 @@ public final class Runtime: @unchecked Sendable {
     private let lock = NSLock()
     private var listeners: [UInt64: (String) -> Void] = [:]
     private var nextListener: UInt64 = 1
-    private lazy var core = Core(sink: Sink(runtime: self))
+    private lazy var core: Core = {
+        let bundle = Bundle.main.bundleURL
+        let name = bundle.pathExtension == "app"
+            ? "wizardchat" : "wizardchat-\(bundle.deletingPathExtension().lastPathComponent.lowercased())"
+        startLogging(dir: Runtime.logDirectory.path, name: name)
+        return Core(sink: Sink(runtime: self))
+    }()
+
+    /// The app's and its extensions' log files, in the app group so the app can share them all
+    public static var logDirectory: URL {
+        let group = Bundle.main.object(forInfoDictionaryKey: "WZAppGroup") as? String ?? "group.org.wizardchat.app"
+        let base = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)
+            ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        return base.appendingPathComponent("logs", isDirectory: true)
+    }
+
+    public static func logFiles() -> [URL] {
+        let files = (try? FileManager.default.contentsOfDirectory(
+            at: logDirectory, includingPropertiesForKeys: nil)) ?? []
+        return files.filter { $0.pathExtension == "log" }.sorted { $0.lastPathComponent < $1.lastPathComponent }
+    }
 
     /// An async method; callbacks passed to it only live as long as the call
     public func call<R: Decodable>(_ method: String, this: Remote?, _ args: [Arg]) async throws -> R {

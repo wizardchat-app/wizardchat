@@ -215,16 +215,6 @@ export function CallController() {
     [store, setSession, setUi, openCallServerSettings, toast, t]
   );
 
-  const copyCallLog = useCallback(() => {
-    const client = getMatrixClientOrNull();
-    if (!client) return;
-    void client
-      .callLog()
-      .then((log) => navigator.clipboard.writeText(log))
-      .then(() => toast.success(t('call.logCopied')))
-      .catch((error: unknown) => toast.error(String(error)));
-  }, [toast, t]);
-
   const pushToTalkMode = useAtomValue(pushToTalkModeAtom);
   useEffect(() => {
     session?.setPushToTalk(pushToTalkMode);
@@ -298,7 +288,7 @@ export function CallController() {
                     snap.errorKind === 'unsupportedEncryption' ||
                     snap.errorKind === 'browser')
                 ? { actionLabel: t('call.browserCallsAction'), onClick: openBrowserCallSettings }
-                : { actionLabel: t('call.copyLog'), onClick: copyCallLog }),
+                : {}),
           });
         }
         if (sessionRef.current === session) {
@@ -352,7 +342,6 @@ export function CallController() {
     resetUi,
     toast,
     t,
-    copyCallLog,
     openCallServerSettings,
     openBrowserCallSettings,
   ]);
@@ -479,11 +468,9 @@ export function CallController() {
       openReactions,
       openSoundboard,
       setPresentation,
-      copyCallLog,
     });
     return () => setActions(null);
   }, [
-    copyCallLog,
     start,
     hangup,
     toggleMute,

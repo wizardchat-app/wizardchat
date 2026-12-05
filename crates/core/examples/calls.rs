@@ -9,7 +9,10 @@
 #[path = "common/mod.rs"]
 mod common;
 
-use std::{sync::Arc, time::Duration};
+use std::{
+    sync::{Arc, Mutex},
+    time::Duration,
+};
 
 use serde_json::json;
 use tokio::{sync::mpsc, task::JoinHandle};
@@ -63,8 +66,31 @@ async fn eventually(
     Err(format!("timed out waiting for {what}").into())
 }
 
+static CALL_LOG: Mutex<String> = Mutex::new(String::new());
+
+struct CallLogWriter;
+
+impl std::io::Write for CallLogWriter {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        CALL_LOG
+            .lock()
+            .unwrap()
+            .push_str(&String::from_utf8_lossy(bytes));
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
 #[tokio::main]
 async fn main() -> Result<(), BoxError> {
+    tracing_subscriber::fmt()
+        .with_env_filter("wizardchat::call=info")
+        .with_ansi(false)
+        .with_writer(|| CallLogWriter)
+        .init();
     let started = std::time::Instant::now();
     let (a, _, account) = common::register("calls", "a").await?;
     let a = Arc::new(a);
@@ -238,7 +264,7 @@ async fn main() -> Result<(), BoxError> {
     .await?;
     tokio::time::sleep(Duration::from_secs(8)).await;
     let tag = format!("[call {} ", again.log_id());
-    let log = b.call_log();
+    let log = CALL_LOG.lock().unwrap().clone();
     assert!(
         !log.lines()
             .any(|l| l.contains(&tag) && l.contains("membership.vanished")),

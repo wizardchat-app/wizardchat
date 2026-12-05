@@ -214,13 +214,6 @@ public enum CallEvent: Codable, Hashable, Sendable {
             self.status = status
         }
     }
-    public struct Log: Codable, Hashable, Sendable {
-        public var line: String
-
-        public init(line: String) {
-            self.line = line
-        }
-    }
     /// Everyone in the call, oldest first
     case members(Members)
     /// A media key for a participant (the own one too); keep every index
@@ -235,7 +228,6 @@ public enum CallEvent: Codable, Hashable, Sendable {
     /// `fatal`: the call is over (and has been left, unless `kind` is `replaced`)
     case error(Error)
     case status(Status)
-    case log(Log)
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: AnyKey.self)
@@ -248,7 +240,6 @@ public enum CallEvent: Codable, Hashable, Sendable {
         case "handRaised": self = .handRaised(try HandRaised(from: decoder))
         case "error": self = .error(try Error(from: decoder))
         case "status": self = .status(try Status(from: decoder))
-        case "log": self = .log(try Log(from: decoder))
         case let other: throw DecodingError.dataCorruptedError(forKey: AnyKey("type"), in: container, debugDescription: "Unknown CallEvent \(other)")
         }
     }
@@ -278,9 +269,6 @@ public enum CallEvent: Codable, Hashable, Sendable {
             try value.encode(to: encoder)
         case .status(let value):
             try container.encode("status", forKey: AnyKey("type"))
-            try value.encode(to: encoder)
-        case .log(let value):
-            try container.encode("log", forKey: AnyKey("type"))
             try value.encode(to: encoder)
         }
     }
@@ -4014,11 +4002,6 @@ public final class WizardClient: Remote, @unchecked Sendable {
     /// Whether calls can work on this server (lenient: unknown counts as yes)
     public func rtcSupported() async throws -> Bool {
         try await call("WizardClient.rtcSupported", [])
-    }
-
-    /// The recent call log (every call, the media side included), for bug reports
-    public func callLog() async throws -> String {
-        try await call("WizardClient.callLog", [])
     }
 
     public func soundboardPacks(roomId: String? = nil) async throws -> [SoundPack] {

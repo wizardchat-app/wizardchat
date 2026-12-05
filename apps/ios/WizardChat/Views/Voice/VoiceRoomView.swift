@@ -139,7 +139,6 @@ struct VoiceRoomView: View {
 struct CallControls: View {
     var onOpenChat: (() -> Void)?
     @EnvironmentObject private var calls: CallManager
-    @EnvironmentObject private var session: MatrixSession
     @EnvironmentObject private var prefs: AppPreferences
     @Environment(\.theme) private var theme
 
@@ -215,11 +214,6 @@ struct CallControls: View {
                 if let onOpenChat {
                     Divider()
                     Button(action: onOpenChat) { Label(menu: String(localized: "room.openChat"), icon: "ph-chat-text-regular") }
-                }
-                if let client = session.client {
-                    Button { calls.copyCallLog(client) } label: {
-                        Label(menu: String(localized: "call.copyLog"), icon: "ph-clipboard-text-regular")
-                    }
                 }
             } label: {
                 Image(calls.handRaised ? "ph-hand-regular" : "ph-dots-three-bold")

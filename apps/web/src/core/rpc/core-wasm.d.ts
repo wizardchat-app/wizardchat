@@ -1,6 +1,7 @@
 /** The wasm build of the core (`npm run core:web`): only the transport, see crates/wasm */
 declare module '@wizardchat/core-wasm' {
   export default function init(): Promise<unknown>;
+  export function setLogSink(sink: (line: string) => void): void;
 
   export class Core {
     constructor(sink: (listener: number, json: string) => void);

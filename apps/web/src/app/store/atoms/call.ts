@@ -149,7 +149,6 @@ export interface CallActions {
   openReactions: () => void;
   openSoundboard: () => void;
   setPresentation: (presentation: CallPresentation) => void;
-  copyCallLog: () => void;
 }
 
 export const callActionsAtom = atom<CallActions | null>(null);

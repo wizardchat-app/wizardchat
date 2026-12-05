@@ -685,6 +685,7 @@ internal fun DeveloperSettings(onBack: () -> Unit) {
 @Composable
 internal fun AboutSettings(onBack: () -> Unit) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val uriHandler = LocalUriHandler.current
     val whatsNew = remember { WhatsNew.latest(context) }
     var showWhatsNew by remember { mutableStateOf(false) }
@@ -712,6 +713,10 @@ internal fun AboutSettings(onBack: () -> Unit) {
                 SettingsDivider()
                 GroupedRow(tr("whatsNew.title"), icon = "sparkle", iconTint = theme.textPrimary, onClick = { showWhatsNew = true })
             }
+            SettingsDivider()
+            GroupedRow(tr("settings.about.shareLogs"), icon = "file-text", iconTint = theme.textPrimary, onClick = {
+                scope.launch { shareLogs(context) }
+            })
             SettingsDivider()
             GroupedRow(tr("settings.about.privacyPolicy"), icon = "shield-check", iconTint = theme.textPrimary, onClick = {
                 uriHandler.openUri("https://wizardchat.org/privacy/")

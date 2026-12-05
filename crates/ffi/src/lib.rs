@@ -19,16 +19,11 @@ static RUNTIME: LazyLock<tokio::runtime::Runtime> = LazyLock::new(|| {
         .expect("a Tokio runtime")
 });
 
-/// Debug builds log the SDK to stderr (the Xcode console); `WIZARDCHAT_LOG` takes a tracing filter
-fn init_logging() {
-    if cfg!(debug_assertions) {
-        let filter = std::env::var("WIZARDCHAT_LOG")
-            .unwrap_or_else(|_| "warn,matrix_sdk_crypto::verification=debug".into());
-        let _ = tracing_subscriber::fmt()
-            .with_env_filter(tracing_subscriber::EnvFilter::new(filter))
-            .with_writer(std::io::stderr)
-            .with_ansi(false)
-            .try_init();
+/// Starts the app's log file `{name}.log` in `dir`; call once before the first `Core`
+#[uniffi::export]
+pub fn start_logging(dir: String, name: String) {
+    if let Err(error) = wizardchat_core::logging::start_log_file(dir.as_ref(), &name) {
+        eprintln!("couldn't start the log file: {error}");
     }
 }
 
@@ -67,7 +62,6 @@ pub struct Core {
 impl Core {
     #[uniffi::constructor]
     pub fn new(sink: Arc<dyn EventSink>) -> Arc<Self> {
-        init_logging();
         let _runtime = RUNTIME.enter();
         Arc::new(Core {
             rpc: Rpc::new(move |listener, json| sink.event(listener, json)),

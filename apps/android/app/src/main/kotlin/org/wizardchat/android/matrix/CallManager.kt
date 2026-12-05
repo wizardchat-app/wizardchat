@@ -81,7 +81,6 @@ import org.wizardchat.android.matrix.rtc.IncomingCallNotifier
 import org.wizardchat.android.matrix.rtc.WatchParticipant
 import org.wizardchat.android.matrix.rtc.WatchTogether
 import org.wizardchat.android.ui.L10n
-import org.wizardchat.android.ui.copyToClipboard
 import org.wizardchat.core.CallErrorKind
 import org.wizardchat.core.CallEvent
 import org.wizardchat.core.CallMember
@@ -436,12 +435,6 @@ class CallManager {
         scope.launch { runCatching { session.log(event, detail) } }
     }
 
-    fun copyCallLog(client: WizardClient) {
-        scope.launch {
-            runCatching { client.callLog() }.onSuccess { copyToClipboard(it, L10n.format("call.logCopied")) }
-        }
-    }
-
     private suspend fun connectPublisher(): LiveKitRoom? {
         val session = session ?: return null
         publisherJob?.let { running ->
@@ -600,7 +593,6 @@ class CallManager {
             }
             is CallEvent.Error -> if (event.fatal) fail(errorMessage(event), leave = false) else Log.w(TAG, event.message)
             is CallEvent.Status -> status = event.status
-            is CallEvent.Log -> Log.i(TAG, event.line)
         }
     }
 

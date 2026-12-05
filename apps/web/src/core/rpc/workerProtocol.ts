@@ -14,5 +14,6 @@ export type WorkerReply =
   | { type: 'ready' }
   | { type: 'failed'; error: string }
   | { type: 'event'; listener: number; json: string }
+  | { type: 'log'; line: string }
   | { type: 'result'; id: number; json: string; blobs: Uint8Array[] }
   | { type: 'error'; id: number; error: unknown };

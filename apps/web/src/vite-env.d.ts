@@ -74,6 +74,8 @@ interface DesktopAPI {
   saveFile?: (bytes: Uint8Array, name: string) => Promise<string | null>;
   copyImage?: (rgba: Uint8Array, width: number, height: number) => Promise<void>;
   revealFile?: (path: string) => Promise<void>;
+  openLogFolder?: () => Promise<void>;
+  writeLog?: (error: boolean, line: string) => Promise<void>;
 }
 
 interface DesktopTrayState {

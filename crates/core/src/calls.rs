@@ -165,9 +165,6 @@ pub enum CallEvent {
     Status {
         status: CallStatus,
     },
-    Log {
-        line: String,
-    },
 }
 
 #[derive(Clone, Copy, Debug, Serialize, PartialEq, Eq)]
@@ -961,10 +958,6 @@ impl WizardClient {
         Ok(session)
     }
 
-    pub fn call_log(&self) -> String {
-        crate::call_log::text()
-    }
-
     /// Every timeline and state event as JSON, with the guards that keep the handlers alive
     fn room_events(
         &self,
@@ -1337,7 +1330,6 @@ struct SessionState {
     fatal: Option<(CallErrorKind, String, bool)>,
     replaced: bool,
     wake: Option<futures_channel::mpsc::UnboundedSender<Input>>,
-    unsent_log: Vec<String>,
 }
 
 #[derive(Clone)]
@@ -1421,20 +1413,13 @@ impl CallSession {
     }
 
     pub fn log(&self, event: &str, detail: impl AsRef<str>) {
-        let line = crate::call_log::record(
+        crate::call_log::record(
             &self.log_id,
             self.created_at,
             now_ms(),
             event,
             detail.as_ref(),
         );
-        let mut state = self.state.lock().unwrap();
-        if state.unsent_log.len() < 200 {
-            state.unsent_log.push(line);
-        }
-        if let Some(wake) = &state.wake {
-            let _ = wake.unbounded_send(Input::Wake);
-        }
     }
 
     pub fn report_media(&self, media: MediaState, reason: Option<String>) -> bool {
@@ -1980,7 +1965,6 @@ impl CallSession {
                     } else {
                         self.state.lock().unwrap().left = true;
                     }
-                    self.flush_log(&mut on_event);
                     on_event(CallEvent::Error {
                         message,
                         fatal: true,
@@ -1992,20 +1976,12 @@ impl CallSession {
                     self.log("status", format!("{status:?}"));
                     on_event(CallEvent::Status { status });
                 }
-                self.flush_log(&mut on_event);
                 input = inputs.next().await;
             }
         };
         futures_util::pin_mut!(upkeep, events);
         select(upkeep, events).await;
         self.state.lock().unwrap().wake = None;
-    }
-
-    fn flush_log(&self, on_event: &mut impl FnMut(CallEvent)) {
-        let lines = std::mem::take(&mut self.state.lock().unwrap().unsent_log);
-        for line in lines {
-            on_event(CallEvent::Log { line });
-        }
     }
 
     fn log_members(&self, before: Option<&[CallMember]>, members: &[CallMember]) {

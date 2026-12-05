@@ -1387,8 +1387,6 @@
     "removed": "You were removed from the call.",
     "micFailed": "Couldn't turn on your microphone: {{error}}",
     "cameraFailed": "Couldn't turn on your camera: {{error}}",
-    "copyLog": "Copy call log",
-    "logCopied": "Call log copied",
     "inputDevice": "Input device",
     "outputDevice": "Output device",
     "noDevices": "No devices found",
@@ -1909,7 +1907,11 @@
       "creditRoboto": "is © Google used under the terms of the Apache License, Version 2.0.",
       "creditRnnoise": "is © Jean-Marc Valin, Xiph.Org Foundation, Mozilla and Amazon, ported to Rust as nnnoiseless by Joe Neeman, used under the terms of the BSD 3-Clause License.",
       "sounds": "Sounds",
-      "creditSound": "by {{author}} on Freesound, CC0 1.0 (public domain)."
+      "creditSound": "by {{author}} on Freesound, CC0 1.0 (public domain).",
+      "openLogs": "Open logs",
+      "downloadLogs": "Download logs",
+      "logsOpenFailed": "Couldn't open the logs: {{error}}",
+      "shareLogs": "Share logs"
     },
     "encryption": {
       "title": "Encryption",

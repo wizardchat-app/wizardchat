@@ -6,6 +6,7 @@ import {
   CaretUpIcon,
   GitlabLogoSimpleIcon,
   DownloadSimpleIcon,
+  FileTextIcon,
   HeartStraightIcon,
   ShieldCheckIcon,
   SparkleIcon,
@@ -19,6 +20,9 @@ import * as css from '../Settings.css';
 import { GITLAB_URL, PRIVACY_POLICY_URL } from '@/const/links';
 import * as heroCss from './About.css';
 import { displayVersion } from '@/util/versionCheck';
+import { useToast } from '@/app/hooks/useToast';
+import { getErrorMessage } from '@/util/error';
+import { downloadLogs } from '@/util/appLog';
 
 const LIBERAPAY_URL = 'https://liberapay.com/JPK/donate';
 
@@ -73,6 +77,17 @@ export function About() {
   const setWhatsNewOpen = useSetAtom(whatsNewOpenAtom);
   const setGetAppsOpen = useSetAtom(getAppsOpenAtom);
   const hasWhatsNew = !!latestWhatsNew('en');
+  const toast = useToast();
+  const openLogFolder = window.desktopAPI?.openLogFolder;
+  const openLogs = () => {
+    if (!openLogFolder) {
+      void downloadLogs();
+      return;
+    }
+    void openLogFolder().catch((error: unknown) =>
+      toast.error(t('settings.about.logsOpenFailed', { error: getErrorMessage(error) }))
+    );
+  };
 
   useEffect(() => {
     window.desktopAPI?.getAppVersion?.().then((v) => v && setVersion(v));
@@ -190,6 +205,10 @@ export function About() {
             {t('whatsNew.title')}
           </button>
         )}
+        <button type="button" className={heroCss.footerLink} onClick={openLogs}>
+          <FileTextIcon size={16} />
+          {openLogFolder ? t('settings.about.openLogs') : t('settings.about.downloadLogs')}
+        </button>
         <a
           href={PRIVACY_POLICY_URL}
           target="_blank"

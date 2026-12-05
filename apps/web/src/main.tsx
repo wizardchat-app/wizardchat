@@ -12,6 +12,7 @@ import { installDesktopHooks } from '@/bridge/desktop';
 import { installContextMenuGuard } from '@/util/contextMenuGuard';
 import { installFileDropGuard } from '@/app/features/timeline/useFileDrop';
 import { printConsoleWelcome } from '@/util/consoleWelcome';
+import { installLogCapture } from '@/util/appLog';
 
 // Fonts (must be in .tsx, not in .css.ts - VE esbuild can't handle woff2)
 import '@fontsource/roboto/400.css';
@@ -66,6 +67,7 @@ if (sharePicker) {
     startCallWindow()
   );
 } else if (!handleAuthCallbackPopup()) {
+  installLogCapture();
   void loadCore();
   void registerNotificationServiceWorker();
   installDesktopHooks();

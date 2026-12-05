@@ -2,6 +2,7 @@
  * and sync don't block the page */
 import { dispatchEvent, ensure, setTransport } from './runtime';
 import type { WorkerReply, WorkerRequest } from './workerProtocol';
+import { appendLog } from '@/util/appLog';
 
 export * from './api.gen';
 
@@ -40,6 +41,9 @@ setTransport(
             break;
           case 'event':
             dispatchEvent(message.listener, message.json);
+            break;
+          case 'log':
+            appendLog(message.line);
             break;
           case 'result':
             pending.get(message.id)?.resolve({ json: message.json, blobs: message.blobs });

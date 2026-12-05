@@ -116,4 +116,6 @@ export const desktopApi: DesktopAPI = {
       headers: { 'x-width': String(width), 'x-height': String(height) },
     }),
   revealFile: revealItemInDir,
+  openLogFolder: () => invoke('open_log_dir'),
+  writeLog: (error, line) => invoke('write_web_log', { error, line }),
 };

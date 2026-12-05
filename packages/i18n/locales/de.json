@@ -1387,8 +1387,6 @@
     "removed": "Du wurdest aus dem Anruf entfernt.",
     "micFailed": "Dein Mikrofon konnte nicht eingeschaltet werden: {{error}}",
     "cameraFailed": "Deine Kamera konnte nicht eingeschaltet werden: {{error}}",
-    "copyLog": "Anrufprotokoll kopieren",
-    "logCopied": "Anrufprotokoll kopiert",
     "inputDevice": "Eingabegerät",
     "outputDevice": "Ausgabegerät",
     "noDevices": "Keine Geräte gefunden",
@@ -1909,7 +1907,11 @@
       "creditRoboto": "ist © Google und wird unter den Bedingungen der Apache License, Version 2.0 verwendet.",
       "creditRnnoise": "ist © Jean-Marc Valin, Xiph.Org Foundation, Mozilla und Amazon, wurde von Joe Neeman als nnnoiseless nach Rust portiert und wird unter den Bedingungen der BSD 3-Clause License verwendet.",
       "sounds": "Sounds",
-      "creditSound": "von {{author}} auf Freesound, CC0 1.0 (gemeinfrei)."
+      "creditSound": "von {{author}} auf Freesound, CC0 1.0 (gemeinfrei).",
+      "openLogs": "Protokolle öffnen",
+      "downloadLogs": "Protokolle herunterladen",
+      "logsOpenFailed": "Protokolle konnten nicht geöffnet werden: {{error}}",
+      "shareLogs": "Protokolle teilen"
     },
     "encryption": {
       "title": "Verschlüsselung",

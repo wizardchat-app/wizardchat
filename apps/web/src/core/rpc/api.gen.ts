@@ -104,8 +104,7 @@ export type CallEvent =
   | { type: 'reaction'; identity: string; emoji: string }
   | { type: 'handRaised'; identity: string; raised: boolean }
   | { type: 'error'; message: string; fatal: boolean; kind: CallErrorKind }
-  | { type: 'status'; status: CallStatus }
-  | { type: 'log'; line: string };
+  | { type: 'status'; status: CallStatus };
 
 export type CallHistoryView = {
   outcome: CallOutcome;
@@ -2649,11 +2648,6 @@ export class WizardClient extends Remote {
   /** Whether calls can work on this server (lenient: unknown counts as yes) */
   rtcSupported(): Promise<boolean> {
     return runtime.call('WizardClient.rtcSupported', this, []) as Promise<boolean>;
-  }
-
-  /** The recent call log (every call, the media side included), for bug reports */
-  callLog(): Promise<string> {
-    return runtime.call('WizardClient.callLog', this, []) as Promise<string>;
   }
 
   soundboardPacks(roomId?: string | null): Promise<Array<SoundPack>> {

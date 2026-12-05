@@ -288,13 +288,6 @@ final class CallManager: NSObject, ObservableObject {
         Task { try? await session.log(event: event, detail: detail) }
     }
 
-    func copyCallLog(_ client: WizardClient) {
-        Task {
-            guard let log = try? await client.callLog() else { return }
-            UIPasteboard.general.string = log
-        }
-    }
-
     private func connectPublisher() async -> LiveKit.Room? {
         if let publisherTask { return await publisherTask.value }
         guard let session else { return nil }
@@ -447,8 +440,6 @@ final class CallManager: NSObject, ObservableObject {
             }
         case .status(let update):
             status = update.status
-        case .log(let line):
-            NSLog("%@", line.line)
         }
     }
 

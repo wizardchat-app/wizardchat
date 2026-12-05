@@ -1,4 +1,4 @@
-import initWasm, { Core } from '@wizardchat/core-wasm';
+import initWasm, { Core, setLogSink } from '@wizardchat/core-wasm';
 import type { WorkerReply, WorkerRequest } from './workerProtocol';
 
 const scope = self as unknown as {
@@ -25,9 +25,10 @@ function ownBuffers(blobs: Uint8Array[]): Transferable[] {
   return [...buffers];
 }
 
-const ready = initWasm().then(
-  () => new Core((listener, json) => reply({ type: 'event', listener, json }))
-);
+const ready = initWasm().then(() => {
+  setLogSink((line) => reply({ type: 'log', line }));
+  return new Core((listener, json) => reply({ type: 'event', listener, json }));
+});
 
 scope.onmessage = async (event: MessageEvent<WorkerRequest>) => {
   const message = event.data;

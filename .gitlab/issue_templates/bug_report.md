@@ -25,7 +25,13 @@
 
 ## Logs
 
-<!-- Errors from the browser console (F12) or the apps logs, if any. Remove anything private. -->
+<!--
+Please attach the app's logs. They leave out your messages, but have a look before sharing and remove anything private.
+
+- Desktop: Settings -> About -> "Open logs" (at the bottom), then attach wizardchat.log.
+- Web: Settings -> About -> "Download logs" (at the bottom), then attach the downloaded file.
+- iOS and Android: Settings -> About -> "Share logs", then attach the shared file(s).
+-->
 
 ```
 

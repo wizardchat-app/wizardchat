@@ -123,12 +123,6 @@ export const menuItemSpacer = style({
   flexShrink: 0,
 });
 
-export const menuDivider = style({
-  height: '1px',
-  backgroundColor: vars.color.border,
-  margin: '4px 0',
-});
-
 export const reconnecting = style({
   position: 'absolute',
   left: '50%',

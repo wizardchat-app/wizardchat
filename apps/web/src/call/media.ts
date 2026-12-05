@@ -33,6 +33,7 @@ import type {
 import { createMicAudioContext, DENOISE_SAMPLE_RATE } from './denoise/denoise';
 import { MicProcessor } from './micProcessor';
 import { MatrixKeyProvider } from './keyProvider';
+import { appendLog } from '@/util/appLog';
 import {
   parseSoundboardPlay,
   SOUNDBOARD_TOPIC,
@@ -175,6 +176,7 @@ function errorText(error: unknown): string {
 function printCallLog(line: string) {
   // eslint-disable-next-line no-console
   console.info(line);
+  appendLog(`INFO wizardchat::call: ${line}`);
 }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -883,9 +885,6 @@ export class CallMedia {
       case 'status':
         this.patch({ status: event.status });
         this.scheduleUpdate();
-        break;
-      case 'log':
-        printCallLog(event.line);
         break;
       case 'declined':
         if (this.snapshot.ring === 'ringing') this.patch({ ring: 'declined' });

@@ -1,11 +1,5 @@
-//! The call log: what each call did, from the core and the platform's media side, in one
-//! place to copy into a bug report.
-
-use std::{collections::VecDeque, sync::Mutex};
-
-const MAX_LINES: usize = 400;
-
-static LINES: Mutex<VecDeque<String>> = Mutex::new(VecDeque::new());
+//! The call log: what each call did, from the core and the platform's media side, in the app's
+//! logs under `wizardchat::call`.
 
 fn clock(ms: u64) -> String {
     let day = ms % 86_400_000;
@@ -18,7 +12,7 @@ fn clock(ms: u64) -> String {
     )
 }
 
-pub(crate) fn record(id: &str, started_at: u64, now: u64, event: &str, detail: &str) -> String {
+fn line(id: &str, started_at: u64, now: u64, event: &str, detail: &str) -> String {
     let mut line = format!(
         "{} [call {id} +{}ms] {event}",
         clock(now),
@@ -28,23 +22,12 @@ pub(crate) fn record(id: &str, started_at: u64, now: u64, event: &str, detail: &
         line.push(' ');
         line.push_str(detail);
     }
-    tracing::info!(target: "wizardchat::call", "{line}");
-    let mut lines = LINES.lock().unwrap();
-    if lines.len() == MAX_LINES {
-        lines.pop_front();
-    }
-    lines.push_back(line.clone());
     line
 }
 
-pub(crate) fn text() -> String {
-    LINES
-        .lock()
-        .unwrap()
-        .iter()
-        .cloned()
-        .collect::<Vec<_>>()
-        .join("\n")
+pub(crate) fn record(id: &str, started_at: u64, now: u64, event: &str, detail: &str) {
+    let line = line(id, started_at, now, event, detail);
+    tracing::info!(target: "wizardchat::call", "{line}");
 }
 
 #[cfg(test)]
@@ -53,11 +36,9 @@ mod tests {
 
     #[test]
     fn formats_lines() {
-        let line = record("ab12cd34", 1_000, 3_723_456, "join.start", "room=!r:x");
         assert_eq!(
-            line,
+            line("ab12cd34", 1_000, 3_723_456, "join.start", "room=!r:x"),
             "01:02:03.456 [call ab12cd34 +3722456ms] join.start room=!r:x"
         );
-        assert!(text().contains("join.start room=!r:x"));
     }
 }

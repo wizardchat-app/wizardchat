@@ -190,11 +190,6 @@ rpc_methods! {
             Ok(this.rtc_supported().await)
         }
 
-        /// The recent call log (every call, the media side included), for bug reports
-        call fn callLog() -> String {
-            Ok(this.call_log())
-        }
-
         call fn soundboardPacks(room_id: Option<String>) -> Vec<SoundPack> {
             this.soundboard_packs(room_id.as_deref()).await
         }

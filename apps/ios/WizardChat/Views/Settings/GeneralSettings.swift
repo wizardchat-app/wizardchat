@@ -477,6 +477,9 @@ struct AboutSettings: View {
                     }
                     .sheet(isPresented: $showWhatsNew) { WhatsNewSheet(entry: entry) }
                 }
+                ShareLink(items: Runtime.logFiles()) {
+                    Label(String(localized: "settings.about.shareLogs"), image: "ph-file-text-regular")
+                }
                 Link(destination: URL(string: "https://wizardchat.org/privacy/")!) {
                     Label(String(localized: "settings.about.privacyPolicy"), image: "ph-shield-check-regular")
                 }

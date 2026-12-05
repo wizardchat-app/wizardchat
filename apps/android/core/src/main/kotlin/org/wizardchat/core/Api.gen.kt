@@ -153,10 +153,6 @@ sealed interface CallEvent {
     data class Status(
         val status: CallStatus,
     ) : CallEvent
-    @Serializable
-    data class Log(
-        val line: String,
-    ) : CallEvent
 
     object Serializer : JsonUnionSerializer<CallEvent>("CallEvent") {
         override fun read(json: JsonElement): CallEvent = when (val tag = json.jsonObject["type"]?.jsonPrimitive?.content) {
@@ -168,7 +164,6 @@ sealed interface CallEvent {
             "handRaised" -> CoreJson.decodeFromJsonElement(HandRaised.serializer(), json)
             "error" -> CoreJson.decodeFromJsonElement(Error.serializer(), json)
             "status" -> CoreJson.decodeFromJsonElement(Status.serializer(), json)
-            "log" -> CoreJson.decodeFromJsonElement(Log.serializer(), json)
             else -> throw SerializationException("Unknown CallEvent $tag")
         }
 
@@ -181,7 +176,6 @@ sealed interface CallEvent {
             is HandRaised -> tagged(CoreJson.encodeToJsonElement(HandRaised.serializer(), value), "type", "handRaised")
             is Error -> tagged(CoreJson.encodeToJsonElement(Error.serializer(), value), "type", "error")
             is Status -> tagged(CoreJson.encodeToJsonElement(Status.serializer(), value), "type", "status")
-            is Log -> tagged(CoreJson.encodeToJsonElement(Log.serializer(), value), "type", "log")
         }
     }
 }
@@ -2790,10 +2784,6 @@ class WizardClient(handle: Long, props: JsonObject) : Remote(handle, props) {
     /** Whether calls can work on this server (lenient: unknown counts as yes) */
     suspend fun rtcSupported(): Boolean =
         Runtime.call("WizardClient.rtcSupported", handle, listOf())
-
-    /** The recent call log (every call, the media side included), for bug reports */
-    suspend fun callLog(): String =
-        Runtime.call("WizardClient.callLog", handle, listOf())
 
     suspend fun soundboardPacks(roomId: String? = null): List<SoundPack> =
         Runtime.call("WizardClient.soundboardPacks", handle, listOf(Arg.value<String?>(roomId)))

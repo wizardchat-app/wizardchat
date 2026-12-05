@@ -138,6 +138,8 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
   ['developer', 'developer.accessToken'],
   ['developer', 'developer.accountData.title'],
 
+  ['about', 'settings.about.openLogs'],
+  ['about', 'settings.about.downloadLogs'],
   ['about', 'settings.about.credits'],
   ['about', 'settings.about.privacyPolicy'],
 ];

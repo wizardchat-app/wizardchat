@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineScope
@@ -36,6 +37,7 @@ import kotlinx.serialization.serializer
 import uniffi.wizardchat_core_ffi.Core
 import uniffi.wizardchat_core_ffi.CoreException
 import uniffi.wizardchat_core_ffi.EventSink
+import uniffi.wizardchat_core_ffi.startLogging
 
 /** How the generated API reads and writes the core's JSON */
 val CoreJson = Json {
@@ -53,8 +55,11 @@ object CoreInit {
         if (loaded) return
         System.loadLibrary("wizardchat_core_ffi")
         init(context.applicationContext)
+        startLogging(logDirectory(context).path, "wizardchat")
         loaded = true
     }
+
+    fun logDirectory(context: Context): File = File(context.applicationContext.filesDir, "logs")
 
     @JvmStatic
     private external fun init(context: Context)

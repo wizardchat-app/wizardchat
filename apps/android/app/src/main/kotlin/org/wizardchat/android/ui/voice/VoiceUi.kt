@@ -215,7 +215,6 @@ fun CallControls(
     modifier: Modifier = Modifier,
 ) {
     val calls = CallManager.shared
-    val session = LocalSession.current
     val haptics = LocalHapticFeedback.current
     var showMenu by remember { mutableStateOf(false) }
     var showWatchSheet by remember { mutableStateOf(false) }
@@ -354,12 +353,6 @@ fun CallControls(
                     MenuRow(tr("room.openChat"), "chat-text") {
                         showMenu = false
                         onOpenChat()
-                    }
-                }
-                session.client?.let { client ->
-                    MenuRow(tr("call.copyLog"), "clipboard-text") {
-                        showMenu = false
-                        calls.copyCallLog(client)
                     }
                 }
             }

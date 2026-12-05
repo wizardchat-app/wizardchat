@@ -25,6 +25,7 @@ mod encryption;
 mod error;
 mod extras;
 mod features;
+pub mod logging;
 #[cfg(not(target_arch = "wasm32"))]
 mod media_stream;
 mod profile;

@@ -7,7 +7,6 @@ import {
   ArrowsInSimpleIcon,
   ArrowsOutSimpleIcon,
   ChatTextIcon,
-  ClipboardTextIcon,
   CornersInIcon,
   CornersOutIcon,
   DotsThreeVerticalIcon,
@@ -344,20 +343,22 @@ export function CallControlBar() {
             </Tooltip>
           )}
 
-          <span ref={menuBtnRef} className={css.menuAnchor}>
-            <Tooltip content={t('common.moreOptions')}>
-              <button
-                type="button"
-                className={menuOpen ? css.ctrlAccent : css.ctrl}
-                onClick={() => setMenuOpen((open) => !open)}
-                aria-label={t('common.moreOptions')}
-                aria-haspopup="menu"
-                aria-expanded={menuOpen}
-              >
-                <DotsThreeVerticalIcon size={20} weight="bold" />
-              </button>
-            </Tooltip>
-          </span>
+          {callSession && (
+            <span ref={menuBtnRef} className={css.menuAnchor}>
+              <Tooltip content={t('common.moreOptions')}>
+                <button
+                  type="button"
+                  className={menuOpen ? css.ctrlAccent : css.ctrl}
+                  onClick={() => setMenuOpen((open) => !open)}
+                  aria-label={t('common.moreOptions')}
+                  aria-haspopup="menu"
+                  aria-expanded={menuOpen}
+                >
+                  <DotsThreeVerticalIcon size={20} weight="bold" />
+                </button>
+              </Tooltip>
+            </span>
+          )}
 
           <Tooltip content={t('call.hangup')}>
             <button
@@ -372,7 +373,7 @@ export function CallControlBar() {
         </div>
 
         <Popover
-          open={menuOpen}
+          open={menuOpen && !!callSession}
           onClose={closeMenu}
           anchorRef={menuBtnRef}
           placement="top"
@@ -380,36 +381,17 @@ export function CallControlBar() {
           dense
         >
           <div className={css.menu}>
-            {callSession && (
-              <>
-                <label className={css.menuItem}>
-                  <VideoCameraIcon size={16} />
-                  <span className={css.menuItemLabel}>{t('call.showNonVideo')}</span>
-                  <Toggle
-                    size="sm"
-                    checked={showNonVideo}
-                    disabled={!hasVideo}
-                    onChange={setShowNonVideo}
-                    ariaLabel={t('call.showNonVideo')}
-                  />
-                </label>
-                <div className={css.menuDivider} role="separator" />
-              </>
-            )}
-
-            <button
-              type="button"
-              role="menuitem"
-              className={css.menuItem}
-              onClick={() => {
-                actions.copyCallLog();
-                closeMenu();
-              }}
-            >
-              <ClipboardTextIcon size={16} />
-              <span className={css.menuItemLabel}>{t('call.copyLog')}</span>
-              <span className={css.menuItemSpacer} />
-            </button>
+            <label className={css.menuItem}>
+              <VideoCameraIcon size={16} />
+              <span className={css.menuItemLabel}>{t('call.showNonVideo')}</span>
+              <Toggle
+                size="sm"
+                checked={showNonVideo}
+                disabled={!hasVideo}
+                onChange={setShowNonVideo}
+                ariaLabel={t('call.showNonVideo')}
+              />
+            </label>
           </div>
         </Popover>
       </div>
