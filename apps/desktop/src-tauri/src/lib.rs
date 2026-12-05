@@ -1,5 +1,7 @@
 #![recursion_limit = "256"]
 
+#[cfg(windows)]
+mod audio_session;
 mod browser_call;
 mod clipboard;
 mod global_keys;
@@ -191,6 +193,8 @@ pub fn run() {
                 window.set_decorations(false)?;
                 screen_share::track_webview(&window);
             }
+            #[cfg(windows)]
+            audio_session::start(app.package_info().name.clone());
             #[cfg(target_os = "linux")]
             if let Some(window) = app.get_webview_window("main") {
                 disable_broken_fullscreen(&window)?;

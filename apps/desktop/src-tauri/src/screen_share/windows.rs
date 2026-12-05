@@ -573,7 +573,7 @@ pub fn track_webview(webview: &tauri::WebviewWindow) {
     });
 }
 
-fn browser_process() -> u32 {
+pub fn browser_process() -> u32 {
     match BROWSER_PROCESS.load(Ordering::Relaxed) {
         0 => std::process::id(),
         pid => pid,
