@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -41,6 +42,7 @@ import org.wizardchat.android.ui.GroupedRow
 import org.wizardchat.android.ui.GroupedSection
 import org.wizardchat.android.ui.L10n
 import org.wizardchat.android.ui.PhIcon
+import org.wizardchat.android.ui.PhWeight
 import org.wizardchat.android.ui.RowDivider
 import org.wizardchat.android.ui.Spinner
 import org.wizardchat.android.ui.WizardSheet
@@ -48,12 +50,15 @@ import org.wizardchat.android.ui.WizardTextField
 import org.wizardchat.android.ui.WizardTopBar
 import org.wizardchat.android.ui.home.LocalNavigator
 import org.wizardchat.android.ui.room.ReportDialog
+import org.wizardchat.android.ui.settings.VerificationModel
+import org.wizardchat.android.ui.settings.VerificationSheet
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
 import org.wizardchat.android.ui.tr
 import org.wizardchat.core.Member
 import org.wizardchat.core.MemberEntry
 import org.wizardchat.core.MutualRoom
+import org.wizardchat.core.UserTrust
 import org.wizardchat.tokens.WZ
 import org.wizardchat.android.ui.PresenceStatusMenu
 
@@ -230,7 +235,19 @@ fun UserProfileSheet(userId: String, roomId: String?, onDismiss: () -> Unit, onC
     var reloads by remember { mutableIntStateOf(0) }
     var mutualRooms by remember { mutableStateOf<List<MutualRoom>>(emptyList()) }
     var mutualOpen by remember { mutableStateOf(false) }
+    var trust by remember { mutableStateOf<UserTrust?>(null) }
+    var trustReloads by remember { mutableIntStateOf(0) }
+    var verification by remember { mutableStateOf<VerificationModel?>(null) }
     val isMe = userId == session.userId
+
+    LaunchedEffect(userId, trustReloads) {
+        if (!isMe) trust = runCatching { session.client?.userTrust(userId) }.getOrNull()
+    }
+
+    DisposableEffect(userId) {
+        val subscription = if (isMe) null else session.client?.watchTrustChanges { ids -> if (userId in ids) scope.launch { trustReloads++ } }
+        onDispose { subscription?.cancel() }
+    }
 
     LaunchedEffect(userId) {
         pronouns = session.pronouns(userId)
@@ -379,12 +396,18 @@ fun UserProfileSheet(userId: String, roomId: String?, onDismiss: () -> Unit, onC
                     verticalArrangement = Arrangement.spacedBy(WZ.Space.space4),
                 ) {
                     Avatar(name ?: userId, avatarUrl, WZ.SizeAvatar.xl, presenceOf = userId, presenceRing = theme.bgPrimary)
-                    Text(
-                        name ?: userId,
-                        style = wizardFont(WZ.FontSize.xxl, FontWeight.Bold),
-                        color = theme.textPrimary,
-                        textAlign = TextAlign.Center,
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space2)) {
+                        Text(
+                            name ?: userId,
+                            Modifier.weight(1f, fill = false),
+                            style = wizardFont(WZ.FontSize.xxl, FontWeight.Bold),
+                            color = theme.textPrimary,
+                            textAlign = TextAlign.Center,
+                        )
+                        if (trust?.verified == true) {
+                            PhIcon("shield-check", PhWeight.fill, WZ.SizeIcon.md, tint = theme.accent, contentDescription = tr("common.verified"))
+                        }
+                    }
                     SelectionContainer {
                         Text(userId, style = wizardFont(WZ.FontSize.md), color = theme.textMuted)
                     }
@@ -477,6 +500,10 @@ fun UserProfileSheet(userId: String, roomId: String?, onDismiss: () -> Unit, onC
                 item {
                     GroupedSection {
                         ActionRow(tr("profile.message"), "chat-circle", ::message, enabled = !busy)
+                        trust?.takeIf { it.hasIdentity && !it.verified }?.let {
+                            RowDivider()
+                            ActionRow(tr("verification.verifyUser"), "shield-check", { verification = VerificationModel(VerificationModel.Start.User(userId, name ?: userId)) })
+                        }
                     }
                 }
             }
@@ -509,6 +536,13 @@ fun UserProfileSheet(userId: String, roomId: String?, onDismiss: () -> Unit, onC
                 }
             }
             item { ErrorText(error) }
+        }
+    }
+
+    verification?.let { model ->
+        VerificationSheet(model) {
+            verification = null
+            trustReloads++
         }
     }
 

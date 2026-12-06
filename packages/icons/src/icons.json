@@ -122,6 +122,7 @@
   ["record", "regular"],
   ["scroll", "regular"],
   ["shield", "regular"],
+  ["shield-check", "fill"],
   ["shield-check", "regular"],
   ["shield-warning", "regular"],
   ["shuffle", "regular"],

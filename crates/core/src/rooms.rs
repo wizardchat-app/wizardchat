@@ -599,7 +599,20 @@ impl WizardClient {
     }
 
     pub async fn accept_invite(&self, room_id: &str) -> Result<()> {
-        Ok(self.room(room_id)?.join().await?)
+        let room = self.room(room_id)?;
+        // The crypto layer drops a verification request from a sender whose devices it doesn't
+        // know yet, and the join can sync before it would fetch the inviter's
+        if let Some(inviter) = room.invite_details().await.ok().and_then(|i| i.inviter) {
+            if let Err(e) = self
+                .sdk()
+                .encryption()
+                .request_user_identity(inviter.user_id())
+                .await
+            {
+                tracing::warn!("Couldn't fetch the inviter's keys: {e}");
+            }
+        }
+        Ok(room.join().await?)
     }
 
     pub async fn decline_invite(&self, room_id: &str) -> Result<()> {

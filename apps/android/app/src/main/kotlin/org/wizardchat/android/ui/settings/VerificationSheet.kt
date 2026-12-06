@@ -49,6 +49,7 @@ internal class VerificationModel(val start: Start) {
     sealed interface Start {
         data object OwnDevice : Start
         data class Device(val deviceId: String) : Start
+        data class User(val userId: String, val name: String) : Start
         class Incoming(val flow: VerificationFlow) : Start
     }
 
@@ -61,6 +62,12 @@ internal class VerificationModel(val start: Start) {
         data object Done : Step
         data class Failed(val message: String) : Step
         data object Cancelled : Step
+    }
+
+    val otherUser: String? = when (start) {
+        is Start.User -> start.name
+        is Start.Incoming -> start.flow.otherUserId.takeUnless { start.flow.isSelfVerification }
+        else -> null
     }
 
     var step by mutableStateOf<Step>(
@@ -83,12 +90,13 @@ internal class VerificationModel(val start: Start) {
             val flow = when (start) {
                 Start.OwnDevice -> requireNotNull(client).requestSelfVerification()
                 is Start.Device -> requireNotNull(client).requestDeviceVerification(start.deviceId)
+                is Start.User -> requireNotNull(client).requestUserVerification(start.userId)
                 is Start.Incoming -> start.flow
             }
             this.flow = flow
             subscription = flow.watch(::update)
         } catch (error: Exception) {
-            step = Step.Failed(error.text)
+            step = Step.Failed(if (start is Start.User) L10n.format("profile.verifyUserFailed", error.text) else error.text)
         }
     }
 
@@ -159,7 +167,12 @@ internal fun VerificationSheet(model: VerificationModel, onDismiss: () -> Unit) 
     val scope = rememberCoroutineScope()
     LaunchedEffect(model) { model.begin(session.client, scope) }
     DisposableEffect(model) { onDispose { model.stopWatching() } }
-    val title = if (model.start is VerificationModel.Start.OwnDevice) tr("settings.encryption.verifyWithDevice") else tr("verification.verifyDevice")
+    val otherUser = model.otherUser
+    val title = when {
+        model.start is VerificationModel.Start.OwnDevice -> tr("settings.encryption.verifyWithDevice")
+        otherUser != null -> tr("verification.verifyUser")
+        else -> tr("verification.verifyDevice")
+    }
     // Swiping away mid-comparison would leave the other device waiting, so Cancel is the way out
     val waitingOnYou = model.step is VerificationModel.Step.Incoming || model.step is VerificationModel.Step.Compare
 
@@ -188,8 +201,12 @@ internal fun VerificationSheet(model: VerificationModel, onDismiss: () -> Unit) 
             when (val step = model.step) {
                 VerificationModel.Step.Starting, VerificationModel.Step.WaitingForOtherDevice -> {
                     Spinner()
-                    val waiting = if (model.start is VerificationModel.Start.OwnDevice) "verification.otherDeviceHint" else "verification.waitingForOther"
-                    Text(tr(waiting), style = body, color = theme.textMuted, textAlign = TextAlign.Center)
+                    val waiting = when {
+                        model.start is VerificationModel.Start.OwnDevice -> tr("verification.otherDeviceHint")
+                        otherUser != null -> L10n.format("verification.waitingFor", otherUser)
+                        else -> tr("verification.waitingForOther")
+                    }
+                    Text(waiting, style = body, color = theme.textMuted, textAlign = TextAlign.Center)
                 }
                 is VerificationModel.Step.Incoming -> {
                     PhIcon("shield-warning", size = WZ.SizeIcon.xxl, tint = theme.warningColor)
@@ -212,7 +229,8 @@ internal fun VerificationSheet(model: VerificationModel, onDismiss: () -> Unit) 
                     Text(tr("verification.waitingForOtherDevice"), style = body, color = theme.textMuted, textAlign = TextAlign.Center)
                 }
                 is VerificationModel.Step.Compare -> {
-                    Text(tr("verification.compareEmojis"), style = body, color = theme.textMuted, textAlign = TextAlign.Center)
+                    val compare = otherUser?.let { L10n.format("verification.compareEmojisUser", it) } ?: tr("verification.compareEmojis")
+                    Text(compare, style = body, color = theme.textMuted, textAlign = TextAlign.Center)
                     step.emojis.chunked(4).forEach { row ->
                         Row(Modifier.fillMaxWidth()) {
                             row.forEach { emoji ->
@@ -243,7 +261,8 @@ internal fun VerificationSheet(model: VerificationModel, onDismiss: () -> Unit) 
                 VerificationModel.Step.Done -> {
                     PhIcon("shield-check", size = WZ.SizeIcon.xxl, tint = theme.success)
                     Text(tr("verification.complete"), style = wizardFont(WZ.FontSize.lg, FontWeight.Bold), color = theme.textPrimary, textAlign = TextAlign.Center)
-                    Text(tr("verification.deviceVerifiedOther"), style = body, color = theme.textMuted, textAlign = TextAlign.Center)
+                    val verified = otherUser?.let { L10n.format("verification.deviceVerified", it) } ?: tr("verification.deviceVerifiedOther")
+                    Text(verified, style = body, color = theme.textMuted, textAlign = TextAlign.Center)
                     PrimaryButton(tr("common.done"), onDismiss)
                 }
                 is VerificationModel.Step.Failed -> {

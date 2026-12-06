@@ -240,6 +240,8 @@ struct UserProfileSheet: View {
     @State private var reason = ""
     @State private var busy = false
     @State private var error: String?
+    @State private var trust: UserTrust?
+    @State private var verification: VerificationModel?
 
     enum Action: Identifiable { case kick, ban, unban, ignore, report; var id: Self { self } }
 
@@ -260,10 +262,18 @@ struct UserProfileSheet: View {
                     VStack(spacing: WZ.Space.space4) {
                         AvatarView(name: name ?? userId, url: avatarUrl, size: WZ.SizeAvatar.xl,
                                    presenceOf: userId, presenceRing: theme.groupedBackground)
-                        Text(name ?? userId)
-                            .font(.wizard(WZ.FontSize.xxl, .bold))
-                            .foregroundStyle(theme.textPrimary)
-                            .multilineTextAlignment(.center)
+                        HStack(spacing: WZ.Space.space2) {
+                            Text(name ?? userId)
+                                .font(.wizard(WZ.FontSize.xxl, .bold))
+                                .foregroundStyle(theme.textPrimary)
+                                .multilineTextAlignment(.center)
+                            if trust?.verified == true {
+                                Image("ph-shield-check-fill")
+                                    .font(.system(size: WZ.SizeIcon.md))
+                                    .foregroundStyle(theme.accent)
+                                    .accessibilityLabel(String(localized: "common.verified"))
+                            }
+                        }
                         Text(userId)
                             .font(.wizard(WZ.FontSize.md))
                             .foregroundStyle(theme.textMuted)
@@ -348,6 +358,11 @@ struct UserProfileSheet: View {
                             Label(String(localized: "profile.message"), image: "ph-chat-circle-regular")
                         }
                         .disabled(busy)
+                        if let trust, trust.hasIdentity, !trust.verified {
+                            Button { verification = VerificationModel(.user(id: userId, name: name ?? userId)) } label: {
+                                Label(String(localized: "verification.verifyUser"), image: "ph-shield-check-regular")
+                            }
+                        }
                     }
                 }
                 Section {
@@ -412,8 +427,28 @@ struct UserProfileSheet: View {
         } message: {
             Text(L10n.format("profile.removeMessagesConfirmBody", messagesToRemove.count, "\(name ?? userId)"))
         }
+        .sheet(item: $verification, onDismiss: { Task { await loadTrust() } }) { model in
+            VerificationSheet(model: model)
+        }
         .presentationDetents([.medium, .large])
         .task { await load() }
+        .task { await watchTrust() }
+    }
+
+    private func loadTrust() async {
+        guard !isMe, let client = session.client else { return }
+        trust = try? await client.userTrust(userId: userId)
+    }
+
+    private func watchTrust() async {
+        guard !isMe, let client = session.client else { return }
+        await loadTrust()
+        let (changes, continuation) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        let subscription = client.watchTrustChanges { [userId] userIds in
+            if userIds.contains(userId) { continuation.yield() }
+        }
+        continuation.onTermination = { _ in subscription.cancel() }
+        for await _ in changes { await loadTrust() }
     }
 
     private var alertTitle: String {

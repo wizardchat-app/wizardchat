@@ -6,6 +6,7 @@ final class VerificationModel: ObservableObject, Identifiable {
     enum Start {
         case ownDevice
         case device(String)
+        case user(id: String, name: String)
         case incoming(VerificationFlow)
     }
 
@@ -18,6 +19,7 @@ final class VerificationModel: ObservableObject, Identifiable {
 
     let id = UUID()
     let start: Start
+    let otherUser: String?
     @Published var step = Step.starting
     private var flow: VerificationFlow?
     private var subscription: Subscription?
@@ -28,8 +30,14 @@ final class VerificationModel: ObservableObject, Identifiable {
 
     init(_ start: Start) {
         self.start = start
-        if case .incoming(let flow) = start {
+        switch start {
+        case .user(_, let name):
+            otherUser = name
+        case .incoming(let flow):
+            otherUser = flow.isSelfVerification ? nil : flow.otherUserId
             step = .incoming(otherUser: flow.otherUserId, isSelf: flow.isSelfVerification)
+        default:
+            otherUser = nil
         }
     }
 
@@ -45,6 +53,9 @@ final class VerificationModel: ObservableObject, Identifiable {
             case .device(let deviceId):
                 guard let client else { throw WizardError.notSignedIn }
                 flow = try await client.requestDeviceVerification(deviceId: deviceId)
+            case .user(let userId, _):
+                guard let client else { throw WizardError.notSignedIn }
+                flow = try await client.requestUserVerification(userId: userId)
             case .incoming(let incoming):
                 flow = incoming
             }
@@ -53,7 +64,11 @@ final class VerificationModel: ObservableObject, Identifiable {
                 MainActor.assumeIsolated { self?.update(status) }
             }
         } catch {
-            step = .failed(error.localizedDescription)
+            if case .user = start {
+                step = .failed(L10n.format("profile.verifyUserFailed", error.localizedDescription))
+            } else {
+                step = .failed(error.localizedDescription)
+            }
         }
     }
 
@@ -122,6 +137,7 @@ struct VerificationSheet: View {
 
     private var title: String {
         if case .ownDevice = model.start { return String(localized: "settings.encryption.verifyWithDevice") }
+        if model.otherUser != nil { return String(localized: "verification.verifyUser") }
         return String(localized: "verification.verifyDevice")
     }
 
@@ -138,6 +154,8 @@ struct VerificationSheet: View {
                     Group {
                         if case .ownDevice = model.start {
                             Text(String(localized: "verification.otherDeviceHint"))
+                        } else if let otherUser = model.otherUser {
+                            Text(L10n.format("verification.waitingFor", otherUser))
                         } else {
                             Text(String(localized: "verification.waitingForOther"))
                         }
@@ -164,7 +182,8 @@ struct VerificationSheet: View {
                         .foregroundStyle(theme.textMuted)
                         .multilineTextAlignment(.center)
                 case .compare(let emojis):
-                    Text(String(localized: "verification.compareEmojis"))
+                    Text(model.otherUser.map { L10n.format("verification.compareEmojisUser", $0) }
+                         ?? String(localized: "verification.compareEmojis"))
                         .foregroundStyle(theme.textMuted)
                         .multilineTextAlignment(.center)
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .top), count: 4), spacing: WZ.Space.space6) {
@@ -189,7 +208,8 @@ struct VerificationSheet: View {
                     Image("ph-shield-check-regular").font(.system(size: WZ.SizeIcon.xxl)).foregroundStyle(theme.success)
                     Text(String(localized: "verification.complete")).font(.wizard(WZ.FontSize.lg, .bold))
                         .multilineTextAlignment(.center)
-                    Text(String(localized: "verification.deviceVerifiedOther"))
+                    Text(model.otherUser.map { L10n.format("verification.deviceVerified", $0) }
+                         ?? String(localized: "verification.deviceVerifiedOther"))
                         .foregroundStyle(theme.textMuted)
                         .multilineTextAlignment(.center)
                     Button(String(localized: "common.done")) { dismiss() }.buttonStyle(PrimaryButtonStyle())
