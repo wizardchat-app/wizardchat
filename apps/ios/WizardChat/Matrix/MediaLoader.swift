@@ -2,11 +2,24 @@ import UIKit
 import UniformTypeIdentifiers
 import WizardChatCore
 
+enum MediaFailure: Error {
+    case load, decrypt
+
+    init(_ error: Error) {
+        if let failure = error as? MediaFailure {
+            self = failure
+            return
+        }
+        let message = "\(error)"
+        self = message.range(of: "decrypt|missing a hash|encrypted attachment|encryption info", options: [.regularExpression, .caseInsensitive]) != nil ? .decrypt : .load
+    }
+}
+
 @MainActor
 final class MediaLoader {
     let client: WizardClient
     private let cache = NSCache<NSString, UIImage>()
-    private var inFlight: [String: Task<UIImage?, Never>] = [:]
+    private var inFlight: [String: Task<UIImage, Error>] = [:]
     private let files = FileManager.default.temporaryDirectory.appendingPathComponent("media", isDirectory: true)
 
     init(client: WizardClient) {
@@ -28,7 +41,7 @@ final class MediaLoader {
     func thumbnail(_ url: String, size: Int = 96) async -> UIImage? {
         let pixels = Self.standardSize(size)
         if let cached = cachedThumbnail(url), thumbnailSizes[url, default: 0] >= pixels { return cached }
-        let image = await load("\(url)|\(pixels)") { client in
+        let image = try? await load("\(url)|\(pixels)") { client in
             try await client.thumbnail(mxc: url, width: pixels, height: pixels, crop: pixels == 96 ? true : nil)
         }
         if let image, thumbnailSizes[url, default: 0] < pixels {
@@ -39,9 +52,39 @@ final class MediaLoader {
     }
 
     func image(for source: MediaSource, thumbnailSize: Int?, animated: Bool) async -> UIImage? {
+        try? await loadImage(for: source, thumbnailSize: thumbnailSize, animated: animated)
+    }
+
+    func loadImage(for source: MediaSource, thumbnailSize: Int?, animated: Bool) async throws -> UIImage {
         let size = animated ? nil : thumbnailSize
-        return await load("\(Self.key(source))|\(size ?? 0)|\(animated)", animated: animated) { client in
-            try await client.media(source: source, width: size, height: size)
+        do {
+            let key = "\(Self.key(source))|\(size ?? 0)|\(animated)"
+            return try await withTimeout(seconds: 30) {
+                try await self.load(key, animated: animated) { client in
+                    try await client.media(source: source, width: size, height: size)
+                }
+            }
+        } catch {
+            throw MediaFailure(error)
+        }
+    }
+
+    // The download itself can't be cancelled, so stop waiting for it instead
+    private func withTimeout(seconds: Double, _ work: @escaping @MainActor () async throws -> UIImage) async throws -> UIImage {
+        let finished = Finished()
+        return try await withCheckedThrowingContinuation { continuation in
+            Task { @MainActor in
+                do {
+                    let image = try await work()
+                    if finished.mark() { continuation.resume(returning: image) }
+                } catch {
+                    if finished.mark() { continuation.resume(throwing: error) }
+                }
+            }
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(seconds))
+                if finished.mark() { continuation.resume(throwing: MediaFailure.load) }
+            }
         }
     }
 
@@ -55,18 +98,19 @@ final class MediaLoader {
         return url
     }
 
-    private func load(_ key: String, animated: Bool = false, fetch: @escaping (WizardClient) async throws -> Data) async -> UIImage? {
+    private func load(_ key: String, animated: Bool = false, fetch: @escaping (WizardClient) async throws -> Data) async throws -> UIImage {
         if let image = cachedThumbnail(key) { return image }
-        if let task = inFlight[key] { return await task.value }
+        if let task = inFlight[key] { return try await task.value }
         let client = client
-        let task = Task<UIImage?, Never> {
-            guard let data = try? await fetch(client) else { return nil }
-            return AnimatedImage.image(from: data, animated: animated)
+        let task = Task<UIImage, Error> {
+            let data = try await fetch(client)
+            guard let image = AnimatedImage.image(from: data, animated: animated) else { throw MediaFailure.load }
+            return image
         }
         inFlight[key] = task
-        let image = await task.value
-        inFlight[key] = nil
-        if let image { store(image, for: key) }
+        defer { inFlight[key] = nil }
+        let image = try await task.value
+        store(image, for: key)
         return image
     }
 
@@ -82,5 +126,15 @@ final class MediaLoader {
 
     static func key(_ source: MediaSource) -> String {
         source["url"]?.string ?? source["file"]?["url"]?.string ?? "\(source.hashValue)"
+    }
+}
+
+@MainActor
+private final class Finished {
+    private var done = false
+
+    func mark() -> Bool {
+        defer { done = true }
+        return !done
     }
 }

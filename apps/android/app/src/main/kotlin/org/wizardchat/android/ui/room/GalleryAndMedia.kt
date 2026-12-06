@@ -39,6 +39,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -64,6 +65,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.wizardchat.android.LocalMedia
 import org.wizardchat.android.matrix.ChatEntry
+import org.wizardchat.android.matrix.MediaFailure
 import org.wizardchat.android.matrix.TimelineModel
 import org.wizardchat.android.ui.BarButton
 import org.wizardchat.android.ui.L10n
@@ -159,17 +161,25 @@ private const val MAX_VISIBLE = 8
 private fun GalleryTile(media: ChatEntry.MediaContent, spoiler: String?, isPrivateRoom: Boolean, moreCount: Int, onOpen: () -> Unit) {
     val loader = LocalMedia.current
     var image by remember { mutableStateOf<Bitmap?>(null) }
+    var failure by remember(media.source) { mutableStateOf<MediaFailure?>(null) }
     var revealed by remember { mutableStateOf(false) }
     val hidden = mediaHidden(revealed, spoiler, isPrivateRoom)
     LaunchedEffect(media.source, media.thumbnail, hidden, loader) {
         if (hidden || loader == null) return@LaunchedEffect
-        loader.image(media.thumbnail ?: media.source, 400, serverThumbnail = media.thumbnail == null)?.let { image = it }
+        loader.loadImage(media.thumbnail ?: media.source, 400, serverThumbnail = media.thumbnail == null)
+            .onSuccess {
+                image = it
+                failure = null
+            }
+            .onFailure { failure = MediaFailure.of(it) }
     }
     Box(
         Modifier.fillMaxSize().background(theme.fill).clipToBounds().messageTap { if (hidden) revealed = true else onOpen() },
         contentAlignment = Alignment.Center,
     ) {
         image?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+        val failed = failure
+        if (image == null && failed != null && !hidden && moreCount == 0) MediaFailed(failed, compact = true)
         if (hidden) {
             MaterialCover()
             PhIcon(if (spoiler != null) "eye-slash" else "eye", tint = theme.textPrimary)
@@ -213,26 +223,39 @@ private fun MediaPage(media: ChatEntry.MediaContent, isVideo: Boolean) {
     val scope = rememberCoroutineScope()
     var image by remember(media.source) { mutableStateOf<Bitmap?>(null) }
     var animated by remember(media.source) { mutableStateOf<Drawable?>(null) }
+    var failure by remember(media.source) { mutableStateOf<MediaFailure?>(null) }
+    var attempt by remember { mutableIntStateOf(0) }
     var loadingVideo by remember { mutableStateOf(false) }
     var playing by remember { mutableStateOf<java.io.File?>(null) }
-    LaunchedEffect(media.source, loader) {
+    LaunchedEffect(media.source, loader, attempt) {
         loader ?: return@LaunchedEffect
         if (isVideo) {
-            media.thumbnail?.let { image = loader.image(it, 800, serverThumbnail = false) }
+            media.thumbnail?.let { thumbnail ->
+                loader.loadImage(thumbnail, 800, serverThumbnail = false)
+                    .onSuccess { image = it }
+                    .onFailure { failure = MediaFailure.of(it) }
+            }
         } else {
             if (media.isAnimated) animated = loader.animated(media.source)
-            image = loader.image(media.source, null)
+            loader.loadImage(media.source, null)
+                .onSuccess { image = it }
+                .onFailure { if (animated == null) failure = MediaFailure.of(it) }
         }
     }
     Box(Modifier.fillMaxSize().background(theme.overlay), contentAlignment = Alignment.Center) {
         val drawable = animated
         val bitmap = image
+        val failed = failure
         when {
             drawable != null -> ZoomableBox(Modifier.fillMaxSize()) { AnimatedDrawable(drawable, fit = true, modifier = Modifier.fillMaxSize()) }
             bitmap != null -> ZoomableBox(Modifier.fillMaxSize()) {
                 Image(bitmap.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
             }
-            else -> Spinner(color = theme.textOnAccent)
+            failed != null && !isVideo -> MediaFailed(failed) {
+                failure = null
+                attempt++
+            }
+            failed == null && (!isVideo || media.thumbnail != null) -> Spinner(color = theme.textOnAccent)
         }
         if (isVideo) {
             val label = tr("timeline.playVideo")

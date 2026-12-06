@@ -16,6 +16,8 @@ struct ImageMessageView: View {
     @Environment(\.theme) private var theme
     @Environment(\.animatesMedia) private var animatesMedia
     @State private var image: UIImage?
+    @State private var failure: MediaFailure?
+    @State private var attempt = 0
     @State private var revealed = false
     @State private var holding = false
     @State private var showViewer = false
@@ -56,6 +58,9 @@ struct ImageMessageView: View {
                         .resizable()
                         .aspectRatio(contentMode: isSticker ? .fit : .fill)
                 }
+            } else if let failure, !hidden {
+                theme.fill
+                MediaFailedView(failure: failure) { retry() }
             } else {
                 BlurhashPlaceholder(hash: hidden ? nil : media.blurhash)
                 ProgressView().tint(theme.textMuted)
@@ -84,15 +89,18 @@ struct ImageMessageView: View {
         .clipShape(RoundedRectangle(cornerRadius: isSticker ? 0 : 14, style: .continuous))
         .contentShape(Rectangle())
         .onTapGesture {
-            if hidden { revealed = true } else { showViewer = true }
+            if hidden { revealed = true } else if image == nil, failure != nil { retry() } else { showViewer = true }
         }
         .gesture(HoldGesture { holding = $0 })
-        .task(id: "\(animate)-\(hidden)") {
+        .task(id: "\(animate)-\(hidden)-\(attempt)") {
             guard !hidden, let mediaLoader else { return }
-            if animate {
-                image = await mediaLoader.image(for: media.source, thumbnailSize: nil, animated: true)
-            } else {
-                image = await mediaLoader.image(for: preview, thumbnailSize: 800, animated: false)
+            do {
+                image = animate
+                    ? try await mediaLoader.loadImage(for: media.source, thumbnailSize: nil, animated: true)
+                    : try await mediaLoader.loadImage(for: preview, thumbnailSize: 800, animated: false)
+                failure = nil
+            } catch {
+                if !Task.isCancelled, image == nil { failure = MediaFailure(error) }
             }
         }
         .fullScreenCover(isPresented: $showViewer) {
@@ -101,6 +109,37 @@ struct ImageMessageView: View {
                         animates: canAnimate, loader: mediaLoader)
         }
         .accessibilityLabel(media.body)
+    }
+
+    private func retry() {
+        failure = nil
+        attempt += 1
+    }
+}
+
+struct MediaFailedView: View {
+    let failure: MediaFailure
+    var compact = false
+    var onRetry: (() -> Void)?
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        VStack(spacing: WZ.Space.space2) {
+            Image(failure == .decrypt ? "ph-lock-regular" : "ph-warning-regular")
+                .font(.system(size: WZ.SizeIcon.md))
+            if !compact {
+                Text(failure == .decrypt ? String(localized: "timeline.mediaDecryptFailed") : String(localized: "timeline.mediaLoadFailed"))
+                    .font(.wizard(WZ.FontSize.sm))
+                    .multilineTextAlignment(.center)
+                if let onRetry {
+                    Button(String(localized: "common.retry"), action: onRetry)
+                        .font(.wizard(WZ.FontSize.sm, .semibold))
+                        .foregroundStyle(theme.accent)
+                }
+            }
+        }
+        .foregroundStyle(theme.textMuted)
+        .padding(WZ.Space.space3)
     }
 }
 

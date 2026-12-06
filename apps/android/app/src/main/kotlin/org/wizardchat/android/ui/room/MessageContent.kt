@@ -63,6 +63,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -109,6 +110,7 @@ import org.wizardchat.android.LocalMedia
 import org.wizardchat.android.LocalPrefs
 import org.wizardchat.android.LocalSession
 import org.wizardchat.android.matrix.ChatEntry
+import org.wizardchat.android.matrix.MediaFailure
 import org.wizardchat.android.matrix.MediaMetadata
 import org.wizardchat.android.matrix.MediaVisibility
 import org.wizardchat.android.matrix.memberProfile
@@ -269,19 +271,24 @@ fun ImageMessageView(
     val preview = media.thumbnail.takeIf { !canAnimate }
     var image by remember { mutableStateOf<Bitmap?>(null) }
     var imageSource by remember { mutableStateOf<MediaSource?>(null) }
+    var failure by remember(media.source) { mutableStateOf<MediaFailure?>(null) }
+    var attempt by remember { mutableIntStateOf(0) }
     var full by remember(media.source) { mutableStateOf<Bitmap?>(null) }
     var animated by remember(media.source) { mutableStateOf<Drawable?>(null) }
     var viewerAnimated by remember(media.source) { mutableStateOf<Drawable?>(null) }
-    LaunchedEffect(media.source, preview, animate, showViewer, hidden, loader) {
+    LaunchedEffect(media.source, preview, animate, showViewer, hidden, loader, attempt) {
         if (hidden || loader == null) return@LaunchedEffect
         if (animate && animated == null) animated = loader.animated(media.source)
         if (showViewer && canAnimate && viewerAnimated == null) viewerAnimated = loader.animated(media.source)
         val wanted = preview ?: media.source
         if (imageSource != wanted) {
-            loader.image(wanted, 800, serverThumbnail = preview == null)?.let {
-                image = it
-                imageSource = wanted
-            }
+            loader.loadImage(wanted, 800, serverThumbnail = preview == null)
+                .onSuccess {
+                    image = it
+                    imageSource = wanted
+                    failure = null
+                }
+                .onFailure { if (image == null) failure = MediaFailure.of(it) }
         }
         if (showViewer && !canAnimate && full == null) full = loader.image(media.source, null)
     }
@@ -298,7 +305,14 @@ fun ImageMessageView(
             .size(maxOf(width * scale, 60f).dp, maxOf(height * scale, 60f).dp)
             .clip(shape)
             .messageTap(interaction) {
-                if (hidden) revealed = true else showViewer = true
+                when {
+                    hidden -> revealed = true
+                    image == null && failure != null -> {
+                        failure = null
+                        attempt++
+                    }
+                    else -> showViewer = true
+                }
             }
             .semantics { contentDescription = media.body },
         contentAlignment = Alignment.Center,
@@ -315,8 +329,17 @@ fun ImageMessageView(
                 contentScale = if (isSticker) ContentScale.Fit else ContentScale.Crop,
             )
             else -> {
-                BlurhashPlaceholder(media.blurhash.takeIf { !hidden })
-                if (!hidden) Spinner(color = theme.textMuted)
+                val failed = failure
+                if (failed != null && !hidden) {
+                    Box(Modifier.matchParentSize().background(theme.fill))
+                    MediaFailed(failed) {
+                        failure = null
+                        attempt++
+                    }
+                } else {
+                    BlurhashPlaceholder(media.blurhash.takeIf { !hidden })
+                    if (!hidden) Spinner(color = theme.textMuted)
+                }
             }
         }
         if (hidden) {
@@ -346,6 +369,33 @@ fun ImageMessageView(
         ImageViewer(full ?: image, viewerAnimated.takeIf { canAnimate }, media.caption ?: media.filename, media.source, media.filename, media.mimetype) {
             showViewer = false
             viewerAnimated = null
+        }
+    }
+}
+
+@Composable
+fun MediaFailed(failure: MediaFailure, compact: Boolean = false, onRetry: (() -> Unit)? = null) {
+    Column(
+        Modifier.padding(WZ.Space.space3),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(WZ.Space.space2),
+    ) {
+        PhIcon(if (failure == MediaFailure.Decrypt) "lock" else "warning", tint = theme.textMuted, size = WZ.SizeIcon.md)
+        if (!compact) {
+            Text(
+                tr(if (failure == MediaFailure.Decrypt) "timeline.mediaDecryptFailed" else "timeline.mediaLoadFailed"),
+                style = wizardFont(WZ.FontSize.sm),
+                color = theme.textMuted,
+                textAlign = TextAlign.Center,
+            )
+            if (onRetry != null) {
+                Text(
+                    tr("common.retry"),
+                    Modifier.clickable(onClick = onRetry).padding(WZ.Space.space1),
+                    style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold),
+                    color = theme.accent,
+                )
+            }
         }
     }
 }

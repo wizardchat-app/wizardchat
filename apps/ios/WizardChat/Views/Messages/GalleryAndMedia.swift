@@ -99,6 +99,7 @@ private struct GalleryTile: View {
     @Environment(\.mediaLoader) private var mediaLoader
     @Environment(\.theme) private var theme
     @State private var image: UIImage?
+    @State private var failure: MediaFailure?
     @State private var revealed = false
 
     private var hidden: Bool {
@@ -116,6 +117,8 @@ private struct GalleryTile: View {
             theme.fill
             if let image {
                 Image(uiImage: image).resizable().scaledToFill()
+            } else if let failure, !hidden, moreCount == 0 {
+                MediaFailedView(failure: failure, compact: true)
             }
             if hidden {
                 Rectangle().fill(.thinMaterial)
@@ -134,7 +137,12 @@ private struct GalleryTile: View {
         .onTapGesture { if hidden { withAnimation { revealed = true } } else { onOpen() } }
         .task(id: hidden) {
             guard !hidden, let mediaLoader else { return }
-            image = await mediaLoader.image(for: media.thumbnail ?? media.source, thumbnailSize: 400, animated: false)
+            do {
+                image = try await mediaLoader.loadImage(for: media.thumbnail ?? media.source, thumbnailSize: 400, animated: false)
+                failure = nil
+            } catch {
+                if !Task.isCancelled { failure = MediaFailure(error) }
+            }
         }
     }
 }
@@ -176,6 +184,8 @@ private struct MediaPage: View {
     @Environment(\.mediaLoader) private var mediaLoader
     @Environment(\.theme) private var theme
     @State private var image: UIImage?
+    @State private var failure: MediaFailure?
+    @State private var attempt = 0
     @State private var loadingVideo = false
 
     var body: some View {
@@ -186,7 +196,12 @@ private struct MediaPage: View {
                     .resizable()
                     .scaledToFit()
                     .zoomable()
-            } else {
+            } else if let failure, !isVideo {
+                MediaFailedView(failure: failure) {
+                    self.failure = nil
+                    attempt += 1
+                }
+            } else if failure == nil, !isVideo || media.thumbnail != nil {
                 ProgressView().tint(theme.textOnAccent)
             }
             if isVideo {
@@ -200,14 +215,18 @@ private struct MediaPage: View {
                 .accessibilityLabel(String(localized: "timeline.playVideo"))
             }
         }
-        .task {
+        .task(id: attempt) {
             guard let mediaLoader else { return }
-            if isVideo {
-                if let thumbnail = media.thumbnail {
-                    image = await mediaLoader.image(for: thumbnail, thumbnailSize: 800, animated: false)
+            do {
+                if isVideo {
+                    if let thumbnail = media.thumbnail {
+                        image = try await mediaLoader.loadImage(for: thumbnail, thumbnailSize: 800, animated: false)
+                    }
+                } else {
+                    image = try await mediaLoader.loadImage(for: media.source, thumbnailSize: nil, animated: media.isAnimated)
                 }
-            } else {
-                image = await mediaLoader.image(for: media.source, thumbnailSize: nil, animated: media.isAnimated)
+            } catch {
+                if !Task.isCancelled { failure = MediaFailure(error) }
             }
         }
     }

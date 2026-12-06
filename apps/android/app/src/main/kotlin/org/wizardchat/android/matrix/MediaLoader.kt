@@ -7,6 +7,7 @@ import android.os.Build
 import android.util.LruCache
 import java.io.File
 import java.net.URLEncoder
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
@@ -14,11 +15,26 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.wizardchat.android.WizardApplication
 import org.wizardchat.core.MediaSource
 import org.wizardchat.core.WizardClient
+
+enum class MediaFailure {
+    Load, Decrypt;
+
+    companion object {
+        private val decryptError = Regex("decrypt|missing a hash|encrypted attachment|encryption info", RegexOption.IGNORE_CASE)
+
+        fun of(error: Throwable): MediaFailure =
+            (error as? MediaLoadException)?.failure
+                ?: if (decryptError.containsMatchIn(error.message ?: error.toString())) Decrypt else Load
+    }
+}
+
+class MediaLoadException(val failure: MediaFailure) : Exception(failure.name)
 
 /** Downloads (and decrypts) media through the core and keeps decoded images in memory */
 class MediaLoader(val client: WizardClient) {
@@ -29,7 +45,7 @@ class MediaLoader(val client: WizardClient) {
         override fun sizeOf(key: String, value: ByteArray) = value.size
     }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    private val inFlight = HashMap<String, Deferred<Bitmap?>>()
+    private val inFlight = HashMap<String, Deferred<Result<Bitmap>>>()
     private val stillImages = HashSet<String>()
     private val files = File(WizardApplication.instance.cacheDir, "media")
 
@@ -45,7 +61,7 @@ class MediaLoader(val client: WizardClient) {
         val pixels = standardSize(size)
         val cached = cache.get(url)
         if (cached != null && (thumbnailSizes[url] ?: 0) >= pixels) return cached
-        val image = load("$url|$pixels", pixels) { it.thumbnail(url, pixels.toLong(), pixels.toLong(), if (pixels == 96) true else null) }
+        val image = load("$url|$pixels", pixels) { it.thumbnail(url, pixels.toLong(), pixels.toLong(), if (pixels == 96) true else null) }.getOrNull()
         if (image != null && (thumbnailSizes[url] ?: 0) < pixels) {
             cache.remove("$url|$pixels")
             store(image, url)
@@ -55,10 +71,16 @@ class MediaLoader(val client: WizardClient) {
     }
 
     suspend fun image(source: MediaSource, size: Int?, serverThumbnail: Boolean = true): Bitmap? =
-        load("${key(source)}|${size ?: 0}", size) {
+        loadImage(source, size, serverThumbnail).getOrNull()
+
+    suspend fun loadImage(source: MediaSource, size: Int?, serverThumbnail: Boolean = true): Result<Bitmap> {
+        val pending = pending("${key(source)}|${size ?: 0}", size) {
             val thumbnail = size?.takeIf { serverThumbnail }?.toLong()
             it.media(source, thumbnail, thumbnail)
         }
+        return withTimeoutOrNull(DOWNLOAD_TIMEOUT_MS) { pending.await() }
+            ?: Result.failure(MediaLoadException(MediaFailure.Load))
+    }
 
     /** A playing GIF/WebP (Android 9+); null if the image isn't animated */
     suspend fun animated(source: MediaSource, size: Int? = null): Drawable? {
@@ -91,23 +113,30 @@ class MediaLoader(val client: WizardClient) {
         return file
     }
 
-    private suspend fun load(key: String, size: Int?, fetch: suspend (WizardClient) -> ByteArray): Bitmap? {
-        cache.get(key)?.let { return it }
-        val pending = inFlight.getOrPut(key) {
+    private suspend fun load(key: String, size: Int?, fetch: suspend (WizardClient) -> ByteArray): Result<Bitmap> =
+        pending(key, size, fetch).await()
+
+    private fun pending(key: String, size: Int?, fetch: suspend (WizardClient) -> ByteArray): Deferred<Result<Bitmap>> {
+        cache.get(key)?.let { return CompletableDeferred(Result.success(it)) }
+        return inFlight.getOrPut(key) {
             scope.async(start = CoroutineStart.LAZY) {
                 try {
-                    runCatching { fetch(client) }.getOrNull()
-                        ?.let { data -> withContext(Dispatchers.Default) { MediaMetadata.decodeImage(data, size) } }
-                        ?.also { store(it, key) }
+                    runCatching { fetch(client) }
+                        .mapCatching { data ->
+                            withContext(Dispatchers.Default) { MediaMetadata.decodeImage(data, size) }
+                                ?: throw MediaLoadException(MediaFailure.Load)
+                        }
+                        .onSuccess { store(it, key) }
                 } finally {
                     inFlight.remove(key)
                 }
             }
         }
-        return pending.await()
     }
 
     companion object {
+        private const val DOWNLOAD_TIMEOUT_MS = 30_000L
+
         fun standardSize(size: Int): Int = listOf(96, 320, 640, 800).firstOrNull { it >= size } ?: 800
 
         fun key(source: MediaSource): String {
