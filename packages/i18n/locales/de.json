@@ -1393,6 +1393,13 @@
     "inputSettings": "Eingabeeinstellungen",
     "outputSettings": "Ausgabeeinstellungen",
     "audioSettings": "Audioeinstellungen",
+    "audioRoute": {
+      "title": "Audioausgabe",
+      "earpiece": "Telefon",
+      "speaker": "Lautsprecher",
+      "headphones": "Kopfhörer",
+      "bluetooth": "Bluetooth"
+    },
     "cameraSettings": "Kameraeinstellungen",
     "voiceSettings": "Spracheinstellungen",
     "videoSettings": "Videoeinstellungen",

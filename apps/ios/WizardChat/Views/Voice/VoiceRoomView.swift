@@ -1,3 +1,4 @@
+import AVFoundation
 import WizardChatCore
 import SwiftUI
 
@@ -143,6 +144,7 @@ struct CallControls: View {
     @Environment(\.theme) private var theme
 
     private var size: CGFloat { WZ.Space.space11 }
+    @State private var audioRoutes = CallAudioRoutes.snapshot()
 
     var body: some View {
         Group {
@@ -151,6 +153,9 @@ struct CallControls: View {
             } else {
                 row(watch: nil)
             }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification).receive(on: RunLoop.main)) { _ in
+            audioRoutes = CallAudioRoutes.snapshot()
         }
         .padding(WZ.Space.space4)
         .floatingGlass(in: Capsule())
@@ -177,8 +182,7 @@ struct CallControls: View {
                 control(calls.micMuted ? "ph-microphone-slash-regular" : "ph-microphone-regular", active: calls.micMuted,
                         label: calls.micMuted ? "call.unmute" : "call.mute") { calls.toggleMic() }
             }
-            control(calls.deafened ? "ph-speaker-slash-regular" : "ph-speaker-high-regular", active: calls.deafened,
-                    label: calls.deafened ? "call.undeafen" : "call.deafen") { calls.toggleDeafen() }
+            deafenControl
             control(calls.cameraOn ? "ph-video-camera-regular" : "ph-video-camera-slash-regular", active: false, highlighted: calls.cameraOn,
                     label: calls.cameraOn ? "call.cameraOn" : "call.cameraOff") { calls.toggleCamera() }
             if let watch, watchRunning {
@@ -273,17 +277,40 @@ struct CallControls: View {
         .accessibilityLabel(String(localized: label))
     }
 
+    @ViewBuilder private var deafenControl: some View {
+        let icon = calls.deafened ? "ph-speaker-slash-regular" : "ph-speaker-high-regular"
+        let label: LocalizedStringKey = calls.deafened ? "call.undeafen" : "call.deafen"
+        if audioRoutes.routes.count > 1 {
+            Menu {
+                AudioRoutePicker(snapshot: audioRoutes) { audioRoutes = CallAudioRoutes.snapshot() }
+            } label: {
+                glyph(icon, active: calls.deafened)
+            } primaryAction: {
+                calls.toggleDeafen()
+            }
+            .menuOrder(.fixed)
+            .tint(theme.textPrimary)
+            .accessibilityLabel(label)
+        } else {
+            control(icon, active: calls.deafened, label: label) { calls.toggleDeafen() }
+        }
+    }
+
     private func control(_ icon: String, active: Bool, highlighted: Bool = false, label: LocalizedStringKey,
                          action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(icon)
-                .font(.system(size: WZ.SizeIcon.md, weight: .semibold))
-                .foregroundStyle(active || highlighted ? theme.textOnAccent : theme.textPrimary)
-                .frame(width: size, height: size)
-                .background(active ? theme.danger : highlighted ? theme.accent : theme.fill, in: Circle())
+            glyph(icon, active: active, highlighted: highlighted)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
+    }
+
+    private func glyph(_ icon: String, active: Bool, highlighted: Bool = false) -> some View {
+        Image(icon)
+            .font(.system(size: WZ.SizeIcon.md, weight: .semibold))
+            .foregroundStyle(active || highlighted ? theme.textOnAccent : theme.textPrimary)
+            .frame(width: size, height: size)
+            .background(active ? theme.danger : highlighted ? theme.accent : theme.fill, in: Circle())
     }
 }
 

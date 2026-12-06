@@ -367,6 +367,7 @@ final class CallManager: NSObject, ObservableObject {
     private func tearDown() async {
         micTask = nil
         AudioManager.shared.isMicrophoneMuted = false
+        AudioManager.shared.isSpeakerOutputPreferred = true
         if let id = callId {
             callId = nil
             callKit.end(id)

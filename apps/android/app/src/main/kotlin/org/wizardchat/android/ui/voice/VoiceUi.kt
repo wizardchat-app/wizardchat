@@ -251,13 +251,27 @@ fun CallControls(
                 calls.toggleMic()
             }
         }
-        Control(
-            if (calls.deafened) "speaker-slash" else "speaker-high",
-            active = calls.deafened,
-                        label = tr(if (calls.deafened) "call.undeafen" else "call.deafen"),
-        ) {
-            light()
-            calls.toggleDeafen()
+        Box {
+            var showRoutes by remember { mutableStateOf(false) }
+            val routes = rememberAudioRoutes()
+            Control(
+                if (calls.deafened) "speaker-slash" else "speaker-high",
+                active = calls.deafened,
+                label = tr(if (calls.deafened) "call.undeafen" else "call.deafen"),
+                onLongClick = if (routes.size > 1) {
+                    {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        showRoutes = true
+                    }
+                } else {
+                    null
+                },
+                onLongClickLabel = tr("call.audioRoute.title"),
+            ) {
+                light()
+                calls.toggleDeafen()
+            }
+            AudioRouteMenu(routes, showRoutes, onDismiss = { showRoutes = false })
         }
         Control(
             if (calls.cameraOn) "video-camera" else "video-camera-slash",
@@ -391,6 +405,8 @@ private fun Control(
     label: String,
     highlighted: Boolean = false,
     weight: PhWeight = PhWeight.regular,
+    onLongClick: (() -> Unit)? = null,
+    onLongClickLabel: String? = null,
     onClick: () -> Unit,
 ) {
     RoundIconButton(
@@ -401,6 +417,8 @@ private fun Control(
         onClick = onClick,
         weight = weight,
         active = active || highlighted,
+        onLongClick = onLongClick,
+        onLongClickLabel = onLongClickLabel,
     )
 }
 

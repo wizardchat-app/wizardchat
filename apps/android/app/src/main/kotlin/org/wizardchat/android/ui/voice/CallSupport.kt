@@ -139,13 +139,15 @@ internal fun RoundIconButton(
     active: Boolean = false,
     width: Dp = size,
     modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
+    onLongClickLabel: String? = null,
 ) {
     val color by animateColorAsState(background, spring(stiffness = Spring.StiffnessMediumLow), label = "button")
     val shape = rememberMorphShape(active)
     Box(
         modifier
             .size(width, size)
-            .expressiveClickable(onClick)
+            .expressiveClickable(onClick, onLongClick = onLongClick, onLongClickLabel = onLongClickLabel)
             .clip(shape)
             .background(color)
             .semantics { contentDescription = label },

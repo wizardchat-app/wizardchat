@@ -8,8 +8,12 @@ import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
+import android.os.ParcelUuid
 import android.telecom.DisconnectCause
 import android.util.Log
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.core.telecom.CallAttributesCompat
 import androidx.core.telecom.CallEndpointCompat
@@ -31,6 +35,7 @@ object CallTelecom {
         CallEndpointCompat.TYPE_SPEAKER,
         CallEndpointCompat.TYPE_EARPIECE,
     )
+    private val HEADSETS = setOf(CallEndpointCompat.TYPE_BLUETOOTH, CallEndpointCompat.TYPE_WIRED_HEADSET)
     private val context get() = WizardApplication.instance
     private val scope = MainScope() + CoroutineExceptionHandler { _, error -> Log.w(TAG, "telecom failed", error) }
     private val manager by lazy { CallsManager(context) }
@@ -46,10 +51,16 @@ object CallTelecom {
         var job: Job? = null
         var active = false
         var endpoints: List<CallEndpointCompat> = emptyList()
+        var chosen: ParcelUuid? = null
     }
 
     private var call: Call? = null
     private var released: Call? = null
+
+    var endpoints by mutableStateOf<List<CallEndpointCompat>>(emptyList())
+        private set
+    var currentEndpoint by mutableStateOf<CallEndpointCompat?>(null)
+        private set
 
     fun isCall(key: String): Boolean = call?.key == key || released?.key == key
 
@@ -106,8 +117,20 @@ object CallTelecom {
         call?.takeIf { it.active }?.let(::route)
     }
 
+    fun select(endpoint: CallEndpointCompat): Boolean {
+        val call = call?.takeIf { it.active } ?: return false
+        val control = call.control ?: return false
+        call.chosen = endpoint.identifier
+        scope.launch { control.requestEndpointChange(endpoint) }
+        return true
+    }
+
     private fun route(call: Call) {
         val control = call.control ?: return
+        call.endpoints.firstOrNull { it.identifier == call.chosen }?.let { chosen ->
+            scope.launch { control.requestEndpointChange(chosen) }
+            return
+        }
         val order = pickedEndpointType().let { picked -> if (picked == null) ROUTE_ORDER else listOf(picked) + (ROUTE_ORDER - picked) }
         val wanted = order.firstNotNullOfOrNull { type -> call.endpoints.firstOrNull { it.type == type } } ?: return
         scope.launch { control.requestEndpointChange(wanted) }
@@ -133,6 +156,7 @@ object CallTelecom {
         val call = call ?: return
         if (key != null && call.key != key) return
         this.call = null
+        clearEndpoints()
         val control = call.control
         if (control != null) {
             scope.launch {
@@ -185,6 +209,7 @@ object CallTelecom {
                     onDisconnect = {
                         if (this@CallTelecom.call === call) {
                             this@CallTelecom.call = null
+                            clearEndpoints()
                             call.onDisconnect()
                         }
                     },
@@ -198,16 +223,32 @@ object CallTelecom {
                     }
                     launch {
                         availableEndpoints.collect { endpoints ->
+                            val headsetAdded = call.endpoints.isNotEmpty() && endpoints.any { endpoint ->
+                                endpoint.type in HEADSETS && call.endpoints.none { it.identifier == endpoint.identifier }
+                            }
+                            if (headsetAdded) call.chosen = null
                             call.endpoints = endpoints
+                            if (this@CallTelecom.call === call) this@CallTelecom.endpoints = endpoints
                             if (call.active) route(call)
                         }
+                    }
+                    launch {
+                        currentCallEndpoint.collect { if (this@CallTelecom.call === call) currentEndpoint = it }
                     }
                 }
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
                 Log.w(TAG, "telecom refused the call", error)
-                if (this@CallTelecom.call === call) this@CallTelecom.call = null
+                if (this@CallTelecom.call === call) {
+                    this@CallTelecom.call = null
+                    clearEndpoints()
+                }
             }
         }
+    }
+
+    private fun clearEndpoints() {
+        endpoints = emptyList()
+        currentEndpoint = null
     }
 }

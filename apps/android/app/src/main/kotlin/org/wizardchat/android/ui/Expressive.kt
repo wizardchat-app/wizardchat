@@ -4,7 +4,9 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,7 +20,14 @@ import androidx.compose.ui.semantics.Role
 
 /** Material 3 Expressive press feedback: the control squishes in on press and springs back */
 @Composable
-fun Modifier.expressiveClickable(onClick: () -> Unit, role: Role = Role.Button, pressedScale: Float = 0.9f): Modifier {
+@OptIn(ExperimentalFoundationApi::class)
+fun Modifier.expressiveClickable(
+    onClick: () -> Unit,
+    role: Role = Role.Button,
+    pressedScale: Float = 0.9f,
+    onLongClick: (() -> Unit)? = null,
+    onLongClickLabel: String? = null,
+): Modifier {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -29,7 +38,20 @@ fun Modifier.expressiveClickable(onClick: () -> Unit, role: Role = Role.Button, 
     return graphicsLayer {
         scaleX = scale
         scaleY = scale
-    }.clickable(interaction, ripple(), role = role, onClick = onClick)
+    }.then(
+        if (onLongClick == null) {
+            Modifier.clickable(interaction, ripple(), role = role, onClick = onClick)
+        } else {
+            Modifier.combinedClickable(
+                interaction,
+                ripple(),
+                role = role,
+                onLongClickLabel = onLongClickLabel,
+                onLongClick = onLongClick,
+                onClick = onClick,
+            )
+        },
+    )
 }
 
 /** Round when off, a rounded square when on, morphing between the two like Expressive toggle buttons */
