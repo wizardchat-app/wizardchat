@@ -16,12 +16,10 @@ import { Input } from '@/app/components/Input';
 import { KeyCaps } from '@/app/components/KeyCaps';
 import { VolumeSlider } from '@/app/features/calls/VolumeSlider';
 import {
-  browserCallsAtom,
   callServerOverrideAtom,
   MATRIX_ORG_CALL_SERVER,
   noiseFilterAtom,
 } from '@/app/store/atoms/call';
-import { browserCallsAvailable } from '@/bridge/browserCall';
 import { getMatrixClientOrNull } from '@/client/initMatrix';
 import {
   deviceChoices,
@@ -360,22 +358,6 @@ function CallServer() {
   );
 }
 
-function BrowserCalls() {
-  const { t } = useTranslation();
-  const [enabled, setEnabled] = useAtom(browserCallsAtom);
-  return (
-    <div className={layoutCss.section}>
-      <h3 className={layoutCss.sectionTitle}>{t('settings.voiceVideo.browserCalls.title')}</h3>
-      <ToggleRow
-        label={t('settings.voiceVideo.browserCalls.label')}
-        description={t('settings.voiceVideo.browserCalls.description')}
-        checked={enabled}
-        onChange={setEnabled}
-      />
-    </div>
-  );
-}
-
 function Soundboard() {
   const { t } = useTranslation();
   const [volume, setVolume] = useAtom(soundboardVolumeAtom);
@@ -405,13 +387,6 @@ export function VoiceVideo() {
   return (
     <div>
       <h2 className={layoutCss.panelTitle}>{t('settings.voiceVideo.title')}</h2>
-
-      {browserCallsAvailable && (
-        <>
-          <BrowserCalls />
-          <div className={layoutCss.divider} />
-        </>
-      )}
 
       <div className={layoutCss.section}>
         <h3 className={layoutCss.sectionTitle}>{t('settings.voiceVideo.voice')}</h3>

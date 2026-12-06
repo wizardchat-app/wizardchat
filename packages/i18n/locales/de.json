@@ -1359,9 +1359,6 @@
     "noSfuBackup": "Auf diesem Homeserver ist kein Anrufserver (LiveKit) eingerichtet. Bitte die Administration deines Homeservers, einen einzurichten, oder lege einen Ersatz-Anrufserver fest.",
     "unsupported": "Anrufe werden hier nicht unterstützt. Nutze stattdessen die Web-App.",
     "unsupportedEncryption": "Verschlüsselte Anrufe werden hier nicht unterstützt. Nutze stattdessen die Web-App.",
-    "unsupportedBrowserCalls": "Die App kann auf diesem System keine Anrufe führen. Schalte stattdessen Anrufe im Browser ein.",
-    "browserCallsAction": "Einstellungen öffnen",
-    "browserFailed": "Der Anruf konnte nicht im Browser geöffnet werden: {{error}}",
     "handRaised": "Hand gehoben",
     "raiseHand": "Hand heben",
     "lowerHand": "Hand senken",
@@ -1453,14 +1450,7 @@
     "talking": "Du sprichst…",
     "frontCamera": "Frontkamera",
     "backCamera": "Rückkamera",
-    "systemDefault": "Systemstandard",
-    "window": {
-      "endedTitle": "Anruf beendet",
-      "endedBody": "Du kannst dieses Fenster schließen.",
-      "expiredTitle": "Dieses Anruffenster ist abgelaufen",
-      "expiredBody": "Starte den Anruf in WizardChat neu oder tritt ihm erneut bei.",
-      "unsupported": "Dieser Browser kann keine Anrufe ausführen. Installiere Chrome oder Chromium oder mache Firefox zu deinem Standardbrowser und starte den Anruf dann erneut."
-    }
+    "systemDefault": "Systemstandard"
   },
   "attachment": {
     "uploading": "Wird hochgeladen",
@@ -1781,11 +1771,6 @@
       "pictureInPicture": "Bild-in-Bild (experimentell)",
       "pictureInPictureNote": "Zeigt einen Anruf in einem kleinen Fenster, wenn du die App verlässt.",
       "pushToTalkNote": "Halte in Anrufen die Mikrofontaste gedrückt, um zu sprechen. Sonst bist du still.",
-      "browserCalls": {
-        "title": "Anrufe im Browser",
-        "label": "Anrufe im Browser öffnen",
-        "description": "Die App kann auf diesem System keine Anrufe führen, daher öffnen sich Anrufe stattdessen in deinem Browser."
-      },
       "callServer": {
         "title": "Anrufserver",
         "noHomeserver": "Dein Homeserver bietet keinen Anrufserver an, daher können Anrufe keine Verbindung herstellen. Wähle matrix.org oder einen eigenen.",

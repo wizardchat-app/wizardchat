@@ -49,8 +49,8 @@ pub fn supported() -> bool {
 }
 
 /// Shared streams are scaled to fit this, like the web's 1080p screen share preset
-const MAX_WIDTH: usize = 1920;
-const MAX_HEIGHT: usize = 1080;
+pub(super) const MAX_WIDTH: usize = 1920;
+pub(super) const MAX_HEIGHT: usize = 1080;
 const MIN_WINDOW_SIZE: u16 = 64;
 /// Without shared memory every frame goes through the X socket
 const PLAIN_INTERVAL: Duration = Duration::from_micros(66_666);
@@ -306,7 +306,12 @@ impl X {
     }
 }
 
-fn fit(width: usize, height: usize, max_width: usize, max_height: usize) -> (usize, usize) {
+pub(super) fn fit(
+    width: usize,
+    height: usize,
+    max_width: usize,
+    max_height: usize,
+) -> (usize, usize) {
     let scale = (max_width as f64 / width as f64)
         .min(max_height as f64 / height as f64)
         .min(1.0);
@@ -317,7 +322,7 @@ fn fit(width: usize, height: usize, max_width: usize, max_height: usize) -> (usi
 }
 
 /// Scales BGRx pixels to tightly packed, opaque BGRA by averaging
-fn scale(
+pub(super) fn scale(
     src: &[u8],
     stride: usize,
     (src_width, src_height): (usize, usize),

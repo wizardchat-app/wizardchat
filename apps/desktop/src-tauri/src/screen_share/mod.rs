@@ -4,6 +4,7 @@
 //! dropped when the webview falls behind), system audio as 48 kHz stereo float samples. The web app
 //! turns them into the tracks it publishes to the call.
 
+use crate::rt::AppHandle;
 use std::{
     sync::{Arc, Condvar, Mutex},
     time::{Duration, Instant},
@@ -13,7 +14,7 @@ use base64::Engine;
 use serde::Serialize;
 use tauri::{
     ipc::{Channel, InvokeResponseBody},
-    AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder, WindowEvent,
+    Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder, WindowEvent,
 };
 
 #[cfg(target_os = "macos")]
@@ -25,6 +26,10 @@ use macos as platform;
 mod linux;
 #[cfg(target_os = "linux")]
 use linux as platform;
+#[cfg(target_os = "linux")]
+mod audio;
+#[cfg(target_os = "linux")]
+mod portal;
 
 #[cfg(target_os = "windows")]
 mod windows;
@@ -182,14 +187,21 @@ pub struct Support {
     video: bool,
     /// System audio can be shared too
     audio: bool,
+    /// The system picker chooses the source; start with the id `portal`
+    portal: bool,
 }
 
 #[tauri::command]
 pub fn screen_capture_supported() -> Support {
+    #[cfg(target_os = "linux")]
+    let portal = portal::supported();
+    #[cfg(not(target_os = "linux"))]
+    let portal = false;
     let video = platform::supported();
     Support {
-        video,
-        audio: video && platform::AUDIO,
+        video: video || portal,
+        audio: portal || (video && platform::AUDIO),
+        portal,
     }
 }
 
@@ -202,7 +214,7 @@ pub async fn desktop_sources(width: u32, height: u32) -> Result<Vec<Source>, Str
 
 /// Starts capturing `id`; JPEG frames arrive on `frames`, system audio (if `audio`) on `audio_out`
 #[tauri::command]
-pub fn start_screen_capture(
+pub async fn start_screen_capture(
     app: AppHandle,
     capture: State<'_, Capture>,
     id: String,
@@ -221,6 +233,20 @@ pub fn start_screen_capture(
         frame: frame.clone(),
         audio: audio_out,
     };
+    #[cfg(target_os = "linux")]
+    let session = if id == "portal" {
+        let handle = app.clone();
+        let frame = frame.clone();
+        portal::start(audio, sink, move || {
+            let handle = handle.clone();
+            let frame = frame.clone();
+            std::thread::spawn(move || end_capture(&handle, &frame));
+        })
+        .await?
+    } else {
+        platform::start(&id, audio, sink)?
+    };
+    #[cfg(not(target_os = "linux"))]
     let session = platform::start(&id, audio, sink)?;
     let encoder_frame = frame.clone();
     std::thread::spawn(move || encode_frames(encoder_frame, frames));
@@ -245,8 +271,12 @@ fn watch_window(app: AppHandle, window: usize, frame: FrameSlot) {
             break;
         }
     }
+    end_capture(&app, &frame);
+}
+
+fn end_capture(app: &AppHandle, frame: &FrameSlot) {
     let capture = app.state::<Capture>();
-    let current = matches!(&*capture.0.lock().unwrap(), Some((_, f)) if Arc::ptr_eq(f, &frame));
+    let current = matches!(&*capture.0.lock().unwrap(), Some((_, f)) if Arc::ptr_eq(f, frame));
     if current {
         capture.stop();
         let _ = app.emit(CAPTURE_ENDED_EVENT, ());

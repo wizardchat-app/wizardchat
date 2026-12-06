@@ -1359,9 +1359,6 @@
     "noSfuBackup": "This homeserver has no call server (LiveKit) configured. Ask your homeserver admin to add one, or set a backup call server.",
     "unsupported": "Calls aren't supported here. Use the web app instead.",
     "unsupportedEncryption": "Encrypted calls aren't supported here. Use the web app instead.",
-    "unsupportedBrowserCalls": "The app can't make calls on this system. Turn on calls in your browser instead.",
-    "browserCallsAction": "Open settings",
-    "browserFailed": "Couldn't open the call in your browser: {{error}}",
     "handRaised": "Hand raised",
     "raiseHand": "Raise hand",
     "lowerHand": "Lower hand",
@@ -1453,14 +1450,7 @@
     "talking": "Talking…",
     "frontCamera": "Front camera",
     "backCamera": "Back camera",
-    "systemDefault": "System default",
-    "window": {
-      "endedTitle": "Call ended",
-      "endedBody": "You can close this window.",
-      "expiredTitle": "This call window has expired",
-      "expiredBody": "Start or join the call again in WizardChat.",
-      "unsupported": "This browser can't make calls. Install Chrome or Chromium, or make Firefox your default browser, then start the call again."
-    }
+    "systemDefault": "System default"
   },
   "attachment": {
     "uploading": "Uploading",
@@ -1781,11 +1771,6 @@
       "pictureInPicture": "Picture-in-picture (experimental)",
       "pictureInPictureNote": "Keep a call in a small window when you leave the app.",
       "pushToTalkNote": "In calls, hold the mic button to talk. You're silent the rest of the time.",
-      "browserCalls": {
-        "title": "Calls in your browser",
-        "label": "Open calls in your browser",
-        "description": "The app can't make calls on this system, so calls open in your browser instead."
-      },
       "callServer": {
         "title": "Call server",
         "noHomeserver": "Your homeserver doesn't offer a call server, so calls can't connect. Pick matrix.org or your own.",

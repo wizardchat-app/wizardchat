@@ -1,9 +1,10 @@
 //! Receives the browser's redirect at the end of an OAuth or SSO sign-in on a local port.
 
+use crate::rt::AppHandle;
 use std::{collections::HashMap, sync::Mutex, time::Duration};
 
 use serde::Deserialize;
-use tauri::{AppHandle, Url};
+use tauri::Url;
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::TcpListener,

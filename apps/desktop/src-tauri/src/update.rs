@@ -3,6 +3,7 @@
 //! keeps the channel it starts with: stable when it's no newer than the stable release, next otherwise.
 //! The Linux tarball and Arch package can't install updates, so there the button opens the release.
 
+use crate::rt::AppHandle;
 use std::{
     path::{Path, PathBuf},
     sync::Mutex,
@@ -10,7 +11,7 @@ use std::{
 };
 
 use serde::{Deserialize, Serialize};
-use tauri::{utils::config::BundleType, AppHandle, Emitter, Manager, State, Url};
+use tauri::{utils::config::BundleType, Emitter, Manager, State, Url};
 use tauri_plugin_opener::OpenerExt;
 use tauri_plugin_updater::{Update, UpdaterExt};
 

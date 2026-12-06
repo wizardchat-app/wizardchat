@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useAtomValue } from 'jotai';
 import { callEffectiveViewAtom } from '@/app/store/atoms/call';
 import { useCallContainer } from './CallContainer';
-import type { ActiveCall } from '@/call/activeCall';
+import type { CallMedia } from '@/call/media';
 import { useRoom } from '@/app/data';
 import { Button } from '@/app/components/Button';
 import { useCallSnapshot } from './stage/useCallSnapshot';
@@ -23,7 +23,7 @@ export function AloneNotice({
   session,
   onLeave,
 }: {
-  session: ActiveCall | null;
+  session: CallMedia | null;
   onLeave: () => void;
 }) {
   const { t } = useTranslation();

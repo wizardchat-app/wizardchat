@@ -76,10 +76,6 @@ export function getMatrixClientOrNull(): WizardClient | null {
   return client;
 }
 
-export function adoptClient(adopted: WizardClient) {
-  client = adopted;
-}
-
 export function normalizeUrl(url: string): string {
   const trimmed = url.trim().replace(/\/+$/, '');
   if (!trimmed) return '';

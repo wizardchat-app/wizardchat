@@ -5,8 +5,7 @@ import { openUrl } from '@tauri-apps/plugin-opener';
 import i18n from '@/i18n';
 import { desktopApi, onDesktopEvent } from './desktopApi';
 
-// The call window runs the desktop build in the user's browser, outside Tauri
-export const isDesktop = import.meta.env.DESKTOP && '__TAURI_INTERNALS__' in window;
+export const isDesktop = import.meta.env.DESKTOP;
 const isMacDesktop = isDesktop && /Mac/.test(navigator.userAgent);
 /** On Windows the window has no frame and the app draws minimize/maximize/close */
 export const drawsWindowControls = isDesktop && /Windows/.test(navigator.userAgent);
