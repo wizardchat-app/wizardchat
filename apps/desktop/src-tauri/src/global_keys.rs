@@ -1,6 +1,6 @@
 //! Call keybinds while another app is focused. Combos with a regular key are registered with the
-//! system, so they reach only us; a lone modifier or a combo another app holds is watched by
-//! reading the key state instead.
+//! system, so they reach only us; a lone modifier, a mouse button or a combo another app holds is
+//! watched by reading the key and button state instead.
 
 use crate::rt::AppHandle;
 use std::{
@@ -83,23 +83,44 @@ impl Modifier {
     }
 }
 
-/// The web app's key combo, `Ctrl+Shift+KeyV` or a lone `ControlRight`
+#[derive(Clone, Copy, PartialEq)]
+enum Input {
+    Key(Keycode),
+    /// 3 is the middle button, 4 and 5 the back and forward side buttons
+    Mouse(u8),
+}
+
+/// The web app's combo, `Ctrl+Shift+KeyV`, a lone `ControlRight` or `Mouse4`
 struct Combo {
-    key: Keycode,
+    input: Input,
     modifiers: Vec<Modifier>,
 }
 
 impl Combo {
     fn parse(value: &str) -> Option<Self> {
         let mut parts: Vec<&str> = value.split('+').collect();
-        let key = keycode(parts.pop()?)?;
+        let last = parts.pop()?;
+        let input = match last.strip_prefix("Mouse") {
+            Some(n) => Input::Mouse(n.parse().ok().filter(|n| (3..=5).contains(n))?),
+            None => Input::Key(keycode(last)?),
+        };
         let modifiers = parts.into_iter().filter_map(Modifier::parse).collect();
-        Some(Combo { key, modifiers })
+        Some(Combo { input, modifiers })
+    }
+
+    fn down(&self, keys: &[Keycode], buttons: &[u8]) -> bool {
+        match self.input {
+            Input::Key(key) => keys.contains(&key),
+            Input::Mouse(button) => buttons.contains(&button),
+        }
     }
 
     /// Like a keydown in the window: the key goes down while exactly the combo's modifiers are held
     fn starts(&self, keys: &[Keycode]) -> bool {
-        let own = Modifier::of(self.key);
+        let own = match self.input {
+            Input::Key(key) => Modifier::of(key),
+            Input::Mouse(_) => None,
+        };
         let held: Vec<Modifier> = [
             Modifier::Ctrl,
             Modifier::Alt,
@@ -113,8 +134,8 @@ impl Combo {
     }
 
     /// Like a keyup: the key or one of the modifiers was released
-    fn holds(&self, keys: &[Keycode]) -> bool {
-        keys.contains(&self.key)
+    fn holds(&self, keys: &[Keycode], buttons: &[u8]) -> bool {
+        self.down(keys, buttons)
             && self
                 .modifiers
                 .iter()
@@ -280,6 +301,106 @@ fn permitted(prompt: bool) -> bool {
     }
 }
 
+/// Reads the mouse buttons the web app can bind, wherever the pointer is
+struct Mouse {
+    #[cfg(target_os = "linux")]
+    pointer: Option<x11_pointer::Pointer>,
+}
+
+impl Mouse {
+    fn new() -> Self {
+        Mouse {
+            #[cfg(target_os = "linux")]
+            pointer: x11_pointer::Pointer::connect(),
+        }
+    }
+
+    fn pressed(&self, device: &DeviceState) -> Vec<u8> {
+        #[cfg(target_os = "macos")]
+        {
+            use objc2_core_graphics::{CGEventSource, CGEventSourceStateID, CGMouseButton};
+            let _ = device;
+            (3..=5)
+                .filter(|&n| {
+                    CGEventSource::button_state(
+                        CGEventSourceStateID::CombinedSessionState,
+                        CGMouseButton(u32::from(n) - 1),
+                    )
+                })
+                .collect()
+        }
+        #[cfg(target_os = "windows")]
+        {
+            let pressed = device.get_mouse().button_pressed;
+            (3..=5)
+                .filter(|&n| pressed.get(usize::from(n)).copied().unwrap_or(false))
+                .collect()
+        }
+        #[cfg(target_os = "linux")]
+        {
+            let _ = device;
+            self.pointer
+                .as_ref()
+                .map(x11_pointer::Pointer::pressed)
+                .unwrap_or_default()
+        }
+    }
+}
+
+/// The X core pointer state reports buttons 4 and 5 for the scroll wheel; XInput2 also has the
+/// side buttons, 8 and 9
+#[cfg(target_os = "linux")]
+mod x11_pointer {
+    use x11rb::{
+        connection::Connection,
+        protocol::{xinput::ConnectionExt as _, xproto::Window},
+        rust_connection::RustConnection,
+    };
+
+    pub struct Pointer {
+        conn: RustConnection,
+        root: Window,
+        device: u16,
+    }
+
+    impl Pointer {
+        pub fn connect() -> Option<Self> {
+            let (conn, screen) = x11rb::connect(None).ok()?;
+            let root = conn.setup().roots.get(screen)?.root;
+            conn.xinput_xi_query_version(2, 0).ok()?.reply().ok()?;
+            let device = conn
+                .xinput_xi_get_client_pointer(x11rb::NONE)
+                .ok()?
+                .reply()
+                .ok()?
+                .deviceid;
+            Some(Pointer { conn, root, device })
+        }
+
+        pub fn pressed(&self) -> Vec<u8> {
+            let Some(reply) = self
+                .conn
+                .xinput_xi_query_pointer(self.root, self.device)
+                .ok()
+                .and_then(|cookie| cookie.reply().ok())
+            else {
+                return Vec::new();
+            };
+            let down = |x: usize| {
+                reply
+                    .buttons
+                    .get(x / 32)
+                    .is_some_and(|w| w >> (x % 32) & 1 == 1)
+            };
+            [(3, 2), (4, 8), (5, 9)]
+                .into_iter()
+                .filter(|&(_, x)| down(x))
+                .map(|(n, _)| n)
+                .collect()
+        }
+    }
+}
+
 #[derive(Default)]
 struct KeyState {
     was_down: bool,
@@ -289,11 +410,21 @@ struct KeyState {
 
 fn watch(app: AppHandle, watched: Arc<Mutex<Watched>>, device: DeviceState) {
     let mut states: HashMap<String, KeyState> = HashMap::new();
+    let mut mouse: Option<Mouse> = None;
     loop {
         let keys = device.get_keys();
         let now = Instant::now();
         {
             let mut watched = watched.lock().unwrap();
+            let buttons = if watched
+                .combos
+                .values()
+                .any(|combo| matches!(combo.input, Input::Mouse(_)))
+            {
+                mouse.get_or_insert_with(Mouse::new).pressed(&device)
+            } else {
+                Vec::new()
+            };
             states.retain(|id, state| {
                 let kept = watched.combos.contains_key(id);
                 if !kept && state.pressed {
@@ -307,9 +438,9 @@ fn watch(app: AppHandle, watched: Arc<Mutex<Watched>>, device: DeviceState) {
             }
             for (id, combo) in &watched.combos {
                 let state = states.entry(id.clone()).or_default();
-                let down = keys.contains(&combo.key);
+                let down = combo.down(&keys, &buttons);
                 if state.pressed {
-                    if combo.holds(&keys) {
+                    if combo.holds(&keys, &buttons) {
                         state.released_at = None;
                     } else if let Some(at) = state.released_at {
                         if now.duration_since(at) >= RELEASE_DELAY {
@@ -471,17 +602,48 @@ pub fn global_key_set(
     let Some(code) = code.filter(|code| !code.is_empty()) else {
         return "active";
     };
-    match system_hotkey(&code) {
+    let status = match system_hotkey(&code) {
         Some(shortcut) if register(&app, keys, &id, shortcut) => "active",
-        Some(_) => match watch_key_state(app, keys, id, &code) {
+        Some(_) => match watch_key_state(app, keys, id.clone(), &code) {
             "active" => "taken",
             status => status,
         },
-        None => watch_key_state(app, keys, id, &code),
-    }
+        None => watch_key_state(app, keys, id.clone(), &code),
+    };
+    tracing::info!(target: "wizardchat", "global key {id} {code}: {status}");
+    status
 }
 
 #[tauri::command]
 pub fn global_keys_permission(prompt: bool) -> bool {
     permitted(prompt)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Combo, Input, Keycode};
+
+    #[test]
+    fn parses_mouse_buttons() {
+        assert!(matches!(
+            Combo::parse("Mouse4").map(|c| c.input),
+            Some(Input::Mouse(4))
+        ));
+        assert!(matches!(
+            Combo::parse("Ctrl+Mouse5").map(|c| c.modifiers.len()),
+            Some(1)
+        ));
+        assert!(Combo::parse("Mouse1").is_none());
+        assert!(Combo::parse("Mouse6").is_none());
+    }
+
+    #[test]
+    fn mouse_combo_follows_button_and_modifiers() {
+        let combo = Combo::parse("Ctrl+Mouse4").unwrap();
+        let ctrl = [Keycode::LControl];
+        assert!(combo.down(&ctrl, &[4]) && combo.starts(&ctrl) && combo.holds(&ctrl, &[4]));
+        assert!(!combo.starts(&[]));
+        assert!(!combo.holds(&ctrl, &[5]));
+        assert!(!combo.holds(&[], &[4]));
+    }
 }

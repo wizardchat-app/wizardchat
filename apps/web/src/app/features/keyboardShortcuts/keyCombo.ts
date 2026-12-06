@@ -1,3 +1,4 @@
+import i18n from '@/i18n';
 import { IS_MAC } from '@/app/util/platform';
 
 export type Modifier = 'Ctrl' | 'Alt' | 'Shift' | 'Meta';
@@ -24,6 +25,16 @@ export function modifierOfCode(code: string): Modifier | null {
   return MODIFIER_CODES[code] ?? null;
 }
 
+const MOUSE_BUTTONS: Record<number, string> = { 1: 'Mouse3', 3: 'Mouse4', 4: 'Mouse5' };
+
+export function mouseCode(button: number): string | null {
+  return MOUSE_BUTTONS[button] ?? null;
+}
+
+export function isMouseCode(code: string): boolean {
+  return Object.values(MOUSE_BUTTONS).includes(code);
+}
+
 export function parseCombo(value: string | undefined | null): KeyCombo | null {
   if (!value) return null;
   const parts = value.split('+');
@@ -40,7 +51,7 @@ export function serializeCombo(combo: KeyCombo): string {
   return [...modifiers, combo.code].join('+');
 }
 
-function heldModifiers(e: KeyboardEvent): Modifier[] {
+function heldModifiers(e: KeyboardEvent | MouseEvent): Modifier[] {
   const held: Modifier[] = [];
   if (e.ctrlKey) held.push('Ctrl');
   if (e.altKey) held.push('Alt');
@@ -49,11 +60,22 @@ function heldModifiers(e: KeyboardEvent): Modifier[] {
   return held;
 }
 
-export function matchesComboDown(e: KeyboardEvent, combo: KeyCombo | null): boolean {
-  if (!combo || e.code !== combo.code) return false;
+function holdsExactly(e: KeyboardEvent | MouseEvent, combo: KeyCombo): boolean {
   const own = modifierOfCode(combo.code);
   const held = heldModifiers(e).filter((m) => m !== own);
   return held.length === combo.modifiers.length && combo.modifiers.every((m) => held.includes(m));
+}
+
+export function matchesComboDown(e: KeyboardEvent, combo: KeyCombo | null): boolean {
+  return !!combo && e.code === combo.code && holdsExactly(e, combo);
+}
+
+export function matchesMouseDown(e: MouseEvent, combo: KeyCombo | null): boolean {
+  return !!combo && mouseCode(e.button) === combo.code && holdsExactly(e, combo);
+}
+
+export function isComboMouseUp(e: MouseEvent, combo: KeyCombo | null): boolean {
+  return !!combo && mouseCode(e.button) === combo.code;
 }
 
 export function isComboKeyUp(e: KeyboardEvent, combo: KeyCombo | null): boolean {
@@ -92,6 +114,7 @@ export function formatKeyCode(code: string): string {
     const side = code.endsWith('Right') ? ' Right' : '';
     return `${MODIFIER_LABELS[modifier]}${side}`;
   }
+  if (isMouseCode(code)) return i18n.t('settings.keybinds.mouseButton', { n: code.slice(5) });
   if (code.startsWith('Key')) return code.slice(3);
   if (code.startsWith('Digit')) return code.slice(5);
   return NAMED_KEYS[code] ?? code;
@@ -104,7 +127,7 @@ export function comboKeys(combo: KeyCombo): string[] {
   return [...modifiers, formatKeyCode(combo.code)];
 }
 
-export function heldModifierKeys(e: KeyboardEvent): string[] {
+export function heldModifierKeys(e: KeyboardEvent | MouseEvent): string[] {
   return heldModifiers(e).map((m) => MODIFIER_LABELS[m]);
 }
 

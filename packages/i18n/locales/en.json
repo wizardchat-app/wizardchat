@@ -1745,7 +1745,7 @@
       "pushToTalkKey": "Push to talk key",
       "noKey": "No key set",
       "pushToTalkBrowserHint": "Push to talk only works while this browser tab is focused. Download the desktop app for system-wide push to talk.",
-      "pushToTalkPermission": "System-wide push to talk needs permission to monitor keyboard input. Until then it only works while WizardChat is focused.",
+      "pushToTalkPermission": "System-wide push to talk needs permission to monitor keyboard and mouse input. Until then it only works while WizardChat is focused.",
       "pushToTalkGrant": "Grant permission",
       "keybindsHint": "Set the push to talk, mute and deafen shortcuts in Keybinds.",
       "openKeybinds": "Open keybinds",
@@ -1814,7 +1814,7 @@
       "toggleScreenShare": "Toggle screen share",
       "toggleCamera": "Toggle camera",
       "clickToSet": "Click to set",
-      "pressAKey": "Press a key...",
+      "pressAKey": "Press a key or mouse button...",
       "escToCancel": "to cancel",
       "takenByOtherApp": "Another app already uses this shortcut, so it also reaches that app. Pick a different one to keep it to WizardChat.",
       "groupNavigation": "Navigation",
@@ -1826,7 +1826,11 @@
       "editMessage": "Navigate between messages to edit",
       "pushToTalk": "Push to talk",
       "resetDefault": "Reset to default",
-      "changeShortcut": "Change shortcut for {{name}}"
+      "changeShortcut": "Change shortcut for {{name}}",
+      "mouseButton": "Mouse {{n}}",
+      "alsoUsedFor": "Also used for {{name}}.",
+      "mouseOnlyFocused": "Mouse buttons only work here while WizardChat is focused. To use this one in other apps too, remap the button to a key in your mouse settings or app, and bind that key instead.",
+      "needsPermission": "Only works while WizardChat is focused until you allow it to monitor keyboard and mouse input."
     },
     "keyBackup": {
       "couldNotGenerateKey": "Could not generate recovery key (encodedPrivateKey missing)",

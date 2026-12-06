@@ -10,17 +10,40 @@ import {
 } from '@/app/store/atoms';
 import { Tooltip } from '@/app/components/Tooltip';
 import { KeyCaps } from '@/app/components/KeyCaps';
-import { SHORTCUT_GROUPS, type KeybindAction } from '@/app/features/keyboardShortcuts/shortcuts';
+import { Button } from '@/app/components/Button';
+import {
+  SHORTCUT_GROUPS,
+  type EditableShortcutItem,
+  type KeybindAction,
+} from '@/app/features/keyboardShortcuts/shortcuts';
 import {
   comboKeys,
   heldModifierKeys,
+  isMouseCode,
   keybindCapture,
   modifierOfCode,
+  mouseCode,
   parseCombo,
   serializeCombo,
   type Modifier,
 } from '@/app/features/keyboardShortcuts/keyCombo';
 import * as css from '../Settings.css';
+
+function swallowClickOf(button: number) {
+  const swallow = (e: MouseEvent) => {
+    if (e.button !== button) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.type === 'auxclick') window.removeEventListener('auxclick', swallow, true);
+    else window.removeEventListener('mouseup', swallow, true);
+  };
+  window.addEventListener('mouseup', swallow, true);
+  window.addEventListener('auxclick', swallow, true);
+  setTimeout(() => {
+    window.removeEventListener('mouseup', swallow, true);
+    window.removeEventListener('auxclick', swallow, true);
+  }, 5000);
+}
 
 export function Keybinds() {
   const { t } = useTranslation();
@@ -43,7 +66,7 @@ export function Keybinds() {
       setHeldPreview([]);
       setListening(null);
     };
-    const held = (e: KeyboardEvent, except: Modifier | null): Modifier[] =>
+    const held = (e: KeyboardEvent | MouseEvent, except: Modifier | null): Modifier[] =>
       (
         [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', e.metaKey && 'Meta'].filter(
           Boolean
@@ -74,17 +97,40 @@ export function Keybinds() {
       const modifier = modifierOfCode(e.code);
       if (modifier) save(held(e, modifier), e.code);
     };
+    const onMouseDown = (e: MouseEvent) => {
+      const code = mouseCode(e.button);
+      if (!code) return;
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      swallowClickOf(e.button);
+      save(held(e, null), code);
+    };
     window.addEventListener('keydown', onKeyDown, true);
     window.addEventListener('keyup', onKeyUp, true);
+    window.addEventListener('mousedown', onMouseDown, true);
     return () => {
       keybindCapture.active = false;
       window.removeEventListener('keydown', onKeyDown, true);
       window.removeEventListener('keyup', onKeyUp, true);
+      window.removeEventListener('mousedown', onMouseDown, true);
     };
   }, [listening, setKeybinds]);
 
   const setBind = (action: KeybindAction, value: string) => {
     setKeybinds((prev) => ({ ...prev, [action]: value }));
+  };
+
+  const bindingOf = (action: KeybindAction) => keybinds[action] ?? DEFAULT_KEYBINDS[action] ?? '';
+  const editable = SHORTCUT_GROUPS.flatMap((group) => group.items).filter(
+    (item): item is EditableShortcutItem =>
+      !!item.editable && (item.id !== 'pushToTalk' || isPushToTalk)
+  );
+  const sharedWith = (action: KeybindAction) => {
+    const binding = bindingOf(action);
+    return binding
+      ? editable.find((other) => other.id !== action && bindingOf(other.id) === binding)
+      : undefined;
   };
 
   return (
@@ -119,8 +165,9 @@ export function Keybinds() {
             }
 
             if (item.id === 'pushToTalk' && !isPushToTalk) return null;
-            const current = keybinds[item.id] ?? DEFAULT_KEYBINDS[item.id] ?? '';
+            const current = bindingOf(item.id);
             const combo = parseCombo(current);
+            const shared = sharedWith(item.id);
             const fallback = DEFAULT_KEYBINDS[item.id];
             const isListening = listening === item.id;
             let content: React.ReactNode;
@@ -145,6 +192,28 @@ export function Keybinds() {
                   {globalStatus[item.id] === 'taken' && (
                     <span className={css.settingNote}>
                       {t('settings.keybinds.takenByOtherApp')}
+                    </span>
+                  )}
+                  {globalStatus[item.id] === 'no-permission' && (
+                    <span className={css.settingNote}>
+                      {t('settings.keybinds.needsPermission')}{' '}
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => void window.desktopAPI?.requestPushToTalkPermission?.()}
+                      >
+                        {t('settings.voiceVideo.pushToTalkGrant')}
+                      </Button>
+                    </span>
+                  )}
+                  {globalStatus[item.id] === 'unsupported' && combo && isMouseCode(combo.code) && (
+                    <span className={css.settingNote}>
+                      {t('settings.keybinds.mouseOnlyFocused')}
+                    </span>
+                  )}
+                  {shared && (
+                    <span className={css.settingNote}>
+                      {t('settings.keybinds.alsoUsedFor', { name: t(shared.labelKey) })}
                     </span>
                   )}
                 </div>

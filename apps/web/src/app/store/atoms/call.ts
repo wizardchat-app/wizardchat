@@ -170,3 +170,4 @@ export const pushToTalkHeldAtom = atom(false);
 
 export type GlobalKeyStatus = 'active' | 'taken' | 'no-permission' | 'unsupported';
 export const globalKeyStatusAtom = atom<Partial<Record<string, GlobalKeyStatus>>>({});
+export const globalKeysGrantedAtom = atom(0);

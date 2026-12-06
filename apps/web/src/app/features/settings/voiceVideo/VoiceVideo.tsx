@@ -136,6 +136,13 @@ function PushToTalk() {
     void desktop?.getPushToTalkPermission?.().then(setPermission);
   }, [enabled, desktop]);
 
+  useEffect(() => {
+    const check = desktop?.getPushToTalkPermission;
+    if (!enabled || permission !== false || !check) return;
+    const timer = setInterval(() => void check().then(setPermission), 2000);
+    return () => clearInterval(timer);
+  }, [enabled, permission, desktop]);
+
   const combo = parseCombo(keybinds.pushToTalk ?? '');
 
   return (

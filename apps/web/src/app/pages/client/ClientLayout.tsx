@@ -36,7 +36,7 @@ import { useSettingsSync } from '@/app/hooks/useSettingsSync';
 import { useVerification } from '@/app/hooks/useVerification';
 import { useSessionVerification } from '@/app/hooks/useSessionVerification';
 import { isEditableTarget, isModOnly } from '@/app/features/keyboardShortcuts/keyEvents';
-import { useVoiceKeybinds } from '@/app/hooks/useKeybinds';
+import { useGlobalKeysPermissionWatch, useVoiceKeybinds } from '@/app/hooks/useKeybinds';
 import { getMatrixClientOrNull, logout, onSessionInvalid } from '@/client/initMatrix';
 import { roomsByIdAtom, useRoom, useSpaceGraph } from '@/app/data';
 import { isChildOfSpace, findParentSpaceId, isVoiceRoom } from '@/util/matrix';
@@ -436,6 +436,7 @@ export function ClientLayout() {
     if (spaceOverviewSpaceId) setSpaceMembersPanelOpen(false);
   }, [spaceOverviewSpaceId, setSpaceMembersPanelOpen]);
 
+  useGlobalKeysPermissionWatch();
   useVoiceKeybinds(isInCall, {
     toggleMute: callToggleMute ?? (() => {}),
     toggleDeafen: callToggleDeafen ?? (() => {}),

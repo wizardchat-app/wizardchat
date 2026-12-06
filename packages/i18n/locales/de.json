@@ -1745,7 +1745,7 @@
       "pushToTalkKey": "Push-to-Talk-Taste",
       "noKey": "Keine Taste festgelegt",
       "pushToTalkBrowserHint": "Push-to-Talk funktioniert nur, solange dieser Browser-Tab im Fokus ist. Lade die Desktop-App für systemweites Push-to-Talk herunter.",
-      "pushToTalkPermission": "Systemweites Push-to-Talk braucht die Berechtigung, Tastatureingaben zu überwachen. Bis dahin funktioniert es nur, solange WizardChat im Fokus ist.",
+      "pushToTalkPermission": "Systemweites Push-to-Talk braucht die Berechtigung, Tastatur- und Mauseingaben zu überwachen. Bis dahin funktioniert es nur, solange WizardChat im Fokus ist.",
       "pushToTalkGrant": "Berechtigung erteilen",
       "keybindsHint": "Die Tastenkürzel für Push-to-Talk, Stummschalten und Taubschalten legst du unter Tastenkürzel fest.",
       "openKeybinds": "Tastenkürzel öffnen",
@@ -1814,7 +1814,7 @@
       "toggleScreenShare": "Bildschirmfreigabe ein/aus",
       "toggleCamera": "Kamera ein/aus",
       "clickToSet": "Klicken zum Setzen",
-      "pressAKey": "Taste drücken...",
+      "pressAKey": "Taste oder Maustaste drücken...",
       "escToCancel": "zum Abbrechen",
       "takenByOtherApp": "Eine andere App nutzt dieses Tastenkürzel bereits, daher erreicht es auch diese App. Wähle ein anderes, damit es nur bei WizardChat ankommt.",
       "groupNavigation": "Navigation",
@@ -1826,7 +1826,11 @@
       "editMessage": "Zwischen Nachrichten zum Bearbeiten navigieren",
       "pushToTalk": "Push-to-Talk",
       "resetDefault": "Auf Standard zurücksetzen",
-      "changeShortcut": "Tastenkürzel für {{name}} ändern"
+      "changeShortcut": "Tastenkürzel für {{name}} ändern",
+      "mouseButton": "Maustaste {{n}}",
+      "alsoUsedFor": "Auch für {{name}} belegt.",
+      "mouseOnlyFocused": "Maustasten funktionieren hier nur, solange WizardChat im Fokus ist. Um diese auch in anderen Apps zu nutzen, belege die Maustaste in deinen Maus-Einstellungen oder der Maus-App mit einer Taste und lege stattdessen diese Taste fest.",
+      "needsPermission": "Funktioniert nur, solange WizardChat im Fokus ist, bis du erlaubst, Tastatur- und Mauseingaben zu überwachen."
     },
     "keyBackup": {
       "couldNotGenerateKey": "Konnte Wiederherstellungsschlüssel nicht generieren (encodedPrivateKey fehlt)",

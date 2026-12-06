@@ -1,8 +1,10 @@
-import { useAtom, useSetAtom } from 'jotai';
+import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { DEFAULT_KEYBINDS, globalKeyStatusAtom, keybindsAtom } from '@/app/store/atoms';
+import { globalKeysGrantedAtom } from '@/app/store/atoms/call';
 import {
   keybindCapture,
   matchesComboDown,
+  matchesMouseDown,
   parseCombo,
 } from '@/app/features/keyboardShortcuts/keyCombo';
 import { useEffect, useCallback, useRef } from 'react';
@@ -28,6 +30,7 @@ export function useVoiceKeybinds(
   handlersRef.current = handlers;
   const global = useRef(new Set<Action>());
   const setStatus = useSetAtom(globalKeyStatusAtom);
+  const granted = useAtomValue(globalKeysGrantedAtom);
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
@@ -48,6 +51,38 @@ export function useVoiceKeybinds(
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [handleKeyDown]);
+
+  useEffect(() => {
+    if (!isInVoiceCall) return;
+    const combos = ACTIONS.map((a) => parseCombo(keybinds[a] ?? DEFAULT_KEYBINDS[a] ?? ''));
+    const pressed = new Set<number>();
+    const swallowed = new Set<number>();
+    const onMouseDown = (e: MouseEvent) => {
+      if (keybindCapture.active) return;
+      const index = combos.findIndex((combo) => matchesMouseDown(e, combo));
+      const action = ACTIONS[index];
+      if (!action) return;
+      e.preventDefault();
+      pressed.add(e.button);
+      if (!global.current.has(action)) handlersRef.current[action]();
+    };
+    const onMouseUp = (e: MouseEvent) => {
+      if (!pressed.delete(e.button)) return;
+      e.preventDefault();
+      swallowed.add(e.button);
+    };
+    const onAuxClick = (e: MouseEvent) => {
+      if (swallowed.delete(e.button)) e.preventDefault();
+    };
+    window.addEventListener('mousedown', onMouseDown, true);
+    window.addEventListener('mouseup', onMouseUp, true);
+    window.addEventListener('auxclick', onAuxClick, true);
+    return () => {
+      window.removeEventListener('mousedown', onMouseDown, true);
+      window.removeEventListener('mouseup', onMouseUp, true);
+      window.removeEventListener('auxclick', onAuxClick, true);
+    };
+  }, [isInVoiceCall, keybinds]);
 
   const { toggleMute, toggleDeafen } = keybinds;
   const toggleScreenShare = keybinds.toggleScreenShare ?? DEFAULT_KEYBINDS.toggleScreenShare ?? '';
@@ -86,5 +121,28 @@ export function useVoiceKeybinds(
         return next;
       });
     };
-  }, [isInVoiceCall, toggleMute, toggleDeafen, toggleScreenShare, toggleCamera, setStatus]);
+  }, [
+    isInVoiceCall,
+    toggleMute,
+    toggleDeafen,
+    toggleScreenShare,
+    toggleCamera,
+    setStatus,
+    granted,
+  ]);
+}
+
+export function useGlobalKeysPermissionWatch() {
+  const waiting = Object.values(useAtomValue(globalKeyStatusAtom)).includes('no-permission');
+  const setGranted = useSetAtom(globalKeysGrantedAtom);
+  useEffect(() => {
+    const check = window.desktopAPI?.getPushToTalkPermission;
+    if (!waiting || !check) return;
+    const timer = setInterval(() => {
+      void check().then((ok) => {
+        if (ok) setGranted((n) => n + 1);
+      });
+    }, 2000);
+    return () => clearInterval(timer);
+  }, [waiting, setGranted]);
 }
