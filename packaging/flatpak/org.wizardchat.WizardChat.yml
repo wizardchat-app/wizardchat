@@ -35,6 +35,7 @@ modules:
         path: ../../apps/desktop/src-tauri/icons/icon.png
     build-commands:
       - install -Dm755 usr/bin/* /app/bin/wizardchat
+      - cp -r usr/lib/wizardchat /app/lib/wizardchat
       - install -Dm644 org.wizardchat.WizardChat.desktop -t /app/share/applications
       - install -Dm644 32x32.png /app/share/icons/hicolor/32x32/apps/$FLATPAK_ID.png
       - install -Dm644 128x128.png /app/share/icons/hicolor/128x128/apps/$FLATPAK_ID.png

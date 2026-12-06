@@ -69,13 +69,16 @@ build-desktop-linux:
     # linuxdeploy (the AppImage bundler) can't mount itself inside a container
     APPIMAGE_EXTRACT_AND_RUN: '1'
   script:
-    - apt-get update && apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libx11-dev libxdo-dev libssl-dev patchelf file
+    - apt-get update && apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libgtk-3-dev libpipewire-0.3-dev cmake clang libayatana-appindicator3-dev librsvg2-dev libx11-dev libxdo-dev libssl-dev patchelf file
     - !reference [.install-rust, script]
     - !reference [.install-sccache-linux, script]
     - npm ci --ignore-scripts
     - !reference [.stamp-version, script]
     - node apps/desktop/scripts/release-config.mjs
     - npm run tokens
+    - export CEF_PATH="$CI_PROJECT_DIR/.cef"
+    - cargo build --release -p wizardchat-desktop
+    - node apps/desktop/scripts/stage-cef.mjs
     - npm run build:release -w @wizardchat/desktop -- --bundles appimage,deb
     - npm run tauri -w @wizardchat/desktop -- bundle --bundles rpm --config src-tauri/tauri.release.conf.json
     - node apps/desktop/scripts/package-linux.mjs

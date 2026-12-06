@@ -2559,10 +2559,6 @@ impl CallSession {
         Ok(())
     }
 
-    pub fn has_left(&self) -> bool {
-        self.state.lock().unwrap().left
-    }
-
     /// Leaves the call (the delayed leave goes out right away).
     pub async fn leave(&self) -> Result<()> {
         let (delay_id, replaced, already) = {

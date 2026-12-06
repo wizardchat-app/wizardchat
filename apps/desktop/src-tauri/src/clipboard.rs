@@ -10,7 +10,7 @@ pub struct ClipboardFile {
 }
 
 #[tauri::command]
-pub async fn clipboard_files(app: tauri::AppHandle) -> Result<Vec<ClipboardFile>, String> {
+pub async fn clipboard_files(app: crate::rt::AppHandle) -> Result<Vec<ClipboardFile>, String> {
     #[cfg(target_os = "linux")]
     {
         let (tx, rx) = tokio::sync::oneshot::channel();

@@ -1,7 +1,6 @@
 import { atom } from 'jotai';
 import { atomWithStorage } from 'jotai/utils';
-import type { NoiseFilter, PreferredDevices, ScreenShareFps } from '@/call/media';
-import type { ActiveCall } from '@/call/activeCall';
+import type { CallMedia, NoiseFilter, PreferredDevices, ScreenShareFps } from '@/call/media';
 import { roomsByIdAtom } from '@/app/data/atoms';
 import {
   STORAGE_KEY_CALL_DEVICES,
@@ -11,7 +10,6 @@ import {
   STORAGE_KEY_SCREEN_SHARE_FPS,
   STORAGE_KEY_CALL_SERVER,
   STORAGE_KEY_CALL_USER_AUDIO,
-  STORAGE_KEY_BROWSER_CALLS,
 } from '@/const/storageKeys';
 import { atomWithAccountStorage } from './accountStorage';
 import { currentRoomIdAtom } from './rooms';
@@ -71,7 +69,7 @@ export const pendingCallRoomIdAtom = atom<string | null>(null);
 export const leavingCallRoomIdAtom = atom<string | null>(null);
 
 // The running call (LiveKit media plus the core's MatrixRTC session)
-export const callSessionAtom = atom<ActiveCall | null>(null);
+export const callSessionAtom = atom<CallMedia | null>(null);
 
 export const callPanelAtom = atom<'reactions' | 'soundboard' | null>(null);
 
@@ -105,10 +103,6 @@ export const noiseFilterAtom = atomWithStorage<NoiseFilter>(STORAGE_KEY_NOISE_FI
 export const shareScreenAudioAtom = atomWithStorage<boolean>(STORAGE_KEY_SHARE_SCREEN_AUDIO, true);
 
 export const screenShareFpsAtom = atomWithStorage<ScreenShareFps>(STORAGE_KEY_SCREEN_SHARE_FPS, 30);
-
-export const browserCallsAtom = atomWithStorage<boolean>(STORAGE_KEY_BROWSER_CALLS, false);
-
-export const callWindowAtom = atom(false);
 
 export const isInCallAtom = atom((get) => get(callUiAtom).roomId !== null);
 

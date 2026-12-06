@@ -2,6 +2,7 @@
 //! system, so they reach only us; a lone modifier or a combo another app holds is watched by
 //! reading the key state instead.
 
+use crate::rt::AppHandle;
 use std::{
     collections::HashMap,
     sync::{mpsc, Arc, Mutex},
@@ -10,7 +11,7 @@ use std::{
 
 use device_query::{DeviceQuery, DeviceState, Keycode};
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{Emitter, State};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
 const POLL: Duration = Duration::from_millis(15);

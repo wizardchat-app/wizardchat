@@ -2,7 +2,6 @@
 
 #[cfg(windows)]
 mod audio_session;
-mod browser_call;
 mod clipboard;
 mod global_keys;
 mod keep_awake;
@@ -12,16 +11,17 @@ mod loopback;
 mod media;
 mod media_stream;
 mod rpc;
+mod rt;
 mod screen_share;
 mod time_format;
 mod tray;
 mod update;
 
-use tauri::{
-    webview::{PermissionKind, PermissionResponse},
-    window::Color,
-    AppHandle, Manager, Runtime, WebviewWindow,
-};
+#[cfg(not(target_os = "linux"))]
+use tauri::webview::{PermissionKind, PermissionResponse};
+use tauri::{window::Color, Manager, Runtime};
+
+use rt::{Rt, WebviewWindow};
 
 /// Deletes the database directory of a signed-out account (`StoreConfig.location`)
 #[tauri::command]
@@ -53,7 +53,11 @@ fn set_unread(window: WebviewWindow, unread: bool, icon: Option<String>) {
         let _ = icon;
         let _ = window.set_badge_label(unread.then(|| "•".to_owned()));
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(target_os = "linux")]
+    {
+        let _ = (window, unread, icon);
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
     {
         use base64::Engine;
         let _ = unread;
@@ -64,7 +68,7 @@ fn set_unread(window: WebviewWindow, unread: bool, icon: Option<String>) {
     }
 }
 
-pub(crate) fn focus_main<R: Runtime>(app: &AppHandle<R>) {
+pub(crate) fn focus_main<R: Runtime>(app: &tauri::AppHandle<R>) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.unminimize();
         let _ = window.show();
@@ -73,7 +77,7 @@ pub(crate) fn focus_main<R: Runtime>(app: &AppHandle<R>) {
 }
 
 #[cfg(not(target_os = "macos"))]
-fn hide_to_tray(window: &tauri::Window, event: &tauri::WindowEvent) {
+fn hide_to_tray(window: &rt::Window, event: &tauri::WindowEvent) {
     let tauri::WindowEvent::CloseRequested { api, .. } = event else {
         return;
     };
@@ -109,42 +113,97 @@ fn hide_on_close<R: Runtime>(window: &tauri::Window<R>, event: &tauri::WindowEve
     }
 }
 
-// WebKitGTK ships with WebRTC and getUserMedia turned off
 #[cfg(target_os = "linux")]
-fn enable_calls(window: &tauri::WebviewWindow) -> tauri::Result<()> {
-    window.with_webview(|webview| {
-        use webkit2gtk::{SettingsExt, WebViewExt};
-        let view = webview.inner();
-        if let Some(settings) = view.settings() {
-            if !settings.enables_webrtc() {
-                settings.set_enable_webrtc(true);
-                settings.set_enable_media_stream(true);
-                view.reload();
-            }
-        }
-    })
+fn sandbox_args() -> Vec<(String, Option<String>)> {
+    use std::os::unix::fs::MetadataExt;
+    let helper = std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.canonicalize().ok())
+        .into_iter()
+        .flat_map(|exe| {
+            [
+                exe.parent().map(|dir| dir.join("chrome-sandbox")),
+                exe.parent()
+                    .and_then(|dir| dir.parent())
+                    .map(|dir| dir.join("lib/wizardchat/chrome-sandbox")),
+            ]
+        })
+        .flatten()
+        .find(|path| {
+            std::fs::metadata(path).is_ok_and(|meta| meta.uid() == 0 && meta.mode() & 0o4000 != 0)
+        });
+    if let Some(helper) = helper {
+        std::env::set_var("CHROME_DEVEL_SANDBOX", helper);
+        return Vec::new();
+    }
+    let read = |path: &str| std::fs::read_to_string(path).ok();
+    let namespaces = read("/proc/sys/user/max_user_namespaces")
+        .is_some_and(|value| value.trim().parse::<u64>().is_ok_and(|n| n > 0))
+        && read("/proc/sys/kernel/unprivileged_userns_clone")
+            .is_none_or(|value| value.trim() != "0")
+        && read("/proc/sys/kernel/apparmor_restrict_unprivileged_userns")
+            .is_none_or(|value| value.trim() != "1");
+    if namespaces {
+        Vec::new()
+    } else {
+        vec![("--no-sandbox".into(), None)]
+    }
 }
 
-// WebKitGTK before 2.52 aborts the whole app when an element goes fullscreen
 #[cfg(target_os = "linux")]
-fn disable_broken_fullscreen(window: &tauri::WebviewWindow) -> tauri::Result<()> {
-    let version = unsafe {
-        use webkit2gtk::ffi::{webkit_get_major_version, webkit_get_minor_version};
-        (webkit_get_major_version(), webkit_get_minor_version())
-    };
-    if version >= (2, 52) {
-        return Ok(());
+fn start_cef() -> bool {
+    use tauri_runtime_cef::{CefConfig, LinuxWindowing};
+    let wayland = std::env::var("WIZARDCHAT_WAYLAND").is_ok_and(|value| value == "1");
+    tauri_runtime_cef::configure(CefConfig {
+        identifier: "org.wizardchat.desktop".into(),
+        custom_schemes: ["tauri", "ipc", "asset", media_stream::SCHEME]
+            .map(String::from)
+            .into(),
+        deep_link_schemes: vec!["org.wizardchat.desktop".into()],
+        command_line_args: sandbox_args(),
+        linux_windowing: if wayland {
+            LinuxWindowing::Wayland
+        } else {
+            LinuxWindowing::X11
+        },
+        ..Default::default()
+    });
+    if std::env::args().any(|arg| arg.starts_with("--type=")) {
+        tauri_runtime_cef::run_cef_helper_process();
+        return false;
     }
-    window.with_webview(|webview| {
-        use webkit2gtk::{SettingsExt, WebViewExt};
-        if let Some(settings) = webview.inner().settings() {
-            settings.set_enable_fullscreen(false);
+    tauri_runtime_cef::set_popup_policy(|_| false);
+    tauri_runtime_cef::set_permission_policy(|request, responder| {
+        use tauri_runtime_cef::{DenyReason, PermissionKind, Verdict};
+        let local = request
+            .origin
+            .as_ref()
+            .is_some_and(|origin| origin.is_app_local());
+        if request.webview_label != "main" || !local {
+            return responder.deny(DenyReason::InvalidOrigin);
         }
-    })
+        let verdicts = request
+            .kinds
+            .iter()
+            .map(|kind| match kind {
+                PermissionKind::Microphone
+                | PermissionKind::Camera
+                | PermissionKind::ScreenCapture
+                | PermissionKind::Geolocation => Verdict::Allow,
+                _ => Verdict::Deny,
+            })
+            .collect();
+        responder.decide(verdicts)
+    });
+    true
 }
 
 pub fn run() {
-    let app = tauri::Builder::default()
+    #[cfg(target_os = "linux")]
+    if !start_cef() {
+        return;
+    }
+    let builder = tauri::Builder::<Rt>::default()
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
             focus_main(app)
         }))
@@ -163,16 +222,17 @@ pub fn run() {
         .manage(update::UpdateChannel::default())
         .manage(screen_share::Capture::default())
         .manage(media_stream::Streams::default())
-        .manage(browser_call::BrowserCall::default())
-        .register_asynchronous_uri_scheme_protocol(media_stream::SCHEME, media_stream::handle)
-        // Calls, screen sharing and location sharing
-        .on_permission_request(|_, kind| match kind {
-            PermissionKind::Microphone
-            | PermissionKind::Camera
-            | PermissionKind::DisplayCapture
-            | PermissionKind::Geolocation => PermissionResponse::Allow,
-            _ => PermissionResponse::Default,
-        })
+        .register_asynchronous_uri_scheme_protocol(media_stream::SCHEME, media_stream::handle);
+    // Calls, screen sharing and location sharing
+    #[cfg(not(target_os = "linux"))]
+    let builder = builder.on_permission_request(|_, kind| match kind {
+        PermissionKind::Microphone
+        | PermissionKind::Camera
+        | PermissionKind::DisplayCapture
+        | PermissionKind::Geolocation => PermissionResponse::Allow,
+        _ => PermissionResponse::Default,
+    });
+    let app = builder
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             Some(vec![tray::MINIMIZED_ARG]),
@@ -185,6 +245,8 @@ pub fn run() {
         })
         .setup(|app| {
             logs::setup(app.handle());
+            #[cfg(target_os = "linux")]
+            gtk::init()?;
             // Account stores (`StoreConfig.location`) are relative paths: keep them in app data
             let data = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data)?;
@@ -200,8 +262,9 @@ pub fn run() {
             audio_session::start(app.package_info().name.clone());
             #[cfg(target_os = "linux")]
             if let Some(window) = app.get_webview_window("main") {
-                disable_broken_fullscreen(&window)?;
-                enable_calls(&window)?;
+                window.set_icon(tauri::image::Image::from_bytes(include_bytes!(
+                    "../icons/128x128.png"
+                ))?)?;
             }
             let start_hidden = tray::setup(app.handle())?;
             if !start_hidden {
@@ -249,9 +312,6 @@ pub fn run() {
             screen_share::set_screen_capture_fps,
             screen_share::stop_screen_capture,
             screen_share::open_share_picker,
-            browser_call::browser_call_open,
-            browser_call::browser_call_send,
-            browser_call::browser_call_close,
         ])
         .build(tauri::generate_context!())
         .expect("error while running WizardChat");

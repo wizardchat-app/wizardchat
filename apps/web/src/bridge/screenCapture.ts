@@ -123,7 +123,8 @@ export interface NativeScreenShare {
  * Lets the user pick a screen or window and starts capturing it; null when cancelled, or when
  * this platform has no native capture (then the webview's own picker is used)
  */
-const support = () => invoke<{ video: boolean; audio: boolean }>('screen_capture_supported');
+const support = () =>
+  invoke<{ video: boolean; audio: boolean; portal: boolean }>('screen_capture_supported');
 
 /** Whether the picker should offer sharing system audio */
 export async function screenShareAudioSupported(): Promise<boolean> {
@@ -133,7 +134,9 @@ export async function screenShareAudioSupported(): Promise<boolean> {
 export async function startScreenShare(fps: number): Promise<NativeScreenShare | null | undefined> {
   const supported = await support();
   if (!supported.video) return undefined;
-  const choice = await pickSource();
+  const choice: Choice = supported.portal
+    ? { id: 'portal', name: '', audio: true }
+    : await pickSource();
   if (!choice) return null;
   const chosenFps = (choice.fps ?? fps) === 60 ? 60 : 30;
   const frames = new Channel<ArrayBuffer>();
@@ -141,13 +144,21 @@ export async function startScreenShare(fps: number): Promise<NativeScreenShare |
   const video = videoTrack(frames);
   const withAudio = choice.audio && supported.audio;
   const audio = withAudio ? await audioTrack(audioChunks) : null;
-  await invoke('start_screen_capture', {
-    id: choice.id,
-    audio: withAudio,
-    fps: chosenFps,
-    frames,
-    audioOut: audioChunks,
-  });
+  try {
+    await invoke('start_screen_capture', {
+      id: choice.id,
+      audio: withAudio,
+      fps: chosenFps,
+      frames,
+      audioOut: audioChunks,
+    });
+  } catch (error) {
+    video.stop();
+    audio?.track.stop();
+    audio?.close();
+    if (supported.portal && error === 'cancelled') return null;
+    throw error;
+  }
   let stopped = false;
   const unlisten = listen(CAPTURE_ENDED_EVENT, () => {
     if (stopped) return;

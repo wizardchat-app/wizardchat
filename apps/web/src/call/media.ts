@@ -56,7 +56,6 @@ export type CallErrorKind =
   | 'disconnected'
   | 'replaced'
   | 'removed'
-  | 'browser'
   | 'unknown';
 export type { CallStatus };
 export type LeaveReason = 'hangup' | 'switch' | 'unload' | 'signedOut' | 'alone';
@@ -183,10 +182,6 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const pendingLeaves = new Set<Promise<unknown>>();
 const LEAVE_WAIT_MS = 5000;
-
-export function leavesSettled(): Promise<unknown> {
-  return Promise.race([Promise.allSettled([...pendingLeaves]), sleep(LEAVE_WAIT_MS)]);
-}
 
 function normalizeUrl(url: string): string {
   return url.trim().replace(/\/+$/, '');

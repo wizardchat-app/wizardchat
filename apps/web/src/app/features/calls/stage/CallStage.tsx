@@ -15,8 +15,7 @@ import {
   CaretUpIcon,
   UsersThreeIcon,
 } from '@phosphor-icons/react';
-import type { CallParticipant, RingState, TrackHandle } from '@/call/media';
-import type { ActiveCall } from '@/call/activeCall';
+import type { CallMedia, CallParticipant, RingState, TrackHandle } from '@/call/media';
 import { useClient, useMembers, useRoom } from '@/app/data';
 import { isDmRoom } from '@/util/matrix';
 import { Avatar } from '@/app/components/Avatar';
@@ -486,7 +485,7 @@ function ReactionsPanel({
   handRaised,
   onClose,
 }: {
-  session: ActiveCall;
+  session: CallMedia;
   handRaised: boolean;
   onClose: () => void;
 }) {

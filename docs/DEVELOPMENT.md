@@ -40,6 +40,10 @@ npm run core:web:dev
 For the other apps:
 
 - **Desktop** on Windows and Linux needs [Tauri's system dependencies](https://tauri.app/start/prerequisites/).
+  On Linux the app runs on Chromium (CEF, `tauri-runtime-cef`) instead of WebKitGTK, which lacks WebRTC. The first
+  build downloads about 1 GB of Chromium into `CEF_PATH` (set it to keep it, e.g. `export CEF_PATH=$PWD/.cef`), and
+  running the app needs it on the library path: `LD_LIBRARY_PATH=$(dirname $(find $CEF_PATH -name libcef.so | head -1))`.
+  Set `WIZARDCHAT_WAYLAND=1` to try native Wayland instead of XWayland.
 - **iOS** needs Xcode (signed in with your Apple ID) and `brew install xcodegen`. The team, bundle IDs and app group come
   from `apps/ios/Config/Signing.xcconfig`. To sign with your own Apple account, copy `Local.example.xcconfig` to
   `Local.xcconfig` next to it and set `WZ_TEAM` and `WZ_BUNDLE_PREFIX`.

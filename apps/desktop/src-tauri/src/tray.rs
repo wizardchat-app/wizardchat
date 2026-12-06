@@ -1,11 +1,12 @@
 use std::{path::PathBuf, sync::Mutex};
 
+use crate::rt::{AppHandle, Rt};
 use serde::{Deserialize, Serialize};
 use tauri::{
     image::Image,
     menu::{CheckMenuItem, IsMenuItem, Menu, MenuItem, PredefinedMenuItem},
     tray::TrayIconBuilder,
-    AppHandle, Emitter, Manager, State, Wry,
+    Emitter, Manager, State,
 };
 use tauri_plugin_autostart::ManagerExt;
 
@@ -104,9 +105,9 @@ fn load(path: &PathBuf) -> WindowPrefs {
         .unwrap_or_default()
 }
 
-fn build_menu(app: &AppHandle, state: &TrayState) -> tauri::Result<Menu<Wry>> {
+fn build_menu(app: &AppHandle, state: &TrayState) -> tauri::Result<Menu<Rt>> {
     let labels = &state.labels;
-    let mut items: Vec<Box<dyn IsMenuItem<Wry>>> = Vec::new();
+    let mut items: Vec<Box<dyn IsMenuItem<Rt>>> = Vec::new();
     if let Some(call) = &state.call {
         items.push(Box::new(MenuItem::with_id(
             app,
@@ -164,7 +165,7 @@ fn build_menu(app: &AppHandle, state: &TrayState) -> tauri::Result<Menu<Wry>> {
         true,
         None::<&str>,
     )?));
-    let refs: Vec<&dyn IsMenuItem<Wry>> = items.iter().map(|item| item.as_ref()).collect();
+    let refs: Vec<&dyn IsMenuItem<Rt>> = items.iter().map(|item| item.as_ref()).collect();
     Menu::with_items(app, &refs)
 }
 

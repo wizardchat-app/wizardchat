@@ -40,6 +40,10 @@ with the GitLab release. A next release:
   AppImage, `.deb` and `.rpm`, which install their updates, and a tarball, its `PKGBUILD` (from
   `packaging/aur/wizardchat-bin/`, `pkgver=26.12.4.3`) and the Arch package built from it, which point to the new
   release instead (`apps/desktop/scripts/package-linux.mjs`)
+- bundles Chromium into the Linux packages: `build-desktop-linux` builds with `CEF_PATH=.cef`, then
+  `apps/desktop/scripts/stage-cef.mjs` copies the Chromium files to `apps/desktop/src-tauri/cef-dist`, which
+  `tauri.linux.conf.json` installs to `/usr/lib/wizardchat` (the binary finds it through an rpath, so the tarball and
+  Flatpak use the same layout)
 - repackages the Linux tarball as a Flatpak bundle on the GNOME runtime (`packaging/flatpak/`, x86_64 only), which
   installs the runtime from Flathub and, like the tarball, points to the new release
 - builds two signed Android APKs (arm64) and lists them with the installers, for people who don't use Google Play: the
