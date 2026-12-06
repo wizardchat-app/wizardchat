@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
 import { useAtom, useSetAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
 import { StackIcon, StackPlusIcon, LinkIcon, CompassIcon } from '@phosphor-icons/react';
-import { createRoomOpenAtom, createSpaceOpenAtom, currentRoomIdAtom } from '@/app/store/atoms';
+import { createRoomOpenAtom, createSpaceOpenAtom } from '@/app/store/atoms';
 import { useSwitchContext } from '@/app/pages/client/hooks/useContextNavigation';
 import { getMatrixClient, getMatrixClientOrNull } from '@/client/initMatrix';
 import { useToast } from '@/app/hooks/useToast';
 import { getErrorMessage } from '@/util/error';
-import { viaServersFor, normalizeJoinTarget } from '@/util/matrix';
+import { normalizeJoinTarget } from '@/util/matrix';
+import { useOpenRoomPreview } from '@/app/features/roomPreview';
 import { exploreOpenAtom } from '@/app/store/atoms';
 import { Modal } from '@/app/components/Modal';
 import { Button } from '@/app/components/Button';
@@ -47,11 +47,10 @@ export function CreateSpaceModal() {
   const { t } = useTranslation();
   const [state, setState] = useAtom(createSpaceOpenAtom);
   const setExploreOpen = useSetAtom(exploreOpenAtom);
-  const setCurrentRoomId = useSetAtom(currentRoomIdAtom);
   const setCreateRoomOpen = useSetAtom(createRoomOpenAtom);
   const switchContext = useSwitchContext();
-  const navigate = useNavigate();
   const toast = useToast();
+  const openRoomPreview = useOpenRoomPreview();
 
   const { open, parentSpaceId, parentSpaceName, view: initialView } = state;
 
@@ -65,7 +64,6 @@ export function CreateSpaceModal() {
   const [starterRooms, setStarterRooms] = useState(true);
   const [createLoading, setCreateLoading] = useState(false);
   const [spaceId, setSpaceId] = useState('');
-  const [joinLoading, setJoinLoading] = useState(false);
 
   // When creating a subspace, skip the create/join chooser and go straight to the create form.
   useEffect(() => {
@@ -149,40 +147,20 @@ export function CreateSpaceModal() {
     }
   };
 
-  const handleJoin = async () => {
+  const handleJoin = () => {
     const target = normalizeJoinTarget(spaceId);
     if (!target) return;
-
-    setJoinLoading(true);
-    try {
-      const client = getMatrixClient();
-      const domain = client.userId()?.split(':').slice(1).join(':') ?? null;
-      const derived = viaServersFor(target.roomIdOrAlias, domain).viaServers;
-      const viaServers = target.viaServers.length > 0 ? target.viaServers : derived;
-      const roomId = await client.join(
-        target.roomIdOrAlias,
-        viaServers.length > 0 ? viaServers : null
-      );
-      const details = await client.roomDetails(roomId).catch(() => null);
-      resetAndClose();
-      const id = encodeURIComponent(roomId);
-      if (details?.isSpace) {
-        navigate(`/space/${id}`);
-      } else {
-        setCurrentRoomId(roomId);
-        navigate(details?.isDirect ? `/dm/${id}` : `/r/${id}`);
-      }
-    } catch (err) {
-      toast.error(t('common.joinFailed', { error: getErrorMessage(err) }));
-    } finally {
-      setJoinLoading(false);
-    }
+    resetAndClose();
+    openRoomPreview({ idOrAlias: target.roomIdOrAlias, via: target.viaServers });
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter') {
       if (view === 'create') handleCreate();
-      else if (view === 'join') handleJoin();
+      else if (view === 'join') {
+        e.preventDefault();
+        handleJoin();
+      }
     }
   };
 
@@ -223,12 +201,7 @@ export function CreateSpaceModal() {
             <Button variant="secondary" onClick={() => setView('choose')}>
               {t('common.back')}
             </Button>
-            <Button
-              variant="primary"
-              loading={joinLoading}
-              onClick={handleJoin}
-              disabled={!canJoin}
-            >
+            <Button variant="primary" onClick={handleJoin} disabled={!canJoin}>
               {t('space.join.titleShort')}
             </Button>
           </>

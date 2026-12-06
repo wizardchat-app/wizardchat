@@ -19,6 +19,8 @@ pub struct PublicRoom {
     pub is_space: bool,
     pub join_rule: Option<String>,
     pub world_readable: bool,
+    pub membership: Option<String>,
+    pub is_direct: bool,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -64,6 +66,8 @@ impl WizardClient {
                 is_space: room.room_type == Some(RoomType::Space),
                 join_rule: Some(room.join_rule.as_str().to_owned()),
                 world_readable: room.world_readable,
+                membership: None,
+                is_direct: false,
             })
             .collect())
     }
@@ -83,6 +87,14 @@ impl WizardClient {
             }
         }
         let preview = self.sdk().get_room_preview(target, servers).await?;
+        let local = self.sdk().get_room(&preview.room_id);
+        let membership = local
+            .as_ref()
+            .map(|room| membership_name(room.state()).to_owned());
+        let is_direct = match &local {
+            Some(room) => room.is_direct().await.unwrap_or(false),
+            None => preview.is_direct.unwrap_or(false),
+        };
         Ok(PublicRoom {
             id: preview.room_id.to_string(),
             alias: preview.canonical_alias.map(|a| a.to_string()),
@@ -93,6 +105,8 @@ impl WizardClient {
             is_space: preview.room_type == Some(RoomType::Space),
             join_rule: preview.join_rule.map(|r| r.as_str().to_owned()),
             world_readable: preview.is_world_readable.unwrap_or(false),
+            membership,
+            is_direct,
         })
     }
 
@@ -165,10 +179,23 @@ impl WizardClient {
                     is_space: room.room_type == Some(RoomType::Space),
                     join_rule: Some(room.join_rule.as_str().to_owned()),
                     world_readable: room.world_readable,
+                    membership: None,
+                    is_direct: false,
                 })
                 .collect(),
             next: response.next_batch,
             total: response.total_room_count_estimate.map(u64::from),
         })
+    }
+}
+
+fn membership_name(state: matrix_sdk::RoomState) -> &'static str {
+    use matrix_sdk::RoomState;
+    match state {
+        RoomState::Joined => "joined",
+        RoomState::Invited => "invited",
+        RoomState::Knocked => "knocked",
+        RoomState::Banned => "banned",
+        RoomState::Left => "left",
     }
 }

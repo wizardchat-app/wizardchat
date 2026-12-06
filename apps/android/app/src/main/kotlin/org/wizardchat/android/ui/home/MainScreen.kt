@@ -57,6 +57,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.wizardchat.android.LocalPrefs
 import org.wizardchat.android.LocalSession
@@ -114,6 +115,7 @@ class Navigator(
     val openSpace: (String) -> Unit,
     val push: (Route) -> Unit,
     val pop: () -> Unit,
+    val preview: (RoomPreviewRequest) -> Unit,
 )
 
 val LocalNavigator = staticCompositionLocalOf<Navigator> { error("no navigator") }
@@ -137,6 +139,7 @@ fun MainScreen(roomList: RoomListModel) {
     var createSpaceStartsInJoin by remember { mutableStateOf(false) }
     var showNewRoom by remember { mutableStateOf(false) }
     var showExplore by remember { mutableStateOf(false) }
+    var preview by remember { mutableStateOf<RoomPreviewRequest?>(null) }
     val context = androidx.compose.ui.platform.LocalContext.current
     var whatsNew by remember { mutableStateOf<org.wizardchat.android.ui.settings.WhatsNew.Entry?>(null) }
     LaunchedEffect(roomList.isLoaded) {
@@ -199,6 +202,7 @@ fun MainScreen(roomList: RoomListModel) {
             openSpace = ::showSpace,
             push = { route -> if (paths[tab]?.lastOrNull() != route) paths[tab] = paths[tab].orEmpty() + route },
             pop = { paths[tab] = paths[tab].orEmpty().dropLast(1) },
+            preview = { preview = it },
         )
     }
 
@@ -253,6 +257,7 @@ fun MainScreen(roomList: RoomListModel) {
         showInbox = false
         showCreateSpace = false
         showExplore = false
+        preview = null
         val thread = notifier.threadToOpen
         notifier.threadToOpen = null
         if (thread != null) showThread(roomId, thread) else show(roomId)
@@ -324,13 +329,13 @@ fun MainScreen(roomList: RoomListModel) {
                 whatsNew = null
             }
         }
-        if (showInbox) InboxSheet(roomList, { showInbox = false }, onOpenRoom = ::show, onOpenSpace = ::showSpace, onOpenThread = ::showThread)
+        if (showInbox) InboxSheet(roomList, { showInbox = false }, onOpenRoom = ::show, onOpenSpace = ::showSpace, onOpenThread = ::showThread, onPreview = { preview = it })
         if (showCreateSpace) {
             CreateSpaceSheet(
                 { showCreateSpace = false },
                 onCreated = ::showSpace,
                 startInJoin = createSpaceStartsInJoin,
-                onJoined = { id, isSpace -> if (isSpace) showSpace(id) else show(id) },
+                onPreview = { preview = it },
                 onCreateRoom = {
                     tab = Tab.home
                     paths[Tab.home] = emptyList()
@@ -340,8 +345,15 @@ fun MainScreen(roomList: RoomListModel) {
         }
         if (showNewRoom) CreateRoomSheet(null, onDismiss = { showNewRoom = false })
         if (showExplore) {
-            ExploreSheet(roomList, { showExplore = false }) { roomId ->
+            ExploreSheet(roomList, { showExplore = false }, onPreview = { preview = it }) { roomId ->
                 if (roomList.room(roomId) != null) show(roomId) else showSpace(roomId)
+            }
+        }
+        preview?.let { request ->
+            RoomPreviewSheet(request, roomList, onDismiss = { preview = null }) { id, isSpace ->
+                showInbox = false
+                showExplore = false
+                if (isSpace) showSpace(id) else show(id)
             }
         }
         VerificationRequests.shared.presented?.let { model ->
@@ -379,6 +391,14 @@ private fun TabContent(
                 is Route.Room, is Route.Chat -> {
                     val id = if (route is Route.Room) route.id else (route as Route.Chat).id
                     val room = roomList.room(id)
+                    if (room == null) {
+                        LaunchedEffect(id, roomList.isLoaded) {
+                            if (!roomList.isLoaded) return@LaunchedEffect
+                            delay(5000)
+                            navigator.pop()
+                            navigator.preview(RoomPreviewRequest(id))
+                        }
+                    }
                     when {
                         room == null -> Box(Modifier.fillMaxSize().background(theme.bgPrimary), contentAlignment = Alignment.Center) { Spinner() }
                         room.isVoice && route is Route.Room -> VoiceRoomScreen(room, onBack = navigator.pop, onOpenChat = { navigator.push(Route.Chat(id)) })

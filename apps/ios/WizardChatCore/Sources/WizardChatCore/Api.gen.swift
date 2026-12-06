@@ -1390,8 +1390,10 @@ public struct PublicRoom: Codable, Hashable, Sendable {
     public var isSpace: Bool
     public var joinRule: String?
     public var worldReadable: Bool
+    public var membership: String?
+    public var isDirect: Bool
 
-    public init(id: String, alias: String? = nil, name: String? = nil, topic: String? = nil, avatarUrl: String? = nil, memberCount: Int, isSpace: Bool, joinRule: String? = nil, worldReadable: Bool) {
+    public init(id: String, alias: String? = nil, name: String? = nil, topic: String? = nil, avatarUrl: String? = nil, memberCount: Int, isSpace: Bool, joinRule: String? = nil, worldReadable: Bool, membership: String? = nil, isDirect: Bool) {
         self.id = id
         self.alias = alias
         self.name = name
@@ -1401,6 +1403,8 @@ public struct PublicRoom: Codable, Hashable, Sendable {
         self.isSpace = isSpace
         self.joinRule = joinRule
         self.worldReadable = worldReadable
+        self.membership = membership
+        self.isDirect = isDirect
     }
 }
 

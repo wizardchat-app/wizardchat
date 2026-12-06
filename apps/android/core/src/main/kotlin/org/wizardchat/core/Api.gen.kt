@@ -905,6 +905,8 @@ data class PublicRoom(
     val isSpace: Boolean,
     val joinRule: String? = null,
     val worldReadable: Boolean,
+    val membership: String? = null,
+    val isDirect: Boolean,
 )
 
 @Serializable

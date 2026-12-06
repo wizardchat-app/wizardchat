@@ -83,6 +83,7 @@ import { GlobalModals } from './GlobalModals';
 import { SpaceOverview } from './SpaceOverview';
 import { ActiveNowPanel } from './ActiveNowPanel';
 import { HomeOverview } from '@/app/features/home';
+import { RoomPreviewPage, useRoomRoutePreview } from '@/app/features/roomPreview';
 import * as css from './ClientLayout.css';
 
 function HomePage() {
@@ -100,9 +101,12 @@ const RoomPage = memo(function RoomPage() {
   const { roomId } = useParams<{ roomId: string }>();
   const client = getMatrixClientOrNull();
   const room = useRoom(roomId ? decodeURIComponent(roomId) : null);
+  const syncReady = useSyncReady();
+  const preview = useRoomRoutePreview(roomId ? decodeURIComponent(roomId) : null, syncReady);
   if (!client || !roomId) return null;
   const decodedRoomId = decodeURIComponent(roomId);
-  if (room?.isInvite) return null;
+  if (preview === 'show') return <RoomPreviewPage key={decodedRoomId} roomId={decodedRoomId} />;
+  if (preview === 'pending' || room?.isInvite) return null;
   if (room && isVoiceRoom(room)) {
     return <VoiceRoomStage key={decodedRoomId} client={client} roomId={decodedRoomId} />;
   }

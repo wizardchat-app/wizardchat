@@ -67,7 +67,6 @@ struct RoomView: View {
     @State private var replacementRoom: String?
     @State private var reporting: ChatEntry?
     @State private var deleting: ChatEntry?
-    @State private var knockRequest: KnockRequest?
     @State private var reportReason = ""
     @State private var sourceText: IdentifiedString?
     @State private var forwarding: IdentifiedString?
@@ -76,6 +75,7 @@ struct RoomView: View {
     @State private var linkPreviews: LinkPreviewLoader?
     @EnvironmentObject private var session: MatrixSession
     @Environment(\.roomOpener) private var roomOpener
+    @Environment(\.roomPreview) private var roomPreview
     @EnvironmentObject private var calls: CallManager
     @State private var profileUserId: String?
     @State private var highlightedId: String?
@@ -290,7 +290,6 @@ struct RoomView: View {
         .sheet(item: $forwarding) { forwarding in ForwardSheet(fromRoomId: room.id, eventId: forwarding.id) }
         .sheet(item: $editHistory) { history in EditHistoryView(versions: history.versions) }
         .sheet(item: $selectingText) { text in SelectTextView(text: text.id) }
-        .knockPrompt($knockRequest)
         .alert(String(localized: "timeline.deleteMessage"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
             Button(String(localized: "common.delete"), role: .destructive) {
                 guard let entry = deleting else { return }
@@ -383,7 +382,7 @@ struct RoomView: View {
             endPoll: { entry in Task { await timeline.endPoll(entry) } },
             roomId: room.id,
             openProfile: { profileUserId = $0 },
-            openRoomLink: { link in Task { knockRequest = await RoomLinks.open(link, session: session, opener: roomOpener) } },
+            openRoomLink: { link in Task { RoomLinks.open(link, roomList: session.roomList, opener: roomOpener, preview: roomPreview) } },
             roomName: { [roomList = session.roomList] link in
                 MainActor.assumeIsolated { RoomLinks.knownName(link, roomList: roomList) }
             },

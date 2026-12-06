@@ -34,65 +34,15 @@ enum RoomLinks {
     }
 
     @MainActor
-    static func open(_ link: String, session: MatrixSession, opener: RoomOpener) async -> KnockRequest? {
-        guard let target = target(link) else { return nil }
-        let roomList = session.roomList
-        let roomId: String
-        if let known = roomList?.joinedRooms.first(where: { $0.id == target || $0.canonicalAlias == target })?.id
-            ?? roomList?.allSpaces.first(where: { $0.id == target })?.id {
-            roomId = known
+    static func open(_ link: String, roomList: RoomListModel?, opener: RoomOpener, preview: RoomPreviewAction) {
+        guard let target = target(link) else { return }
+        if let known = roomList?.joinedRooms.first(where: { $0.id == target || $0.canonicalAlias == target }) {
+            opener.open(known.id, known.isSpace)
+        } else if let space = roomList?.allSpaces.first(where: { $0.id == target }) {
+            opener.open(space.id, true)
         } else {
-            let link = link.replacingOccurrences(of: "%23", with: "#")
-            do {
-                roomId = try await session.join(link)
-            } catch {
-                if let room = await session.knockableRoom(link) { return KnockRequest(room: room, target: link) }
-                CopyToast.shared.show(L10n.format("common.joinFailed", "\(error)"))
-                return nil
-            }
+            preview(RoomPreviewRequest(link.replacingOccurrences(of: "%23", with: "#")))
         }
-        let isSpace = roomList?.allSpaces.contains { $0.id == roomId } == true || roomList?.room(id: roomId)?.isSpace == true
-        opener.open(roomId, isSpace)
-        return nil
-    }
-}
-
-struct KnockRequest: Identifiable {
-    let room: PublicRoom
-    let target: String
-    var id: String { room.id }
-}
-
-private struct KnockPrompt: ViewModifier {
-    @Binding var request: KnockRequest?
-    let onSent: () -> Void
-    @EnvironmentObject private var session: MatrixSession
-
-    func body(content: Content) -> some View {
-        content.alert(request.map { $0.room.name ?? $0.room.alias ?? $0.room.id } ?? "",
-                      isPresented: Binding(get: { request != nil }, set: { if !$0 { request = nil } }),
-                      presenting: request) { request in
-            Button(String(localized: "explore.knock")) { Task { await knock(request) } }
-            Button(String(localized: "common.cancel"), role: .cancel) {}
-        } message: { _ in
-            Text(String(localized: "explore.knockBody"))
-        }
-    }
-
-    private func knock(_ request: KnockRequest) async {
-        do {
-            _ = try await session.knock(request.target)
-            CopyToast.shared.show(String(localized: "explore.knocking"))
-            onSent()
-        } catch {
-            CopyToast.shared.show(L10n.format("explore.knockFailed", "\(error)"))
-        }
-    }
-}
-
-extension View {
-    func knockPrompt(_ request: Binding<KnockRequest?>, onSent: @escaping () -> Void = {}) -> some View {
-        modifier(KnockPrompt(request: request, onSent: onSent))
     }
 }
 

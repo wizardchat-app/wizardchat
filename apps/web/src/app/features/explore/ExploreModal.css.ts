@@ -249,6 +249,7 @@ export const roomCard = style({
   transition: `border-color ${fast}, box-shadow ${fast}`,
   minWidth: 0,
   overflow: 'hidden',
+  cursor: 'pointer',
   ':hover': {
     borderColor: vars.color.accent,
     boxShadow: `0 0 0 1px ${vars.color.accent}28`,

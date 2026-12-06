@@ -67,7 +67,7 @@ private enum class ExploreTab { featured, home, other }
 
 /** The public room directory of matrix.org, your server or another one */
 @Composable
-fun ExploreSheet(roomList: RoomListModel, onDismiss: () -> Unit, onOpen: (String) -> Unit) {
+fun ExploreSheet(roomList: RoomListModel, onDismiss: () -> Unit, onPreview: (RoomPreviewRequest) -> Unit, onOpen: (String) -> Unit) {
     val session = LocalSession.current
     val scope = rememberCoroutineScope()
     val model = remember(session.client) { session.client?.let { ExploreModel(it, scope) } }
@@ -225,6 +225,7 @@ fun ExploreSheet(roomList: RoomListModel, onDismiss: () -> Unit, onOpen: (String
                     joining = joining,
                     errorMessage = errorMessage,
                     onJoin = ::join,
+                    onPreview = { room -> onPreview(RoomPreviewRequest(room.id, listOf(currentServer ?: homeServer), room)) },
                 )
             }
         }
@@ -289,6 +290,7 @@ private fun Results(
     joining: Set<String>,
     errorMessage: String?,
     onJoin: (PublicRoom) -> Unit,
+    onPreview: (PublicRoom) -> Unit,
 ) {
     LazyColumn(
         Modifier.fillMaxWidth(),
@@ -319,7 +321,7 @@ private fun Results(
             }
         }
         items(model.rooms, key = { it.id }) { room ->
-            RoomCard(room, isJoined(room), isKnocked(room), room.id in joining) { onJoin(room) }
+            RoomCard(room, isJoined(room), isKnocked(room), room.id in joining, { onPreview(room) }) { onJoin(room) }
             if (room.id == model.rooms.lastOrNull()?.id) LaunchedEffect(room.id) { model.loadNextPage() }
         }
         if (model.isLoading) {
@@ -335,14 +337,14 @@ private fun formatCount(count: Long): String =
     if (count >= 1000) String.format(Locale.getDefault(), "%.1fk", count / 1000.0) else "$count"
 
 /** "1.2k members": the translation takes a number, so the shortened count goes in its place */
-private fun memberCountText(count: Long): String {
+internal fun memberCountText(count: Long): String {
     if (count < 1000) return L10n.format("explore.memberCount", count.toInt())
     val marker = 987654321
     return L10n.format("explore.memberCount", marker).replace(String.format(Locale.getDefault(), "%d", marker), formatCount(count))
 }
 
 @Composable
-private fun RoomCard(room: PublicRoom, isJoined: Boolean, isKnocked: Boolean, isJoining: Boolean, onJoin: () -> Unit) {
+private fun RoomCard(room: PublicRoom, isJoined: Boolean, isKnocked: Boolean, isJoining: Boolean, onClick: () -> Unit, onJoin: () -> Unit) {
     val name = room.name ?: room.alias ?: room.id
     val muted = isJoined || isKnocked
     Column(
@@ -351,6 +353,7 @@ private fun RoomCard(room: PublicRoom, isJoined: Boolean, isKnocked: Boolean, is
             .clip(RoundedCornerShape(WZ.Radius.md))
             .background(theme.bgPrimary)
             .border(1.dp, theme.border, RoundedCornerShape(WZ.Radius.md))
+            .clickable(onClick = onClick)
             .padding(WZ.Space.space5),
         verticalArrangement = Arrangement.spacedBy(WZ.Space.space4),
     ) {

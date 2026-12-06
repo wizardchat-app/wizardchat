@@ -24,6 +24,8 @@ struct MainTabView: View {
     @State private var showInbox = false
     @State private var showExplore = false
     @State private var whatsNew: WhatsNew.Entry?
+    @State private var preview: RoomPreviewRequest?
+    @State private var pendingPreview: RoomPreviewRequest?
     @Namespace private var callTransition
     @StateObject private var encryptionSetup = EncryptionSetupModel()
     @AppStorage(EncryptionSetupScreen.skippedKey) private var skippedVerificationDevice = ""
@@ -108,6 +110,7 @@ struct MainTabView: View {
             open: { id, isSpace in if isSpace { showSpace(id) } else { show(id) } },
             openChat: { id in paths[tab, default: []].append(.chat(id)) }
         ))
+        .roomPreviewHost($preview, roomList: roomList, onOpen: open(_:isSpace:))
         .onOpenURL { url in
             guard url.scheme == "wizardchat" else { return }
             Task { await ShareSender.sendPending(roomList: roomList, notifier: notifier) }
@@ -134,12 +137,16 @@ struct MainTabView: View {
             InboxView(roomList: roomList, onOpenRoom: show, onOpenSpace: showSpace, onOpenThread: showThread)
         }
         .sheet(isPresented: $showCreateSpace, onDismiss: {
+            if let pendingPreview {
+                self.pendingPreview = nil
+                preview = pendingPreview
+            }
             guard newRoomAfterSheet else { return }
             newRoomAfterSheet = false
             showNewRoom = true
         }) {
             CreateSpaceView(startInJoin: createSpaceStartsInJoin, onDone: showSpace,
-                            onJoined: { id, isSpace in if isSpace { showSpace(id) } else { show(id) } },
+                            onPreview: { pendingPreview = RoomPreviewRequest($0) },
                             onCreateRoom: {
                                 tab = .home
                                 paths[.home] = []
@@ -148,9 +155,7 @@ struct MainTabView: View {
         }
         .sheet(isPresented: $showNewRoom) { CreateRoomView(spaceId: nil) }
         .sheet(isPresented: $showExplore) {
-            ExploreView(roomList: roomList) { roomId in
-                if roomList.room(id: roomId) != nil { show(roomId) } else { showSpace(roomId) }
-            }
+            ExploreView(roomList: roomList, onOpen: open(_:isSpace:))
         }
     }
 
@@ -214,6 +219,7 @@ struct MainTabView: View {
                                 }
                             } else {
                                 ProgressView().tint(theme.accent)
+                                    .task { await previewIfUnknown(id, route: route, in: item) }
                             }
                         }
                         .toolbar(.hidden, for: .tabBar)
@@ -291,6 +297,18 @@ struct MainTabView: View {
         }
     }
 
+    private func open(_ id: String, isSpace: Bool) {
+        if isSpace { showSpace(id) } else { show(id) }
+    }
+
+    private func previewIfUnknown(_ id: String, route: Route, in item: Tab) async {
+        try? await Task.sleep(for: .seconds(8))
+        guard !Task.isCancelled, roomList.isLoaded, roomList.room(id: id) == nil,
+              let index = paths[item]?.lastIndex(of: route) else { return }
+        paths[item]?.removeSubrange(index...)
+        preview = RoomPreviewRequest(id)
+    }
+
     private func showThread(_ roomId: String, root: String) {
         show(roomId)
         paths[tab, default: []].append(.thread(roomId, root))
@@ -314,7 +332,7 @@ struct MainTabView: View {
     private func openNotificationRoom() {
         guard let roomId = notifier.roomToOpen, notifier.accountToOpen == nil, roomList.isLoaded else { return }
         notifier.roomToOpen = nil
-        showInbox = false; showCreateSpace = false; showExplore = false
+        showInbox = false; showCreateSpace = false; showExplore = false; preview = nil
         if let root = notifier.threadToOpen {
             notifier.threadToOpen = nil
             showThread(roomId, root: root)

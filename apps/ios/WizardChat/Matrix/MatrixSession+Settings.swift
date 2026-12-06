@@ -150,17 +150,11 @@ extension MatrixSession {
         return try await requireClient.knock(roomIdOrAlias: target, reason: nil, via: via)
     }
 
-    func knockableRoom(_ idOrAliasOrLink: String, via servers: [String] = []) async -> PublicRoom? {
-        let (target, via) = Self.joinTarget(idOrAliasOrLink, via: servers)
-        guard let room = try? await client?.roomPreview(idOrAlias: target, via: via), Self.needsKnock(room.joinRule) else { return nil }
-        return room
-    }
-
     static func needsKnock(_ joinRule: String?) -> Bool {
         joinRule == "knock" || joinRule == "knock_restricted"
     }
 
-    private static func joinTarget(_ idOrAliasOrLink: String, via servers: [String]) -> (String, [String]) {
+    nonisolated static func joinTarget(_ idOrAliasOrLink: String, via servers: [String]) -> (String, [String]) {
         var target = idOrAliasOrLink.trimmingCharacters(in: .whitespacesAndNewlines)
         if let range = target.range(of: "matrix.to/#/") {
             target = String(target[range.upperBound...])

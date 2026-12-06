@@ -89,6 +89,7 @@ object MessageText {
         mentionColors: MentionColors? = null,
         onMention: ((String) -> Unit)? = null,
         underlineLinks: Boolean = false,
+        onRoomLink: ((String) -> Unit)? = null,
     ): AnnotatedString {
         val parts = mutableListOf<Pair<String, String?>>()
         var cursor = 0
@@ -107,7 +108,14 @@ object MessageText {
             for ((part, url) in parts) {
                 val range = offset until offset + part.length
                 if (url != null && hidden.none { it.overlaps(range) }) {
-                    pushLink(LinkAnnotation.Url(url, TextLinkStyles(SpanStyle(color = linkColor, textDecoration = if (underlineLinks) TextDecoration.Underline else null))))
+                    val styles = TextLinkStyles(SpanStyle(color = linkColor, textDecoration = if (underlineLinks) TextDecoration.Underline else null))
+                    pushLink(
+                        if (onRoomLink != null && RoomLinks.target(url) != null) {
+                            LinkAnnotation.Clickable(url, styles) { onRoomLink(url) }
+                        } else {
+                            LinkAnnotation.Url(url, styles)
+                        },
+                    )
                     append(part)
                     pop()
                     linked += range

@@ -199,13 +199,6 @@ export const item = style({
   },
 });
 
-export const inviteItem = style([
-  item,
-  {
-    cursor: 'default',
-  },
-]);
-
 export const info = style({
   flex: 1,
   minWidth: 0,

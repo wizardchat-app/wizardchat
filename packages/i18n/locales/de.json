@@ -2215,9 +2215,6 @@
     "startDmTitle": "Unterhaltung starten?",
     "startDmMessage": "Direktnachricht mit {{user}} starten?",
     "startDm": "Chat starten",
-    "joinTitle": "Raum beitreten?",
-    "joinSpaceTitle": "Space beitreten?",
-    "joinMessage": "{{room}} beitreten?",
     "failed": "Link konnte nicht geöffnet werden: {{error}}"
   },
   "app": {
@@ -2260,5 +2257,21 @@
   },
   "streamerMode": {
     "hidden": "Im Streamer-Modus ausgeblendet. Zum Anzeigen klicken"
+  },
+  "roomPreview": {
+    "open": "Öffnen",
+    "accept": "Annehmen",
+    "decline": "Ablehnen",
+    "invitedBy": "{{name}} hat dich eingeladen",
+    "spaceRooms": "Räume in diesem Space",
+    "noRooms": "Noch keine sichtbaren Räume",
+    "noPreview": "Für diesen Raum gibt es keine Vorschau. Du kannst trotzdem versuchen beizutreten.",
+    "joinRulePublic": "Öffentlich",
+    "joinRuleInvite": "Nur mit Einladung",
+    "joinRuleKnock": "Beitritt anfragen",
+    "joinRuleRestricted": "Space-Mitglieder",
+    "directMessage": "Direktnachricht",
+    "alreadyJoined": "Du bist Mitglied",
+    "declined": "Einladung abgelehnt"
   }
 }

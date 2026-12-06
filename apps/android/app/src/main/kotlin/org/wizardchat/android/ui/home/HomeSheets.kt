@@ -78,8 +78,6 @@ import org.wizardchat.android.ui.WizardTopBar
 import org.wizardchat.android.ui.copyToClipboard
 import org.wizardchat.android.ui.people.CreateRoomSheet
 import org.wizardchat.android.ui.people.SpaceSettingsSheet
-import org.wizardchat.android.ui.room.KnockPrompt
-import org.wizardchat.android.ui.room.KnockRequest
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
 import org.wizardchat.android.ui.tr
@@ -407,16 +405,11 @@ fun CreateSpaceSheet(
     onDismiss: () -> Unit,
     onCreated: (String) -> Unit,
     startInJoin: Boolean = false,
-    onJoined: ((String, Boolean) -> Unit)? = null,
+    onPreview: (RoomPreviewRequest) -> Unit,
     onCreateRoom: (() -> Unit)? = null,
 ) {
-    val session = LocalSession.current
-    val scope = rememberCoroutineScope()
     var mode by remember { mutableStateOf(if (startInJoin) CreateSpaceMode.join else CreateSpaceMode.choose) }
     var joinTarget by remember { mutableStateOf("") }
-    var isWorking by remember { mutableStateOf(false) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
-    var knockRequest by remember { mutableStateOf<KnockRequest?>(null) }
 
     if (mode == CreateSpaceMode.create) {
         CreateRoomSheet(null, onDismiss, onSpaceCreated = onCreated, onBack = { mode = CreateSpaceMode.choose })
@@ -424,33 +417,10 @@ fun CreateSpaceSheet(
     }
 
     fun join() {
-        scope.launch {
-            isWorking = true
-            errorMessage = null
-            try {
-                val roomId = session.joinTarget(joinTarget)
-                if (onJoined != null) {
-                    val isSpace = runCatching { session.requireClient.roomDetails(roomId).isSpace }.getOrNull()
-                        ?: (session.roomList?.allSpaces?.any { it.id == roomId } == true)
-                    onJoined(roomId, isSpace)
-                } else {
-                    onCreated(roomId)
-                }
-                onDismiss()
-            } catch (e: Exception) {
-                val room = session.knockableRoom(joinTarget)
-                if (room != null) {
-                    knockRequest = KnockRequest(room, joinTarget)
-                } else {
-                    errorMessage = L10n.format("common.joinFailed", e.message ?: e.toString())
-                }
-            } finally {
-                isWorking = false
-            }
-        }
+        if (joinTarget.isBlank()) return
+        onPreview(RoomPreviewRequest.parse(joinTarget))
+        onDismiss()
     }
-
-    knockRequest?.let { KnockPrompt(it, scope, onDismiss = { knockRequest = null }, onSent = onDismiss) }
 
     WizardSheet(onDismiss) {
         SheetTopBar(
@@ -459,10 +429,7 @@ fun CreateSpaceSheet(
                 if (mode == CreateSpaceMode.choose || startInJoin) {
                     BarTextButton(tr("common.cancel"), onDismiss)
                 } else {
-                    BarTextButton(tr("common.back"), {
-                        errorMessage = null
-                        mode = CreateSpaceMode.choose
-                    })
+                    BarTextButton(tr("common.back"), { mode = CreateSpaceMode.choose })
                 }
             },
         )
@@ -503,19 +470,12 @@ fun CreateSpaceSheet(
                             { joinTarget = it },
                             tr("space.join.spaceIdPlaceholder"),
                             keyboardType = KeyboardType.Uri,
-                            onSubmit = { if (!isWorking && joinTarget.isNotBlank()) join() },
+                            onSubmit = ::join,
                         )
                     }
-                    PrimaryButton(
-                        if (isWorking) tr("explore.joining") else tr("common.join"),
-                        ::join,
-                        enabled = !isWorking && joinTarget.isNotBlank(),
-                    )
+                    PrimaryButton(tr("common.join"), ::join, enabled = joinTarget.isNotBlank())
                     Text(tr("space.joinHint"), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
                 }
-            }
-            errorMessage?.let {
-                Text(it, Modifier.padding(horizontal = WZ.Space.space6), style = wizardFont(WZ.FontSize.sm), color = theme.error)
             }
         }
     }

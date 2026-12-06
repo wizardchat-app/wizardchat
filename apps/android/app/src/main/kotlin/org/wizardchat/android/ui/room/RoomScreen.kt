@@ -223,7 +223,6 @@ fun RoomScreen(room: RoomSummary, client: WizardClient, onBack: () -> Unit, thre
     var replacementRoom by remember { mutableStateOf<String?>(null) }
     var reporting by remember { mutableStateOf<ChatEntry?>(null) }
     var deleting by remember { mutableStateOf<ChatEntry?>(null) }
-    var knockRequest by remember { mutableStateOf<KnockRequest?>(null) }
     var forwarding by remember { mutableStateOf<String?>(null) }
     var sourceText by remember { mutableStateOf<String?>(null) }
     var editHistory by remember { mutableStateOf<List<MessageVersion>?>(null) }
@@ -409,7 +408,7 @@ fun RoomScreen(room: RoomSummary, client: WizardClient, onBack: () -> Unit, thre
         endPoll = { entry -> scope.launch { timeline.endPoll(entry) } },
         roomId = room.id,
         openProfile = { profileUserId = it },
-        openRoomLink = { url -> scope.launch { knockRequest = RoomLinks.open(url, session, session.roomList, navigator) } },
+        openRoomLink = { url -> RoomLinks.open(url, session.roomList, navigator) },
         pinnedIds = timeline.pinnedIds,
         canPin = canPin,
         canRedactOthers = canRedactOthers,
@@ -593,7 +592,6 @@ fun RoomScreen(room: RoomSummary, client: WizardClient, onBack: () -> Unit, thre
         scope.launch { if (timeline.reportMessage(entry, reason)) CopyToast.show(L10n.format("timeline.reported")) }
     } }
     profileUserId?.let { UserProfileSheet(it, room.id, onDismiss = { profileUserId = null }) }
-    knockRequest?.let { KnockPrompt(it, scope, onDismiss = { knockRequest = null }) }
     reactingTo?.let { entry ->
         LaunchedEffect(entry.id) { reactionPacks.load(session, room.id) }
         MediaPicker(
@@ -1306,6 +1304,7 @@ private fun TextContent(
                 MentionColors(theme.danger, if (linkOnAccent) theme.textOnAccent else theme.accent),
                 onMention,
                 underlineLinks = linkOnAccent,
+                onRoomLink = onRoomLink,
             )
             val edited = tr("timeline.edited")
             val hint = if (entry.spoilers.isEmpty() || spoilersRevealed) null else tr("timeline.containsASpoilerTap")
@@ -1507,7 +1506,7 @@ private fun richText(spans: List<RichSpan>, style: RichStyle): AnnotatedString =
                 pop()
             }
             span.code -> withStyle(spanStyle) { append(span.text) }
-            else -> withStyle(spanStyle) { append(MessageText.attributed(span.text, style.prettifyLinks, style.linkColor)) }
+            else -> withStyle(spanStyle) { append(MessageText.attributed(span.text, style.prettifyLinks, style.linkColor, onRoomLink = style.onRoomLink)) }
         }
     }
 }

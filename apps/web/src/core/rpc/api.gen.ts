@@ -699,6 +699,8 @@ export type PublicRoom = {
   isSpace: boolean;
   joinRule: string | null;
   worldReadable: boolean;
+  membership: string | null;
+  isDirect: boolean;
 };
 
 export type PublicRoomsPage = {

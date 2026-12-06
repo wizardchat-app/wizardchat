@@ -21,6 +21,7 @@ import { formatRelativeTime } from '@/util/format';
 import { markRoomsAsRead } from '@/app/pages/client/spaceContextMenu';
 import { roomHasUnreadMention } from '@/util/mentions';
 import { useAllRooms } from '@/app/data';
+import { useOpenRoomPreview } from '@/app/features/roomPreview';
 import { useInvites, type Invite } from './useInvites';
 import { useMentions, useHasUnreadMentions } from './useMentions';
 import { useUnreadThreads, useHasUnreadThreads } from './useUnreadThreads';
@@ -51,6 +52,7 @@ function InboxContent() {
   const hasUnreadMentions = useHasUnreadMentions();
   const { threads } = useUnreadThreads(true);
   const openRoomThread = useSetAtom(openRoomThreadAtom);
+  const openRoomPreview = useOpenRoomPreview();
 
   const activeCount =
     tab === 'invites' ? invites.length : tab === 'mentions' ? mentions.length : threads.length;
@@ -78,6 +80,11 @@ function InboxContent() {
       .map((room) => room.id);
     markRoomsAsRead(client, sendReadReceipts, roomIds);
     refreshMentions();
+  };
+
+  const previewInvite = (invite: Invite) => {
+    setOpen(false);
+    openRoomPreview({ idOrAlias: invite.roomId });
   };
 
   const handleAccept = async (invite: Invite) => {
@@ -194,7 +201,20 @@ function InboxContent() {
             const KindIcon = invite.kind === 'space' ? StackIcon : HashStraightIcon;
             const when = invite.ts != null ? formatRelativeTime(invite.ts, t, i18n.language) : '';
             return (
-              <div key={invite.roomId} className={css.inviteItem}>
+              <div
+                key={invite.roomId}
+                className={css.item}
+                role="button"
+                tabIndex={0}
+                onClick={() => previewInvite(invite)}
+                onKeyDown={(e) => {
+                  if (e.target !== e.currentTarget) return;
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    previewInvite(invite);
+                  }
+                }}
+              >
                 <Avatar
                   name={invite.name}
                   mxcUrl={invite.avatarMxc}

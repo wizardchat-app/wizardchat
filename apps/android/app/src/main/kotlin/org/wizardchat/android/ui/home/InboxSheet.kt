@@ -70,6 +70,7 @@ fun InboxSheet(
     onOpenRoom: (String) -> Unit,
     onOpenSpace: (String) -> Unit,
     onOpenThread: (String, String) -> Unit,
+    onPreview: (RoomPreviewRequest) -> Unit,
 ) {
     val session = LocalSession.current
     val scope = rememberCoroutineScope()
@@ -152,7 +153,9 @@ fun InboxSheet(
                                         val info = runCatching { session.client?.inviteInfo(invite.id) }.getOrNull()
                                         if (info != null) inviters[invite.id] = info.inviterName ?: info.inviterId
                                     }
-                                    InviteRow(invite, inviters[invite.id], busyId == invite.id, { accept(invite) }, { decline(invite) })
+                                    InviteRow(invite, inviters[invite.id], busyId == invite.id, { accept(invite) }, { decline(invite) }) {
+                                        onPreview(RoomPreviewRequest(invite.id))
+                                    }
                                 }
                             }
                         }
@@ -306,9 +309,9 @@ private fun RoundButton(icon: String, label: String, background: Color, tint: Co
 }
 
 @Composable
-private fun InviteRow(invite: RoomSummary, inviterName: String?, busy: Boolean, onAccept: () -> Unit, onDecline: () -> Unit) {
+private fun InviteRow(invite: RoomSummary, inviterName: String?, busy: Boolean, onAccept: () -> Unit, onDecline: () -> Unit, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().alpha(if (busy) 0.5f else 1f).padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space4),
+        Modifier.fillMaxWidth().alpha(if (busy) 0.5f else 1f).clickable(enabled = !busy, onClick = onClick).padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space4),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
     ) {

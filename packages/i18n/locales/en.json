@@ -2215,9 +2215,6 @@
     "startDmTitle": "Start a conversation?",
     "startDmMessage": "Start a direct message with {{user}}?",
     "startDm": "Start chat",
-    "joinTitle": "Join room?",
-    "joinSpaceTitle": "Join space?",
-    "joinMessage": "Join {{room}}?",
     "failed": "Couldn't open the link: {{error}}"
   },
   "app": {
@@ -2260,5 +2257,21 @@
   },
   "streamerMode": {
     "hidden": "Hidden in streamer mode. Click to show"
+  },
+  "roomPreview": {
+    "open": "Open",
+    "accept": "Accept",
+    "decline": "Decline",
+    "invitedBy": "{{name}} invited you",
+    "spaceRooms": "Rooms in this space",
+    "noRooms": "No rooms you can see yet",
+    "noPreview": "There's no preview for this room. You can still try to join.",
+    "joinRulePublic": "Public",
+    "joinRuleInvite": "Invite only",
+    "joinRuleKnock": "Ask to join",
+    "joinRuleRestricted": "Space members",
+    "directMessage": "Direct message",
+    "alreadyJoined": "You're a member",
+    "declined": "Invite declined"
   }
 }

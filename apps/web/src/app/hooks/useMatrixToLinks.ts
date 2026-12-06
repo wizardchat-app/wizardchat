@@ -8,16 +8,11 @@ import { STORAGE_KEY_PENDING_LINK } from '@/const/storageKeys';
 import { parseMatrixToFragment, parseMatrixToUrl, type MatrixToTarget } from '@/util/matrixTo';
 import { useAllRooms, useSpaceGraph } from '@/app/data';
 import { getErrorMessage } from '@/util/error';
+import { roomPath, useOpenRoomPreview } from '@/app/features/roomPreview';
 import { startDm } from './useDms';
 import { useConfirm } from './useConfirm';
 import { useSyncReady } from './useSync';
 import { useToast } from './useToast';
-
-function roomPath(roomId: string, isSpace: boolean, isDirect: boolean): string {
-  const id = encodeURIComponent(roomId);
-  if (isSpace) return `/space/${id}`;
-  return isDirect ? `/dm/${id}` : `/r/${id}`;
-}
 
 function existingDmRoomId(rooms: RoomSummary[], userId: string): string | null {
   return rooms.find((r) => r.isDirect && !r.isInvite && r.dmUserId === userId)?.id ?? null;
@@ -27,6 +22,7 @@ export function useMatrixToLinks(client: WizardClient | null): void {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const confirm = useConfirm();
+  const openRoomPreview = useOpenRoomPreview();
   const toast = useToast();
   const syncReady = useSyncReady();
   const currentRoomId = useAtomValue(currentRoomIdAtom);
@@ -85,34 +81,29 @@ export function useMatrixToLinks(client: WizardClient | null): void {
           joinedRooms.find(
             (r) => r.id === targetId || (!resolved && r.canonicalAlias === roomIdOrAlias)
           ) ?? null;
-        let roomId = room?.id ?? (joinedSpaceIds.has(targetId) ? targetId : null);
-        let isSpace = !!roomId && joinedSpaceIds.has(roomId);
-        let isDirect = !!room?.isDirect;
-
+        const roomId = room?.id ?? (joinedSpaceIds.has(targetId) ? targetId : null);
         if (!roomId) {
-          const known = roomsRef.current.find((r) => r.id === targetId);
-          const ok = await confirm({
-            title: known?.isSpace ? t('link.joinSpaceTitle') : t('link.joinTitle'),
-            message: t('link.joinMessage', { room: known?.name || roomIdOrAlias }),
-            confirmLabel: t('common.join'),
-          });
-          if (!ok) return;
-          roomId = await client.join(
-            resolved ? targetId : roomIdOrAlias,
-            via.length > 0 ? via : null
-          );
-          const details = await client.roomDetails(roomId).catch(() => null);
-          isSpace = !!details?.isSpace;
-          isDirect = !!details?.isDirect;
+          openRoomPreview({ idOrAlias: roomIdOrAlias, via });
+          return;
         }
 
-        navigate(roomPath(roomId, isSpace, isDirect));
+        navigate(roomPath(roomId, joinedSpaceIds.has(roomId), !!room?.isDirect));
         if (eventId) setPendingJump({ roomId, eventId });
       } catch (err) {
         toast.error(t('link.failed', { error: getErrorMessage(err) }));
       }
     },
-    [client, confirm, currentRoomId, navigate, setPendingJump, setProfile, t, toast]
+    [
+      client,
+      confirm,
+      currentRoomId,
+      navigate,
+      openRoomPreview,
+      setPendingJump,
+      setProfile,
+      t,
+      toast,
+    ]
   );
 
   useEffect(() => {

@@ -22,6 +22,7 @@ import { viaServersFor } from '@/util/matrix';
 import { Dialog } from '@/app/components/Dialog/Dialog';
 import { useAvatarBlobUrl } from '@/app/components/Avatar';
 import { Select } from '@/app/components/Select';
+import { roomPath, useOpenRoomPreview } from '@/app/features/roomPreview';
 import * as css from './ExploreModal.css';
 
 type ExploreTab = 'featured' | 'server' | 'other';
@@ -47,7 +48,8 @@ interface RoomCardProps {
   members: number;
   isSpace: boolean;
   isJoined: boolean;
-  onJoin: (roomId: string, alias: string | null | undefined) => void;
+  onJoin: (roomId: string, alias: string | null | undefined, isSpace: boolean) => void;
+  onOpen: () => void;
   joiningId: string | null;
 }
 
@@ -62,6 +64,7 @@ function RoomCard({
   isSpace,
   isJoined,
   onJoin,
+  onOpen,
   joiningId,
 }: RoomCardProps) {
   const { t } = useTranslation();
@@ -71,7 +74,19 @@ function RoomCard({
   const isJoining = joiningId === key;
 
   return (
-    <div className={css.roomCard}>
+    <div
+      className={css.roomCard}
+      role="button"
+      tabIndex={0}
+      onClick={onOpen}
+      onKeyDown={(e) => {
+        if (e.target !== e.currentTarget) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onOpen();
+        }
+      }}
+    >
       <div className={css.cardTop}>
         <div
           className={css.cardAvatar}
@@ -108,7 +123,10 @@ function RoomCard({
             type="button"
             className={css.joinBtn}
             disabled={isJoining}
-            onClick={() => onJoin(roomId, alias)}
+            onClick={(e) => {
+              e.stopPropagation();
+              onJoin(roomId, alias, isSpace);
+            }}
           >
             {isJoining ? t('explore.joining') : t('common.join')}
           </button>
@@ -148,6 +166,7 @@ export function ExploreModal() {
   const [open, setOpen] = useAtom(exploreOpenAtom);
   const [, setCurrentRoomId] = useAtom(currentRoomIdAtom);
   const toast = useToast();
+  const openRoomPreview = useOpenRoomPreview();
 
   const homeDomain = client?.userId()?.split(':').slice(1).join(':') || 'your server';
   const allRooms = useAllRooms();
@@ -330,6 +349,19 @@ export function ExploreModal() {
       isSpace={room.isSpace}
       isJoined={isRoomJoined(room.id, room.alias)}
       onJoin={handleJoin}
+      onOpen={() => {
+        const target = room.alias ?? room.id;
+        openRoomPreview({
+          idOrAlias: target,
+          via: [
+            ...new Set([
+              ...viaServersFor(target, homeDomain).viaServers,
+              ...(queryServer && queryServer !== homeDomain ? [queryServer] : []),
+            ]),
+          ],
+          initial: room,
+        });
+      }}
       joiningId={joiningId}
     />
   );
@@ -346,7 +378,7 @@ export function ExploreModal() {
   };
 
   const handleJoin = useCallback(
-    async (roomId: string, alias: string | null | undefined) => {
+    async (roomId: string, alias: string | null | undefined, isSpace: boolean) => {
       if (!client) return;
       const key = alias ?? roomId;
       setJoiningId(key);
@@ -370,9 +402,9 @@ export function ExploreModal() {
           next.add(joinedRoomId);
           return next;
         });
-        setCurrentRoomId(joinedRoomId);
+        if (!isSpace) setCurrentRoomId(joinedRoomId);
         setOpen(false);
-        navigate(`/r/${encodeURIComponent(joinedRoomId)}`);
+        navigate(roomPath(joinedRoomId, isSpace, false));
       } catch (err) {
         toast.error(t('common.joinFailed', { error: getErrorMessage(err) }));
       } finally {

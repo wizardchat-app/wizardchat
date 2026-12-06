@@ -17,7 +17,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import org.wizardchat.android.matrix.MatrixSession
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
-import org.wizardchat.core.PublicRoom
 import org.wizardchat.tokens.WZ
 
 /** Joins a room or space by ID, alias or matrix.to link */
@@ -31,14 +30,9 @@ internal suspend fun MatrixSession.knockTarget(idOrAliasOrLink: String, via: Lis
     return requireClient.knock(target, null, servers)
 }
 
-internal suspend fun MatrixSession.knockableRoom(idOrAliasOrLink: String, via: List<String> = emptyList()): PublicRoom? {
-    val (target, servers) = parseJoinTarget(idOrAliasOrLink, via)
-    return runCatching { client?.roomPreview(target, servers) }.getOrNull()?.takeIf { needsKnock(it.joinRule) }
-}
-
 internal fun needsKnock(joinRule: String?) = joinRule == "knock" || joinRule == "knock_restricted"
 
-private fun parseJoinTarget(idOrAliasOrLink: String, via: List<String>): Pair<String, List<String>> {
+internal fun parseJoinTarget(idOrAliasOrLink: String, via: List<String>): Pair<String, List<String>> {
     var target = idOrAliasOrLink.trim()
     target.indexOf("matrix.to/#/").takeIf { it >= 0 }?.let { target = target.substring(it + "matrix.to/#/".length) }
     val servers = via.toMutableList()
@@ -50,6 +44,7 @@ private fun parseJoinTarget(idOrAliasOrLink: String, via: List<String>): Pair<St
         }
         target = target.substring(0, query)
     }
+    if (idOrAliasOrLink.contains("matrix.to/#/")) target = target.substringBefore('/')
     target = Uri.decode(target)
     return target to servers
 }
