@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -42,6 +43,10 @@ rmSync(out, { recursive: true, force: true });
 mkdirSync(join(out, 'locales'), { recursive: true });
 for (const name of files) {
   if (existsSync(join(cef, name))) cpSync(join(cef, name), join(out, name));
+}
+for (const name of files.filter((file) => file.endsWith('.so') || file.includes('.so.'))) {
+  const path = join(out, name);
+  if (existsSync(path)) spawnSync('strip', ['--strip-unneeded', path], { stdio: 'inherit' });
 }
 cpSync(join(cef, 'locales/en-US.pak'), join(out, 'locales/en-US.pak'));
 console.log(`staged Chromium from ${cef} to ${out}`);

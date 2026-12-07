@@ -79,7 +79,7 @@ build-desktop-linux:
     - export CEF_PATH="$CI_PROJECT_DIR/.cef"
     - cargo build --release -p wizardchat-desktop
     - node apps/desktop/scripts/stage-cef.mjs
-    - npm run build:release -w @wizardchat/desktop -- --bundles appimage,deb
+    - npm run build:release -w @wizardchat/desktop -- --bundles appimage,deb --verbose
     - npm run tauri -w @wizardchat/desktop -- bundle --bundles rpm --config src-tauri/tauri.release.conf.json
     - node apps/desktop/scripts/package-linux.mjs
     - sccache --show-stats
