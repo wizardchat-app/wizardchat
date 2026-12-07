@@ -202,8 +202,12 @@ struct RoomSettingsView: View {
             .confirmationDialog(L10n.format("room.info.leaveConfirm", "\(room.displayName)"), isPresented: $confirmLeave, titleVisibility: .visible) {
                 Button(String(localized: "common.leave"), role: .destructive) {
                     Task {
-                        try? await client.leave(roomId: room.id)
-                        dismiss()
+                        do {
+                            try await client.leave(roomId: room.id)
+                            dismiss()
+                        } catch {
+                            self.error = L10n.format("room.leaveFailed", error.localizedDescription)
+                        }
                     }
                 }
             }

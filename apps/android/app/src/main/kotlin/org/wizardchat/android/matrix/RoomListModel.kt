@@ -134,9 +134,7 @@ class RoomListModel(val client: WizardClient, private val scope: CoroutineScope)
         runCatching { client.setMarkedUnread(room.id, !read) }
     }
 
-    suspend fun leave(room: RoomSummary) {
-        runCatching { client.leave(room.id) }
-    }
+    suspend fun leave(room: RoomSummary) = client.leave(room.id)
 
     suspend fun markAsRead(rooms: List<RoomSummary>) {
         rooms.forEach { setRead(it, true) }

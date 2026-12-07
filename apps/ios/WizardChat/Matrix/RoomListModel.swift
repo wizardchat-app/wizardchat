@@ -166,8 +166,8 @@ final class RoomListModel: ObservableObject {
         }
     }
 
-    func leave(_ room: RoomSummary) async {
-        try? await client.leave(roomId: room.id)
+    func leave(_ room: RoomSummary) async throws {
+        try await client.leave(roomId: room.id)
     }
 
     func markAsRead(_ rooms: [RoomSummary]) async {

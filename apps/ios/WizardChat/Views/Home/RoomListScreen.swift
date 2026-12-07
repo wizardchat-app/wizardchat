@@ -230,7 +230,15 @@ struct RoomListScreen: View {
             titleVisibility: .visible
         ) {
             Button(String(localized: "common.leave"), role: .destructive) {
-                if let room = leaving { Task { await roomList.leave(room) } }
+                if let room = leaving {
+                    Task {
+                        do {
+                            try await roomList.leave(room)
+                        } catch {
+                            CopyToast.shared.show(L10n.format("room.leaveFailed", error.localizedDescription))
+                        }
+                    }
+                }
             }
         }
     }

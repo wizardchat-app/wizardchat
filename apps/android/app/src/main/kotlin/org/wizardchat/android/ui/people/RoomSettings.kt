@@ -456,7 +456,11 @@ fun RoomSettingsSheet(room: RoomSummary, client: WizardClient, onDismiss: () -> 
                     onConfirm = {
                         scope.launch {
                             runCatching { client.leave(room.id) }
-                            onDismiss()
+                                .onSuccess { onDismiss() }
+                                .onFailure {
+                                    confirmLeave = false
+                                    error = L10n.format("room.leaveFailed", errorText(it))
+                                }
                         }
                     },
                     onDismiss = { confirmLeave = false },

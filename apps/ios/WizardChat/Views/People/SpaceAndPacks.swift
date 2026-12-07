@@ -134,7 +134,14 @@ struct SpaceSettingsView: View {
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button(String(localized: "common.done")) { dismiss() } } }
             .confirmationDialog(L10n.format("room.info.leaveConfirm", "\(space.name)"), isPresented: $confirmLeave, titleVisibility: .visible) {
                 Button(String(localized: "common.leave"), role: .destructive) {
-                    Task { try? await session.client?.leave(roomId: space.id); dismiss() }
+                    Task {
+                        do {
+                            try await session.client?.leave(roomId: space.id)
+                            dismiss()
+                        } catch {
+                            self.error = L10n.format("room.leaveFailed", error.localizedDescription)
+                        }
+                    }
                 }
             }
             .confirmationDialog(

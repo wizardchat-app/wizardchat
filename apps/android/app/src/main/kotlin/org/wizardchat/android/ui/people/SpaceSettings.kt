@@ -254,7 +254,11 @@ fun SpaceSettingsSheet(space: SpaceSummary, roomList: RoomListModel, onDismiss: 
                         onConfirm = {
                             scope.launch {
                                 runCatching { session.client?.leave(space.id) }
-                                onDismiss()
+                                    .onSuccess { onDismiss() }
+                                    .onFailure {
+                                        confirmLeave = false
+                                        error = L10n.format("room.leaveFailed", errorText(it))
+                                    }
                             }
                         },
                         onDismiss = { confirmLeave = false },

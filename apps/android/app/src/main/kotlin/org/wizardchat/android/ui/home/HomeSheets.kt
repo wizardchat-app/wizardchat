@@ -60,6 +60,7 @@ import org.wizardchat.android.ui.Avatar
 import org.wizardchat.android.ui.BarButton
 import org.wizardchat.android.ui.BarTextButton
 import org.wizardchat.android.ui.ConfirmDialog
+import org.wizardchat.android.ui.CopyToast
 import org.wizardchat.android.ui.GroupedRow
 import org.wizardchat.android.ui.GroupedSection
 import org.wizardchat.android.ui.L10n
@@ -78,6 +79,7 @@ import org.wizardchat.android.ui.WizardTopBar
 import org.wizardchat.android.ui.copyToClipboard
 import org.wizardchat.android.ui.people.CreateRoomSheet
 import org.wizardchat.android.ui.people.SpaceSettingsSheet
+import org.wizardchat.android.ui.people.errorText
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
 import org.wizardchat.android.ui.tr
@@ -179,7 +181,12 @@ fun SpacesScreen(roomList: RoomListModel, onCreateSpace: () -> Unit, onExplore: 
         ConfirmDialog(
             title = L10n.format("space.leaveConfirm", space.name),
             confirmLabel = tr("common.leave"),
-            onConfirm = { scope.launch { runCatching { roomList.client.leave(space.id) } } },
+            onConfirm = {
+                scope.launch {
+                    runCatching { roomList.client.leave(space.id) }
+                        .onFailure { CopyToast.show(L10n.format("room.leaveFailed", errorText(it))) }
+                }
+            },
             onDismiss = { leavingSpace = null },
         )
     }

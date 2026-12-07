@@ -60,7 +60,15 @@ struct SpacesScreen: View {
             titleVisibility: .visible
         ) {
             Button(String(localized: "common.leave"), role: .destructive) {
-                if let space = leavingSpace { Task { try? await roomList.client.leave(roomId: space.id) } }
+                if let space = leavingSpace {
+                    Task {
+                        do {
+                            try await roomList.client.leave(roomId: space.id)
+                        } catch {
+                            CopyToast.shared.show(L10n.format("room.leaveFailed", error.localizedDescription))
+                        }
+                    }
+                }
             }
         }
     }

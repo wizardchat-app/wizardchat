@@ -60,6 +60,7 @@ import org.wizardchat.android.ui.Avatar
 import org.wizardchat.android.ui.BarButton
 import org.wizardchat.android.ui.BarTextButton
 import org.wizardchat.android.ui.ConfirmDialog
+import org.wizardchat.android.ui.CopyToast
 import org.wizardchat.android.ui.GroupedRow
 import org.wizardchat.android.ui.L10n
 import org.wizardchat.android.ui.LocalBottomBarInset
@@ -80,6 +81,7 @@ import org.wizardchat.android.ui.people.RoomSettingsSheet
 import org.wizardchat.android.ui.people.SpaceSettingsSheet
 import org.wizardchat.android.ui.people.UserPickerMode
 import org.wizardchat.android.ui.people.UserPickerSheet
+import org.wizardchat.android.ui.people.errorText
 import org.wizardchat.android.ui.search.GlobalSearchResults
 import org.wizardchat.android.ui.settings.SessionsSheet
 import org.wizardchat.android.ui.theme.theme
@@ -391,7 +393,12 @@ fun RoomListScreen(
         ConfirmDialog(
             tr("room.info.leaveConfirm", room.displayName),
             tr("common.leave"),
-            onConfirm = { scope.launch { roomList.leave(room) } },
+            onConfirm = {
+                scope.launch {
+                    runCatching { roomList.leave(room) }
+                        .onFailure { CopyToast.show(L10n.format("room.leaveFailed", errorText(it))) }
+                }
+            },
             onDismiss = { leaving = null },
         )
     }
