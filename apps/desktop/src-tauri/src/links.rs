@@ -54,7 +54,7 @@ fn open_room<R: Runtime>(app: &AppHandle<R>, room: String) {
 
 pub fn setup<R: Runtime>(app: &AppHandle<R>) {
     let deep_link = app.deep_link();
-    // Installers register the scheme; this also covers AppImages and development builds
+    // Installers register the scheme; this also covers development builds
     #[cfg(any(windows, target_os = "linux"))]
     let _ = deep_link.register_all();
     let handle = app.clone();

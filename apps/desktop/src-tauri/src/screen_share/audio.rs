@@ -1,5 +1,5 @@
 use std::{
-    cell::RefCell,
+    cell::{Cell, RefCell},
     collections::{HashMap, VecDeque},
     fs,
     rc::Rc,
@@ -67,6 +67,11 @@ fn format() -> Result<Vec<u8>, pw::Error> {
     .into_inner())
 }
 
+struct Watch {
+    _node: pw::node::Node,
+    _listener: pw::node::NodeListener,
+}
+
 struct Tap {
     _stream: pw::stream::StreamRc,
     _listener: pw::stream::StreamListener<Queue>,
@@ -124,6 +129,14 @@ fn tap(core: &pw::core::CoreRc, node: u32) -> Result<Tap, pw::Error> {
     })
 }
 
+pub fn available() -> bool {
+    if std::env::var_os("PIPEWIRE_REMOTE").is_some_and(|remote| !remote.is_empty()) {
+        return true;
+    }
+    std::env::var_os("XDG_RUNTIME_DIR")
+        .is_some_and(|dir| std::path::Path::new(&dir).join("pipewire-0").exists())
+}
+
 pub fn run(sink: Sink, quit: pw::channel::Receiver<()>) -> Result<(), pw::Error> {
     pw::init();
     let mainloop = pw::main_loop::MainLoopRc::new(None)?;
@@ -135,11 +148,14 @@ pub fn run(sink: Sink, quit: pw::channel::Receiver<()>) -> Result<(), pw::Error>
     let core = context.connect_rc(None)?;
     let registry = core.get_registry_rc()?;
     let taps: Rc<RefCell<HashMap<u32, Tap>>> = Rc::default();
+    let watches: Rc<RefCell<HashMap<u32, Watch>>> = Rc::default();
     let _registry_listener = registry
         .add_listener_local()
         .global({
             let taps = taps.clone();
+            let watches = watches.clone();
             let core = core.clone();
+            let registry = registry.clone();
             move |global| {
                 if global.type_ != pw::types::ObjectType::Node {
                     return;
@@ -148,28 +164,69 @@ pub fn run(sink: Sink, quit: pw::channel::Receiver<()>) -> Result<(), pw::Error>
                 if props.get("media.class") != Some("Stream/Output/Audio") {
                     return;
                 }
-                let binary = props.get("application.process.binary");
-                let pid = props
-                    .get("application.process.id")
-                    .and_then(|pid| pid.parse().ok());
-                if pid.is_some_and(|pid| ours(pid, binary)) {
-                    return;
-                }
-                if pid.is_none() && binary.is_some_and(|b| b.contains("wizardchat")) {
-                    return;
-                }
-                match tap(&core, global.id) {
-                    Ok(tap) => {
-                        taps.borrow_mut().insert(global.id, tap);
+                let id = global.id;
+                let node: pw::node::Node = match registry.bind(global) {
+                    Ok(node) => node,
+                    Err(error) => {
+                        tracing::warn!("screen share audio: {error}");
+                        return;
                     }
-                    Err(error) => tracing::warn!("screen share audio: {error}"),
-                }
+                };
+                let decided = Rc::new(Cell::new(false));
+                let infos = Rc::new(Cell::new(0u32));
+                let listener = node
+                    .add_listener_local()
+                    .info({
+                        let taps = taps.clone();
+                        let core = core.clone();
+                        move |info| {
+                            if decided.get() {
+                                return;
+                            }
+                            let Some(props) = info.props() else { return };
+                            let binary = props.get("application.process.binary");
+                            let pid = props
+                                .get("application.process.id")
+                                .and_then(|pid| pid.parse().ok());
+                            infos.set(infos.get() + 1);
+                            if pid.is_none() && binary.is_none() && infos.get() < 3 {
+                                return;
+                            }
+                            decided.set(true);
+                            let own = pid.is_some_and(|pid| ours(pid, binary))
+                                || (pid.is_none()
+                                    && binary.is_some_and(|b| b.contains("wizardchat")));
+                            tracing::info!(
+                                "screen share audio: {} node {id} (pid {pid:?}, binary {binary:?})",
+                                if own { "skipping" } else { "capturing" }
+                            );
+                            if own {
+                                return;
+                            }
+                            match tap(&core, id) {
+                                Ok(tap) => {
+                                    taps.borrow_mut().insert(id, tap);
+                                }
+                                Err(error) => tracing::warn!("screen share audio: {error}"),
+                            }
+                        }
+                    })
+                    .register();
+                watches.borrow_mut().insert(
+                    id,
+                    Watch {
+                        _node: node,
+                        _listener: listener,
+                    },
+                );
             }
         })
         .global_remove({
             let taps = taps.clone();
+            let watches = watches.clone();
             move |id| {
                 taps.borrow_mut().remove(&id);
+                watches.borrow_mut().remove(&id);
             }
         })
         .register();

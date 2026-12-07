@@ -153,7 +153,10 @@ fn sandbox_args() -> Vec<(String, Option<String>)> {
 #[cfg(target_os = "linux")]
 fn start_cef() -> bool {
     use tauri_runtime_cef::{CefConfig, LinuxWindowing};
-    let wayland = std::env::var("WIZARDCHAT_WAYLAND").is_ok_and(|value| value == "1");
+    let flatpak_wayland = std::path::Path::new("/.flatpak-info").exists()
+        && std::env::var_os("WAYLAND_DISPLAY").is_some_and(|display| !display.is_empty());
+    let wayland =
+        flatpak_wayland || std::env::var("WIZARDCHAT_WAYLAND").is_ok_and(|value| value == "1");
     tauri_runtime_cef::configure(CefConfig {
         identifier: "org.wizardchat.desktop".into(),
         custom_schemes: ["tauri", "ipc", "asset", media_stream::SCHEME]

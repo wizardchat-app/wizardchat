@@ -15,7 +15,6 @@ fn main() {
     println!("cargo:rustc-env=WIZARDCHAT_BUILD={build}");
     if std::env::var("CARGO_CFG_TARGET_OS").is_ok_and(|os| os == "linux") {
         println!("cargo:rustc-link-arg=-Wl,-rpath,$ORIGIN/../lib/wizardchat");
-        println!("cargo:rustc-link-arg=-Wl,-rpath,$ORIGIN/../lib");
         println!("cargo:rustc-link-arg=-Wl,--exclude-libs,ALL");
     }
     tauri_build::build()

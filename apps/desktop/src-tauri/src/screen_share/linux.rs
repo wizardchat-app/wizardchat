@@ -1,15 +1,9 @@
 //! Linux on X11: RandR monitors and EWMH client windows, frames via MIT-SHM (plain `GetImage` if
-//! that's unavailable), the cursor via XFixes and system audio from the default output's monitor
-//! via `parec`. Wayland doesn't let apps capture other windows, so there the webview's own picker
-//! (the desktop portal) is used.
-//!
-//! The shared audio includes the call's own audio: PulseAudio/PipeWire monitors can't leave out a
-//! single app's streams.
+//! that's unavailable), the cursor via XFixes and other apps' audio via PipeWire. Wayland doesn't
+//! let apps capture other windows, so there the desktop portal is used.
 
 use std::{
     ffi::c_void,
-    io::{ErrorKind, Read},
-    process::{Child, Command, Stdio},
     ptr::null_mut,
     sync::{
         atomic::{AtomicBool, Ordering},
@@ -36,10 +30,6 @@ use x11rb::{
 };
 
 use super::{thumbnail, Session, Sink, Source};
-
-/// Off: a PulseAudio/PipeWire monitor can't leave out the call's own audio, which would echo
-/// back to everyone. The `parec` capture below is ready for when it can.
-pub const AUDIO: bool = false;
 
 pub fn supported() -> bool {
     let set = |name| std::env::var_os(name).is_some_and(|v| !v.is_empty());
@@ -567,72 +557,28 @@ fn capture(x: X, target: Target, sink: Sink, stop: Arc<AtomicBool>) {
     }
 }
 
-/// The default output's monitor, as interleaved stereo float samples at 48 kHz
-fn system_audio(sink: Sink) -> Option<(Child, JoinHandle<()>)> {
-    let mut child = Command::new("parec")
-        .args([
-            "--device=@DEFAULT_MONITOR@",
-            "--format=float32le",
-            "--rate=48000",
-            "--channels=2",
-            "--latency-msec=20",
-            "--raw",
-        ])
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .ok()?;
-    let Some(mut out) = child.stdout.take() else {
-        let _ = child.kill();
-        let _ = child.wait();
-        return None;
-    };
-    let reader = std::thread::spawn(move || {
-        // 10 ms of stereo samples
-        let mut buffer = [0u8; 480 * 8];
-        let mut filled = 0;
-        let mut samples = Vec::new();
-        loop {
-            match out.read(&mut buffer[filled..]) {
-                Ok(0) => return,
-                Ok(n) => filled += n,
-                Err(e) if e.kind() == ErrorKind::Interrupted => continue,
-                Err(_) => return,
-            }
-            let whole = filled - filled % 8;
-            if whole == 0 {
-                continue;
-            }
-            samples.clear();
-            samples.extend(
-                buffer[..whole]
-                    .as_chunks::<4>()
-                    .0
-                    .iter()
-                    .map(|b| f32::from_le_bytes(*b)),
-            );
-            sink.audio(&samples);
-            buffer.copy_within(whole..filled, 0);
-            filled -= whole;
+fn system_audio(sink: Sink) -> (pipewire::channel::Sender<()>, JoinHandle<()>) {
+    let (quit, receiver) = pipewire::channel::channel::<()>();
+    let thread = std::thread::spawn(move || {
+        if let Err(error) = super::audio::run(sink, receiver) {
+            tracing::warn!("screen share audio: {error}");
         }
     });
-    Some((child, reader))
+    (quit, thread)
 }
 
 struct Capture {
     stop: Arc<AtomicBool>,
     video: JoinHandle<()>,
-    audio: Option<(Child, JoinHandle<()>)>,
+    audio: Option<(pipewire::channel::Sender<()>, JoinHandle<()>)>,
 }
 
 impl Session for Capture {
     fn stop(self: Box<Self>) {
         self.stop.store(true, Ordering::Relaxed);
-        if let Some((mut child, reader)) = self.audio {
-            let _ = child.kill();
-            let _ = child.wait();
-            let _ = reader.join();
+        if let Some((quit, thread)) = self.audio {
+            let _ = quit.send(());
+            let _ = thread.join();
         }
         let _ = self.video.join();
     }
@@ -652,7 +598,7 @@ pub fn window_exists(window: usize) -> bool {
 }
 
 pub fn start(id: &str, with_audio: bool, sink: Sink) -> Result<Box<dyn Session>, String> {
-    let with_audio = with_audio && AUDIO;
+    let with_audio = with_audio && super::audio::available();
     let x = X::connect()?;
     let (kind, number) = id.split_once(':').ok_or("unknown source")?;
     let number: u32 = number.parse().map_err(|_| "unknown source")?;
@@ -668,7 +614,7 @@ pub fn start(id: &str, with_audio: bool, sink: Sink) -> Result<Box<dyn Session>,
         }
         _ => return Err("unknown source".into()),
     };
-    let audio = with_audio.then(|| system_audio(sink.clone())).flatten();
+    let audio = with_audio.then(|| system_audio(sink.clone()));
     let stop = Arc::new(AtomicBool::new(false));
     let video_stop = stop.clone();
     let video = std::thread::spawn(move || capture(x, target, sink, video_stop));
