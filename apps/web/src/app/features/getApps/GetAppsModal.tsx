@@ -61,7 +61,6 @@ const DESKTOP: {
     name: 'Linux',
     Icon: LinuxLogoIcon,
     variants: [
-      { asset: 'appimage', labelKey: 'getApps.appImage' },
       { asset: 'deb', labelKey: 'getApps.deb' },
       { asset: 'rpm', labelKey: 'getApps.rpm' },
       { asset: 'arch', labelKey: 'getApps.arch' },

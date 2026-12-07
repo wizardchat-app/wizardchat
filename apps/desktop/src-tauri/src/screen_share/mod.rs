@@ -197,10 +197,14 @@ pub fn screen_capture_supported() -> Support {
     let portal = portal::supported();
     #[cfg(not(target_os = "linux"))]
     let portal = false;
+    #[cfg(target_os = "linux")]
+    let native_audio = audio::available();
+    #[cfg(not(target_os = "linux"))]
+    let native_audio = platform::AUDIO;
     let video = platform::supported();
     Support {
         video: video || portal,
-        audio: portal || (video && platform::AUDIO),
+        audio: portal || (video && native_audio),
         portal,
     }
 }

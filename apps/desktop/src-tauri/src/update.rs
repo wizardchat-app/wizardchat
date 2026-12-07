@@ -98,14 +98,14 @@ fn has_pubkey(app: &AppHandle) -> bool {
         .is_some_and(|key| !key.trim().is_empty())
 }
 
-/// CI marks the AppImage, deb and rpm binaries; the tarball and Arch package are left unmarked
+/// CI marks the deb and rpm binaries; the tarball and Arch package are left unmarked
 fn can_install() -> bool {
-    if !cfg!(target_os = "linux") || std::env::var_os("APPIMAGE").is_some() {
+    if !cfg!(target_os = "linux") {
         return true;
     }
     matches!(
         tauri::utils::platform::bundle_type(),
-        Some(BundleType::AppImage | BundleType::Deb | BundleType::Rpm)
+        Some(BundleType::Deb | BundleType::Rpm)
     )
 }
 

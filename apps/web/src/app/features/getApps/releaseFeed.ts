@@ -12,7 +12,7 @@ export const ANDROID_OPTIONS_URL = `${GITLAB_URL}#android`;
 export const IOS_OPTIONS_URL = `${GITLAB_URL}#ios`;
 
 export type DesktopAsset =
-  'windows' | 'mac-arm' | 'mac-intel' | 'appimage' | 'deb' | 'rpm' | 'arch' | 'flatpak' | 'tarball';
+  'windows' | 'mac-arm' | 'mac-intel' | 'deb' | 'rpm' | 'arch' | 'flatpak' | 'tarball';
 
 export interface ReleaseAssets {
   version: string;
@@ -37,7 +37,6 @@ function assetsFrom(feed: Feed): ReleaseAssets {
       windows: url('windows-x86_64') ?? RELEASES_URL,
       'mac-arm': `${dir}WizardChat_${v}_aarch64.dmg`,
       'mac-intel': `${dir}WizardChat_${v}_x64.dmg`,
-      appimage: url('linux-x86_64') ?? RELEASES_URL,
       deb: url('linux-x86_64-deb') ?? RELEASES_URL,
       rpm: url('linux-x86_64-rpm') ?? RELEASES_URL,
       arch: `${dir}wizardchat-bin-${v.replace(/-/g, '_')}-1-x86_64.pkg.tar.zst`,

@@ -50,7 +50,7 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["app", "nsis", "appimage", "deb", "rpm"],
+    "targets": ["app", "nsis", "deb", "rpm"],
     "publisher": "WizardChat",
     "copyright": "© WizardChat",
     "homepage": "https://wizardchat.org",
@@ -81,14 +81,6 @@
         "headerImage": "nsis/header.bmp",
         "languages": ["English", "German"],
         "startMenuFolder": "WizardChat"
-      }
-    },
-    "linux": {
-      "appimage": {
-        "bundleMediaFramework": true
-      },
-      "deb": {
-        "depends": ["gstreamer1.0-libav"]
       }
     }
   },

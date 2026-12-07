@@ -57,7 +57,6 @@ async function upload(file, folder = tag, name = basename(file)) {
 const updates = {
   'darwin-aarch64': find('macos', '.app.tar.gz', macBundle('aarch64')),
   'darwin-x86_64': find('macos', '.app.tar.gz', macBundle('x86_64')),
-  'linux-x86_64': find('appimage', '.AppImage'),
   'linux-x86_64-deb': find('deb', '.deb'),
   'linux-x86_64-rpm': find('rpm', '.rpm'),
   'windows-x86_64': find('nsis', '-setup.exe', windowsBundle),
@@ -95,7 +94,6 @@ for (const file of installers) await upload(file);
 const downloads = [
   ...installers,
   updates['windows-x86_64'],
-  updates['linux-x86_64'],
   updates['linux-x86_64-deb'],
   updates['linux-x86_64-rpm'],
 ];
@@ -121,7 +119,6 @@ const feed = JSON.stringify({
     windows: platforms['windows-x86_64'].url,
     'mac-arm': link(installers[0]),
     'mac-intel': link(installers[1]),
-    appimage: platforms['linux-x86_64'].url,
     deb: platforms['linux-x86_64-deb'].url,
     rpm: platforms['linux-x86_64-rpm'].url,
     arch: link(find('arch', '.pkg.tar.zst')),

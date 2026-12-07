@@ -16,7 +16,6 @@ const places = [
   [/_aarch64\.dmg$/, 'target/aarch64-apple-darwin/release/bundle/dmg'],
   [/_x64\.dmg$/, 'target/x86_64-apple-darwin/release/bundle/dmg'],
   [/-setup\.exe(\.sig)?$/, 'target/x86_64-pc-windows-msvc/release/bundle/nsis'],
-  [/\.AppImage(\.sig)?$/, `${bundle}/appimage`],
   [/\.deb(\.sig)?$/, `${bundle}/deb`],
   [/\.rpm(\.sig)?$/, `${bundle}/rpm`],
   [/-linux-x86_64\.tar\.gz$|^PKGBUILD$/, `${bundle}/tarball`],

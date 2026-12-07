@@ -2083,7 +2083,6 @@
     "installed": "Installed · v{{version}}",
     "appleSilicon": "Apple Silicon",
     "intel": "Intel",
-    "appImage": "AppImage",
     "deb": ".deb",
     "rpm": ".rpm",
     "arch": "Arch package",

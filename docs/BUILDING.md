@@ -37,7 +37,7 @@ with the GitLab release. A next release:
 - builds the web app and deploys it to <https://next.wizardchat.org>
 - pushes the Docker image to the container registry as `v26.12.4-next.3` and `next`
 - builds the desktop apps for macOS, Windows and Linux and publishes them with the next update feed. Linux gets an
-  AppImage, `.deb` and `.rpm`, which install their updates, and a tarball, its `PKGBUILD` (from
+  `.deb` and `.rpm`, which install their updates, and a tarball, its `PKGBUILD` (from
   `packaging/aur/wizardchat-bin/`, `pkgver=26.12.4.3`) and the Arch package built from it, which point to the new
   release instead (`apps/desktop/scripts/package-linux.mjs`)
 - bundles Chromium into the Linux packages: `build-desktop-linux` builds with `CEF_PATH=.cef`, then
