@@ -5,7 +5,7 @@
       "appimage": {
         "bundleMediaFramework": false,
         "files": {
-          "usr/lib/wizardchat": "cef-dist"
+          "usr/lib": "cef-dist"
         }
       },
       "deb": {
