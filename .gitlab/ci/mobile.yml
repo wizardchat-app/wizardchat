@@ -192,6 +192,20 @@ publish-play:
       optional: true
     - job: release-notes
       artifacts: false
+  rules:
+    - if: '$CI_COMMIT_BRANCH != $CI_DEFAULT_BRANCH || ($CI_PIPELINE_SOURCE != "web" && $CI_PIPELINE_SOURCE != "pipeline") || $DRY_RUN == "true"'
+      when: never
+    - if: '$PLAY_SERVICE_ACCOUNT_JSON_BASE64 == null || $PLAY_SERVICE_ACCOUNT_JSON_BASE64 == ""'
+      when: never
+    - if: '$RELEASE == "promote newest next to stable"'
+      variables:
+        PLAY_TRACK: production
+        PLAY_PROMOTE_FROM: beta
+    - if: '$RELEASE == "new next release"'
+      variables:
+        PLAY_TRACK: beta
+  variables:
+    PLAY_RELEASE_STATUS: completed
   script:
     - pip install --quiet --root-user-action=ignore google-auth requests
     - python .gitlab/scripts/play-upload.py target/play/WizardChat.aab
