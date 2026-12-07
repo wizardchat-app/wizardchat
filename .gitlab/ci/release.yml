@@ -38,6 +38,12 @@ create-release:
       optional: true
     - deploy
     - publish-desktop
+    - job: publish-play
+      artifacts: false
+      optional: true
+    - job: publish-ios
+      artifacts: false
+      optional: true
   script:
     - sh .gitlab/scripts/create-release.sh
 

@@ -78,21 +78,11 @@ if [ -n "$IOS_DISTRIBUTION_P12" ]; then
     -exportPath build/export
   IPA=build/export/WizardChat.ipa
 
-  export API_PRIVATE_KEYS_DIR="$apple"
   if [ "$DRY_RUN" = "true" ] || [ "$CI_COMMIT_BRANCH" != "$CI_DEFAULT_BRANCH" ]; then
-    xcrun altool --validate-app "$IPA" --api-key "$APPLE_API_KEY" --api-issuer "$APPLE_API_ISSUER"
-  elif xcrun altool --upload-package "$IPA" --api-key "$APPLE_API_KEY" --api-issuer "$APPLE_API_ISSUER" \
-    > "$apple/upload.log" 2>&1; then
-    cat "$apple/upload.log"
-    echo "Uploaded $VERSION to TestFlight"
-  else
-    cat "$apple/upload.log"
-    if grep -qE "Redundant Binary Upload|bundle version must be higher than the previously uploaded" "$apple/upload.log"; then
-      echo "$VERSION is already on TestFlight, nothing to upload"
-    else
-      exit 1
-    fi
+    API_PRIVATE_KEYS_DIR="$apple" xcrun altool --validate-app "$IPA" --api-key "$APPLE_API_KEY" --api-issuer "$APPLE_API_ISSUER"
   fi
+  mkdir -p "$CI_PROJECT_DIR/target/testflight"
+  cp "$IPA" "$CI_PROJECT_DIR/target/testflight/WizardChat.ipa"
   rm -f "$key"
 else
   xcodebuild -project WizardChat.xcodeproj -scheme WizardChat -configuration Release \

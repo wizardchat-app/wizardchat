@@ -155,6 +155,15 @@ publish-desktop:
   resource_group: desktop-feed
   needs:
     - release-version
+    - job: build-web-release
+      artifacts: false
+      optional: true
+    - job: promote-docker
+      artifacts: false
+      optional: true
+    - job: build-docker
+      artifacts: false
+      optional: true
     - job: build-desktop-mac
       optional: true
     - job: build-desktop-linux
@@ -172,20 +181,11 @@ publish-desktop:
     - job: build-fdroid
       artifacts: false
       optional: true
-    - job: build-web-release
-      artifacts: false
-      optional: true
-    - job: build-docker
-      artifacts: false
-      optional: true
-    - job: promote-docker
+    - job: cleanup-next
       artifacts: false
       optional: true
     - job: release-notes
       artifacts: false
-    - job: cleanup-next
-      artifacts: false
-      optional: true
   script:
     - if [ -n "$PROMOTE_TAG" ]; then node .gitlab/scripts/fetch-release.mjs; fi
     - node .gitlab/scripts/publish-desktop.mjs

@@ -147,6 +147,7 @@ build-ios:
   artifacts:
     paths:
       - target/ios/*.ipa
+      - target/testflight/WizardChat.ipa
     expire_in: 1 day
 
 publish-play:
@@ -154,24 +155,94 @@ publish-play:
   image: python:3.13-slim
   needs:
     - release-version
+    - job: build-web-release
+      artifacts: false
+      optional: true
+    - job: promote-docker
+      artifacts: false
+      optional: true
+    - job: build-docker
+      artifacts: false
+      optional: true
+    - job: build-desktop-mac
+      artifacts: false
+      optional: true
+    - job: build-desktop-linux
+      artifacts: false
+      optional: true
+    - job: build-desktop-win
+      artifacts: false
+      optional: true
+    - job: build-desktop-arch
+      artifacts: false
+      optional: true
+    - job: build-desktop-flatpak
+      artifacts: false
+      optional: true
     - job: build-android
       optional: true
-    - job: deploy
+    - job: build-ios
+      artifacts: false
+      optional: true
+    - job: build-fdroid
+      artifacts: false
+      optional: true
+    - job: cleanup-next
+      artifacts: false
+      optional: true
+    - job: release-notes
+      artifacts: false
+  script:
+    - pip install --quiet --root-user-action=ignore google-auth requests
+    - python .gitlab/scripts/play-upload.py target/play/WizardChat.aab
+
+publish-ios:
+  stage: deploy
+  tags: [saas-macos-medium-m1]
+  needs:
+    - release-version
+    - job: build-web-release
+      artifacts: false
+      optional: true
+    - job: promote-docker
+      artifacts: false
+      optional: true
+    - job: build-docker
+      artifacts: false
+      optional: true
+    - job: build-desktop-mac
+      artifacts: false
+      optional: true
+    - job: build-desktop-linux
+      artifacts: false
+      optional: true
+    - job: build-desktop-win
+      artifacts: false
+      optional: true
+    - job: build-desktop-arch
+      artifacts: false
+      optional: true
+    - job: build-desktop-flatpak
+      artifacts: false
+      optional: true
+    - job: build-android
+      artifacts: false
+      optional: true
+    - job: build-ios
+      optional: true
+    - job: build-fdroid
+      artifacts: false
+      optional: true
+    - job: cleanup-next
+      artifacts: false
+      optional: true
+    - job: release-notes
       artifacts: false
   rules:
     - if: '$CI_COMMIT_BRANCH != $CI_DEFAULT_BRANCH || ($CI_PIPELINE_SOURCE != "web" && $CI_PIPELINE_SOURCE != "pipeline") || $DRY_RUN == "true"'
       when: never
-    - if: '$PLAY_SERVICE_ACCOUNT_JSON_BASE64 == null || $PLAY_SERVICE_ACCOUNT_JSON_BASE64 == ""'
+    - if: '$APPLE_API_KEY_P8 == null || $APPLE_API_KEY_P8 == ""'
       when: never
-    - if: '$RELEASE == "promote newest next to stable"'
-      variables:
-        PLAY_TRACK: production
-        PLAY_PROMOTE_FROM: beta
     - if: '$RELEASE == "new next release"'
-      variables:
-        PLAY_TRACK: beta
-  variables:
-    PLAY_RELEASE_STATUS: completed
   script:
-    - pip install --quiet --root-user-action=ignore google-auth requests
-    - python .gitlab/scripts/play-upload.py target/play/WizardChat.aab
+    - sh .gitlab/scripts/publish-ios.sh

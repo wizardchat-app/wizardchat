@@ -92,6 +92,7 @@ deploy:
   extends: .release-rules
   image: node:22-alpine
   needs:
+    - release-version
     - job: build-web-release
       optional: true
     - job: promote-docker
@@ -111,6 +112,9 @@ deploy:
     - job: build-desktop-arch
       artifacts: false
       optional: true
+    - job: build-desktop-flatpak
+      artifacts: false
+      optional: true
     - job: build-android
       artifacts: false
       optional: true
@@ -118,6 +122,9 @@ deploy:
       artifacts: false
       optional: true
     - job: build-fdroid
+      artifacts: false
+      optional: true
+    - job: cleanup-next
       artifacts: false
       optional: true
     - job: release-notes
