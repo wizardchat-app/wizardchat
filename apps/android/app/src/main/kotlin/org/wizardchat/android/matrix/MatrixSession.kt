@@ -2,6 +2,7 @@ package org.wizardchat.android.matrix
 
 import android.net.ConnectivityManager
 import android.net.Network
+import android.os.Build
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -413,6 +414,7 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
         val roomList = RoomListModel(client, scope)
         this.roomList = roomList
         media = MediaLoader(client)
+        scope.launch { runCatching { client.ensureDeviceName(DEVICE_NAME) } }
         subscriptions = listOf(
             client.watchSession { sessionChanged(it) },
             client.watchEncryptionStatus {
@@ -473,7 +475,9 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
     }
 
     companion object {
-        const val DEVICE_NAME = "WizardChat Android"
+        val DEVICE_NAME = "WizardChat on " + Build.MODEL.let {
+            if (it.startsWith(Build.MANUFACTURER, ignoreCase = true)) it else "${Build.MANUFACTURER.replaceFirstChar(Char::uppercase)} $it"
+        }
         const val CALLBACK_SCHEME = "org.wizardchat"
         const val REDIRECT_URI = "$CALLBACK_SCHEME:/callback"
         val APP = AppInfo(name = "WizardChat", clientUri = "https://wizardchat.org")

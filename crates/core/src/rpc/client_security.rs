@@ -167,5 +167,9 @@ rpc_methods! {
             this.rename_device(&device_id, &name).await
         }
 
+        call fn ensureDeviceName(name: String) -> () {
+            this.ensure_device_name(&name).await
+        }
+
     }
 }

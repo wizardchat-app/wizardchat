@@ -1,5 +1,6 @@
 import Foundation
 import Network
+import DeviceKit
 import UIKit
 import WizardChatCore
 
@@ -45,7 +46,7 @@ final class MatrixSession: ObservableObject {
     private var subscriptions: [Subscription] = []
     private var pendingLogin: (login: PendingLogin, folder: String, store: StoreConfig)?
 
-    static let deviceName = "WizardChat iOS"
+    static let deviceName = "WizardChat on \(DeviceModel.name)"
     static let callbackScheme = "org.wizardchat"
     static let app = AppInfo(name: "WizardChat", clientUri: "https://wizardchat.org")
 
@@ -402,6 +403,7 @@ final class MatrixSession: ObservableObject {
         Push.activeClient = client
         Push.start()
         Task { await Push.registerAll() }
+        Task { try? await client.ensureDeviceName(name: Self.deviceName) }
         subscriptions = [
             client.watchSession { [weak self] event in
                 MainActor.assumeIsolated { self?.sessionChanged(event) }
@@ -462,4 +464,18 @@ extension WizardError {
     static let notSignedIn = WizardError(code: "notSignedIn", message: String(localized: "common.somethingWentWrong"))
     static let invalidLoginUrl = WizardError(code: "homeserver", message: String(localized: "auth.oidcLoginFailed"))
     static let noPendingLogin = WizardError(code: "expired", message: String(localized: "auth.popupClosed"))
+}
+
+enum DeviceModel {
+    static var name: String {
+        let description = Device.current.safeDescription
+        return description.isEmpty ? UIDevice.current.model : description
+    }
+
+    static var userAgent: String {
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? "0"
+        let os = ProcessInfo.processInfo.operatingSystemVersion
+        return "WizardChat/\(version) (\(name); iOS \(os.majorVersion).\(os.minorVersion).\(os.patchVersion))"
+    }
 }

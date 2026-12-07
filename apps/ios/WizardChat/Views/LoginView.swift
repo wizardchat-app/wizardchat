@@ -370,8 +370,9 @@ struct LoginView: View {
             let url = try await session.startBrowserLogin(server: server, sso: sso, createAccount: createAccount)
             let callbackUrl = try await webAuthenticationSession.authenticate(
                 using: url,
-                callbackURLScheme: MatrixSession.callbackScheme,
-                preferredBrowserSession: .shared
+                callback: .customScheme(MatrixSession.callbackScheme),
+                preferredBrowserSession: .shared,
+                additionalHeaderFields: ["X-Element-User-Agent": DeviceModel.userAgent]
             )
             try await session.finishBrowserLogin(callbackUrl: callbackUrl)
         } catch ASWebAuthenticationSessionError.canceledLogin {

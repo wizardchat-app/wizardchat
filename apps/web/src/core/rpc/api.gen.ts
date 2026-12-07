@@ -2982,6 +2982,10 @@ export class WizardClient extends Remote {
     return runtime.call('WizardClient.renameDevice', this, [deviceId, name]) as Promise<void>;
   }
 
+  ensureDeviceName(name: string): Promise<void> {
+    return runtime.call('WizardClient.ensureDeviceName', this, [name]) as Promise<void>;
+  }
+
   /** Signs in with a password. `server` may be a server name or a homeserver URL. */
   static loginPassword(
     server: string,

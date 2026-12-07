@@ -12,7 +12,36 @@ import { isDesktop, signInInBrowser } from '@/bridge/desktop';
 
 let ready: Promise<unknown> | null = null;
 
-export const DEVICE_NAME = isDesktop ? 'WizardChat Desktop' : 'WizardChat Web';
+function browserName(ua: string): string {
+  if (/Edg\//.test(ua)) return 'Edge';
+  if (/OPR\/|Opera/.test(ua)) return 'Opera';
+  if (/Firefox\//.test(ua)) return 'Firefox';
+  if (/Chrome\/|Chromium\//.test(ua)) return 'Chrome';
+  if (/Safari\//.test(ua)) return 'Safari';
+  return 'a browser';
+}
+
+function osName(ua: string): string | null {
+  if (/Android/.test(ua)) return 'Android';
+  if (/iPhone|iPad|iPod/.test(ua)) return 'iOS';
+  if (/Windows/.test(ua)) return 'Windows';
+  if (/Mac OS X|Macintosh/.test(ua)) return 'macOS';
+  if (/CrOS/.test(ua)) return 'ChromeOS';
+  if (/Linux|X11/.test(ua)) return 'Linux';
+  return null;
+}
+
+export function deviceNameFor(ua: string, desktop: boolean): string {
+  const os = osName(ua);
+  if (desktop) return os ? `WizardChat Desktop on ${os}` : 'WizardChat Desktop';
+  const browser = browserName(ua);
+  return os ? `WizardChat on ${browser} for ${os}` : `WizardChat on ${browser}`;
+}
+
+export const DEVICE_NAME = deviceNameFor(
+  typeof navigator === 'undefined' ? '' : navigator.userAgent,
+  isDesktop
+);
 export const AUTH_CALLBACK_PATH = '/auth/callback';
 const AUTH_MESSAGE = 'wizardchat-auth-callback';
 const AUTH_CHANNEL = 'wizardchat-auth';

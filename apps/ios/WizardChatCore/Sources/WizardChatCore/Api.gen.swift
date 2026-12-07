@@ -4247,6 +4247,10 @@ public final class WizardClient: Remote, @unchecked Sendable {
         _ = try await call("WizardClient.renameDevice", [.value(deviceId), .value(name)]) as Empty
     }
 
+    public func ensureDeviceName(name: String) async throws {
+        _ = try await call("WizardClient.ensureDeviceName", [.value(name)]) as Empty
+    }
+
     /// Signs in with a password. `server` may be a server name or a homeserver URL.
     public static func loginPassword(server: String, username: String, password: String, deviceName: String, store: StoreConfig) async throws -> WizardClient {
         try await Runtime.shared.call("WizardClient.loginPassword", this: nil, [.value(server), .value(username), .value(password), .value(deviceName), .value(store)])

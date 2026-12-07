@@ -475,4 +475,46 @@ impl WizardClient {
         self.sdk().rename_device(&device_id, name).await?;
         Ok(())
     }
+
+    /// Names this device `name` unless it already has a name of its own: servers that sign in
+    /// through OAuth name it after whatever user agent they saw, or "Unknown Device".
+    pub async fn ensure_device_name(&self, name: &str) -> Result<()> {
+        let client = self.sdk();
+        let Some(own) = client.device_id().map(ToOwned::to_owned) else {
+            return Ok(());
+        };
+        let current = client
+            .devices()
+            .await?
+            .devices
+            .into_iter()
+            .find(|d| d.device_id == own)
+            .and_then(|d| d.display_name);
+        if current
+            .as_deref()
+            .is_some_and(|n| !is_fallback_device_name(n))
+        {
+            return Ok(());
+        }
+        client.rename_device(&own, name).await?;
+        Ok(())
+    }
+}
+
+fn is_fallback_device_name(name: &str) -> bool {
+    let name = name.trim();
+    name.is_empty() || name.to_lowercase().ends_with("unknown device")
+}
+
+#[cfg(test)]
+mod device_name_tests {
+    use super::is_fallback_device_name;
+
+    #[test]
+    fn recognises_fallback_names() {
+        assert!(is_fallback_device_name(""));
+        assert!(is_fallback_device_name("WizardChat on Unknown Device"));
+        assert!(!is_fallback_device_name("WizardChat on Firefox for macOS"));
+        assert!(!is_fallback_device_name("my laptop"));
+    }
 }

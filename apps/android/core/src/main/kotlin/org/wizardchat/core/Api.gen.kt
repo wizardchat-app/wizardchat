@@ -2989,6 +2989,10 @@ class WizardClient(handle: Long, props: JsonObject) : Remote(handle, props) {
         Runtime.callUnit("WizardClient.renameDevice", handle, listOf(Arg.value<String>(deviceId), Arg.value<String>(name)))
     }
 
+    suspend fun ensureDeviceName(name: String) {
+        Runtime.callUnit("WizardClient.ensureDeviceName", handle, listOf(Arg.value<String>(name)))
+    }
+
     /**
      * "Mark as read": moves the unthreaded read receipt and the fully-read marker to
      * the room's latest message. Private receipts aren't shown to others.

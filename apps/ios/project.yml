@@ -11,6 +11,9 @@ packages:
   LiveKit:
     url: https://github.com/livekit/client-sdk-swift
     exactVersion: 2.19.0
+  DeviceKit:
+    url: https://github.com/devicekit/DeviceKit
+    exactVersion: 5.9.0
 
 # Team, bundle IDs and the app group come from Config/Signing.xcconfig (overridable per developer)
 configFiles:
@@ -68,6 +71,7 @@ targets:
     dependencies:
       - package: WizardChatCore
       - package: LiveKit
+      - package: DeviceKit
       - target: WizardChatWidgets
       - target: WizardChatShare
       - target: WizardChatNotifications

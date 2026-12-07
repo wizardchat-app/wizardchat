@@ -209,6 +209,26 @@ async fn main() -> Result<(), BoxError> {
     assert!(devices
         .iter()
         .any(|d| d.device_id == session_c.device_id && d.is_verified));
+    let own_name = |devices: Vec<wizardchat_core::DeviceInfo>| {
+        devices
+            .into_iter()
+            .find(|d| d.is_current)
+            .and_then(|d| d.display_name)
+    };
+    b.rename_device(&session_b.device_id, "WizardChat on Unknown Device")
+        .await?;
+    b.ensure_device_name("WizardChat on Test Phone").await?;
+    assert_eq!(
+        own_name(b.devices().await?).as_deref(),
+        Some("WizardChat on Test Phone")
+    );
+    b.ensure_device_name("WizardChat on Other").await?;
+    assert_eq!(
+        own_name(b.devices().await?).as_deref(),
+        Some("WizardChat on Test Phone"),
+        "a name that is not a fallback must be kept"
+    );
+    println!("ensure_device_name renames only fallback names");
     b.rename_device(&session_c.device_id, "renamed by the security test")
         .await?;
     let devices_to_remove = vec![session_c.device_id.clone()];

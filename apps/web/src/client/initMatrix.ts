@@ -149,6 +149,7 @@ async function restore(credentials: MatrixCredentials): Promise<WizardClient> {
       else invalidHandlers.forEach((handler) => handler(event.softLogout));
     })
   );
+  void restored.ensureDeviceName(DEVICE_NAME).catch(() => {});
   await restored.startSync();
   return restored;
 }
