@@ -2213,6 +2213,7 @@
     "messagePlaceholder": "Add a message",
     "sendTo": "Send to",
     "noRoomsHint": "Open WizardChat once so your rooms show up here.",
+    "noAppGroup": "Sharing needs an app group, and the certificate WizardChat was signed with has none.",
     "searchRooms": "Search rooms"
   },
   "home": {

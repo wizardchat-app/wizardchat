@@ -92,17 +92,49 @@ enum SessionStore {
         if let data = item(accountsKey), let state = try? JSONDecoder().decode(StoredAccounts.self, from: data) {
             return state
         }
+        if let url = backupFile, let data = try? Data(contentsOf: url),
+           let state = try? JSONDecoder().decode(StoredAccounts.self, from: data) {
+            log.error("the keychain has no accounts, using the backup")
+            write(state)
+            return state
+        }
         return StoredAccounts(active: nil, accounts: [])
     }
 
     private static func write(_ state: StoredAccounts) {
         guard let data = try? JSONEncoder().encode(state) else { return }
         var status = store(data, group: group)
-        if status == errSecMissingEntitlement {
-            log.error("no keychain access to \(group, privacy: .public), saving the accounts to the app's own keychain")
+        let shared = status == errSecSuccess
+        if !shared {
+            log.error("no keychain access to \(group, privacy: .public) (OSStatus \(status)), saving the accounts to the app's own keychain")
             status = store(data, group: nil)
         }
         if status != errSecSuccess { log.error("couldn't save the accounts: OSStatus \(status)") }
+        backUp(shared ? nil : data)
+    }
+
+    // Sideloaded builds lose their keychain items when re-signed with another certificate
+    private static var backupFile: URL? {
+        guard Bundle.main.bundleURL.pathExtension == "app" else { return nil }
+        return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("accounts.json")
+    }
+
+    private static func backUp(_ data: Data?) {
+        guard var url = backupFile else { return }
+        guard let data else {
+            try? FileManager.default.removeItem(at: url)
+            return
+        }
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        do {
+            try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true
+            try url.setResourceValues(values)
+        } catch {
+            log.error("couldn't back up the accounts: \(error)")
+        }
     }
 
     private static func store(_ data: Data, group: String?) -> OSStatus {

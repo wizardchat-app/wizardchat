@@ -1,15 +1,27 @@
 import Foundation
 
 enum ShareInbox {
-    // Per build (Config/Signing.xcconfig), since app groups belong to one Apple team; SideStore and AltStore rename
-    // them in ALTAppGroups. Like WizardChatCore's AppGroup, which the share extension doesn't link
+    // Per build (Config/Signing.xcconfig), since app groups belong to one Apple team; sideloading renames them.
+    // Like WizardChatCore's AppGroup, which the share extension doesn't link
     static let group: String = {
         let configured = Bundle.main.object(forInfoDictionaryKey: "WZAppGroup") as? String ?? "group.org.wizardchat.app"
         let renamed = Bundle.main.object(forInfoDictionaryKey: "ALTAppGroups") as? [String] ?? []
-        return ([configured] + renamed).first {
+        return ([configured] + renamed + profileGroups).first {
             FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0) != nil
         } ?? configured
     }()
+
+    private static var profileGroups: [String] {
+        guard let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
+              let data = try? Data(contentsOf: url),
+              let start = data.range(of: Data("<?xml".utf8)),
+              let end = data.range(of: Data("</plist>".utf8), in: start.lowerBound..<data.endIndex),
+              let plist = try? PropertyListSerialization.propertyList(
+                  from: data[start.lowerBound..<end.upperBound], format: nil) as? [String: Any],
+              let entitlements = plist["Entitlements"] as? [String: Any]
+        else { return [] }
+        return entitlements["com.apple.security.application-groups"] as? [String] ?? []
+    }
 
     struct RoomEntry: Codable, Identifiable, Hashable {
         let id: String
@@ -36,6 +48,8 @@ enum ShareInbox {
     private static var container: URL? {
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)
     }
+
+    static var isAvailable: Bool { container != nil }
 
     private static var outbox: URL? { container?.appendingPathComponent("Outbox", isDirectory: true) }
 

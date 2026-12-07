@@ -102,6 +102,8 @@ final class NotificationService: UNNotificationServiceExtension {
 
     private static func withClient<T>(userId: String?,
                                       _ body: (WizardClient, String) async throws -> T?) async -> T? {
+        // Without a shared store, a token refresh here would sign the app out
+        guard AppGroup.isShared else { return nil }
         let accounts = SessionStore.all()
         guard let stored = userId.map({ id in accounts.first { $0.session.userId == id } }) ?? SessionStore.active()
         else { return nil }
