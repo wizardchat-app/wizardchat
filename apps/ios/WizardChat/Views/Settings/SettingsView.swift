@@ -383,11 +383,13 @@ extension View {
         placeholder: String,
         confirm: LocalizedStringKey = "common.add",
         capitalization: TextInputAutocapitalization = .never,
+        keyboard: UIKeyboardType = .default,
         isValid: @escaping (String) -> Bool = { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty },
         onConfirm: @escaping (String) -> Void
     ) -> some View {
         alert(title, isPresented: isPresented) {
             TextField(placeholder, text: text)
+                .keyboardType(keyboard)
                 .textInputAutocapitalization(capitalization)
                 .autocorrectionDisabled()
             Button(confirm) { onConfirm(text.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines)) }

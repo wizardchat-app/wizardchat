@@ -350,7 +350,7 @@ struct AccountSettings: View {
                 PasswordSection()
                 EmailSection()
                 SettingsSection {
-                    actionRow("settings.account.deactivateAccount", icon: "ph-user-minus-regular", destructive: true) {
+                    actionRow("settings.account.deactivateAccount", icon: "ph-trash-regular", destructive: true) {
                         showDeactivate = true
                     }
                 }
@@ -384,42 +384,85 @@ struct AccountSettings: View {
 }
 
 private struct PasswordSection: View {
-    @EnvironmentObject private var session: MatrixSession
-    @Environment(\.theme) private var theme
-    @State private var current = ""
-    @State private var new = ""
-    @State private var confirm = ""
-    @State private var busy = false
+    @State private var changing = false
     @State private var status: (String, Bool)?
 
     var body: some View {
         SettingsSection(title: "auth.password", status: status) {
-            SecureField("", text: $current, prompt: Text(String(localized: "auth.password")).foregroundColor(theme.textMuted))
-                .textContentType(.password)
-            SecureField("", text: $new, prompt: Text(String(localized: "settings.account.newPassword")).foregroundColor(theme.textMuted))
-                .textContentType(.newPassword)
-            SecureField("", text: $confirm, prompt: Text(String(localized: "settings.account.confirmNewPassword")).foregroundColor(theme.textMuted))
-                .textContentType(.newPassword)
-            ActionRow(label: String(localized: "settings.account.changePassword"), busy: busy) { Task { await change() } }
-                .disabled(busy || current.isEmpty || new.isEmpty || confirm.isEmpty)
+            ActionRow(label: String(localized: "settings.account.changePassword")) {
+                status = nil
+                changing = true
+            }
         }
+        .sheet(isPresented: $changing) {
+            ChangePasswordSheet { status = (String(localized: "settings.account.passwordChanged"), false) }
+        }
+    }
+}
+
+private struct ChangePasswordSheet: View {
+    let onChanged: () -> Void
+    @EnvironmentObject private var session: MatrixSession
+    @Environment(\.theme) private var theme
+    @Environment(\.dismiss) private var dismiss
+    @State private var current = ""
+    @State private var new = ""
+    @State private var confirm = ""
+    @State private var busy = false
+    @State private var error: String?
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    SecureField("", text: $current, prompt: Text(String(localized: "auth.password")).foregroundColor(theme.textMuted))
+                        .textContentType(.password)
+                }
+                .listRowBackground(theme.groupedRow)
+                Section {
+                    SecureField("", text: $new, prompt: Text(String(localized: "settings.account.newPassword")).foregroundColor(theme.textMuted))
+                        .textContentType(.newPassword)
+                    SecureField("", text: $confirm, prompt: Text(String(localized: "settings.account.confirmNewPassword")).foregroundColor(theme.textMuted))
+                        .textContentType(.newPassword)
+                } footer: {
+                    if let error { StatusText(text: error).settingsFootnote() }
+                }
+                .listRowBackground(theme.groupedRow)
+            }
+            .accountSheet(String(localized: "settings.account.changePassword"))
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(String(localized: "common.cancel")) { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    if busy {
+                        ProgressView()
+                    } else {
+                        Button(String(localized: "common.save")) { Task { await change() } }
+                            .fontWeight(.semibold)
+                            .disabled(current.isEmpty || new.isEmpty || confirm.isEmpty)
+                    }
+                }
+            }
+        }
+        .interactiveDismissDisabled(busy)
     }
 
     private func change() async {
         guard new.count >= 8 else {
-            status = (String(localized: "settings.account.passwordTooShort"), true); return
+            error = String(localized: "settings.account.passwordTooShort"); return
         }
         guard new == confirm else {
-            status = (String(localized: "common.passwordMismatch"), true); return
+            error = String(localized: "common.passwordMismatch"); return
         }
         busy = true
         defer { busy = false }
         do {
             try await session.changePassword(current: current, new: new)
-            current = ""; new = ""; confirm = ""
-            status = (String(localized: "settings.account.passwordChanged"), false)
-        } catch {
-            status = (error.localizedDescription, true)
+            onChanged()
+            dismiss()
+        } catch let failure {
+            error = failure.localizedDescription
         }
     }
 }
@@ -434,6 +477,8 @@ private struct EmailSection: View {
     @State private var busy = false
     @State private var status: (String, Bool)?
     @State private var removing: String?
+    @State private var adding = false
+    @State private var verifying = false
 
     var body: some View {
         Section {
@@ -452,19 +497,23 @@ private struct EmailSection: View {
                 }
             }
             if pending == nil {
-                HStack(spacing: WZ.Space.space4) {
-                    TextField("", text: $newEmail, prompt: Text(String(localized: "settings.account.emailPlaceholder")).foregroundColor(theme.textMuted))
-                        .keyboardType(.emailAddress)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                    Button(String(localized: "settings.account.addEmail")) { Task { await requestToken() } }
-                        .buttonStyle(InlineActionStyle())
-                        .disabled(busy || !newEmail.contains("@"))
+                ActionRow(label: String(localized: "settings.account.addEmail"), busy: busy) {
+                    newEmail = ""
+                    status = nil
+                    adding = true
                 }
+                .disabled(busy)
             } else {
-                SecureField("", text: $password, prompt: Text(String(localized: "auth.password")).foregroundColor(theme.textMuted))
-                ActionRow(label: String(localized: "settings.account.verify"), busy: busy) { Task { await finish() } }
-                    .disabled(busy)
+                ActionRow(label: String(localized: "settings.account.verify"), busy: busy) {
+                    password = ""
+                    verifying = true
+                }
+                .disabled(busy)
+                ActionRow(label: String(localized: "common.cancel")) {
+                    pending = nil
+                    newEmail = ""
+                }
+                .disabled(busy)
             }
         } header: {
             Text(String(localized: "settings.account.emailTitle")).settingsFootnote()
@@ -473,7 +522,6 @@ private struct EmailSection: View {
                 VStack(alignment: .leading, spacing: WZ.Space.space2) {
                     if pending != nil {
                         Text(String(localized: "settings.account.checkEmail"))
-                        Text(String(localized: "settings.account.emailLinkHint"))
                     }
                     if let status { StatusText(text: status.0, isError: status.1) }
                 }
@@ -482,6 +530,21 @@ private struct EmailSection: View {
         }
         .listRowBackground(theme.groupedRow)
         .task { emails = (try? await session.emailAddresses()) ?? [] }
+        .textEntryAlert("settings.account.addEmail", isPresented: $adding, text: $newEmail,
+                        placeholder: String(localized: "settings.account.emailPlaceholder"),
+                        confirm: "settings.account.addEmail", keyboard: .emailAddress,
+                        isValid: { $0.contains("@") }) { email in
+            newEmail = email
+            Task { await requestToken() }
+        }
+        .alert(String(localized: "settings.account.verify"), isPresented: $verifying) {
+            SecureField(String(localized: "auth.password"), text: $password)
+            Button(String(localized: "settings.account.verify")) { Task { await finish() } }
+                .disabled(password.isEmpty)
+            Button(String(localized: "common.cancel"), role: .cancel) {}
+        } message: {
+            Text(String(localized: "settings.account.emailLinkHint"))
+        }
         .alert(String(localized: "settings.account.removeEmail"), isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })) {
             Button(String(localized: "common.remove"), role: .destructive) {
                 guard let email = removing else { return }
@@ -532,40 +595,69 @@ private struct DeactivateSheet: View {
 
     var body: some View {
         NavigationStack {
-            VStack(alignment: .leading, spacing: WZ.Space.space5) {
-                Text(String(localized: "settings.account.deactivateConfirm"))
-                    .font(.wizard(WZ.FontSize.md))
-                    .foregroundStyle(theme.textPrimary)
-                Toggle(String(localized: "settings.account.eraseData"), isOn: $erase)
-                    .font(.wizard(WZ.FontSize.md))
-                    .foregroundStyle(theme.textPrimary)
-                    .tint(theme.danger)
-                SecureField("", text: $password, prompt: Text(String(localized: "auth.password")).foregroundColor(theme.textMuted))
-                    .wizardField()
-                Button(String(localized: "settings.account.deactivateAccount")) {
-                    Task {
-                        busy = true; defer { busy = false }
-                        do { try await session.deactivateAccount(password: password, eraseData: erase) }
-                        catch let failure { error = failure.localizedDescription }
-                    }
+            List {
+                Section {
+                    Text(String(localized: "settings.account.deactivateConfirm"))
+                    Toggle(String(localized: "settings.account.eraseData"), isOn: $erase)
+                        .tint(theme.danger)
                 }
-                .font(.wizard(WZ.FontSize.md, .semibold))
-                .foregroundStyle(theme.textOnAccent)
-                .frame(maxWidth: .infinity, minHeight: WZ.Space.space10)
-                .background(theme.danger, in: RoundedRectangle(cornerRadius: WizardTheme.radiusMd))
-                .disabled(busy || password.isEmpty)
-                if let error { StatusText(text: error) }
-                Spacer()
+                .listRowBackground(theme.groupedRow)
+                Section {
+                    SecureField("", text: $password, prompt: Text(String(localized: "auth.password")).foregroundColor(theme.textMuted))
+                        .textContentType(.password)
+                } header: {
+                    Text(String(localized: "auth.password")).settingsFootnote()
+                } footer: {
+                    if let error { StatusText(text: error).settingsFootnote() }
+                }
+                .listRowBackground(theme.groupedRow)
+                Section {
+                    ActionRow(label: String(localized: "settings.account.deactivateAccount"), role: .destructive, busy: busy) {
+                        Task { await delete() }
+                    }
+                    .disabled(busy || password.isEmpty)
+                }
+                .listRowBackground(theme.groupedRow)
             }
-            .padding(WZ.Space.space6)
-            .background(theme.bgSecondary)
-            .navigationTitle(String(localized: "settings.account.deactivateAccount"))
-            .navigationBarTitleDisplayMode(.inline)
+            .accountSheet(String(localized: "settings.account.deactivateAccount"))
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(String(localized: "common.cancel")) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(String(localized: "common.cancel")) { dismiss() }
+                }
             }
         }
-        .presentationDetents([.medium])
+        .interactiveDismissDisabled(busy)
+    }
+
+    private func delete() async {
+        busy = true
+        defer { busy = false }
+        error = nil
+        do { try await session.deactivateAccount(password: password, eraseData: erase) }
+        catch let failure { error = failure.localizedDescription }
+    }
+}
+
+private extension View {
+    func accountSheet(_ title: String) -> some View {
+        modifier(AccountSheetStyle(title: title))
+    }
+}
+
+private struct AccountSheetStyle: ViewModifier {
+    let title: String
+    @Environment(\.theme) private var theme
+
+    func body(content: Content) -> some View {
+        content
+            .scrollContentBackground(.hidden)
+            .scrollDismissesKeyboard(.interactively)
+            .background(theme.groupedBackground.ignoresSafeArea())
+            .font(.wizard(WZ.FontSize.lg))
+            .foregroundStyle(theme.textPrimary)
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .tint(theme.control)
     }
 }
 
