@@ -62,6 +62,10 @@ These follow the notification rules, not the dots: everything that sends you a n
 | Android launcher                           | One per room notification showing (launchers may show a dot instead) |
 | Browser tab, Windows and Linux window icon | The notification logo when a room notifies or is marked unread       |
 | macOS Dock                                 | A dot in the same cases                                              |
+| Desktop tray (Windows, Linux)              | The notification logo in the same cases                              |
+| Desktop tray (macOS)                       | A dot in the same cases                                              |
+
+The Linux window icon only shows on taskbars that draw window icons (KDE Plasma, Xfce, Cinnamon on X11). Docks that draw the `.desktop` icon (Ubuntu Dock, Dash to Dock, Plank) and Wayland sessions show the unread state on the tray only. A ready update replaces the tray's unread mark with a download arrow: green on Windows and Linux, monochrome on macOS.
 
 ## Where it lives
 

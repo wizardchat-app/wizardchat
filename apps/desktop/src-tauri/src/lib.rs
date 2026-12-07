@@ -52,19 +52,17 @@ fn set_unread(window: WebviewWindow, unread: bool, icon: Option<String>) {
     {
         let _ = icon;
         let _ = window.set_badge_label(unread.then(|| "•".to_owned()));
+        tray::show_unread(window.app_handle(), unread, None);
     }
-    #[cfg(target_os = "linux")]
-    {
-        let _ = (window, unread, icon);
-    }
-    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+    #[cfg(not(target_os = "macos"))]
     {
         use base64::Engine;
-        let _ = unread;
         let png = icon.and_then(|icon| base64::engine::general_purpose::STANDARD.decode(icon).ok());
-        if let Some(image) = png.and_then(|png| tauri::image::Image::from_bytes(&png).ok()) {
-            let _ = window.set_icon(image);
+        let image = png.and_then(|png| tauri::image::Image::from_bytes(&png).ok());
+        if let Some(image) = &image {
+            let _ = window.set_icon(image.clone());
         }
+        tray::show_unread(window.app_handle(), unread, image.filter(|_| unread));
     }
 }
 

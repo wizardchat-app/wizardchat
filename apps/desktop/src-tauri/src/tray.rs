@@ -85,10 +85,35 @@ pub struct TrayState {
     update_ready: bool,
 }
 
+#[derive(Clone, Default)]
+struct Badge {
+    update: bool,
+    unread: bool,
+    #[cfg(not(target_os = "macos"))]
+    unread_icon: Option<Image<'static>>,
+}
+
+impl PartialEq for Badge {
+    fn eq(&self, other: &Self) -> bool {
+        #[cfg(not(target_os = "macos"))]
+        let same_icon = match (&self.unread_icon, &other.unread_icon) {
+            (Some(a), Some(b)) => {
+                a.width() == b.width() && a.height() == b.height() && a.rgba() == b.rgba()
+            }
+            (None, None) => true,
+            _ => false,
+        };
+        #[cfg(target_os = "macos")]
+        let same_icon = true;
+        self.update == other.update && self.unread == other.unread && same_icon
+    }
+}
+
 pub struct Tray {
     prefs: Mutex<WindowPrefs>,
     path: PathBuf,
-    update_badge: Mutex<bool>,
+    badge: Mutex<Badge>,
+    shown: Mutex<Option<Badge>>,
 }
 
 impl Tray {
@@ -183,59 +208,118 @@ fn menu_event(app: &AppHandle, id: &str) {
     }
 }
 
+const ARROW: [((f32, f32), (f32, f32)); 3] = [
+    ((0.0, -13.0), (0.0, 10.0)),
+    ((-9.0, 1.0), (0.0, 10.0)),
+    ((9.0, 1.0), (0.0, 10.0)),
+];
+const ARROW_STROKE: f32 = 8.5;
+const ARROW_CUTOUT: f32 = 15.0;
+
+fn segment_distance(p: (f32, f32), a: (f32, f32), b: (f32, f32)) -> f32 {
+    let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+    let t = (((p.0 - a.0) * dx + (p.1 - a.1) * dy) / (dx * dx + dy * dy)).clamp(0.0, 1.0);
+    (p.0 - a.0 - t * dx).hypot(p.1 - a.1 - t * dy)
+}
+
+fn stamp_update(icon: &Image<'_>, center: (f32, f32), unit: f32, color: [u8; 3]) -> Image<'static> {
+    let (width, height) = (icon.width(), icon.height());
+    let mut rgba = icon.rgba().to_vec();
+    let half = ARROW_STROKE * unit / 2.0;
+    let cutout = ARROW_CUTOUT * unit;
+    let arrow = ARROW.map(|(a, b)| ((a.0 * unit, a.1 * unit), (b.0 * unit, b.1 * unit)));
+    for y in 0..height {
+        for x in 0..width {
+            let p = (x as f32 + 0.5 - center.0, y as f32 + 0.5 - center.1);
+            let keep = (p.0.hypot(p.1) - cutout + 0.5).clamp(0.0, 1.0);
+            let distance = arrow
+                .iter()
+                .map(|&(a, b)| segment_distance(p, a, b))
+                .fold(f32::MAX, f32::min);
+            let ink = (half - distance + 0.5).clamp(0.0, 1.0);
+            if keep == 1.0 && ink == 0.0 {
+                continue;
+            }
+            let at = ((y * width + x) * 4) as usize;
+            let base = rgba[at + 3] as f32 / 255.0 * keep * (1.0 - ink);
+            let alpha = ink + base;
+            for c in 0..3 {
+                rgba[at + c] = if alpha > 0.0 {
+                    ((color[c] as f32 * ink + rgba[at + c] as f32 * base) / alpha).round() as u8
+                } else {
+                    0
+                };
+            }
+            rgba[at + 3] = (alpha * 255.0).round() as u8;
+        }
+    }
+    Image::new_owned(rgba, width, height)
+}
+
 #[cfg(target_os = "macos")]
-fn tray_icon(_app: &AppHandle, update: bool) -> Option<Image<'static>> {
-    let bytes: &[u8] = if update {
-        include_bytes!("../icons/tray-template-update.png")
+fn tray_icon(_app: &AppHandle, badge: &Badge) -> Option<Image<'static>> {
+    let bytes: &[u8] = if badge.unread && !badge.update {
+        include_bytes!("../icons/tray-template-unread.png")
     } else {
         include_bytes!("../icons/tray-template.png")
     };
-    Image::from_bytes(bytes).ok()
+    let icon = Image::from_bytes(bytes).ok()?;
+    if !badge.update {
+        return Some(icon);
+    }
+    Some(stamp_update(&icon, (65.0, 58.0), 0.9, [0, 0, 0]))
 }
 
 #[cfg(not(target_os = "macos"))]
-fn tray_icon(app: &AppHandle, update: bool) -> Option<Image<'static>> {
-    let icon = app.default_window_icon()?;
-    if !update {
-        return Some(icon.clone().to_owned());
+fn tray_icon(app: &AppHandle, badge: &Badge) -> Option<Image<'static>> {
+    let icon = match (badge.unread, &badge.unread_icon) {
+        (true, Some(icon)) => icon.clone(),
+        _ => app.default_window_icon()?.clone().to_owned(),
+    };
+    if !badge.update {
+        return Some(icon);
     }
-    let (width, height) = (icon.width(), icon.height());
-    let mut rgba = icon.rgba().to_vec();
-    let size = width.min(height) as f32;
-    let (cx, cy) = (width as f32 * 0.75, height as f32 * 0.7875);
-    let radius = size * 0.1375;
-    let ring = size * 0.025;
-    for y in 0..height {
-        for x in 0..width {
-            let distance = ((x as f32 + 0.5 - cx).powi(2) + (y as f32 + 0.5 - cy).powi(2)).sqrt();
-            let color = if distance <= radius {
-                [0xe7, 0x4c, 0x3c, 0xff]
-            } else if distance <= radius + ring {
-                [0, 0, 0, 0]
-            } else {
-                continue;
-            };
-            let at = ((y * width + x) * 4) as usize;
-            rgba[at..at + 4].copy_from_slice(&color);
-        }
-    }
-    Some(Image::new_owned(rgba, width, height))
+    let (width, height) = (icon.width() as f32, icon.height() as f32);
+    let center = (width * 0.75, height * 0.7875);
+    let unit = width.min(height) * 0.013;
+    Some(stamp_update(&icon, center, unit, [0x2e, 0xcc, 0x71]))
 }
 
-fn show_update_badge(app: &AppHandle, update: bool) {
-    let state = app.state::<Tray>();
-    let mut shown = state.update_badge.lock().unwrap();
-    if *shown == update {
+fn refresh_icon(app: &AppHandle, change: impl FnOnce(&mut Badge)) {
+    let Some(state) = app.try_state::<Tray>() else {
+        return;
+    };
+    let badge = {
+        let mut badge = state.badge.lock().unwrap();
+        change(&mut badge);
+        badge.clone()
+    };
+    let mut shown = state.shown.lock().unwrap();
+    if shown.as_ref() == Some(&badge) {
         return;
     }
-    let (Some(tray), Some(icon)) = (app.tray_by_id("main"), tray_icon(app, update)) else {
+    let (Some(tray), Some(icon)) = (app.tray_by_id("main"), tray_icon(app, &badge)) else {
         return;
     };
     if tray.set_icon(Some(icon)).is_ok() {
         #[cfg(target_os = "macos")]
         let _ = tray.set_icon_as_template(true);
-        *shown = update;
+        *shown = Some(badge);
     }
+}
+
+pub fn show_unread(app: &AppHandle, unread: bool, _icon: Option<Image<'static>>) {
+    refresh_icon(app, |badge| {
+        badge.unread = unread;
+        #[cfg(not(target_os = "macos"))]
+        {
+            badge.unread_icon = if unread {
+                _icon.or(badge.unread_icon.take())
+            } else {
+                None
+            };
+        }
+    });
 }
 
 pub fn setup(app: &AppHandle) -> tauri::Result<bool> {
@@ -247,7 +331,7 @@ pub fn setup(app: &AppHandle) -> tauri::Result<bool> {
         .menu(&menu)
         .show_menu_on_left_click(true)
         .on_menu_event(|app, event| menu_event(app, event.id().as_ref()));
-    if let Some(icon) = tray_icon(app, false) {
+    if let Some(icon) = tray_icon(app, &Badge::default()) {
         tray = tray.icon(icon);
     }
     #[cfg(target_os = "macos")]
@@ -260,7 +344,8 @@ pub fn setup(app: &AppHandle) -> tauri::Result<bool> {
     app.manage(Tray {
         prefs: Mutex::new(prefs),
         path,
-        update_badge: Mutex::new(false),
+        badge: Mutex::new(Badge::default()),
+        shown: Mutex::new(Some(Badge::default())),
     });
     Ok(start_hidden)
 }
@@ -311,6 +396,36 @@ pub fn set_tray_state(app: AppHandle, state: TrayState) -> Result<(), String> {
     };
     let menu = build_menu(&app, &state).map_err(|e| e.to_string())?;
     tray.set_menu(Some(menu)).map_err(|e| e.to_string())?;
-    show_update_badge(&app, state.update_ready);
+    refresh_icon(&app, |badge| badge.update = state.update_ready);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn pixel(image: &Image<'_>, x: u32, y: u32) -> [u8; 4] {
+        let at = ((y * image.width() + x) * 4) as usize;
+        image.rgba()[at..at + 4].try_into().unwrap()
+    }
+
+    #[test]
+    fn update_arrow_replaces_the_corner() {
+        let size = 256;
+        let base = Image::new_owned(
+            [0xe7, 0x4c, 0x3c, 0xff].repeat(size * size),
+            size as u32,
+            size as u32,
+        );
+        let unit = size as f32 * 0.013;
+        let (cx, cy) = (size as f32 * 0.75, size as f32 * 0.7875);
+        let stamped = stamp_update(&base, (cx, cy), unit, [0x2e, 0xcc, 0x71]);
+        assert_eq!(
+            pixel(&stamped, cx as u32, cy as u32),
+            [0x2e, 0xcc, 0x71, 0xff]
+        );
+        let gap = (cx + 6.0 * unit) as u32;
+        assert_eq!(pixel(&stamped, gap, (cy - 8.0 * unit) as u32)[3], 0);
+        assert_eq!(pixel(&stamped, 10, 10), [0xe7, 0x4c, 0x3c, 0xff]);
+    }
 }
