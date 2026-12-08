@@ -889,7 +889,7 @@ export const Message = memo(function Message({
                     count: reactors.length,
                   })}
                 >
-                  {renderReactionKey(r.key)}
+                  <span className={css.reactionChipLabel}>{renderReactionKey(r.key)}</span>
                   {r.count > 1 ? ` ${r.count}` : ''}
                 </button>
               </Tooltip>

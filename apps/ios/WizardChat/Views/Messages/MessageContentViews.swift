@@ -649,23 +649,32 @@ struct ReplyQuoteView: View {
     }
 }
 
+struct ReactionGlyph: View {
+    let key: String
+    var size: CGFloat = WZ.SizeIcon.sm
+
+    var body: some View {
+        if key.hasPrefix("mxc://") {
+            PackThumb(url: key).frame(width: size * 1.2, height: size * 1.2)
+        } else {
+            Text(key).font(.system(size: size)).lineLimit(1)
+        }
+    }
+}
+
 struct ReactionsBar: View {
     let reactions: [ChatEntry.ReactionGroup]
-    let onToggle: (String) -> Void
+    let onTap: (String) -> Void
     @Environment(\.theme) private var theme
 
     var body: some View {
         WrapLayout(spacing: WZ.Space.space3) {
             ForEach(reactions) { reaction in
                 Button {
-                    onToggle(reaction.key)
+                    onTap(reaction.key)
                 } label: {
                     HStack(spacing: WZ.Space.space2) {
-                        if reaction.key.hasPrefix("mxc://") {
-                            PackThumb(url: reaction.key).frame(width: WZ.Space.space6, height: WZ.Space.space6)
-                        } else {
-                            Text(reaction.key).font(.system(size: WZ.SizeIcon.sm))
-                        }
+                        ReactionGlyph(key: reaction.key)
                         if reaction.count > 1 {
                             Text("\(reaction.count)")
                                 .font(.wizard(WZ.FontSize.sm, .semibold).monospacedDigit())
@@ -682,6 +691,132 @@ struct ReactionsBar: View {
             }
         }
         .padding(.top, WZ.Space.space2)
+    }
+}
+
+struct ReactionDetailsSheet: View {
+    let reactions: [ChatEntry.ReactionGroup]
+    let roomId: String
+    let canReact: Bool
+    let onToggle: (String) -> Void
+    let onAdd: () -> Void
+    @EnvironmentObject private var session: MatrixSession
+    @Environment(\.theme) private var theme
+
+    private struct Reactor: Identifiable {
+        let userId: String
+        let key: String
+        var id: String { "\(userId)\u{0}\(key)" }
+    }
+
+    var body: some View {
+        let total = reactions.reduce(0) { $0 + $1.count }
+        let reactors = reactions
+            .flatMap { group in group.senders.map { Reactor(userId: $0, key: group.key) } }
+            .sorted { ($0.userId == session.userId) && ($1.userId != session.userId) }
+        VStack(alignment: .leading, spacing: WZ.Space.space5) {
+            Text(L10n.format("timeline.reactionCount", total))
+                .font(.wizard(WZ.FontSize.xl, .bold))
+                .foregroundStyle(theme.textPrimary)
+                .padding(.horizontal, WZ.Space.space6)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: WZ.Space.space3) {
+                    if canReact {
+                        pill(selected: false, label: String(localized: "timeline.addReaction"), action: onAdd) {
+                            Image("ph-smiley-regular")
+                                .font(.system(size: WZ.SizeIcon.md))
+                                .foregroundStyle(theme.textMuted)
+                                .overlay(alignment: .topTrailing) {
+                                    Image("ph-plus-bold")
+                                        .font(.system(size: WZ.SizeIcon.xs * 0.7))
+                                        .foregroundStyle(theme.textMuted)
+                                        .offset(x: WZ.Space.space2, y: -WZ.Space.space1)
+                                }
+                        }
+                    }
+                    ForEach(reactions) { group in
+                        pill(selected: group.reactedByMe, label: "\(group.key) \(group.count)", action: { onToggle(group.key) }) {
+                            HStack(spacing: WZ.Space.space2) {
+                                ReactionGlyph(key: group.key, size: WZ.SizeIcon.md)
+                                Text("\(group.count)").font(.wizard(WZ.FontSize.md, .semibold).monospacedDigit())
+                            }
+                        }
+                        .disabled(!canReact)
+                    }
+                }
+                .padding(.horizontal, WZ.Space.space6)
+            }
+            ScrollView {
+                LazyVStack(spacing: WZ.Space.space0) {
+                    ForEach(reactors) { reactor in
+                        ReactorRow(
+                            roomId: roomId,
+                            userId: reactor.userId,
+                            key: reactor.key,
+                            isMe: reactor.userId == session.userId,
+                            onRemove: { onToggle(reactor.key) }
+                        )
+                    }
+                }
+            }
+        }
+        .padding(.top, WZ.Space.space8)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(theme.bgSecondary.ignoresSafeArea())
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+    }
+
+    private func pill<Label: View>(selected: Bool, label: String, action: @escaping () -> Void, @ViewBuilder content: () -> Label) -> some View {
+        Button(action: action) {
+            content()
+                .foregroundStyle(selected ? theme.accent : theme.textPrimary)
+                .padding(.horizontal, WZ.Space.space5)
+                .frame(minWidth: WZ.Space.space12, minHeight: WZ.Space.space10)
+                .background(selected ? theme.accent.opacity(0.18) : theme.fill, in: Capsule())
+                .overlay(Capsule().stroke(selected ? theme.accent : theme.border, lineWidth: WZ.BorderWidth.thin))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+private struct ReactorRow: View {
+    let roomId: String
+    let userId: String
+    let key: String
+    let isMe: Bool
+    let onRemove: () -> Void
+    @EnvironmentObject private var session: MatrixSession
+    @Environment(\.theme) private var theme
+    @State private var name: String?
+
+    var body: some View {
+        Button(action: onRemove) {
+            HStack(spacing: WZ.Space.space5) {
+                ReceiptAvatar(roomId: roomId, userId: userId, size: WZ.SizeAvatar.md)
+                VStack(alignment: .leading, spacing: WZ.Space.space0) {
+                    Text(isMe ? String(localized: "nav.you") : (name ?? userId))
+                        .font(.wizard(WZ.FontSize.lg, .medium))
+                        .foregroundStyle(theme.textPrimary)
+                    if isMe {
+                        Text(String(localized: "timeline.reactionTapToRemove"))
+                            .font(.wizard(WZ.FontSize.sm))
+                            .foregroundStyle(theme.textMuted)
+                    }
+                }
+                .lineLimit(1)
+                Spacer(minLength: WZ.Space.space4)
+                ReactionGlyph(key: key, size: WZ.SizeIcon.lg)
+            }
+            .padding(.horizontal, WZ.Space.space6)
+            .padding(.vertical, WZ.Space.space3)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .allowsHitTesting(isMe)
+        .task(id: userId) { if !isMe { name = await session.memberProfile(userId, in: roomId).name } }
     }
 }
 

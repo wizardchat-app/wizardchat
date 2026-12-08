@@ -106,7 +106,9 @@ struct MessageMenuOverlay: View {
 
     private var reactions: some View {
         HStack(spacing: WZ.Space.space1) {
+            let mine = Set(entry.reactions.filter(\.reactedByMe).map(\.key))
             ForEach(recentEmoji.quickReactions, id: \.self) { emoji in
+                let reacted = mine.contains(emoji)
                 Button {
                     recentEmoji.use(emoji, label: Emoji.label(of: emoji))
                     close { actions.react(emoji, entry) }
@@ -114,9 +116,12 @@ struct MessageMenuOverlay: View {
                     Text(emoji)
                         .font(.system(size: WZ.SizeIcon.xl))
                         .frame(width: WZ.Space.space11, height: WZ.Space.space11)
+                        .background(reacted ? theme.accent.opacity(0.18) : .clear, in: Circle())
+                        .overlay(Circle().stroke(reacted ? theme.accent : .clear, lineWidth: WZ.BorderWidth.thin))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Emoji.label(of: emoji))
+                .accessibilityAddTraits(reacted ? .isSelected : [])
             }
             Button { close { actions.moreReactions(entry) } } label: {
                 Image("ph-plus-bold")

@@ -86,6 +86,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
@@ -177,6 +178,7 @@ class MessageActions(
     val reply: (ChatEntry) -> Unit,
     val react: (String, ChatEntry) -> Unit,
     val moreReactions: (ChatEntry) -> Unit,
+    val showReactions: (ChatEntry) -> Unit = {},
     val edit: (ChatEntry) -> Unit,
     val delete: (ChatEntry) -> Unit,
     val vote: (String, ChatEntry) -> Unit,
@@ -219,6 +221,7 @@ fun RoomScreen(room: RoomSummary, client: WizardClient, onBack: () -> Unit, thre
     var replyTo by remember { mutableStateOf<ChatEntry?>(null) }
     var editing by remember { mutableStateOf<ChatEntry?>(null) }
     var reactingTo by remember { mutableStateOf<ChatEntry?>(null) }
+    var reactionDetailsId by remember { mutableStateOf<String?>(null) }
     val reactionPacks = remember { PacksStore() }
     var showSettings by remember { mutableStateOf(false) }
     var canPin by remember { mutableStateOf(false) }
@@ -403,6 +406,7 @@ fun RoomScreen(room: RoomSummary, client: WizardClient, onBack: () -> Unit, thre
         },
         react = { key, entry -> scope.launch { timeline.toggleReaction(key, entry) } },
         moreReactions = { reactingTo = it },
+        showReactions = { reactionDetailsId = it.id },
         edit = {
             editing = it
             replyTo = null
@@ -596,6 +600,24 @@ fun RoomScreen(room: RoomSummary, client: WizardClient, onBack: () -> Unit, thre
         scope.launch { if (timeline.reportMessage(entry, reason)) CopyToast.show(L10n.format("timeline.reported")) }
     } }
     profileUserId?.let { UserProfileSheet(it, room.id, onDismiss = { profileUserId = null }) }
+    reactionDetailsId?.let { id ->
+        val entry = timeline.entries.firstOrNull { it.id == id }
+        if (entry == null || entry.reactions.isEmpty()) {
+            LaunchedEffect(id) { reactionDetailsId = null }
+        } else {
+            ReactionDetailsSheet(
+                reactions = entry.reactions,
+                roomId = room.id,
+                canReact = canSendMessage,
+                onToggle = { key -> scope.launch { timeline.toggleReaction(key, entry) } },
+                onAdd = {
+                    reactionDetailsId = null
+                    reactingTo = entry
+                },
+                onDismiss = { reactionDetailsId = null },
+            )
+        }
+    }
     reactingTo?.let { entry ->
         LaunchedEffect(entry.id) { reactionPacks.load(session, room.id) }
         MediaPicker(
@@ -1130,7 +1152,7 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
                             MessageText.firstPreviewURL(body)?.let { LinkPreviewCard(it, loader) }
                         }
                         if (entry.reactions.isNotEmpty() && entry.allowsActions) {
-                            ReactionsBar(entry.reactions) { key -> actions?.react?.invoke(key, entry) }
+                            ReactionsBar(entry.reactions) { actions?.showReactions?.invoke(entry) }
                         }
                         val thread = entry.thread
                         val openThread = actions?.openThread
@@ -1586,14 +1608,22 @@ private fun MessageMenu(entry: ChatEntry, actions: MessageActions?, onDismiss: (
                 horizontalArrangement = Arrangement.spacedBy(WZ.Space.space1),
             ) {
                 val recentEmoji = RecentEmoji.shared
+                val mine = entry.reactions.filter { it.reactedByMe }.map { it.key }.toSet()
                 recentEmoji.quickReactions.forEach { emoji ->
+                    val reacted = emoji in mine
                     Box(
-                        Modifier.size(WZ.Space.space10).clip(CircleShape).clickable {
-                            run {
-                                recentEmoji.use(emoji, Emoji.labelOf(emoji))
-                                actions.react(emoji, entry)
-                            }
-                        },
+                        Modifier
+                            .size(WZ.Space.space10)
+                            .clip(CircleShape)
+                            .background(if (reacted) theme.accent.copy(alpha = 0.18f) else Color.Transparent)
+                            .border(WZ.BorderWidth.thin, if (reacted) theme.accent else Color.Transparent, CircleShape)
+                            .semantics { selected = reacted }
+                            .clickable {
+                                run {
+                                    recentEmoji.use(emoji, Emoji.labelOf(emoji))
+                                    actions.react(emoji, entry)
+                                }
+                            },
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(emoji, fontSize = WZ.SizeIcon.xl.value.sp)

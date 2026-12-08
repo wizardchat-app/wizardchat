@@ -56,6 +56,8 @@ struct RoomView: View {
     @State private var replyTo: ChatEntry?
     @State private var editing: ChatEntry?
     @State private var reactingTo: ChatEntry?
+    @State private var reactionDetails: IdentifiedString?
+    @State private var addAfterReactionDetails: ChatEntry?
     @State private var menuTarget: MessageMenuTarget?
     @State private var afterMenu: (() -> Void)?
     @StateObject private var reactionPacks = PacksStore()
@@ -349,6 +351,27 @@ struct RoomView: View {
             }
             .presentationBackground(.clear)
         }
+        .sheet(item: $reactionDetails, onDismiss: {
+            if let entry = addAfterReactionDetails {
+                addAfterReactionDetails = nil
+                reactingTo = entry
+            }
+        }) { item in
+            if let entry = timeline.entries.first(where: { $0.id == item.id }), !entry.reactions.isEmpty {
+                ReactionDetailsSheet(
+                    reactions: entry.reactions,
+                    roomId: room.id,
+                    canReact: canSendMessage,
+                    onToggle: { key in Task { await timeline.toggleReaction(key, on: entry) } },
+                    onAdd: {
+                        addAfterReactionDetails = entry
+                        reactionDetails = nil
+                    }
+                )
+            } else {
+                Color.clear.onAppear { reactionDetails = nil }
+            }
+        }
         .sheet(item: $reactingTo) { entry in
             MediaPicker(tab: .emoji, store: reactionPacks, onEmoji: { emoji, image in
                 Task { await timeline.toggleReaction(image?.url ?? emoji, on: entry) }
@@ -376,6 +399,7 @@ struct RoomView: View {
             reply: { replyTo = $0; editing = nil },
             react: { key, entry in Task { await timeline.toggleReaction(key, on: entry) } },
             moreReactions: { reactingTo = $0 },
+            showReactions: { reactionDetails = IdentifiedString(id: $0.id) },
             edit: { editing = $0; replyTo = nil },
             delete: { deleting = $0 },
             vote: { answer, entry in Task { await timeline.vote(answer, in: entry) } },
@@ -881,7 +905,7 @@ struct MessageRow: View {
                         LinkPreviewCard(url: url, loader: loader)
                     }
                     if !entry.reactions.isEmpty && entry.allowsActions {
-                        ReactionsBar(reactions: entry.reactions) { key in actions?.react(key, entry) }
+                        ReactionsBar(reactions: entry.reactions) { _ in actions?.showReactions(entry) }
                     }
                     if let thread = entry.thread, thread.replies > 0, let actions, let openThread = actions.openThread {
                         ThreadSummaryBadge(thread: thread, roomId: actions.roomId, rootId: entry.eventId) { openThread(entry) }
@@ -1210,6 +1234,7 @@ struct MessageActions {
     let reply: (ChatEntry) -> Void
     let react: (String, ChatEntry) -> Void
     let moreReactions: (ChatEntry) -> Void
+    var showReactions: (ChatEntry) -> Void = { _ in }
     let edit: (ChatEntry) -> Void
     let delete: (ChatEntry) -> Void
     let vote: (String, ChatEntry) -> Void

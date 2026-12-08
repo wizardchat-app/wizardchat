@@ -153,7 +153,7 @@ struct WrapLayout: Layout {
         let width = proposal.width ?? .infinity
         var x: CGFloat = 0, y: CGFloat = 0, rowHeight: CGFloat = 0, maxX: CGFloat = 0
         for view in subviews {
-            let size = view.sizeThatFits(.unspecified)
+            let size = fitted(view, to: width)
             if x > 0 && x + size.width > width {
                 x = 0; y += rowHeight + spacing; rowHeight = 0
             }
@@ -167,7 +167,7 @@ struct WrapLayout: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         var x = bounds.minX, y = bounds.minY, rowHeight: CGFloat = 0
         for view in subviews {
-            let size = view.sizeThatFits(.unspecified)
+            let size = fitted(view, to: bounds.width)
             if x > bounds.minX && x + size.width > bounds.maxX {
                 x = bounds.minX; y += rowHeight + spacing; rowHeight = 0
             }
@@ -175,5 +175,11 @@ struct WrapLayout: Layout {
             x += size.width + spacing
             rowHeight = max(rowHeight, size.height)
         }
+    }
+
+    private func fitted(_ view: LayoutSubview, to width: CGFloat) -> CGSize {
+        let size = view.sizeThatFits(.unspecified)
+        guard size.width > width else { return size }
+        return view.sizeThatFits(ProposedViewSize(width: width, height: nil))
     }
 }

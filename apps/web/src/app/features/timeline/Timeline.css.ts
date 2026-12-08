@@ -998,6 +998,8 @@ export const reactionChip = style({
   border: `1px solid ${vars.color.border}`,
   borderRadius: vars.radius.lg,
   padding: '2px 8px',
+  maxWidth: '100%',
+  minWidth: 0,
   fontSize: chatSize(0.95),
   cursor: 'pointer',
   userSelect: 'none',
@@ -1022,6 +1024,13 @@ export const reactionChipOwn = style([
     ':hover': { backgroundColor: vars.color.bgActive, borderColor: vars.color.accentHover },
   },
 ]);
+
+export const reactionChipLabel = style({
+  minWidth: 0,
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+});
 
 export const reactionImg = style({
   width: '1.1rem',
