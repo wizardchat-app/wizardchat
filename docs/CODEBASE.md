@@ -70,8 +70,11 @@ The core has to compile for native targets and for `wasm32-unknown-unknown`; `np
 
 - **Design tokens** (`packages/design-tokens/src`): `base.json` for everything theme-independent, `themes/*.json` for
   each theme's colours. A new colour must go into every theme.
-- **Translations** (`packages/i18n/locales/<lang>.json`, i18next format, English is the source): every language has
-  the same keys and placeholders. Write a real translation for each language, and reuse existing keys where you can.
+- **Translations** (`packages/i18n/locales/<lang>.json`, i18next format, English is the source): add new strings to
+  `en.json` and write a real translation in each language listed in `COMPLETE` in `packages/i18n/languages.js`.
+  Leave the other languages to translators on [Weblate](https://hosted.weblate.org/engage/wizardchat/). A language
+  shows up in the apps once it reaches `MIN_COMPLETION` percent, and its missing strings fall back to English.
+  Placeholders must match English, and reuse existing keys where you can.
 - **Icons** (`packages/icons/src/icons.json`): the Phosphor icons and weights the native apps use. Add the one a screen
   needs, with the same icon and weight as the web.
 - **Sounds** (`packages/sounds/raw`): lowercase names with digits and underscores only, so Android can use them as

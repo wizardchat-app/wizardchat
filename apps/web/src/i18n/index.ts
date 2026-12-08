@@ -12,6 +12,7 @@ void i18n.use(initReactI18next).init({
   ),
   lng: savedLang,
   fallbackLng: 'en',
+  returnEmptyString: false,
   interpolation: {
     escapeValue: false,
   },

@@ -1,17 +1,27 @@
 // Checks the shared translations (locales/*.json, i18next format, which the web imports as they are)
-// and builds them for the native apps:
+// and builds the ones that ship (see ../languages.js) for the native apps:
 //   dist/apple/Localizable.xcstrings        string catalog for iOS
 //   dist/android/values*/strings.xml        resources for Android
 //   dist/android/values/languages.xml       the language list for Android's picker
 //   dist/android/xml/locales_config.xml     the languages Android offers in its per-app setting
-// Fails if a language is missing keys, has extra keys, or uses different {{placeholders}}.
+// Fails if a language has keys English doesn't, uses different {{placeholders}}, or is required to
+// be complete but misses keys. Other languages ship once they reach MIN_COMPLETION; until then
+// they stay on Weblate, and missing strings in a shipped language fall back to English.
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  COMPLETE,
+  MIN_COMPLETION,
+  SOURCE,
+  baseKey,
+  completion,
+  flatten,
+  shippedLanguages,
+} from '../languages.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(root, 'dist');
-const SOURCE = 'en';
 const PLURAL = /_(zero|one|two|few|many|other)$/;
 
 const locales = Object.fromEntries(
@@ -24,30 +34,11 @@ const locales = Object.fromEntries(
 );
 if (!locales[SOURCE]) throw new Error(`Missing source locale ${SOURCE}.json`);
 
-const flatten = (node, prefix = '') =>
-  Object.entries(node).flatMap(([k, v]) =>
-    typeof v === 'string' ? [[prefix + k, v]] : flatten(v, `${prefix}${k}.`)
-  );
 const flat = Object.fromEntries(
   Object.entries(locales).map(([lang, tree]) => [lang, Object.fromEntries(flatten(tree))])
 );
 const placeholdersInOrder = (text) => [...text.matchAll(/\{\{\s*(\w+)\s*\}\}/g)].map((m) => m[1]);
 const placeholders = (text) => placeholdersInOrder(text).sort();
-
-const problems = [];
-const sourceKeys = Object.keys(flat[SOURCE]);
-for (const [lang, strings] of Object.entries(flat)) {
-  if (lang === SOURCE) continue;
-  for (const key of sourceKeys) {
-    if (!(key in strings)) problems.push(`${lang}: missing "${key}"`);
-    else if (placeholders(strings[key]).join() !== placeholders(flat[SOURCE][key]).join())
-      problems.push(`${lang}: "${key}" uses different placeholders than ${SOURCE}`);
-  }
-  for (const key of Object.keys(strings)) {
-    if (!(key in flat[SOURCE])) problems.push(`${lang}: extra "${key}" not in ${SOURCE}`);
-  }
-}
-if (problems.length) throw new Error(`i18n check failed:\n  ${problems.join('\n  ')}`);
 
 // Plural forms (key_one, key_other ...) are grouped under their base key
 function grouped(strings) {
@@ -61,8 +52,41 @@ function grouped(strings) {
   return groups;
 }
 
-const languages = Object.keys(locales);
-const keys = [...grouped(flat[SOURCE]).keys()];
+const sourceGroups = grouped(flat[SOURCE]);
+const argumentOrder = (key) => [
+  ...new Set(Object.values(sourceGroups.get(key).forms).flatMap(placeholdersInOrder)),
+];
+
+// Languages have different plural forms (Polish adds _few and _many), so a form only has to exist
+// in English as a plural and may use any of its placeholders; plain strings must match exactly
+const problems = [];
+for (const [lang, strings] of Object.entries(flat)) {
+  if (lang === SOURCE) continue;
+  for (const [key, text] of Object.entries(strings)) {
+    const base = baseKey(key);
+    const group = sourceGroups.get(base);
+    const isForm = base !== key;
+    if (!group || (isForm ? !group.plural : group.forms.value === undefined)) {
+      problems.push(`${lang}: extra "${key}" not in ${SOURCE}`);
+    } else if (isForm) {
+      const allowed = argumentOrder(base);
+      if (placeholders(text).some((name) => !allowed.includes(name)))
+        problems.push(`${lang}: "${key}" uses placeholders that ${SOURCE} doesn't`);
+    } else if (placeholders(text).join() !== placeholders(flat[SOURCE][key]).join()) {
+      problems.push(`${lang}: "${key}" uses different placeholders than ${SOURCE}`);
+    }
+  }
+  if (COMPLETE.includes(lang)) {
+    const present = new Set(Object.keys(strings).map(baseKey));
+    for (const base of sourceGroups.keys())
+      if (!present.has(base)) problems.push(`${lang}: missing "${base}"`);
+  }
+}
+for (const lang of COMPLETE) if (!locales[lang]) problems.push(`no locales/${lang}.json`);
+if (problems.length) throw new Error(`i18n check failed:\n  ${problems.join('\n  ')}`);
+
+const languages = shippedLanguages(locales);
+const keys = [...sourceGroups.keys()];
 
 // Apple (String Catalog)
 // {{name}} becomes a positional %n$@ and {{count}} %n$lld, numbered in the order the English
@@ -74,13 +98,9 @@ function appleFormat(text, order) {
     return name === 'count' ? `%${pos}$lld` : `%${pos}$@`;
   });
 }
-const sourceGroups = grouped(flat[SOURCE]);
-const argumentOrder = (key) => [
-  ...new Set(Object.values(sourceGroups.get(key).forms).flatMap(placeholdersInOrder)),
-];
 const catalog = { sourceLanguage: SOURCE, strings: {}, version: '1.0' };
-for (const [lang, strings] of Object.entries(flat)) {
-  for (const [key, { plural, forms }] of grouped(strings)) {
+for (const lang of [...languages].sort()) {
+  for (const [key, { plural, forms }] of grouped(flat[lang])) {
     const order = argumentOrder(key);
     const unit = (value) => ({
       stringUnit: { state: 'translated', value: appleFormat(value, order) },
@@ -113,7 +133,7 @@ function androidFormat(text, order) {
     return name === 'count' ? `%${pos}$d` : `%${pos}$s`;
   });
 }
-function androidXml(strings) {
+function androidXml(strings, source) {
   const lines = [];
   for (const [key, { plural, forms }] of grouped(strings)) {
     const order = argumentOrder(key);
@@ -134,7 +154,7 @@ function androidXml(strings) {
       );
     }
   }
-  return `<?xml version="1.0" encoding="utf-8"?>\n<!-- Generated by packages/i18n/scripts/build.mjs, do not edit -->\n<resources>\n${lines.join('\n')}\n</resources>\n`;
+  return `<?xml version="1.0" encoding="utf-8"?>\n<!-- Generated by packages/i18n/scripts/build.mjs, do not edit -->\n${source ? '<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">' : '<resources>'}\n${lines.join('\n')}\n</resources>\n`;
 }
 
 rmSync(dist, { recursive: true, force: true });
@@ -144,14 +164,14 @@ writeFileSync(
   `${JSON.stringify(catalog, null, 2)}\n`
 );
 const androidQualifier = (lang) => (lang.includes('-') ? `b+${lang.replace(/-/g, '+')}` : lang);
-for (const lang of languages) {
+for (const lang of [...languages].sort()) {
   const dir = join(
     dist,
     'android',
     lang === SOURCE ? 'values' : `values-${androidQualifier(lang)}`
   );
   mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, 'strings.xml'), androidXml(flat[lang]));
+  writeFileSync(join(dir, 'strings.xml'), androidXml(flat[lang], lang === SOURCE));
 }
 const ordered = [SOURCE, ...languages.filter((l) => l !== SOURCE).sort()];
 const generated = '<!-- Generated by packages/i18n/scripts/build.mjs, do not edit -->';
@@ -164,4 +184,13 @@ writeFileSync(
   join(dist, 'android', 'xml', 'locales_config.xml'),
   `<?xml version="1.0" encoding="utf-8"?>\n${generated}\n<locale-config xmlns:android="http://schemas.android.com/apk/res/android">\n${ordered.map((l) => `    <locale android:name="${l}" />`).join('\n')}\n</locale-config>\n`
 );
-console.log(`i18n: ${keys.length} keys in ${languages.join(', ')}, all languages complete`);
+const percent = (lang) => completion(locales[SOURCE], locales[lang]);
+const unshipped = Object.keys(locales)
+  .filter((lang) => !languages.includes(lang))
+  .sort();
+console.log(
+  `i18n: ${keys.length} keys, shipped ${ordered.map((l) => `${l} ${percent(l)}%`).join(', ')}` +
+    (unshipped.length
+      ? `, below ${MIN_COMPLETION}% ${unshipped.map((l) => `${l} ${percent(l)}%`).join(', ')}`
+      : '')
+);

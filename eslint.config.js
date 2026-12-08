@@ -17,6 +17,7 @@ export default [
       'apps/desktop/src-tauri/**',
       'apps/android/**/build/**',
       'apps/web/src/core/rpc/api.gen.ts',
+      'packages/i18n/languages.d.ts',
     ],
   },
   js.configs.recommended,

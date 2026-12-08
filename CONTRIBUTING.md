@@ -26,6 +26,17 @@ trying to do. That helps us find the best solution, which may differ from the fi
 
 The provided issue templates in this repository can help you write a good first issue, select them when opening a issue.
 
+## Translating
+
+Translations are done on [Weblate](https://hosted.weblate.org/engage/wizardchat/), not in merge requests. Weblate
+sends them to this repository as merge requests, credited to you. Please dont edit the files in
+`packages/i18n/locales` directly, except `en.json`: English is the source, and changes to it go through a normal merge request.
+
+- **A new language** can be added on Weblate. It shows up in the apps once 80% of it is translated, and any strings
+  still missing show in English.
+- **Unclear or wrong English?** Leave a comment on the string in Weblate, or open an issue.
+- **Questions** go to [#wizardchat-app:matrix.org](https://matrix.to/#/#wizardchat-app:matrix.org).
+
 ## Contributing code
 
 - **Small fixes** (typos, obvious bugs) can go straight to a merge request.

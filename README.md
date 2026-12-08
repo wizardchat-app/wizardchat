@@ -6,6 +6,7 @@
 [![release](https://img.shields.io/gitlab/v/release/wizardchat/wizardchat?sort=semver&logo=gitlab)](https://gitlab.com/wizardchat/wizardchat/-/releases)
 ![license](https://img.shields.io/badge/License-AGPL%203.0-blue.svg)
 [![chat](https://img.shields.io/matrix/wizardchat-app:matrix.org?logo=matrix)](https://matrix.to/#/#wizardchat-app:matrix.org)
+[![translation status](https://hosted.weblate.org/widget/wizardchat/svg-badge.svg)](https://hosted.weblate.org/engage/wizardchat/)
 
 WizardChat is a Matrix client. End-to-end encrypted, open source, and works in your browser, as a desktop app for Windows,
 macOS and Linux, and as a native app for iOS and Android. All apps share one Rust core built on matrix-rust-sdk.
@@ -118,6 +119,11 @@ With a free Apple account, push notifications, the share sheet and widgets may n
 
 New to WizardChat or Matrix? The [help center](https://wizardchat.org/help) covers getting started, calls, spaces,
 settings and common questions. Still stuck? Ask in [#wizardchat-app:matrix.org](https://matrix.to/#/#wizardchat-app:matrix.org).
+
+## Translations
+
+Help translate WizardChat into your language on [Weblate](https://hosted.weblate.org/engage/wizardchat/). A language
+shows up in the apps once 80% of it is translated. See [Contributing](CONTRIBUTING.md#translating) for details.
 
 ## Local Development
 

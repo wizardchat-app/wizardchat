@@ -1,16 +1,22 @@
-const files = import.meta.glob<Record<string, unknown>>(
-  '../../../../packages/i18n/locales/*.json',
-  {
-    eager: true,
-    import: 'default',
-  }
-);
+import { shippedLanguages } from '../../../../packages/i18n/languages.js';
 
-export const LOCALES: Record<string, Record<string, unknown>> = Object.fromEntries(
+type Locales = Parameters<typeof shippedLanguages>[0];
+
+const files = import.meta.glob<Locales[string]>('../../../../packages/i18n/locales/*.json', {
+  eager: true,
+  import: 'default',
+});
+
+const all: Locales = Object.fromEntries(
   Object.entries(files).map(([path, strings]) => [
     path.slice(path.lastIndexOf('/') + 1, -'.json'.length),
     strings,
   ])
+);
+const shipped = shippedLanguages(all);
+
+export const LOCALES: Record<string, Record<string, unknown>> = Object.fromEntries(
+  Object.entries(all).filter(([code]) => shipped.includes(code))
 );
 
 export const SUPPORTED_LANGUAGES: string[] = Object.keys(LOCALES).sort((a, b) =>
