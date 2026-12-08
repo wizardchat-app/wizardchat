@@ -133,7 +133,7 @@ struct UnreadCounts {
 }
 
 impl RoomSummary {
-    fn with_extras(room: &Room, extras: Option<&RoomExtras>) -> Self {
+    pub(crate) fn with_extras(room: &Room, extras: Option<&RoomExtras>) -> Self {
         let dm_user_id = extras.and_then(|e| e.dm_user_id.clone()).or_else(|| {
             room.direct_targets()
                 .into_iter()
@@ -330,14 +330,38 @@ impl WizardClient {
             .ok_or_else(|| Error::UnknownRoom(room_id.to_owned()))
     }
 
+    fn summary_of(&self, room: &Room, extras: Option<&RoomExtras>) -> RoomSummary {
+        let mut summary = RoomSummary::with_extras(room, extras);
+        self.apply_joined_here(room, &mut summary);
+        summary
+    }
+
+    /// What the invite showed of a room, before joining it
+    async fn invite_snapshot(&self, room_id: &RoomId) -> crate::joining::JoinedHere {
+        match self.sdk().get_room(room_id) {
+            Some(room) if room.state() == RoomState::Invited => {
+                let extras = room_extras(&room).await;
+                crate::joining::JoinedHere::from_summary(&RoomSummary::with_extras(
+                    &room,
+                    Some(&extras),
+                ))
+            }
+            _ => Default::default(),
+        }
+    }
+
     async fn build_filter(&self, filter: &RoomFilter) -> BoxedFilterFn {
+        let joined_here = self.joined_here_filter().await;
         let mut filters: Vec<BoxedFilterFn> = vec![
             Box::new(new_filter_non_left()),
             Box::new(new_filter_deduplicate_versions()),
             Box::new(|room: &RoomListItem| !room.is_space() || room.state() == RoomState::Invited),
-            // Synapse can send a declined remote invite without any state, which the SDK keeps as joined
-            Box::new(|room: &RoomListItem| {
-                room.state() != RoomState::Joined || room.create_content().is_some()
+            // Synapse can send a declined remote invite without any state, which the SDK keeps as
+            // joined. A room joined here can also lack its state for minutes after a remote join.
+            Box::new(move |room: &RoomListItem| {
+                room.state() != RoomState::Joined
+                    || room.create_content().is_some()
+                    || joined_here(room.room_id())
             }),
         ];
         match filter.kind {
@@ -393,6 +417,7 @@ impl WizardClient {
             Tick,
             PushRules,
             Receipt(OwnedRoomId),
+            JoinsChanged,
         }
         // The SDK updates a room's notification mode without telling the room list, so a change
         // from another device would only show after the room's next event
@@ -456,7 +481,10 @@ impl WizardClient {
                 space_changes.map(|_| Update::SpacesChanged),
                 stream::select(
                     stream::select(ticks, rule_changes),
-                    receipts.map(Update::Receipt),
+                    stream::select(
+                        receipts.map(Update::Receipt),
+                        self.joined_here_changes().map(|_| Update::JoinsChanged),
+                    ),
                 ),
             ),
         );
@@ -485,7 +513,7 @@ impl WizardClient {
                         let extras = room_extras(item).await;
                         changed.push(ListDiff::Set {
                             index,
-                            value: RoomSummary::with_extras(item, Some(&extras)),
+                            value: self.summary_of(item, Some(&extras)),
                         });
                     }
                     if !changed.is_empty() {
@@ -497,7 +525,7 @@ impl WizardClient {
                         let extras = room_extras(&shown[index]).await;
                         on_update(vec![ListDiff::Set {
                             index,
-                            value: RoomSummary::with_extras(&shown[index], Some(&extras)),
+                            value: self.summary_of(&shown[index], Some(&extras)),
                         }]);
                     }
                 }
@@ -512,7 +540,7 @@ impl WizardClient {
                             in_call.insert(item.room_id().to_owned(), extras.call.clone());
                             changed.push(ListDiff::Set {
                                 index,
-                                value: RoomSummary::with_extras(item, Some(&extras)),
+                                value: self.summary_of(item, Some(&extras)),
                             });
                         }
                     }
@@ -538,6 +566,7 @@ impl WizardClient {
                             _ => Vec::new(),
                         })
                         .collect();
+                    self.settle_joins(&rooms).await;
                     for room in &rooms {
                         sent_modes.insert(
                             room.room_id().to_owned(),
@@ -564,7 +593,7 @@ impl WizardClient {
                             .into_iter()
                             .map(|diff| {
                                 ListDiff::map(diff, |item: &RoomListItem| {
-                                    RoomSummary::with_extras(item, extras.get(item.room_id()))
+                                    self.summary_of(item, extras.get(item.room_id()))
                                 })
                             })
                             .collect(),
@@ -578,6 +607,9 @@ impl WizardClient {
                     controller.set_filter(self.build_filter(&current).await);
                 }
                 Update::SpacesChanged => {}
+                Update::JoinsChanged => {
+                    controller.set_filter(self.build_filter(&current).await);
+                }
             }
         }
         Ok(())
@@ -591,11 +623,37 @@ impl WizardClient {
             .iter()
             .filter_map(|s| s.as_str().try_into().ok())
             .collect();
-        let room = self
-            .sdk()
-            .join_room_by_id_or_alias(target, &servers)
-            .await?;
-        Ok(room.room_id().to_string())
+        let known = <&RoomId>::try_from(target).ok().map(ToOwned::to_owned);
+        let added = match &known {
+            Some(id) => {
+                let info = self.invite_snapshot(id).await;
+                self.remember_join(id, info).await
+            }
+            None => false,
+        };
+        match self.sdk().join_room_by_id_or_alias(target, &servers).await {
+            Ok(room) => {
+                if known.is_none() {
+                    self.remember_join(room.room_id(), Default::default()).await;
+                }
+                Ok(room.room_id().to_string())
+            }
+            Err(e) => match &known {
+                Some(id)
+                    if self.sdk().get_room(id).map(|r| r.state()) == Some(RoomState::Joined) =>
+                {
+                    tracing::warn!("Joined {id}, but finishing the join failed: {e}");
+                    Ok(id.to_string())
+                }
+                Some(id) => {
+                    if added {
+                        self.forget_join(id).await;
+                    }
+                    Err(e.into())
+                }
+                None => Err(e.into()),
+            },
+        }
     }
 
     pub async fn leave(&self, room_id: &str) -> Result<()> {
@@ -616,7 +674,46 @@ impl WizardClient {
                 tracing::warn!("Couldn't fetch the inviter's keys: {e}");
             }
         }
-        Ok(room.join().await?)
+        let info = self.invite_snapshot(room.room_id()).await;
+        let dm_with = info.dm_user_id().map(ToOwned::to_owned);
+        let added = self.remember_join(room.room_id(), info).await;
+        // After the join, the SDK loads the members to mark a DM, which the server holds back
+        // until a remote join has its full state. The room is joined before that, so this
+        // returns as soon as it is and leaves the rest running.
+        let (done_sender, done) = futures_channel::oneshot::channel();
+        let joining = room.clone();
+        matrix_sdk::executor::spawn(async move {
+            let _ = done_sender.send(joining.join().await);
+        });
+        let mut info = room.subscribe_info();
+        let joined = async {
+            while room.state() != RoomState::Joined {
+                if info.next().await.is_none() {
+                    futures_util::future::pending::<()>().await;
+                }
+            }
+        };
+        pin_mut!(joined);
+        match futures_util::future::select(done, joined).await {
+            futures_util::future::Either::Left((Ok(Err(e)), _))
+                if room.state() != RoomState::Joined =>
+            {
+                if added {
+                    self.forget_join(room.room_id()).await;
+                }
+                return Err(e.into());
+            }
+            futures_util::future::Either::Left((Ok(Err(e)), _)) => {
+                tracing::warn!("Joined, but finishing the join failed: {e}");
+            }
+            _ => {}
+        }
+        if let Some(user) = dm_with {
+            if let Err(e) = self.mark_direct(room.room_id(), &user).await {
+                tracing::warn!("Couldn't mark the joined room as a DM: {e}");
+            }
+        }
+        Ok(())
     }
 
     pub async fn decline_invite(&self, room_id: &str) -> Result<()> {

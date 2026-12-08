@@ -141,6 +141,7 @@ function PreviewActions({ state }: { state: RoomPreviewState }) {
         <Button
           className={css.rowButton}
           loading={state.busy === 'accept'}
+          spinnerWhileLoading
           disabled={!!state.busy}
           onClick={state.accept}
         >

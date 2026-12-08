@@ -95,6 +95,7 @@ pub struct WizardClient {
     pub(crate) synced_data: crate::synced_data::SyncedDataState,
     avatar_colors: Mutex<HashMap<String, Option<String>>>,
     pub(crate) thread_timelines: crate::timeline::ThreadTimelines,
+    pub(crate) joined_here: crate::joining::JoinedHereState,
 }
 
 impl WizardClient {
@@ -162,6 +163,7 @@ impl WizardClient {
             synced_data: Default::default(),
             avatar_colors: Mutex::new(HashMap::new()),
             thread_timelines: Default::default(),
+            joined_here: Default::default(),
         }
     }
 

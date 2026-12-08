@@ -9,6 +9,7 @@ import {
   EnvelopeSimpleOpenIcon,
 } from '@phosphor-icons/react';
 import { Tooltip } from '@/app/components/Tooltip';
+import { Spinner } from '@/app/components/Spinner';
 import { Avatar } from '@/app/components/Avatar';
 import { EmptyState } from '@/app/components/EmptyState';
 import { Popover } from '@/app/components/Popover/Popover';
@@ -44,6 +45,7 @@ function InboxContent() {
   const setOpen = useSetAtom(inboxOpenAtom);
   const [tab, setTab] = useState<Tab>('invites');
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [acceptingId, setAcceptingId] = useState<string | null>(null);
   const sendReadReceipts = useAtomValue(sendReadReceiptsAtom);
   const rooms = useAllRooms();
 
@@ -90,6 +92,7 @@ function InboxContent() {
   const handleAccept = async (invite: Invite) => {
     if (!client || busyId) return;
     setBusyId(invite.roomId);
+    setAcceptingId(invite.roomId);
     try {
       await client.acceptInvite(invite.roomId);
       openRoom(invite.kind, invite.roomId);
@@ -97,6 +100,7 @@ function InboxContent() {
       toast.error(t('common.joinFailed', { error: getErrorMessage(err) }));
     } finally {
       setBusyId(null);
+      setAcceptingId(null);
     }
   };
 
@@ -238,11 +242,13 @@ function InboxContent() {
                     type="button"
                     className={css.acceptButton}
                     disabled={busyId === invite.roomId}
+                    aria-busy={acceptingId === invite.roomId || undefined}
                     onClick={(e) => {
                       e.stopPropagation();
                       void handleAccept(invite);
                     }}
                   >
+                    {acceptingId === invite.roomId && <Spinner size="xs" tone="inverse" />}
                     {t('common.accept')}
                   </button>
                   <button

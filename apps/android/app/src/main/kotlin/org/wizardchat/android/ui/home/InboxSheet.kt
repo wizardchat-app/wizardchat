@@ -47,6 +47,7 @@ import org.wizardchat.android.ui.L10n
 import org.wizardchat.android.ui.PhIcon
 import org.wizardchat.android.ui.PhWeight
 import org.wizardchat.android.ui.RowDivider
+import org.wizardchat.android.ui.Spinner
 import org.wizardchat.android.ui.SheetTopBar
 import org.wizardchat.android.ui.CountBadge
 import org.wizardchat.android.ui.MentionBadge
@@ -76,6 +77,7 @@ fun InboxSheet(
     val scope = rememberCoroutineScope()
     var tab by remember { mutableStateOf(InboxTab.invites) }
     var busyId by remember { mutableStateOf<String?>(null) }
+    var acceptingId by remember { mutableStateOf<String?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     val inviters = remember { mutableStateMapOf<String, String>() }
     var threads by remember { mutableStateOf(listOf<Pair<RoomSummary, UnreadThread>>()) }
@@ -99,6 +101,7 @@ fun InboxSheet(
     fun accept(invite: RoomSummary) {
         scope.launch {
             busyId = invite.id
+            acceptingId = invite.id
             errorMessage = null
             try {
                 roomList.accept(invite)
@@ -108,6 +111,7 @@ fun InboxSheet(
                 errorMessage = L10n.format("inbox.failedToAcceptInvite", e.message ?: e.toString())
             } finally {
                 busyId = null
+                acceptingId = null
             }
         }
     }
@@ -153,7 +157,7 @@ fun InboxSheet(
                                         val info = runCatching { session.client?.inviteInfo(invite.id) }.getOrNull()
                                         if (info != null) inviters[invite.id] = info.inviterName ?: info.inviterId
                                     }
-                                    InviteRow(invite, inviters[invite.id], busyId == invite.id, { accept(invite) }, { decline(invite) }) {
+                                    InviteRow(invite, inviters[invite.id], busyId == invite.id, acceptingId == invite.id, { accept(invite) }, { decline(invite) }) {
                                         onPreview(RoomPreviewRequest(invite.id))
                                     }
                                 }
@@ -299,19 +303,23 @@ private fun RoomAvatar(room: RoomSummary) {
 }
 
 @Composable
-private fun RoundButton(icon: String, label: String, background: Color, tint: Color, enabled: Boolean, onClick: () -> Unit, weight: PhWeight = PhWeight.bold) {
+private fun RoundButton(icon: String, label: String, background: Color, tint: Color, enabled: Boolean, onClick: () -> Unit, weight: PhWeight = PhWeight.bold, loading: Boolean = false, modifier: Modifier = Modifier) {
     Box(
-        Modifier.size(WZ.Space.space10).clip(CircleShape).background(background).clickable(enabled = enabled, onClick = onClick),
+        modifier.size(WZ.Space.space10).clip(CircleShape).background(background).clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        PhIcon(icon, weight, size = WZ.SizeIcon.sm, tint = tint, contentDescription = label)
+        if (loading) {
+            Spinner(size = WZ.SizeIcon.sm, color = tint)
+        } else {
+            PhIcon(icon, weight, size = WZ.SizeIcon.sm, tint = tint, contentDescription = label)
+        }
     }
 }
 
 @Composable
-private fun InviteRow(invite: RoomSummary, inviterName: String?, busy: Boolean, onAccept: () -> Unit, onDecline: () -> Unit, onClick: () -> Unit) {
+private fun InviteRow(invite: RoomSummary, inviterName: String?, busy: Boolean, accepting: Boolean, onAccept: () -> Unit, onDecline: () -> Unit, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().alpha(if (busy) 0.5f else 1f).clickable(enabled = !busy, onClick = onClick).padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space4),
+        Modifier.fillMaxWidth().alpha(if (busy && !accepting) 0.5f else 1f).clickable(enabled = !busy, onClick = onClick).padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space4),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
     ) {
@@ -334,8 +342,8 @@ private fun InviteRow(invite: RoomSummary, inviterName: String?, busy: Boolean, 
                 )
             }
         }
-        RoundButton("x", tr("common.decline"), theme.fill, theme.textPrimary, !busy, onDecline)
-        RoundButton("check", tr("common.accept"), theme.accent, theme.textOnAccent, !busy, onAccept)
+        RoundButton("x", tr("common.decline"), theme.fill, theme.textPrimary, !busy, onDecline, modifier = Modifier.alpha(if (accepting) 0.4f else 1f))
+        RoundButton("check", tr("common.accept"), theme.accent, theme.textOnAccent, !busy, onAccept, loading = accepting)
     }
 }
 

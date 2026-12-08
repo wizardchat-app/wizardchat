@@ -102,6 +102,7 @@ fun RoomPreviewSheet(
     var inviter by remember(request) { mutableStateOf<String?>(null) }
     var knocked by remember(request) { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
+    var accepting by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(request) {
@@ -161,8 +162,13 @@ fun RoomPreviewSheet(
     }
 
     fun accept(id: String) = perform("inbox.failedToAcceptInvite") {
-        session.requireClient.acceptInvite(id)
-        open(id, isSpace)
+        accepting = true
+        try {
+            session.requireClient.acceptInvite(id)
+            open(id, isSpace)
+        } finally {
+            accepting = false
+        }
     }
 
     fun decline(id: String) = perform("inbox.failedToDeclineInvite") {
@@ -226,7 +232,7 @@ fun RoomPreviewSheet(
                             PrimaryButton(tr("roomPreview.open"), { open(roomId, isSpace) })
                         }
                         membership == "invited" && roomId != null -> {
-                            PrimaryButton(tr("roomPreview.accept"), { accept(roomId) }, enabled = !busy)
+                            PrimaryButton(tr("roomPreview.accept"), { accept(roomId) }, enabled = !busy, loading = accepting)
                             SecondaryButton(tr("roomPreview.decline"), { decline(roomId) }, enabled = !busy)
                         }
                         membership == "knocked" -> PrimaryButton(tr("explore.knocking"), {}, enabled = false)

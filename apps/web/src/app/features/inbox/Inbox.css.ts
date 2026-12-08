@@ -284,6 +284,9 @@ export const actions = style({
 });
 
 export const acceptButton = style({
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: '6px',
   border: 'none',
   borderRadius: vars.radius.sm,
   backgroundColor: vars.color.accent,
@@ -298,6 +301,9 @@ export const acceptButton = style({
   ':disabled': {
     opacity: 0.5,
     cursor: 'default',
+  },
+  selectors: {
+    '&[aria-busy="true"]:disabled': { opacity: 1, cursor: 'progress' },
   },
 });
 

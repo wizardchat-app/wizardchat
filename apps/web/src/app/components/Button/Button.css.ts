@@ -16,6 +16,9 @@ const base = style({
   whiteSpace: 'nowrap',
   flexShrink: 0,
   ':disabled': { opacity: 0.5, cursor: 'not-allowed' },
+  selectors: {
+    '&[aria-busy="true"]:disabled': { opacity: 1, cursor: 'progress' },
+  },
 });
 
 export const sizes = styleVariants({

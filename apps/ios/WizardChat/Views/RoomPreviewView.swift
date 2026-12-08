@@ -75,6 +75,7 @@ struct RoomPreviewView: View {
     @State private var children: [SpaceChild]?
     @State private var childrenLoaded = false
     @State private var busy = false
+    @State private var accepting = false
     @State private var knocked = false
 
     private enum Action { case open, invite, knocking, knock, join }
@@ -254,7 +255,7 @@ struct RoomPreviewView: View {
                     .buttonStyle(PrimaryButtonStyle())
             case .invite:
                 Button(String(localized: "roomPreview.accept")) { Task { await accept() } }
-                    .buttonStyle(PrimaryButtonStyle())
+                    .buttonStyle(PrimaryButtonStyle(loading: accepting))
                 Button(String(localized: "roomPreview.decline")) { Task { await decline() } }
                     .buttonStyle(SecondaryButtonStyle())
             case .knocking:
@@ -300,7 +301,11 @@ struct RoomPreviewView: View {
 
     private func accept() async {
         busy = true
-        defer { busy = false }
+        accepting = true
+        defer {
+            busy = false
+            accepting = false
+        }
         do {
             try await session.requireClient.acceptInvite(roomId: roomId)
             onOpen(roomId, isSpace)
