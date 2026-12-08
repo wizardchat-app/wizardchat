@@ -100,8 +100,8 @@ fun MediaPicker(
     emojiOnly: Boolean = false,
 ) {
     var current by remember { mutableStateOf(tab) }
-    WizardSheet(onDismiss) {
-        Column(Modifier.fillMaxWidth().fillMaxHeight(0.9f).background(theme.bgSecondary)) {
+    WizardSheet(onDismiss, theme.bgSecondary) {
+        Column(Modifier.fillMaxWidth().fillMaxHeight(0.9f)) {
             Box(Modifier.fillMaxWidth().height(WZ.Space.space11).padding(horizontal = WZ.Space.space3)) {
                 if (!emojiOnly) {
                     val tabs = listOf(

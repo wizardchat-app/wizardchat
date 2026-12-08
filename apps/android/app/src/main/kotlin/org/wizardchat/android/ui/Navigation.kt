@@ -223,11 +223,11 @@ fun SheetTopBar(
 /** A page that slides up over the current screen */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun WizardSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun WizardSheet(onDismiss: () -> Unit, containerColor: Color = theme.bgPrimary, content: @Composable ColumnScope.() -> Unit) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = theme.bgPrimary,
+        containerColor = containerColor,
         contentColor = theme.textPrimary,
     ) {
         Column(Modifier.fillMaxWidth().nestedScroll(KeepFlingInSheet), content = content)

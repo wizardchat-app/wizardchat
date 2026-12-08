@@ -115,8 +115,8 @@ fun PinnedMessagesScreen(room: RoomSummary, client: WizardClient, canPin: Boolea
 /** An event's JSON */
 @Composable
 fun SourceSheet(json: String, onDismiss: () -> Unit) {
-    WizardSheet(onDismiss) {
-        Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f).background(theme.bgSecondary)) {
+    WizardSheet(onDismiss, theme.bgSecondary) {
+        Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f)) {
             Box(Modifier.fillMaxWidth().height(WZ.Space.space11).padding(horizontal = WZ.Space.space3)) {
                 Box(Modifier.align(Alignment.CenterStart)) { BarButton("copy", tr("common.copy"), { copyToClipboard(json) }) }
                 Text(
@@ -150,10 +150,44 @@ fun SourceSheet(json: String, onDismiss: () -> Unit) {
 }
 
 @Composable
+fun SelectTextSheet(text: String, onDismiss: () -> Unit) {
+    WizardSheet(onDismiss, theme.bgSecondary) {
+        Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f)) {
+            Box(Modifier.fillMaxWidth().height(WZ.Space.space11).padding(horizontal = WZ.Space.space3)) {
+                Box(Modifier.align(Alignment.CenterStart)) { BarButton("copy", tr("common.copy"), { copyToClipboard(text) }) }
+                Text(
+                    tr("timeline.selectText"),
+                    Modifier.align(Alignment.Center),
+                    style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold),
+                    color = theme.textPrimary,
+                    textAlign = TextAlign.Center,
+                )
+                Box(Modifier.align(Alignment.CenterEnd)) { BarTextButton(tr("common.done"), onDismiss, bold = true) }
+            }
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                SelectionContainer {
+                    Text(
+                        text,
+                        Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space4)
+                            .navigationBarsPadding(),
+                        style = wizardFont(WZ.FontSize.lg),
+                        color = theme.textPrimary,
+                    )
+                }
+                CopyToastView(Modifier.align(Alignment.TopCenter).padding(top = WZ.Space.space2))
+            }
+        }
+    }
+}
+
+@Composable
 fun EditHistorySheet(versions: List<MessageVersion>, onDismiss: () -> Unit) {
     val newestFirst = versions.reversed()
-    WizardSheet(onDismiss) {
-        Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f).background(theme.bgSecondary)) {
+    WizardSheet(onDismiss, theme.bgSecondary) {
+        Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f)) {
             Box(Modifier.fillMaxWidth().height(WZ.Space.space11).padding(horizontal = WZ.Space.space3)) {
                 Text(
                     tr("timeline.editHistory"),

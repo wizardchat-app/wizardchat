@@ -1,6 +1,5 @@
 package org.wizardchat.android.ui.settings
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -54,8 +53,8 @@ internal fun AccountDataSheet(onDismiss: () -> Unit) {
     }
     LaunchedEffect(Unit) { load() }
 
-    WizardSheet(onDismiss) {
-        Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f).background(theme.bgSecondary)) {
+    WizardSheet(onDismiss, theme.bgSecondary) {
+        Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f)) {
             val type = editing
             if (type != null) {
                 AccountDataEditor(type.ifEmpty { null }, onBack = { editing = null }, onSaved = { load() })

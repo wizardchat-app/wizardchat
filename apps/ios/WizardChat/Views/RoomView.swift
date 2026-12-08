@@ -428,7 +428,7 @@ struct RoomView: View {
                     }
                 }
             },
-            selectText: { selectingText = IdentifiedString(id: $0.summary) },
+            selectText: { selectingText = IdentifiedString(id: $0.copyableText ?? $0.summary) },
             openThread: threadRoot != nil ? nil : { entry in
                 guard menuTarget == nil else { return }
                 openThread = entry.eventId.map(IdentifiedString.init)

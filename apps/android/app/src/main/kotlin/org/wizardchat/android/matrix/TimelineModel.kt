@@ -117,6 +117,9 @@ data class ChatEntry(
         get() = (kind as? Kind.Message)?.body
             ?: editableMedia?.let { media -> media.caption?.takeIf { it.isNotBlank() && it != media.filename } ?: "" }
 
+    val copyableText: String?
+        get() = if (kind is Kind.Message) summary.ifEmpty { null } else editableText?.ifEmpty { null }
+
     /** `duration` is in seconds */
     data class MediaContent(
         val source: MediaSource,

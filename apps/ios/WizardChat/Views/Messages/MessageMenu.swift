@@ -227,8 +227,7 @@ struct MessageMenuOverlay: View {
         if canReact, actions.canSendMessage, entry.isOwn, entry.isEditable, entry.editableText != nil {
             main.append(.init(title: String(localized: "common.edit"), icon: "ph-pencil-simple-regular") { actions.edit(entry) })
         }
-        if !entry.summary.isEmpty, case .message = entry.kind {
-            let text = entry.summary
+        if let text = entry.copyableText {
             middle.append(.init(title: String(localized: "timeline.copyText"), icon: "ph-copy-regular") { copyToClipboard(text) })
             middle.append(.init(title: String(localized: "timeline.selectText"), icon: "ph-text-aa-regular") { actions.selectText(entry) })
         }

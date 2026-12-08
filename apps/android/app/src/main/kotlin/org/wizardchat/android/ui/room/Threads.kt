@@ -1,7 +1,6 @@
 package org.wizardchat.android.ui.room
 
 import android.text.format.DateUtils
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -79,8 +78,8 @@ fun ThreadListSheet(
 
     LaunchedEffect(mine) { load(more = false) }
 
-    WizardSheet(onDismiss) {
-        Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f).background(theme.bgSecondary)) {
+    WizardSheet(onDismiss, theme.bgSecondary) {
+        Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f)) {
             Box(Modifier.fillMaxWidth().height(WZ.Space.space11).padding(horizontal = WZ.Space.space3)) {
                 Text(
                     tr("timeline.threads"),

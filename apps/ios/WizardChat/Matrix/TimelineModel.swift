@@ -49,6 +49,12 @@ struct ChatEntry: Identifiable {
         return caption
     }
 
+    var copyableText: String? {
+        if case .message = kind { return summary.isEmpty ? nil : summary }
+        guard let caption = editableText, !caption.isEmpty else { return nil }
+        return caption
+    }
+
     enum ContentType: Hashable {
         case text, notice, emote, image, video, audio, file, location
     }

@@ -193,6 +193,7 @@ class MessageActions(
     val togglePin: (ChatEntry) -> Unit = {},
     val report: (ChatEntry) -> Unit = {},
     val viewSource: (ChatEntry) -> Unit = {},
+    val selectText: (String) -> Unit = {},
     val forward: ((ChatEntry) -> Unit)? = null,
     val editHistory: (ChatEntry) -> Unit = {},
     val openThread: ((ChatEntry) -> Unit)? = null,
@@ -232,6 +233,7 @@ fun RoomScreen(room: RoomSummary, client: WizardClient, onBack: () -> Unit, thre
     var deleting by remember { mutableStateOf<ChatEntry?>(null) }
     var forwarding by remember { mutableStateOf<String?>(null) }
     var sourceText by remember { mutableStateOf<String?>(null) }
+    var selectingText by remember { mutableStateOf<String?>(null) }
     var editHistory by remember { mutableStateOf<List<MessageVersion>?>(null) }
     var linkPreviews by remember { mutableStateOf<LinkPreviewLoader?>(null) }
     var profileUserId by remember { mutableStateOf<String?>(null) }
@@ -424,6 +426,7 @@ fun RoomScreen(room: RoomSummary, client: WizardClient, onBack: () -> Unit, thre
         togglePin = { entry -> scope.launch { timeline.togglePin(entry) } },
         report = { reporting = it },
         viewSource = { entry -> scope.launch { sourceText = timeline.source(entry) } },
+        selectText = { selectingText = it },
         forward = { entry -> forwarding = entry.eventId },
         editHistory = { entry ->
             val eventId = entry.eventId
@@ -585,6 +588,7 @@ fun RoomScreen(room: RoomSummary, client: WizardClient, onBack: () -> Unit, thre
         }
     }
     sourceText?.let { SourceSheet(it) { sourceText = null } }
+    selectingText?.let { SelectTextSheet(it) { selectingText = null } }
     editHistory?.let { EditHistorySheet(it) { editHistory = null } }
     forwarding?.let { eventId -> ForwardSheet(room.id, eventId) { forwarding = null } }
     deleting?.let { entry ->
@@ -1646,8 +1650,10 @@ private fun MessageMenu(entry: ChatEntry, actions: MessageActions?, onDismiss: (
             }
             HorizontalDivider(color = theme.border)
         }
-        if (entry.summary.isNotEmpty() && entry.kind is ChatEntry.Kind.Message) {
-            item(tr("timeline.copyText"), "copy") { copyToClipboard(entry.summary) }
+        val copyableText = entry.copyableText
+        if (copyableText != null) {
+            item(tr("timeline.copyText"), "copy") { copyToClipboard(copyableText) }
+            if (actions != null) item(tr("timeline.selectText"), "text-aa") { actions.selectText(copyableText) }
         }
         if (actions != null && eventId != null) {
             item(tr("common.copyLink"), "link-simple") {

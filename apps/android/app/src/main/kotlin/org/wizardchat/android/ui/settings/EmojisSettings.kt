@@ -396,9 +396,9 @@ private fun SelectPacksSheet(
         }
     }
 
-    WizardSheet(onDismiss) {
+    WizardSheet(onDismiss, theme.bgSecondary) {
         SheetTopBar(tr("settings.emojisStickers.selectPacks"), trailing = { BarTextButton(tr("common.done"), onDismiss, bold = true) })
-        LazyColumn(Modifier.fillMaxWidth().fillMaxHeight(0.85f).background(theme.bgSecondary).navigationBarsPadding()) {
+        LazyColumn(Modifier.fillMaxWidth().fillMaxHeight(0.85f).navigationBarsPadding()) {
             if (loading) {
                 item { Box(Modifier.fillMaxWidth().padding(WZ.Space.space6), contentAlignment = Alignment.Center) { Spinner() } }
             } else if (packs.isEmpty()) {
