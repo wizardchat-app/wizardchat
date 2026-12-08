@@ -113,6 +113,12 @@ export function installDesktopHooks(): void {
     }
     return open(url, target, features);
   };
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Backspace' || event.defaultPrevented) return;
+    const target = event.target as HTMLElement | null;
+    if (target?.isContentEditable || target?.closest?.('input, textarea, select')) return;
+    event.preventDefault();
+  });
   document.addEventListener(
     'click',
     (event) => {
