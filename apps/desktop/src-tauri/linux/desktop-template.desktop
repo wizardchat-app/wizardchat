@@ -6,7 +6,7 @@ Categories={{categories}}
 Comment={{comment}}
 {{/if}}
 Exec={{exec}}
-StartupWMClass=org.wizardchat.desktop
+StartupWMClass=wizardchat-desktop
 Icon={{icon}}
 Name={{name}}
 Terminal=false
