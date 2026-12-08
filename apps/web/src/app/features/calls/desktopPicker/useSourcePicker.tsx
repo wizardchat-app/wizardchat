@@ -68,7 +68,9 @@ export function useSourcePicker(onFinish: (choice: SourceChoice) => void) {
             <img className={css.thumbnail} src={source.thumbnail.dataUrl} alt="" />
             <span className={css.sourceName}>
               {source.appIcon && <img className={css.appIcon} src={source.appIcon} alt="" />}
-              <span className={css.sourceNameText}>{source.name}</span>
+              <span className={css.sourceNameText}>
+                <bdi>{source.name}</bdi>
+              </span>
             </span>
           </button>
         ))}

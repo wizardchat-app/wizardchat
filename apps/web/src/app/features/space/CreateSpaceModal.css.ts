@@ -65,7 +65,7 @@ export const hint = style({
 });
 
 export const iconMargin = style({
-  marginRight: '6px',
+  marginInlineEnd: '6px',
 });
 
 export const textLink = style({

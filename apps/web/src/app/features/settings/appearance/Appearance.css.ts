@@ -51,7 +51,7 @@ export const slot = style({
 
 export const slotEdit = style({
   position: 'absolute',
-  right: '-6px',
+  insetInlineEnd: '-6px',
   bottom: '-6px',
   width: '20px',
   height: '20px',

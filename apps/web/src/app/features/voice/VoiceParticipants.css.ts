@@ -66,7 +66,7 @@ export const icons = style({
   alignItems: 'center',
   gap: '5px',
   flexShrink: 0,
-  marginLeft: 'auto',
+  marginInlineStart: 'auto',
 });
 
 const iconBase = style({

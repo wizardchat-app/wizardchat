@@ -1,12 +1,7 @@
 import { useState, useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  ArrowLeftIcon,
-  UploadSimpleIcon,
-  XIcon,
-  ImageIcon,
-  CameraIcon,
-} from '@phosphor-icons/react';
+import { UploadSimpleIcon, XIcon, ImageIcon, CameraIcon } from '@phosphor-icons/react';
+import { ArrowLeftIcon } from '@/app/components/icons/directional';
 import type { WizardClient } from '@wizardchat/core';
 import { useToast } from '@/app/hooks/useToast';
 import { getErrorMessage } from '@/util/error';

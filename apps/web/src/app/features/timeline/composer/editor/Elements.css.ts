@@ -19,13 +19,13 @@ export const heading = styleVariants({
 
 export const listItem = style({
   position: 'relative',
-  paddingLeft: '1.6em',
+  paddingInlineStart: '1.6em',
   selectors: {
     '&::before': {
       position: 'absolute',
-      left: 0,
+      insetInlineStart: 0,
       width: '1.3em',
-      textAlign: 'right',
+      textAlign: 'end',
       color: vars.color.textMuted,
       userSelect: 'none',
     },

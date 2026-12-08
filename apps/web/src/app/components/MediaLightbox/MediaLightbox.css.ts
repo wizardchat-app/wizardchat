@@ -61,7 +61,7 @@ export const video = style({
 export const closeBtn = style({
   position: 'fixed',
   top: '16px',
-  right: '16px',
+  insetInlineEnd: '16px',
   width: '40px',
   height: '40px',
   borderRadius: '50%',
@@ -125,7 +125,7 @@ export const toolbarMeta = style({
   display: 'flex',
   flexDirection: 'column',
   lineHeight: 1.3,
-  marginRight: '4px',
+  marginInlineEnd: '4px',
 });
 
 export const senderName = style({
@@ -214,7 +214,7 @@ export const actionBtn = style([downloadBtn]);
 export const counter = style({
   fontSize: vars.font.size.sm,
   opacity: 0.8,
-  marginRight: '4px',
+  marginInlineEnd: '4px',
   minWidth: '40px',
   textAlign: 'center',
 });
@@ -230,7 +230,7 @@ export const navBtn = style({
   background: 'rgba(255,255,255,0.15)',
   color: '#fff',
   cursor: 'pointer',
-  marginRight: '5px',
+  marginInlineEnd: '5px',
   ':hover': {
     background: 'rgba(255,255,255,0.25)',
   },

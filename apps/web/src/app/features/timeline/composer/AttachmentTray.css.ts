@@ -1,6 +1,7 @@
 import { keyframes, globalStyle, style } from '@vanilla-extract/css';
 import { vars } from '@/theme/vars.css';
 import { fast } from '@/theme/animations.css';
+import { flipX } from '@/theme/direction';
 
 const TILE_WIDTH = 176;
 const THUMB_HEIGHT = 120;
@@ -8,7 +9,8 @@ const THUMB_HEIGHT = 120;
 export const tray = style({
   display: 'flex',
   gap: '10px',
-  padding: '12px 20px 10px 12px',
+  paddingBlock: '12px 10px',
+  paddingInline: '12px 20px',
   overflowX: 'auto',
   borderBottom: `1px solid ${vars.color.border}`,
 });
@@ -141,8 +143,8 @@ export const progressFill = style({
 
 // Browsers don't report upload progress to the core, so until a real number arrives the bar just moves
 const indeterminateSlide = keyframes({
-  '0%': { transform: 'translateX(-100%)' },
-  '100%': { transform: 'translateX(250%)' },
+  '0%': { transform: `translateX(${flipX('-100%')})` },
+  '100%': { transform: `translateX(${flipX('250%')})` },
 });
 
 export const progressIndeterminate = style({
@@ -163,7 +165,7 @@ export const caption = style({
 export const actions = style({
   position: 'absolute',
   top: '-10px',
-  right: '-14px',
+  insetInlineEnd: '-14px',
   zIndex: 1,
   display: 'flex',
   gap: '2px',

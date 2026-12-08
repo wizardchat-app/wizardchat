@@ -7,7 +7,7 @@ const base = {
   width: `${THREAD_PANEL_WIDTH_DEFAULT}px`,
   position: 'relative',
   ...backdrop('secondary'),
-  borderLeft: `1px solid ${vars.color.border}`,
+  borderInlineStart: `1px solid ${vars.color.border}`,
   display: 'flex',
   flexDirection: 'column',
   overflow: 'hidden',

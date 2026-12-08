@@ -30,12 +30,12 @@ export const handle = style({
   },
 });
 
-export const handleLeft = style({
-  left: 0,
-  selectors: { '&::after': { left: 0 } },
+export const handleStart = style({
+  insetInlineStart: 0,
+  selectors: { '&::after': { insetInlineStart: 0 } },
 });
 
-export const handleRight = style({
-  right: 0,
-  selectors: { '&::after': { right: 0 } },
+export const handleEnd = style({
+  insetInlineEnd: 0,
+  selectors: { '&::after': { insetInlineEnd: 0 } },
 });

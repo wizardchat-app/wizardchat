@@ -3,7 +3,6 @@ import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { Toggle } from '@/app/components/Toggle';
 import { useTranslation } from 'react-i18next';
 import {
-  ArrowSquareOutIcon,
   ArrowsInSimpleIcon,
   ArrowsOutSimpleIcon,
   ChatTextIcon,
@@ -22,6 +21,7 @@ import {
   VinylRecordIcon,
   YoutubeLogoIcon,
 } from '@phosphor-icons/react';
+import { ArrowSquareOutIcon } from '@/app/components/icons/directional';
 import { Tooltip } from '@/app/components/Tooltip';
 import { Popover } from '@/app/components/Popover';
 import { Spinner } from '@/app/components/Spinner';

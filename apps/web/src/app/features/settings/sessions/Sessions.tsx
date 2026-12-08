@@ -2,13 +2,8 @@ import { WizardClient, type UiaAuth, type UiaOutcome } from '@wizardchat/core';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSetAtom, useAtomValue } from 'jotai';
-import {
-  ArrowClockwiseIcon,
-  QrCodeIcon,
-  SignOutIcon,
-  DevicesIcon,
-  KeyIcon,
-} from '@phosphor-icons/react';
+import { ArrowClockwiseIcon, QrCodeIcon, DevicesIcon, KeyIcon } from '@phosphor-icons/react';
+import { SignOutIcon } from '@/app/components/icons/directional';
 import { getMatrixClientOrNull, logout } from '@/client/initMatrix';
 import { useToast } from '@/app/hooks/useToast';
 import { getErrorMessage } from '@/util/error';

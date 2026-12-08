@@ -164,7 +164,7 @@ export const switchLink = style({
 export const passwordReqs = style({
   fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
-  paddingLeft: '4px',
+  paddingInlineStart: '4px',
 });
 
 export const reqItem = style({
@@ -179,7 +179,7 @@ export const strength = style({
   alignItems: 'center',
   gap: '10px',
   marginTop: '-4px',
-  paddingLeft: '2px',
+  paddingInlineStart: '2px',
   fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
 });
@@ -205,7 +205,7 @@ export const strengthBarStrong = style([strengthBar, { backgroundColor: vars.col
 export const backButton = style({
   position: 'absolute',
   top: '24px',
-  left: '24px',
+  insetInlineStart: '24px',
   display: 'inline-flex',
   alignItems: 'center',
   gap: '6px',

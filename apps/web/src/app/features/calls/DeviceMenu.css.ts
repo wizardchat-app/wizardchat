@@ -36,8 +36,8 @@ export const caret = styleVariants({
 const softHover = `color-mix(in srgb, ${vars.color.bgHover} 50%, transparent)`;
 
 globalStyle(`${split} > :first-child`, {
-  borderTopRightRadius: 0,
-  borderBottomRightRadius: 0,
+  borderStartEndRadius: 0,
+  borderEndEndRadius: 0,
 });
 globalStyle(`${split}:hover > *, ${splitOpen} > *`, { backgroundColor: softHover });
 globalStyle(`${split} > *:hover, ${splitOpen} > [aria-expanded="true"]`, {
@@ -62,7 +62,7 @@ export const item = style({
   backgroundColor: 'transparent',
   color: vars.color.textPrimary,
   fontSize: vars.font.size.sm,
-  textAlign: 'left',
+  textAlign: 'start',
   cursor: 'pointer',
   transition: `background-color ${fast}`,
   selectors: {

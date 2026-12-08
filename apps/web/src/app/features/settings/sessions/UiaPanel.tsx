@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { SpinnerGapIcon, ArrowSquareOutIcon, LockIcon } from '@phosphor-icons/react';
+import { SpinnerGapIcon, LockIcon } from '@phosphor-icons/react';
+import { ArrowSquareOutIcon } from '@/app/components/icons/directional';
 import type { UiaAuth, UiaOutcome } from '@wizardchat/core';
 import { getMatrixClientOrNull } from '@/client/initMatrix';
 import { waitForSsoFallback } from '@/app/features/sso/sso';

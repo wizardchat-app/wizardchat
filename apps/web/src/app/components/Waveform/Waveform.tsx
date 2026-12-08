@@ -1,5 +1,6 @@
 import { memo, useMemo, type ReactElement } from 'react';
 import { vars } from '@/theme/vars.css';
+import { mirrorRtl } from '@/theme/direction.css';
 
 interface Props {
   data: number[];
@@ -53,6 +54,7 @@ export const Waveform = memo(function Waveform({
 
   return (
     <svg
+      className={mirrorRtl}
       width="100%"
       height={height}
       viewBox={`0 0 ${width} ${height}`}

@@ -19,7 +19,8 @@ export const row = style({
   display: 'flex',
   alignItems: 'center',
   gap: '10px',
-  padding: '8px 8px 8px 12px',
+  paddingBlock: '8px',
+  paddingInline: '12px 8px',
   borderBottom: `1px solid ${vars.color.border}`,
   selectors: {
     '&:last-child': { borderBottom: 'none' },

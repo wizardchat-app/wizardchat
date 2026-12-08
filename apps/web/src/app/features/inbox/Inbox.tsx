@@ -323,7 +323,9 @@ function InboxContent() {
                 size="sm"
               />
               <div className={css.info}>
-                <span className={css.name}>{mention.roomName}</span>
+                <span className={css.name}>
+                  <bdi>{mention.roomName}</bdi>
+                </span>
                 <span className={css.sub}>
                   {t('inbox.mentionedYou', { name: mention.senderName })}
                 </span>

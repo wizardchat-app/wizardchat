@@ -1,13 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAtom, useSetAtom } from 'jotai';
-import {
-  ArrowClockwiseIcon,
-  ArrowLeftIcon,
-  ArrowSquareOutIcon,
-  GearSixIcon,
-  XIcon,
-} from '@phosphor-icons/react';
+import { ArrowClockwiseIcon, GearSixIcon, XIcon } from '@phosphor-icons/react';
+import { ArrowLeftIcon, ArrowSquareOutIcon } from '@/app/components/icons/directional';
 import type { WizardClient } from '@wizardchat/core';
 import { Tooltip } from '@/app/components/Tooltip';
 import { PanelResizer } from '@/app/components/PanelResizer/PanelResizer';

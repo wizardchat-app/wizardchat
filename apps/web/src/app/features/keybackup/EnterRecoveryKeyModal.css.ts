@@ -18,5 +18,5 @@ export const textarea = style({
 });
 
 export const iconMargin = style({
-  marginRight: '6px',
+  marginInlineEnd: '6px',
 });

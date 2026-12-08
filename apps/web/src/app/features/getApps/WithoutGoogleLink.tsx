@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { ArrowSquareOutIcon } from '@phosphor-icons/react';
+import { ArrowSquareOutIcon } from '@/app/components/icons/directional';
 import { ANDROID_OPTIONS_URL } from './releaseFeed';
 import * as css from './WithoutGoogleLink.css';
 

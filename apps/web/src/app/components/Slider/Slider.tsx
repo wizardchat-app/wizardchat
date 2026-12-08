@@ -45,7 +45,7 @@ export function Slider({
               tabIndex={-1}
               className={stop === defaultValue ? css.tickDefault : css.tick}
               style={{
-                left: `calc(${css.THUMB_SIZE / 2}px + ${i / last} * (100% - ${css.THUMB_SIZE}px))`,
+                insetInlineStart: `calc(${css.THUMB_SIZE / 2}px + ${i / last} * (100% - ${css.THUMB_SIZE}px))`,
               }}
               onClick={() => onChange(stop)}
             >

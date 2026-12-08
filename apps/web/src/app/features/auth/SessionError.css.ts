@@ -40,7 +40,7 @@ export const details = style({
   wordBreak: 'break-word',
   maxWidth: '100%',
   margin: 0,
-  textAlign: 'left',
+  textAlign: 'start',
 });
 
 export const actions = style({

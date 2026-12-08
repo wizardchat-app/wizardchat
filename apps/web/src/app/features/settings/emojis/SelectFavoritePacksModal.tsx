@@ -83,7 +83,9 @@ export function FavoritePacksSelect({ client, current, onSave }: Props) {
             const roomName = roomNames.get(group.roomId) ?? group.roomId;
             return (
               <div key={group.roomId} className={css.popRoomGroup}>
-                <div className={css.popRoomName}>{roomName}</div>
+                <div className={css.popRoomName}>
+                  <bdi>{roomName}</bdi>
+                </div>
                 {group.packSummary.map((pack) => {
                   const key = makeKey(pack);
                   const isSelected = selected.has(key);
@@ -110,7 +112,9 @@ export function FavoritePacksSelect({ client, current, onSave }: Props) {
                           <StickerIcon size={16} />
                         )}
                       </span>
-                      <span className={css.popPackName}>{pack.displayName}</span>
+                      <span className={css.popPackName}>
+                        <bdi>{pack.displayName}</bdi>
+                      </span>
                       <span
                         className={
                           isSelected

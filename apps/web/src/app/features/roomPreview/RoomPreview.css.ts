@@ -16,7 +16,7 @@ export const dialogBody = style({
 export const closeButton = style({
   position: 'absolute',
   top: '12px',
-  right: '12px',
+  insetInlineEnd: '12px',
   zIndex: 1,
 });
 

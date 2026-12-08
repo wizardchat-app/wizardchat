@@ -91,11 +91,15 @@ const MemberRow = memo(function MemberRow({
         />
         {statusText ? (
           <span className={css.memberText}>
-            <span className={css.memberNameStacked}>{member.displayName}</span>
+            <span className={css.memberNameStacked}>
+              <bdi>{member.displayName}</bdi>
+            </span>
             <span className={css.memberStatus}>{statusText}</span>
           </span>
         ) : (
-          <span className={css.memberName}>{member.displayName}</span>
+          <span className={css.memberName}>
+            <bdi>{member.displayName}</bdi>
+          </span>
         )}
       </div>
     </Tooltip>

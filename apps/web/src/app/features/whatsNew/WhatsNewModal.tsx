@@ -3,12 +3,8 @@ import { useAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
-import {
-  ArrowSquareOutIcon,
-  GitlabLogoSimpleIcon,
-  GlobeSimpleIcon,
-  MatrixLogoIcon,
-} from '@phosphor-icons/react';
+import { GitlabLogoSimpleIcon, GlobeSimpleIcon, MatrixLogoIcon } from '@phosphor-icons/react';
+import { ArrowSquareOutIcon } from '@/app/components/icons/directional';
 import { Dialog } from '@/app/components/Dialog/Dialog';
 import { Tooltip } from '@/app/components/Tooltip';
 import { whatsNewOpenAtom, whatsNewSeenAtom } from '@/app/store/atoms';

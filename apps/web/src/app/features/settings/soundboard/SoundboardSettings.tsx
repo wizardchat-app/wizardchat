@@ -141,7 +141,9 @@ function SelectPacks({
                   <span className={css.popPackThumb}>
                     <VinylRecordIcon size={16} />
                   </span>
-                  <span className={css.popPackName}>{pack.name}</span>
+                  <span className={css.popPackName}>
+                    <bdi>{pack.name}</bdi>
+                  </span>
                   <span
                     className={
                       pack.everywhere
@@ -223,7 +225,9 @@ function FavoritePacks() {
                   <VinylRecordIcon size={20} />
                 </div>
                 <div className={css.packCardInfo}>
-                  <span className={css.packCardName}>{pack.name}</span>
+                  <span className={css.packCardName}>
+                    <bdi>{pack.name}</bdi>
+                  </span>
                   <span className={css.packCardMeta}>{pack.roomName ?? pack.roomId}</span>
                 </div>
                 <div className={css.packCardActions}>

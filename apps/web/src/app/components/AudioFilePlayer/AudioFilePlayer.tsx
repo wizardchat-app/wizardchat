@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Tooltip } from '@/app/components/Tooltip';
 import { formatFileSize } from '@/util/format';
 import * as css from './AudioFilePlayer.css';
+import { inlineRatio } from '@/i18n/direction';
 
 interface Props {
   src: string | null;
@@ -105,7 +106,7 @@ export function AudioFilePlayer({ src, loadSrc, fileName, size, durationMs }: Pr
       const audio = audioRef.current;
       if (!audio || duration <= 0) return;
       const rect = e.currentTarget.getBoundingClientRect();
-      const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      const ratio = inlineRatio(e.clientX, rect);
       audio.currentTime = ratio * duration;
       setCurrentTime(audio.currentTime);
     },

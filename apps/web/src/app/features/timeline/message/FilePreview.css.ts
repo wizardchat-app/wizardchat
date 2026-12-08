@@ -55,8 +55,8 @@ globalStyle(`${markdown} code`, {
 
 globalStyle(`${markdown} blockquote`, {
   margin: '0.5em 0',
-  paddingLeft: '12px',
-  borderLeft: `3px solid ${vars.color.border}`,
+  paddingInlineStart: '12px',
+  borderInlineStart: `3px solid ${vars.color.border}`,
   color: vars.color.textMuted,
 });
 

@@ -189,7 +189,7 @@ function SubspaceCategoryHeader({
         {showAvatar && !item.isRoot && (
           <Avatar name={item.name} mxcUrl={item.avatarMxc} client={client ?? undefined} size="xs" />
         )}
-        <span className={css.subspaceName}>{item.isRoot ? 'Rooms' : item.name}</span>
+        <span className={css.subspaceName}>{item.isRoot ? 'Rooms' : <bdi>{item.name}</bdi>}</span>
         <CaretDownIcon
           size={12}
           weight="bold"
@@ -1785,7 +1785,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
   return (
     <div className={css.roomListPanel} style={{ width: `${roomListWidth}px` }}>
       <PanelResizer
-        edge="right"
+        edge="end"
         width={roomListWidth}
         onWidthChange={setRoomListWidth}
         defaultWidth={ROOM_LIST_WIDTH_DEFAULT}

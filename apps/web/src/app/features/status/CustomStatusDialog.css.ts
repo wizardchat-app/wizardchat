@@ -8,7 +8,7 @@ export const body = style({
 });
 
 export const clearButton = style({
-  marginRight: 'auto',
+  marginInlineEnd: 'auto',
 });
 
 export const inputRow = style({
@@ -35,7 +35,7 @@ export const emoji = style({
 export const emojiRemove = style({
   position: 'absolute',
   top: '-4px',
-  right: '-4px',
+  insetInlineEnd: '-4px',
   width: '16px',
   height: '16px',
   display: 'flex',

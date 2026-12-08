@@ -9,7 +9,7 @@ export const wrap = style({
 
 const dot = style({
   position: 'absolute',
-  right: '-3px',
+  insetInlineEnd: '-3px',
   bottom: '-2px',
   width: '7px',
   height: '7px',

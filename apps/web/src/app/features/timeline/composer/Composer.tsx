@@ -5,7 +5,6 @@ import {
   PlusIcon,
   SmileyIcon,
   StickerIcon,
-  PaperPlaneRightIcon,
   XIcon,
   ChartBarHorizontalIcon,
   DotsThreeVerticalIcon,
@@ -13,6 +12,7 @@ import {
   MapPinIcon,
   MicrophoneIcon,
 } from '@phosphor-icons/react';
+import { PaperPlaneRightIcon } from '@/app/components/icons/directional';
 import { formatFileSize } from '@/util/format';
 import { useAtom, useAtomValue } from 'jotai';
 import {
@@ -57,6 +57,7 @@ import { isInCallAtom } from '@/app/store/atoms/call';
 import { matchesComboDown, parseCombo } from '@/app/features/keyboardShortcuts/keyCombo';
 import { IS_MAC } from '@/app/util/platform';
 import * as css from '../Composer.css';
+import { isRtl } from '@/i18n/direction';
 
 interface Props {
   client: MatrixClient;
@@ -337,10 +338,12 @@ export function Composer({
     const wrap = composerWrapRef.current;
     if (!wrap) return;
     const rect = wrap.getBoundingClientRect();
-    setPopoverStyle({
-      right: window.innerWidth - rect.right + 12,
-      bottom: window.innerHeight - rect.top + 4,
-    });
+    const bottom = window.innerHeight - rect.top + 4;
+    setPopoverStyle(
+      isRtl()
+        ? { left: rect.left + 12, bottom }
+        : { right: window.innerWidth - rect.right + 12, bottom }
+    );
   }, [composerWrapRef, mediaPickerOpen]);
 
   return (
@@ -405,7 +408,9 @@ export function Composer({
               <div className={css.uploadStrip} role="status">
                 <Spinner size="xs" />
                 <span className={css.replyText}>
-                  <span className={css.statusName}>{uploadFileInfo.name}</span>
+                  <span className={css.statusName}>
+                    <bdi>{uploadFileInfo.name}</bdi>
+                  </span>
                   <span className={css.statusMeta}>
                     {uploadFileInfo.total > 1 &&
                       `${uploadFileInfo.current}/${uploadFileInfo.total} · `}

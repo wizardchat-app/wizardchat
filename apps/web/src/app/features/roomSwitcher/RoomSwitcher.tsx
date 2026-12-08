@@ -7,8 +7,8 @@ import {
   SpeakerHighIcon,
   StackIcon,
   CubeIcon,
-  ArrowBendUpRightIcon,
 } from '@phosphor-icons/react';
+import { ArrowBendUpRightIcon } from '@/app/components/icons/directional';
 import type { SpaceNode } from '@wizardchat/core';
 import { getMatrixClientOrNull } from '@/client/initMatrix';
 import { canSendState, childrenOf, useSpaceGraph } from '@/app/data';

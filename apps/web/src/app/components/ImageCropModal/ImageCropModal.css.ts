@@ -24,7 +24,7 @@ export const stage = style({
 export const image = style({
   position: 'absolute',
   top: 0,
-  left: 0,
+  left: 0, // eslint-disable-line rtl/logical-properties -- crop offsets are physical px
   maxWidth: 'none',
   pointerEvents: 'none',
 });

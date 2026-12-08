@@ -16,8 +16,8 @@ export const TYPING_INDICATOR_BAND_HEIGHT =
 export const typingIndicator = style({
   position: 'absolute',
   bottom: '100%',
-  left: 0,
-  right: 0,
+  insetInlineStart: 0,
+  insetInlineEnd: 0,
   height: `${TYPING_INDICATOR_PADDING + TYPING_INDICATOR_HEIGHT + TYPING_INDICATOR_GAP}px`,
   display: 'flex',
   alignItems: 'center',
@@ -43,9 +43,9 @@ export const stackedAvatar = style({
   width: `${TYPING_INDICATOR_HEIGHT}px`,
   height: `${TYPING_INDICATOR_HEIGHT}px`,
   borderRadius: '50%',
-  marginRight: '-6px',
+  marginInlineEnd: '-6px',
   selectors: {
-    '&:last-child': { marginRight: 0 },
+    '&:last-child': { marginInlineEnd: 0 },
   },
 });
 
@@ -59,7 +59,7 @@ export const text = style({
 });
 
 export const spinner = style({
-  marginLeft: '4px',
+  marginInlineStart: '4px',
 });
 
 export const offline = style([typingIndicator, { color: vars.color.warning }]);

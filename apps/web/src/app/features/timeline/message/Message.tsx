@@ -1019,7 +1019,7 @@ export const Message = memo(function Message({
                   style={senderNameStyle}
                   onClick={handleNameClick}
                 >
-                  {senderName}
+                  <bdi>{senderName}</bdi>
                 </button>
               )}
               <span className={css.msgTime}>{timeFormat.time(ts)}</span>
@@ -1038,9 +1038,11 @@ export const Message = memo(function Message({
               onClick={() => onJumpToEvent?.(displayReply.eventId)}
             >
               <strong style={{ color: colorFor(displayReply.senderId) }}>
-                {members.get(displayReply.senderId)?.displayName ??
-                  displayReply.senderName ??
-                  formatUserId(displayReply.senderId)}
+                <bdi>
+                  {members.get(displayReply.senderId)?.displayName ??
+                    displayReply.senderName ??
+                    formatUserId(displayReply.senderId)}
+                </bdi>
                 :{' '}
               </strong>
               {displayReply.isUndecryptable ? (
@@ -1069,6 +1071,7 @@ export const Message = memo(function Message({
                 />
               ) : (
                 <span
+                  dir="auto"
                   dangerouslySetInnerHTML={{
                     __html: displayReply.formattedBody
                       ? markdownToHtml(displayReply.formattedBody, myId, true, false, true)
@@ -1101,7 +1104,7 @@ export const Message = memo(function Message({
                     style={senderNameStyle}
                     onClick={handleNameClick}
                   >
-                    {senderName}
+                    <bdi>{senderName}</bdi>
                   </button>
                 </span>
                 {!isEditing && isCompactInline && (
@@ -1206,11 +1209,13 @@ export const Message = memo(function Message({
                       style={{ color: colorFor(threadBadge.previewSenderId) }}
                     >
                       <span className={css.threadBadgeNameText}>
-                        {threadBadge.previewSenderName}
+                        <bdi>{threadBadge.previewSenderName}</bdi>
                       </span>
                       :
                     </span>
-                    <span className={css.threadBadgeBody}>{threadBadge.previewBody}</span>
+                    <span className={css.threadBadgeBody} dir="auto">
+                      <bdi>{threadBadge.previewBody}</bdi>
+                    </span>
                   </>
                 )}
               </button>

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { WidgetTemplate, WizardClient } from '@wizardchat/core';
-import { BracketsCurlyIcon, CaretRightIcon, PlusIcon } from '@phosphor-icons/react';
+import { BracketsCurlyIcon, PlusIcon } from '@phosphor-icons/react';
+import { CaretRightIcon } from '@/app/components/icons/directional';
 import { Modal } from '@/app/components/Modal';
 import { Button } from '@/app/components/Button';
 import { Input } from '@/app/components/Input';

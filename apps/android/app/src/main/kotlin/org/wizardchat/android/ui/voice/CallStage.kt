@@ -108,6 +108,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -667,6 +668,7 @@ private fun FloatingPip(
     content: @Composable (dragHandle: Modifier) -> Unit,
 ) {
     val density = LocalDensity.current
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val short = min(max(width.value, height.value) * 0.17f, 132f).dp
@@ -689,13 +691,14 @@ private fun FloatingPip(
     LaunchedEffect(goal) {
         if (!dragging) offset.animateTo(goal, spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow))
     }
-    val drag = Modifier.pointerInput(width, height, insets, pipW, pipH) {
+    val drag = Modifier.pointerInput(width, height, insets, pipW, pipH, rtl) {
         detectDragGestures(
             onDragStart = { dragging = true },
             onDrag = { change, amount ->
                 change.consume()
-                lastDelta = amount
-                scope.launch { offset.snapTo(offset.value + amount) }
+                val delta = if (rtl) amount.copy(x = -amount.x) else amount
+                lastDelta = delta
+                scope.launch { offset.snapTo(offset.value + delta) }
             },
             onDragEnd = {
                 val projected = offset.value + lastDelta * 12f

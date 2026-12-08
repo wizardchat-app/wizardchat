@@ -102,6 +102,7 @@ import androidx.compose.foundation.border
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
@@ -404,7 +405,12 @@ private val bubbleTail = 5.dp
 
 private object StatusBubbleShape : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density) =
-        Outline.Generic(Path().apply { bubble(size, density.density) })
+        Outline.Generic(Path().apply {
+            bubble(size, density.density)
+            if (layoutDirection == LayoutDirection.Rtl) {
+                transform(Matrix().apply { scale(x = -1f); translate(x = -size.width) })
+            }
+        })
 }
 
 private fun Path.bubble(size: Size, density: Float) {

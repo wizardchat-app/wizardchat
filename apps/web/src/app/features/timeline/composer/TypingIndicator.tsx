@@ -70,7 +70,7 @@ export function TypingIndicator({ client, roomId, timeline }: Props) {
           <Fragment key={u.userId}>
             {i > 0 && ', '}
             <span className={css.name} style={{ color: colorFor(u.userId) }}>
-              {u.displayName}
+              <bdi>{u.displayName}</bdi>
             </span>
           </Fragment>
         ))}

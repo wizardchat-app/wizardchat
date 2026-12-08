@@ -236,11 +236,11 @@ export const msgBody = style({
   gap: '1px',
   flex: 1,
   minWidth: 0,
-  paddingRight: '12px',
+  paddingInlineEnd: '12px',
 });
 
 export const msgBodyOwnRight = style({
-  paddingLeft: '48px',
+  paddingInlineStart: '48px',
 });
 
 globalStyle(`${msgBodyOwnRight} > ${msgMeta}`, { justifyContent: 'flex-end' });
@@ -374,7 +374,7 @@ export const mediaClickable = style({
 export const videoExpandBtn = style({
   position: 'absolute',
   top: '8px',
-  right: '8px',
+  insetInlineEnd: '8px',
   display: 'inline-flex',
   alignItems: 'center',
   justifyContent: 'center',
@@ -511,7 +511,7 @@ export const animatedImageFill = style({
 export const animatedImageBadge = style({
   position: 'absolute',
   top: '6px',
-  left: '6px',
+  insetInlineStart: '6px',
   zIndex: 1,
   padding: '0 6px',
   lineHeight: '18px',
@@ -774,7 +774,7 @@ const scopedContentSelectors = (children: string): string =>
 
 globalStyle(scopedContentSelectors('ol, ul'), {
   margin: '6px 0',
-  paddingLeft: '1.6em',
+  paddingInlineStart: '1.6em',
   listStylePosition: 'outside',
 });
 globalStyle(scopedContentSelectors('ol'), {
@@ -853,7 +853,7 @@ globalStyle(scopedContentSelectors('table'), {
 globalStyle(scopedContentSelectors('th, td'), {
   border: `1px solid ${vars.color.border}`,
   padding: '4px 8px',
-  textAlign: 'left',
+  textAlign: 'start',
 });
 globalStyle(scopedContentSelectors('th'), {
   backgroundColor: vars.color.bgTertiary,
@@ -863,7 +863,7 @@ globalStyle(scopedContentSelectors('caption'), {
   fontSize: '0.85em',
   color: vars.color.textMuted,
   padding: '4px 0',
-  textAlign: 'left',
+  textAlign: 'start',
 });
 
 globalStyle(scopedContentSelectors('details'), {
@@ -898,14 +898,14 @@ export const emojiOnly = style({
 export const replyQuote = style({
   display: 'block',
   width: '100%',
-  textAlign: 'left',
+  textAlign: 'start',
   background: 'none',
   border: 'none',
   padding: 0,
   font: 'inherit',
   color: vars.color.textMuted,
-  borderLeft: `3px solid ${vars.color.accent}`,
-  paddingLeft: '8px',
+  borderInlineStart: `3px solid ${vars.color.accent}`,
+  paddingInlineStart: '8px',
   marginBottom: '4px',
   fontSize: chatSize(0.95),
   borderRadius: vars.radius.xs,
@@ -1085,7 +1085,7 @@ export const reactionQuickAddIconWrap = style({
 export const reactionQuickAddPlus = style({
   position: 'absolute',
   top: '-5px',
-  right: '-5px',
+  insetInlineEnd: '-5px',
   fontSize: chatSize(0.55),
   fontWeight: 800,
   lineHeight: 1,
@@ -1101,7 +1101,7 @@ export const reactionQuickAddPlus = style({
 
 export const msgActions = style({
   position: 'absolute',
-  right: '48px',
+  insetInlineEnd: '48px',
   top: '-30px',
   gap: '3px',
   backgroundColor: vars.color.bgSecondary,
@@ -1111,7 +1111,7 @@ export const msgActions = style({
   zIndex: 10,
   '@container': {
     '(max-width: 420px)': {
-      right: '12px',
+      insetInlineEnd: '12px',
     },
   },
   '@media': {
@@ -1176,8 +1176,8 @@ globalStyle(`${editRichEditor} p`, { margin: 0 });
 globalStyle(`${editRichEditor} p + p`, { marginTop: '2px' });
 globalStyle(`${editRichEditor} blockquote`, {
   margin: '2px 0',
-  paddingLeft: '10px',
-  borderLeft: `3px solid ${vars.color.accent}`,
+  paddingInlineStart: '10px',
+  borderInlineStart: `3px solid ${vars.color.accent}`,
   color: vars.color.textMuted,
 });
 globalStyle(`${editRichEditor} pre`, {
@@ -1317,7 +1317,7 @@ export const scrollToBottomAnchor = style({
 export const scrollToBottomBtn = style({
   position: 'absolute',
   bottom: '12px',
-  right: '20px',
+  insetInlineEnd: '20px',
   width: '36px',
   height: '36px',
   borderRadius: '50%',
@@ -1432,7 +1432,7 @@ export const systemMsgInlineName = style({
   display: 'inline-flex',
   alignItems: 'center',
   gap: '4px',
-  marginLeft: '4px',
+  marginInlineStart: '4px',
   verticalAlign: 'middle',
 });
 
@@ -1525,8 +1525,8 @@ export const searchEmpty = style({
 });
 
 globalStyle('blockquote', {
-  borderLeft: `2px solid ${vars.color.accent}`,
-  paddingLeft: '12px',
+  borderInlineStart: `2px solid ${vars.color.accent}`,
+  paddingInlineStart: '12px',
   margin: '8px 0',
   color: vars.color.textMuted,
 });
@@ -1553,6 +1553,21 @@ globalStyle('pre code', {
   borderRadius: 0,
   padding: 0,
   fontSize: '0.85em',
+});
+
+export const bidiText = style({
+  display: 'block',
+  unicodeBidi: 'plaintext',
+  selectors: { [`${emoteMsg} &`]: { display: 'inline' } },
+});
+
+globalStyle(
+  `html[dir="ltr"] ${msgContentGrouped} > :has(${bidiText}:dir(rtl)), html[dir="rtl"] ${msgContentGrouped} > :has(${bidiText}:dir(ltr))`,
+  { flexGrow: 1 }
+);
+
+globalStyle(`${bidiText} :is(p, li, blockquote, h1, h2, h3, h4, h5, h6, td, th)`, {
+  unicodeBidi: 'plaintext',
 });
 
 export const richHtmlSegment = style({
@@ -1758,7 +1773,8 @@ export const threadBadge = style({
   maxWidth: '100%',
   minWidth: 0,
   marginTop: '4px',
-  padding: '3px 10px 3px 7px',
+  paddingBlock: '3px',
+  paddingInline: '7px 10px',
   border: `1px solid ${vars.color.border}`,
   borderRadius: vars.radius.xl,
   background: vars.color.bgSecondary,
@@ -1766,7 +1782,7 @@ export const threadBadge = style({
   fontSize: chatSize(0.8125),
   fontFamily: 'inherit',
   lineHeight: 1.35,
-  textAlign: 'left',
+  textAlign: 'start',
   cursor: 'pointer',
   transition: `background-color ${fast}`,
   ':hover': { backgroundColor: vars.color.bgTertiary },
@@ -1783,7 +1799,7 @@ export const threadBadgeIconWrap = style({
 
 export const threadBadgeDot = style({
   position: 'absolute',
-  right: '-2px',
+  insetInlineEnd: '-2px',
   bottom: '-2px',
   width: '8px',
   height: '8px',
@@ -1841,8 +1857,8 @@ export const readReceiptAvatar = style({
   overflow: 'hidden',
   userSelect: 'none',
   border: `1px solid ${vars.color.bgPrimary}`,
-  marginLeft: '-6px',
-  ':first-child': { marginLeft: 0 },
+  marginInlineStart: '-6px',
+  ':first-child': { marginInlineStart: 0 },
   cursor: 'default',
 });
 
@@ -1872,8 +1888,8 @@ export const readReceiptAvatarBtn = style({
 export const readReceiptOverflowBtn = style({
   fontSize: chatSize(0.6),
   color: vars.color.textMuted,
-  marginLeft: '3px',
-  marginRight: '2px',
+  marginInlineStart: '3px',
+  marginInlineEnd: '2px',
   whiteSpace: 'nowrap',
   userSelect: 'none',
   padding: 0,
@@ -1911,7 +1927,7 @@ export const receiptPopoverRow = style({
   cursor: 'pointer',
   color: vars.color.textPrimary,
   fontFamily: 'inherit',
-  textAlign: 'left',
+  textAlign: 'start',
   transition: `background-color ${fast}`,
   ':hover': { backgroundColor: vars.color.bgHover },
 });
@@ -2038,8 +2054,8 @@ export const compactBody = style({
   gap: '2px',
   flex: 1,
   minWidth: 0,
-  paddingLeft: COMPACT_INDENT,
-  paddingRight: '12px',
+  paddingInlineStart: COMPACT_INDENT,
+  paddingInlineEnd: '12px',
 });
 
 export const compactLine = style({
@@ -2052,12 +2068,12 @@ export const compactLine = style({
 });
 
 export const compactHeader = style({
-  float: 'left',
+  float: 'inline-start',
   display: 'flex',
   alignItems: 'baseline',
   gap: COMPACT_GAP,
-  marginLeft: `calc(-1 * ${COMPACT_INDENT})`,
-  marginRight: '6px',
+  marginInlineStart: `calc(-1 * ${COMPACT_INDENT})`,
+  marginInlineEnd: '6px',
   whiteSpace: 'nowrap',
 });
 
@@ -2066,7 +2082,7 @@ globalStyle(`${compactLine} ${compactHeader} > *`, { lineHeight: 'inherit' });
 export const compactTime = style({
   width: COMPACT_TIME_WIDTH,
   flexShrink: 0,
-  textAlign: 'right',
+  textAlign: 'end',
   color: vars.color.textMuted,
   fontSize: chatSize(0.72),
   fontVariantNumeric: 'tabular-nums',
@@ -2086,9 +2102,9 @@ export const compactBlock = style({
 
 globalStyle(
   `${compactText} ${codeBlock}, ${compactText} pre, ${compactText} blockquote, ${compactText} table, ${compactText} ul, ${compactText} ol`,
-  { clear: 'left' }
+  { clear: 'inline-start' }
 );
-globalStyle(`${compactText} > div > :not(:first-child)`, { clear: 'left' });
+globalStyle(`${compactText} > div > :not(:first-child)`, { clear: 'inline-start' });
 
 globalStyle(`${compactLine} ${emojiOnly}`, { fontSize: 'inherit', lineHeight: 'inherit' });
 

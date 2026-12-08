@@ -6,13 +6,13 @@ import {
   PushPinIcon,
   UserPlusIcon,
   GearIcon,
-  SignOutIcon,
   PlusIcon,
   ChatCircleIcon,
   LinkSimpleIcon,
   FolderSimplePlusIcon,
   UserCircleIcon,
 } from '@phosphor-icons/react';
+import { SignOutIcon } from '@/app/components/icons/directional';
 import type { TFunction } from 'i18next';
 import type { NavigateFunction } from 'react-router-dom';
 import type { SpaceEntry } from '@/app/features/room';

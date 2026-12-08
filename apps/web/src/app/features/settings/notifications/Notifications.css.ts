@@ -12,7 +12,7 @@ export const levelHint = style({
   display: 'inline-flex',
   verticalAlign: 'middle',
   alignItems: 'center',
-  marginLeft: '6px',
+  marginInlineStart: '6px',
   color: vars.color.textMuted,
   cursor: 'help',
   ':hover': {

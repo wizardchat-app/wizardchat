@@ -29,6 +29,27 @@ const LEFT = 1391.24;
 // Phosphor has one stroke width per icon, so every weight gets the same outline; a symbol without
 // glyphs to work a weight out from (say semibold) doesn't draw at all
 const SYMBOL_WEIGHTS = ['Ultralight', 'Regular', 'Black'];
+// Icons that point along the reading direction; both platforms flip them in right-to-left
+// languages (the web list is apps/web/src/app/components/icons/directional.tsx)
+const MIRRORED = new Set([
+  'arrow-bend-down-right',
+  'arrow-bend-up-left',
+  'arrow-bend-up-right',
+  'arrow-left',
+  'arrow-right',
+  'arrow-square-in',
+  'arrow-square-out',
+  'caret-double-left',
+  'caret-double-right',
+  'caret-left',
+  'caret-right',
+  'list-bullets',
+  'list-numbers',
+  'paper-plane-right',
+  'paper-plane-tilt',
+  'sign-in',
+  'sign-out',
+]);
 const GLYPH_SCALES = ['S'];
 
 const icons = JSON.parse(readFileSync(join(root, 'src/icons.json'), 'utf8'));
@@ -72,7 +93,16 @@ for (const { name, weight, svg } of svgs) {
   writeFileSync(join(set, 'icon.svg'), symbolTemplate(svg));
   writeFileSync(
     join(set, 'Contents.json'),
-    json({ info, symbols: [{ filename: 'icon.svg', idiom: 'universal' }] })
+    json({
+      info,
+      symbols: [
+        {
+          filename: 'icon.svg',
+          idiom: 'universal',
+          ...(MIRRORED.has(name) && { 'language-direction': 'left-to-right' }),
+        },
+      ],
+    })
   );
 }
 
@@ -87,7 +117,7 @@ for (const { name, weight, svg } of svgs) {
     .join('\n');
   writeFileSync(
     join(drawables, `ph_${name.replaceAll('-', '_')}_${weight}.xml`),
-    `<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    `<vector xmlns:android="http://schemas.android.com/apk/res/android"${MIRRORED.has(name) ? '\n    android:autoMirrored="true"' : ''}
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="256"

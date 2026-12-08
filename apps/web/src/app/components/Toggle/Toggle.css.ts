@@ -1,6 +1,7 @@
 import { style, styleVariants } from '@vanilla-extract/css';
 import { vars } from '@/theme/vars.css';
 import { med } from '@/theme/animations.css';
+import { flipX } from '@/theme/direction';
 
 // Hidden native checkbox
 export const nativeInput = style({
@@ -53,13 +54,19 @@ const thumbBase = style({
 });
 
 export const thumbSizes = styleVariants({
-  sm: [thumbBase, { width: '14px', height: '14px', left: '2px', transform: 'translateX(0)' }],
-  md: [thumbBase, { width: '18px', height: '18px', left: '2px', transform: 'translateX(0)' }],
+  sm: [
+    thumbBase,
+    { width: '14px', height: '14px', insetInlineStart: '2px', transform: 'translateX(0)' },
+  ],
+  md: [
+    thumbBase,
+    { width: '18px', height: '18px', insetInlineStart: '2px', transform: 'translateX(0)' },
+  ],
 });
 
 export const thumbCheckedSizes = styleVariants({
-  sm: { transform: 'translateX(16px)' },
-  md: { transform: 'translateX(20px)' },
+  sm: { transform: `translateX(${flipX('16px')})` },
+  md: { transform: `translateX(${flipX('20px')})` },
 });
 
 export const row = style({

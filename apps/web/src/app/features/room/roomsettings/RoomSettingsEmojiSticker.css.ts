@@ -62,7 +62,7 @@ export const packCardPreview = style({
   alignItems: 'center',
   gap: '4px',
   flexShrink: 0,
-  marginRight: '12px',
+  marginInlineEnd: '12px',
 });
 
 export const packCardPreviewImg = style({
@@ -149,7 +149,7 @@ export const imageShortcode = style({
 export const imageRemoveBtn = style({
   position: 'absolute',
   top: '4px',
-  right: '4px',
+  insetInlineEnd: '4px',
   width: '22px',
   height: '22px',
   borderRadius: '50%',

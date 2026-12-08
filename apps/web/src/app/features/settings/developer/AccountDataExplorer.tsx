@@ -1,13 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { WizardClient as MatrixClient } from '@wizardchat/core';
-import {
-  CaretDownIcon,
-  CaretRightIcon,
-  CaretUpIcon,
-  CodeIcon,
-  PlusIcon,
-} from '@phosphor-icons/react';
+import { CaretDownIcon, CaretUpIcon, CodeIcon, PlusIcon } from '@phosphor-icons/react';
+import { CaretRightIcon } from '@/app/components/icons/directional';
 import { Modal } from '@/app/components/Modal';
 import { Button, CopyButton } from '@/app/components/Button';
 import { Input, Textarea } from '@/app/components/Input';

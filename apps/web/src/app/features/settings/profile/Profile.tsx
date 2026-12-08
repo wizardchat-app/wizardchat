@@ -287,7 +287,9 @@ export function ProfileSettings() {
                 className={css.nameBtn}
                 onClick={() => setEditingName(profile.displayName)}
               >
-                <span className={css.name}>{profile.displayName}</span>
+                <span className={css.name}>
+                  <bdi>{profile.displayName}</bdi>
+                </span>
                 <PencilSimpleIcon size={16} className={css.namePen} />
               </button>
             </Tooltip>

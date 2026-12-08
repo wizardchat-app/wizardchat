@@ -131,7 +131,9 @@ export function UserPack({ client, editing, onEdit, onBack }: Props) {
           )}
         </div>
         <div className={css.packCardInfo}>
-          <span className={css.packCardName}>{packData.displayName}</span>
+          <span className={css.packCardName}>
+            <bdi>{packData.displayName}</bdi>
+          </span>
           <span className={css.packCardMeta}>
             {t('settings.emojisStickers.imageCount', {
               count: Object.keys(packData.images).length,

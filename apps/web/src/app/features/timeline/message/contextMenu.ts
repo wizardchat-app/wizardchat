@@ -1,6 +1,5 @@
 import type { TFunction } from 'i18next';
 import {
-  ArrowBendUpLeftIcon,
   ChatDotsIcon,
   SmileyIcon,
   PushPinIcon,
@@ -13,10 +12,10 @@ import {
   FlagIcon,
   EyeSlashIcon,
   LinkSimpleIcon,
-  ArrowBendUpRightIcon,
   CopyIcon,
   DownloadSimpleIcon,
 } from '@phosphor-icons/react';
+import { ArrowBendUpLeftIcon, ArrowBendUpRightIcon } from '@/app/components/icons/directional';
 import type { useContextMenu, MenuOpenEvent } from '@/app/hooks/useContextMenu';
 import { createElement } from 'react';
 import { makeEventPermalink } from '@/util/matrix';

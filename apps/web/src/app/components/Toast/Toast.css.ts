@@ -5,7 +5,7 @@ import { slideInRight, med, fast } from '@/theme/animations.css';
 export const container = style({
   position: 'fixed',
   bottom: 'calc(20px + env(safe-area-inset-bottom))',
-  right: 'calc(20px + env(safe-area-inset-right))',
+  insetInlineEnd: 'calc(20px + env(safe-area-inset-right))',
   zIndex: 8000,
   display: 'flex',
   flexDirection: 'column',
@@ -40,7 +40,7 @@ export const toastWarning = outline(vars.color.warning);
 export const clickable = style({
   cursor: 'pointer',
   transition: `background-color ${fast}`,
-  textAlign: 'left',
+  textAlign: 'start',
   font: 'inherit',
   selectors: {
     '&:hover': { backgroundColor: vars.color.bgHover },

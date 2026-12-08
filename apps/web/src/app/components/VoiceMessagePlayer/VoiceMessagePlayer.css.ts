@@ -51,5 +51,5 @@ export const time = style({
   fontVariantNumeric: 'tabular-nums',
   flexShrink: 0,
   minWidth: '34px',
-  textAlign: 'right',
+  textAlign: 'end',
 });

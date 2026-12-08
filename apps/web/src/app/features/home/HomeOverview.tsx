@@ -6,11 +6,11 @@ import {
   ChatCircleIcon,
   CompassIcon,
   DevicesIcon,
-  ArrowRightIcon,
   SparkleIcon,
   LinkIcon,
   TrayIcon,
 } from '@phosphor-icons/react';
+import { ArrowRightIcon } from '@/app/components/icons/directional';
 import { LogoHover } from '@/app/components/AppLoading';
 import {
   createSpaceOpenAtom,
