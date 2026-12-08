@@ -317,6 +317,7 @@ export const mediaBox = style({
     [`${msgContentClassic} &, ${msgContentClassicOwn} &, ${msgContentClassicGrouped} &, ${msgContentClassicGroupedOwn} &`]:
       {
         width: '320px',
+        maxWidth: '100%',
       },
   },
 });
