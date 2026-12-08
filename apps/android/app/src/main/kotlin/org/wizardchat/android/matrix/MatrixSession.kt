@@ -24,6 +24,8 @@ import org.wizardchat.core.EncryptionStatus
 import org.wizardchat.core.IdentityProvider
 import org.wizardchat.core.PendingLogin
 import org.wizardchat.core.Presence
+import org.wizardchat.core.QrLoginControl
+import org.wizardchat.core.QrLoginStatus
 import org.wizardchat.core.ServerInfo
 import org.wizardchat.core.SessionEvent
 import org.wizardchat.core.StoreConfig
@@ -192,6 +194,17 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
         val (folder, store) = StoredSession.newStore()
         try {
             val client = WizardClient.register(server, username, password, DEVICE_NAME, null, store)
+            remember(client, folder, store)
+        } catch (error: Exception) {
+            SessionStore.removeStore(folder)
+            throw error
+        }
+    }
+
+    suspend fun loginWithQr(server: String, scanned: ByteArray?, control: QrLoginControl, listener: (QrLoginStatus) -> Unit) {
+        val (folder, store) = StoredSession.newStore()
+        try {
+            val client = WizardClient.loginWithQr(server, store, APP, scanned, control, listener)
             remember(client, folder, store)
         } catch (error: Exception) {
             SessionStore.removeStore(folder)

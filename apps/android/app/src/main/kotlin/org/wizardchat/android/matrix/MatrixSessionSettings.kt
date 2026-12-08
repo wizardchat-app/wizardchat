@@ -8,14 +8,26 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
 import org.wizardchat.android.ui.L10n
 import org.wizardchat.core.CreateRoomOptions
+import org.wizardchat.core.QrLoginControl
+import org.wizardchat.core.QrLoginStatus
 import org.wizardchat.core.UiaAuth
 import org.wizardchat.core.UiaOutcome
 import org.wizardchat.core.UserProfile
 import org.wizardchat.core.UserResult
+import org.wizardchat.core.WizardClient
 import org.wizardchat.core.WizardError
 
 val MatrixSession.isOAuthAccount: Boolean get() = client?.session?.oauthClientId != null
 val MatrixSession.deviceId: String? get() = client?.session?.deviceId
+
+suspend fun MatrixSession.canLinkDevices(): Boolean {
+    val server = client?.session?.homeserverUrl ?: return false
+    return isOAuthAccount && runCatching { WizardClient.discover(server).qrLogin }.getOrDefault(false)
+}
+
+suspend fun MatrixSession.linkDevice(scanned: ByteArray?, control: QrLoginControl, listener: (QrLoginStatus) -> Unit) {
+    requireClient.grantLoginWithQr(scanned, control, listener)
+}
 
 suspend fun MatrixSession.accountManagementUrl(): String? = runCatching { client?.accountManagementUrl() }.getOrNull()
 

@@ -397,7 +397,7 @@ private fun SelectPacksSheet(
     }
 
     WizardSheet(onDismiss, theme.bgSecondary) {
-        SheetTopBar(tr("settings.emojisStickers.selectPacks"), trailing = { BarTextButton(tr("common.done"), onDismiss, bold = true) })
+        SheetTopBar(tr("settings.emojisStickers.selectPacks"), trailing = { BarTextButton(tr("common.done"), onDismiss, bold = true) }, color = theme.bgSecondary)
         LazyColumn(Modifier.fillMaxWidth().fillMaxHeight(0.85f).navigationBarsPadding()) {
             if (loading) {
                 item { Box(Modifier.fillMaxWidth().padding(WZ.Space.space6), contentAlignment = Alignment.Center) { Spinner() } }

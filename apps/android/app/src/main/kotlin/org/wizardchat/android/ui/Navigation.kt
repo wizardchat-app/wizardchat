@@ -173,11 +173,12 @@ fun SheetTopBar(
     trailing: @Composable RowScope.() -> Unit = {},
     titleContent: (@Composable () -> Unit)? = null,
     statusBarPadding: Boolean = false,
+    color: Color = theme.bgPrimary,
 ) {
     Box(
         Modifier
             .fillMaxWidth()
-            .background(theme.bgPrimary)
+            .background(color)
             .then(if (statusBarPadding) Modifier.statusBarsPadding() else Modifier)
             .height(WZ.Space.space11)
             .padding(horizontal = WZ.Space.space3),

@@ -89,6 +89,7 @@ fun LoginScreen() {
     var usernameState by remember { mutableStateOf(UsernameState.Idle) }
     var busy by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var showQrSignIn by remember { mutableStateOf(false) }
 
     val server = if (serverChoice == CUSTOM) customServer.trim() else serverChoice
     val serverName = runCatching { android.net.Uri.parse(if ("://" in server) server else "https://$server").host }.getOrNull().orEmpty()
@@ -274,6 +275,10 @@ fun LoginScreen() {
                     discovered != null && mode == Mode.Login -> {
                         if (discovered.oauth) {
                             PrimaryButton(tr(if (busy) "auth.redirecting" else "auth.oidcLogin"), { signInWithBrowser() }, enabled = !busy)
+                            if (discovered.qrLogin) {
+                                SecondaryButton(tr("auth.qr.signInTitle"), { showQrSignIn = true }, enabled = !busy)
+                                if (showQrSignIn) QrSignInSheet(discovered.homeserverUrl) { showQrSignIn = false }
+                            }
                         }
                         if (discovered.password) {
                             WizardTextField(username, { username = it }, tr("auth.username"))

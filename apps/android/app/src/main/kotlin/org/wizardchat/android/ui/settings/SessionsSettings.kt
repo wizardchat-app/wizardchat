@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import kotlinx.coroutines.launch
 import org.wizardchat.android.LocalSession
 import org.wizardchat.android.matrix.accountManagementUrl
+import org.wizardchat.android.matrix.canLinkDevices
 import org.wizardchat.android.matrix.deleteDevices
 import org.wizardchat.android.matrix.deviceId
 import org.wizardchat.android.matrix.enableRecovery
@@ -46,6 +47,7 @@ import org.wizardchat.android.ui.SheetTopBar
 import org.wizardchat.android.ui.Spinner
 import org.wizardchat.android.ui.WizardSheet
 import org.wizardchat.android.ui.WizardTextField
+import org.wizardchat.android.ui.login.LinkDeviceSheet
 import org.wizardchat.android.ui.copyToClipboard
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
@@ -73,6 +75,8 @@ internal fun SessionsSettings(onBack: (() -> Unit)?, onDone: (() -> Unit)? = nul
     var newRecoveryKey by remember { mutableStateOf<String?>(null) }
     var removing by remember { mutableStateOf<DeviceInfo?>(null) }
     var detail by remember { mutableStateOf<String?>(null) }
+    var canLinkDevices by remember { mutableStateOf(false) }
+    var linkingDevice by remember { mutableStateOf(false) }
     val isVerified = session.encryption?.deviceVerified == true
     val recoveryDisabled = session.encryption?.recovery == "disabled"
 
@@ -107,7 +111,10 @@ internal fun SessionsSettings(onBack: (() -> Unit)?, onDone: (() -> Unit)? = nul
         }
     }
 
-    LaunchedEffect(Unit) { reload() }
+    LaunchedEffect(Unit) {
+        reload()
+        canLinkDevices = session.canLinkDevices()
+    }
 
     val current = devices.firstOrNull { it.deviceId == session.deviceId }
     val others = devices.filter { it.deviceId != session.deviceId }
@@ -145,6 +152,11 @@ internal fun SessionsSettings(onBack: (() -> Unit)?, onDone: (() -> Unit)? = nul
                     ActionRow(tr("settings.keyBackup.enterRecoveryKeyTitle"), "lock-open") { showRecoveryKeyEntry = true }
                 }
             }
+            if (canLinkDevices && isVerified) {
+                SettingsSection {
+                    ActionRow(tr("auth.qr.linkTitle"), "qr-code") { linkingDevice = true }
+                }
+            }
             SettingsSection(tr("settings.sessions.yourDevices"), tr("settings.sessions.devicesDescription")) {
                 if (others.isEmpty() && !loading) {
                     SettingsItem { Text(tr("settings.sessions.noSessionsFound"), style = wizardFont(WZ.FontSize.lg), color = theme.textMuted) }
@@ -159,6 +171,12 @@ internal fun SessionsSettings(onBack: (() -> Unit)?, onDone: (() -> Unit)? = nul
     }
 
     if (showRecoveryKeyEntry) RecoveryKeyEntrySheet { showRecoveryKeyEntry = false }
+    if (linkingDevice) {
+        LinkDeviceSheet {
+            linkingDevice = false
+            scope.launch { reload() }
+        }
+    }
     verification?.let { model ->
         VerificationSheet(model) {
             verification = null
