@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const LANGUAGES = ['en', 'de'];
+const LANGUAGES = ['en', 'de', 'uk'];
 const SKIN_COMPONENT_GROUP = 2;
 
 const data = Object.fromEntries(
