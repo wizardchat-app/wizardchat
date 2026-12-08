@@ -26,8 +26,9 @@ import {
   buildGalleryReactionMap,
   useReactionHandler,
   useGalleryReactionHandler,
-  getReactionSenderNames,
+  getReactionSenderIds,
 } from './reactions';
+import { ReactionDetails, type Reactor } from './ReactionDetails';
 import { useImagePacksContext } from '@/app/hooks/useImagePacks';
 import { emojiToShortcode } from '@/app/features/timeline/emojiData';
 import { togglePin } from './pinning';
@@ -539,6 +540,22 @@ export const Message = memo(function Message({
     t,
   ]);
 
+  const reactionShortcode = (r: { key: string; shortcode?: string | null }) =>
+    wrapShortcode(r.shortcode) ??
+    emojiToShortcode(r.key) ??
+    wrapShortcode(r.key.startsWith('mxc://') ? findMxcShortcode(imagePacks, r.key) : null) ??
+    r.key;
+
+  const reactionReactors = (key: string): Reactor[] =>
+    getReactionSenderIds(isGallery ? (galleryEvents ?? []) : [event], key).map((userId) => {
+      const member = members.get(userId);
+      return {
+        userId,
+        name: member?.displayName || formatUserId(userId),
+        avatarUrl: member?.avatarUrl ?? null,
+      };
+    });
+
   const handleReactionDelegate = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
       const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-reaction-key]');
@@ -840,40 +857,44 @@ export const Message = memo(function Message({
       >
         {Array.from(reactionMap.values())
           .sort((a, b) => b.count - a.count)
-          .map((r) => (
-            <Tooltip
-              key={r.key}
-              content={(() => {
-                const shortcode =
-                  wrapShortcode(r.shortcode) ??
-                  emojiToShortcode(r.key) ??
-                  wrapShortcode(
-                    r.key.startsWith('mxc://') ? findMxcShortcode(imagePacks, r.key) : null
-                  ) ??
-                  r.key;
-                const targetEvents = isGallery ? (galleryEvents ?? []) : [event];
-                const reactorNames = getReactionSenderNames(
-                  targetEvents,
-                  r.key,
-                  (userId) => members.get(userId)?.displayName
-                );
-                return t('timeline.reactedWith', {
-                  emoji: shortcode,
-                  names: formatReactors(reactorNames),
-                  count: reactorNames.length,
-                });
-              })()}
-            >
-              <button
-                type="button"
-                data-reaction-key={r.key}
-                className={r.isOwn ? css.reactionChipOwn : css.reactionChip}
+          .map((r) => {
+            const shortcode = reactionShortcode(r);
+            const reactors = reactionReactors(r.key);
+            return (
+              <Tooltip
+                key={r.key}
+                interactive
+                placement="top"
+                className={css.reactionDetailsTooltip}
+                content={
+                  <ReactionDetails
+                    client={client}
+                    emoji={
+                      shortcode === r.key && !r.key.startsWith('mxc://')
+                        ? null
+                        : renderReactionKey(r.key)
+                    }
+                    shortcode={shortcode}
+                    reactors={reactors}
+                  />
+                }
               >
-                {renderReactionKey(r.key)}
-                {r.count > 1 ? ` ${r.count}` : ''}
-              </button>
-            </Tooltip>
-          ))}
+                <button
+                  type="button"
+                  data-reaction-key={r.key}
+                  className={r.isOwn ? css.reactionChipOwn : css.reactionChip}
+                  aria-label={t('timeline.reactedWith', {
+                    emoji: shortcode,
+                    names: formatReactors(reactors.map((u) => u.name)),
+                    count: reactors.length,
+                  })}
+                >
+                  {renderReactionKey(r.key)}
+                  {r.count > 1 ? ` ${r.count}` : ''}
+                </button>
+              </Tooltip>
+            );
+          })}
         <button
           type="button"
           className={css.reactionQuickAdd}

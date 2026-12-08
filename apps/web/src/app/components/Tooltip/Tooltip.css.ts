@@ -62,3 +62,7 @@ export const arrowRight = style({
   borderBottom: '4px solid transparent',
   borderLeft: `4px solid ${vars.color.accent}`, // eslint-disable-line rtl/logical-properties
 });
+
+export const tooltipInteractive = style({
+  pointerEvents: 'auto',
+});

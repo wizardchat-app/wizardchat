@@ -2,7 +2,6 @@ import { useTranslation } from 'react-i18next';
 import type { RoomTimeline } from '@wizardchat/core';
 import { useToast } from '@/app/hooks/useToast';
 import { getErrorMessage } from '@/util/error';
-import { formatUserId } from '@/util/matrix';
 import type { EventEntry } from './entry';
 
 const pending = new Set<string>();
@@ -29,14 +28,6 @@ export function getReactionSenderIds(events: EventEntry[], key: string): string[
     }
   }
   return senders;
-}
-
-export function getReactionSenderNames(
-  events: EventEntry[],
-  key: string,
-  nameOf: (userId: string) => string | null | undefined
-): string[] {
-  return getReactionSenderIds(events, key).map((id) => nameOf(id) ?? formatUserId(id));
 }
 
 export function buildReactionMap(event: EventEntry): Map<string, Reaction> {

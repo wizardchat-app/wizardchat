@@ -1030,6 +1030,77 @@ export const reactionImg = style({
   objectFit: 'contain',
 });
 
+export const reactionDetailsTooltip = style({
+  display: 'flex',
+  flexDirection: 'column',
+  padding: '8px',
+  borderRadius: vars.radius.md,
+  whiteSpace: 'normal',
+  maxWidth: '240px',
+  maxHeight: '260px',
+});
+
+export const reactionDetails = style({
+  display: 'flex',
+  flexDirection: 'column',
+  minHeight: 0,
+});
+
+export const reactionDetailsHeader = style({
+  display: 'flex',
+  alignItems: 'center',
+  gap: '8px',
+  padding: '2px 8px 8px',
+  marginBottom: '4px',
+  borderBottom: `1px solid ${vars.color.border}`,
+  minWidth: 0,
+});
+
+export const reactionDetailsEmoji = style({
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  flexShrink: 0,
+  width: '28px',
+  height: '28px',
+  fontSize: '26px',
+  lineHeight: 1,
+});
+
+globalStyle(`${reactionDetailsEmoji} img`, { width: '28px', height: '28px' });
+
+export const reactionDetailsShortcode = style({
+  fontSize: chatSize(0.85),
+  fontWeight: 600,
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+});
+
+export const reactionDetailsList = style({
+  listStyle: 'none',
+  margin: 0,
+  padding: 0,
+  minHeight: 0,
+  overflowY: 'auto',
+});
+
+export const reactionDetailsRow = style({
+  display: 'flex',
+  alignItems: 'center',
+  gap: '8px',
+  padding: '5px 8px',
+  minWidth: 0,
+});
+
+export const reactionDetailsName = style({
+  fontSize: chatSize(0.85),
+  fontWeight: 500,
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+});
+
 const EMOJI_GLYPH_URI =
   "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath fill='%238e8ea8' d='M174.92,156c-10.29,17.79-27.39,28-46.92,28s-36.63-10.2-46.93-28a8,8,0,1,1,13.86-8c7.46,12.91,19.2,20,33.07,20s25.61-7.1,33.08-20a8,8,0,1,1,13.84,8ZM232,128a104.35,104.35,0,0,1-4.56,30.56,8,8,0,0,1-2,3.31l-63.57,63.57a7.9,7.9,0,0,1-3.3,2A104,104,0,1,1,232,128Zm-16,0a87.89,87.89,0,1,0-64,84.69L212.69,152A88.05,88.05,0,0,0,216,128ZM92,120a12,12,0,1,0-12-12A12,12,0,0,0,92,120Zm72-24a12,12,0,1,0,12,12A12,12,0,0,0,164,96Z'/%3E%3C/svg%3E";
 
