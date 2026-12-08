@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useMemo } from 'react';
 import { useAtom, useSetAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import { UserPlusIcon } from '@phosphor-icons/react';
@@ -8,7 +8,7 @@ import { useToast } from '@/app/hooks/useToast';
 import { getErrorMessage } from '@/util/error';
 import { isInviteBlockedError } from '@/app/hooks/useInviteBlocking';
 import { formatUserId } from '@/util/matrix';
-import { useRoom } from '@/app/data';
+import { useMembers, useRoom } from '@/app/data';
 import { Modal } from '@/app/components/Modal';
 import { Button } from '@/app/components/Button';
 import { UserPickerInput } from './UserPickerInput';
@@ -25,6 +25,8 @@ export function InviteModal() {
 
   const isOpen = !!state;
   const room = useRoom(state?.roomId);
+  const { data: members } = useMembers(state?.roomId);
+  const memberIds = useMemo(() => new Set(members?.map((m) => m.userId)), [members]);
 
   // Defensive guard, you can only invite others to a room you have actually
   // joined. If somehow opened for an invited/left room, close immediately.
@@ -120,6 +122,7 @@ export function InviteModal() {
           onSubmit={() => void handleInvite()}
           label={t('invite.userId')}
           autoFocus
+          excludeUserIds={memberIds}
         />
       )}
     </Modal>
