@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { vars } from '@/theme/vars.css';
 import { Waveform } from '../Waveform/Waveform';
 import * as css from './VoiceMessagePlayer.css';
+import { inlineRatio } from '@/i18n/direction';
 
 interface Props {
   src: string | null;
@@ -151,8 +152,7 @@ export function VoiceMessagePlayer({ src, loadSrc, waveform: waveformProp, durat
       const audio = audioRef.current;
       if (!audio || !duration || duration <= 0) return;
       const rect = e.currentTarget.getBoundingClientRect();
-      const x = e.clientX - rect.left;
-      const ratio = Math.max(0, Math.min(1, x / rect.width));
+      const ratio = inlineRatio(e.clientX, rect);
       audio.currentTime = ratio * duration;
       setCurrentTime(audio.currentTime);
     },

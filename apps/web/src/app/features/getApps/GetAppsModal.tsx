@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import {
   AndroidLogoIcon,
   AppleLogoIcon,
-  ArrowSquareOutIcon,
   CaretDownIcon,
   CheckCircleIcon,
   DownloadSimpleIcon,
@@ -12,6 +11,7 @@ import {
   LinuxLogoIcon,
   WindowsLogoIcon,
 } from '@phosphor-icons/react';
+import { ArrowSquareOutIcon } from '@/app/components/icons/directional';
 import { Dialog } from '@/app/components/Dialog/Dialog';
 import { Popover } from '@/app/components/Popover';
 import { getAppsOpenAtom } from '@/app/store/atoms';

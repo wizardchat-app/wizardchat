@@ -169,7 +169,9 @@ function AttachmentTile({
 
       <div className={css.meta}>
         <Tooltip content={file.name} multiline>
-          <span className={css.name}>{file.name}</span>
+          <span className={css.name}>
+            <bdi>{file.name}</bdi>
+          </span>
         </Tooltip>
         {oversized ? (
           <span className={css.detailError}>

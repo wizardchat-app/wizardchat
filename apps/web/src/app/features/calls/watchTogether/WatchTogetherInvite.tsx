@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useAtom, useSetAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
-import { ArrowSquareOutIcon, MinusIcon, YoutubeLogoIcon } from '@phosphor-icons/react';
+import { MinusIcon, YoutubeLogoIcon } from '@phosphor-icons/react';
+import { ArrowSquareOutIcon } from '@/app/components/icons/directional';
 import { Tooltip } from '@/app/components/Tooltip';
 import {
   expectedPosition,

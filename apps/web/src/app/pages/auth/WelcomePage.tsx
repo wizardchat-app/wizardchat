@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { ArrowLeftIcon, GlobeSimpleIcon } from '@phosphor-icons/react';
+import { GlobeSimpleIcon } from '@phosphor-icons/react';
+import { ArrowLeftIcon } from '@/app/components/icons/directional';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useSetAtom } from 'jotai';

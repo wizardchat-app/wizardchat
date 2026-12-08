@@ -40,10 +40,10 @@ globalStyle(`${body} p`, { margin: '0 0 12px' });
 
 globalStyle(`${body} ul, ${body} ol`, {
   margin: '0 0 12px',
-  paddingLeft: '1.25em',
+  paddingInlineStart: '1.25em',
 });
 
-globalStyle(`${body} li`, { marginBottom: '6px', paddingLeft: '2px' });
+globalStyle(`${body} li`, { marginBottom: '6px', paddingInlineStart: '2px' });
 
 globalStyle(`${body} li::marker`, { color: vars.color.textMuted });
 
@@ -73,7 +73,7 @@ export const changelogLink = style({
   display: 'inline-flex',
   alignItems: 'center',
   gap: '6px',
-  marginLeft: 'auto',
+  marginInlineStart: 'auto',
   fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
   textDecoration: 'none',

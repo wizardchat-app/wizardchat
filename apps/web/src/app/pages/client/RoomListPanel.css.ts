@@ -12,7 +12,7 @@ export const roomListPanel = style({
   display: 'flex',
   flexDirection: 'column',
   height: '100%',
-  borderRight: `1px solid ${vars.color.border}`,
+  borderInlineEnd: `1px solid ${vars.color.border}`,
   flexShrink: 1,
   minWidth: `${ROOM_LIST_WIDTH_MIN}px`,
 });
@@ -69,7 +69,7 @@ export const overviewItem = style({
   border: 'none',
   background: 'none',
   fontFamily: 'inherit',
-  textAlign: 'left',
+  textAlign: 'start',
 });
 
 export const overviewIcon = style({
@@ -133,7 +133,8 @@ export const subspaceCategoryHeader = style({
   zoom: uiZoom,
   display: 'flex',
   alignItems: 'center',
-  padding: '1px 8px 1px 4px',
+  paddingBlock: '1px',
+  paddingInline: '4px 8px',
   marginTop: '2px',
   borderRadius: vars.radius.sm,
   cursor: 'pointer',
@@ -166,7 +167,7 @@ export const subspaceToggle = style({
   color: 'inherit',
   font: 'inherit',
   letterSpacing: 'inherit',
-  textAlign: 'left',
+  textAlign: 'start',
   cursor: 'pointer',
   userSelect: 'none',
   selectors: {
@@ -193,7 +194,7 @@ export const subspaceName = style({
   overflow: 'hidden',
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
-  textAlign: 'left',
+  textAlign: 'start',
 });
 
 export const subspaceSpacer = style({
@@ -249,7 +250,7 @@ export const subspaceAddButton = style({
   selectors: {
     [`${subspaceCategoryHeader}:hover &`]: {
       width: '18px',
-      marginLeft: '6px',
+      marginInlineStart: '6px',
       opacity: '1',
       pointerEvents: 'auto',
     },
@@ -258,7 +259,7 @@ export const subspaceAddButton = style({
     },
     '&:focus-visible': {
       width: '18px',
-      marginLeft: '6px',
+      marginInlineStart: '6px',
       opacity: '1',
       pointerEvents: 'auto',
       outline: `1px solid ${vars.color.accent}`,
@@ -270,7 +271,7 @@ export const subspaceAddButton = style({
   '@media': {
     '(pointer: coarse)': {
       width: '18px',
-      marginLeft: '6px',
+      marginInlineStart: '6px',
       opacity: '1',
       pointerEvents: 'auto',
     },
@@ -284,7 +285,7 @@ export const bottomDock = style({
   flexDirection: 'column',
   flexShrink: 0,
   margin: '8px',
-  marginLeft: '-56px',
+  marginInlineStart: '-56px',
   borderRadius: vars.radius.md,
   border: `1px solid ${vars.color.border}`,
   backgroundColor: vars.color.bgTertiary,

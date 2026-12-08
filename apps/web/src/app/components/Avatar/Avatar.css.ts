@@ -93,7 +93,7 @@ export const presenceDotXs = style([
     width: '9px',
     height: '9px',
     bottom: '-1px',
-    right: '-1px',
+    insetInlineEnd: '-1px',
   },
 ]);
 
@@ -103,7 +103,7 @@ export const presenceDotSm = style([
     width: '12px',
     height: '12px',
     bottom: '-2px',
-    right: '-2px',
+    insetInlineEnd: '-2px',
   },
 ]);
 
@@ -113,7 +113,7 @@ export const presenceDotMd = style([
     width: '15px',
     height: '15px',
     bottom: '-1px',
-    right: '-1px',
+    insetInlineEnd: '-1px',
   },
 ]);
 
@@ -123,7 +123,7 @@ export const presenceDotLg = style([
     width: '18px',
     height: '18px',
     bottom: '0px',
-    right: '0px',
+    insetInlineEnd: '0px',
   },
 ]);
 
@@ -133,7 +133,7 @@ export const presenceDotXl = style([
     width: '21px',
     height: '21px',
     bottom: '1px',
-    right: '1px',
+    insetInlineEnd: '1px',
   },
 ]);
 
@@ -143,7 +143,7 @@ export const presenceDotFill = style([
     width: '15px',
     height: '15px',
     bottom: '-1px',
-    right: '-1px',
+    insetInlineEnd: '-1px',
   },
 ]);
 

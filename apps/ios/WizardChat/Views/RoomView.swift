@@ -929,6 +929,7 @@ struct MessageRow: View {
     private var messageContent: some View {
         if isText {
             textContent
+                .environment(\.fillsMessageWidth, !isClassic)
                 .font(.wizard(WZ.FontSize.lg * (isEmojiOnly ? 2.5 : 1) * scale))
                 .lineSpacing(3 * scale)
                 .tint(theme.linkColor)
@@ -1009,6 +1010,7 @@ struct MessageRow: View {
              + Text(entry.isEdited ? editedLink : "")
                 .font(.wizard(WZ.FontSize.xs * scale))
                 .foregroundColor(theme.textMuted))
+                .contentDirection(of: isEmote ? entry.senderName + body : body)
                 .environment(\.openURL, OpenURLAction { url in
                     if url == Self.editedURL {
                         actions?.editHistory(entry)
@@ -1163,7 +1165,7 @@ struct SwipeToReplyGesture: UIGestureRecognizerRepresentable {
 
     func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
         switch recognizer.state {
-        case .changed: onChange(recognizer.translation(in: recognizer.view).x)
+        case .changed: onChange(recognizer.translation(in: recognizer.view).x * Self.leadingSign(recognizer.view))
         case .ended, .cancelled, .failed: onEnd()
         default: break
         }
@@ -1173,8 +1175,12 @@ struct SwipeToReplyGesture: UIGestureRecognizerRepresentable {
         func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
             guard let pan = recognizer as? UIPanGestureRecognizer else { return true }
             let velocity = pan.velocity(in: pan.view)
-            return velocity.x > 0 && abs(velocity.x) > abs(velocity.y) * 1.6
+            return velocity.x * SwipeToReplyGesture.leadingSign(pan.view) > 0 && abs(velocity.x) > abs(velocity.y) * 1.6
         }
+    }
+
+    static func leadingSign(_ view: UIView?) -> CGFloat {
+        view?.effectiveUserInterfaceLayoutDirection == .rightToLeft ? -1 : 1
     }
 }
 
@@ -1349,6 +1355,19 @@ struct RichStyle {
     var onAccent = false
 }
 
+extension RichBlock {
+    var plainText: String {
+        switch self {
+        case .paragraph(let paragraph): paragraph.spans.map(\.text).joined()
+        case .heading(let heading): heading.spans.map(\.text).joined()
+        case .quote(let quote): quote.blocks.map(\.plainText).joined(separator: "\n")
+        case .itemList(let list): list.items.flatMap { $0 }.map(\.plainText).joined(separator: "\n")
+        case .code(let code): code.text
+        case .rule: ""
+        }
+    }
+}
+
 /// A formatted message as the web shows it: paragraphs, headings, quotes, lists and code blocks
 struct RichBlocksView: View {
     let blocks: [RichBlock]
@@ -1374,11 +1393,13 @@ private struct RichBlockView: View {
         case .paragraph(let paragraph):
             RichText(spans: paragraph.spans, style: style)
                 .fixedSize(horizontal: false, vertical: true)
+                .contentDirection(of: block.plainText)
         case .heading(let heading):
             RichText(spans: heading.spans, style: style)
                 .font(.wizard((heading.level <= 1 ? WZ.FontSize.xxl : heading.level == 2 ? WZ.FontSize.xl : WZ.FontSize.lg)
                               * style.scale, .bold))
                 .fixedSize(horizontal: false, vertical: true)
+                .contentDirection(of: block.plainText)
         case .quote(let quote):
             HStack(alignment: .top, spacing: WZ.Space.space4) {
                 RoundedRectangle(cornerRadius: WZ.Radius.xs).fill(theme.border).frame(width: WZ.Space.space1)
@@ -1386,6 +1407,7 @@ private struct RichBlockView: View {
                     .foregroundStyle(theme.textSecondary)
             }
             .fixedSize(horizontal: false, vertical: true)
+            .contentDirection(of: block.plainText)
         case .itemList(let list):
             VStack(alignment: .leading, spacing: WZ.Space.space2 * style.scale) {
                 ForEach(Array(list.items.enumerated()), id: \.offset) { index, item in
@@ -1397,6 +1419,7 @@ private struct RichBlockView: View {
                     }
                 }
             }
+            .contentDirection(of: block.plainText)
         case .code(let code):
             ScrollView(.horizontal, showsIndicators: false) {
                 Text(code.text)

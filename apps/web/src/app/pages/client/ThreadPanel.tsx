@@ -5,12 +5,12 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { TimelineEntry, WizardClient } from '@wizardchat/core';
 import {
   XIcon,
-  ArrowLeftIcon,
   ArrowsInSimpleIcon,
   ArrowsOutSimpleIcon,
   UploadIcon,
   ChatDotsIcon,
 } from '@phosphor-icons/react';
+import { ArrowLeftIcon } from '@/app/components/icons/directional';
 import { Tooltip } from '@/app/components/Tooltip';
 import { formatUserId } from '@/util/matrix';
 import { useToast } from '@/app/hooks/useToast';

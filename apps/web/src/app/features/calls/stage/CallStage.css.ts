@@ -1,6 +1,7 @@
 import { globalStyle, keyframes, style } from '@vanilla-extract/css';
 import { vars } from '@/theme/vars.css';
 import { fast } from '@/theme/animations.css';
+import { inlineEndSide } from '@/theme/direction.css';
 
 const CONTROL_BAR_SPACE = 76;
 const DISCORD_SPEAKING = '#23a55a';
@@ -193,7 +194,7 @@ export const mirrored = style({ transform: 'scaleX(-1)' });
 
 export const label = style({
   position: 'absolute',
-  left: '8px',
+  insetInlineStart: '8px',
   bottom: '8px',
   maxWidth: 'calc(100% - 16px)',
   display: 'flex',
@@ -218,7 +219,7 @@ export const mutedIcon = style({ flexShrink: 0, color: '#f23f43' });
 export const liveRow = style({
   position: 'absolute',
   top: '8px',
-  left: '8px',
+  insetInlineStart: '8px',
   display: 'flex',
   alignItems: 'center',
   gap: '6px',
@@ -274,7 +275,7 @@ export const keyMissing = style({
 export const badge = style({
   position: 'absolute',
   top: '8px',
-  left: '8px',
+  insetInlineStart: '8px',
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
@@ -295,7 +296,7 @@ const pop = keyframes({
 export const reaction = style({
   position: 'absolute',
   top: '8px',
-  right: '10px',
+  insetInlineEnd: '10px',
   fontSize: vars.font.size.display,
   animation: `${pop} 3s ease-out forwards`,
   pointerEvents: 'none',
@@ -391,7 +392,7 @@ export const bubbleRingSoundboard = style([
 
 export const bubbleMuted = style({
   position: 'absolute',
-  right: '6px',
+  insetInlineEnd: '6px',
   bottom: '6px',
   display: 'flex',
   alignItems: 'center',
@@ -407,14 +408,14 @@ export const bubbleMuted = style({
 
 export const bubbleHand = style({
   position: 'absolute',
-  left: '-4px',
+  insetInlineStart: '-4px',
   top: '-4px',
   fontSize: '1.1rem',
 });
 
 export const bubbleReaction = style([
   reaction,
-  { top: '-10px', right: '-14px', fontSize: vars.font.size.xxl },
+  { top: '-10px', insetInlineEnd: '-14px', fontSize: vars.font.size.xxl },
 ]);
 
 export const previewHidden = style({
@@ -432,7 +433,7 @@ export const empty = style({
 
 export const tileMenuBtn = style({
   position: 'absolute',
-  right: '8px',
+  insetInlineEnd: '8px',
   bottom: '8px',
   zIndex: 3,
   display: 'flex',
@@ -455,7 +456,7 @@ globalStyle(`${tile}:hover ${tileMenuBtn}`, { opacity: 1 });
 
 export const videoHiddenBadge = style({
   position: 'absolute',
-  right: '8px',
+  insetInlineEnd: '8px',
   bottom: '8px',
   zIndex: 3,
   display: 'flex',
@@ -468,7 +469,7 @@ export const videoHiddenBadge = style({
   color: '#fff',
 });
 
-export const tileMenuBtnShifted = style([tileMenuBtn, { right: '42px' }]);
+export const tileMenuBtnShifted = style([tileMenuBtn, { insetInlineEnd: '42px' }]);
 
 export const watchOverlay = style({
   position: 'absolute',
@@ -585,7 +586,7 @@ export const volumeRange = style({
 const rangeTrack = {
   height: '4px',
   borderRadius: vars.radius.xs,
-  background: `linear-gradient(to right, ${vars.color.accent} var(--volume, 100%), ${vars.color.border} var(--volume, 100%))`,
+  background: `linear-gradient(to ${inlineEndSide}, ${vars.color.accent} var(--volume, 100%), ${vars.color.border} var(--volume, 100%))`,
 };
 const rangeThumb = {
   appearance: 'none',
@@ -623,7 +624,7 @@ export const userMenuItem = style({
   background: 'none',
   color: vars.color.textPrimary,
   fontSize: vars.font.size.md,
-  textAlign: 'left',
+  textAlign: 'start',
   cursor: 'pointer',
   transition: `background-color ${fast}`,
   ':hover': { backgroundColor: vars.color.bgHover },
@@ -672,7 +673,7 @@ export const connecting = style({ opacity: 0.5 });
 
 export const bubbleConnecting = style({
   position: 'absolute',
-  left: '6px',
+  insetInlineStart: '6px',
   bottom: '6px',
   display: 'flex',
   alignItems: 'center',

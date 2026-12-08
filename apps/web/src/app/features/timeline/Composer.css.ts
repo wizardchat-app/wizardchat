@@ -2,6 +2,7 @@ import { keyframes, style, globalStyle } from '@vanilla-extract/css';
 import { backdrop } from '@/theme/backdrop';
 import { vars } from '@/theme/vars.css';
 import { fast, med } from '@/theme/animations.css';
+import { flipX } from '@/theme/direction';
 
 export const composerWrap = style({
   ...backdrop('secondary'),
@@ -27,7 +28,8 @@ export const replyPreview = style({
   alignItems: 'center',
   gap: '8px',
   minWidth: 0,
-  padding: '6px 8px 6px 14px',
+  paddingBlock: '6px',
+  paddingInline: '14px 8px',
   borderBottom: `1px solid ${vars.color.border}`,
   fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
@@ -51,7 +53,7 @@ export const replyName = style({
 });
 
 export const replySnippet = style({
-  marginLeft: '6px',
+  marginInlineStart: '6px',
 });
 
 export const statusStrip = style([replyPreview, { position: 'relative' }]);
@@ -64,13 +66,13 @@ export const statusName = style({
 });
 
 export const statusMeta = style({
-  marginLeft: '6px',
+  marginInlineStart: '6px',
 });
 
 export const uploadProgressTrack = style({
   position: 'absolute',
-  left: '14px',
-  right: '8px',
+  insetInlineStart: '14px',
+  insetInlineEnd: '8px',
   bottom: '4px',
   height: '3px',
   borderRadius: vars.radius.xs,
@@ -87,8 +89,8 @@ export const uploadProgressFill = style({
 
 // Browsers don't report upload progress to the core, so until a real number arrives the bar just moves
 const indeterminateSlide = keyframes({
-  '0%': { transform: 'translateX(-100%)' },
-  '100%': { transform: 'translateX(250%)' },
+  '0%': { transform: `translateX(${flipX('-100%')})` },
+  '100%': { transform: `translateX(${flipX('250%')})` },
 });
 
 export const uploadProgressIndeterminate = style({
@@ -100,7 +102,7 @@ export const uploadProgressIndeterminate = style({
 });
 
 export const replyCancel = style({
-  marginLeft: 'auto',
+  marginInlineStart: 'auto',
   background: 'none',
   border: 'none',
   color: vars.color.textMuted,
@@ -124,7 +126,7 @@ export const inputArea = style({
 export const floatingToolbar = style({
   position: 'absolute',
   bottom: '100%',
-  left: 0,
+  insetInlineStart: 0,
   marginBottom: `${TOOLBAR_GAP}px`,
   display: 'flex',
   alignItems: 'center',
@@ -268,8 +270,8 @@ globalStyle(`${richEditor} p`, { margin: 0 });
 globalStyle(`${richEditor} p + p`, { marginTop: '2px' });
 globalStyle(`${richEditor} blockquote`, {
   margin: '2px 0',
-  paddingLeft: '10px',
-  borderLeft: `3px solid ${vars.color.accent}`,
+  paddingInlineStart: '10px',
+  borderInlineStart: `3px solid ${vars.color.accent}`,
   color: vars.color.textMuted,
 });
 globalStyle(`${richEditor} pre`, {
@@ -299,7 +301,7 @@ globalStyle(`${richEditor} [data-slate-placeholder]`, {
   userSelect: 'none',
   opacity: '1 !important',
   top: '6px !important',
-  left: '8px !important',
+  insetInlineStart: '8px !important',
   whiteSpace: 'nowrap',
   overflow: 'hidden',
   textOverflow: 'ellipsis',
@@ -385,7 +387,7 @@ export const moreBtnActive = style([
 export const linkPopover = style({
   position: 'absolute',
   bottom: TOOLBAR_ABOVE,
-  left: 0,
+  insetInlineStart: 0,
   zIndex: 5000,
   display: 'flex',
   flexDirection: 'column',

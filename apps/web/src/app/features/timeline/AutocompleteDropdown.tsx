@@ -139,7 +139,9 @@ export function AutocompleteDropdown({
                   client={client}
                   size="sm"
                 />
-                <span className={css.mentionName}>{suggestion.name}</span>
+                <span className={css.mentionName}>
+                  <bdi>{suggestion.name}</bdi>
+                </span>
                 <span className={css.mentionId}>
                   {suggestion.isSpace ? t('explore.typeSpace') : (suggestion.alias ?? '')}
                 </span>
@@ -159,7 +161,9 @@ export function AutocompleteDropdown({
                   client={client}
                   size="sm"
                 />
-                <span className={css.mentionName}>{roomName}</span>
+                <span className={css.mentionName}>
+                  <bdi>{roomName}</bdi>
+                </span>
                 <span className={css.mentionId}>{t('timeline.roomMentionNotify')}</span>
               </div>
             );
@@ -183,7 +187,9 @@ export function AutocompleteDropdown({
                 size="sm"
                 placeholder="logo"
               />
-              <span className={css.mentionName}>{suggestion.displayName}</span>
+              <span className={css.mentionName}>
+                <bdi>{suggestion.displayName}</bdi>
+              </span>
               <span className={css.mentionId}>{suggestion.userId}</span>
             </div>
           );

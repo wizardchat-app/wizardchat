@@ -40,24 +40,24 @@ export const inputWrap = style({
 });
 
 export const inputWithToggle = style({
-  paddingRight: '40px',
+  paddingInlineEnd: '40px',
 });
 
 export const passwordToggle = style({
   position: 'absolute',
   top: '50%',
-  right: '6px',
+  insetInlineEnd: '6px',
   transform: 'translateY(-50%)',
 });
 
 export const inputWithLeadingIcon = style({
-  paddingLeft: '32px',
+  paddingInlineStart: '32px',
 });
 
 export const leadingIcon = style({
   position: 'absolute',
   top: '50%',
-  left: '10px',
+  insetInlineStart: '10px',
   transform: 'translateY(-50%)',
   display: 'flex',
   alignItems: 'center',

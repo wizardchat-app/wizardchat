@@ -8,8 +8,8 @@ export const row = style({
 
 export const dropBlock = style({
   position: 'absolute',
-  left: 0,
-  right: 0,
+  insetInlineStart: 0,
+  insetInlineEnd: 0,
   borderRadius: vars.radius.sm,
   border: `2px dotted ${vars.color.accent}`,
   backgroundColor: `color-mix(in srgb, ${vars.color.accent} 14%, transparent)`,
@@ -18,8 +18,8 @@ export const dropBlock = style({
 
 export const insertLine = style({
   position: 'absolute',
-  left: '8px',
-  right: '8px',
+  insetInlineStart: '8px',
+  insetInlineEnd: '8px',
   height: 0,
   borderTop: `2px dotted ${vars.color.accent}`,
   pointerEvents: 'none',

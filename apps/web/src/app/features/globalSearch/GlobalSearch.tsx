@@ -5,7 +5,6 @@ import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import {
-  ArrowRightIcon,
   ChatCircleIcon,
   CompassIcon,
   GearIcon,
@@ -15,6 +14,7 @@ import {
   SpeakerHighIcon,
   StackIcon,
 } from '@phosphor-icons/react';
+import { ArrowRightIcon } from '@/app/components/icons/directional';
 import {
   currentRoomIdAtom,
   exploreOpenAtom,

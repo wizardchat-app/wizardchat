@@ -43,7 +43,9 @@ function UserRow({
         placeholder="logo"
       />
       <div className={css.itemInfo}>
-        <span className={css.displayName}>{suggestion.displayName}</span>
+        <span className={css.displayName}>
+          <bdi>{suggestion.displayName}</bdi>
+        </span>
         <span className={css.userId}>{suggestion.userId}</span>
       </div>
     </div>

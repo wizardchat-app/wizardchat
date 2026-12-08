@@ -1,13 +1,8 @@
 import { useState, useRef, useCallback, useMemo, KeyboardEvent } from 'react';
 import { useQuery, useQueries, keepPreviousData } from '@tanstack/react-query';
 import type { PublicRoom, WizardClient as MatrixClient } from '@wizardchat/core';
-import {
-  MagnifyingGlassIcon,
-  CompassIcon,
-  UsersIcon,
-  ArrowRightIcon,
-  ArrowLeftIcon,
-} from '@phosphor-icons/react';
+import { MagnifyingGlassIcon, CompassIcon, UsersIcon } from '@phosphor-icons/react';
+import { ArrowRightIcon, ArrowLeftIcon } from '@/app/components/icons/directional';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useAtom } from 'jotai';
@@ -109,7 +104,11 @@ function RoomCard({
         </span>
       </div>
 
-      {topic && <p className={css.cardTopic}>{topic}</p>}
+      {topic && (
+        <p dir="auto" className={css.cardTopic}>
+          {topic}
+        </p>
+      )}
 
       <div className={css.cardFooter}>
         <span className={css.cardMembers}>

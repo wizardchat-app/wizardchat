@@ -11,6 +11,7 @@ import {
 } from '@floating-ui/dom';
 import { useCoarsePointer } from '@/app/hooks/useCoarsePointer';
 import * as css from './Tooltip.css';
+import { logicalPlacement } from '@/i18n/direction';
 
 interface TooltipProps {
   content: React.ReactNode;
@@ -76,7 +77,7 @@ export const Tooltip = memo(function Tooltip({
     const cleanup = autoUpdate(triggerRef.current, tooltipRef.current, () => {
       if (!triggerRef.current || !tooltipRef.current) return;
       computePosition(triggerRef.current, tooltipRef.current, {
-        placement,
+        placement: logicalPlacement(placement),
         middleware: [
           offset(8),
           flip(),

@@ -1,5 +1,6 @@
 import type { KeyboardEvent } from 'react';
 import { Editor, Transforms, Element } from 'slate';
+import { ReactEditor } from 'slate-react';
 import type { CustomEditor, CustomElement, HeadingLevel, ListType } from './types';
 import { IS_MAC } from '@/app/util/platform';
 
@@ -13,6 +14,27 @@ function moveByLine(editor: CustomEditor, e: KeyboardEvent, reverse: boolean): b
   if (e.shiftKey) options.edge = 'focus';
   Transforms.move(editor, options);
   return true;
+}
+
+function blockIsRtl(editor: CustomEditor): boolean {
+  const focus = editor.selection?.focus;
+  if (!focus) return false;
+  const block = Editor.above(editor, {
+    at: focus,
+    match: (n) => Element.isElement(n) && Editor.isBlock(editor, n),
+  });
+  try {
+    const node = block
+      ? ReactEditor.toDOMNode(editor, block[0])
+      : ReactEditor.toDOMNode(editor, editor);
+    return getComputedStyle(node).direction === 'rtl';
+  } catch {
+    return false;
+  }
+}
+
+function isBackwardArrow(editor: CustomEditor, key: string): boolean {
+  return (key === 'ArrowLeft') !== blockIsRtl(editor);
 }
 
 function moveToDocumentEdge(editor: CustomEditor, e: KeyboardEvent, start: boolean): boolean {
@@ -38,7 +60,7 @@ export function handleEditorKeyDown(e: KeyboardEvent, editor: CustomEditor): boo
   }
 
   if (IS_MAC && isMod(e) && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
-    return moveByLine(editor, e, e.key === 'ArrowLeft');
+    return moveByLine(editor, e, isBackwardArrow(editor, e.key));
   }
 
   const isArrow = e.key === 'ArrowLeft' || e.key === 'ArrowRight';
@@ -46,7 +68,7 @@ export function handleEditorKeyDown(e: KeyboardEvent, editor: CustomEditor): boo
     e.preventDefault();
     Transforms.move(editor, {
       unit: 'character',
-      reverse: e.key === 'ArrowLeft',
+      reverse: isBackwardArrow(editor, e.key),
       edge: 'focus',
     });
     return true;
@@ -77,7 +99,7 @@ export function handleEditorKeyDown(e: KeyboardEvent, editor: CustomEditor): boo
     e.preventDefault();
     Transforms.move(editor, {
       unit: 'word',
-      reverse: e.key === 'ArrowLeft',
+      reverse: isBackwardArrow(editor, e.key),
       edge: 'focus',
     });
     return true;

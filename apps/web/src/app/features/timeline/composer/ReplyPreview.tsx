@@ -1,6 +1,7 @@
 import { Trans, useTranslation } from 'react-i18next';
 import type { WizardClient as MatrixClient } from '@wizardchat/core';
-import { ArrowBendUpLeftIcon, XIcon } from '@phosphor-icons/react';
+import { XIcon } from '@phosphor-icons/react';
+import { ArrowBendUpLeftIcon } from '@/app/components/icons/directional';
 import { Tooltip } from '@/app/components/Tooltip';
 import { formatUserId } from '@/util/matrix';
 import { useUsernameColor } from '@/app/hooks/useUsernameColor';

@@ -4,11 +4,10 @@ import type { WizardClient } from '@wizardchat/core';
 import {
   ArrowClockwiseIcon,
   CaretDownIcon,
-  CaretRightIcon,
   CodeIcon,
-  PaperPlaneTiltIcon,
   PencilSimpleIcon,
 } from '@phosphor-icons/react';
+import { CaretRightIcon, PaperPlaneTiltIcon } from '@/app/components/icons/directional';
 import { Modal } from '@/app/components/Modal';
 import { Button, CopyButton } from '@/app/components/Button';
 import { Input, Textarea } from '@/app/components/Input';

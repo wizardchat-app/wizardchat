@@ -7,9 +7,8 @@ import {
   QuotesIcon,
   LinkIcon,
   TextHIcon,
-  ListBulletsIcon,
-  ListNumbersIcon,
 } from '@phosphor-icons/react';
+import { ListBulletsIcon, ListNumbersIcon } from '@/app/components/icons/directional';
 import { Tooltip } from '@/app/components/Tooltip';
 import { LabelWithKeys } from '@/app/components/KeyCaps';
 import { MODIFIER_KEY, SHIFT_KEY } from '@/app/util/platform';

@@ -171,7 +171,9 @@ export function SoundsPanel({ client, roomId }: { client: WizardClient; roomId: 
                   )}
                 </div>
                 <div className={css.packCardInfo}>
-                  <span className={css.packCardName}>{pack.name}</span>
+                  <span className={css.packCardName}>
+                    <bdi>{pack.name}</bdi>
+                  </span>
                   <span className={css.packCardMeta}>
                     {t('room.settings.sounds.soundCount', { count: pack.sounds.length })}
                   </span>

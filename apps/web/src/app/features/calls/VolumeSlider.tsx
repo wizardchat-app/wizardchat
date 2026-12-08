@@ -54,7 +54,7 @@ export function VolumeSlider({
       {dragging && (
         <span
           className={css.bubble}
-          style={{ left: `calc(${THUMB / 2}px + (100% - ${THUMB}px) * ${ratio})` }}
+          style={{ insetInlineStart: `calc(${THUMB / 2}px + (100% - ${THUMB}px) * ${ratio})` }}
           aria-hidden
         >
           {percent}%

@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useAtom } from 'jotai';
 import { computePosition, autoUpdate, flip, shift, offset } from '@floating-ui/dom';
-import { CheckIcon, CaretRightIcon } from '@phosphor-icons/react';
+import { CheckIcon } from '@phosphor-icons/react';
+import { CaretRightIcon } from '@/app/components/icons/directional';
 import { useTranslation } from 'react-i18next';
 import { contextMenuAtom, type ContextMenuItem } from './contextMenuAtom';
 import { emojiPickerAtom } from '@/app/store/atoms';
 import * as css from './ContextMenu.css';
+import { isRtl, logicalPlacement } from '@/i18n/direction';
 
 const SUBMENU_CLOSE_DELAY = 150;
 
@@ -152,7 +154,7 @@ export function ContextMenu() {
     return autoUpdate(reference, menuEl, () => {
       if (!menuRef.current) return;
       computePosition(reference, menuRef.current, {
-        placement: anchor.placement,
+        placement: anchor.placement && logicalPlacement(anchor.placement),
         strategy: 'fixed',
         middleware,
       }).then(({ x, y }) => {
@@ -172,7 +174,7 @@ export function ContextMenu() {
     return autoUpdate(parentEl, subEl, () => {
       if (!submenuRef.current) return;
       computePosition(parentEl, submenuRef.current, {
-        placement: 'right-start',
+        placement: logicalPlacement('right-start'),
         strategy: 'fixed',
         middleware: [offset(6), flip(), shift({ padding: 8 })],
       }).then(({ x, y }) => {
@@ -229,6 +231,9 @@ export function ContextMenu() {
     const current = activeIndexRef.current;
     const currentPos = current !== null ? enabled.indexOf(current) : -1;
 
+    const openKey = isRtl() ? 'ArrowLeft' : 'ArrowRight';
+    const closeKey = isRtl() ? 'ArrowRight' : 'ArrowLeft';
+
     switch (e.key) {
       case 'ArrowDown':
         e.preventDefault();
@@ -248,7 +253,7 @@ export function ContextMenu() {
         e.preventDefault();
         setActive(enabled[enabled.length - 1]);
         break;
-      case 'ArrowRight': {
+      case openKey: {
         const item = itemAt(current);
         if (item?.submenu && !item.disabled && openSubIndex !== current) {
           e.preventDefault();
@@ -258,7 +263,7 @@ export function ContextMenu() {
         }
         break;
       }
-      case 'ArrowLeft': {
+      case closeKey: {
         if (openSubIndex !== null) {
           e.preventDefault();
           setOpenSubIndex(null);

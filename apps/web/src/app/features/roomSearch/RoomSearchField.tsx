@@ -37,7 +37,9 @@ export function RoomSearchField() {
       <MagnifyingGlassIcon size={16} />
       <span className={css.scope}>
         <HashStraightIcon size={12} weight="bold" />
-        <span className={css.scopeName}>{roomName}</span>
+        <span className={css.scopeName}>
+          <bdi>{roomName}</bdi>
+        </span>
       </span>
       <input
         ref={inputRef}

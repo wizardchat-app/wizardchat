@@ -37,6 +37,7 @@ import {
   type CustomPackCategory,
 } from './emojiData';
 import * as css from './EmojiPicker.css';
+import { logicalPlacement } from '@/i18n/direction';
 
 const PICKER_WIDTH = 352;
 const PICKER_HEIGHT = 460;
@@ -349,7 +350,7 @@ export function EmojiPicker({
       const w = wrapRef.current;
       if (!w) return;
       computePosition(reference, w, {
-        placement,
+        placement: logicalPlacement(placement),
         strategy: 'fixed',
         middleware: [offset(6), flip(), shift({ padding: 8 })],
       }).then(({ x, y }) => {

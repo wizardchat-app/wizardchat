@@ -16,7 +16,7 @@ export const dialogBody = style({
 export const nav = style({
   width: '220px',
   backgroundColor: vars.color.bgPrimary,
-  borderRight: `1px solid ${vars.color.border}`,
+  borderInlineEnd: `1px solid ${vars.color.border}`,
   display: 'flex',
   flexDirection: 'column',
   padding: '12px 8px',
@@ -48,7 +48,7 @@ export const navItem = style({
   fontSize: vars.font.size.md,
   fontWeight: 500,
   transition: `background-color ${fast}, color ${fast}`,
-  textAlign: 'left',
+  textAlign: 'start',
   width: '100%',
   ':hover': {
     backgroundColor: vars.color.bgHover,
@@ -80,7 +80,7 @@ export const content = style({
 export const closeBtn = style({
   position: 'absolute',
   top: '16px',
-  right: '20px',
+  insetInlineEnd: '20px',
   width: '32px',
   height: '32px',
   borderRadius: vars.radius.sm,
@@ -159,7 +159,7 @@ export const avatarOverlay = style({
 });
 
 export const iconBefore = style({
-  marginRight: '6px',
+  marginInlineEnd: '6px',
 });
 
 export const fieldGroup = style({
@@ -327,7 +327,7 @@ export const permShowMore = style({
   border: 'none',
   background: 'none',
   width: '100%',
-  textAlign: 'left',
+  textAlign: 'start',
   borderRadius: vars.radius.sm,
   ':hover': { backgroundColor: vars.color.bgHover },
 });
@@ -371,7 +371,7 @@ export const accountCard = style({
   backgroundColor: vars.color.bgSecondary,
   color: vars.color.textPrimary,
   fontFamily: 'inherit',
-  textAlign: 'left',
+  textAlign: 'start',
   cursor: 'pointer',
   transition: `background-color ${fast}`,
   ':hover': { backgroundColor: vars.color.bgHover },
@@ -410,7 +410,7 @@ export const navResult = style({
   alignItems: 'flex-start',
   gap: '1px',
   minWidth: 0,
-  textAlign: 'left',
+  textAlign: 'start',
 });
 
 export const navResultPage = style({

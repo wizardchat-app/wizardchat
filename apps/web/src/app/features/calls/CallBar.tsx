@@ -54,7 +54,7 @@ export function CallBar() {
             </span>
           </div>
           <button type="button" className={css.callerName} onClick={returnToCall}>
-            {roomName}
+            <bdi>{roomName}</bdi>
           </button>
         </div>
 

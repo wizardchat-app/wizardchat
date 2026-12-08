@@ -1,5 +1,6 @@
 import { style } from '@vanilla-extract/css';
 import { vars } from '@/theme/vars.css';
+import { inlineStartSide } from '@/theme/direction.css';
 
 export const field = style({
   display: 'flex',
@@ -33,7 +34,7 @@ export const meter = style({
 export const meterFill = style({
   position: 'absolute',
   inset: 0,
-  transformOrigin: 'left center',
+  transformOrigin: `${inlineStartSide} center`,
   backgroundColor: vars.color.success,
   transition: 'transform 60ms linear',
 });

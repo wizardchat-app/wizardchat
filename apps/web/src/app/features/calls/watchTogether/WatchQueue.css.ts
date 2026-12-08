@@ -24,7 +24,8 @@ export const header = style({
   alignItems: 'center',
   justifyContent: 'space-between',
   gap: '8px',
-  padding: '10px 10px 6px 14px',
+  paddingBlock: '10px 6px',
+  paddingInline: '14px 10px',
 });
 
 export const heading = style({
@@ -74,7 +75,7 @@ export const sectionRow = style({
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'space-between',
-  paddingRight: '4px',
+  paddingInlineEnd: '4px',
 });
 
 export const addRow = style({
@@ -154,7 +155,8 @@ export const row = style({
   display: 'flex',
   alignItems: 'center',
   gap: '8px',
-  padding: '6px 6px 6px 2px',
+  paddingBlock: '6px',
+  paddingInline: '2px 6px',
   borderRadius: vars.radius.sm,
   ':hover': { backgroundColor: HOVER },
 });
@@ -170,10 +172,10 @@ export const rowDragging = style([
 
 export const rowCurrent = style([
   row,
-  { paddingLeft: '8px', backgroundColor: 'rgba(255, 255, 255, 0.08)', ':hover': {} },
+  { paddingInlineStart: '8px', backgroundColor: 'rgba(255, 255, 255, 0.08)', ':hover': {} },
 ]);
 
-export const rowPlayed = style([row, { paddingLeft: '8px', opacity: 0.75 }]);
+export const rowPlayed = style([row, { paddingInlineStart: '8px', opacity: 0.75 }]);
 
 export const handle = style({
   display: 'inline-flex',

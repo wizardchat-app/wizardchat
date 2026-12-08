@@ -7,7 +7,6 @@ import {
   PlusIcon,
   UserPlusIcon,
   GearIcon,
-  SignOutIcon,
   UsersIcon,
   XIcon,
   DotsThreeVerticalIcon,
@@ -17,8 +16,8 @@ import {
   HashStraightIcon,
   PushPinIcon,
   StarIcon,
-  CaretDoubleRightIcon,
 } from '@phosphor-icons/react';
+import { SignOutIcon, CaretDoubleRightIcon } from '@/app/components/icons/directional';
 import { Avatar } from '@/app/components/Avatar';
 import { Button, IconButton } from '@/app/components/Button';
 import {
@@ -134,7 +133,11 @@ function RoomRow({
               </span>
             )}
             {entry.memberCount > 0 && entry.topic && <span className={css.metaDivider} />}
-            {entry.topic && <span className={css.roomTopicText}>{entry.topic}</span>}
+            {entry.topic && (
+              <span dir="auto" className={css.roomTopicText}>
+                {entry.topic}
+              </span>
+            )}
           </div>
         )}
       </div>
@@ -1015,7 +1018,11 @@ export function SpaceOverview({ spaceId }: SpaceOverviewProps) {
                       {rootSection.memberCount.toLocaleString()} {t('common.members').toLowerCase()}
                     </div>
                   )}
-                  {spaceTopic && <div className={css.spaceTopic}>{spaceTopic}</div>}
+                  {spaceTopic && (
+                    <div dir="auto" className={css.spaceTopic}>
+                      {spaceTopic}
+                    </div>
+                  )}
                 </div>
                 <div className={css.spaceActions}>
                   <Button variant="secondary" size="sm" onClick={handleInvite}>
@@ -1053,7 +1060,9 @@ export function SpaceOverview({ spaceId }: SpaceOverviewProps) {
                     </div>
                   )}
                   {spaceSummary.topic != null && spaceSummary.topic !== '' && (
-                    <div className={css.spaceTopic}>{spaceSummary.topic}</div>
+                    <div dir="auto" className={css.spaceTopic}>
+                      {spaceSummary.topic}
+                    </div>
                   )}
                 </div>
                 <div className={css.spaceActions}>

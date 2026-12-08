@@ -71,7 +71,7 @@ export const heroIconButton = style([heroButton, { padding: '8px' }]);
 export const dot = style({
   position: 'absolute',
   top: '-3px',
-  right: '-3px',
+  insetInlineEnd: '-3px',
   width: '10px',
   height: '10px',
   borderRadius: '50%',

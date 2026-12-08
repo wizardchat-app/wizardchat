@@ -87,7 +87,7 @@ export const mentionId = style({
   overflow: 'hidden',
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
-  marginLeft: 'auto',
+  marginInlineStart: 'auto',
   flexShrink: 0,
 });
 

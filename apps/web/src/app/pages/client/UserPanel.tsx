@@ -86,7 +86,9 @@ export function UserPanel() {
           />
         </span>
         <span className={css.userPanelText}>
-          <span className={css.userPanelId}>{displayName}</span>
+          <span className={css.userPanelId}>
+            <bdi>{displayName}</bdi>
+          </span>
           {statusText && <span className={css.userPanelStatus}>{statusText}</span>}
         </span>
       </div>

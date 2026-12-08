@@ -59,7 +59,9 @@ export function WidgetConsent({ client, roomId, widget, onContinue }: Props) {
             placeholder="logo"
           />
           <div>
-            <p className={css.consentName}>{creator.displayName}</p>
+            <p className={css.consentName}>
+              <bdi>{creator.displayName}</bdi>
+            </p>
             <p className={css.consentUser}>{creator.userId}</p>
           </div>
         </>

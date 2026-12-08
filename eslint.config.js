@@ -5,6 +5,7 @@ import tsParser from '@typescript-eslint/parser';
 import reactPlugin from 'eslint-plugin-react';
 import reactHooksPlugin from 'eslint-plugin-react-hooks';
 import jsxA11y from 'eslint-plugin-jsx-a11y';
+import logicalProperties from './eslint-rules/logical-properties.js';
 
 export default [
   {
@@ -103,10 +104,43 @@ export default [
                 'Vanilla Extract style helpers must only be used inside *.css.ts files. ' +
                 'Create a sibling MyComponent.css.ts and import the class names from there.',
             },
+            {
+              name: '@phosphor-icons/react',
+              importNames: [
+                'ArrowBendDownRightIcon',
+                'ArrowBendUpLeftIcon',
+                'ArrowBendUpRightIcon',
+                'ArrowLeftIcon',
+                'ArrowRightIcon',
+                'ArrowSquareInIcon',
+                'ArrowSquareOutIcon',
+                'CaretDoubleLeftIcon',
+                'CaretDoubleRightIcon',
+                'CaretLeftIcon',
+                'CaretRightIcon',
+                'ListBulletsIcon',
+                'ListNumbersIcon',
+                'PaperPlaneRightIcon',
+                'PaperPlaneTiltIcon',
+                'SignInIcon',
+                'SignOutIcon',
+              ],
+              message:
+                'Directional icons must mirror in right-to-left languages: import them from @/app/components/icons/directional.',
+            },
           ],
         },
       ],
     },
+  },
+  {
+    files: ['apps/web/src/app/components/icons/directional.tsx'],
+    rules: { 'no-restricted-imports': 'off' },
+  },
+  {
+    files: ['apps/web/src/**/*.css.ts'],
+    plugins: { rtl: { rules: { 'logical-properties': logicalProperties } } },
+    rules: { 'rtl/logical-properties': 'error' },
   },
   {
     files: ['**/*.{js,mjs,cjs}'],

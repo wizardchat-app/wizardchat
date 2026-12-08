@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSetAtom } from 'jotai';
 import type { WizardClient } from '@wizardchat/core';
-import { ArrowSquareOutIcon } from '@phosphor-icons/react';
+import { ArrowSquareOutIcon } from '@/app/components/icons/directional';
 import { Avatar } from '@/app/components/Avatar';
 import { useClient } from '@/app/data';
 import { userProfileAtom } from '@/app/store/atoms';

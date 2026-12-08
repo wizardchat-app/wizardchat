@@ -201,7 +201,7 @@ export const markReadButton = style({
   cursor: 'pointer',
   padding: 0,
   flexShrink: 0,
-  marginLeft: 'auto',
+  marginInlineStart: 'auto',
   ':hover': {
     backgroundColor: vars.color.bgTertiary,
     color: vars.color.textPrimary,

@@ -67,7 +67,7 @@ export function ChatListItem({
   onMenuClick,
 }: ChatListItemProps) {
   const { t } = useTranslation();
-  const label = formerName ? <em>{t('room.emptyWas', { name })}</em> : name;
+  const label = formerName ? <em>{t('room.emptyWas', { name })}</em> : <bdi>{name}</bdi>;
   const client = getMatrixClientOrNull();
   const itemClass = css.roomItem;
   const prevUnreadRef = useRef<number | undefined>(undefined);
@@ -180,7 +180,9 @@ export function ChatListItem({
         {preview ? (
           <span className={css.chatTextStack}>
             <span className={css.chatTextContent}>{label}</span>
-            <span className={css.chatPreview}>{preview}</span>
+            <span className={css.chatPreview}>
+              <bdi>{preview}</bdi>
+            </span>
           </span>
         ) : (
           <span className={css.chatTextContent}>{label}</span>

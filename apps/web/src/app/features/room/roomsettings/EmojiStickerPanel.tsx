@@ -332,7 +332,9 @@ export function EmojiStickerPanel({ client, roomId }: Props) {
                   )}
                 </div>
                 <div className={css.packCardInfo}>
-                  <span className={css.packCardName}>{pack.displayName}</span>
+                  <span className={css.packCardName}>
+                    <bdi>{pack.displayName}</bdi>
+                  </span>
                 </div>
                 <div className={css.packCardActions}>
                   <IconButton

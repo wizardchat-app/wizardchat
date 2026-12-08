@@ -19,6 +19,6 @@ export const link = style({
 });
 
 export const icon = style({
-  marginLeft: '3px',
+  marginInlineStart: '3px',
   verticalAlign: '-2px',
 });

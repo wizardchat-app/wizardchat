@@ -41,7 +41,11 @@ export function IncomingCallOverlay({
           <CallIcon size={12} weight="fill" />
           <span className={css.ellipsis}>{kind}</span>
         </span>
-        {roomName && <span className={css.roomName}>{roomName}</span>}
+        {roomName && (
+          <span className={css.roomName}>
+            <bdi>{roomName}</bdi>
+          </span>
+        )}
       </div>
       <Tooltip content={t('common.decline')}>
         <button

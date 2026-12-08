@@ -35,7 +35,10 @@ function measure(editor: CustomEditor, box: HTMLElement): CaretPos | null {
 
   if (!rect || rect.height === 0) {
     return {
-      left: editableRect.left - boxRect.left + parseFloat(style.paddingLeft),
+      left:
+        style.direction === 'rtl'
+          ? editableRect.right - boxRect.left - parseFloat(style.paddingRight)
+          : editableRect.left - boxRect.left + parseFloat(style.paddingLeft),
       top: editableRect.top - boxRect.top + parseFloat(style.paddingTop),
       height: lineHeight,
     };

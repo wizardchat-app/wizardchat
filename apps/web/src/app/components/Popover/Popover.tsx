@@ -10,6 +10,7 @@ import {
   type Placement,
 } from '@floating-ui/dom';
 import * as css from './Popover.css';
+import { logicalPlacement } from '@/i18n/direction';
 
 interface PopoverProps {
   open: boolean;
@@ -67,7 +68,7 @@ export function Popover({
       });
 
       computePosition(anchorRef.current, surface, {
-        placement,
+        placement: logicalPlacement(placement),
         middleware: [offset(8), flip(), shift({ padding: 8, crossAxis: shiftCrossAxis }), sizing],
       }).then(({ x, y }) => {
         Object.assign(surface.style, { left: `${x}px`, top: `${y}px` });

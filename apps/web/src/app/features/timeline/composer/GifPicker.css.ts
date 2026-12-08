@@ -37,7 +37,8 @@ export const searchInner = style({
 
 export const searchInput = style({
   width: '100%',
-  padding: '6px 28px 6px 10px',
+  paddingBlock: '6px',
+  paddingInline: '10px 28px',
   backgroundColor: vars.color.bgPrimary,
   border: `1px solid ${vars.color.border}`,
   borderRadius: vars.radius.sm,
@@ -51,7 +52,7 @@ export const searchInput = style({
 
 export const searchClearBtn = style({
   position: 'absolute',
-  right: '2px',
+  insetInlineEnd: '2px',
   top: '50%',
   transform: 'translateY(-50%)',
   width: '22px',
@@ -118,7 +119,7 @@ export const gifImg = style({
 export const favBtn = style({
   position: 'absolute',
   top: '4px',
-  right: '4px',
+  insetInlineEnd: '4px',
   width: '24px',
   height: '24px',
   borderRadius: vars.radius.sm,

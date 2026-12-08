@@ -37,7 +37,9 @@ function PreviewBody({ state }: { state: RoomPreviewState }) {
           client={state.client ?? undefined}
           size="xl"
         />
-        <h2 className={css.name}>{state.name}</h2>
+        <h2 className={css.name}>
+          <bdi>{state.name}</bdi>
+        </h2>
         {state.alias && <div className={css.alias}>{state.alias}</div>}
         {!state.failed && (
           <div className={css.chips}>
@@ -63,7 +65,11 @@ function PreviewBody({ state }: { state: RoomPreviewState }) {
         )}
       </div>
       {state.failed && <p className={css.notice}>{t('roomPreview.noPreview')}</p>}
-      {state.topic && <p className={css.topic}>{state.topic}</p>}
+      {state.topic && (
+        <p dir="auto" className={css.topic}>
+          {state.topic}
+        </p>
+      )}
       {state.isSpace && state.children !== null && (
         <>
           <h3 className={css.sectionTitle}>{t('roomPreview.spaceRooms')}</h3>
@@ -80,7 +86,9 @@ function PreviewBody({ state }: { state: RoomPreviewState }) {
                     size="sm"
                   />
                   <div className={css.childInfo}>
-                    <span className={css.childName}>{child.name}</span>
+                    <span className={css.childName}>
+                      <bdi>{child.name}</bdi>
+                    </span>
                     {child.memberCount > 0 && (
                       <span className={css.childMeta}>
                         {t('explore.memberCount', { count: child.memberCount })}

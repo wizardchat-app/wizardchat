@@ -38,7 +38,8 @@ export const searchInner = style({
 
 export const searchInput = style({
   width: '100%',
-  padding: '6px 28px 6px 10px',
+  paddingBlock: '6px',
+  paddingInline: '10px 28px',
   backgroundColor: vars.color.bgPrimary,
   border: `1px solid ${vars.color.border}`,
   borderRadius: vars.radius.sm,
@@ -56,7 +57,7 @@ export const searchInput = style({
 
 export const searchClearBtn = style({
   position: 'absolute',
-  right: '2px',
+  insetInlineEnd: '2px',
   top: '50%',
   transform: 'translateY(-50%)',
   width: '22px',
@@ -101,7 +102,7 @@ export const navSidebar = style({
   gap: '2px',
   padding: '6px 4px',
   backgroundColor: vars.color.bgPrimary,
-  borderRight: `1px solid ${vars.color.border}`,
+  borderInlineEnd: `1px solid ${vars.color.border}`,
   flexShrink: 0,
   overflowY: 'auto',
   overflowX: 'hidden',
@@ -136,13 +137,16 @@ export const navBtnActive = style({
 
 export const navPill = style({
   position: 'absolute',
-  left: '-4px',
+  insetInlineStart: '-4px',
   top: '50%',
   transform: 'translateY(-50%)',
   width: '4px',
   height: '0',
   opacity: 0,
-  borderRadius: '0 2px 2px 0',
+  borderStartStartRadius: '0',
+  borderStartEndRadius: '2px',
+  borderEndEndRadius: '2px',
+  borderEndStartRadius: '0',
   backgroundColor: vars.color.accent,
   transition: 'height 0.12s ease, opacity 0.12s ease',
   selectors: {

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeftIcon, PlayIcon, StopIcon, UploadSimpleIcon, XIcon } from '@phosphor-icons/react';
+import { PlayIcon, StopIcon, UploadSimpleIcon, XIcon } from '@phosphor-icons/react';
+import { ArrowLeftIcon } from '@/app/components/icons/directional';
 import type { SoundPack, SoundboardSound, WizardClient } from '@wizardchat/core';
 import { soundboardEmoji } from '@/call/soundboard';
 import { useToast } from '@/app/hooks/useToast';

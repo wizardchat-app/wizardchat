@@ -16,7 +16,7 @@ const ring = keyframes({
 export const overlay = style({
   position: 'fixed',
   bottom: '20px',
-  right: '20px',
+  insetInlineEnd: '20px',
   zIndex: 8500,
   width: '300px',
   display: 'flex',

@@ -9,10 +9,10 @@ import {
   PlayIcon,
   TrashIcon,
   StopIcon,
-  PaperPlaneRightIcon,
   SpinnerGapIcon,
   XIcon,
 } from '@phosphor-icons/react';
+import { PaperPlaneRightIcon } from '@/app/components/icons/directional';
 import { useToast } from '@/app/hooks/useToast';
 import { Tooltip } from '@/app/components/Tooltip';
 import { Spinner } from '@/app/components/Spinner';
@@ -27,6 +27,7 @@ import {
   type VoiceRecorderError,
 } from './useVoiceRecorder';
 import * as css from './VoiceRecordComposerTile.css';
+import { inlineRatio } from '@/i18n/direction';
 
 interface Props {
   client: MatrixClient;
@@ -102,7 +103,7 @@ export function VoiceRecordComposerTile({
     const audio = audioRef.current;
     if (!audio || durationMs <= 0) return;
     const rect = e.currentTarget.getBoundingClientRect();
-    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    const ratio = inlineRatio(e.clientX, rect);
     audio.currentTime = ratio * (durationMs / 1000);
     setPreviewTime(audio.currentTime);
   };

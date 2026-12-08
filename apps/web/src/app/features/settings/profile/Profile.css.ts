@@ -38,7 +38,7 @@ export const bannerNeutral = style({ ...bannerLayer, backgroundColor: vars.color
 export const bannerEdit = style({
   position: 'absolute',
   top: '12px',
-  right: '12px',
+  insetInlineEnd: '12px',
   width: '40px',
   height: '40px',
   display: 'flex',
@@ -111,7 +111,7 @@ export const avatarOverlay = style({
 
 export const presenceDot = style({
   position: 'absolute',
-  right: '8px',
+  insetInlineEnd: '8px',
   bottom: '8px',
   display: 'flex',
   padding: '5px',
@@ -129,7 +129,7 @@ export const statusSlot = style({
   display: 'flex',
   minWidth: 0,
   marginTop: `${AVATAR / 2 + RING + 6}px`,
-  paddingLeft: '2px',
+  paddingInlineStart: '2px',
 });
 
 export const identity = style({
@@ -152,7 +152,7 @@ export const nameBtn = style({
   background: 'none',
   color: vars.color.textPrimary,
   fontFamily: 'inherit',
-  textAlign: 'left',
+  textAlign: 'start',
   cursor: 'text',
   transition: `background-color ${fast}`,
   ':hover': { backgroundColor: vars.color.bgHover },
@@ -254,7 +254,7 @@ export const navProfile = style({
   background: 'none',
   color: vars.color.textPrimary,
   fontFamily: 'inherit',
-  textAlign: 'left',
+  textAlign: 'start',
   cursor: 'pointer',
   transition: `background-color ${fast}`,
   ':hover': { backgroundColor: vars.color.bgHover },

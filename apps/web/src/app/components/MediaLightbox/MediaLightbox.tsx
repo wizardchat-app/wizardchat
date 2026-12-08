@@ -8,14 +8,14 @@ import {
   MinusIcon,
   UploadSimpleIcon,
   TrashIcon,
-  CaretLeftIcon,
-  CaretRightIcon,
 } from '@phosphor-icons/react';
+import { CaretLeftIcon, CaretRightIcon } from '@/app/components/icons/directional';
 import { useTranslation } from 'react-i18next';
 import { Avatar } from '@/app/components/Avatar';
 import { Spinner } from '@/app/components/Spinner';
 import { MediaSpoiler } from '@/app/features/timeline/message/MediaSpoiler';
 import * as css from './MediaLightbox.css';
+import { isRtl } from '@/i18n/direction';
 
 interface LightboxMedia {
   src: string | null;
@@ -115,8 +115,10 @@ export function MediaLightbox({
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
-      if (isCarousel && e.key === 'ArrowLeft') onPrev?.();
-      if (isCarousel && e.key === 'ArrowRight') onNext?.();
+      const prevKey = isRtl() ? 'ArrowRight' : 'ArrowLeft';
+      const nextKey = isRtl() ? 'ArrowLeft' : 'ArrowRight';
+      if (isCarousel && e.key === prevKey) onPrev?.();
+      if (isCarousel && e.key === nextKey) onNext?.();
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);

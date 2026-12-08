@@ -36,7 +36,7 @@ export const coverWrap = style({
 export const coverMenuBtn = style({
   position: 'absolute',
   top: '8px',
-  right: '8px',
+  insetInlineEnd: '8px',
   zIndex: 1,
   width: '26px',
   height: '26px',
@@ -170,7 +170,7 @@ export const infoIcon = style({
 export const infoValue = style({
   color: vars.color.textPrimary,
   fontWeight: 500,
-  marginRight: 'auto',
+  marginInlineEnd: 'auto',
   minWidth: 0,
   overflow: 'hidden',
   textOverflow: 'ellipsis',
@@ -180,7 +180,8 @@ export const infoValue = style({
 export const roleBadge = style({
   fontSize: vars.font.size.sm,
   fontWeight: 600,
-  padding: '2px 8px 2px 6px',
+  paddingBlock: '2px',
+  paddingInline: '6px 8px',
   borderRadius: vars.radius.sm,
   textTransform: 'capitalize',
   flexShrink: 0,
@@ -249,8 +250,8 @@ export const statusSlot = style({
   display: 'flex',
   alignSelf: 'flex-end',
   marginBottom: '6px',
-  paddingLeft: '2px',
-  paddingRight: '4px',
+  paddingInlineStart: '2px',
+  paddingInlineEnd: '4px',
 });
 
 export const status = style({
@@ -260,7 +261,10 @@ export const status = style({
   maxWidth: '100%',
   padding: '6px 12px',
   border: `1px solid ${vars.color.border}`,
-  borderRadius: '10px 16px 16px 10px',
+  borderStartStartRadius: '10px',
+  borderStartEndRadius: '16px',
+  borderEndEndRadius: '16px',
+  borderEndStartRadius: '10px',
   backgroundColor: vars.color.bgSecondary,
   fontSize: vars.font.size.sm,
   lineHeight: 1.35,
@@ -268,12 +272,12 @@ export const status = style({
   '::before': {
     content: '""',
     position: 'absolute',
-    left: '-4px',
+    insetInlineStart: '-4px',
     top: '50%',
     width: '7px',
     height: '7px',
     backgroundColor: vars.color.bgSecondary,
-    borderLeft: `1px solid ${vars.color.border}`,
+    borderInlineStart: `1px solid ${vars.color.border}`,
     borderBottom: `1px solid ${vars.color.border}`,
     transform: 'translateY(-50%) rotate(45deg)',
   },
@@ -283,7 +287,7 @@ export const statusButton = style([
   status,
   {
     fontFamily: 'inherit',
-    textAlign: 'left',
+    textAlign: 'start',
     cursor: 'pointer',
   },
 ]);
@@ -330,7 +334,7 @@ export const mutualToggle = style([
     border: `1px solid ${vars.color.border}`,
     backgroundColor: vars.color.bgTertiary,
     fontFamily: 'inherit',
-    textAlign: 'left',
+    textAlign: 'start',
     cursor: 'pointer',
     transition: `background-color ${fast}`,
     ':hover': { backgroundColor: vars.color.bgHover },
@@ -376,7 +380,7 @@ export const mutualItem = style({
   color: vars.color.textPrimary,
   fontFamily: 'inherit',
   fontSize: vars.font.size.sm,
-  textAlign: 'left',
+  textAlign: 'start',
   cursor: 'pointer',
   ':hover': { backgroundColor: vars.color.bgHover },
 });
@@ -410,7 +414,7 @@ export const ownMenuItem = style({
   fontFamily: 'inherit',
   fontSize: vars.font.size.md,
   fontWeight: 600,
-  textAlign: 'left',
+  textAlign: 'start',
   cursor: 'pointer',
   transition: `background-color ${fast}`,
   ':hover': { backgroundColor: vars.color.bgHover },

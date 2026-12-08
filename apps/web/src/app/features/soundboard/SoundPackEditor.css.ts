@@ -41,7 +41,7 @@ export const nameInput = style({
 export const playBtn = style({
   position: 'absolute',
   top: '4px',
-  left: '4px',
+  insetInlineStart: '4px',
   width: '22px',
   height: '22px',
   borderRadius: '50%',

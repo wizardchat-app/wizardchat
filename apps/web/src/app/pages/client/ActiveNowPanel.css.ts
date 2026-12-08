@@ -9,7 +9,7 @@ export const panel = style({
   flexDirection: 'column',
   overflow: 'hidden',
   ...backdrop('secondary'),
-  borderLeft: `1px solid ${vars.color.border}`,
+  borderInlineStart: `1px solid ${vars.color.border}`,
 });
 
 export const list = style({
@@ -87,5 +87,5 @@ export const personName = style({ ...ellipsis, minWidth: 0 });
 export const more = style({
   fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
-  paddingLeft: '28px',
+  paddingInlineStart: '28px',
 });

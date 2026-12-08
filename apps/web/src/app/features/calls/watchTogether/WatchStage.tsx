@@ -2,7 +2,6 @@ import { atom, useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  ArrowSquareOutIcon,
   ArrowsOutSimpleIcon,
   DotsThreeVerticalIcon,
   EyeSlashIcon,
@@ -11,6 +10,7 @@ import {
   StopIcon,
   YoutubeLogoIcon,
 } from '@phosphor-icons/react';
+import { ArrowSquareOutIcon } from '@/app/components/icons/directional';
 import { Tooltip } from '@/app/components/Tooltip';
 import { Popover } from '@/app/components/Popover';
 import { useConfirm } from '@/app/hooks/useConfirm';
@@ -34,6 +34,7 @@ import {
 import * as css from './WatchTogether.css';
 import * as tileCss from './WatchTile.css';
 import * as menuCss from '../CallControlBar.css';
+import { isRtl } from '@/i18n/direction';
 
 export const WATCH_TILE_KEY = 'watch-together';
 
@@ -291,8 +292,9 @@ function useCornerDrag() {
     const area = (box.offsetParent ?? box.parentElement)?.getBoundingClientRect();
     if (!area) return;
     const top = rect.top + rect.height / 2 < area.top + area.height / 2;
-    const left = rect.left + rect.width / 2 < area.left + area.width / 2;
-    const next: Corner = `${top ? 't' : 'b'}${left ? 'l' : 'r'}`;
+    const onLeft = rect.left + rect.width / 2 < area.left + area.width / 2;
+    const atStart = onLeft !== isRtl();
+    const next: Corner = `${top ? 't' : 'b'}${atStart ? 'l' : 'r'}`;
     fromRef.current = rect;
     if (next === corner) {
       box.style.transition = `transform ${SNAP_MS}ms cubic-bezier(0.2, 0, 0, 1)`;

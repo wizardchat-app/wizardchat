@@ -17,9 +17,7 @@ import {
   CheckIcon,
   XIcon,
   EraserIcon,
-  SignOutIcon,
   ProhibitInsetIcon,
-  CaretRightIcon,
   PlusCircleIcon,
   PencilSimpleIcon,
   LinkSimpleIcon,
@@ -28,6 +26,7 @@ import {
   ShieldCheckIcon,
   FlagIcon,
 } from '@phosphor-icons/react';
+import { SignOutIcon, CaretRightIcon } from '@/app/components/icons/directional';
 import { Tooltip } from '@/app/components/Tooltip';
 import { Select } from '@/app/components/Select';
 import { userProfileAtom } from '@/app/store/atoms/userProfile';
@@ -83,6 +82,7 @@ import { useUserPronouns } from './pronouns';
 import { makeUserPermalink } from '@/util/matrix';
 import { powerLevelOf, queryKeys, useAllRooms, useMembersIn, useRoomSettings } from '@/app/data';
 import { getRoleKey, getRoleLabel, getRoomCreators } from '@/app/features/room/memberRoles';
+import { logicalPlacement } from '@/i18n/direction';
 
 const POPUP_MARGIN = 12;
 
@@ -406,7 +406,7 @@ export function UserProfilePopup() {
     const cleanup = autoUpdate(virtualEl, popup, () => {
       if (!popupRef.current) return;
       computePosition(virtualEl, popupRef.current, {
-        placement: profileState.placement ?? 'right-start',
+        placement: logicalPlacement(profileState.placement ?? 'right-start'),
         strategy: 'fixed',
         middleware: [offset(POPUP_MARGIN), flip(), shift({ padding: POPUP_MARGIN })],
       }).then(({ x, y }) => {
@@ -637,7 +637,9 @@ export function UserProfilePopup() {
 
           <div className={css.nameSection}>
             <span className={css.displayNameRow}>
-              <span className={css.displayName}>{profile.displayName}</span>
+              <span className={css.displayName}>
+                <bdi>{profile.displayName}</bdi>
+              </span>
               {userVerification.verified && (
                 <Tooltip content={t('common.verified')}>
                   <ShieldCheckIcon

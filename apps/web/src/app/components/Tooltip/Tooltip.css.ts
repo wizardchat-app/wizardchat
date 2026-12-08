@@ -5,7 +5,7 @@ import { fadeIn, fast } from '@/theme/animations.css';
 export const tooltipPortal = style({
   position: 'absolute',
   top: 0,
-  left: 0,
+  left: 0, // eslint-disable-line rtl/logical-properties -- floating-ui positions in physical px
   zIndex: 9500,
   padding: '5px 10px',
   borderRadius: vars.radius.sm,
@@ -40,25 +40,25 @@ export const arrow = style({
 });
 
 export const arrowUp = style({
-  borderLeft: '4px solid transparent',
-  borderRight: '4px solid transparent',
+  borderInlineStart: '4px solid transparent',
+  borderInlineEnd: '4px solid transparent',
   borderBottom: `4px solid ${vars.color.accent}`,
 });
 
 export const arrowDown = style({
-  borderLeft: '4px solid transparent',
-  borderRight: '4px solid transparent',
+  borderInlineStart: '4px solid transparent',
+  borderInlineEnd: '4px solid transparent',
   borderTop: `4px solid ${vars.color.accent}`,
 });
 
 export const arrowLeft = style({
   borderTop: '4px solid transparent',
   borderBottom: '4px solid transparent',
-  borderRight: `4px solid ${vars.color.accent}`,
+  borderRight: `4px solid ${vars.color.accent}`, // eslint-disable-line rtl/logical-properties
 });
 
 export const arrowRight = style({
   borderTop: '4px solid transparent',
   borderBottom: '4px solid transparent',
-  borderLeft: `4px solid ${vars.color.accent}`,
+  borderLeft: `4px solid ${vars.color.accent}`, // eslint-disable-line rtl/logical-properties
 });

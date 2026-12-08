@@ -6,7 +6,7 @@ import { MEMBERS_PANEL_WIDTH_DEFAULT, MEMBERS_PANEL_WIDTH_MIN } from '@/const/pa
 const base = {
   width: `${MEMBERS_PANEL_WIDTH_DEFAULT}px`,
   ...backdrop('secondary'),
-  borderLeft: `1px solid ${vars.color.border}`,
+  borderInlineStart: `1px solid ${vars.color.border}`,
   display: 'flex',
   flexDirection: 'column',
   overflow: 'hidden',
@@ -28,7 +28,7 @@ export const membersSidebarClosed = style({
   minWidth: '0px',
   flex: '0 0 0px',
   overflow: 'hidden',
-  borderLeft: 'none',
+  borderInlineStart: 'none',
   padding: 0,
 });
 

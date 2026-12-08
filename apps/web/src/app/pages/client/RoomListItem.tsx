@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import {
   GearIcon,
   UserPlusIcon,
-  SignOutIcon,
   EnvelopeSimpleOpenIcon,
   EnvelopeSimpleIcon,
   ChatTextIcon,
@@ -18,6 +17,7 @@ import {
   FolderSimplePlusIcon,
   FolderSimpleMinusIcon,
 } from '@phosphor-icons/react';
+import { SignOutIcon } from '@/app/components/icons/directional';
 import {
   roomSettingsRoomIdAtom,
   favouriteRoomsAtom,

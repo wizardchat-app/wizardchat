@@ -1,5 +1,6 @@
 import { style } from '@vanilla-extract/css';
 import { vars } from '@/theme/vars.css';
+import { flipX } from '@/theme/direction';
 
 export const wrap = style({
   position: 'relative',
@@ -12,7 +13,7 @@ export const wrap = style({
 export const bubble = style({
   position: 'absolute',
   bottom: 'calc(100% + 6px)',
-  transform: 'translateX(-50%)',
+  transform: `translateX(${flipX('-50%')})`,
   padding: '3px 7px',
   borderRadius: vars.radius.sm,
   backgroundColor: vars.color.bgTertiary,

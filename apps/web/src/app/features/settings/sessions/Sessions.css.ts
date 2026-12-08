@@ -53,8 +53,8 @@ export const deviceFooter = style({
   padding: '10px 14px',
   borderTop: `1px solid ${vars.color.border}`,
   backgroundColor: vars.color.bgTertiary,
-  borderBottomLeftRadius: vars.radius.md,
-  borderBottomRightRadius: vars.radius.md,
+  borderEndStartRadius: vars.radius.md,
+  borderEndEndRadius: vars.radius.md,
 });
 
 export const deviceRow = style({
@@ -84,7 +84,7 @@ export const deviceIcon = style({
 
 export const deviceDotUnverified = style({
   position: 'absolute',
-  right: '-3px',
+  insetInlineEnd: '-3px',
   bottom: '-3px',
   width: '12px',
   height: '12px',
@@ -97,7 +97,7 @@ export const deviceDotUnverified = style({
 
 export const deviceDotVerified = style({
   position: 'absolute',
-  right: '-3px',
+  insetInlineEnd: '-3px',
   bottom: '-3px',
   width: '12px',
   height: '12px',

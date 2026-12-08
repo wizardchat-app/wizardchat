@@ -3,6 +3,7 @@ import { vars } from '@/theme/vars.css';
 import { fast } from '@/theme/animations.css';
 import { YOUTUBE_RED } from './WatchTogether.css';
 import { menuItem } from '../CallControlBar.css';
+import { inlineEndSide } from '@/theme/direction.css';
 
 export const MINI_WIDTH = 356;
 export const MINI_VIDEO_HEIGHT = 200;
@@ -47,7 +48,8 @@ export const header = style({
   alignItems: 'center',
   gap: '8px',
   height: '44px',
-  padding: '0 8px 0 10px',
+  paddingBlock: '0',
+  paddingInline: '10px 8px',
   flexShrink: 0,
 });
 
@@ -118,7 +120,7 @@ export const iconButtonActive = style([
 export const badge = style({
   position: 'absolute',
   top: '-4px',
-  right: '-6px',
+  insetInlineEnd: '-6px',
   minWidth: '16px',
   padding: '0 4px',
   borderRadius: vars.radius.full,
@@ -193,10 +195,10 @@ const miniBase = style({
 });
 
 export const mini = {
-  tl: style([miniBase, { top: MINI_INSET, left: MINI_INSET }]),
-  tr: style([miniBase, { top: '56px', right: MINI_INSET }]),
-  bl: style([miniBase, { bottom: `${CONTROL_BAR_SPACE}px`, left: MINI_INSET }]),
-  br: style([miniBase, { bottom: `${CONTROL_BAR_SPACE}px`, right: MINI_INSET }]),
+  tl: style([miniBase, { top: MINI_INSET, insetInlineStart: MINI_INSET }]),
+  tr: style([miniBase, { top: '56px', insetInlineEnd: MINI_INSET }]),
+  bl: style([miniBase, { bottom: `${CONTROL_BAR_SPACE}px`, insetInlineStart: MINI_INSET }]),
+  br: style([miniBase, { bottom: `${CONTROL_BAR_SPACE}px`, insetInlineEnd: MINI_INSET }]),
 };
 
 export const miniHeader = style({
@@ -208,7 +210,7 @@ export const miniHeader = style({
   border: 'none',
   backgroundColor: '#17171d',
   color: '#fff',
-  textAlign: 'left',
+  textAlign: 'start',
   cursor: 'grab',
   transition: `background-color ${fast}`,
   ':hover': { backgroundColor: '#22222a' },
@@ -286,8 +288,7 @@ export const miniPlayButton = style({
 const track = {
   height: '4px',
   borderRadius: vars.radius.xs,
-  background:
-    'linear-gradient(to right, #fff var(--progress, 0%), rgba(255, 255, 255, 0.25) var(--progress, 0%))',
+  background: `linear-gradient(to ${inlineEndSide}, #fff var(--progress, 0%), rgba(255, 255, 255, 0.25) var(--progress, 0%))`,
 } as const;
 
 const thumb = {
@@ -322,7 +323,7 @@ const range = {
   },
 } as const;
 
-export const seek = style({ ...range, flex: 1, minWidth: '60px', marginLeft: '6px' });
+export const seek = style({ ...range, flex: 1, minWidth: '60px', marginInlineStart: '6px' });
 
 export const time = style({
   flexShrink: 0,

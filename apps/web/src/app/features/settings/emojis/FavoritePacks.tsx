@@ -73,7 +73,9 @@ export function FavoritePacks({ client }: Props) {
           )}
         </div>
         <div className={css.packCardInfo}>
-          <span className={css.packCardName}>{fav.displayName}</span>
+          <span className={css.packCardName}>
+            <bdi>{fav.displayName}</bdi>
+          </span>
           <span className={css.packCardMeta}>{roomNames.get(fav.roomId) ?? fav.roomId}</span>
         </div>
         <div className={css.packCardActions}>

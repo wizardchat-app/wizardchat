@@ -97,7 +97,7 @@ export const menuItem = style({
   fontSize: vars.font.size.md,
   fontWeight: 500,
   cursor: 'pointer',
-  textAlign: 'left',
+  textAlign: 'start',
   transition: `background-color ${fast}`,
   selectors: {
     '&:hover': {
@@ -145,7 +145,7 @@ export const reconnecting = style({
 export const chatCorner = style({
   position: 'absolute',
   top: '8px',
-  right: '8px',
+  insetInlineEnd: '8px',
   zIndex: 75,
   display: 'flex',
   pointerEvents: 'auto',
@@ -154,7 +154,7 @@ export const chatCorner = style({
 export const viewCorner = style({
   position: 'absolute',
   bottom: '19px',
-  right: '12px',
+  insetInlineEnd: '12px',
   zIndex: 75,
   display: 'flex',
   gap: '2px',

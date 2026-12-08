@@ -26,8 +26,8 @@ export const text = style({
 
 export const steps = style({
   margin: 0,
-  paddingLeft: '20px',
-  textAlign: 'left',
+  paddingInlineStart: '20px',
+  textAlign: 'start',
   fontSize: vars.font.size.md,
   lineHeight: 1.6,
   color: vars.color.textPrimary,

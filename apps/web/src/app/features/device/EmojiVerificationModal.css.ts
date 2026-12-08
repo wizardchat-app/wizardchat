@@ -68,5 +68,5 @@ export const doneMsgSubtitle = style({
 });
 
 export const iconBefore = style({
-  marginRight: '6px',
+  marginInlineEnd: '6px',
 });

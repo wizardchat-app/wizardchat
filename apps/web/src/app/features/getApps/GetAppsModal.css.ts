@@ -61,7 +61,7 @@ export const platformName = style({
 });
 
 export const badge = style({
-  marginLeft: 'auto',
+  marginInlineStart: 'auto',
   padding: '2px 8px',
   borderRadius: vars.radius.full,
   backgroundColor: vars.color.accent,

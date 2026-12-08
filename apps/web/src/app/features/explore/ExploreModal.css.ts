@@ -1,6 +1,7 @@
 import { style } from '@vanilla-extract/css';
 import { vars } from '@/theme/vars.css';
 import { fast, med } from '@/theme/animations.css';
+import { flipX } from '@/theme/direction';
 
 const controlHeight = '36px';
 
@@ -50,7 +51,7 @@ export const searchFilterSlotHidden = style([
   searchFilterSlot,
   {
     opacity: 0,
-    transform: 'translateX(-18px)',
+    transform: `translateX(${flipX('-18px')})`,
     maxWidth: '0px',
     pointerEvents: 'none',
   },
@@ -177,7 +178,7 @@ export const searchWrapper = style({
 
 export const searchIcon = style({
   position: 'absolute',
-  left: '10px',
+  insetInlineStart: '10px',
   color: vars.color.textMuted,
   pointerEvents: 'none',
   display: 'flex',
@@ -188,7 +189,8 @@ export const searchInput = style({
   width: '100%',
   boxSizing: 'border-box',
   height: controlHeight,
-  padding: '0 12px 0 32px',
+  paddingBlock: '0',
+  paddingInline: '32px 12px',
   borderRadius: vars.radius.sm,
   border: `1px solid ${vars.color.border}`,
   backgroundColor: vars.color.bgInput,

@@ -115,7 +115,7 @@ export const media = style({
 export const actions = style({
   position: 'absolute',
   top: '6px',
-  right: '6px',
+  insetInlineEnd: '6px',
   display: 'flex',
   gap: '2px',
   padding: '2px 3px',

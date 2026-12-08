@@ -5,7 +5,6 @@ import { useAtom, useAtomValue } from 'jotai';
 import { Dialog } from '@/app/components/Dialog/Dialog';
 import {
   AppWindowIcon,
-  ArrowSquareOutIcon,
   UserIcon,
   UserCircleIcon,
   PaletteIcon,
@@ -24,6 +23,7 @@ import {
   XIcon,
   type Icon as PhosphorIcon,
 } from '@phosphor-icons/react';
+import { ArrowSquareOutIcon } from '@/app/components/icons/directional';
 import { Spinner } from '@/app/components/Spinner';
 import {
   settingsHighlightAtom,

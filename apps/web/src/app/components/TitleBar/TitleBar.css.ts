@@ -19,15 +19,15 @@ export const titleBar = style({
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'flex-end',
-  paddingLeft: '8px',
-  paddingRight: 'calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 8px)',
+  paddingLeft: '8px', // eslint-disable-line rtl/logical-properties -- window controls stay put in RTL
+  paddingRight: 'calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 8px)', // eslint-disable-line rtl/logical-properties
   ...backdrop('primary'),
   userSelect: 'none',
   zIndex: 2,
   '::before': {
     content: '""',
     position: 'absolute',
-    left: `${SPACE_BAR_WIDTH - 1}px`,
+    insetInlineStart: `${SPACE_BAR_WIDTH - 1}px`,
     top: '100%',
     width: '1px',
     height: `${CORNER_RADIUS}px`,
@@ -37,18 +37,18 @@ export const titleBar = style({
   '::after': {
     content: '""',
     position: 'absolute',
-    left: `${SPACE_BAR_WIDTH - 1}px`,
-    right: 0,
+    insetInlineStart: `${SPACE_BAR_WIDTH - 1}px`,
+    insetInlineEnd: 0,
     top: 'calc(100% - 1px)',
     height: `${CORNER_RADIUS + 1}px`,
     borderTop: `1px solid ${vars.color.border}`,
-    borderLeft: `1px solid ${vars.color.border}`,
-    borderTopLeftRadius: `${CORNER_RADIUS}px`,
+    borderInlineStart: `1px solid ${vars.color.border}`,
+    borderStartStartRadius: `${CORNER_RADIUS}px`,
     pointerEvents: 'none',
   },
   selectors: {
-    'html.desktop-darwin:not(.desktop-fullscreen) &': { paddingLeft: '80px' },
-    'html.desktop-other &': { paddingRight: 0 },
+    'html.desktop-darwin:not(.desktop-fullscreen) &': { paddingLeft: '80px' }, // eslint-disable-line rtl/logical-properties
+    'html.desktop-other &': { paddingRight: 0 }, // eslint-disable-line rtl/logical-properties
   },
 });
 
@@ -57,8 +57,8 @@ export const titleBarFixed = style([
   {
     position: 'fixed',
     top: 0,
-    left: 0,
-    right: 0,
+    insetInlineStart: 0,
+    insetInlineEnd: 0,
     zIndex: 10,
     backgroundColor: 'transparent',
     '::before': { display: 'none' },
@@ -87,7 +87,8 @@ export const search = style({
   gap: '8px',
   width: '100%',
   height: '28px',
-  padding: '0 8px 0 10px',
+  paddingBlock: '0',
+  paddingInline: '10px 8px',
   borderRadius: vars.radius.md,
   border: `1px solid ${vars.color.border}`,
   backgroundColor: vars.color.bgSecondary,
@@ -104,7 +105,7 @@ export const search = style({
 export const searchLabel = style({
   flex: 1,
   minWidth: 0,
-  textAlign: 'left',
+  textAlign: 'start',
   overflow: 'hidden',
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
@@ -114,7 +115,7 @@ export const windowControls = style({
   ...noDrag,
   display: 'flex',
   alignSelf: 'stretch',
-  marginLeft: '8px',
+  marginInlineStart: '8px',
 });
 
 export const windowButton = style({

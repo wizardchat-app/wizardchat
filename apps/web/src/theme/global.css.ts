@@ -111,3 +111,8 @@ globalStyle('html.reduce-motion .icon-spin', {
 globalStyle('html.reduce-motion', {
   scrollBehavior: 'auto',
 });
+
+globalStyle('input:not([type]), input[type="text"], input[type="search"], textarea', {
+  unicodeBidi: 'plaintext',
+  textAlign: 'start',
+});
