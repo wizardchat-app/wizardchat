@@ -39,6 +39,12 @@
             "state" : "translated",
             "value" : "WizardChat uses your camera for video calls and to scan QR codes when you sign in."
           }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WizardChat використовує камеру для відеодзвінків і сканування QR-кодів під час входу."
+          }
         }
       }
     },
@@ -55,6 +61,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "WizardChat uses your location only when you share it in a chat."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WizardChat використовує ваше місцеперебування, лише коли ви ділитеся ним у чаті."
           }
         }
       }
@@ -73,6 +85,12 @@
             "state" : "translated",
             "value" : "WizardChat uses your microphone for calls, voice rooms and voice messages."
           }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WizardChat використовує мікрофон для дзвінків, голосових кімнат і голосових повідомлень."
+          }
         }
       }
     },
@@ -85,6 +103,12 @@
             "state" : "new",
             "value" : "WizardChat saves pictures from your chats to Photos when you ask it to."
           }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WizardChat зберігає зображення з ваших чатів у Фото, коли ви про це просите."
+          }
         }
       }
     },
@@ -96,6 +120,12 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "WizardChat lets you choose photos and videos from your library to send in chats."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WizardChat дає змогу вибирати фото та відео з медіатеки, щоб надсилати їх у чатах."
           }
         }
       }
