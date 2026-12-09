@@ -114,6 +114,9 @@ fn hide_on_close<R: Runtime>(window: &tauri::Window<R>, event: &tauri::WindowEve
 #[cfg(target_os = "linux")]
 fn sandbox_args() -> Vec<(String, Option<String>)> {
     use std::os::unix::fs::MetadataExt;
+    if std::path::Path::new("/.flatpak-info").exists() {
+        return vec![("--no-sandbox".into(), None)];
+    }
     let helper = std::env::current_exe()
         .ok()
         .and_then(|exe| exe.canonicalize().ok())
