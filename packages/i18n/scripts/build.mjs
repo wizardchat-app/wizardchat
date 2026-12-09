@@ -57,6 +57,22 @@ const argumentOrder = (key) => [
   ...new Set(Object.values(sourceGroups.get(key).forms).flatMap(placeholdersInOrder)),
 ];
 
+// A plural that has no "other" form, or never shows a count English shows, isn't finished and
+// falls back to English
+const showsCount = (forms) =>
+  Object.entries(forms).some(
+    ([form, text]) => form !== 'value' && /\{\{\s*count\s*\}\}/.test(text)
+  );
+for (const [lang, strings] of Object.entries(flat)) {
+  if (lang === SOURCE) continue;
+  for (const [base, { plural, forms }] of grouped(strings)) {
+    const source = sourceGroups.get(base);
+    if (!plural || !source?.plural) continue;
+    if ('other' in forms && (showsCount(forms) || !showsCount(source.forms))) continue;
+    for (const form of Object.keys(forms)) if (form !== 'value') delete strings[`${base}_${form}`];
+  }
+}
+
 // Languages have different plural forms (Polish adds _few and _many), so a form only has to exist
 // in English as a plural and may use any of its placeholders; plain strings must match exactly
 const problems = [];
