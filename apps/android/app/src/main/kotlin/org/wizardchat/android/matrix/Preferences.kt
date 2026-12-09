@@ -66,6 +66,7 @@ class AppPreferences(context: Context) {
     var showRoomAvatars by pref(defaults.getBoolean("showRoomAvatars", true), synced = true) { putBoolean("showRoomAvatars", it) }
     var showLastMessage by pref(defaults.getBoolean("showLastMessage", false), synced = true) { putBoolean("showLastMessage", it) }
     var mergeHomeAndDms by pref(defaults.getBoolean("mergeHomeAndDms", false), synced = true) { putBoolean("mergeHomeAndDms", it) }
+    var sortRoomsByActivity by pref(defaults.getBoolean("sortRoomsByActivity", false), synced = true) { putBoolean("sortRoomsByActivity", it) }
     var spacesSidebar by pref(defaults.getBoolean("spacesSidebar", false), synced = true) { putBoolean("spacesSidebar", it) }
     var spacesSidebarSpace by pref(defaults.getString("spacesSidebarSpace", "") ?: "") { putString("spacesSidebarSpace", it) }
     var reducedMotion by pref(enumPref("reducedMotion", ReducedMotion.system), synced = true) { putString("reducedMotion", it.name) }
@@ -178,6 +179,7 @@ class AppPreferences(context: Context) {
             prettifyLinks = prettifyLinks,
             showRoomAvatars = showRoomAvatars,
             mergeHomeAndDms = mergeHomeAndDms,
+            sortRoomsByActivity = sortRoomsByActivity,
             showPresenceDots = showPresenceDots,
             colorUsernames = colorUsernames,
             groupImages = groupImages,
@@ -223,6 +225,7 @@ class AppPreferences(context: Context) {
             settings.prettifyLinks?.let { if (it != prettifyLinks) prettifyLinks = it }
             settings.showRoomAvatars?.let { if (it != showRoomAvatars) showRoomAvatars = it }
             settings.mergeHomeAndDms?.let { if (it != mergeHomeAndDms) mergeHomeAndDms = it }
+            settings.sortRoomsByActivity?.let { if (it != sortRoomsByActivity) sortRoomsByActivity = it }
             settings.showPresenceDots?.let { if (it != showPresenceDots) showPresenceDots = it }
             settings.colorUsernames?.let { if (it != colorUsernames) colorUsernames = it }
             settings.groupImages?.let { if (it != groupImages) groupImages = it }

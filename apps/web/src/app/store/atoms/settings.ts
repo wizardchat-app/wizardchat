@@ -70,6 +70,7 @@ export interface Preferences {
   showRoomAvatars: boolean;
   showLastMessage: boolean;
   mergeHomeAndDms: boolean;
+  sortRoomsByActivity: boolean;
   showPresenceDots: boolean;
   colorUsernames: boolean;
   groupImages: boolean;
@@ -188,6 +189,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   showRoomAvatars: true,
   showLastMessage: false,
   mergeHomeAndDms: false,
+  sortRoomsByActivity: false,
   showPresenceDots: true,
   colorUsernames: true,
   groupImages: true,
@@ -239,6 +241,7 @@ export const markdownAtom = preferenceFieldAtom('markdown');
 export const showRoomAvatarsAtom = preferenceFieldAtom('showRoomAvatars');
 export const showLastMessageAtom = preferenceFieldAtom('showLastMessage');
 export const mergeHomeAndDmsAtom = preferenceFieldAtom('mergeHomeAndDms');
+export const sortRoomsByActivityAtom = preferenceFieldAtom('sortRoomsByActivity');
 export const showPresenceDotsAtom = preferenceFieldAtom('showPresenceDots');
 export const colorUsernamesAtom = preferenceFieldAtom('colorUsernames');
 export const groupImagesAtom = preferenceFieldAtom('groupImages');

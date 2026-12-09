@@ -76,6 +76,9 @@ pub struct SyncedSettings {
     pub merge_home_and_dms: Option<bool>,
     #[cfg_attr(feature = "typegen", specta(optional))]
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub sort_rooms_by_activity: Option<bool>,
+    #[cfg_attr(feature = "typegen", specta(optional))]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub show_presence_dots: Option<bool>,
     #[cfg_attr(feature = "typegen", specta(optional))]
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -188,6 +191,7 @@ impl SyncedSettings {
             markdown: bool_of("markdown"),
             show_room_avatars: bool_of("showRoomAvatars"),
             merge_home_and_dms: bool_of("mergeHomeAndDms"),
+            sort_rooms_by_activity: bool_of("sortRoomsByActivity"),
             show_presence_dots: bool_of("showPresenceDots"),
             color_usernames: bool_of("colorUsernames"),
             group_images: bool_of("groupImages"),

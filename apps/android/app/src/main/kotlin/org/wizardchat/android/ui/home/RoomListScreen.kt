@@ -83,6 +83,7 @@ import org.wizardchat.android.ui.people.UserPickerMode
 import org.wizardchat.android.ui.people.UserPickerSheet
 import org.wizardchat.android.ui.people.errorText
 import org.wizardchat.android.ui.search.GlobalSearchResults
+import org.wizardchat.android.ui.settings.InterfaceSettingsSheet
 import org.wizardchat.android.ui.settings.SessionsSheet
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
@@ -120,6 +121,9 @@ fun RoomListScreen(
     var showSpaceSettings by remember { mutableStateOf(false) }
     var showVerify by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
+    var optionsOpen by remember { mutableStateOf(false) }
+    var sortOpen by remember { mutableStateOf(false) }
+    var showInterfaceSettings by remember { mutableStateOf(false) }
     var reordering by remember { mutableStateOf(false) }
     var newSectionFor by remember { mutableStateOf<String?>(null) }
     var renaming by remember { mutableStateOf<RoomSection?>(null) }
@@ -161,6 +165,7 @@ fun RoomListScreen(
         val ids = group.rooms.map { it.id }.toMutableList()
         if (index + offset !in ids.indices) return
         java.util.Collections.swap(ids, index, index + offset)
+        prefs.sortRoomsByActivity = false
         scope.launch {
             if (group.kind == RoomGroup.Kind.Favourites) roomList.saveFavouriteOrder(ids) else roomList.saveHomeOrder(ids)
         }
@@ -180,12 +185,31 @@ fun RoomListScreen(
                     buildList {
                         if (spaceId == null) add(MenuItem(tr("common.newDm"), "chat-circle") { showNewMessage = true })
                         if (selection != SidebarSelection.Dms) add(MenuItem(tr("nav.newRoom"), "hash-straight") { showNewRoom = true })
-                        if (selection != SidebarSelection.Dms && onJoin != null) add(MenuItem(tr("space.join.title"), "link-simple", onClick = onJoin))
+                        if (selection != SidebarSelection.Dms && spaceId == null && onJoin != null) add(MenuItem(tr("space.join.title"), "link-simple", onClick = onJoin))
+                    },
+                )
+            }
+            Box {
+                BarButton("dots-three", tr("nav.viewOptions"), { optionsOpen = true })
+                WizardMenu(
+                    optionsOpen,
+                    { optionsOpen = false },
+                    buildList {
+                        if (selection != SidebarSelection.Dms) add(MenuItem(tr("nav.sortBy"), "sort-ascending") { sortOpen = true })
+                        add(MenuItem(tr("nav.interfaceSettings"), "gear") { showInterfaceSettings = true })
                         if (selection != SidebarSelection.Dms) {
-                            add(MenuItem(tr("room.sections.new"), "list-bullets") { newSectionFor = "" })
+                            add(MenuItem(tr("room.sections.new"), "list-bullets", divider = true) { newSectionFor = "" })
                             add(MenuItem(tr("nav.reorderRooms"), "caret-up-down") { reordering = true })
                         }
                     },
+                )
+                WizardMenu(
+                    sortOpen,
+                    { sortOpen = false },
+                    listOf(
+                        MenuItem(tr("nav.sortCustom"), "hand-grabbing", checked = !prefs.sortRoomsByActivity) { prefs.sortRoomsByActivity = false },
+                        MenuItem(tr("nav.sortActivity"), "clock-counter-clockwise", checked = prefs.sortRoomsByActivity) { prefs.sortRoomsByActivity = true },
+                    ),
                 )
             }
             if (spaceId != null) BarButton("gear", tr("space.settingsTitle"), { showSpaceSettings = true })
@@ -376,6 +400,7 @@ fun RoomListScreen(
     if (showNewMessage) UserPickerSheet(UserPickerMode.DirectMessage, onDismiss = { showNewMessage = false })
     if (showNewRoom) CreateRoomSheet(spaceId, onDismiss = { showNewRoom = false })
     if (showVerify) SessionsSheet(onDismiss = { showVerify = false })
+    if (showInterfaceSettings) InterfaceSettingsSheet(onDismiss = { showInterfaceSettings = false })
     if (showSpaceSettings && spaceId != null) {
         roomList.space(spaceId)?.let { space -> SpaceSettingsSheet(space, roomList, onDismiss = { showSpaceSettings = false }) }
     }

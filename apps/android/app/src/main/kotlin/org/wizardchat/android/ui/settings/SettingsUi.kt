@@ -289,6 +289,17 @@ internal fun Chevron() {
 
 /** Sessions and verification in a sheet, opened from the verification banner */
 @Composable
+fun InterfaceSettingsSheet(onDismiss: () -> Unit) {
+    WizardSheet(onDismiss) {
+        Box(Modifier.fillMaxWidth().fillMaxHeight(0.92f)) {
+            CompositionLocalProvider(LocalBottomBarInset provides WZ.Space.space0) {
+                AppearanceSettings(onBack = null, onDone = onDismiss, jumpToInterface = true)
+            }
+        }
+    }
+}
+
+@Composable
 fun SessionsSheet(onDismiss: () -> Unit) {
     WizardSheet(onDismiss) {
         Box(Modifier.fillMaxWidth().fillMaxHeight(0.92f)) {

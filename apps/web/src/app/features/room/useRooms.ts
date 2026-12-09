@@ -1,9 +1,9 @@
 import { useMemo } from 'react';
 import { useAtomValue } from 'jotai';
 import type { InviteInfo, RoomSummary, SpaceNode } from '@wizardchat/core';
-import { useHomeOrder, sortByHomeOrder } from './roomOrder';
+import { useHomeOrder, sortByHomeOrder, sortByActivity } from './roomOrder';
 import { pinnedSubSpacesAtom } from '@/app/store/atoms/rooms';
-import { mergeHomeAndDmsAtom } from '@/app/store/atoms/settings';
+import { mergeHomeAndDmsAtom, sortRoomsByActivityAtom } from '@/app/store/atoms/settings';
 import { callRoomIdAtom } from '@/app/store/atoms/call';
 import {
   childrenOf,
@@ -54,6 +54,7 @@ export function useRooms() {
   const allRooms = useAllRooms();
   const graph = useSpaceGraph();
   const homeOrder = useHomeOrder();
+  const byActivity = useAtomValue(sortRoomsByActivityAtom);
   const loading = !useSyncReady();
 
   const rooms = useMemo((): RoomEntry[] => {
@@ -67,13 +68,20 @@ export function useRooms() {
         return !isInAnySpace(graph, room.id);
       })
       .map((room) => buildRoomEntry(room));
+    if (byActivity) {
+      return sortByActivity(
+        entries,
+        (e) => e.room.lastActivity,
+        (e) => e.name
+      );
+    }
     return sortByHomeOrder(
       entries,
       homeOrder,
       (e) => e.roomId,
       (e) => e.name
     );
-  }, [allRooms, graph, homeOrder]);
+  }, [allRooms, graph, homeOrder, byActivity]);
 
   return { rooms, loading };
 }

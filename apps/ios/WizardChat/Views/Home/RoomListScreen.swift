@@ -28,6 +28,7 @@ struct RoomListScreen: View {
     @State private var showNewMessage = false
     @State private var showSpaceSettings = false
     @State private var reordering = false
+    @State private var showInterfaceSettings = false
     @State private var newSectionFor: String?
     @State private var renaming: RoomSection?
     @State private var deleting: RoomSection?
@@ -159,18 +160,18 @@ struct RoomListScreen: View {
                     }
                     if selection != .dms {
                         Button { showNewRoom = true } label: { Label(menu: String(localized: "nav.newRoom"), icon: "ph-hash-straight-regular") }
-                        if let onJoin {
+                        if spaceId == nil, let onJoin {
                             Button(action: onJoin) { Label(menu: String(localized: "space.join.title"), icon: "ph-link-simple-regular") }
                         }
-                    }
-                    if selection != .dms {
-                        Button { startNewSection(for: nil) } label: { Label(menu: String(localized: "room.sections.new"), icon: "ph-list-bullets-regular") }
-                        Button { reordering = true } label: { Label(menu: String(localized: "nav.reorderRooms"), icon: "ph-caret-up-down-regular") }
                     }
                 } label: {
                     Image("ph-plus-regular")
                 }
                 .accessibilityLabel(String(localized: "nav.new"))
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu { viewOptions } label: { Image("ph-dots-three-regular") }
+                    .accessibilityLabel(String(localized: "nav.viewOptions"))
             }
             if spaceId != nil {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -190,6 +191,16 @@ struct RoomListScreen: View {
             }
         }
         .sheet(isPresented: $showNewMessage) { UserPickerView(mode: .directMessage) }
+        .sheet(isPresented: $showInterfaceSettings) {
+            NavigationStack {
+                AppearanceSettings(jumpToInterface: true)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button(String(localized: "common.done")) { showInterfaceSettings = false }.fontWeight(.semibold)
+                        }
+                    }
+            }
+        }
         .sheet(item: $invitingRoom) { room in UserPickerView(mode: .invite(room.id)) }
         .sheet(isPresented: $showNewRoom) { CreateRoomView(spaceId: spaceId) }
         .sheet(isPresented: $showSpaceSettings) {
@@ -445,6 +456,31 @@ struct RoomListScreen: View {
         }
     }
 
+    @ViewBuilder
+    private var viewOptions: some View {
+        if selection != .dms {
+            Menu {
+                Picker(selection: $prefs.sortRoomsByActivity) {
+                    Label(menu: String(localized: "nav.sortCustom"), icon: "ph-hand-grabbing-regular").tag(false)
+                    Label(menu: String(localized: "nav.sortActivity"), icon: "ph-clock-counter-clockwise-regular").tag(true)
+                } label: {
+                    EmptyView()
+                }
+                .pickerStyle(.inline)
+            } label: {
+                Label(menu: String(localized: "nav.sortBy"), icon: "ph-sort-ascending-regular")
+            }
+        }
+        Button { showInterfaceSettings = true } label: {
+            Label(menu: String(localized: "nav.interfaceSettings"), icon: "ph-gear-regular")
+        }
+        if selection != .dms {
+            Divider()
+            Button { startNewSection(for: nil) } label: { Label(menu: String(localized: "room.sections.new"), icon: "ph-list-bullets-regular") }
+            Button { reordering = true } label: { Label(menu: String(localized: "nav.reorderRooms"), icon: "ph-caret-up-down-regular") }
+        }
+    }
+
     private func canReorder(_ group: RoomGroup) -> Bool {
         guard reordering else { return false }
         switch group.kind {
@@ -457,6 +493,7 @@ struct RoomListScreen: View {
     private func moveRooms(_ group: RoomGroup, from source: IndexSet, to destination: Int) {
         var ids = group.rooms.map(\.id)
         ids.move(fromOffsets: source, toOffset: destination)
+        prefs.sortRoomsByActivity = false
         Task {
             if case .favourites = group.kind {
                 await roomList.saveFavouriteOrder(ids)

@@ -1599,6 +1599,8 @@ data class SyncedSettings(
     val markdown: Boolean? = null,
     val showRoomAvatars: Boolean? = null,
     val mergeHomeAndDms: Boolean? = null,
+    /** Home lists the rooms in each section newest first instead of in the dragged order */
+    val sortRoomsByActivity: Boolean? = null,
     val showPresenceDots: Boolean? = null,
     val colorUsernames: Boolean? = null,
     val groupImages: Boolean? = null,

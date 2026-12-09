@@ -131,6 +131,41 @@ export function sortByHomeOrder<T>(
   });
 }
 
+export function sortRunsByActivity<T>(
+  items: T[],
+  runKey: (item: T) => number | null,
+  activityOf: (item: T) => number | null | undefined,
+  nameOf: (item: T) => string
+): T[] {
+  const out: T[] = [];
+  let run: T[] = [];
+  let key: number | null = null;
+  const flush = () => {
+    out.push(...sortByActivity(run, activityOf, nameOf));
+    run = [];
+  };
+  for (const item of items) {
+    const k = runKey(item);
+    if (k === null || k !== key) flush();
+    key = k;
+    if (k === null) out.push(item);
+    else run.push(item);
+  }
+  flush();
+  return out;
+}
+
+export function sortByActivity<T>(
+  items: T[],
+  activityOf: (item: T) => number | null | undefined,
+  nameOf: (item: T) => string
+): T[] {
+  return [...items].sort((a, b) => {
+    const diff = (activityOf(b) ?? 0) - (activityOf(a) ?? 0);
+    return diff || nameOf(a).localeCompare(nameOf(b));
+  });
+}
+
 export const SPACE_ORDER_EVENT = 'org.matrix.msc3230.space_order';
 const FAVOURITE_TAG = 'm.favourite';
 const OPTIMISTIC_MS = 15_000;

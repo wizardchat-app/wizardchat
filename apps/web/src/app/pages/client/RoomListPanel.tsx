@@ -33,9 +33,13 @@ import {
   ROOM_LIST_WIDTH_DEFAULT,
   ROOM_LIST_WIDTH_MIN,
   ROOM_LIST_WIDTH_MAX,
+  settingsHighlightAtom,
+  settingsOpenAtom,
+  settingsPageAtom,
 } from '@/app/store/atoms';
 import { useToast } from '@/app/hooks/useToast';
-import { useContextMenu } from '@/app/hooks/useContextMenu';
+import { anchorFromElement, useContextMenu } from '@/app/hooks/useContextMenu';
+import { contextMenuAtom } from '@/app/features/contextMenu/contextMenuAtom';
 import { useContextMenuTrigger } from '@/app/hooks/useContextMenuTrigger';
 import { useDms, type DmEntry } from '@/app/hooks/useDms';
 import { useRooms, useSpaces } from '@/app/features/room';
@@ -62,8 +66,15 @@ import {
   mergeHomeAndDmsAtom,
   sendReadReceiptsAtom,
   showRoomAvatarsAtom,
+  sortRoomsByActivityAtom,
 } from '@/app/store/atoms/settings';
-import { buildSpaceMenu, markSpaceAsRead, buildHomeMenu, buildDmsMenu } from './spaceContextMenu';
+import {
+  buildSpaceMenu,
+  markSpaceAsRead,
+  buildHomeMenu,
+  buildDmsMenu,
+  buildViewOptionsMenu,
+} from './spaceContextMenu';
 import { RoomListItem, DmListItem } from './RoomListItem';
 import { UserPanel } from './UserPanel';
 import { isTextFieldTarget } from '@/app/features/keyboardShortcuts/keyEvents';
@@ -75,6 +86,8 @@ import {
   saveFavouriteOrder,
   saveHomeOrder,
   saveSpaceChildOrders,
+  sortByActivity,
+  sortRunsByActivity,
   sortFavourites,
   applyPendingOrder,
   useFavouriteOrders,
@@ -322,6 +335,10 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
   const [currentSpaceId] = useAtom(currentSpaceIdAtom);
   const [sidebarView] = useAtom(sidebarViewAtom);
   const mergeHomeAndDms = useAtomValue(mergeHomeAndDmsAtom);
+  const setSettingsPage = useSetAtom(settingsPageAtom);
+  const setSettingsHighlight = useSetAtom(settingsHighlightAtom);
+  const setSettingsOpen = useSetAtom(settingsOpenAtom);
+  const [byActivity, setByActivity] = useAtom(sortRoomsByActivityAtom);
   const [, setCreateRoomOpen] = useAtom(createRoomOpenAtom);
   const [, setNewDmOpen] = useAtom(newDmOpenAtom);
   const callUi = useAtomValue(callUiAtom);
@@ -332,7 +349,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
   const location = useLocation();
   const client = getMatrixClientOrNull();
   const toast = useToast();
-  const { openContextMenu } = useContextMenu();
+  const { openContextMenu, openContextMenuAt } = useContextMenu();
   const roomActions = useRoomActions();
   const [pinnedSubSpacesArr, setPinnedSubSpacesArr] = useAtom(pinnedSubSpacesAtom);
   const pinnedSubSpaces = useMemo(() => new Set(pinnedSubSpacesArr), [pinnedSubSpacesArr]);
@@ -386,7 +403,6 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
         setSpaceSettingsHighlight(t('room.nickname.title'));
         setSpaceSettings(spaceId);
       },
-      onCreateSection: () => void handleNewSectionRef.current(),
     });
   }, [
     currentSpaceEntry,
@@ -413,7 +429,6 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
         graph: spaceGraph,
         sendReadReceipts,
         onCreateRoom,
-        onCreateSection: () => void handleNewSectionRef.current(),
         includeDms: mergeHomeAndDms,
         onNewDm,
       }),
@@ -433,18 +448,6 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
     [t, client, allRooms, spaceGraph, sendReadReceipts, onNewDm]
   );
 
-  const spaceMenuTrigger = useContextMenuTrigger(buildSpaceMenuItems);
-  const homeMenuTrigger = useContextMenuTrigger(buildHomeMenuItems);
-  const dmMenuTrigger = useContextMenuTrigger(buildDmsMenuItems);
-
-  const handleSpaceMenu = useCallback(
-    (e: React.MouseEvent) => {
-      if (!currentSpaceEntry) return;
-      openContextMenu(e, buildSpaceMenuItems());
-    },
-    [currentSpaceEntry, openContextMenu, buildSpaceMenuItems]
-  );
-
   const handleSubspaceAdd = useCallback(
     (_e: React.MouseEvent, item: HierarchySpaceItem) => {
       setCreateRoomOpen({ open: true, spaceId: item.roomId, spaceName: item.name });
@@ -459,22 +462,59 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
     [setCreateRoomOpen]
   );
 
-  const handleHomeMenu = useCallback(
-    (e: React.MouseEvent) => {
-      openContextMenu(e, buildHomeMenuItems());
-    },
-    [openContextMenu, buildHomeMenuItems]
-  );
-
-  const handleDmsMenu = useCallback(
-    (e: React.MouseEvent) => {
-      openContextMenu(e, buildDmsMenuItems());
-    },
-    [openContextMenu, buildDmsMenuItems]
-  );
-
   const isDmView = sidebarView === 'dms' && !mergeHomeAndDms;
   const isSpaceView = sidebarView === 'space' && !!currentSpaceId;
+  const spaceHeader = sidebarView === 'space' && !!currentSpaceEntry;
+
+  const buildTitleMenuItems = useCallback(() => {
+    if (spaceHeader) return buildSpaceMenuItems();
+    return isDmView ? buildDmsMenuItems() : buildHomeMenuItems();
+  }, [spaceHeader, isDmView, buildSpaceMenuItems, buildDmsMenuItems, buildHomeMenuItems]);
+
+  const buildViewOptionsItems = useCallback(
+    () =>
+      buildViewOptionsMenu({
+        t,
+        onOpenInterfaceSettings: () => {
+          setSettingsPage('appearance');
+          setSettingsHighlight(t('settings.appearance.interface'));
+          setSettingsOpen(true);
+        },
+        ...(isDmView
+          ? {}
+          : {
+              sortByActivity: byActivity,
+              onSetSortByActivity: setByActivity,
+            }),
+        onCreateSection: isDmView ? undefined : () => void handleNewSectionRef.current(),
+      }),
+    [t, setSettingsPage, setSettingsHighlight, setSettingsOpen, isDmView, byActivity, setByActivity]
+  );
+
+  const openMenu = useAtomValue(contextMenuAtom);
+  const titleMenuOpen = !!openMenu?.opener?.hasAttribute('data-room-list-title');
+  const titleMenuTrigger = useContextMenuTrigger(buildTitleMenuItems);
+  const viewOptionsTrigger = useContextMenuTrigger(buildViewOptionsItems);
+
+  const handleTitleMenu = useCallback(
+    (e: React.MouseEvent<HTMLElement>) => {
+      const el = e.currentTarget;
+      openContextMenuAt(buildTitleMenuItems(), anchorFromElement(el), el);
+    },
+    [openContextMenuAt, buildTitleMenuItems]
+  );
+
+  const handleViewOptions = useCallback(
+    (e: React.MouseEvent<HTMLElement>) => {
+      const el = e.currentTarget;
+      openContextMenuAt(
+        buildViewOptionsItems(),
+        { ...anchorFromElement(el), placement: 'bottom-end' },
+        el
+      );
+    },
+    [openContextMenuAt, buildViewOptionsItems]
+  );
 
   const closedCategories = useMemo(() => new Set(closedNavCategoriesArr), [closedNavCategoriesArr]);
 
@@ -663,7 +703,15 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
 
     const favRooms: HierarchyRoomItem[] = [];
     const nonFav: HierarchyItem[] = [];
-    for (const item of hierarchyItems) {
+    const ordered = byActivity
+      ? sortRunsByActivity(
+          hierarchyItems,
+          (i) => (i.kind === 'room' ? i.depth : null),
+          (i) => (i.kind === 'room' ? i.entry.room.lastActivity : 0),
+          (i) => (i.kind === 'room' ? i.entry.name : i.name)
+        )
+      : hierarchyItems;
+    for (const item of ordered) {
       if (item.kind === 'room' && favSet.has(item.roomId)) favRooms.push(item);
       else nonFav.push(item);
     }
@@ -711,11 +759,18 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
           depth: 0,
         },
       });
-      for (const room of sortFavourites(
-        favRooms,
-        (r) => r.roomId,
-        (r) => r.entry.name
-      )) {
+      const favOrdered = byActivity
+        ? sortByActivity(
+            favRooms,
+            (r) => r.entry.room.lastActivity,
+            (r) => r.entry.name
+          )
+        : sortFavourites(
+            favRooms,
+            (r) => r.roomId,
+            (r) => r.entry.name
+          );
+      for (const room of favOrdered) {
         if (favClosed && !keepVisible(room.roomId)) continue;
         items.push({ kind: 'room', item: room, compact: favClosed });
       }
@@ -793,6 +848,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
     keepVisible,
     spaceFavKey,
     favouriteOrdersVersion,
+    byActivity,
     t,
   ]);
 
@@ -873,10 +929,14 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
 
     if (mergeHomeAndDms) {
       const items: HomeListItem[] = [];
-      const all: HomeRow[] = [
+      const rowName = (r: HomeRow) => (r.kind === 'room' ? r.entry.name : r.entry.partnerName);
+      const joined: HomeRow[] = [
         ...homeRooms.map((entry) => ({ kind: 'room' as const, entry })),
         ...dms.map((entry) => ({ kind: 'dm' as const, entry })),
       ];
+      const all = byActivity
+        ? sortByActivity(joined, (r) => r.entry.room.lastActivity, rowName)
+        : joined;
       const unread = (rows: HomeRow[]) => sumUnread(rows.map((r) => r.entry.unread));
       const pushRows = (key: string, rows: HomeRow[]) => {
         const closed = isCollapsed(key);
@@ -895,11 +955,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
         pushHeader(
           HOME_FAVOURITES_CATEGORY,
           t('nav.favourites'),
-          sortFavourites(
-            favRows,
-            (r) => r.entry.roomId,
-            (r) => (r.kind === 'room' ? r.entry.name : r.entry.partnerName)
-          ),
+          byActivity ? favRows : sortFavourites(favRows, (r) => r.entry.roomId, rowName),
           false
         );
       }
@@ -987,11 +1043,13 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
     if (favEntries.length > 0) {
       pushSection(
         HOME_FAVOURITES_CATEGORY,
-        sortFavourites(
-          favEntries,
-          (e) => e.roomId,
-          (e) => e.name
-        )
+        byActivity
+          ? favEntries
+          : sortFavourites(
+              favEntries,
+              (e) => e.roomId,
+              (e) => e.name
+            )
       );
     }
     pushSections(true);
@@ -1012,6 +1070,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
     mergeHomeAndDms,
     dms,
     sectionOrder,
+    byActivity,
   ]);
 
   const parentSpaceIds = useMemo(
@@ -1206,6 +1265,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
     (section: string, orderedIds: string[], movedId: string) => {
       if (!client) return;
       setPendingOrder({ section, ids: orderedIds });
+      setByActivity(false);
       let save: Promise<void>;
       if (section === 'fav') {
         save = saveFavouriteOrder(client, orderedIds);
@@ -1226,7 +1286,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
         toast.error(t('nav.reorderFailed', { error: getErrorMessage(err) }));
       });
     },
-    [client, spaceGraph, toast, t]
+    [client, spaceGraph, toast, t, setByActivity]
   );
 
   const handleMoveRoom = useCallback(
@@ -1795,42 +1855,30 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
 
       <header className={css.roomHeader}>
         <Tooltip content={headerLabel}>
-          <h2 className={css.roomHeaderTitle}>
-            <span className={css.roomHeaderLabel}>{headerLabel}</span>
-          </h2>
+          <button
+            type="button"
+            data-room-list-title
+            className={css.roomHeaderTitle}
+            aria-haspopup="menu"
+            aria-expanded={titleMenuOpen}
+            onClick={handleTitleMenu}
+            {...titleMenuTrigger}
+          >
+            <h2 className={css.roomHeaderLabel}>{headerLabel}</h2>
+            <CaretDownIcon size={14} weight="bold" className={css.roomHeaderChevron} />
+          </button>
         </Tooltip>
         <div className={css.roomHeaderActions}>
-          {sidebarView === 'space' && currentSpaceEntry ? (
-            <IconButton
-              size="sm"
-              tooltip={t('common.menu')}
-              aria-label={t('common.menu')}
-              onClick={handleSpaceMenu}
-              {...spaceMenuTrigger}
-            >
-              <DotsThreeVerticalIcon size={16} weight="bold" />
-            </IconButton>
-          ) : isDmView ? (
-            <IconButton
-              size="sm"
-              tooltip={t('common.markRead')}
-              aria-label={t('common.markRead')}
-              onClick={handleDmsMenu}
-              {...dmMenuTrigger}
-            >
-              <DotsThreeVerticalIcon size={16} weight="bold" />
-            </IconButton>
-          ) : (
-            <IconButton
-              size="sm"
-              tooltip={t('common.markRead')}
-              aria-label={t('common.markRead')}
-              onClick={handleHomeMenu}
-              {...homeMenuTrigger}
-            >
-              <DotsThreeVerticalIcon size={16} weight="bold" />
-            </IconButton>
-          )}
+          <IconButton
+            size="sm"
+            tooltip={t('nav.viewOptions')}
+            aria-label={t('nav.viewOptions')}
+            aria-haspopup="menu"
+            onClick={handleViewOptions}
+            {...viewOptionsTrigger}
+          >
+            <DotsThreeVerticalIcon size={16} weight="bold" />
+          </IconButton>
         </div>
       </header>
 

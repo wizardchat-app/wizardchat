@@ -1300,6 +1300,10 @@ export type SyncedSettings = {
   markdown?: boolean | null;
   showRoomAvatars?: boolean | null;
   mergeHomeAndDms?: boolean | null;
+  /**
+   * Home lists the rooms in each section newest first instead of in the dragged order
+   */
+  sortRoomsByActivity?: boolean | null;
   showPresenceDots?: boolean | null;
   colorUsernames?: boolean | null;
   groupImages?: boolean | null;

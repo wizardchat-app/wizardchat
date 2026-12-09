@@ -68,10 +68,13 @@ final class RoomListModel: ObservableObject {
     /// Every joined space, subspaces included
     @Published private(set) var allSpaces: [SpaceSummary] = []
     @Published private(set) var spaceRooms: [String: Set<String>] = [:]
+    /// Each space's rooms in the space's own order, subspaces walked in place
+    @Published private(set) var spacePositions: [String: [String: Int]] = [:]
     @Published private(set) var isLoaded = false
     @Published private(set) var sections: [RoomSection] = []
     @Published private(set) var sectionOrder: [String] = []
     private var mergesDms: Bool { prefs?.mergeHomeAndDms ?? false }
+    private var sortsByActivity: Bool { prefs?.sortRoomsByActivity ?? false }
     @Published private(set) var roomTags: [String: Set<String>] = [:]
     @Published private(set) var favouriteOrder: [String: Double] = [:]
     @Published private(set) var homeOrder: [String] = []
@@ -206,10 +209,26 @@ final class RoomListModel: ObservableObject {
     }
 
     func groups(for selection: SidebarSelection) -> [RoomGroup] {
-        let rooms = rooms(for: selection)
+        var rooms = rooms(for: selection)
         guard selection != .dms else { return [RoomGroup(kind: .rooms, rooms: rooms)] }
         let context = sectionContext(selection)
-        let favourites = rooms.filter(\.isFavourite).sorted { a, b in
+        let byActivity = sortsByActivity
+        if byActivity {
+            rooms.sort { a, b in
+                let (x, y) = (a.lastActivity ?? 0, b.lastActivity ?? 0)
+                return x != y ? x > y : a.displayName.localizedCompare(b.displayName) == .orderedAscending
+            }
+        } else if case .space(let id) = selection, let position = spacePositions[id] {
+            rooms = rooms.enumerated().sorted { a, b in
+                switch (position[a.element.id], position[b.element.id]) {
+                case let (x?, y?): return x < y
+                case (_?, nil): return true
+                case (nil, _?): return false
+                default: return a.offset < b.offset
+                }
+            }.map(\.element)
+        }
+        let favourites = byActivity ? rooms.filter(\.isFavourite) : rooms.filter(\.isFavourite).sorted { a, b in
             switch (favouriteOrder[a.id], favouriteOrder[b.id]) {
             case let (x?, y?) where x != y: return x < y
             case (_?, nil): return true
@@ -222,7 +241,7 @@ final class RoomListModel: ObservableObject {
         for room in rooms where !room.isFavourite {
             if let tag = sectionTag(of: room.id) { bySection[tag, default: []].append(room) } else { rest.append(room) }
         }
-        if selection == .home, !homeOrder.isEmpty {
+        if selection == .home, !byActivity, !homeOrder.isEmpty {
             let position = Dictionary(homeOrder.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
             rest = rest.enumerated().sorted { a, b in
                 switch (position[a.element.id], position[b.element.id]) {
@@ -325,6 +344,20 @@ final class RoomListModel: ObservableObject {
     }
 
     /// The space graph comes from local state; refresh it shortly after rooms or spaces change
+    private static func validOrder(_ order: String?) -> String? {
+        guard let order, (1...50).contains(order.count), order.unicodeScalars.allSatisfy({ (0x20...0x7E).contains($0.value) }) else { return nil }
+        return order
+    }
+
+    private static func spaceOrder(_ a: SpaceLink, _ b: SpaceLink) -> Bool {
+        switch (validOrder(a.order), validOrder(b.order)) {
+        case let (x?, y?) where x != y: return x < y
+        case (_?, nil): return true
+        case (nil, _?): return false
+        default: return a.timestamp != b.timestamp ? a.timestamp < b.timestamp : a.roomId < b.roomId
+        }
+    }
+
     private func refreshGraph() {
         graphTask?.cancel()
         let delay: Duration = isLoaded ? .milliseconds(150) : .zero
@@ -343,6 +376,18 @@ final class RoomListModel: ObservableObject {
                 var seen = Set<String>()
                 descendants(of: space.id, seen: &seen)
                 return (space.id, seen)
+            })
+            let links = Dictionary(graph.map { ($0.spaceId, $0.children.sorted(by: Self.spaceOrder)) }, uniquingKeysWith: { a, _ in a })
+            func walk(_ id: String, into positions: inout [String: Int], seen: inout Set<String>) {
+                for link in links[id] ?? [] where seen.insert(link.roomId).inserted {
+                    if links[link.roomId] != nil { walk(link.roomId, into: &positions, seen: &seen) } else { positions[link.roomId] = positions.count }
+                }
+            }
+            self.spacePositions = Dictionary(uniqueKeysWithValues: self.spaces.map { space in
+                var positions: [String: Int] = [:]
+                var seen: Set<String> = [space.id]
+                walk(space.id, into: &positions, seen: &seen)
+                return (space.id, positions)
             })
         }
     }

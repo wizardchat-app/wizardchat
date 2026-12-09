@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -102,11 +105,17 @@ import org.wizardchat.tokens.WZ
 import org.wizardchat.core.SoundCredit
 
 @Composable
-internal fun AppearanceSettings(onBack: () -> Unit) {
+internal fun AppearanceSettings(onBack: (() -> Unit)?, onDone: (() -> Unit)? = null, jumpToInterface: Boolean = false) {
     val prefs = LocalPrefs.current
     val themeHasIcon = theme.custom == null && theme.id != WZ.Theme.CARBON
+    val interfaceSection = remember { BringIntoViewRequester() }
+    LaunchedEffect(jumpToInterface) {
+        if (!jumpToInterface) return@LaunchedEffect
+        delay(300)
+        interfaceSection.bringIntoView()
+    }
 
-    SettingsPage(tr("settings.appearance.title"), onBack) {
+    SettingsPage(tr("settings.appearance.title"), onBack, onDone) {
         SettingsSection { ChatPreview() }
 
         SettingsSection {
@@ -207,25 +216,27 @@ internal fun AppearanceSettings(onBack: () -> Unit) {
             )
         }
 
-        SettingsSection {
-            PickerRow(
-                tr("settings.appearance.uiDensity"),
-                prefs.uiDensity,
-                densityOptions(),
-                { prefs.uiDensity = it },
-                note = tr("settings.appearance.uiDensityNote"),
-            )
-            SettingsDivider()
-            ToggleRow(tr("settings.appearance.showRoomAvatars"), prefs.showRoomAvatars, { prefs.showRoomAvatars = it })
-            SettingsDivider()
-            ToggleRow(tr("settings.appearance.showLastMessage"), prefs.showLastMessage, { prefs.showLastMessage = it })
-            SettingsDivider()
-            ToggleRow(tr("settings.appearance.mergeHomeAndDms"), prefs.mergeHomeAndDms, { prefs.mergeHomeAndDms = it })
-            SettingsDivider()
-            ToggleRow(tr("settings.appearance.spacesSidebar"), prefs.spacesSidebar, { prefs.spacesSidebar = it })
-        }
-        SettingsSection(note = tr("settings.appearance.showPresenceDotsNote")) {
-            ToggleRow(tr("settings.appearance.showPresenceDots"), prefs.showPresenceDots, { prefs.showPresenceDots = it })
+        Column(Modifier.bringIntoViewRequester(interfaceSection)) {
+            SettingsSection {
+                PickerRow(
+                    tr("settings.appearance.uiDensity"),
+                    prefs.uiDensity,
+                    densityOptions(),
+                    { prefs.uiDensity = it },
+                    note = tr("settings.appearance.uiDensityNote"),
+                )
+                SettingsDivider()
+                ToggleRow(tr("settings.appearance.showRoomAvatars"), prefs.showRoomAvatars, { prefs.showRoomAvatars = it })
+                SettingsDivider()
+                ToggleRow(tr("settings.appearance.showLastMessage"), prefs.showLastMessage, { prefs.showLastMessage = it })
+                SettingsDivider()
+                ToggleRow(tr("settings.appearance.mergeHomeAndDms"), prefs.mergeHomeAndDms, { prefs.mergeHomeAndDms = it })
+                SettingsDivider()
+                ToggleRow(tr("settings.appearance.spacesSidebar"), prefs.spacesSidebar, { prefs.spacesSidebar = it })
+            }
+            SettingsSection(note = tr("settings.appearance.showPresenceDotsNote")) {
+                ToggleRow(tr("settings.appearance.showPresenceDots"), prefs.showPresenceDots, { prefs.showPresenceDots = it })
+            }
         }
     }
 }

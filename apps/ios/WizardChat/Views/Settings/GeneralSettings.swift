@@ -7,6 +7,7 @@ struct AppearanceSettings: View {
     @EnvironmentObject private var session: MatrixSession
     @Environment(\.theme) private var theme
     @State private var iconError: String?
+    var jumpToInterface = false
 
     private var themeHasIcon: Bool { theme.custom == nil && theme.id.appIcon != nil }
 
@@ -81,6 +82,18 @@ struct AppearanceSettings: View {
     }
 
     var body: some View {
+        ScrollViewReader { proxy in
+            page.task {
+                guard jumpToInterface else { return }
+                try? await Task.sleep(for: .milliseconds(300))
+                withAnimation { proxy.scrollTo(Self.interfaceSection, anchor: .top) }
+            }
+        }
+    }
+
+    private static let interfaceSection = "interface"
+
+    private var page: some View {
         SettingsPage(title: "settings.appearance.title") {
             ChatPreview()
                 .settingsCard()
@@ -162,6 +175,7 @@ struct AppearanceSettings: View {
                           selection: $prefs.uiDensity,
                           options: [(.compact, "settings.appearance.densityCompact"), (.default, "settings.appearance.densityDefault"), (.spacious, "settings.appearance.densitySpacious")])
             }
+            .id(Self.interfaceSection)
 
             SettingsSection {
                 ToggleRow(label: "settings.appearance.showRoomAvatars", isOn: $prefs.showRoomAvatars)

@@ -10,6 +10,9 @@ import {
   ChatCircleIcon,
   LinkSimpleIcon,
   FolderSimplePlusIcon,
+  ClockCounterClockwiseIcon,
+  HandGrabbingIcon,
+  SortAscendingIcon,
   UserCircleIcon,
 } from '@phosphor-icons/react';
 import { SignOutIcon } from '@/app/components/icons/directional';
@@ -106,6 +109,55 @@ export function buildDmsMenu(deps: ViewMenuDeps): ContextMenuItem[] {
       label: t('room.dm.newDm'),
       icon: <ChatCircleIcon size={16} />,
       onClick: onNewDm,
+    });
+  }
+  return items;
+}
+
+export interface ViewOptionsDeps {
+  t: TFunction;
+  onOpenInterfaceSettings: () => void;
+  sortByActivity?: boolean;
+  onSetSortByActivity?: (value: boolean) => void;
+  onCreateSection?: () => void;
+}
+
+export function buildViewOptionsMenu(deps: ViewOptionsDeps): ContextMenuItem[] {
+  const { t } = deps;
+  const items: ContextMenuItem[] = [];
+  if (deps.onSetSortByActivity) {
+    const setSort = deps.onSetSortByActivity;
+    items.push({
+      label: t('nav.sortBy'),
+      icon: <SortAscendingIcon size={16} />,
+      onClick: () => {},
+      submenu: [
+        {
+          label: t('nav.sortCustom'),
+          icon: <HandGrabbingIcon size={16} />,
+          checked: !deps.sortByActivity,
+          onClick: () => setSort(false),
+        },
+        {
+          label: t('nav.sortActivity'),
+          icon: <ClockCounterClockwiseIcon size={16} />,
+          checked: !!deps.sortByActivity,
+          onClick: () => setSort(true),
+        },
+      ],
+    });
+  }
+  items.push({
+    label: t('nav.interfaceSettings'),
+    icon: <GearIcon size={16} />,
+    onClick: deps.onOpenInterfaceSettings,
+  });
+  if (deps.onCreateSection) {
+    items.push({ divider: true, label: '', onClick: () => {} });
+    items.push({
+      label: t('room.sections.new'),
+      icon: <FolderSimplePlusIcon size={16} />,
+      onClick: deps.onCreateSection,
     });
   }
   return items;

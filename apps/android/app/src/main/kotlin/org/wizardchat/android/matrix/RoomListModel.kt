@@ -17,6 +17,7 @@ import org.wizardchat.core.ListDiff
 import org.wizardchat.core.NotificationMode
 import org.wizardchat.core.RoomSection
 import org.wizardchat.core.RoomSummary
+import org.wizardchat.core.SpaceLink
 import org.wizardchat.core.SpaceSummary
 import org.wizardchat.core.Subscription
 import org.wizardchat.core.WizardClient
@@ -64,6 +65,8 @@ class RoomListModel(val client: WizardClient, private val scope: CoroutineScope)
         private set
     private val allSpaceList = mutableListOf<SpaceSummary>()
     var spaceRooms by mutableStateOf(mapOf<String, Set<String>>())
+    /** Each space's rooms in the space's own order, subspaces walked in place */
+    private var spacePositions by mutableStateOf(mapOf<String, Map<String, Int>>())
         private set
     var isLoaded by mutableStateOf(false)
         private set
@@ -78,6 +81,7 @@ class RoomListModel(val client: WizardClient, private val scope: CoroutineScope)
     var sectionOrder by mutableStateOf(listOf<String>())
         private set
     private val mergesDms get() = WizardApplication.instance.prefs.mergeHomeAndDms
+    private val sortsByActivity get() = WizardApplication.instance.prefs.sortRoomsByActivity
 
     private var rooms = mutableListOf<RoomSummary>()
     private val spaceList = mutableListOf<SpaceSummary>()
@@ -163,12 +167,23 @@ class RoomListModel(val client: WizardClient, private val scope: CoroutineScope)
     }
 
     fun groups(selection: SidebarSelection): List<RoomGroup> {
-        val rooms = rooms(selection)
+        val byActivity = sortsByActivity
+        val positions = (selection as? SidebarSelection.Space)?.let { spacePositions[it.id] }
+        val rooms = rooms(selection).let { all ->
+            when {
+                byActivity -> all.sortedWith(compareByDescending<RoomSummary> { it.lastActivity ?: 0L }.thenBy { it.displayName.lowercase() })
+                positions != null -> all.sortedWith(compareBy(nullsLast()) { positions[it.id] })
+                else -> all
+            }
+        }
         if (selection == SidebarSelection.Dms) return listOf(RoomGroup(RoomGroup.Kind.Rooms, rooms))
         val context = sectionContext(selection)
-        val favourites = rooms.filter { it.isFavourite }.sortedWith(
-            compareBy<RoomSummary, Double?>(nullsLast()) { favouriteOrder[it.id] }.thenBy { it.displayName.lowercase() },
-        )
+        val favourites = rooms.filter { it.isFavourite }.let { favs ->
+            if (byActivity) favs
+            else favs.sortedWith(
+                compareBy<RoomSummary, Double?>(nullsLast()) { favouriteOrder[it.id] }.thenBy { it.displayName.lowercase() },
+            )
+        }
         val bySection = mutableMapOf<String, MutableList<RoomSummary>>()
         var rest = mutableListOf<RoomSummary>()
         for (room in rooms) {
@@ -176,7 +191,7 @@ class RoomListModel(val client: WizardClient, private val scope: CoroutineScope)
             val tag = sectionTag(room.id)
             if (tag != null) bySection.getOrPut(tag) { mutableListOf() }.add(room) else rest.add(room)
         }
-        if (selection == SidebarSelection.Home && homeOrder.isNotEmpty()) {
+        if (selection == SidebarSelection.Home && !byActivity && homeOrder.isNotEmpty()) {
             val position = homeOrder.withIndex().associate { it.value to it.index }
             rest = rest.withIndex().sortedWith(
                 compareBy<IndexedValue<RoomSummary>, Int?>(nullsLast()) { position[it.value.id] }.thenBy { it.index },
@@ -283,6 +298,16 @@ class RoomListModel(val client: WizardClient, private val scope: CoroutineScope)
             spaceRooms = spaces.associate { space ->
                 space.id to mutableSetOf<String>().also { descendants(space.id, it) }
             }
+            val links = graph.associate { node -> node.spaceId to node.children.sortedWith(spaceOrder) }
+            fun walk(id: String, positions: MutableMap<String, Int>, seen: MutableSet<String>) {
+                for (link in links[id].orEmpty()) {
+                    if (!seen.add(link.roomId)) continue
+                    if (link.roomId in links) walk(link.roomId, positions, seen) else positions[link.roomId] = positions.size
+                }
+            }
+            spacePositions = spaces.associate { space ->
+                space.id to mutableMapOf<String, Int>().also { walk(space.id, it, mutableSetOf(space.id)) }
+            }
         }
     }
 }
@@ -307,3 +332,18 @@ data class RoomGroup(val kind: Kind, val rooms: List<RoomSummary>) {
 const val ROOMS_ANCHOR = "chats"
 const val PEOPLE_ANCHOR = "im.vector.fake.direct"
 const val HOME_SPACE = "home-space"
+
+private fun validSpaceOrder(order: String?): String? =
+    order?.takeIf { it.length in 1..50 && it.all { c -> c.code in 0x20..0x7E } }
+
+private val spaceOrder = Comparator<SpaceLink> { a, b ->
+    val x = validSpaceOrder(a.order)
+    val y = validSpaceOrder(b.order)
+    when {
+        x != null && y != null && x != y -> x.compareTo(y)
+        x != null && y == null -> -1
+        x == null && y != null -> 1
+        a.timestamp != b.timestamp -> a.timestamp.compareTo(b.timestamp)
+        else -> a.roomId.compareTo(b.roomId)
+    }
+}

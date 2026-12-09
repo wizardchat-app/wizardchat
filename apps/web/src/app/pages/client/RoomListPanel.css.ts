@@ -30,22 +30,47 @@ export const roomHeader = style({
 });
 
 export const roomHeaderTitle = style({
-  fontSize: 'inherit',
-  flex: 1,
+  flex: '0 1 auto',
   minWidth: 0,
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
   display: 'flex',
   alignItems: 'center',
   gap: '6px',
+  margin: '-4px 0',
+  marginInlineEnd: '4px',
+  padding: '4px 6px',
+  marginInlineStart: '-6px',
+  border: 'none',
+  borderRadius: vars.radius.sm,
+  background: 'none',
+  color: 'inherit',
+  font: 'inherit',
+  letterSpacing: 'inherit',
+  textAlign: 'start',
+  cursor: 'pointer',
+  selectors: {
+    '&:hover, &[aria-expanded="true"]': {
+      backgroundColor: vars.color.bgHover,
+      color: vars.color.textPrimary,
+    },
+  },
 });
 
 export const roomHeaderLabel = style({
+  margin: 0,
+  fontSize: 'inherit',
+  fontWeight: 'inherit',
   overflow: 'hidden',
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
   minWidth: 0,
+});
+
+export const roomHeaderChevron = style({
+  flexShrink: 0,
+  transition: 'transform 150ms ease',
+  selectors: {
+    [`${roomHeaderTitle}[aria-expanded="true"] &`]: { transform: 'rotate(180deg)' },
+  },
 });
 
 export const roomHeaderActions = style({

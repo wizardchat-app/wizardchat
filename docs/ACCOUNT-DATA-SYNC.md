@@ -16,7 +16,7 @@ The core ([`synced_settings.rs`](../crates/core/src/synced_settings.rs)) picks t
 **Every device:** `language`, `typingIndicators`, `sendReadReceipts`, `mediaVisibility`, `markdown`,
 `emoticonsToEmoji`, `stripPhotoMetadata`, `compressImages`, `timeFormat`, `prettifyLinks`, `colorUsernames`,
 `largeEmoji`, `showJoinLeave`, `showProfileChanges`, `showRoomAvatars`, `showPresenceDots`, `mergeHomeAndDms`,
-`customThemes`, `lightTheme`, `darkTheme`, `autoplayGifs`, `reducedMotion`
+`sortRoomsByActivity`, `customThemes`, `lightTheme`, `darkTheme`, `autoplayGifs`, `reducedMotion`
 
 **Per form factor:** `messageLayout`, `groupImages`, `chatDensity`, `chatFontSize`, `alignOwnRight`, `uiDensity`,
 `showLastMessage`, `streamerMode`, `themedAppIcon`

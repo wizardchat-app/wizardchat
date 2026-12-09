@@ -12,6 +12,7 @@ export const SYNCED_PREFERENCE_KEYS = [
   'markdown',
   'showRoomAvatars',
   'mergeHomeAndDms',
+  'sortRoomsByActivity',
   'showPresenceDots',
   'colorUsernames',
   'groupImages',

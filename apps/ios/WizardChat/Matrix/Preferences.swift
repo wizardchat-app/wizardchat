@@ -42,6 +42,7 @@ final class AppPreferences: ObservableObject {
     @Published var showRoomAvatars: Bool { didSet { save("showRoomAvatars", showRoomAvatars); syncIfNeeded() } }
     @Published var showLastMessage: Bool { didSet { save("showLastMessage", showLastMessage); syncIfNeeded() } }
     @Published var mergeHomeAndDms: Bool { didSet { save("mergeHomeAndDms", mergeHomeAndDms); syncIfNeeded() } }
+    @Published var sortRoomsByActivity: Bool { didSet { save("sortRoomsByActivity", sortRoomsByActivity); syncIfNeeded() } }
     @Published var spacesSidebar: Bool { didSet { save("spacesSidebar", spacesSidebar); syncIfNeeded() } }
     @Published var reducedMotion: ReducedMotion { didSet { save("reducedMotion", reducedMotion.rawValue); syncIfNeeded() } }
     @Published var autoplayGifs: Bool { didSet { save("autoplayGifs", autoplayGifs); syncIfNeeded() } }
@@ -90,6 +91,7 @@ final class AppPreferences: ObservableObject {
         showRoomAvatars = d.object(forKey: "showRoomAvatars") as? Bool ?? true
         showLastMessage = d.bool(forKey: "showLastMessage")
         mergeHomeAndDms = d.bool(forKey: "mergeHomeAndDms")
+        sortRoomsByActivity = d.bool(forKey: "sortRoomsByActivity")
         spacesSidebar = d.bool(forKey: "spacesSidebar")
         reducedMotion = ReducedMotion(rawValue: d.string(forKey: "reducedMotion") ?? "") ?? .system
         autoplayGifs = d.object(forKey: "autoplayGifs") as? Bool ?? true
@@ -180,6 +182,7 @@ final class AppPreferences: ObservableObject {
             prettifyLinks: prettifyLinks,
             showRoomAvatars: showRoomAvatars,
             mergeHomeAndDms: mergeHomeAndDms,
+            sortRoomsByActivity: sortRoomsByActivity,
             showPresenceDots: showPresenceDots,
             colorUsernames: colorUsernames,
             groupImages: groupImages,
@@ -225,6 +228,7 @@ final class AppPreferences: ObservableObject {
         apply(settings.prettifyLinks, to: \.prettifyLinks)
         apply(settings.showRoomAvatars, to: \.showRoomAvatars)
         apply(settings.mergeHomeAndDms, to: \.mergeHomeAndDms)
+        apply(settings.sortRoomsByActivity, to: \.sortRoomsByActivity)
         apply(settings.showPresenceDots, to: \.showPresenceDots)
         apply(settings.colorUsernames, to: \.colorUsernames)
         apply(settings.groupImages, to: \.groupImages)
