@@ -2484,7 +2484,6 @@ public struct SyncedSettings: Codable, Hashable, Sendable {
     public var markdown: Bool?
     public var showRoomAvatars: Bool?
     public var mergeHomeAndDms: Bool?
-    /// Home lists the rooms in each section newest first instead of in the dragged order
     public var sortRoomsByActivity: Bool?
     public var showPresenceDots: Bool?
     public var colorUsernames: Bool?
