@@ -25,14 +25,14 @@
       },
       "rpm": {
         "depends": [
-          "nss",
-          "mesa-libgbm",
-          "alsa-lib",
-          "gtk3",
-          "libxkbcommon",
-          "at-spi2-atk",
-          "cups-libs",
-          "pipewire-libs"
+          "libnss3.so()(64bit)",
+          "libgbm.so.1()(64bit)",
+          "libasound.so.2()(64bit)",
+          "libgtk-3.so.0()(64bit)",
+          "libxkbcommon.so.0()(64bit)",
+          "libatk-bridge-2.0.so.0()(64bit)",
+          "libcups.so.2()(64bit)",
+          "libpipewire-0.3.so.0()(64bit)"
         ],
         "files": {
           "/usr/lib/wizardchat": "cef-dist"
