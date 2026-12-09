@@ -229,13 +229,13 @@ fun MainScreen(roomList: RoomListModel) {
     }
     LaunchedEffect(session.client) {
         val client = session.client ?: return@LaunchedEffect
+        notifier.start(roomList, prefs)
         session.loadSyncedSettings()?.let(prefs::applySynced)
         prefs.onSyncedSettingsChange = { settings -> session.saveSyncedSettings(settings) }
         prefs.watchSynced(client)
         PresenceStore.start(client, session.userId, prefs)
         val active = ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
         session.applyPresence(prefs.ownPresence(active))
-        notifier.start(roomList, prefs)
         calls.watchIncoming(client)
         RecentEmoji.shared.start(client)
         VerificationRequests.shared.start(client)

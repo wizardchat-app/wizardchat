@@ -225,7 +225,6 @@ impl WizardClient {
             request.username = Some(username.to_owned());
             request.password = Some(password.to_owned());
             request.initial_device_display_name = Some(device_name.to_owned());
-            request.refresh_token = true;
             request.auth = auth;
             request
         };
@@ -278,7 +277,6 @@ impl WizardClient {
                 .matrix_auth()
                 .login_username(username, password)
                 .initial_device_display_name(device_name)
-                .request_refresh_token()
                 .await
                 .map_err(Error::from_login)?;
         }
@@ -452,7 +450,6 @@ impl PendingLogin {
                     .matrix_auth()
                     .login_token(&token)
                     .initial_device_display_name(device_name)
-                    .request_refresh_token()
                     .await?;
             }
         }

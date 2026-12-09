@@ -6,6 +6,8 @@ use matrix_sdk::{
     ruma::{
         api::client::{
             filter::RoomEventFilter,
+            relations::get_relating_events_with_rel_type,
+            room::get_room_event,
             search::search_events::v3::{Categories, Criteria, Request as SearchRequest},
             state::get_state_events,
         },
@@ -14,6 +16,7 @@ use matrix_sdk::{
                 start::OriginalSyncPollStartEvent,
                 unstable_start::OriginalSyncUnstablePollStartEvent,
             },
+            relation::RelationType,
             room::{
                 encrypted::OriginalSyncRoomEncryptedEvent, message::OriginalSyncRoomMessageEvent,
                 redaction::OriginalSyncRoomRedactionEvent,
@@ -578,6 +581,18 @@ pub(crate) async fn notification_for(
     } else {
         return None;
     };
+    let thread_id = content
+        .get("m.relates_to")
+        .filter(|r| r.get("rel_type").and_then(Value::as_str) == Some("m.thread"))
+        .and_then(|r| r.get("event_id"))
+        .and_then(Value::as_str)
+        .and_then(|id| OwnedEventId::try_from(id).ok());
+    let is_direct = room.direct_targets_length() > 0;
+    if let Some(root) = thread_id.as_ref().filter(|_| !highlight && !is_direct) {
+        if !participates_in_thread(room, root).await {
+            return None;
+        }
+    }
     let spoiler = kind == NotificationKind::Message
         && content
             .get("formatted_body")
@@ -611,16 +626,65 @@ pub(crate) async fn notification_for(
         encrypted: false,
         highlight,
         sound,
-        is_direct: room.direct_targets_length() > 0,
+        is_direct,
         ts: sent_at(&event),
         kind,
-        thread_id: content
-            .get("m.relates_to")
-            .filter(|r| r.get("rel_type").and_then(Value::as_str) == Some("m.thread"))
-            .and_then(|r| r.get("event_id"))
-            .and_then(Value::as_str)
-            .map(ToOwned::to_owned),
+        thread_id: thread_id.map(String::from),
     })
+}
+
+async fn participates_in_thread(room: &Room, root: &OwnedEventId) -> bool {
+    const MAX_PAGES: usize = 5;
+    let client = room.client();
+    let own_user = room.own_user_id().as_str();
+    let request = get_room_event::v3::Request::new(room.room_id().to_owned(), root.clone());
+    let Ok(response) = client.send(request).await else {
+        return true;
+    };
+    let root_event: Value = response
+        .event
+        .deserialize_as_unchecked()
+        .unwrap_or_default();
+    if root_event.get("sender").and_then(Value::as_str) == Some(own_user) {
+        return true;
+    }
+    // Synapse caches `current_user_participated` without invalidating it on new replies, so only a
+    // `true` can be trusted; otherwise look for an own reply
+    if root_event
+        .pointer("/unsigned/m.relations/m.thread/current_user_participated")
+        .and_then(Value::as_bool)
+        .unwrap_or(true)
+    {
+        return true;
+    }
+    let mut from = None;
+    for _ in 0..MAX_PAGES {
+        let mut request = get_relating_events_with_rel_type::v1::Request::new(
+            room.room_id().to_owned(),
+            root.clone(),
+            RelationType::Thread,
+        );
+        request.from = from;
+        request.limit = Some(100u32.into());
+        let Ok(response) = client.send(request).await else {
+            return true;
+        };
+        if response.chunk.iter().any(|event| {
+            event
+                .get_field::<String>("sender")
+                .ok()
+                .flatten()
+                .as_deref()
+                == Some(own_user)
+        }) {
+            return true;
+        }
+        match response.next_batch {
+            Some(next) => from = Some(next),
+            None => return false,
+        }
+    }
+    true
 }
 
 fn message_kind(content: &Value) -> NotificationKind {

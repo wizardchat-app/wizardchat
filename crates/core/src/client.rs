@@ -182,7 +182,6 @@ impl WizardClient {
             .matrix_auth()
             .login_username(username, password)
             .initial_device_display_name(device_name)
-            .request_refresh_token()
             .await
             .map_err(Error::from_login)?;
         let this = Self::from_sdk(client);

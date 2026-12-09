@@ -118,6 +118,10 @@ struct WizardChatApp: App {
             return
         }
         if openNotificationAccount() { return }
+        if let roomList = session.roomList {
+            roomList.prefs = prefs
+            notifier.start(roomList: roomList, prefs: prefs)
+        }
         if let synced = await session.loadSyncedSettings() {
             prefs.applySynced(synced)
         }
@@ -128,10 +132,6 @@ struct WizardChatApp: App {
         await session.applyPresence(prefs.ownPresence(active: scenePhase == .active))
         await presence.start(session.client, userId: session.userId)
         await session.applyPresence(prefs.ownPresence(active: scenePhase == .active))
-        if let roomList = session.roomList {
-            roomList.prefs = prefs
-            notifier.start(roomList: roomList, prefs: prefs)
-        }
         if let client = session.client {
             let notifier = notifier
             calls.watchIncoming(client, session: session) { [weak notifier] call in notifier?.notifyMissedCall(call) }

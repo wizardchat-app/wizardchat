@@ -45,16 +45,18 @@ final class NotificationService: UNNotificationServiceExtension {
             return
         }
         task = Task { [weak self] in
+            await Self.removeQuiet()
             switch await Self.message(userId: userId, roomId: roomId, eventId: eventId, unread: unread) {
             case .show(let content): self?.finish(content)
-            case .skip: self?.finish(UNMutableNotificationContent())
+            case .skip: self?.finish(Self.quiet(fallback))
             case nil: self?.finish(fallback)
             }
         }
     }
 
-    // Without Apple's notification filtering entitlement every push must be delivered; one with no title, body
-    // or badge isn't shown, so pushes for events that aren't messages (e.g. call reactions) leave no trace.
+    // Without Apple's notification filtering entitlement every push is shown: iOS replaces empty content with
+    // the push's own alert and sound. Skipped events go silently to Notification Center and are removed on the
+    // next push instead.
     private enum Outcome {
         case show(UNNotificationContent)
         case skip
@@ -63,6 +65,24 @@ final class NotificationService: UNNotificationServiceExtension {
     override func serviceExtensionTimeWillExpire() {
         task?.cancel()
         if let fallback = lock.withLock({ fallback }) { finish(fallback) }
+    }
+
+    private static let quietKey = "quiet"
+
+    private static func quiet(_ content: UNNotificationContent) -> UNNotificationContent {
+        let quiet = (content.mutableCopy() as? UNMutableNotificationContent) ?? UNMutableNotificationContent()
+        quiet.sound = nil
+        quiet.interruptionLevel = .passive
+        quiet.userInfo[quietKey] = true
+        return quiet
+    }
+
+    private static func removeQuiet() async {
+        let center = UNUserNotificationCenter.current()
+        let ids = await center.deliveredNotifications()
+            .filter { $0.request.content.userInfo[quietKey] as? Bool == true }
+            .map(\.request.identifier)
+        if !ids.isEmpty { center.removeDeliveredNotifications(withIdentifiers: ids) }
     }
 
     private func finish(_ content: UNNotificationContent) {
@@ -76,10 +96,18 @@ final class NotificationService: UNNotificationServiceExtension {
     private static func message(userId: String?, roomId: String, eventId: String,
                                 unread: Int?) async -> Outcome? {
         await withClient(userId: userId) { client, ownUserId -> Outcome? in
+            // The app may have notified it already while it was going to the background
+            let delivered = await UNUserNotificationCenter.current().deliveredNotifications()
+            if delivered.contains(where: { $0.request.content.userInfo["eventId"] as? String == eventId }) {
+                return .skip
+            }
             async let cleared: Void = clearRead(client: client, userId: ownUserId, except: roomId)
+            // APNs holds low-priority pushes, so the room may have been read by the time this one arrives
+            async let read = try? client.readRooms(roomIds: [roomId])
             let content = try await build(client: client, userId: ownUserId, roomId: roomId, eventId: eventId,
                                           unread: unread)
             await cleared
+            if await read?.contains(roomId) == true { return .skip }
             return content.map(Outcome.show) ?? .skip
         }
     }
