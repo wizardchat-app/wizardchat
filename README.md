@@ -26,7 +26,7 @@ macOS and Linux, and as a native app for iOS and Android. All apps share one Rus
 - Sign in with SSO, OAuth or a QR code
 - Multiple accounts
 - A range of dark and light themes to choose from
-- English, German and Ukrainian
+- English, German, Ukrainian and Persian
 
 ## Get WizardChat
 
@@ -35,7 +35,7 @@ macOS and Linux, and as a native app for iOS and Android. All apps share one Rus
 | Web                   | [![Open in your browser][b-web]][web]                                                                |
 | Windows, macOS, Linux | [![Download][b-desktop]][desktop]                                                                    |
 | Android               | [![Google Play][b-play]][play] [![F-Droid][b-fdroid]][fdroid] [![Obtainium][b-obtainium]][obtainium] |
-| iOS                   | [![SideStore or AltStore][b-ios]](#ios)                                                              |
+| iOS                   | [![TestFlight beta][b-ios]][ios-beta]                                                                |
 
 ### Desktop
 
@@ -69,8 +69,9 @@ so you can switch between them without losing your data.
 
 ### iOS
 
-Not in the App Store yet, but you can sideload it with [SideStore](https://sidestore.io) or
-[AltStore](https://altstore.io), which also bring the updates:
+Not in the App Store yet, but you can [join the beta on TestFlight][ios-beta].
+
+Or sideload it with [SideStore](https://sidestore.io) or [AltStore](https://altstore.io), which also bring the updates:
 
 1. Install SideStore or AltStore and set it up, following its guide.
 2. In **Sources**, tap **+** and add
@@ -94,13 +95,14 @@ With a free Apple account, push notifications, the share sheet and widgets may n
   ```
 
 - **Android**: [open testing on Google Play][play-testing], or [next with Obtainium][obtainium-next] (or [with Firebase][obtainium-next-firebase])
-- **iOS**: add `https://gitlab.com/api/v4/projects/wizardchat%2Fwizardchat/packages/generic/wizardchat-desktop/next/sidestore.json` as a source instead
+- **iOS**: in SideStore or AltStore, add `https://gitlab.com/api/v4/projects/wizardchat%2Fwizardchat/packages/generic/wizardchat-desktop/next/sidestore.json` as a source
 
 </details>
 
 [web]: https://app.wizardchat.org
 [desktop]: https://wizardchat.org
 [fdroid]: https://fdroid.wizardchat.org/repo
+[ios-beta]: https://wizardchat.org/ios-beta/
 [releases]: https://gitlab.com/wizardchat/wizardchat/-/releases
 [obtainium]: https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22org.wizardchat.android%22%2C%22url%22%3A%22https%3A%2F%2Fgitlab.com%2Fapi%2Fv4%2Fprojects%2Fwizardchat%252Fwizardchat%2Fpackages%2Fgeneric%2Fwizardchat-desktop%2Fstable%2FWizardChat_arm64_foss.apk%22%2C%22author%22%3A%22WizardChat%22%2C%22name%22%3A%22WizardChat%22%2C%22preferredApkIndex%22%3A0%2C%22additionalSettings%22%3A%22%7B%5C%22about%5C%22%3A%5C%22A%20Matrix%20chat%20app%20for%20communities%5C%22%2C%5C%22defaultPseudoVersioningMethod%5C%22%3A%5C%22ETag%5C%22%7D%22%2C%22overrideSource%22%3A%22DirectAPKLink%22%7D
 [obtainium-firebase]: https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22org.wizardchat.android%22%2C%22url%22%3A%22https%3A%2F%2Fgitlab.com%2Fapi%2Fv4%2Fprojects%2Fwizardchat%252Fwizardchat%2Fpackages%2Fgeneric%2Fwizardchat-desktop%2Fstable%2FWizardChat_arm64.apk%22%2C%22author%22%3A%22WizardChat%22%2C%22name%22%3A%22WizardChat%22%2C%22preferredApkIndex%22%3A0%2C%22additionalSettings%22%3A%22%7B%5C%22about%5C%22%3A%5C%22A%20Matrix%20chat%20app%20for%20communities%5C%22%2C%5C%22defaultPseudoVersioningMethod%5C%22%3A%5C%22ETag%5C%22%7D%22%2C%22overrideSource%22%3A%22DirectAPKLink%22%7D
@@ -113,7 +115,7 @@ With a free Apple account, push notifications, the share sheet and widgets may n
 [b-play]: https://img.shields.io/badge/Google_Play-414141?style=for-the-badge&logo=googleplay&logoColor=white
 [b-fdroid]: https://img.shields.io/badge/F--Droid-1976D2?style=for-the-badge&logo=fdroid&logoColor=white
 [b-obtainium]: https://img.shields.io/badge/Obtainium-6750A3?style=for-the-badge
-[b-ios]: https://img.shields.io/badge/iOS-000000?style=for-the-badge&logo=apple&logoColor=white
+[b-ios]: https://img.shields.io/badge/TestFlight-000000?style=for-the-badge&logo=apple&logoColor=white
 
 ## Help
 

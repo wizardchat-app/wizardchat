@@ -18,7 +18,7 @@ import { getAppsOpenAtom } from '@/app/store/atoms';
 import { isDesktop } from '@/bridge/desktop';
 import { displayVersion } from '@/util/versionCheck';
 import {
-  IOS_OPTIONS_URL,
+  IOS_BETA_URL,
   RELEASES_URL,
   WEB_APP_URL,
   detectDesktopPlatform,
@@ -225,9 +225,9 @@ function MobileSection() {
           </div>
           <p className={css.note}>{t('getApps.iosNote')}</p>
           <div className={css.actions}>
-            <ExternalButton href={IOS_OPTIONS_URL}>
+            <ExternalButton href={IOS_BETA_URL}>
               <ArrowSquareOutIcon size={16} />
-              {t('getApps.sideload')}
+              {t('getApps.iosBeta')}
             </ExternalButton>
           </div>
         </div>

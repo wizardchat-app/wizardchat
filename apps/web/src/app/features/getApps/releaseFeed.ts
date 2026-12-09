@@ -9,7 +9,7 @@ export const GOOGLE_PLAY_URL =
   'https://play.google.com/store/apps/details?id=org.wizardchat.android';
 export const WEB_APP_URL = 'https://app.wizardchat.org';
 export const ANDROID_OPTIONS_URL = `${GITLAB_URL}#android`;
-export const IOS_OPTIONS_URL = `${GITLAB_URL}#ios`;
+export const IOS_BETA_URL = 'https://wizardchat.org/ios-beta/';
 
 export type DesktopAsset =
   'windows' | 'mac-arm' | 'mac-intel' | 'deb' | 'rpm' | 'arch' | 'flatpak' | 'tarball';
