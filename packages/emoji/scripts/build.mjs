@@ -1,14 +1,29 @@
 // Builds dist/emoji.json from emojibase: every emoji with its group, shortcodes and per-language
 // names and keywords, in display order, for the iOS and Android pickers (the web reads emojibase-data
 // directly).
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const LANGUAGES = ['en', 'de', 'uk'];
+const hasEmojibase = (lang) => {
+  try {
+    require.resolve(`emojibase-data/${lang}/data.json`);
+    return true;
+  } catch {
+    return false;
+  }
+};
+const LANGUAGES = [
+  ...new Set([
+    'en',
+    ...readdirSync(join(root, '..', 'i18n', 'locales'))
+      .filter((file) => file.endsWith('.json'))
+      .map((file) => file.slice(0, -5).split(/[-_]/)[0].toLowerCase()),
+  ]),
+].filter(hasEmojibase);
 const SKIN_COMPONENT_GROUP = 2;
 
 const data = Object.fromEntries(
