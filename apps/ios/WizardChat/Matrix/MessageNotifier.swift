@@ -8,6 +8,7 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
     var activeRoomId: String?
     @Published var roomToOpen: String?
     var threadToOpen: String?
+    var inviteToOpen = false
     @Published var eventToFocus: (roomId: String, eventId: String)?
     @Published var accountToOpen: String?
     private weak var prefs: AppPreferences?
@@ -159,6 +160,7 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
             default:
                 if let otherAccount { accountToOpen = otherAccount }
                 threadToOpen = info["threadId"] as? String
+                inviteToOpen = info["invite"] != nil
                 if threadToOpen == nil, let eventId = info["eventId"] as? String { eventToFocus = (roomId, eventId) }
                 roomToOpen = roomId
             }

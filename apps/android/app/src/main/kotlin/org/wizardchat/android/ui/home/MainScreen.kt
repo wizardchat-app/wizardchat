@@ -254,12 +254,19 @@ fun MainScreen(roomList: RoomListModel) {
         val roomId = notifier.roomToOpen ?: return@LaunchedEffect
         if (!roomList.isLoaded || notifier.accountToOpen != null) return@LaunchedEffect
         notifier.roomToOpen = null
-        showInbox = false
         showCreateSpace = false
         showExplore = false
-        preview = null
         val thread = notifier.threadToOpen
         notifier.threadToOpen = null
+        val invite = notifier.inviteToOpen
+        notifier.inviteToOpen = false
+        if (invite || roomList.invites.any { it.id == roomId }) {
+            showInbox = true
+            preview = RoomPreviewRequest(roomId)
+            return@LaunchedEffect
+        }
+        showInbox = false
+        preview = null
         if (thread != null) showThread(roomId, thread) else show(roomId)
     }
     val readRooms = roomList.joinedRooms.filter { it.unreadCount == 0 && it.mentionCount == 0 }.map { "${it.id}|${it.latestEventTs ?: it.lastActivity}" }

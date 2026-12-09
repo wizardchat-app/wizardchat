@@ -66,9 +66,11 @@
             </intent-filter>
         </activity>
 
-        <!-- Opens a tapped message notification's room, asks for the notification permission -->
+        <!-- Opens a tapped message notification's room, asks for the notification permission. Runs in its own task:
+             in the app's task a later tap would only bring that task to the front -->
         <activity
             android:name=".matrix.NotifierActivity"
+            android:taskAffinity=""
             android:excludeFromRecents="true"
             android:exported="false"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />

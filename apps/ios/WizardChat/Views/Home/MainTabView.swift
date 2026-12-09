@@ -22,6 +22,7 @@ struct MainTabView: View {
     @State private var showNewRoom = false
     @State private var newRoomAfterSheet = false
     @State private var showInbox = false
+    @State private var inboxInvite: String?
     @State private var showExplore = false
     @State private var whatsNew: WhatsNew.Entry?
     @State private var preview: RoomPreviewRequest?
@@ -133,8 +134,9 @@ struct MainTabView: View {
         .onChange(of: roomList.isLoaded, initial: true) { _, loaded in
             if loaded, whatsNew == nil { whatsNew = WhatsNew.unseen }
         }
-        .sheet(isPresented: $showInbox) {
-            InboxView(roomList: roomList, onOpenRoom: show, onOpenSpace: showSpace, onOpenThread: showThread)
+        .sheet(isPresented: $showInbox, onDismiss: { inboxInvite = nil }) {
+            InboxView(roomList: roomList, onOpenRoom: show, onOpenSpace: showSpace, onOpenThread: showThread,
+                      invite: inboxInvite)
         }
         .sheet(isPresented: $showCreateSpace, onDismiss: {
             if let pendingPreview {
@@ -332,7 +334,17 @@ struct MainTabView: View {
     private func openNotificationRoom() {
         guard let roomId = notifier.roomToOpen, notifier.accountToOpen == nil, roomList.isLoaded else { return }
         notifier.roomToOpen = nil
-        showInbox = false; showCreateSpace = false; showExplore = false; preview = nil
+        showCreateSpace = false; showExplore = false; preview = nil
+        let invite = notifier.inviteToOpen
+        notifier.inviteToOpen = false
+        if invite || roomList.invites.contains(where: { $0.id == roomId }) {
+            notifier.threadToOpen = nil
+            notifier.eventToFocus = nil
+            inboxInvite = roomId
+            showInbox = true
+            return
+        }
+        showInbox = false
         if let root = notifier.threadToOpen {
             notifier.threadToOpen = nil
             showThread(roomId, root: root)

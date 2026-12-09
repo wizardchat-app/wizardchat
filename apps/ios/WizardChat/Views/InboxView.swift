@@ -6,6 +6,7 @@ struct InboxView: View {
     let onOpenRoom: (String) -> Void
     let onOpenSpace: (String) -> Void
     let onOpenThread: (String, String) -> Void
+    var invite: String?
 
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
@@ -89,6 +90,9 @@ struct InboxView: View {
         }
         .task(id: roomList.threadRooms.map { "\($0.id)|\($0.unreadThreads)|\($0.lastActivity ?? 0)" }) {
             await loadThreads()
+        }
+        .onChange(of: invite, initial: true) { _, invite in
+            if let invite { tab = .invites; preview = RoomPreviewRequest(invite) }
         }
         .roomPreviewHost($preview, roomList: roomList) { id, isSpace in
             if isSpace { onOpenSpace(id) } else { onOpenRoom(id) }

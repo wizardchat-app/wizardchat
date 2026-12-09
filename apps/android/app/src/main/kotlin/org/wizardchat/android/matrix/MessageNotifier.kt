@@ -56,6 +56,7 @@ class MessageNotifier {
     var activeRoomId: String? = null
     var roomToOpen by mutableStateOf<String?>(null)
     var threadToOpen: String? = null
+    var inviteToOpen = false
     /** A message to scroll to once its room is open (room ID, event ID) */
     var eventToFocus by mutableStateOf<Pair<String, String>?>(null)
     var accountToOpen by mutableStateOf<String?>(null)
@@ -144,7 +145,8 @@ class MessageNotifier {
         if (style.messages.any { it.extras.getString(EXTRA_EVENT) == notification.eventId }) return
         val senderName = notification.senderName ?: notification.sender
         val senderAvatar = runCatching { MemberDirectory.profile(notification.sender, notification.roomId, client).avatarUrl }.getOrNull()
-        val senderIcon = avatarBitmap(senderAvatar, client)
+        val invite = notification.kind == NotificationKind.invite
+        val senderIcon = if (invite) null else avatarBitmap(senderAvatar, client)
         val sender = Person.Builder()
             .setName(senderName)
             .setKey(notification.sender)
@@ -156,11 +158,16 @@ class MessageNotifier {
             NotificationCompat.MessagingStyle.Message(textOf(notification), notification.ts, sender)
                 .also { it.extras.putString(EXTRA_EVENT, notification.eventId) },
         )
-        val largeIcon = if (notification.isDirect) avatarBitmap(roomAvatar, client) ?: senderIcon else avatarBitmap(roomAvatar, client)
+        val largeIcon = when {
+            invite -> null
+            notification.isDirect -> avatarBitmap(roomAvatar, client) ?: senderIcon
+            else -> avatarBitmap(roomAvatar, client)
+        }
         post(
             userId = userId,
             roomId = notification.roomId,
             threadId = notification.threadId,
+            invite = invite,
             style = style,
             title = notification.roomName ?: senderName,
             text = bodyOf(notification),
@@ -175,6 +182,7 @@ class MessageNotifier {
         userId: String,
         roomId: String,
         threadId: String?,
+        invite: Boolean,
         style: NotificationCompat.MessagingStyle,
         title: CharSequence?,
         text: CharSequence?,
@@ -210,7 +218,7 @@ class MessageNotifier {
             .setWhen(time)
             .setShowWhen(true)
             .setGroup(group(userId))
-            .setContentIntent(openIntent(roomId, userId, threadId))
+            .setContentIntent(openIntent(roomId, userId, threadId, invite))
             .addAction(reply)
             .addAction(markRead)
         largeIcon?.let(builder::setLargeIcon)
@@ -235,7 +243,7 @@ class MessageNotifier {
         }
         val title = delivered.notification.extras.getCharSequence(android.app.Notification.EXTRA_TITLE)
         val text = if (style.isGroupConversation) "${last.person?.name}: ${last.text}" else last.text
-        post(userId, roomId, null, rebuilt, title, text, delivered.notification.getLargeIcon(), false, false, last.timestamp)
+        post(userId, roomId, null, false, rebuilt, title, text, delivered.notification.getLargeIcon(), false, false, last.timestamp)
     }
 
     private fun active(tag: String): StatusBarNotification? =
@@ -409,12 +417,12 @@ class MessageNotifier {
 
     private val brandColor: Int get() = org.wizardchat.android.ui.theme.WizardTheme.baseLogo[1].toArgb()
 
-    private fun openIntent(roomId: String, userId: String, threadId: String?): PendingIntent =
+    private fun openIntent(roomId: String, userId: String, threadId: String?, invite: Boolean = false): PendingIntent =
         PendingIntent.getActivity(
             context,
             "$userId|$roomId".hashCode(),
             Intent(context, NotifierActivity::class.java).putExtra(EXTRA_ROOM, roomId).putExtra(EXTRA_USER, userId)
-                .putExtra(EXTRA_THREAD, threadId),
+                .putExtra(EXTRA_THREAD, threadId).putExtra(EXTRA_INVITE, invite),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
@@ -505,6 +513,7 @@ class MessageNotifier {
         internal const val EXTRA_TAG = "tag"
         internal const val EXTRA_PERMISSION = "requestPermission"
         internal const val EXTRA_THREAD = "threadId"
+        internal const val EXTRA_INVITE = "invite"
         private const val EXTRA_EVENT = "org.wizardchat.eventId"
         private const val ROOM_ID = 1
         private const val SUMMARY_ID = 0
@@ -540,6 +549,7 @@ class NotifierActivity : Activity() {
         }
         intent.getStringExtra(MessageNotifier.EXTRA_ROOM)?.let {
             notifier.threadToOpen = intent.getStringExtra(MessageNotifier.EXTRA_THREAD)
+            notifier.inviteToOpen = intent.getBooleanExtra(MessageNotifier.EXTRA_INVITE, false)
             notifier.roomToOpen = it
         }
         startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))

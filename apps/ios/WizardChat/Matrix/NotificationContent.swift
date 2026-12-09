@@ -49,6 +49,7 @@ enum NotificationContent {
         var info = ["roomId": notification.roomId, "eventId": notification.eventId, "ts": String(notification.ts)]
         if let userId { info["userId"] = userId }
         if let threadId = notification.threadId { info["threadId"] = threadId }
+        if notification.kind == .invite { info["invite"] = "1" }
         content.userInfo = info
         if notification.highlight { content.interruptionLevel = .timeSensitive }
     }
@@ -78,7 +79,8 @@ enum NotificationContent {
         let senderName = notification.senderName ?? notification.sender
         let isRoom = !notification.isDirect && notification.roomName != nil
         content.body = body(of: notification)
-        let image = (roomAvatar ?? senderAvatar).map { INImage(imageData: $0) }
+        if notification.kind == .invite { return content }
+        let image = (isRoom ? roomAvatar : roomAvatar ?? senderAvatar).map { INImage(imageData: $0) }
         let id = isRoom ? notification.roomId : notification.sender
         let sender = INPerson(personHandle: INPersonHandle(value: id, type: .unknown), nameComponents: nil,
                               displayName: isRoom ? notification.roomName : senderName, image: image,

@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useAtom, useAtomValue } from 'jotai';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
-import { currentRoomIdAtom } from '@/app/store/atoms';
+import { currentRoomIdAtom, openRoomThreadAtom } from '@/app/store/atoms';
+import { useOpenRoomPreview } from '@/app/features/roomPreview/roomPreviewAtom';
 import { notificationSoundsAtom, notificationBannersAtom } from '@/app/store/atoms/settings';
 import { showBrowserNotification, playNotificationSound } from '@/app/hooks/useNotifications';
 import type { Notification as CoreNotification } from '@wizardchat/core';
@@ -60,9 +61,13 @@ export function useClientNotifications() {
     else body = notification.body || t('common.newMessage');
 
     if (!isWindowVisible && notificationBannersRef.current) {
-      const roomUrl = notification.isDirect
-        ? `/dm/${encodeURIComponent(notification.roomId)}`
-        : `/r/${encodeURIComponent(notification.roomId)}`;
+      const roomUrl =
+        notification.kind === 'invite'
+          ? `/?invite=${encodeURIComponent(notification.roomId)}`
+          : (notification.isDirect
+              ? `/dm/${encodeURIComponent(notification.roomId)}`
+              : `/r/${encodeURIComponent(notification.roomId)}`) +
+            (notification.threadId ? `?thread=${encodeURIComponent(notification.threadId)}` : '');
       const title = notification.isDirect
         ? (notification.roomName ?? senderName)
         : t('common.notificationTitle', {
@@ -73,6 +78,26 @@ export function useClientNotifications() {
     }
     playNotificationSound(notificationSoundsRef.current);
   });
+
+  const location = useLocation();
+  const openRoomThread = useSetAtom(openRoomThreadAtom);
+  const openRoomPreview = useOpenRoomPreview();
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const thread = params.get('thread');
+    const invite = params.get('invite');
+    if (!thread && !invite) return;
+    const roomId = /^\/(?:r|dm)\/([^/]+)/.exec(location.pathname)?.[1];
+    if (thread && roomId)
+      openRoomThread({ roomId: decodeURIComponent(roomId), rootEventId: thread });
+    if (invite) openRoomPreview({ idOrAlias: invite });
+    params.delete('thread');
+    params.delete('invite');
+    const search = params.toString();
+    navigateRef.current(location.pathname + (search ? `?${search}` : '') + location.hash, {
+      replace: true,
+    });
+  }, [location, openRoomThread, openRoomPreview]);
 
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return;
@@ -141,7 +166,11 @@ export function useClientNotifications() {
           const msg = t('invite.receivedInviteSimple', { user: inviterName });
 
           if (!appInView() && notificationBannersRef.current) {
-            showBrowserNotification(t('invite.newInvite'), msg);
+            showBrowserNotification(
+              t('invite.newInvite'),
+              msg,
+              `/?invite=${encodeURIComponent(roomId)}`
+            );
           }
           playNotificationSound(notificationSoundsRef.current);
         });
