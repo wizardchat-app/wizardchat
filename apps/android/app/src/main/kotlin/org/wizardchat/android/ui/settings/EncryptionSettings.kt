@@ -101,7 +101,7 @@ internal fun EncryptionSettings(onBack: (() -> Unit)?) {
             )
         }
 
-        if (hasIdentity == true) {
+        if (hasIdentity == true && session.encryption?.deviceVerified == true) {
             SettingsSection(note = tr(if (hasRecoveryKey) "settings.encryption.recoveryKeyActiveNote" else "settings.encryption.recoveryKeyMissingNote")) {
                 ActionRow(
                     tr(if (hasRecoveryKey) "settings.encryption.changeRecoveryKey" else "settings.encryption.setUpRecoveryKey"),
@@ -109,7 +109,9 @@ internal fun EncryptionSettings(onBack: (() -> Unit)?) {
                     enabled = !setup.busy,
                 ) { if (hasRecoveryKey) confirmChangeKey = true else createRecoveryKey(replace = false) }
             }
+        }
 
+        if (hasIdentity == true) {
             SettingsSection(note = tr("settings.encryption.resetNote")) {
                 ActionRow(tr("settings.encryption.resetButton"), destructive = true, enabled = !setup.busy) { confirmReset = true }
             }

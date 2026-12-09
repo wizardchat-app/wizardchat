@@ -144,10 +144,10 @@ internal fun SessionsSettings(onBack: (() -> Unit)?, onDone: (() -> Unit)? = nul
                 }
                 if (!isVerified) {
                     ActionRow(tr("settings.encryption.verifyWithDevice"), "devices") { verification = VerificationModel(VerificationModel.Start.OwnDevice) }
-                    SettingsDivider()
+                    if (!recoveryDisabled) SettingsDivider()
                 }
                 if (recoveryDisabled) {
-                    ActionRow(tr("settings.encryption.setUpRecoveryKey"), "key") { setUpRecovery(reset = false) }
+                    if (isVerified) ActionRow(tr("settings.encryption.setUpRecoveryKey"), "key") { setUpRecovery(reset = false) }
                 } else {
                     ActionRow(tr("settings.keyBackup.enterRecoveryKeyTitle"), "lock-open") { showRecoveryKeyEntry = true }
                 }
@@ -444,8 +444,7 @@ internal fun RecoveryKeyEntrySheet(onDismiss: () -> Unit) {
                 scope.launch {
                     busy = true
                     try {
-                        session.recover(key)
-                        onDismiss()
+                        if (session.recover(key)) onDismiss() else error = L10n.format("verification.session.backupOnly")
                     } catch (_: Exception) {
                         error = L10n.format("settings.encryption.wrongKey")
                     } finally {

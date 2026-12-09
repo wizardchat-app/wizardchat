@@ -73,7 +73,7 @@ pub enum EntryContent {
     },
     /// `reason`: unknown, sentBeforeWeJoined, verificationViolation, unsignedDevice,
     /// unknownDevice, historicalMessageAndBackupIsDisabled, withheldForUnverifiedOrInsecureDevice,
-    /// withheldBySender, historicalMessageAndDeviceIsUnverified
+    /// withheldBySender, historicalMessageAndDeviceIsUnverified, malformed
     UnableToDecrypt {
         #[cfg_attr(feature = "typegen", specta(type = crate::rpc::types::UtdReason))]
         reason: String,
@@ -426,6 +426,7 @@ fn utd_reason(cause: UtdCause) -> &'static str {
         UtdCause::HistoricalMessageAndBackupIsDisabled => "historicalMessageAndBackupIsDisabled",
         UtdCause::WithheldForUnverifiedOrInsecureDevice => "withheldForUnverifiedOrInsecureDevice",
         UtdCause::WithheldBySender => "withheldBySender",
+        UtdCause::Malformed => "malformed",
         UtdCause::HistoricalMessageAndDeviceIsUnverified => {
             "historicalMessageAndDeviceIsUnverified"
         }
@@ -489,12 +490,12 @@ pub(crate) fn content_of(
                         result
                             .votes
                             .iter()
-                            .filter(|(_, voters)| voters.iter().any(|v| v == own.as_str()))
+                            .filter(|(_, voters)| voters.iter().any(|v| v.as_str() == own.as_str()))
                             .map(|(answer, _)| answer.clone())
                             .collect()
                     })
                     .unwrap_or_default();
-                let voters: std::collections::HashSet<&String> =
+                let voters: std::collections::HashSet<&matrix_sdk::ruma::OwnedUserId> =
                     result.votes.values().flatten().collect();
                 EntryContent::Poll {
                     poll: PollView {

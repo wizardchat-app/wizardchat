@@ -1140,6 +1140,7 @@
     "decryptHistoryVerify": "Gesendet, bevor es diese Sitzung gab. Verifiziere diese Sitzung, um deinen Verlauf zu lesen",
     "decryptHistoryNoKey": "Gesendet, bevor es diese Sitzung gab, und der Schlüssel ist nicht in deinem Backup",
     "decryptWaitingForKey": "Warte auf den Schlüssel für diese Nachricht",
+    "decryptMalformed": "Diese Nachricht ist fehlerhaft und kann nicht angezeigt werden",
     "verificationRequest": "Hat eine Identitätsverifizierung angefragt",
     "editing": "Nachricht bearbeiten",
     "typingMany": "Mehrere Personen schreiben...",

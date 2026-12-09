@@ -22,8 +22,8 @@ use matrix_sdk::{
 };
 use matrix_sdk_ui::timeline::{
     default_event_filter, AttachmentConfig, AttachmentSource, EventSendState, EventTimelineItem,
-    MsgLikeKind, RoomExt, Timeline, TimelineDetails, TimelineEventItemId, TimelineFocus,
-    TimelineItem, TimelineItemContent, TimelineItemKind, VirtualTimelineItem,
+    MsgLikeKind, RoomExt, SendTarget, Timeline, TimelineDetails, TimelineEventItemId,
+    TimelineFocus, TimelineItem, TimelineItemContent, TimelineItemKind, VirtualTimelineItem,
 };
 use serde::Serialize;
 
@@ -179,19 +179,16 @@ fn event_entry(
     };
     let edited =
         msg_like.is_some_and(|m| matches!(&m.kind, MsgLikeKind::Message(msg) if msg.is_edited()));
-    let reactions = msg_like
-        .map(|m| {
-            m.reactions
-                .iter()
-                .map(|(key, senders)| Reaction {
-                    key: key.clone(),
-                    count: senders.len(),
-                    mine: own_user.is_some_and(|own| senders.contains_key(own)),
-                    senders: senders.keys().map(ToString::to_string).collect(),
-                })
-                .collect()
+    let reactions = event
+        .reactions()
+        .iter()
+        .map(|(key, senders)| Reaction {
+            key: key.clone(),
+            count: senders.len(),
+            mine: own_user.is_some_and(|own| senders.contains_key(own)),
+            senders: senders.keys().map(ToString::to_string).collect(),
         })
-        .unwrap_or_default();
+        .collect();
     let raw: Option<serde_json::Value> = event
         .latest_json()
         .or_else(|| event.original_json())
@@ -250,6 +247,7 @@ fn event_entry(
             .map(ToString::to_string),
         thread: msg_like
             .and_then(|m| m.thread_summary.as_ref())
+            .filter(|summary| summary.num_replies > 0)
             .map(|summary| {
                 let latest = match &summary.latest_event {
                     TimelineDetails::Ready(event) => Some(event),
@@ -483,7 +481,7 @@ impl WizardClient {
             Some(found) => found,
             None => {
                 let focus = TimelineFocus::Thread {
-                    root_event_id: root.clone(),
+                    thread_id: root.clone(),
                 };
                 let timeline = build_timeline(room, focus).await?;
                 self.thread_timelines
@@ -519,7 +517,7 @@ impl WizardClient {
     pub async fn mark_room_as_read(&self, room_id: &str, private: bool) -> Result<()> {
         let room = self.room(room_id)?;
         mark_room_read(&room, private).await?;
-        let latest = match room.event_cache().await {
+        let latest = match crate::rooms::room_event_cache(&room).await {
             Ok((cache, _drop)) => cache
                 .rfind_map_event_in_memory_by(|event| receiptable(event.raw(), true))
                 .await
@@ -644,7 +642,7 @@ async fn mark_room_read(room: &matrix_sdk::Room, private: bool) -> Result<()> {
             receipt::{ReceiptThread, ReceiptType as StoredReceiptType},
         },
     };
-    let latest = match room.event_cache().await {
+    let latest = match crate::rooms::room_event_cache(room).await {
         Ok((cache, _drop)) => {
             let message = cache
                 .rfind_map_event_in_memory_by(|event| receiptable(event.raw(), false))
@@ -1107,21 +1105,14 @@ impl RoomTimeline {
     /// Tries a failed message again.
     pub async fn retry_send(&self, item_key: &str) -> Result<()> {
         let id = parse_item_key(item_key)?;
-        let item = self
+        let retried = self
             .timeline
-            .items()
-            .await
-            .iter()
-            .find_map(|item| item.as_event().filter(|e| e.identifier() == id).cloned())
-            .ok_or_else(|| Error::InvalidId("no such message".into()))?;
-        let handle = item
-            .local_echo_send_handle()
-            .ok_or_else(|| Error::InvalidId("already sent".into()))?;
-        handle
-            .unwedge()
+            .retry_send(&id, SendTarget::Event)
             .await
             .map_err(|e| Error::Sdk(e.to_string()))?;
-        self.timeline.room().send_queue().set_enabled(true);
+        if !retried {
+            return Err(Error::InvalidId("already sent".into()));
+        }
         Ok(())
     }
 

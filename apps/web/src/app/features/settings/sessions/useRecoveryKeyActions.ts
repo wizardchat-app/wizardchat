@@ -88,6 +88,8 @@ export function useRecoveryKeyActions(client: MatrixClient | null) {
             error: getErrorMessage(crossSigningErr),
           })
         );
+        await refreshStatus();
+        return;
       }
 
       const encodedKey = await client.enableRecovery();

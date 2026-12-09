@@ -319,6 +319,8 @@ function decryptionFailureKey(reason: UtdReason | null, sessionVerified: boolean
       return 'timeline.decryptUnverifiedSession';
     case 'withheldBySender':
       return 'timeline.decryptWithheld';
+    case 'malformed':
+      return 'timeline.decryptMalformed';
     case 'unsignedDevice':
     case 'unknownDevice':
       return 'timeline.decryptUnverifiedSender';

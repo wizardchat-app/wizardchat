@@ -21,7 +21,6 @@ pub(crate) fn watch_send_errors(client: Client) {
                 continue;
             };
             if !error.is_recoverable {
-                room.send_queue().set_enabled(true);
                 continue;
             }
             let now = u64::from(matrix_sdk::ruma::MilliSecondsSinceUnixEpoch::now().0);

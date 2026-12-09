@@ -240,6 +240,24 @@ impl WizardClient {
         }
     }
 
+    // Without the new private keys the server holds an identity no device can sign with, and a
+    // recovery key made now would store none of them
+    async fn keep_new_identity(&self) -> Result<()> {
+        let complete = self
+            .sdk()
+            .encryption()
+            .cross_signing_status()
+            .await
+            .is_some_and(|status| status.is_complete());
+        if complete {
+            return Ok(());
+        }
+        tracing::warn!("identity reset lost its private keys");
+        Err(Error::Sdk(
+            "the new identity's keys were lost, please reset again".into(),
+        ))
+    }
+
     async fn reset_identity_inner(
         &self,
         auth: Option<UiaAuth>,
@@ -247,33 +265,37 @@ impl WizardClient {
     ) -> Result<UiaOutcome> {
         let recovery = self.sdk().encryption().recovery();
         let Some(handle) = recovery.reset_identity().await? else {
+            self.keep_new_identity().await?;
             return Ok(UiaOutcome::Done);
         };
         let auth = match handle.auth_type() {
             CrossSigningResetAuthType::Uiaa(info) => {
                 let Some(auth) = auth else {
-                    return Ok(self.uia_challenge(info));
+                    return Ok(self.uia_challenge(info.auth_info()));
                 };
                 let auth = match auth {
                     UiaAuth::Password { password, session } => UiaAuth::Password {
                         password,
-                        session: session.or_else(|| info.session.clone()),
+                        session: session.or_else(|| Some(info.session().to_owned())),
                     },
                     fallback => fallback,
                 };
-                Some(self.uia_auth_data(auth)?)
+                self.uia_auth_data(auth)?
             }
             CrossSigningResetAuthType::OAuth(info) => {
                 on_approval_url(info.approval_url.to_string());
-                None
+                info.as_auth_data()
             }
         };
         let password = matches!(
             &auth,
-            Some(matrix_sdk::ruma::api::client::uiaa::AuthData::Password(_))
+            matrix_sdk::ruma::api::client::uiaa::AuthData::Password(_)
         );
         match handle.reset(auth).await {
-            Ok(()) => Ok(UiaOutcome::Done),
+            Ok(()) => {
+                self.keep_new_identity().await?;
+                Ok(UiaOutcome::Done)
+            }
             Err(RecoveryError::Sdk(error)) => match error.as_uiaa_response() {
                 Some(_) if password => Err(Error::InvalidCredentials),
                 Some(info) => Ok(self.uia_challenge(info)),

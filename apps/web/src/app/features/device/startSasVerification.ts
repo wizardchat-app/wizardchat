@@ -6,7 +6,8 @@ type EmojiVerificationSetter = (update: SetStateAction<EmojiVerificationState>) 
 
 export function startSasVerification(
   request: VerificationFlow,
-  setEmojiModal: EmojiVerificationSetter
+  setEmojiModal: EmojiVerificationSetter,
+  incoming = false
 ): () => void {
   let started = false;
   let accepted = false;
@@ -26,7 +27,7 @@ export function startSasVerification(
     if (disposed) return;
     switch (status.state) {
       case 'ready':
-        if (!started) {
+        if (!started && !incoming) {
           started = true;
           request.startSas().catch(cancel);
         }

@@ -11,7 +11,7 @@ use serde_json::{json, Value};
 
 use crate::{rooms::parse_user_id, Error, Result, WizardClient};
 
-const NICKNAME_SYNC_POLLS: u32 = 25;
+const NICKNAME_SYNC_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
 
 /// WizardChat's custom status, stored as an extended profile field (MSC4133)
 pub const STATUS_FIELD: &str = "org.wizardchat.status";
@@ -232,17 +232,21 @@ impl WizardClient {
             name => Some(name.to_owned()),
         };
         room.set_own_member_display_name(name.clone()).await?;
-        for _ in 0..NICKNAME_SYNC_POLLS {
-            let member = room
-                .get_member_no_sync(room.own_user_id())
-                .await
-                .ok()
-                .flatten();
-            if member.and_then(|m| m.display_name().map(str::to_owned)) == name {
-                break;
+        let client = self.sdk();
+        let synced = async {
+            loop {
+                let member = room
+                    .get_member_no_sync(room.own_user_id())
+                    .await
+                    .ok()
+                    .flatten();
+                if member.and_then(|m| m.display_name().map(str::to_owned)) == name {
+                    break;
+                }
+                client.wait_for_sync().await;
             }
-            matrix_sdk::sleep::sleep(std::time::Duration::from_millis(200)).await;
-        }
+        };
+        let _ = matrix_sdk::timeout::timeout(synced, NICKNAME_SYNC_WAIT).await;
         Ok(())
     }
 

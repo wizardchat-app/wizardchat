@@ -728,7 +728,7 @@ impl WizardClient {
             .await
             .and_then(|e| e.get("origin_server_ts").and_then(Value::as_u64));
         if timestamp.is_none() {
-            if let Ok((cache, _handles)) = room.event_cache().await {
+            if let Ok((cache, _handles)) = crate::rooms::room_event_cache(&room).await {
                 timestamp = cache
                     .rfind_map_event_in_memory_by(|event| event.timestamp())
                     .await
@@ -1007,10 +1007,24 @@ impl ThreadScan {
     }
 }
 
+pub(crate) async fn room_event_cache(
+    room: &Room,
+) -> std::result::Result<
+    (
+        matrix_sdk::event_cache::RoomEventCache,
+        std::sync::Arc<matrix_sdk::event_cache::EventCacheDropHandles>,
+    ),
+    String,
+> {
+    let client = room.client();
+    let cache = client.event_cache().ok_or("the event cache is off")?;
+    cache.room(room.room_id()).await.map_err(|e| e.to_string())
+}
+
 async fn scan_threads(room: &Room) -> Vec<ThreadScan> {
     use matrix_sdk::ruma::events::receipt::{ReceiptThread, ReceiptType};
     let own = room.own_user_id().to_owned();
-    let Ok((cache, _handles)) = room.event_cache().await else {
+    let Ok((cache, _handles)) = crate::rooms::room_event_cache(room).await else {
         return Vec::new();
     };
     let Ok(loaded) = cache.events().await else {
@@ -1192,7 +1206,7 @@ fn str_at<'a>(value: &'a Value, pointer: &str) -> Option<&'a str> {
 async fn scan_unread(room: &Room, mention_limit: usize) -> Option<UnreadScan> {
     use matrix_sdk::ruma::events::receipt::{ReceiptThread, ReceiptType};
     let own = room.own_user_id().to_owned();
-    let (cache, _handles) = room.event_cache().await.ok()?;
+    let (cache, _handles) = crate::rooms::room_event_cache(room).await.ok()?;
     let events: Vec<(Value, Option<Vec<matrix_sdk::ruma::push::Action>>)> = cache
         .events()
         .await
@@ -1450,7 +1464,7 @@ pub(crate) async fn room_extras(room: &Room) -> RoomExtras {
         .filter(|thread| thread.involves_user())
         .count() as u64;
     extras.call = crate::calls::room_call_state(room).await;
-    if let Ok((cache, _handles)) = room.event_cache().await {
+    if let Ok((cache, _handles)) = crate::rooms::room_event_cache(room).await {
         extras.last_activity = cache
             .rfind_map_event_in_memory_by(|event| event.timestamp())
             .await
@@ -1535,12 +1549,9 @@ fn with_content(mut event: Value, content: Option<Value>) -> Value {
 
 async fn tracked_last_message(room: &Room) -> Option<Value> {
     use matrix_sdk::latest_events::LatestEventValue;
-    let _ = room
-        .client()
-        .latest_events()
-        .await
-        .listen_to_room(room.room_id())
-        .await;
+    if let Some(latest) = room.client().latest_events().await {
+        let _ = latest.listen_to_room(room.room_id()).await;
+    }
     let event = match room.latest_event() {
         LatestEventValue::Remote(event) => event.raw().deserialize_as_unchecked::<Value>().ok()?,
         LatestEventValue::LocalIsSending(local)

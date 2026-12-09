@@ -1605,7 +1605,8 @@ export type UtdReason =
   | 'historicalMessageAndBackupIsDisabled'
   | 'withheldForUnverifiedOrInsecureDevice'
   | 'withheldBySender'
-  | 'historicalMessageAndDeviceIsUnverified';
+  | 'historicalMessageAndDeviceIsUnverified'
+  | 'malformed';
 
 export type VerificationEmoji = { symbol: string; description: string };
 

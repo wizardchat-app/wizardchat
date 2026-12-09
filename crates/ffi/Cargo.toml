@@ -21,6 +21,6 @@ thiserror = "2"
 
 [target.'cfg(target_os = "android")'.dependencies]
 # Android has no system SQLite for apps, and checks certificates through the JVM
-libsqlite3-sys = { version = "0.38", features = ["bundled"] }
+libsqlite3-sys = { version = "0.39", features = ["bundled"] }
 rustls-platform-verifier = "0.7"
 jni = "0.22"

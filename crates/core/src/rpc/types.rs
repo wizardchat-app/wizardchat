@@ -38,7 +38,7 @@ ts_type!(
 
 ts_type!(
     /// Why a message couldn't be decrypted
-    UtdReason(String) = "'unknown' | 'sentBeforeWeJoined' | 'verificationViolation' | 'unsignedDevice' | 'unknownDevice' | 'historicalMessageAndBackupIsDisabled' | 'withheldForUnverifiedOrInsecureDevice' | 'withheldBySender' | 'historicalMessageAndDeviceIsUnverified'", "String"
+    UtdReason(String) = "'unknown' | 'sentBeforeWeJoined' | 'verificationViolation' | 'unsignedDevice' | 'unknownDevice' | 'historicalMessageAndBackupIsDisabled' | 'withheldForUnverifiedOrInsecureDevice' | 'withheldBySender' | 'historicalMessageAndDeviceIsUnverified' | 'malformed'", "String"
 );
 
 ts_type!(

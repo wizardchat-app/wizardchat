@@ -965,6 +965,7 @@ class TimelineModel(
 
         private fun decryptionMessage(reason: String): String = when (reason) {
             "sentBeforeWeJoined" -> L10n.format("timeline.decryptBeforeJoined")
+            "malformed" -> L10n.format("timeline.decryptMalformed")
             "verificationViolation" -> L10n.format("timeline.decryptSenderIdentityReset")
             "unsignedDevice", "unknownDevice" -> L10n.format("timeline.decryptUnverifiedSender")
             "withheldForUnverifiedOrInsecureDevice", "withheldBySender" -> L10n.format("timeline.decryptWithheld")

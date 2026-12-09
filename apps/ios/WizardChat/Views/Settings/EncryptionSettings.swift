@@ -52,7 +52,7 @@ struct EncryptionSettings: View {
                           }))
             }
 
-            if hasIdentity == true {
+            if hasIdentity == true && session.encryption?.deviceVerified == true {
                 SettingsSection(title: "settings.encryption.recoveryKey",
                                 note: hasRecoveryKey ? "settings.encryption.recoveryKeyActiveNote"
                                                      : "settings.encryption.recoveryKeyMissingNote") {

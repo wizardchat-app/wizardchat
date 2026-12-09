@@ -17,7 +17,7 @@ async function acceptRequest(
     // already accepted / already gone
   }
 
-  return startSasVerification(request, setEmojiModal);
+  return startSasVerification(request, setEmojiModal, true);
 }
 
 export function VerificationBanner() {

@@ -339,6 +339,7 @@ impl WizardClient {
 
     /// Protects the encryption keys with a new recovery key, which is returned to show once.
     pub async fn enable_recovery(&self) -> Result<String> {
+        self.require_identity_keys().await?;
         Ok(self
             .sdk()
             .encryption()
@@ -350,7 +351,26 @@ impl WizardClient {
 
     /// Replaces the recovery key (when the old one is lost but this device still has the keys).
     pub async fn reset_recovery_key(&self) -> Result<String> {
+        self.require_identity_keys().await?;
         Ok(self.sdk().encryption().recovery().reset_key().await?)
+    }
+
+    // A recovery key made without them stores only the message backup and can never verify
+    // another device
+    async fn require_identity_keys(&self) -> Result<()> {
+        let complete = self
+            .sdk()
+            .encryption()
+            .cross_signing_status()
+            .await
+            .is_some_and(|status| status.is_complete());
+        if complete {
+            Ok(())
+        } else {
+            Err(Error::Sdk(
+                "this device doesn't hold the account's identity keys".into(),
+            ))
+        }
     }
 
     /// Unlocks the account's keys on this device with the recovery key, which also verifies it.

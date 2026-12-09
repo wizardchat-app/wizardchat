@@ -1140,6 +1140,7 @@
     "decryptHistoryVerify": "Sent before this session existed. Verify this session to read your history",
     "decryptHistoryNoKey": "Sent before this session existed, and the key isn't in your backup",
     "decryptWaitingForKey": "Waiting for the key for this message",
+    "decryptMalformed": "This message is broken and can't be shown",
     "verificationRequest": "Requested identity verification",
     "editing": "Editing message",
     "typingMany": "Several people are typing...",

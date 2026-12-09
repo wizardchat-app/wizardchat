@@ -659,7 +659,7 @@ public enum EntryContent: Codable, Hashable, Sendable {
     case redacted(Redacted)
     /// `reason`: unknown, sentBeforeWeJoined, verificationViolation, unsignedDevice,
     /// unknownDevice, historicalMessageAndBackupIsDisabled, withheldForUnverifiedOrInsecureDevice,
-    /// withheldBySender, historicalMessageAndDeviceIsUnverified
+    /// withheldBySender, historicalMessageAndDeviceIsUnverified, malformed
     case unableToDecrypt(UnableToDecrypt)
     case membership(Membership)
     case profileChange(ProfileChange)
