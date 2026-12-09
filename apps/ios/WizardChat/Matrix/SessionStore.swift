@@ -17,7 +17,7 @@ struct StoredSession: Codable {
     func store(process: String) -> StoreConfig {
         StoreConfig(location: SessionStore.storePath(for: storeFolder).path, passphrase: passphrase,
                     excludeInsecureDevices: excludeInsecureDevices, manualEncryptionSetup: true,
-                    processName: process)
+                    processName: process, cacheLocation: SessionStore.cachePath(for: storeFolder).path)
     }
 
     static func newStore() -> (folder: String, config: StoreConfig) {
@@ -27,7 +27,8 @@ struct StoredSession: Codable {
         let path = SessionStore.storePath(for: folder)
         try? FileManager.default.createDirectory(at: path, withIntermediateDirectories: true)
         return (folder, StoreConfig(location: path.path, passphrase: Data(bytes).base64EncodedString(),
-                                    manualEncryptionSetup: true, processName: SessionStore.appProcess))
+                                    manualEncryptionSetup: true, processName: SessionStore.appProcess,
+                                    cacheLocation: SessionStore.cachePath(for: folder).path))
     }
 }
 
@@ -208,7 +209,17 @@ enum SessionStore {
 
     static func storePath(for folder: String) -> URL {
         _ = movedToGroup
+        _ = cachesMovedOutOfGroup
         return accountsFolder.appendingPathComponent(folder, isDirectory: true)
+    }
+
+    static func cachePath(for folder: String) -> URL {
+        cachesFolder.appendingPathComponent(folder, isDirectory: true)
+    }
+
+    private static var cachesFolder: URL {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("accounts", isDirectory: true)
     }
 
     private static var accountsFolder: URL {
@@ -227,7 +238,26 @@ enum SessionStore {
         try? FileManager.default.moveItem(at: old, to: new)
     }()
 
+    private static let cachesMovedOutOfGroup: Void = {
+        guard Bundle.main.bundleURL.pathExtension == "app" else { return }
+        let files = FileManager.default
+        let stores = (try? files.contentsOfDirectory(at: accountsFolder, includingPropertiesForKeys: nil)) ?? []
+        for store in stores {
+            for name in ["matrix-sdk-media.sqlite3", "matrix-sdk-event-cache.sqlite3"] {
+                for suffix in ["", "-wal", "-shm"] {
+                    try? files.removeItem(at: store.appendingPathComponent(name + suffix))
+                }
+            }
+        }
+        let folders = Set(stores.map(\.lastPathComponent))
+        let caches = (try? files.contentsOfDirectory(at: cachesFolder, includingPropertiesForKeys: nil)) ?? []
+        for cache in caches where !folders.contains(cache.lastPathComponent) {
+            try? files.removeItem(at: cache)
+        }
+    }()
+
     static func removeStore(_ folder: String) {
         try? FileManager.default.removeItem(at: storePath(for: folder))
+        try? FileManager.default.removeItem(at: cachePath(for: folder))
     }
 }

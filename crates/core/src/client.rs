@@ -143,8 +143,10 @@ impl WizardClient {
         #[cfg(target_arch = "wasm32")]
         let builder = builder.indexeddb_store(&store.location, store.passphrase.as_deref());
         #[cfg(not(target_arch = "wasm32"))]
-        let builder =
-            builder.sqlite_store_with_config_and_cache_path(sqlite_config(store), None::<&str>);
+        let builder = builder.sqlite_store_with_config_and_cache_path(
+            sqlite_config(store),
+            store.cache_location.as_deref(),
+        );
         builder.build().await.map_err(Error::from)
     }
 

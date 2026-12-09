@@ -1265,6 +1265,7 @@ export type StoreConfig = {
   excludeInsecureDevices?: boolean;
   manualEncryptionSetup?: boolean;
   processName?: string | null;
+  cacheLocation?: string | null;
 };
 
 /**

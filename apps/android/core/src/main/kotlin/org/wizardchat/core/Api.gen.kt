@@ -1566,6 +1566,7 @@ data class StoreConfig(
     val excludeInsecureDevices: Boolean? = null,
     val manualEncryptionSetup: Boolean? = null,
     val processName: String? = null,
+    val cacheLocation: String? = null,
 )
 
 /** The state of the background sync, as shown to the user. */

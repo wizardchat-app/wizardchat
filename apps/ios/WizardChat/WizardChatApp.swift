@@ -86,9 +86,11 @@ struct WizardChatApp: App {
             switch phase {
             case .background:
                 UIApplication.shared.ignoreSnapshotOnNextApplicationLaunch()
+                let work = BackgroundWork("pause-sync")
                 Task {
                     await session.applyPresence(prefs.ownPresence(active: false))
                     await session.pauseSync(keepRunning: calls.isInCall)
+                    work.end()
                 }
             case .active:
                 Task {
@@ -176,5 +178,22 @@ private struct ThemedRoot<Content: View>: View {
                       UIApplication.shared.alternateIconName != name else { return }
                 UIApplication.shared.setAlternateIconName(name)
             }
+    }
+}
+
+@MainActor
+private final class BackgroundWork {
+    private var id = UIBackgroundTaskIdentifier.invalid
+
+    init(_ name: String) {
+        id = UIApplication.shared.beginBackgroundTask(withName: name) { [weak self] in
+            MainActor.assumeIsolated { self?.end() }
+        }
+    }
+
+    func end() {
+        guard id != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(id)
+        id = .invalid
     }
 }

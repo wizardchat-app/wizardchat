@@ -2447,13 +2447,15 @@ public struct StoreConfig: Codable, Hashable, Sendable {
     public var excludeInsecureDevices: Bool?
     public var manualEncryptionSetup: Bool?
     public var processName: String?
+    public var cacheLocation: String?
 
-    public init(location: String, passphrase: String? = nil, excludeInsecureDevices: Bool? = nil, manualEncryptionSetup: Bool? = nil, processName: String? = nil) {
+    public init(location: String, passphrase: String? = nil, excludeInsecureDevices: Bool? = nil, manualEncryptionSetup: Bool? = nil, processName: String? = nil, cacheLocation: String? = nil) {
         self.location = location
         self.passphrase = passphrase
         self.excludeInsecureDevices = excludeInsecureDevices
         self.manualEncryptionSetup = manualEncryptionSetup
         self.processName = processName
+        self.cacheLocation = cacheLocation
     }
 }
 

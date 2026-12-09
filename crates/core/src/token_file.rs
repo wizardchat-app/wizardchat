@@ -86,6 +86,7 @@ mod tests {
             exclude_insecure_devices: false,
             manual_encryption_setup: false,
             process_name: None,
+            cache_location: None,
         }
     }
 
@@ -123,6 +124,7 @@ mod live {
             exclude_insecure_devices: false,
             manual_encryption_setup: true,
             process_name: None,
+            cache_location: None,
         }
     }
 

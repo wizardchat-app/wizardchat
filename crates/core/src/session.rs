@@ -41,4 +41,7 @@ pub struct StoreConfig {
     #[serde(default)]
     #[cfg_attr(feature = "typegen", specta(optional))]
     pub process_name: Option<String>,
+    #[serde(default)]
+    #[cfg_attr(feature = "typegen", specta(optional))]
+    pub cache_location: Option<String>,
 }
