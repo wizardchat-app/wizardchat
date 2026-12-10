@@ -2223,6 +2223,8 @@
   },
   "share": {
     "sentTo": "Sent to {{room}}",
+    "sentToRooms_one": "Sent to {{count}} room",
+    "sentToRooms_other": "Sent to {{count}} rooms",
     "messagePlaceholder": "Add a message",
     "sendTo": "Send to",
     "noRoomsHint": "Open WizardChat once so your rooms show up here.",

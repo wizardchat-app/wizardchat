@@ -33,6 +33,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -205,11 +207,13 @@ class ShareActivity : ComponentActivity() {
         item.shared.file.delete()
     }
 
-    private fun send(room: RoomSummary) {
+    private fun send(rooms: List<RoomSummary>) {
         val text = message.trim()
-        ShareSender.send(room.id, text.ifEmpty { null }, items.map { it.shared })
-        MessageNotifier.shared.roomToOpen = room.id
-        startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        ShareSender.send(rooms.map { it.id }, text.ifEmpty { null }, items.map { it.shared })
+        rooms.singleOrNull()?.let { room ->
+            MessageNotifier.shared.roomToOpen = room.id
+            startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
         finish()
     }
 }
@@ -225,17 +229,17 @@ private fun ShareScreen(
     onMessageChange: (String) -> Unit,
     loading: Boolean,
     onCancel: () -> Unit,
-    onSend: (RoomSummary) -> Unit,
+    onSend: (List<RoomSummary>) -> Unit,
 ) {
     val session = LocalSession.current
     var search by remember { mutableStateOf("") }
-    var selectedId by remember { mutableStateOf(suggestedRoom) }
+    var selectedIds by remember { mutableStateOf(listOfNotNull(suggestedRoom)) }
     val roomList = session.roomList
     val allRooms = roomList?.joinedRooms.orEmpty().take(200).sortedByDescending { it.id == suggestedRoom }
-    val selected = allRooms.firstOrNull { it.id == selectedId }
+    val selected = selectedIds.mapNotNull { id -> allRooms.firstOrNull { it.id == id } }
     val rooms = if (search.isEmpty()) allRooms else allRooms.filter { it.displayName.contains(search, ignoreCase = true) }
     val restoring = session.state == MatrixSession.State.Restoring || (roomList != null && !roomList.isLoaded)
-    val canSend = selected != null && !loading && (items.isNotEmpty() || message.isNotBlank())
+    val canSend = selected.isNotEmpty() && !loading && (items.isNotEmpty() || message.isNotBlank())
 
     Column(Modifier.fillMaxSize().background(theme.bgPrimary).imePadding()) {
         Row(
@@ -256,7 +260,7 @@ private fun ShareScreen(
                 textAlign = TextAlign.Center,
                 maxLines = 1,
             )
-            BarTextButton(tr("common.send"), { selected?.let(onSend) }, enabled = canSend, bold = true)
+            BarTextButton(tr("common.send"), { onSend(selected) }, enabled = canSend, bold = true)
         }
         WizardTextField(
             search,
@@ -304,8 +308,8 @@ private fun ShareScreen(
                             Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = WZ.Space.space11)
-                                .clickable { selectedId = room.id }
-                                .padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space4),
+                                .clickable { selectedIds = if (room.id in selectedIds) selectedIds - room.id else selectedIds + room.id }
+                                .padding(start = WZ.Space.space5, end = WZ.Space.space2, top = WZ.Space.space2, bottom = WZ.Space.space2),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Avatar(room.displayName, room.avatarUrl, WZ.SizeAvatar.sm, initial = !room.isDirect)
@@ -318,7 +322,11 @@ private fun ShareScreen(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                            if (selected?.id == room.id) PhIcon("check-circle", PhWeight.fill, tint = theme.accent)
+                            Checkbox(
+                                room.id in selectedIds,
+                                onCheckedChange = null,
+                                colors = CheckboxDefaults.colors(checkedColor = theme.accent, uncheckedColor = theme.textMuted),
+                            )
                         }
                     }
                 }

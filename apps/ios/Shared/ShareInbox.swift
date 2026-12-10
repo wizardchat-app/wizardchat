@@ -33,8 +33,11 @@ enum ShareInbox {
     struct Item: Codable, Identifiable {
         let id: UUID
         let roomId: String
+        var roomIds: [String]? = nil
         let text: String?
         let files: [String]
+
+        var targets: [String] { roomIds ?? [roomId] }
     }
 
     static func saveTheme(_ name: String) {
@@ -86,8 +89,8 @@ enum ShareInbox {
 
 
     @discardableResult
-    static func enqueue(roomId: String, text: String?, files: [URL]) throws -> Item {
-        guard let outbox else { throw CocoaError(.fileNoSuchFile) }
+    static func enqueue(roomIds: [String], text: String?, files: [URL]) throws -> Item {
+        guard let outbox, let first = roomIds.first else { throw CocoaError(.fileNoSuchFile) }
         let id = UUID()
         let folder = outbox.appendingPathComponent(id.uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -97,7 +100,7 @@ enum ShareInbox {
             try FileManager.default.copyItem(at: file, to: folder.appendingPathComponent(name))
             names.append(name)
         }
-        let item = Item(id: id, roomId: roomId, text: text, files: names)
+        let item = Item(id: id, roomId: first, roomIds: roomIds, text: text, files: names)
         try JSONEncoder().encode(item).write(to: folder.appendingPathComponent("item.json"), options: .atomic)
         return item
     }

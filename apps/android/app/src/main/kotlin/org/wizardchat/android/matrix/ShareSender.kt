@@ -24,38 +24,42 @@ data class SharedFile(
 object ShareSender {
     private val scope = MainScope()
 
-    fun send(roomId: String, text: String?, files: List<SharedFile>) {
+    fun send(roomIds: List<String>, text: String?, files: List<SharedFile>) {
         scope.launch {
             val session = WizardApplication.instance.session
             runCatching { session.restore() }
-            var room = session.roomList?.room(roomId)
             repeat(40) {
-                if (room != null) return@repeat
+                if (roomIds.all { session.roomList?.room(it) != null }) return@repeat
                 delay(250)
-                room = session.roomList?.room(roomId)
             }
-            val summary = room ?: return@launch
-            val client = session.roomList?.client ?: return@launch
-            val timeline = runCatching { client.timeline(roomId) }.getOrNull() ?: return@launch
-            for (shared in files) {
-                val bytes = withContext(Dispatchers.IO) { runCatching { shared.file.readBytes() }.getOrNull() } ?: continue
-                val blurhash = if (shared.mimetype.startsWith("image/")) MediaMetadata.blurhash(bytes) else null
-                runCatching {
-                    timeline.sendFile(
-                        bytes,
-                        AttachmentOptions(
-                            filename = shared.name,
-                            mimetype = shared.mimetype,
-                            width = shared.width,
-                            height = shared.height,
-                            blurhash = blurhash,
-                        ),
+            val client = session.roomList?.client
+            val sent = mutableListOf<String>()
+            if (client != null) {
+                val uploads = files.mapNotNull { shared ->
+                    val bytes = withContext(Dispatchers.IO) { runCatching { shared.file.readBytes() }.getOrNull() } ?: return@mapNotNull null
+                    val blurhash = if (shared.mimetype.startsWith("image/")) MediaMetadata.blurhash(bytes) else null
+                    bytes to AttachmentOptions(
+                        filename = shared.name,
+                        mimetype = shared.mimetype,
+                        width = shared.width,
+                        height = shared.height,
+                        blurhash = blurhash,
                     )
                 }
-                withContext(Dispatchers.IO) { shared.file.delete() }
+                for (roomId in roomIds) {
+                    val summary = session.roomList?.room(roomId) ?: continue
+                    val timeline = runCatching { client.timeline(roomId) }.getOrNull() ?: continue
+                    for ((bytes, options) in uploads) runCatching { timeline.sendFile(bytes, options) }
+                    if (text != null) runCatching { timeline.sendText(text) }
+                    sent += summary.displayName
+                }
             }
-            if (text != null) runCatching { timeline.sendText(text) }
-            CopyToast.show(L10n.format("share.sentTo", summary.displayName))
+            withContext(Dispatchers.IO) { files.forEach { it.file.delete() } }
+            when (sent.size) {
+                0 -> Unit
+                1 -> CopyToast.show(L10n.format("share.sentTo", sent[0]))
+                else -> CopyToast.show(L10n.plural("share.sentToRooms", sent.size, sent.size))
+            }
         }
     }
 }

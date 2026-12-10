@@ -2223,6 +2223,8 @@
   },
   "share": {
     "sentTo": "An {{room}} gesendet",
+    "sentToRooms_one": "An {{count}} Raum gesendet",
+    "sentToRooms_other": "An {{count}} Räume gesendet",
     "messagePlaceholder": "Nachricht hinzufügen",
     "sendTo": "Senden an",
     "noRoomsHint": "Öffne WizardChat einmal, damit deine Räume hier erscheinen.",
