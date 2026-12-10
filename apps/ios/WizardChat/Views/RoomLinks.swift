@@ -58,9 +58,13 @@ enum RoomLinks {
         return roomList?.allSpaces.first { $0.id == target }?.name
     }
 
+    static func isBare(_ link: String, text: String) -> Bool {
+        text == link || text.hasPrefix("http") || text.hasPrefix("matrix.to") || text.hasPrefix("matrix:")
+    }
+
     static func pillLabel(_ link: String, text: String, name: String?) -> String? {
         guard let target = permalink(link) else { return nil }
-        let bare = text == link || text.hasPrefix("http") || text.hasPrefix("matrix.to") || text.hasPrefix("matrix:")
+        let bare = isBare(link, text: text)
         if target.eventId != nil {
             guard bare else { return nil }
             if let name { return L10n.format("link.messageIn", "#" + name) }

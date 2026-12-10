@@ -99,11 +99,14 @@ object MessageText {
     ): AnnotatedString {
         val parts = mutableListOf<Pair<String, String?>>()
         val pills = mutableSetOf<Int>()
+        val users = mutableMapOf<Int, String>()
         var cursor = 0
         for (match in links(text)) {
             if (match.start > cursor) parts += text.substring(cursor, match.start) to null
             val original = text.substring(match.start, match.end)
-            val pill = if (roomName != null) RoomLinks.pillLabel(match.url, original, roomName(match.url)) else null
+            val user = RoomLinks.userId(match.url)?.takeIf { mentionColors != null && RoomLinks.isBare(match.url, original) }
+            if (user != null) users[parts.size] = user
+            val pill = if (user != null) user else if (roomName != null) RoomLinks.pillLabel(match.url, original, roomName(match.url)) else null
             if (pill != null) pills += parts.size
             parts += (pill ?: if (prettifyLinks) prettified(match.url) ?: original else original) to match.url
             cursor = match.end
@@ -123,8 +126,11 @@ object MessageText {
                     } else {
                         TextLinkStyles(SpanStyle(color = linkColor, textDecoration = if (underlineLinks) TextDecoration.Underline else null))
                     }
+                    val user = users[index]
                     pushLink(
-                        if (onRoomLink != null && RoomLinks.permalink(url) != null) {
+                        if (user != null && onMention != null) {
+                            LinkAnnotation.Clickable(user, styles) { onMention(user) }
+                        } else if (onRoomLink != null && RoomLinks.permalink(url) != null) {
                             LinkAnnotation.Clickable(url, styles) { onRoomLink(url) }
                         } else {
                             LinkAnnotation.Url(url, styles)

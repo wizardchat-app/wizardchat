@@ -879,7 +879,8 @@ class TimelineModel(
                 val rawId = match.groupValues[1]
                 val userId = runCatching { URLDecoder.decode(rawId.replace("+", "%2B"), "UTF-8") }.getOrDefault(rawId)
                 val name = decodeEntities(match.groupValues[2].replace(Regex("<[^>]+>"), "")).trim()
-                val label = if (name.startsWith("@")) name else "@" + name.ifEmpty { userId }
+                val bare = name.isEmpty() || name.startsWith("http") || name.startsWith("matrix:")
+                val label = if (bare) userId else if (name.startsWith("@")) name else "@$name"
                 mentions += MessageMention(label, userId, userId == ownUserId)
                 label.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
             }

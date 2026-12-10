@@ -41,9 +41,19 @@ object RoomLinks {
 
     fun target(url: String): String? = permalink(url)?.takeIf { it.eventId == null }?.id
 
+    fun isBare(url: String, text: String): Boolean =
+        text == url || text.startsWith("http") || text.startsWith("matrix.to") || text.startsWith("matrix:")
+
+    fun userId(link: String): String? {
+        val url = matrixTo(link) ?: link
+        if (!url.startsWith(PREFIX)) return null
+        val id = Uri.decode(url.removePrefix(PREFIX).substringBefore('?').substringBefore('/'))
+        return id.takeIf { it.startsWith('@') && it.contains(':') }
+    }
+
     fun pillLabel(url: String, text: String, name: String?): String? {
         val target = permalink(url) ?: return null
-        val bare = text == url || text.startsWith("http") || text.startsWith("matrix.to") || text.startsWith("matrix:")
+        val bare = isBare(url, text)
         if (target.eventId != null) {
             if (!bare) return null
             if (name != null) return L10n.format("link.messageIn", "#$name")

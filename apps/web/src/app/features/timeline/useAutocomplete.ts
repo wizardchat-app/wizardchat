@@ -249,7 +249,7 @@ export function useAutocomplete(
       }
 
       // Mention @query
-      const mentionMatch = textBefore.match(/@([^\s@]*)$/);
+      const mentionMatch = textBefore.match(/(?:^|[\s(])@([^\s@]*)$/);
       if (mentionMatch) {
         const query = mentionMatch[1].toLowerCase();
         const triggerCharOffset = textBefore.lastIndexOf('@');

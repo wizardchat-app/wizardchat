@@ -287,10 +287,14 @@ fn inlines(node: &NodeRef, style: &RichSpan, out: &mut Vec<RichSpan>) {
             let href = attr(node, "href").unwrap_or_default();
             if let Some(user_id) = mentioned_user(&href) {
                 let name = text_of(node).trim().to_owned();
-                let label = if name.starts_with('@') {
-                    name
-                } else if name.is_empty() {
+                let bare = name.is_empty()
+                    || name.starts_with("http://")
+                    || name.starts_with("https://")
+                    || name.starts_with("matrix:");
+                let label = if bare {
                     user_id.clone()
+                } else if name.starts_with('@') {
+                    name
                 } else {
                     format!("@{name}")
                 };
@@ -313,8 +317,16 @@ fn emoticon_url(node: &NodeRef) -> Option<String> {
     attr(node, "src").filter(|src| src.starts_with("mxc://"))
 }
 
-/// `https://matrix.to/#/@user:server` links name users
+/// `https://matrix.to/#/@user:server` and `matrix:u/user:server` links name users
 fn mentioned_user(href: &str) -> Option<String> {
+    if let Some(rest) = href
+        .strip_prefix("matrix:u/")
+        .or_else(|| href.strip_prefix("matrix:user/"))
+    {
+        let id = percent_decode(rest.split(['?', '/', '#']).next()?);
+        let id = id.trim_start_matches('@');
+        return (!id.is_empty()).then(|| format!("@{id}"));
+    }
     let rest = href.strip_prefix("https://matrix.to/#/")?;
     let id = rest.split(['?', '/']).next()?;
     let id = percent_decode(id);
@@ -503,6 +515,18 @@ mod tests {
         };
         assert_eq!(spans[2].text, "@Ann");
         assert_eq!(spans[2].mention.as_deref(), Some("@a:x"));
+    }
+
+    #[test]
+    fn mention_links_showing_their_url_read_as_the_user_id() {
+        let html = r#"<strong>hi</strong> <a href="https://matrix.to/#/@a:x">https://matrix.to/#/@a:x</a> <a href="matrix:u/b%3Ax">matrix:u/b%3Ax</a>"#;
+        let blocks = rich_blocks(html).unwrap();
+        let RichBlock::Paragraph { spans } = &blocks[0] else {
+            panic!("{blocks:?}")
+        };
+        assert_eq!(spans[2].text, "@a:x");
+        assert_eq!(spans[4].text, "@b:x");
+        assert_eq!(spans[4].mention.as_deref(), Some("@b:x"));
     }
 
     #[test]

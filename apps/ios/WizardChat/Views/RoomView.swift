@@ -1352,7 +1352,7 @@ enum MessageText {
     }
 
     static func roomPill(_ label: String, link: String, theme: WizardTheme, onAccent: Bool) -> AttributedString {
-        var pill = AttributedString(label)
+        var pill = AttributedString(label.replacingOccurrences(of: " ", with: "\u{00A0}"))
         let color = onAccent ? theme.textOnAccent : theme.accent
         pill.foregroundColor = color
         pill.backgroundColor = color.opacity(0.18)
@@ -1363,12 +1363,16 @@ enum MessageText {
 
     static func withRoomPills(_ text: AttributedString, theme: WizardTheme, onAccent: Bool = false,
                               roomName: (String) -> String?) -> AttributedString {
-        guard text.runs.contains(where: { $0.link.map { RoomLinks.permalink($0.absoluteString) != nil } ?? false }) else {
+        guard text.runs.contains(where: { $0.link.map { RoomLinks.permalink($0.absoluteString) != nil || mentionedUser($0) != nil } ?? false }) else {
             return text
         }
         var result = AttributedString()
         for run in text.runs {
             let slice = AttributedString(text[run.range])
+            if let url = run.link, let userId = mentionedUser(url), RoomLinks.isBare(url.absoluteString, text: String(slice.characters)) {
+                result += roomPill(userId, link: url.absoluteString, theme: theme, onAccent: onAccent)
+                continue
+            }
             guard let link = run.link?.absoluteString,
                   let label = RoomLinks.pillLabel(link, text: String(slice.characters), name: roomName(link)) else {
                 result += slice
@@ -1699,6 +1703,7 @@ extension MessageText {
             if let userId = span.mention {
                 let isOwn = style.mentions.contains { $0.userId == userId && $0.isOwn }
                 let color = isOwn ? theme.danger : style.onAccent ? theme.textOnAccent : theme.accent
+                part = AttributedString(span.text.replacingOccurrences(of: " ", with: "\u{00A0}"))
                 part.foregroundColor = color
                 part.backgroundColor = color.opacity(0.18)
                 part.inlinePresentationIntent = .stronglyEmphasized

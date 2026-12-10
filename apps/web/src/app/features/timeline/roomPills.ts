@@ -19,6 +19,7 @@ function nameRoomPills(root: ParentNode, store: Store): void {
     const name = knownRoomName(a.getAttribute('href') ?? '', store);
     if (!name) continue;
     a.dataset.named = 'true';
+    a.classList.add('mention-pill');
     a.title = a.dataset.event ? (a.getAttribute('href') ?? '') : (a.textContent ?? '');
     a.textContent = a.dataset.event ? i18n.t('link.messageIn', { room: `#${name}` }) : `#${name}`;
   }

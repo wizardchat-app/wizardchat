@@ -45,9 +45,11 @@ renderer.link = ({ href, title, tokens }) => {
   const text = tokens.map((t) => ('text' in t ? t.text : '')).join('');
   const safeHref = href ?? '';
 
-  if (safeHref.startsWith('https://matrix.to/#/@')) {
-    const userId = safeHref.slice('https://matrix.to/#/'.length);
-    const displayName = text.startsWith('@') ? text : `@${text}`;
+  const user = parseMatrixToUrl(safeHref);
+  if (user?.kind === 'user') {
+    const userId = user.userId;
+    const name = isBareLabel(safeHref, text) ? userId : text;
+    const displayName = name.startsWith('@') ? name : `@${name}`;
     const isSelf = currentMyUserId && userId === currentMyUserId;
     const span = document.createElement('span');
     span.className = isSelf ? 'mention-pill mention-pill-self' : 'mention-pill';
@@ -164,11 +166,16 @@ DOMPurify.addHook('afterSanitizeAttributes', (node) => {
   }
 });
 
+function isBareLabel(href: string, text: string): boolean {
+  const label = text.trim();
+  return !label || label === href || /^(https?:\/\/|matrix:)/i.test(label);
+}
+
 function roomPillLabel(href: string, text: string): string | null {
   const target = parseMatrixToUrl(href);
   if (target?.kind !== 'room' || target.eventId) return null;
   const label = text.trim();
-  if (!label || label === href || /^(https?:\/\/|matrix:)/i.test(label)) {
+  if (isBareLabel(href, label)) {
     return target.roomIdOrAlias.startsWith('#') ? target.roomIdOrAlias : null;
   }
   return label.startsWith('#') || label.startsWith('!') ? label : `#${label}`;
@@ -177,15 +184,10 @@ function roomPillLabel(href: string, text: string): string | null {
 function eventPillLabel(href: string, text: string): string | null {
   const target = parseMatrixToUrl(href);
   if (target?.kind !== 'room' || !target.eventId) return null;
-  const label = text.trim();
-  if (label && label !== href && !/^(https?:\/\/|matrix:)/i.test(label)) return null;
+  if (!isBareLabel(href, text)) return null;
   return target.roomIdOrAlias.startsWith('#')
     ? i18n.t('link.messageIn', { room: target.roomIdOrAlias })
     : i18n.t('link.message');
-}
-
-function isRoomLink(href: string): boolean {
-  return parseMatrixToUrl(href)?.kind === 'room';
 }
 
 function applyMentionPills(html: string, myUserId?: string): string {
@@ -196,20 +198,27 @@ function applyMentionPills(html: string, myUserId?: string): string {
 
   tmp.querySelectorAll<HTMLAnchorElement>('a[href]').forEach((a) => {
     const href = a.getAttribute('href') ?? '';
-    if (!href.startsWith('https://matrix.to/#/@')) {
+    const target = parseMatrixToUrl(href);
+    if (target?.kind !== 'user') {
       const label = roomPillLabel(href, a.textContent ?? '');
       const eventLabel = label ? null : eventPillLabel(href, a.textContent ?? '');
       if (label || eventLabel) {
         a.className = 'mention-pill room-pill';
         a.textContent = label ?? eventLabel;
         if (eventLabel) a.dataset.event = 'true';
+      } else if (
+        target?.kind === 'room' &&
+        !target.eventId &&
+        isBareLabel(href, a.textContent ?? '')
+      ) {
+        a.className = 'room-pill';
       }
       return;
     }
 
-    const userId = href.slice('https://matrix.to/#/'.length);
+    const userId = target.userId;
     const text = a.textContent ?? '';
-    const displayName = text && !/^matrix:/i.test(text) ? text : userId;
+    const displayName = isBareLabel(href, text) ? userId : text.trim();
     const label = displayName.startsWith('@') ? displayName : `@${displayName}`;
     const isSelf = myUserId && userId === myUserId;
 
@@ -232,7 +241,7 @@ function prettifyAnchors(html: string): string {
   tmp.querySelectorAll<HTMLAnchorElement>('a[href]').forEach((a) => {
     const href = a.getAttribute('href') ?? '';
     // Skip mention-pill links (already handled by applyMentionPills)
-    if (href.startsWith('https://matrix.to/#/@') || isRoomLink(href)) return;
+    if (parseMatrixToUrl(href)) return;
 
     // Links with their own text (Markdown `[text](url)`) keep it
     if (bareLink(a.textContent ?? '') !== bareLink(href)) return;
