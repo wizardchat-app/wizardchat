@@ -96,7 +96,8 @@ enum ShareInbox {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         var names: [String] = []
         for (index, file) in files.enumerated() {
-            let name = "\(index)-\(file.lastPathComponent)"
+            let name = "\(index)/\(file.lastPathComponent)"
+            try FileManager.default.createDirectory(at: folder.appendingPathComponent("\(index)", isDirectory: true), withIntermediateDirectories: true)
             try FileManager.default.copyItem(at: file, to: folder.appendingPathComponent(name))
             names.append(name)
         }

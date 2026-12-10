@@ -62,7 +62,9 @@ final class ShareViewController: UIViewController {
             provider.loadFileRepresentation(forTypeIdentifier: type.identifier) { url, _ in
                 guard let url else { continuation.resume(returning: nil); return }
                 // The file is only valid inside this callback, so copy it out.
-                let copy = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + "-" + url.lastPathComponent)
+                let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+                let copy = folder.appendingPathComponent(url.lastPathComponent)
+                try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 try? FileManager.default.copyItem(at: url, to: copy)
                 continuation.resume(returning: copy)
             }
@@ -209,7 +211,7 @@ private struct ShareView: View {
                 } else {
                     VStack(spacing: WZ.Space.space2) {
                         Image("ph-file-regular").font(.system(size: WZ.SizeIcon.lg)).foregroundStyle(colors.textMuted)
-                        Text(item.file.lastPathComponent.drop { $0 != "-" }.dropFirst())
+                        Text(item.file.lastPathComponent)
                             .font(.system(size: WZ.FontSize.xs))
                             .foregroundStyle(colors.textSecondary)
                             .lineLimit(2)
