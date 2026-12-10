@@ -32,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.wizardchat.android.ui.CloseButton
 import org.wizardchat.android.LocalSession
 import org.wizardchat.android.matrix.RoomListModel
 import org.wizardchat.android.matrix.addChild
@@ -152,7 +153,7 @@ fun SpaceSettingsSheet(space: SpaceSummary, roomList: RoomListModel, onDismiss: 
                 SharedPage(page, push, pop)
             } else {
                 SheetPage {
-                    SheetBar(tr("space.settingsTitle"), trailing = { BarTextButton(tr("common.done"), onDismiss, bold = true) })
+                    SheetBar(tr("space.settingsTitle"), leading = { CloseButton(onDismiss) })
                     FormList(Modifier.weight(1f)) {
                         item {
                             Column(
@@ -179,15 +180,11 @@ fun SpaceSettingsSheet(space: SpaceSummary, roomList: RoomListModel, onDismiss: 
                             item {
                                 GroupedSection(header = tr("room.settings.general.title")) {
                                     if (canEditName) {
-                                        LabeledFormField(tr("common.name")) {
-                                            FormField(name, { name = it }, tr("common.name"), horizontalPadding = 0.dp, verticalPadding = WZ.Space.space1)
-                                        }
+                                        FormField(name, { name = it }, tr("common.name"))
                                     }
                                     if (canEditName && canEditTopic) RowDivider()
                                     if (canEditTopic) {
-                                        LabeledFormField(tr("room.topic")) {
-                                            FormField(topic, { topic = it }, tr("room.topicPlaceholder"), maxLines = 4, horizontalPadding = 0.dp, verticalPadding = WZ.Space.space1)
-                                        }
+                                        FormField(topic, { topic = it }, tr("room.topic"), maxLines = 4, hint = tr("room.topicPlaceholder"))
                                     }
                                     if ((name to topic) != original) {
                                         RowDivider()
@@ -367,7 +364,7 @@ private fun AddRoomsToSpaceSheet(space: SpaceSummary, roomList: RoomListModel, e
         SheetPage {
             SheetBar(
                 tr("space.addRooms"),
-                leading = { BarTextButton(tr("common.cancel"), onDismiss) },
+                leading = { CloseButton(onDismiss) },
                 trailing = { BarTextButton(tr("common.add"), ::add, enabled = selected.isNotEmpty() && !busy, bold = true) },
             )
             Box(Modifier.weight(1f)) {

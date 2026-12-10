@@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
+import org.wizardchat.android.ui.CloseButton
 import org.wizardchat.android.LocalSession
 import org.wizardchat.android.matrix.StatusDirectory
 import org.wizardchat.android.matrix.StatusEmoji
@@ -46,7 +47,7 @@ import org.wizardchat.android.ui.PhWeight
 import org.wizardchat.android.ui.RowDivider
 import org.wizardchat.android.ui.Spinner
 import org.wizardchat.android.ui.WizardSheet
-import org.wizardchat.android.ui.WizardTextField
+import org.wizardchat.android.ui.WizardSearchField
 import org.wizardchat.android.ui.WizardTopBar
 import org.wizardchat.android.ui.home.LocalNavigator
 import org.wizardchat.android.ui.room.ReportDialog
@@ -121,7 +122,7 @@ internal fun MembersScreen(roomId: String, onBack: () -> Unit) {
 
     SheetPage {
         WizardTopBar(tr("common.members"), onBack = onBack)
-        WizardTextField(
+        WizardSearchField(
             search,
             { search = it },
             tr("room.settings.members.searchMembers"),
@@ -387,7 +388,7 @@ fun UserProfileSheet(userId: String, roomId: String?, onDismiss: () -> Unit, onC
     }
 
     WizardSheet(onDismiss) {
-        SheetBar("", trailing = { BarTextButton(tr("common.done"), onDismiss, bold = true) })
+        SheetBar("", leading = { CloseButton(onDismiss) })
         FormList {
             item {
                 Column(

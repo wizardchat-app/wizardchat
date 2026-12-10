@@ -26,6 +26,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
+import org.wizardchat.android.ui.CloseButton
 import org.wizardchat.android.LocalSession
 import org.wizardchat.android.ui.BarTextButton
 import org.wizardchat.android.ui.L10n
@@ -180,10 +181,10 @@ internal fun VerificationSheet(model: VerificationModel, onDismiss: () -> Unit) 
         SheetTopBar(
             "",
             leading = {
-                BarTextButton(tr("common.cancel"), {
+                CloseButton {
                     scope.launch { model.cancel() }
                     onDismiss()
-                })
+                }
             },
         )
         Column(

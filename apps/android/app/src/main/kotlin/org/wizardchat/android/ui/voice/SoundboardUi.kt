@@ -59,6 +59,7 @@ import org.wizardchat.android.LocalSession
 import org.wizardchat.android.matrix.CallManager
 import org.wizardchat.android.matrix.rtc.Soundboard
 import org.wizardchat.android.ui.BarTextButton
+import org.wizardchat.android.ui.CloseButton
 import org.wizardchat.android.ui.PhIcon
 import org.wizardchat.android.ui.PhWeight
 import org.wizardchat.android.ui.settings.SoundboardSettingsSection
@@ -140,11 +141,11 @@ internal fun SoundboardSheet(onDismiss: () -> Unit) {
         Box(Modifier.fillMaxWidth().height(WZ.Space.space11).padding(horizontal = WZ.Space.space3)) {
             Text(
                 tr("call.soundboard.title"),
-                Modifier.align(Alignment.Center),
-                style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold),
+                Modifier.align(Alignment.CenterStart).padding(start = WZ.Space.space11 + WZ.Space.space2),
+                style = wizardFont(WZ.FontSize.xl),
                 color = theme.textPrimary,
             )
-            Box(Modifier.align(Alignment.CenterEnd)) { BarTextButton(tr("common.done"), onDismiss, bold = true) }
+            Box(Modifier.align(Alignment.CenterStart)) { CloseButton(onDismiss) }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             SearchBar(search, { search = it }, tr("call.soundboard.search"), Modifier.weight(1f))

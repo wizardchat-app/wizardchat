@@ -35,6 +35,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -48,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import org.wizardchat.android.ui.RadioMark
 import org.wizardchat.android.LocalPrefs
 import org.wizardchat.android.LocalSession
 import org.wizardchat.android.matrix.MessageNotifier
@@ -64,6 +67,7 @@ import org.wizardchat.android.ui.CopyToast
 import org.wizardchat.android.ui.GroupedRow
 import org.wizardchat.android.ui.L10n
 import org.wizardchat.android.ui.LocalBottomBarInset
+import org.wizardchat.android.ui.NewFab
 import org.wizardchat.android.ui.MenuItem
 import org.wizardchat.android.ui.Note
 import org.wizardchat.android.ui.PhIcon
@@ -74,6 +78,7 @@ import org.wizardchat.android.ui.UnreadDot
 import org.wizardchat.android.ui.VerificationBanner
 import org.wizardchat.android.ui.WizardMenu
 import org.wizardchat.android.ui.WizardTextField
+import org.wizardchat.android.ui.WizardSearchField
 import org.wizardchat.android.ui.WizardTopBar
 import org.wizardchat.android.ui.copyToClipboard
 import org.wizardchat.android.ui.people.CreateRoomSheet
@@ -171,26 +176,17 @@ fun RoomListScreen(
         }
     }
 
+    val listState = rememberLazyListState()
+    val scrolled by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0 } }
     Column(Modifier.fillMaxSize().background(theme.bgPrimary)) {
         WizardTopBar(
             if (embedded) "" else title,
             large = !embedded,
+            collapsed = scrolled,
             onBack = if (spaceId != null && !embedded) navigator.pop else null,
         ) {
             Box {
-                BarButton("plus", tr("nav.new"), { menuOpen = true })
-                WizardMenu(
-                    menuOpen,
-                    { menuOpen = false },
-                    buildList {
-                        if (spaceId == null) add(MenuItem(tr("common.newDm"), "chat-circle") { showNewMessage = true })
-                        if (selection != SidebarSelection.Dms) add(MenuItem(tr("nav.newRoom"), "hash-straight") { showNewRoom = true })
-                        if (selection != SidebarSelection.Dms && spaceId == null && onJoin != null) add(MenuItem(tr("space.join.title"), "link-simple", onClick = onJoin))
-                    },
-                )
-            }
-            Box {
-                BarButton("dots-three", tr("nav.viewOptions"), { optionsOpen = true })
+                BarButton("dots-three-vertical", tr("nav.viewOptions"), { optionsOpen = true })
                 WizardMenu(
                     optionsOpen,
                     { optionsOpen = false },
@@ -217,7 +213,7 @@ fun RoomListScreen(
             if (onOpenInbox != null) InboxButton(roomList, onOpenInbox)
         }
         // Typing searches everything, not just this list
-        WizardTextField(
+        WizardSearchField(
             search,
             { search = it },
             tr("nav.searchPlaceholder"),
@@ -228,6 +224,7 @@ fun RoomListScreen(
             Box(Modifier.weight(1f)) {
                 LazyColumn(
                     Modifier.fillMaxSize(),
+                    state = listState,
                     contentPadding = PaddingValues(bottom = LocalBottomBarInset.current + WZ.Space.space6),
                 ) {
                     if (embedded) {
@@ -338,6 +335,22 @@ fun RoomListScreen(
                 }
                 if (search.isNotBlank()) {
                     GlobalSearchResults(roomList, search.trim(), onOpenRoom = { navigator.openRoom(it) })
+                } else if (!reordering) {
+                    Box(
+                        Modifier.align(Alignment.BottomEnd)
+                            .padding(end = WZ.Space.space6, bottom = LocalBottomBarInset.current + WZ.Space.space6),
+                    ) {
+                        NewFab(tr("nav.new")) { menuOpen = true }
+                        WizardMenu(
+                            menuOpen,
+                            { menuOpen = false },
+                            buildList {
+                                if (spaceId == null) add(MenuItem(tr("common.newDm"), "chat-circle") { showNewMessage = true })
+                                if (selection != SidebarSelection.Dms) add(MenuItem(tr("nav.newRoom"), "hash-straight") { showNewRoom = true })
+                                if (selection != SidebarSelection.Dms && spaceId == null && onJoin != null) add(MenuItem(tr("space.join.title"), "link-simple", onClick = onJoin))
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -666,7 +679,7 @@ private fun GroupHeader(
         }
         if (index >= 0 && (anchors.size > 1 || section != null)) {
             Box {
-                BarButton("dots-three", tr("room.sections.options"), { menuOpen = true }, weight = PhWeight.bold, size = WZ.SizeIcon.sm, tint = theme.textMuted)
+                BarButton("dots-three-vertical", tr("room.sections.options"), { menuOpen = true }, weight = PhWeight.bold, size = WZ.SizeIcon.sm, tint = theme.textMuted)
                 WizardMenu(
                     menuOpen,
                     { menuOpen = false },
@@ -698,7 +711,7 @@ private fun SectionPickerDialog(
             Column {
                 sections.forEach { section ->
                     GroupedRow(section.name, onClick = { onPick(section.tag) }) {
-                        if (section.tag == current) PhIcon("check", PhWeight.bold, WZ.SizeIcon.sm, tint = theme.control)
+                        RadioMark(section.tag == current)
                     }
                 }
                 GroupedRow(tr("room.sections.new"), icon = "plus", onClick = onNew)

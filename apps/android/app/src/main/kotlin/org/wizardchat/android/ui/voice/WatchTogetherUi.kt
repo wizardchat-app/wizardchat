@@ -114,6 +114,7 @@ import org.wizardchat.android.matrix.rtc.WatchState
 import org.wizardchat.android.matrix.rtc.WatchTogether
 import org.wizardchat.android.matrix.rtc.CallTelecom
 import org.wizardchat.android.ui.BarTextButton
+import org.wizardchat.android.ui.CloseButton
 import org.wizardchat.android.ui.ConfirmDialog
 import org.wizardchat.android.ui.GroupedRow
 import org.wizardchat.android.ui.GroupedSection
@@ -1193,11 +1194,11 @@ internal fun WatchTogetherStartSheet(watch: WatchTogether, onDismiss: () -> Unit
 
     WizardSheet(onDismiss) {
         Box(Modifier.fillMaxWidth().height(WZ.Space.space11).padding(horizontal = WZ.Space.space3)) {
-            Box(Modifier.align(Alignment.CenterStart)) { BarTextButton(tr("common.cancel"), onDismiss) }
+            Box(Modifier.align(Alignment.CenterStart)) { CloseButton(onDismiss) }
             Text(
                 tr("call.watchTogether.name"),
-                Modifier.align(Alignment.Center),
-                style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold),
+                Modifier.align(Alignment.CenterStart).padding(start = WZ.Space.space11 + WZ.Space.space2),
+                style = wizardFont(WZ.FontSize.xl),
                 color = theme.textPrimary,
             )
             Box(Modifier.align(Alignment.CenterEnd)) {

@@ -49,6 +49,7 @@ import org.wizardchat.android.ui.PhWeight
 import org.wizardchat.android.ui.RowDivider
 import org.wizardchat.android.ui.Spinner
 import org.wizardchat.android.ui.SheetTopBar
+import org.wizardchat.android.ui.CloseButton
 import org.wizardchat.android.ui.CountBadge
 import org.wizardchat.android.ui.MentionBadge
 import org.wizardchat.android.ui.UnreadDot
@@ -133,7 +134,7 @@ fun InboxSheet(
     WizardSheet(onDismiss) {
         SheetTopBar(
             tr("inbox.title"),
-            trailing = { BarTextButton(tr("common.done"), onDismiss, bold = true) },
+            leading = { CloseButton(onDismiss) },
         )
         Column(Modifier.fillMaxWidth().background(theme.bgSecondary)) {
             Tabs(tab, roomList.invites.size, if (visibleMentions.isEmpty()) roomList.mentionRooms.size else visibleMentions.size, threads.size, threads.any { it.second.mentions > 0 }) { tab = it }

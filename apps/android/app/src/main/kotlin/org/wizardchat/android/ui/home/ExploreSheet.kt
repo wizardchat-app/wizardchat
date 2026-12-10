@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Locale
 import kotlinx.coroutines.launch
+import org.wizardchat.android.ui.WizardSearchField
 import org.wizardchat.android.LocalSession
 import org.wizardchat.android.matrix.ExploreModel
 import org.wizardchat.android.matrix.RoomListModel
@@ -55,6 +56,7 @@ import org.wizardchat.android.ui.L10n
 import org.wizardchat.android.ui.PhIcon
 import org.wizardchat.android.ui.PhWeight
 import org.wizardchat.android.ui.SheetTopBar
+import org.wizardchat.android.ui.CloseButton
 import org.wizardchat.android.ui.Spinner
 import org.wizardchat.android.ui.WizardSheet
 import org.wizardchat.android.ui.theme.theme
@@ -144,7 +146,7 @@ fun ExploreSheet(roomList: RoomListModel, onDismiss: () -> Unit, onPreview: (Roo
     WizardSheet(onDismiss) {
         SheetTopBar(
             tr("explore.title"),
-            trailing = { BarTextButton(tr("common.done"), onDismiss, bold = true) },
+            leading = { CloseButton(onDismiss) },
         )
         Column(
             Modifier
@@ -194,27 +196,7 @@ fun ExploreSheet(roomList: RoomListModel, onDismiss: () -> Unit, onPreview: (Roo
                 }
             }
             if (tab != ExploreTab.featured) {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = WZ.Space.space11)
-                        .clip(RoundedCornerShape(WZ.Radius.lg))
-                        .background(theme.fill)
-                        .padding(horizontal = WZ.Space.space5),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3),
-                ) {
-                    PhIcon("magnifying-glass", size = WZ.SizeIcon.xs, tint = theme.textMuted)
-                    InlineField(
-                        search,
-                        { search = it },
-                        tr("explore.searchPlaceholder"),
-                        wizardFont(WZ.FontSize.md),
-                        KeyboardType.Text,
-                        Modifier.weight(1f),
-                        onSubmit = ::reload,
-                    )
-                }
+                WizardSearchField(search, { search = it }, tr("explore.searchPlaceholder"), onSearch = ::reload)
             }
             if (model != null) Box(Modifier.weight(1f)) {
                 Results(
@@ -382,7 +364,7 @@ private fun RoomCard(room: PublicRoom, isJoined: Boolean, isKnocked: Boolean, is
                 Modifier
                     .height(WZ.Space.space9)
                     .alpha(if (isJoining) 0.6f else 1f)
-                    .clip(RoundedCornerShape(WZ.Radius.sm))
+                    .clip(CircleShape)
                     .background(if (muted) theme.bgTertiary else theme.accent)
                     .clickable(enabled = !isJoining && !isKnocked, onClick = onJoin)
                     .padding(horizontal = WZ.Space.space5),

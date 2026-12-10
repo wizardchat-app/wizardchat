@@ -37,6 +37,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Surface
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -122,7 +127,7 @@ val LocalNavigator = staticCompositionLocalOf<Navigator> { error("no navigator")
 val LocalCalls = staticCompositionLocalOf<CallManager> { error("no call manager") }
 val LocalNotifier = staticCompositionLocalOf<MessageNotifier> { error("no notifier") }
 
-private val islandHeight = WZ.Size.tabBar + WZ.Space.space5 + WZ.Space.space1
+private val tabBarHeight = 80.dp
 private val callBarHeight = WZ.Size.callControl + WZ.Space.space5
 
 @Composable
@@ -277,7 +282,8 @@ fun MainScreen(roomList: RoomListModel) {
     val stateHolder = rememberSaveableStateHolder()
     CompositionLocalProvider(LocalNavigator provides navigator, LocalCalls provides calls, LocalNotifier provides notifier) {
         Box(Modifier.fillMaxSize().background(theme.bgPrimary)) {
-            val inset = (if (showsIsland(tab)) islandHeight else 0.dp) + (if (showsCallBar(tab)) callBarHeight else 0.dp)
+            val navBarInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            val inset = (if (showsIsland(tab)) tabBarHeight + navBarInset else 0.dp) + (if (showsCallBar(tab)) callBarHeight else 0.dp)
             CompositionLocalProvider(LocalBottomBarInset provides inset) {
                 stateHolder.SaveableStateProvider(tab) {
                     TabContent(
@@ -299,7 +305,7 @@ fun MainScreen(roomList: RoomListModel) {
             }
 
             Column(
-                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = WZ.Space.space1),
+                Modifier.align(Alignment.BottomCenter).then(if (showsIsland(tab)) Modifier else Modifier.navigationBarsPadding()),
                 verticalArrangement = Arrangement.spacedBy(WZ.Space.space4),
             ) {
                 AnimatedVisibility(showsCallBar(tab), enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
@@ -312,7 +318,7 @@ fun MainScreen(roomList: RoomListModel) {
                     )
                 }
                 AnimatedVisibility(showsIsland(tab), enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
-                    TabIsland(roomList, tab, ::select, Modifier.padding(horizontal = WZ.Space.space6))
+                    TabBar(roomList, tab, ::select)
                 }
             }
 
@@ -426,55 +432,37 @@ private fun TabContent(
 }
 
 @Composable
-private fun TabIsland(roomList: RoomListModel, selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier) {
+private fun TabBar(roomList: RoomListModel, selected: Tab, onSelect: (Tab) -> Unit) {
     val session = LocalSession.current
     val spacesUnread = roomList.spaces
         .flatMap { roomList.rooms(SidebarSelection.Space(it.id)) }
         .distinctBy { it.id }
         .fold(UnreadState()) { state, room -> state + room.unreadState }
-    Surface(modifier.fillMaxWidth(), shape = CircleShape, color = theme.bgTertiary.copy(alpha = 0.96f), shadowElevation = 8.dp) {
-        BoxWithConstraints(Modifier.padding(WZ.Space.space2)) {
-            val tabs = if (LocalPrefs.current.mergeHomeAndDms) Tab.entries - Tab.dms else Tab.entries
-            val itemWidth = maxWidth / tabs.size
-            val indicator by animateDpAsState(
-                itemWidth * tabs.indexOf(selected).coerceAtLeast(0),
-                spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow),
-                label = "tab",
-            )
-            Box(Modifier.matchParentSize()) {
-                Box(
-                    Modifier
-                        .offset(x = indicator)
-                        .width(itemWidth)
-                        .fillMaxHeight()
-                        .clip(CircleShape)
-                        .background(theme.control.copy(alpha = 0.12f)),
-                )
-            }
-            Row {
-                TabItem(Tab.home, selected, tr("nav.home"), "house", roomList.unreadState(SidebarSelection.Home), onSelect)
-                if (Tab.dms in tabs) {
-                    TabItem(Tab.dms, selected, tr("search.switcher.prefixDms"), "chat-circle", roomList.unreadState(SidebarSelection.Dms), onSelect)
-                }
-                TabItem(Tab.spaces, selected, tr("room.settings.permissions.groups.spaces"), "stack", spacesUnread, onSelect)
-                val youLabel = tr("nav.you")
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .heightIn(min = WZ.Space.space11)
-                        .clip(CircleShape)
-                        .expressiveClickable({ onSelect(Tab.me) }, role = Role.Tab, pressedScale = 0.92f)
-                        .semantics { contentDescription = youLabel }
-                        .padding(vertical = WZ.Space.space2),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Avatar(session.displayName ?: session.userId ?: "", session.avatarUrl, WZ.SizeIcon.xl)
-                }
-            }
+    val tabs = if (LocalPrefs.current.mergeHomeAndDms) Tab.entries - Tab.dms else Tab.entries
+    NavigationBar(containerColor = theme.bgSecondary, tonalElevation = 0.dp) {
+        TabItem(Tab.home, selected, tr("nav.home"), "house", roomList.unreadState(SidebarSelection.Home), onSelect)
+        if (Tab.dms in tabs) {
+            TabItem(Tab.dms, selected, tr("search.switcher.prefixDms"), "chat-circle", roomList.unreadState(SidebarSelection.Dms), onSelect)
         }
+        TabItem(Tab.spaces, selected, tr("room.settings.permissions.groups.spaces"), "stack", spacesUnread, onSelect)
+        NavigationBarItem(
+            selected = selected == Tab.me,
+            onClick = { onSelect(Tab.me) },
+            icon = { Avatar(session.displayName ?: session.userId ?: "", session.avatarUrl, WZ.SizeIcon.lg) },
+            label = { Text(tr("nav.you"), style = wizardFont(WZ.FontSize.xs, FontWeight.SemiBold)) },
+            colors = tabColors(),
+        )
     }
 }
+
+@Composable
+private fun tabColors() = NavigationBarItemDefaults.colors(
+    selectedIconColor = theme.control,
+    selectedTextColor = theme.control,
+    indicatorColor = theme.control.copy(alpha = 0.14f),
+    unselectedIconColor = theme.textMuted,
+    unselectedTextColor = theme.textMuted,
+)
 
 @Composable
 private fun androidx.compose.foundation.layout.RowScope.TabItem(
@@ -486,25 +474,20 @@ private fun androidx.compose.foundation.layout.RowScope.TabItem(
     onSelect: (Tab) -> Unit,
 ) {
     val isSelected = selected == tab
-    val color by animateColorAsState(if (isSelected) theme.control else theme.textMuted, label = "tabColor")
-    Column(
-        Modifier
-            .weight(1f)
-            .heightIn(min = WZ.Space.space11)
-            .clip(CircleShape)
-            .expressiveClickable({ onSelect(tab) }, role = Role.Tab, pressedScale = 0.92f)
-            .padding(vertical = WZ.Space.space2),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(WZ.Space.space1),
-    ) {
-        Box {
-            PhIcon(icon, if (isSelected) PhWeight.fill else PhWeight.regular, size = WZ.SizeIcon.lg, tint = color)
-            when {
-                unread.mention -> MentionBadge(unread.mentions, Modifier.align(Alignment.TopEnd).offset(x = WZ.Space.space6, y = -WZ.Space.space2))
-                unread.unread -> UnreadDot(modifier = Modifier.align(Alignment.TopEnd).offset(x = WZ.Space.space3))
+    NavigationBarItem(
+        selected = isSelected,
+        onClick = { onSelect(tab) },
+        icon = {
+            Box {
+                PhIcon(icon, if (isSelected) PhWeight.fill else PhWeight.regular, size = WZ.SizeIcon.lg)
+                when {
+                    unread.mention -> MentionBadge(unread.mentions, Modifier.align(Alignment.TopEnd).offset(x = WZ.Space.space6, y = -WZ.Space.space2))
+                    unread.unread -> UnreadDot(modifier = Modifier.align(Alignment.TopEnd).offset(x = WZ.Space.space3))
+                }
             }
-        }
-        Text(title, style = wizardFont(WZ.FontSize.xs, FontWeight.SemiBold), color = color, maxLines = 1)
-    }
+        },
+        label = { Text(title, style = wizardFont(WZ.FontSize.xs, FontWeight.SemiBold), maxLines = 1) },
+        colors = tabColors(),
+    )
 }
 

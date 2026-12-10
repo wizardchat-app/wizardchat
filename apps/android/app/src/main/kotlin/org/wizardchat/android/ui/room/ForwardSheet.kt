@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import kotlinx.coroutines.launch
+import org.wizardchat.android.ui.CloseButton
 import org.wizardchat.android.LocalSession
 import org.wizardchat.android.matrix.displayName
 import org.wizardchat.android.ui.Avatar
@@ -27,7 +28,7 @@ import org.wizardchat.android.ui.L10n
 import org.wizardchat.android.ui.RowDivider
 import org.wizardchat.android.ui.Spinner
 import org.wizardchat.android.ui.WizardSheet
-import org.wizardchat.android.ui.WizardTextField
+import org.wizardchat.android.ui.WizardSearchField
 import org.wizardchat.android.ui.people.FormList
 import org.wizardchat.android.ui.people.SheetBar
 import org.wizardchat.android.ui.people.SheetPage
@@ -77,8 +78,8 @@ internal fun ForwardSheet(fromRoomId: String, eventId: String, onDismiss: () -> 
 
     WizardSheet(onDismiss) {
         SheetPage {
-            SheetBar(tr("timeline.forwardPickerTitle"), leading = { BarTextButton(tr("common.cancel"), onDismiss) })
-            WizardTextField(
+            SheetBar(tr("timeline.forwardPickerTitle"), leading = { CloseButton(onDismiss) })
+            WizardSearchField(
                 search,
                 { search = it },
                 tr("timeline.forwardSearchPlaceholder"),

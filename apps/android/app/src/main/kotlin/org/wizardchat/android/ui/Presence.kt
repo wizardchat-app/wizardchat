@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -132,11 +133,12 @@ internal fun PresenceStatusMenu(dotRing: Color? = null, modifier: Modifier = Mod
             horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
         ) {
             PresenceDot(shown, 12.dp)
-            Text(presenceLabel(shown), Modifier.weight(1f), style = wizardFont(WZ.FontSize.lg), color = theme.textPrimary)
-            if (prefs.presenceOverride == PresenceOverride.auto) {
-                Text(presenceLabel(PresenceOverride.auto), style = wizardFont(WZ.FontSize.md), color = theme.textMuted)
+            Column(Modifier.weight(1f)) {
+                Text(presenceLabel(shown), style = wizardFont(WZ.FontSize.lg), color = theme.textPrimary)
+                if (prefs.presenceOverride == PresenceOverride.auto) {
+                    Text(presenceLabel(PresenceOverride.auto), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
+                }
             }
-            PhIcon("caret-up-down", tint = theme.textMuted, size = WZ.SizeIcon.xs)
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, containerColor = theme.bgTertiary) {
             if (PresenceStore.supported == false) {

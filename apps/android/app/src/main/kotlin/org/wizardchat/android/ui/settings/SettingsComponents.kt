@@ -25,6 +25,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,6 +55,7 @@ import org.wizardchat.android.ui.PhIcon
 import org.wizardchat.android.ui.PhWeight
 import org.wizardchat.android.ui.RowDivider
 import org.wizardchat.android.ui.SheetTopBar
+import org.wizardchat.android.ui.CloseButton
 import org.wizardchat.android.ui.WizardMenu
 import org.wizardchat.android.ui.WizardTopBar
 import org.wizardchat.android.ui.copyToClipboard
@@ -75,7 +78,7 @@ internal fun SettingsPage(
     Column(Modifier.fillMaxSize().background(theme.groupedBackground)) {
         if (onDone != null) {
             // In a sheet: no status bar to pad, Done at the end
-            SheetTopBar(title, trailing = { BarTextButton(tr("common.done"), onDone, bold = true) })
+            SheetTopBar(title, leading = { CloseButton(onDone) })
         } else {
             WizardTopBar(title, onBack = onBack, background = theme.groupedBackground)
         }
@@ -182,26 +185,26 @@ internal fun ActionRow(
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
-    val color = if (destructive) theme.danger else theme.control
+    val color = if (destructive) theme.danger else theme.textPrimary
     RowFrame(onClick = onClick, enabled = enabled) {
+        if (icon != null) PhIcon(icon, size = WZ.SizeIcon.md, tint = if (destructive) theme.danger else theme.textSecondary)
         Text(title, Modifier.weight(1f), style = wizardFont(WZ.FontSize.lg), color = color)
-        if (icon != null) PhIcon(icon, size = WZ.SizeIcon.sm, tint = color)
     }
 }
 
 @Composable
 internal fun EditRow(label: String, value: String, enabled: Boolean = true, onClick: () -> Unit) {
     RowFrame(onClick = onClick, enabled = enabled) {
-        Text(label, style = wizardFont(WZ.FontSize.lg), color = theme.textPrimary)
-        Text(
-            value.ifEmpty { tr("common.notSet") },
-            Modifier.weight(1f),
-            style = wizardFont(WZ.FontSize.lg),
-            color = if (value.isEmpty()) theme.textDisabled else theme.textSecondary,
-            textAlign = TextAlign.End,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(WZ.Space.space1)) {
+            Text(label, style = wizardFont(WZ.FontSize.lg), color = theme.textPrimary)
+            Text(
+                value.ifEmpty { tr("common.notSet") },
+                style = wizardFont(WZ.FontSize.sm),
+                color = if (value.isEmpty()) theme.textDisabled else theme.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
@@ -220,7 +223,7 @@ internal fun CheckRow(label: String, checked: Boolean, onCheckedChange: (Boolean
         onClick = { onCheckedChange(!checked) },
     ) {
         RowLabel(label, null, Modifier.weight(1f))
-        PhIcon("check", PhWeight.bold, size = WZ.SizeIcon.sm, tint = if (checked) theme.accent else Color.Transparent)
+        Checkbox(checked, onCheckedChange = null, colors = CheckboxDefaults.colors(checkedColor = theme.accent, uncheckedColor = theme.textMuted, checkmarkColor = theme.textOnAccent))
     }
 }
 
@@ -236,22 +239,22 @@ internal fun <T> PickerRow(
 ) {
     var open by remember { mutableStateOf(false) }
     RowFrame(onClick = { open = true }, enabled = enabled) {
-        RowLabel(label, note, Modifier.weight(1f))
-        Box {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space2)) {
+        Box(Modifier.weight(1f)) {
+            Column(verticalArrangement = Arrangement.spacedBy(WZ.Space.space1)) {
+                Text(label, style = wizardFont(WZ.FontSize.lg), color = theme.textPrimary)
                 Text(
                     options.firstOrNull { it.first == selection }?.second ?: "",
-                    style = wizardFont(WZ.FontSize.lg),
-                    color = theme.textMuted,
+                    style = wizardFont(WZ.FontSize.sm),
+                    color = theme.textSecondary,
                     maxLines = 1,
                 )
-                PhIcon("caret-up-down", size = WZ.SizeIcon.sm, tint = theme.textMuted)
+                if (note != null) Text(note, style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
             }
             WizardMenu(
                 open,
                 { open = false },
                 options.map { (value, title) ->
-                    MenuItem(title, icon = if (value == selection) "check" else null) { onSelect(value) }
+                    MenuItem(title, checked = value == selection) { onSelect(value) }
                 },
             )
         }
@@ -333,13 +336,7 @@ internal fun LabelButton(
     enabled: Boolean = true,
     color: Color? = null,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val background = if (primary) {
-        if (pressed && color == null) theme.accentHover else color ?: theme.accent
-    } else {
-        if (pressed) theme.bgActive else theme.fill
-    }
+    val background = if (primary) color ?: theme.accent else theme.fill
     val content = if (primary) theme.textOnAccent else color ?: theme.control
     Row(
         modifier
@@ -348,7 +345,7 @@ internal fun LabelButton(
             .alpha(if (enabled) 1f else 0.4f)
             .clip(CircleShape)
             .background(background)
-            .clickable(interaction, null, enabled = enabled, onClick = onClick)
+            .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = WZ.Space.space5),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,

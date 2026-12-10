@@ -70,6 +70,7 @@ import org.wizardchat.android.ui.L10n
 import org.wizardchat.android.ui.PhIcon
 import org.wizardchat.android.ui.PrimaryButton
 import org.wizardchat.android.ui.SheetTopBar
+import org.wizardchat.android.ui.CloseButton
 import org.wizardchat.android.ui.WizardSheet
 import org.wizardchat.android.ui.WizardTextField
 import org.wizardchat.android.ui.composer.EmojiGrid
@@ -565,7 +566,7 @@ private fun ChangePasswordSheet(onChanged: () -> Unit, onDismiss: () -> Unit) {
     WizardSheet(onDismiss) {
         SheetTopBar(
             tr("settings.account.changePassword"),
-            leading = { BarTextButton(tr("common.cancel"), onDismiss) },
+            leading = { CloseButton(onDismiss) },
             trailing = {
                 BarTextButton(
                     tr("common.save"),
@@ -738,7 +739,7 @@ private fun DeactivateSheet(onDismiss: () -> Unit) {
     WizardSheet(onDismiss) {
         SheetTopBar(
             tr("settings.account.deactivateAccount"),
-            leading = { BarTextButton(tr("common.cancel"), onDismiss) },
+            leading = { CloseButton(onDismiss) },
         )
         Column(
             Modifier
@@ -830,7 +831,7 @@ private fun CustomStatusSheet(onDismiss: () -> Unit) {
     WizardSheet(onDismiss) {
         SheetTopBar(
             tr("status.setCustomStatus"),
-            leading = { BarTextButton(tr("common.cancel"), onDismiss) },
+            leading = { CloseButton(onDismiss) },
         )
         Column(
             Modifier.fillMaxWidth().padding(WZ.Space.space6).imePadding().navigationBarsPadding(),

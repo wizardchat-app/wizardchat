@@ -9,6 +9,9 @@ import android.graphics.BitmapFactory
 import android.location.Location
 import android.location.LocationManager
 import android.os.CancellationSignal
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.TextField
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
@@ -69,6 +72,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.wizardchat.android.ui.SheetTopBar
+import org.wizardchat.android.ui.CloseButton
 import org.wizardchat.android.ui.GroupedRow
 import org.wizardchat.android.ui.GroupedSection
 import org.wizardchat.android.ui.MenuItem
@@ -88,7 +92,7 @@ import org.wizardchat.tokens.WZ
 private fun SheetBar(title: String, onCancel: () -> Unit, confirm: String, enabled: Boolean, onConfirm: () -> Unit) =
     SheetTopBar(
         title,
-        leading = { BarTextButton(tr("common.cancel"), onCancel) },
+        leading = { CloseButton(onCancel) },
         trailing = { BarTextButton(confirm, onConfirm, enabled = enabled, bold = true) },
     )
 
@@ -102,18 +106,24 @@ private fun FormField(
     singleLine: Boolean = true,
     keyboardType: KeyboardType = KeyboardType.Text,
 ) {
-    Box(modifier.heightIn(min = WZ.Space.space11).padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space4), contentAlignment = Alignment.CenterStart) {
-        if (value.isEmpty()) Text(placeholder, style = wizardFont(WZ.FontSize.lg), color = theme.textMuted)
-        BasicTextField(
-            value,
-            onChange,
-            Modifier.fillMaxWidth(),
-            textStyle = wizardFont(WZ.FontSize.lg).copy(color = theme.textPrimary),
-            singleLine = singleLine,
-            cursorBrush = SolidColor(theme.control),
-            keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-        )
-    }
+    TextField(
+        value,
+        onChange,
+        modifier.fillMaxWidth().padding(horizontal = WZ.Space.space2, vertical = WZ.Space.space1),
+        label = { Text(placeholder, style = wizardFont(WZ.FontSize.md)) },
+        textStyle = wizardFont(WZ.FontSize.lg).copy(color = theme.textPrimary),
+        singleLine = singleLine,
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = Color.Transparent,
+            unfocusedContainerColor = Color.Transparent,
+            focusedIndicatorColor = theme.control,
+            unfocusedIndicatorColor = theme.border,
+            focusedLabelColor = theme.control,
+            unfocusedLabelColor = theme.textMuted,
+            cursorColor = theme.control,
+        ),
+    )
 }
 
 /** Creates a poll */

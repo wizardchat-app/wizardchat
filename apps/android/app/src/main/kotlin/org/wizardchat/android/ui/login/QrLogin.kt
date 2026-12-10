@@ -90,6 +90,7 @@ import org.wizardchat.android.ui.PhWeight
 import org.wizardchat.android.ui.PrimaryButton
 import org.wizardchat.android.ui.SecondaryButton
 import org.wizardchat.android.ui.SheetTopBar
+import org.wizardchat.android.ui.CloseButton
 import org.wizardchat.android.ui.Spinner
 import org.wizardchat.android.ui.WizardSheet
 import org.wizardchat.android.ui.WizardTextField
@@ -148,7 +149,7 @@ fun LinkDeviceSheet(onDismiss: () -> Unit) {
 private fun QrSheet(title: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
     WizardSheet(onDismiss, theme.bgSecondary) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f)) {
-            SheetTopBar(title, leading = { BarTextButton(tr("common.cancel"), onDismiss) }, color = theme.bgSecondary)
+            SheetTopBar(title, leading = { CloseButton(onDismiss) }, color = theme.bgSecondary)
             Box(Modifier.weight(1f).fillMaxWidth()) { content() }
         }
     }

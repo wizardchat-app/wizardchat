@@ -1,5 +1,6 @@
 package org.wizardchat.android.ui.people
 
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -287,7 +288,7 @@ internal fun RolesPermissionsScreen(roomId: String, onBack: () -> Unit) {
                         customText,
                         { text -> customText = text.filter { it.isDigit() } },
                         tr("room.settings.permissions.level"),
-                        modifier = Modifier.clip(RoundedCornerShape(WZ.Radius.md)).background(theme.fill),
+                        keyboardType = KeyboardType.Number,
                     )
                 }
             },
@@ -328,11 +329,9 @@ private fun PermissionRowView(
     Box(Modifier.alpha(if (enabled) 1f else WZ.Opacity.disabled)) {
         GroupedRow(
             tr("room.settings.permissions.rows.${row.id}"),
+            subtitle = levelLabel(current),
             onClick = if (enabled) ({ expanded = true }) else null,
-        ) {
-            Text(levelLabel(current), style = wizardFont(WZ.FontSize.lg), color = theme.textMuted)
-            PhIcon("caret-up-down", size = WZ.SizeIcon.sm, tint = theme.textMuted)
-        }
+        )
         PickMenu(
             expanded,
             { expanded = false },

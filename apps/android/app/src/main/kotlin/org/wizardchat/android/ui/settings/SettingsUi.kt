@@ -1,5 +1,6 @@
 package org.wizardchat.android.ui.settings
 
+import org.wizardchat.android.ui.CloseButton
 import org.wizardchat.android.ui.PredictiveBackStack
 import androidx.compose.runtime.LaunchedEffect
 import org.wizardchat.android.matrix.SessionStore
@@ -45,7 +46,7 @@ import org.wizardchat.android.ui.PhWeight
 import org.wizardchat.android.ui.WizardSheet
 import org.wizardchat.android.ui.WizardTopBar
 import org.wizardchat.android.ui.L10n
-import org.wizardchat.android.ui.WizardTextField
+import org.wizardchat.android.ui.WizardSearchField
 import org.wizardchat.android.ui.login.LoginScreen
 import org.wizardchat.android.ui.room.FullScreenDialog
 import org.wizardchat.android.ui.theme.theme
@@ -111,17 +112,18 @@ fun SettingsScreen(isTab: Boolean, onDismiss: (() -> Unit)? = null) {
 private fun SettingsRoot(isTab: Boolean, onDismiss: (() -> Unit)?, open: (SettingsPageId) -> Unit) {
     val session = LocalSession.current
     var search by remember { mutableStateOf("") }
+    val scroll = rememberScrollState()
     Column(Modifier.fillMaxSize().background(theme.groupedBackground)) {
-        WizardTopBar(tr("common.settings"), large = true) {
-            if (!isTab && onDismiss != null) BarTextButton(tr("common.done"), onDismiss, bold = true)
+        WizardTopBar(tr("common.settings"), large = true, collapsed = scroll.value > 0, background = theme.groupedBackground) {
+            if (!isTab && onDismiss != null) CloseButton(onDismiss)
         }
-        WizardTextField(
+        WizardSearchField(
             search,
             { search = it },
             tr("settings.search"),
             Modifier.padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space2),
         )
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll)) {
             val query = search.trim()
             if (query.isNotEmpty()) {
                 val matches = SettingsPageId.entries.filter { L10n.format(it.titleKey).contains(query, ignoreCase = true) }
@@ -154,7 +156,6 @@ private fun SettingsRoot(isTab: Boolean, onDismiss: (() -> Unit)?, open: (Settin
                             Text(it, style = wizardFont(WZ.FontSize.sm), color = theme.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
                     }
-                    Chevron()
                 }
                 SettingsDivider()
                 AccountSwitcher(onLogout = { if (!isTab) onDismiss?.invoke() })
@@ -186,7 +187,6 @@ private fun AccountSwitcher(onLogout: () -> Unit) {
         ) {
             PhIcon("user", size = WZ.SizeIcon.md, tint = theme.textMuted)
             Text(tr("settings.accounts.switch"), Modifier.weight(1f), style = wizardFont(WZ.FontSize.lg), color = theme.textPrimary)
-            PhIcon("caret-up-down", size = WZ.SizeIcon.sm, tint = theme.textMuted)
         }
         DropdownMenu(open, { open = false }, containerColor = theme.bgTertiary) {
             session.accounts.forEach { account ->
@@ -252,9 +252,7 @@ fun AddAccountScreen() {
     }
     FullScreenDialog(close) {
         Column(Modifier.fillMaxSize().background(theme.bgPrimary)) {
-            WizardTopBar(tr("auth.addAccountTitle")) {
-                BarTextButton(tr("common.cancel"), close)
-            }
+            WizardTopBar(tr("auth.addAccountTitle"), onBack = close)
             Box(Modifier.weight(1f)) { LoginScreen() }
         }
     }
@@ -276,15 +274,9 @@ private fun PageRows(pages: List<SettingsPageId>, open: (SettingsPageId) -> Unit
             ) {
                 PhIcon(page.icon, size = WZ.SizeIcon.md, tint = theme.textMuted)
                 Text(tr(page.titleKey), Modifier.weight(1f), style = wizardFont(WZ.FontSize.lg), color = theme.textPrimary)
-                Chevron()
             }
         }
     }
-}
-
-@Composable
-internal fun Chevron() {
-    PhIcon("caret-right", PhWeight.bold, size = WZ.SizeIcon.xs, tint = theme.textMuted.copy(alpha = 0.6f))
 }
 
 /** Sessions and verification in a sheet, opened from the verification banner */

@@ -35,6 +35,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.TextField
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -168,13 +170,10 @@ internal fun ActionRow(
     )
 }
 
-/** A row that opens a page: icon, title, an optional value and a chevron */
+/** A row that opens a page: icon, title and an optional value under it */
 @Composable
 internal fun NavRow(title: String, icon: String, onClick: () -> Unit, value: String? = null) {
-    GroupedRow(title, icon = icon, iconTint = theme.control, onClick = onClick) {
-        if (value != null) Text(value, style = wizardFont(WZ.FontSize.lg), color = theme.textMuted)
-        PhIcon("caret-right", PhWeight.bold, size = WZ.SizeIcon.xs, tint = theme.textMuted)
-    }
+    GroupedRow(title, icon = icon, iconTint = theme.textSecondary, subtitle = value, onClick = onClick)
 }
 
 /** A row with a switch */
@@ -206,7 +205,7 @@ internal fun CopyRow(title: String, icon: String, value: String) {
     }
 }
 
-/** A plain text field row inside a grouped section */
+/** A text field row inside a grouped section: a Material field with a floating label, or a bare one when padded inline */
 @Composable
 internal fun FormField(
     value: String,
@@ -220,7 +219,43 @@ internal fun FormField(
     onSubmit: (() -> Unit)? = null,
     password: Boolean = false,
     keyboardType: KeyboardType = KeyboardType.Text,
+    hint: String? = null,
+    prefix: String? = null,
+    suffix: String? = null,
 ) {
+    val keyboardOptions = KeyboardOptions(
+        capitalization = if (plain || password) KeyboardCapitalization.None else KeyboardCapitalization.Sentences,
+        autoCorrectEnabled = !plain && !password,
+        keyboardType = if (password) KeyboardType.Password else keyboardType,
+        imeAction = if (maxLines == 1) ImeAction.Done else ImeAction.Default,
+    )
+    if (horizontalPadding == WZ.Space.space5 && verticalPadding == WZ.Space.space5) {
+        TextField(
+            value,
+            onValueChange,
+            modifier.fillMaxWidth().padding(horizontal = WZ.Space.space2, vertical = WZ.Space.space1),
+            label = { Text(placeholder, style = wizardFont(WZ.FontSize.md)) },
+            placeholder = hint?.let { { Text(it, style = wizardFont(WZ.FontSize.lg), color = theme.textMuted) } },
+            prefix = prefix?.let { { Text(it, style = wizardFont(WZ.FontSize.lg), color = theme.textMuted) } },
+            suffix = suffix?.let { { Text(it, style = wizardFont(WZ.FontSize.lg), color = theme.textMuted, maxLines = 1) } },
+            textStyle = wizardFont(WZ.FontSize.lg).copy(color = theme.textPrimary),
+            singleLine = maxLines == 1,
+            maxLines = maxLines,
+            visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
+            keyboardOptions = keyboardOptions,
+            keyboardActions = KeyboardActions(onDone = { onSubmit?.invoke() }),
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = Color.Transparent,
+                unfocusedContainerColor = Color.Transparent,
+                focusedIndicatorColor = theme.control,
+                unfocusedIndicatorColor = theme.border,
+                focusedLabelColor = theme.control,
+                unfocusedLabelColor = theme.textMuted,
+                cursorColor = theme.control,
+            ),
+        )
+        return
+    }
     BasicTextField(
         value,
         onValueChange,
@@ -233,12 +268,7 @@ internal fun FormField(
         maxLines = maxLines,
         cursorBrush = SolidColor(theme.control),
         visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
-        keyboardOptions = KeyboardOptions(
-            capitalization = if (plain || password) KeyboardCapitalization.None else KeyboardCapitalization.Sentences,
-            autoCorrectEnabled = !plain && !password,
-            keyboardType = if (password) KeyboardType.Password else keyboardType,
-            imeAction = if (maxLines == 1) ImeAction.Done else ImeAction.Default,
-        ),
+        keyboardOptions = keyboardOptions,
         keyboardActions = KeyboardActions(onDone = { onSubmit?.invoke() }),
         decorationBox = { inner ->
             Box {

@@ -44,6 +44,7 @@ import org.wizardchat.android.ui.PhIcon
 import org.wizardchat.android.ui.PhWeight
 import org.wizardchat.android.ui.PrimaryButton
 import org.wizardchat.android.ui.SheetTopBar
+import org.wizardchat.android.ui.CloseButton
 import org.wizardchat.android.ui.Spinner
 import org.wizardchat.android.ui.WizardSheet
 import org.wizardchat.android.ui.WizardTextField
@@ -259,7 +260,6 @@ private fun DeviceSummaryRow(device: DeviceInfo, verified: Boolean, onClick: () 
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        PhIcon("caret-right", PhWeight.bold, size = WZ.SizeIcon.xs, tint = theme.textMuted)
     }
 }
 
@@ -348,7 +348,7 @@ private fun DetailValue(value: String) {
 @Composable
 private fun SmallSheet(title: String, onDismiss: () -> Unit, onCancel: () -> Unit = onDismiss, content: @Composable () -> Unit) {
     WizardSheet(onDismiss) {
-        SheetTopBar("", leading = { BarTextButton(tr("common.cancel"), onCancel) })
+        SheetTopBar("", leading = { CloseButton(onCancel) })
         Column(
             Modifier
                 .fillMaxWidth()

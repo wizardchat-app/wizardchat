@@ -39,6 +39,7 @@ import org.wizardchat.android.ui.PrimaryButton
 import org.wizardchat.android.ui.RowDivider
 import org.wizardchat.android.ui.SecondaryButton
 import org.wizardchat.android.ui.SheetTopBar
+import org.wizardchat.android.ui.CloseButton
 import org.wizardchat.android.ui.Spinner
 import org.wizardchat.android.ui.WizardSheet
 import org.wizardchat.android.ui.theme.theme
@@ -178,7 +179,7 @@ fun RoomPreviewSheet(
     }
 
     WizardSheet(onDismiss, theme.bgSecondary) {
-        SheetTopBar("", trailing = { BarTextButton(tr("common.close"), onDismiss) }, color = theme.bgSecondary)
+        SheetTopBar("", leading = { CloseButton(onDismiss) }, color = theme.bgSecondary)
         Column(Modifier.fillMaxWidth()) {
             Column(
                 Modifier

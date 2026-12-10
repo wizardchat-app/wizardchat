@@ -26,6 +26,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import android.content.Context
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import org.wizardchat.android.ui.CloseButton
 import org.wizardchat.android.matrix.MatrixSession
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -40,7 +41,7 @@ import org.wizardchat.android.ui.PhIcon
 import org.wizardchat.android.ui.PhWeight
 import org.wizardchat.android.ui.RowDivider
 import org.wizardchat.android.ui.WizardSheet
-import org.wizardchat.android.ui.WizardTextField
+import org.wizardchat.android.ui.WizardSearchField
 import org.wizardchat.android.ui.home.LocalNavigator
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
@@ -180,7 +181,7 @@ fun UserPickerSheet(
         SheetPage {
             SheetBar(
                 title ?: tr(if (isInvite) "room.members.invite" else "common.newDm"),
-                leading = { BarTextButton(tr("common.cancel"), onDismiss) },
+                leading = { CloseButton(onDismiss) },
                 trailing = {
                     if (mode == UserPickerMode.Select) {
                         BarTextButton(tr("common.add"), { onSelect(selected); onDismiss() }, enabled = selected.isNotEmpty(), bold = true)
@@ -189,7 +190,7 @@ fun UserPickerSheet(
                     }
                 },
             )
-            WizardTextField(
+            WizardSearchField(
                 query,
                 { query = it },
                 tr("room.members.searchPlaceholder"),

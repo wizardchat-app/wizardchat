@@ -59,7 +59,7 @@ import org.wizardchat.android.ui.PhIcon
 import org.wizardchat.android.ui.PhWeight
 import org.wizardchat.android.ui.RowDivider
 import org.wizardchat.android.ui.Spinner
-import org.wizardchat.android.ui.WizardTextField
+import org.wizardchat.android.ui.WizardSearchField
 import org.wizardchat.android.ui.WizardTopBar
 import org.wizardchat.android.ui.home.LocalNavigator
 import org.wizardchat.android.ui.home.Route
@@ -382,7 +382,7 @@ fun RoomSearchScreen(room: RoomSummary, client: WizardClient, onJump: (String) -
 
     Column(Modifier.fillMaxSize().background(theme.bgSecondary)) {
         WizardTopBar(tr("common.search"), onBack = onBack)
-        WizardTextField(
+        WizardSearchField(
             query,
             { query = it },
             tr("search.thisRoom"),

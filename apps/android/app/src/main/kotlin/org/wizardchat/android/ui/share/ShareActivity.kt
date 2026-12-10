@@ -54,6 +54,7 @@ import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.wizardchat.android.ui.CloseButton
 import org.wizardchat.android.LocalMedia
 import org.wizardchat.android.LocalPrefs
 import org.wizardchat.android.LocalSession
@@ -246,7 +247,7 @@ private fun ShareScreen(
                 .padding(horizontal = WZ.Space.space3),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            BarTextButton(tr("common.cancel"), onCancel)
+            CloseButton(onCancel)
             Text(
                 tr("app.name"),
                 Modifier.weight(1f),

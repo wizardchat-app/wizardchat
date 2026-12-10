@@ -60,6 +60,7 @@ import org.wizardchat.android.ui.MenuItem
 import org.wizardchat.android.ui.PhIcon
 import org.wizardchat.android.ui.PhWeight
 import org.wizardchat.android.ui.SheetTopBar
+import org.wizardchat.android.ui.CloseButton
 import org.wizardchat.android.ui.Spinner
 import org.wizardchat.android.ui.WizardMenu
 import org.wizardchat.android.ui.WizardSheet
@@ -397,7 +398,7 @@ private fun SelectPacksSheet(
     }
 
     WizardSheet(onDismiss, theme.bgSecondary) {
-        SheetTopBar(tr("settings.emojisStickers.selectPacks"), trailing = { BarTextButton(tr("common.done"), onDismiss, bold = true) }, color = theme.bgSecondary)
+        SheetTopBar(tr("settings.emojisStickers.selectPacks"), leading = { CloseButton(onDismiss) }, color = theme.bgSecondary)
         LazyColumn(Modifier.fillMaxWidth().fillMaxHeight(0.85f).navigationBarsPadding()) {
             if (loading) {
                 item { Box(Modifier.fillMaxWidth().padding(WZ.Space.space6), contentAlignment = Alignment.Center) { Spinner() } }

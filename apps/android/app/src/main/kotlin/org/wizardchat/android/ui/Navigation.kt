@@ -46,6 +46,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -73,6 +74,14 @@ import androidx.compose.ui.unit.dp
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
 import org.wizardchat.tokens.WZ
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.material3.ExtendedFloatingActionButton
 
 /** Room the floating tab bar (and call bar) takes at the bottom */
 val LocalBottomBarInset = compositionLocalOf { 0.dp }
@@ -83,6 +92,7 @@ fun WizardTopBar(
     title: String,
     modifier: Modifier = Modifier,
     large: Boolean = false,
+    collapsed: Boolean = false,
     onBack: (() -> Unit)? = null,
     backLabel: String? = null,
     background: Color = theme.bgPrimary,
@@ -96,21 +106,18 @@ fun WizardTopBar(
             if (onBack != null) {
                 BarButton("arrow-left", tr("common.back"), onBack, tint = theme.textPrimary)
             }
-            if (!large) {
-                Text(
-                    title,
-                    Modifier.weight(1f).padding(horizontal = WZ.Space.space3),
-                    style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold),
-                    color = theme.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            } else {
-                Box(Modifier.weight(1f))
-            }
+            val smallTitleAlpha by animateFloatAsState(if (!large || collapsed) 1f else 0f, label = "smallTitle")
+            Text(
+                title,
+                Modifier.weight(1f).padding(horizontal = WZ.Space.space3).graphicsLayer { alpha = smallTitleAlpha },
+                style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold),
+                color = theme.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
             Row(verticalAlignment = Alignment.CenterVertically, content = actions)
         }
-        if (large) {
+        AnimatedVisibility(large && !collapsed, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
             Text(
                 title,
                 Modifier.padding(horizontal = WZ.Space.space6).padding(bottom = WZ.Space.space3),
@@ -121,6 +128,17 @@ fun WizardTopBar(
             )
         }
     }
+}
+
+@Composable
+fun NewFab(label: String, onClick: () -> Unit) {
+    ExtendedFloatingActionButton(
+        onClick = onClick,
+        containerColor = theme.accent,
+        contentColor = theme.textOnAccent,
+        icon = { PhIcon("plus", PhWeight.bold, size = WZ.SizeIcon.md) },
+        text = { Text(label, style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold)) },
+    )
 }
 
 /** An icon button for top bars and toolbars */
@@ -162,10 +180,7 @@ fun BarTextButton(text: String, onClick: () -> Unit, enabled: Boolean = true, bo
     }
 }
 
-/**
- * A sheet's own title bar: leading and trailing items around a centred title (or custom title
- * content). Full-screen pages pass `statusBarPadding`.
- */
+/** A sheet's own title bar: close or back at the start, the title, then actions. Full-screen pages pass `statusBarPadding`. */
 @Composable
 fun SheetTopBar(
     title: String,
@@ -175,51 +190,36 @@ fun SheetTopBar(
     statusBarPadding: Boolean = false,
     color: Color = theme.bgPrimary,
 ) {
-    Box(
+    Row(
         Modifier
             .fillMaxWidth()
             .background(color)
             .then(if (statusBarPadding) Modifier.statusBarsPadding() else Modifier)
-            .height(WZ.Space.space11)
+            .heightIn(min = WZ.Space.space11)
             .padding(horizontal = WZ.Space.space3),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        // The title stays centred but only gets the room between the buttons, so a long one ellipsizes instead of
-        // running under them
-        Layout(
-            content = {
-                Row(verticalAlignment = Alignment.CenterVertically, content = leading)
-                Box(contentAlignment = Alignment.Center) {
-                    if (titleContent != null) {
-                        titleContent()
-                    } else {
-                        Text(
-                            title,
-                            style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold),
-                            color = theme.textPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically, content = trailing)
-            },
-            modifier = Modifier.fillMaxSize(),
-        ) { measurables, constraints ->
-            val loose = constraints.copy(minWidth = 0, minHeight = 0)
-            val lead = measurables[0].measure(loose)
-            val trail = measurables[2].measure(loose)
-            val gap = WZ.Space.space4.roundToPx()
-            val side = maxOf(lead.width, trail.width).let { if (it > 0) it + gap else 0 }
-            val titlePlaceable = measurables[1].measure(loose.copy(maxWidth = (constraints.maxWidth - side * 2).coerceAtLeast(0)))
-            val height = constraints.maxHeight
-            layout(constraints.maxWidth, height) {
-                lead.place(0, (height - lead.height) / 2)
-                trail.place(constraints.maxWidth - trail.width, (height - trail.height) / 2)
-                titlePlaceable.place((constraints.maxWidth - titlePlaceable.width) / 2, (height - titlePlaceable.height) / 2)
+        Row(verticalAlignment = Alignment.CenterVertically, content = leading)
+        Box(Modifier.weight(1f).padding(horizontal = WZ.Space.space3)) {
+            if (titleContent != null) {
+                titleContent()
+            } else {
+                Text(
+                    title,
+                    style = wizardFont(WZ.FontSize.xl, FontWeight.Normal),
+                    color = theme.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
+        Row(verticalAlignment = Alignment.CenterVertically, content = trailing)
     }
 }
+
+/** Closes a sheet or full-screen dialog */
+@Composable
+fun CloseButton(onClick: () -> Unit) = BarButton("x", tr("common.close"), onClick, tint = theme.textPrimary)
 
 /** A page that slides up over the current screen */
 @OptIn(ExperimentalMaterial3Api::class)

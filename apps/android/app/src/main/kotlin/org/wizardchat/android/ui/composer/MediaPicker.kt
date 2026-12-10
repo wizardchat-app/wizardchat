@@ -55,6 +55,8 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import org.wizardchat.android.ui.WizardSearchField
+import org.wizardchat.android.ui.CloseButton
 import org.wizardchat.android.LocalMedia
 import org.wizardchat.android.LocalPrefs
 import org.wizardchat.android.WizardApplication
@@ -117,8 +119,8 @@ fun MediaPicker(
                         selectedColor = theme.bgPrimary,
                     )
                 }
-                Box(Modifier.align(Alignment.CenterEnd)) {
-                    BarTextButton(tr("common.done"), onDismiss, bold = true)
+                Box(Modifier.align(Alignment.CenterStart)) {
+                    CloseButton(onDismiss)
                 }
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -374,34 +376,5 @@ fun PackThumb(url: String, modifier: Modifier = Modifier, animated: Boolean = fa
 /** The search field at the top of the pickers */
 @Composable
 internal fun SearchBar(text: String, onChange: (String) -> Unit, prompt: String, modifier: Modifier = Modifier) {
-    Row(
-        modifier
-            .padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space4)
-            .fillMaxWidth()
-            .height(WZ.Space.space10)
-            .clip(RoundedCornerShape(WZ.Radius.lg))
-            .background(theme.fill)
-            .padding(horizontal = WZ.Space.space4),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3),
-    ) {
-        PhIcon("magnifying-glass", tint = theme.textMuted)
-        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            if (text.isEmpty()) Text(prompt, style = wizardFont(WZ.FontSize.lg), color = theme.textMuted, maxLines = 1)
-            BasicTextField(
-                text,
-                onChange,
-                Modifier.fillMaxWidth(),
-                textStyle = wizardFont(WZ.FontSize.lg).copy(color = theme.textPrimary),
-                singleLine = true,
-                cursorBrush = SolidColor(theme.accent),
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
-            )
-        }
-        if (text.isNotEmpty()) {
-            Box(Modifier.clip(CircleShape).clickable { onChange("") }) {
-                PhIcon("x-circle", tint = theme.textMuted, contentDescription = tr("common.clear"))
-            }
-        }
-    }
+    WizardSearchField(text, onChange, prompt, modifier.padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space4))
 }

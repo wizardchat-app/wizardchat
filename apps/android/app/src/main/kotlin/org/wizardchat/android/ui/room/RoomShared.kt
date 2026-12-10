@@ -42,6 +42,7 @@ import org.wizardchat.android.matrix.ChatEntry
 import org.wizardchat.android.matrix.TimelineModel
 import org.wizardchat.android.ui.BarButton
 import org.wizardchat.android.ui.BarTextButton
+import org.wizardchat.android.ui.CloseButton
 import org.wizardchat.android.ui.CopyToastView
 import org.wizardchat.android.ui.LocalBottomBarInset
 import org.wizardchat.android.ui.WizardSheet
@@ -118,15 +119,14 @@ fun SourceSheet(json: String, onDismiss: () -> Unit) {
     WizardSheet(onDismiss, theme.bgSecondary) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f)) {
             Box(Modifier.fillMaxWidth().height(WZ.Space.space11).padding(horizontal = WZ.Space.space3)) {
-                Box(Modifier.align(Alignment.CenterStart)) { BarButton("copy", tr("common.copy"), { copyToClipboard(json) }) }
+                Box(Modifier.align(Alignment.CenterEnd)) { BarButton("copy", tr("common.copy"), { copyToClipboard(json) }) }
                 Text(
                     tr("timeline.viewSource"),
-                    Modifier.align(Alignment.Center),
-                    style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold),
+                    Modifier.align(Alignment.CenterStart).padding(start = WZ.Space.space11 + WZ.Space.space2),
+                    style = wizardFont(WZ.FontSize.xl),
                     color = theme.textPrimary,
-                    textAlign = TextAlign.Center,
                 )
-                Box(Modifier.align(Alignment.CenterEnd)) { BarTextButton(tr("common.done"), onDismiss, bold = true) }
+                Box(Modifier.align(Alignment.CenterStart)) { CloseButton(onDismiss) }
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 SelectionContainer {
@@ -154,15 +154,14 @@ fun SelectTextSheet(text: String, onDismiss: () -> Unit) {
     WizardSheet(onDismiss, theme.bgSecondary) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f)) {
             Box(Modifier.fillMaxWidth().height(WZ.Space.space11).padding(horizontal = WZ.Space.space3)) {
-                Box(Modifier.align(Alignment.CenterStart)) { BarButton("copy", tr("common.copy"), { copyToClipboard(text) }) }
+                Box(Modifier.align(Alignment.CenterEnd)) { BarButton("copy", tr("common.copy"), { copyToClipboard(text) }) }
                 Text(
                     tr("timeline.selectText"),
-                    Modifier.align(Alignment.Center),
-                    style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold),
+                    Modifier.align(Alignment.CenterStart).padding(start = WZ.Space.space11 + WZ.Space.space2),
+                    style = wizardFont(WZ.FontSize.xl),
                     color = theme.textPrimary,
-                    textAlign = TextAlign.Center,
                 )
-                Box(Modifier.align(Alignment.CenterEnd)) { BarTextButton(tr("common.done"), onDismiss, bold = true) }
+                Box(Modifier.align(Alignment.CenterStart)) { CloseButton(onDismiss) }
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 SelectionContainer {
@@ -191,12 +190,11 @@ fun EditHistorySheet(versions: List<MessageVersion>, onDismiss: () -> Unit) {
             Box(Modifier.fillMaxWidth().height(WZ.Space.space11).padding(horizontal = WZ.Space.space3)) {
                 Text(
                     tr("timeline.editHistory"),
-                    Modifier.align(Alignment.Center),
-                    style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold),
+                    Modifier.align(Alignment.CenterStart).padding(start = WZ.Space.space11 + WZ.Space.space2),
+                    style = wizardFont(WZ.FontSize.xl),
                     color = theme.textPrimary,
-                    textAlign = TextAlign.Center,
                 )
-                Box(Modifier.align(Alignment.CenterEnd)) { BarTextButton(tr("common.done"), onDismiss, bold = true) }
+                Box(Modifier.align(Alignment.CenterStart)) { CloseButton(onDismiss) }
             }
             LazyColumn(
                 Modifier.weight(1f).fillMaxWidth(),

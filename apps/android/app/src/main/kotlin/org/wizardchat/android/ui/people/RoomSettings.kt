@@ -1,5 +1,6 @@
 package org.wizardchat.android.ui.people
 
+import org.wizardchat.android.ui.CloseButton
 import org.wizardchat.android.ui.CopyToast
 import org.wizardchat.android.ui.room.JumpToDateDialog
 import androidx.activity.compose.BackHandler
@@ -283,7 +284,7 @@ fun RoomSettingsSheet(room: RoomSummary, client: WizardClient, onDismiss: () -> 
             SheetPage {
                 SheetBar(
                     tr(if (room.isDirect) "room.info.conversation" else "room.settingsTitle"),
-                    trailing = { BarTextButton(tr("common.done"), onDismiss, bold = true) },
+                    leading = { CloseButton(onDismiss) },
                 )
                 FormList(Modifier.weight(1f)) {
                     item {
@@ -310,13 +311,11 @@ fun RoomSettingsSheet(room: RoomSummary, client: WizardClient, onDismiss: () -> 
                         item {
                             GroupedSection(header = tr("room.settings.general.title")) {
                                 if (canEditName) {
-                                    LabeledFormField(tr("common.name")) { FormField(name, { name = it }, tr("common.name"), horizontalPadding = 0.dp, verticalPadding = WZ.Space.space1) }
+                                    FormField(name, { name = it }, tr("common.name"))
                                 }
                                 if (canEditName && canEditTopic) RowDivider()
                                 if (canEditTopic) {
-                                    LabeledFormField(tr("room.topic")) {
-                                        FormField(topic, { topic = it }, tr("room.topicPlaceholder"), maxLines = 4, horizontalPadding = 0.dp, verticalPadding = WZ.Space.space1)
-                                    }
+                                    FormField(topic, { topic = it }, tr("room.topic"), maxLines = 4, hint = tr("room.topicPlaceholder"))
                                 }
                                 if (prefs.developerMode) {
                                     if (canEditName || canEditTopic) RowDivider()
@@ -471,14 +470,6 @@ fun RoomSettingsSheet(room: RoomSummary, client: WizardClient, onDismiss: () -> 
     }
             }
         }
-    }
-}
-
-@Composable
-internal fun LabeledFormField(label: String, field: @Composable () -> Unit) {
-    Column(Modifier.padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space4)) {
-        Text(label, style = wizardFont(WZ.FontSize.sm, FontWeight.Medium), color = theme.textMuted)
-        field()
     }
 }
 

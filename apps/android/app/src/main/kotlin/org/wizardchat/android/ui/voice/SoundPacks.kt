@@ -49,6 +49,7 @@ import org.wizardchat.android.ui.PhIcon
 import org.wizardchat.android.ui.PhWeight
 import org.wizardchat.android.ui.RowDivider
 import org.wizardchat.android.ui.SheetTopBar
+import org.wizardchat.android.ui.CloseButton
 import org.wizardchat.android.ui.WizardSheet
 import org.wizardchat.android.ui.WizardTopBar
 import org.wizardchat.android.ui.people.ActionRow
@@ -425,7 +426,6 @@ internal fun SoundboardSettings(onBack: (() -> Unit)?, onDone: (() -> Unit)? = n
                     Text(current?.name ?: tr("call.soundboard.packs.mine"), style = wizardFont(WZ.FontSize.lg), color = theme.textPrimary)
                     Text(trPlural("room.settings.sounds.soundCount", current?.sounds?.size ?: 0, current?.sounds?.size ?: 0), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
                 }
-                PhIcon("caret-right", PhWeight.bold, size = WZ.SizeIcon.xs, tint = theme.textMuted)
             }
         }
         val favorites = packs.orEmpty()
@@ -450,7 +450,7 @@ internal fun SoundboardSettings(onBack: (() -> Unit)?, onDone: (() -> Unit)? = n
         var all by remember { mutableStateOf<List<SoundPack>?>(null) }
         LaunchedEffect(Unit) { all = client?.let { runCatching { it.allSoundPacks() }.getOrNull() } ?: emptyList() }
         WizardSheet({ showSelectPacks = false }) {
-            SheetTopBar(tr("settings.emojisStickers.selectPacks"), trailing = { BarTextButton(tr("common.done"), { showSelectPacks = false }, bold = true) })
+            SheetTopBar(tr("settings.emojisStickers.selectPacks"), leading = { CloseButton({ showSelectPacks = false }) })
             FormList {
                 item {
                     GroupedSection {

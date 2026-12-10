@@ -27,10 +27,12 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import org.wizardchat.android.ui.BarButton
 import org.wizardchat.android.LocalSession
 import org.wizardchat.android.ui.BarTextButton
 import org.wizardchat.android.ui.L10n
 import org.wizardchat.android.ui.SheetTopBar
+import org.wizardchat.android.ui.CloseButton
 import org.wizardchat.android.ui.WizardSheet
 import org.wizardchat.android.ui.WizardTextField
 import org.wizardchat.android.ui.theme.theme
@@ -61,7 +63,7 @@ internal fun AccountDataSheet(onDismiss: () -> Unit) {
             } else {
                 SheetTopBar(
                     tr("developer.accountData.title"),
-                    leading = { BarTextButton(tr("common.done"), onDismiss) },
+                    leading = { CloseButton(onDismiss) },
                     trailing = { BarTextButton(tr("common.add"), { editing = "" }, bold = true) },
                 )
                 LazyColumn(Modifier.fillMaxWidth().weight(1f).navigationBarsPadding()) {
@@ -132,7 +134,7 @@ private fun AccountDataEditor(type: String?, onBack: () -> Unit, onSaved: suspen
 
     SheetTopBar(
         type ?: tr("developer.accountData.new"),
-        leading = { BarTextButton(tr("common.back"), onBack) },
+        leading = { BarButton("arrow-left", tr("common.back"), onBack, tint = theme.textPrimary) },
         trailing = {
             BarTextButton(tr("common.save"), ::save, enabled = !saving && (type != null || newType.isNotBlank()), bold = true)
         },

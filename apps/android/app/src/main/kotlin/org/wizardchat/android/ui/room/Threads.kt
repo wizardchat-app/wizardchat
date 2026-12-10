@@ -31,6 +31,7 @@ import org.wizardchat.android.LocalSession
 import org.wizardchat.android.matrix.memberProfile
 import org.wizardchat.android.ui.Avatar
 import org.wizardchat.android.ui.BarTextButton
+import org.wizardchat.android.ui.CloseButton
 import org.wizardchat.android.ui.SegmentedPicker
 import org.wizardchat.android.ui.Spinner
 import org.wizardchat.android.ui.WizardSheet
@@ -83,11 +84,11 @@ fun ThreadListSheet(
             Box(Modifier.fillMaxWidth().height(WZ.Space.space11).padding(horizontal = WZ.Space.space3)) {
                 Text(
                     tr("timeline.threads"),
-                    Modifier.align(Alignment.Center),
-                    style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold),
+                    Modifier.align(Alignment.CenterStart).padding(start = WZ.Space.space11 + WZ.Space.space2),
+                    style = wizardFont(WZ.FontSize.xl),
                     color = theme.textPrimary,
                 )
-                Box(Modifier.align(Alignment.CenterEnd)) { BarTextButton(tr("common.done"), onDismiss, bold = true) }
+                Box(Modifier.align(Alignment.CenterStart)) { CloseButton(onDismiss) }
             }
             SegmentedPicker(
                 listOf(false to tr("timeline.threadsAll"), true to tr("timeline.threadsMy")),

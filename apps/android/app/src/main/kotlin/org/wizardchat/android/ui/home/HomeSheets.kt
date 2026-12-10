@@ -39,6 +39,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -51,6 +53,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import org.wizardchat.android.ui.CloseButton
 import org.wizardchat.android.LocalSession
 import org.wizardchat.android.matrix.RoomListModel
 import org.wizardchat.android.matrix.SidebarSelection
@@ -66,6 +69,7 @@ import org.wizardchat.android.ui.GroupedSection
 import org.wizardchat.android.ui.L10n
 import org.wizardchat.android.LocalPrefs
 import org.wizardchat.android.ui.LocalBottomBarInset
+import org.wizardchat.android.ui.NewFab
 import org.wizardchat.android.ui.MenuItem
 import org.wizardchat.android.ui.PhIcon
 import org.wizardchat.android.ui.PhWeight
@@ -75,6 +79,7 @@ import org.wizardchat.android.ui.SheetTopBar
 import org.wizardchat.android.ui.WizardMenu
 import org.wizardchat.android.ui.WizardSheet
 import org.wizardchat.android.ui.WizardTextField
+import org.wizardchat.android.ui.WizardSearchField
 import org.wizardchat.android.ui.WizardTopBar
 import org.wizardchat.android.ui.copyToClipboard
 import org.wizardchat.android.ui.people.CreateRoomSheet
@@ -147,19 +152,22 @@ fun SpacesScreen(roomList: RoomListModel, onCreateSpace: () -> Unit, onExplore: 
             }
         }
     } else Column(Modifier.fillMaxSize().background(theme.bgPrimary)) {
-        WizardTopBar(tr("room.settings.permissions.groups.spaces"), large = true) {
-            BarButton("plus", tr("space.chooseCreateJoin"), onCreateSpace)
+        val gridState = rememberLazyGridState()
+        val scrolled by remember { derivedStateOf { gridState.firstVisibleItemIndex > 0 || gridState.firstVisibleItemScrollOffset > 0 } }
+        WizardTopBar(tr("room.settings.permissions.groups.spaces"), large = true, collapsed = scrolled) {
             BarButton("compass", tr("explore.title"), onExplore)
         }
-        WizardTextField(
+        WizardSearchField(
             search,
             { search = it },
             tr("common.search"),
             Modifier.padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space2),
         )
+        Box(Modifier.fillMaxSize()) {
         LazyVerticalGrid(
             GridCells.Adaptive(92.dp),
             Modifier.fillMaxSize(),
+            state = gridState,
             contentPadding = PaddingValues(
                 start = WZ.Space.space6,
                 end = WZ.Space.space6,
@@ -174,6 +182,13 @@ fun SpacesScreen(roomList: RoomListModel, onCreateSpace: () -> Unit, onExplore: 
                     navigator.push(Route.Space(space.id))
                 }
             }
+        }
+        Box(
+            Modifier.align(Alignment.BottomEnd)
+                .padding(end = WZ.Space.space6, bottom = LocalBottomBarInset.current + WZ.Space.space6),
+        ) {
+            NewFab(tr("space.chooseCreateJoin"), onCreateSpace)
+        }
         }
     }
     settingsSpace?.let { space -> SpaceSettingsSheet(space, roomList, onDismiss = { settingsSpace = null }) }
@@ -434,9 +449,9 @@ fun CreateSpaceSheet(
             tr(if (mode == CreateSpaceMode.join) "space.join.title" else "space.addSpace"),
             leading = {
                 if (mode == CreateSpaceMode.choose || startInJoin) {
-                    BarTextButton(tr("common.cancel"), onDismiss)
+                    CloseButton(onDismiss)
                 } else {
-                    BarTextButton(tr("common.back"), { mode = CreateSpaceMode.choose })
+                    BarButton("arrow-left", tr("common.back"), { mode = CreateSpaceMode.choose }, tint = theme.textPrimary)
                 }
             },
         )
@@ -491,9 +506,7 @@ fun CreateSpaceSheet(
 /** A choice with its explanation under it, opening the next step */
 @Composable
 private fun Choice(icon: String, title: String, note: String, onClick: () -> Unit) {
-    GroupedRow(title, icon = icon, subtitle = note, onClick = onClick) {
-        PhIcon("caret-right", PhWeight.bold, size = WZ.SizeIcon.xs, tint = theme.textMuted)
-    }
+    GroupedRow(title, icon = icon, subtitle = note, onClick = onClick)
 }
 
 @Composable
