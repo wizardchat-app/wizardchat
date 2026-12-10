@@ -50,6 +50,7 @@ struct GalleryGridView: View {
     var isPrivateRoom = true
 
     @State private var openIndex: Int?
+    @Environment(\.galleryTileFrames) private var tileFrames
     private static let maxVisible = 8
     private let width: CGFloat = 260
     private let spacing: CGFloat = 3
@@ -75,6 +76,9 @@ struct GalleryGridView: View {
                     openIndex = index
                 }
                 .frame(width: tile, height: tile)
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [tileFrames] in
+                    tileFrames?.frames[item.entry.id] = $0
+                }
             }
         }
         .frame(width: width, alignment: .leading)
@@ -87,6 +91,18 @@ struct GalleryGridView: View {
 }
 
 struct IdentifiedInt: Identifiable { let id: Int }
+
+final class GalleryTileFrames {
+    var frames: [String: CGRect] = [:]
+
+    func entry(at point: CGPoint, in items: [ChatEntry]) -> ChatEntry? {
+        items.first { frames[$0.id]?.contains(point) == true }
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var galleryTileFrames: GalleryTileFrames?
+}
 
 private struct GalleryTile: View {
     let media: ChatEntry.MediaContent

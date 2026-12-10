@@ -90,6 +90,7 @@ function GalleryImage({
       className={className ?? css.galleryTile}
       style={style}
       onClick={handleClick}
+      data-gallery-event={entryEventId(event)}
       aria-label={ariaLabel}
       title={body}
     >

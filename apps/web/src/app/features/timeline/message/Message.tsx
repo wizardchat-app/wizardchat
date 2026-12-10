@@ -621,7 +621,12 @@ export const Message = memo(function Message({
 
   // Context menu
   const handleContextMenu = (e: React.MouseEvent) => {
-    openMessageContextMenu(e, event, {
+    const tileId =
+      isGallery && e.target instanceof Element
+        ? e.target.closest('[data-gallery-event]')?.getAttribute('data-gallery-event')
+        : null;
+    const target = galleryEvents?.find((ev) => tileId && entryEventId(ev) === tileId) ?? event;
+    openMessageContextMenu(e, target, {
       roomId,
       isOwn,
       canEdit: canEdit && canEditMessageType,

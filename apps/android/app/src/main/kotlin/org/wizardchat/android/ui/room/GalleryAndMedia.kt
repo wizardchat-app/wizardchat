@@ -35,9 +35,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -118,6 +120,7 @@ fun SpoilerCover(reason: String) {
 @Composable
 fun GalleryGridView(items: List<ChatEntry>, isPrivateRoom: Boolean = true) {
     var openIndex by remember { mutableStateOf<Int?>(null) }
+    val galleryLongPress = LocalGalleryLongPress.current
     val all = items.mapNotNull { entry -> (entry.kind as? ChatEntry.Kind.Image)?.let { entry to it.media } }
     val visible = all.take(MAX_VISIBLE)
     val extra = all.size - visible.size
@@ -137,13 +140,16 @@ fun GalleryGridView(items: List<ChatEntry>, isPrivateRoom: Boolean = true) {
                 chunk.forEachIndexed { column, (entry, media) ->
                     val index = row * columns + column
                     key(entry.id) {
-                        Box(Modifier.size(tile)) {
-                            GalleryTile(
-                                media,
-                                entry.mediaSpoiler,
-                                isPrivateRoom,
-                                moreCount = if (index == visible.size - 1 && extra > 0) extra else 0,
-                            ) { openIndex = index }
+                        val longPress = galleryLongPress?.let { { it(entry) } } ?: LocalMessageLongPress.current
+                        CompositionLocalProvider(LocalMessageLongPress provides longPress) {
+                            Box(Modifier.size(tile)) {
+                                GalleryTile(
+                                    media,
+                                    entry.mediaSpoiler,
+                                    isPrivateRoom,
+                                    moreCount = if (index == visible.size - 1 && extra > 0) extra else 0,
+                                ) { openIndex = index }
+                            }
                         }
                     }
                 }
@@ -156,6 +162,8 @@ fun GalleryGridView(items: List<ChatEntry>, isPrivateRoom: Boolean = true) {
 }
 
 private const val MAX_VISIBLE = 8
+
+internal val LocalGalleryLongPress = compositionLocalOf<((ChatEntry) -> Unit)?> { null }
 
 @Composable
 private fun GalleryTile(media: ChatEntry.MediaContent, spoiler: String?, isPrivateRoom: Boolean, moreCount: Int, onOpen: () -> Unit) {

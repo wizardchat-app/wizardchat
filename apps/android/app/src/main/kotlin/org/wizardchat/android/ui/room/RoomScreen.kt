@@ -987,6 +987,7 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
     val alignRight = prefs.messageLayout == MessageLayout.classic && entry.isOwn && prefs.alignOwnRight
     var showFailed by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
+    var menuEntry by remember { mutableStateOf<ChatEntry?>(null) }
     var swipe by remember { mutableFloatStateOf(0f) }
     val replyThreshold = 64f
     val animatedSwipe by animateFloatAsState(swipe, spring(), label = "swipe")
@@ -995,15 +996,23 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
     val longPress: (() -> Unit)? = if (actions != null && entry.isContent && entry.allowsActions) {
         {
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            menuEntry = null
             showMenu = true
         }
     } else {
         null
     }
+    val galleryLongPress: ((ChatEntry) -> Unit)? = longPress?.let {
+        { image ->
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            menuEntry = image
+            showMenu = true
+        }
+    }
     val canSwipe = actions != null && entry.canBeRepliedTo && entry.itemKey != null
     var crossed by remember { mutableStateOf(false) }
 
-    CompositionLocalProvider(LocalMessageLongPress provides longPress) {
+    CompositionLocalProvider(LocalMessageLongPress provides longPress, LocalGalleryLongPress provides galleryLongPress) {
         Box(modifier.fillMaxWidth()) {
             if (animatedSwipe > 8f) {
                 Box(
@@ -1173,7 +1182,7 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
                 }
             }
             if (showMenu) {
-                MessageMenu(entry, actions, onDismiss = { showMenu = false })
+                MessageMenu(menuEntry ?: entry, actions, onDismiss = { showMenu = false })
             }
         }
     }

@@ -1246,14 +1246,19 @@ private struct MessageContextMenu: ViewModifier {
     let entry: ChatEntry
     let actions: MessageActions
     @State private var frame = FrameBox()
+    @State private var tileFrames = GalleryTileFrames()
 
     func body(content: Content) -> some View {
         if entry.isContent && entry.allowsActions {
             content
+                .environment(\.galleryTileFrames, entry.galleryItems.count >= 2 ? tileFrames : nil)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [frame] in frame.value = $0 }
-                .gesture(MenuPressGesture { [frame] drag in actions.openMenu(entry, frame.value, drag) })
+                .gesture(MenuPressGesture { [frame, tileFrames] drag in
+                    let target = tileFrames.entry(at: drag.start, in: entry.galleryItems) ?? entry
+                    actions.openMenu(target, frame.value, drag)
+                })
         } else {
             content
         }
