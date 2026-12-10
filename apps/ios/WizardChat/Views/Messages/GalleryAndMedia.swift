@@ -1,4 +1,5 @@
 import WizardChatCore
+import QuickLook
 import SwiftUI
 
 struct SpoilerCover: View {
@@ -405,6 +406,11 @@ struct RoomMediaView: View {
     }
 
     @State private var section = Section.media
+    @State private var canReact = false
+    @State private var reactingTo: ReactionTarget?
+    @State private var forwarding: ForwardTarget?
+    @StateObject private var reactionPacks = PacksStore()
+    @EnvironmentObject private var session: MatrixSession
     @StateObject private var mediaModel: TimelineModel
     @StateObject private var docsModel: TimelineModel
     @StateObject private var linksModel: TimelineModel
@@ -437,15 +443,108 @@ struct RoomMediaView: View {
             .padding(.vertical, WZ.Space.space4)
 
             switch section {
-            case .media: MediaGrid(model: mediaModel, room: room, onReply: onReply, onShowInChat: onShowInChat)
-            case .docs: DocsList(model: docsModel)
-            case .links: LinksList(model: linksModel)
+            case .media: MediaGrid(model: mediaModel, actions: actions(mediaModel))
+            case .docs: DocsList(model: docsModel, actions: actions(docsModel))
+            case .links: LinksList(model: linksModel, actions: actions(linksModel))
             }
         }
         .background(theme.bgSecondary)
         .navigationTitle(String(localized: "timeline.mediaLinksAndDocs"))
         .navigationBarTitleDisplayMode(.inline)
         .task(id: section) { await model.start() }
+        .task { canReact = await session.canSendMessage(in: room.id) }
+        .sheet(item: $forwarding) { forwarding in ForwardSheet(fromRoomId: room.id, eventId: forwarding.id, preview: forwarding.preview) }
+        .sheet(item: $reactingTo) { target in
+            MediaPicker(tab: .emoji, store: reactionPacks, onEmoji: { emoji, image in
+                Task { await target.model.toggleReaction(image?.url ?? emoji, on: target.entry) }
+            }, onSticker: { _ in }, onGif: { _ in }, emojiOnly: true)
+            .task { await reactionPacks.load(session: session, roomId: room.id) }
+        }
+    }
+
+    private func actions(_ model: TimelineModel) -> MediaViewerActions {
+        MediaViewerActions(
+            reply: canReact ? onReply : nil,
+            react: canReact ? { key, entry in Task { await model.toggleReaction(key, on: entry) } } : nil,
+            moreReactions: canReact ? { reactingTo = ReactionTarget(model: model, entry: $0) } : nil,
+            forward: { entry in forwarding = entry.eventId.map { ForwardTarget(id: $0, preview: entry.summary) } },
+            showInChat: onShowInChat,
+            openAllMedia: nil
+        )
+    }
+}
+
+private struct ReactionTarget: Identifiable {
+    let model: TimelineModel
+    let entry: ChatEntry
+    var id: String { entry.id }
+}
+
+private struct EntryMenuItems: View {
+    let entry: ChatEntry
+    let actions: MediaViewerActions
+    var media: ChatEntry.MediaContent?
+    var url: URL?
+    @Environment(\.mediaLoader) private var mediaLoader
+
+    var body: some View {
+        if let showInChat = actions.showInChat, entry.eventId != nil {
+            Button { showInChat(entry) } label: { Label(menu: String(localized: "timeline.showInChat"), icon: "ph-chat-circle-regular") }
+        }
+        if let url {
+            ShareLink(item: url) { Label(menu: String(localized: "desktopPicker.share"), icon: "ph-export-regular") }
+        }
+        if let media, let mediaLoader {
+            Button {
+                Task {
+                    guard let file = try? await mediaLoader.file(for: media.source, filename: media.filename, mimetype: media.mimetype) else { return }
+                    ShareSheet.present(items: [file])
+                }
+            } label: {
+                Label(menu: String(localized: "desktopPicker.share"), icon: "ph-export-regular")
+            }
+        }
+    }
+}
+
+@MainActor
+private enum ShareSheet {
+    static func present(items: [Any]) {
+        guard let scene = UIApplication.shared.connectedScenes
+            .compactMap({ $0 as? UIWindowScene }).first(where: { $0.activationState == .foregroundActive }),
+              var top = scene.keyWindow?.rootViewController else { return }
+        while let presented = top.presentedViewController { top = presented }
+        let controller = UIActivityViewController(activityItems: items, applicationActivities: nil)
+        controller.popoverPresentationController?.sourceView = top.view
+        top.present(controller, animated: true)
+    }
+}
+
+private func monthSections<T>(_ items: [T], date: (T) -> Date) -> [(month: Date, items: [T])] {
+    var result: [(month: Date, items: [T])] = []
+    for item in items {
+        let month = Calendar.current.dateInterval(of: .month, for: date(item))?.start ?? date(item)
+        if result.last?.month == month {
+            result[result.count - 1].items.append(item)
+        } else {
+            result.append((month, [item]))
+        }
+    }
+    return result
+}
+
+private struct MonthHeader: View {
+    let month: Date
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        Text(month.formatted(.dateTime.month(.wide).year()))
+            .font(.wizard(WZ.FontSize.sm, .semibold))
+            .foregroundStyle(theme.textMuted)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, WZ.Space.space4)
+            .padding(.vertical, WZ.Space.space2)
+            .background(theme.bgSecondary)
     }
 }
 
@@ -479,16 +578,8 @@ private struct LoadMoreFooter: View {
 
 private struct MediaGrid: View {
     @ObservedObject var model: TimelineModel
-    let room: RoomSummary
-    var onReply: ((ChatEntry) -> Void)?
-    var onShowInChat: ((ChatEntry) -> Void)?
-    @EnvironmentObject private var session: MatrixSession
-    @Environment(\.theme) private var theme
-    @StateObject private var reactionPacks = PacksStore()
+    let actions: MediaViewerActions
     @State private var openIndex: Int?
-    @State private var reactingTo: ChatEntry?
-    @State private var forwarding: ForwardTarget?
-    @State private var canReact = false
 
     private var items: [(entry: ChatEntry, media: ChatEntry.MediaContent, isVideo: Bool)] {
         model.entries.reversed().compactMap { entry in
@@ -500,51 +591,24 @@ private struct MediaGrid: View {
         }
     }
 
-    private var actions: MediaViewerActions {
-        MediaViewerActions(
-            reply: canReact ? onReply : nil,
-            react: canReact ? { key, entry in Task { await model.toggleReaction(key, on: entry) } } : nil,
-            moreReactions: canReact ? { reactingTo = $0 } : nil,
-            forward: { entry in forwarding = entry.eventId.map { ForwardTarget(id: $0, preview: entry.summary) } },
-            showInChat: onShowInChat,
-            openAllMedia: nil
-        )
-    }
-
-    private func sections(_ items: [(entry: ChatEntry, media: ChatEntry.MediaContent, isVideo: Bool)]) -> [(month: Date, indices: Range<Int>)] {
-        var result: [(month: Date, indices: Range<Int>)] = []
-        for (index, item) in items.enumerated() {
-            let month = Calendar.current.dateInterval(of: .month, for: item.entry.timestamp)?.start ?? item.entry.timestamp
-            if let last = result.last, last.month == month {
-                result[result.count - 1].indices = last.indices.lowerBound..<(index + 1)
-            } else {
-                result.append((month, index..<(index + 1)))
-            }
-        }
-        return result
-    }
-
     var body: some View {
         let items = items
+        let indexed = Array(items.enumerated())
         ScrollView {
             LazyVStack(alignment: .leading, spacing: WZ.Space.space0, pinnedViews: .sectionHeaders) {
-                ForEach(sections(items), id: \.month) { section in
+                ForEach(monthSections(indexed, date: { $0.element.entry.timestamp }), id: \.month) { section in
                     Section {
                         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: WZ.Space.space1), count: 3), spacing: WZ.Space.space1) {
-                            ForEach(section.indices, id: \.self) { index in
-                                MediaThumb(media: items[index].media, isVideo: items[index].isVideo)
+                            ForEach(section.items, id: \.element.entry.id) { index, item in
+                                MediaThumb(media: item.media, isVideo: item.isVideo)
                                     .aspectRatio(1, contentMode: .fill)
+                                    .contentShape(Rectangle())
                                     .onTapGesture { openIndex = index }
+                                    .contextMenu { EntryMenuItems(entry: item.entry, actions: actions, media: item.media) }
                             }
                         }
                     } header: {
-                        Text(section.month.formatted(.dateTime.month(.wide).year()))
-                            .font(.wizard(WZ.FontSize.sm, .semibold))
-                            .foregroundStyle(theme.textMuted)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, WZ.Space.space4)
-                            .padding(.vertical, WZ.Space.space2)
-                            .background(theme.bgSecondary)
+                        MonthHeader(month: section.month)
                     }
                 }
                 LoadMoreFooter(model: model, isEmpty: items.isEmpty, emptyText: "timeline.noPhotosOrVideos", emptyIcon: "ph-images-regular")
@@ -554,14 +618,6 @@ private struct MediaGrid: View {
             MediaViewer(items: items.map { MediaViewerItem(media: $0.media, entry: $0.entry, isVideo: $0.isVideo) },
                         startIndex: start.id, actions: actions)
         }
-        .sheet(item: $forwarding) { forwarding in ForwardSheet(fromRoomId: room.id, eventId: forwarding.id, preview: forwarding.preview) }
-        .sheet(item: $reactingTo) { entry in
-            MediaPicker(tab: .emoji, store: reactionPacks, onEmoji: { emoji, image in
-                Task { await model.toggleReaction(image?.url ?? emoji, on: entry) }
-            }, onSticker: { _ in }, onGif: { _ in }, emojiOnly: true)
-            .task { await reactionPacks.load(session: session, roomId: room.id) }
-        }
-        .task { canReact = await session.canSendMessage(in: room.id) }
     }
 }
 
@@ -607,6 +663,7 @@ private struct MediaThumb: View {
 
 private struct DocsList: View {
     @ObservedObject var model: TimelineModel
+    let actions: MediaViewerActions
     @Environment(\.theme) private var theme
 
     private var items: [(entry: ChatEntry, media: ChatEntry.MediaContent)] {
@@ -622,14 +679,16 @@ private struct DocsList: View {
     var body: some View {
         let items = items
         List {
-            ForEach(items, id: \.entry.id) { item in
-                VStack(alignment: .leading, spacing: WZ.Space.space2) {
-                    FileMessageView(media: item.media)
-                    Text("\(item.entry.senderName) · \(item.entry.timestamp.formatted(date: .abbreviated, time: .omitted))")
-                        .font(.wizard(WZ.FontSize.sm))
-                        .foregroundStyle(theme.textMuted)
+            ForEach(monthSections(items, date: { $0.entry.timestamp }), id: \.month) { section in
+                Section {
+                    ForEach(section.items, id: \.entry.id) { item in
+                        DocRow(entry: item.entry, media: item.media)
+                            .contextMenu { EntryMenuItems(entry: item.entry, actions: actions, media: item.media) }
+                            .listRowBackground(theme.bgSecondary)
+                    }
+                } header: {
+                    MonthHeader(month: section.month).listRowInsets(EdgeInsets())
                 }
-                .listRowBackground(theme.bgSecondary)
             }
             LoadMoreFooter(model: model, isEmpty: items.isEmpty, emptyText: "timeline.noDocuments", emptyIcon: "ph-file-regular")
                 .listRowBackground(Color.clear)
@@ -640,8 +699,70 @@ private struct DocsList: View {
     }
 }
 
+private struct DocRow: View {
+    let entry: ChatEntry
+    let media: ChatEntry.MediaContent
+    @Environment(\.mediaLoader) private var mediaLoader
+    @Environment(\.theme) private var theme
+    @State private var previewURL: URL?
+    @State private var loading = false
+
+    private var icon: String {
+        if media.mimetype?.hasPrefix("audio/") == true { return "ph-music-note-regular" }
+        let ext = (media.filename as NSString).pathExtension.lowercased()
+        let type = media.mimetype ?? ""
+        return type == "application/pdf" || type.hasPrefix("text/") || ["pdf", "txt", "md", "json", "csv", "log"].contains(ext)
+            ? "ph-file-text-regular" : "ph-file-regular"
+    }
+
+    var body: some View {
+        let ext = (media.filename as NSString).pathExtension.lowercased()
+        Button {
+            guard let mediaLoader, !loading else { return }
+            Task {
+                loading = true
+                previewURL = try? await mediaLoader.file(for: media.source, filename: media.filename, mimetype: media.mimetype)
+                loading = false
+            }
+        } label: {
+            HStack(spacing: WZ.Space.space5) {
+                ZStack {
+                    if loading {
+                        ProgressView()
+                    } else {
+                        Image(icon)
+                            .font(.system(size: WZ.SizeIcon.lg))
+                            .foregroundStyle(theme.accent)
+                    }
+                }
+                .frame(width: WZ.Space.space12, height: WZ.Space.space12)
+                .background(theme.fill, in: RoundedRectangle(cornerRadius: WZ.Radius.lg, style: .continuous))
+                VStack(alignment: .leading, spacing: WZ.Space.space1) {
+                    Text(media.filename)
+                        .font(.wizard(WZ.FontSize.md, .semibold))
+                        .foregroundStyle(theme.textPrimary)
+                        .truncationMode(.middle)
+                    Text([media.size.map { ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .file) }, ext.isEmpty ? nil : ext]
+                        .compactMap { $0 }.joined(separator: " · "))
+                        .font(.wizard(WZ.FontSize.sm))
+                        .foregroundStyle(theme.textMuted)
+                    Text("\(entry.senderName) · \(entry.timestamp.formatted(date: .abbreviated, time: .omitted))")
+                        .font(.wizard(WZ.FontSize.xs))
+                        .foregroundStyle(theme.textMuted)
+                }
+                .lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .quickLookPreview($previewURL)
+    }
+}
+
 private struct LinksList: View {
     @ObservedObject var model: TimelineModel
+    let actions: MediaViewerActions
     @Environment(\.openURL) private var openURL
     @Environment(\.theme) private var theme
 
@@ -660,36 +781,38 @@ private struct LinksList: View {
     var body: some View {
         let items = items
         List {
-            ForEach(items, id: \.id) { item in
-                Button { openURL(item.url) } label: {
-                    HStack(spacing: WZ.Space.space5) {
-                        Image("ph-link-simple-regular")
-                            .font(.system(size: WZ.SizeIcon.sm, weight: .semibold))
-                            .foregroundStyle(theme.linkColor)
-                            .frame(width: WZ.Space.space10, height: WZ.Space.space10)
-                            .background(theme.fill, in: RoundedRectangle(cornerRadius: WZ.Radius.lg, style: .continuous))
-                        VStack(alignment: .leading, spacing: WZ.Space.space1) {
-                            Text(item.url.host?.replacingOccurrences(of: "^www\\.", with: "", options: .regularExpression) ?? item.url.absoluteString)
-                                .font(.wizard(WZ.FontSize.md, .semibold))
-                                .foregroundStyle(theme.textPrimary)
-                            Text(item.url.absoluteString)
-                                .font(.wizard(WZ.FontSize.sm))
-                                .foregroundStyle(theme.linkColor)
-                            Text("\(item.entry.senderName) · \(item.entry.timestamp.formatted(date: .abbreviated, time: .omitted))")
-                                .font(.wizard(WZ.FontSize.sm))
-                                .foregroundStyle(theme.textMuted)
+            ForEach(monthSections(items, date: { $0.entry.timestamp }), id: \.month) { section in
+                Section {
+                    ForEach(section.items, id: \.id) { item in
+                        Button { openURL(item.url) } label: {
+                            HStack(spacing: WZ.Space.space5) {
+                                Image("ph-link-simple-regular")
+                                    .font(.system(size: WZ.SizeIcon.sm, weight: .semibold))
+                                    .foregroundStyle(theme.linkColor)
+                                    .frame(width: WZ.Space.space10, height: WZ.Space.space10)
+                                    .background(theme.fill, in: RoundedRectangle(cornerRadius: WZ.Radius.lg, style: .continuous))
+                                VStack(alignment: .leading, spacing: WZ.Space.space1) {
+                                    Text(item.url.host?.replacingOccurrences(of: "^www\\.", with: "", options: .regularExpression) ?? item.url.absoluteString)
+                                        .font(.wizard(WZ.FontSize.md, .semibold))
+                                        .foregroundStyle(theme.textPrimary)
+                                    Text(item.url.absoluteString)
+                                        .font(.wizard(WZ.FontSize.sm))
+                                        .foregroundStyle(theme.linkColor)
+                                    Text("\(item.entry.senderName) · \(item.entry.timestamp.formatted(date: .abbreviated, time: .omitted))")
+                                        .font(.wizard(WZ.FontSize.sm))
+                                        .foregroundStyle(theme.textMuted)
+                                }
+                                .lineLimit(1)
+                            }
+                            .contentShape(Rectangle())
                         }
-                        .lineLimit(1)
+                        .buttonStyle(.plain)
+                        .contextMenu { EntryMenuItems(entry: item.entry, actions: actions, url: item.url) }
+                        .listRowBackground(theme.bgSecondary)
                     }
-                    .contentShape(Rectangle())
+                } header: {
+                    MonthHeader(month: section.month).listRowInsets(EdgeInsets())
                 }
-                .buttonStyle(.plain)
-                .contextMenu {
-                    Button { copyToClipboard(item.url.absoluteString, message: String(localized: "timeline.linkCopied")) } label: {
-                        Label(menu: String(localized: "common.copyLink"), icon: "ph-copy-regular")
-                    }
-                }
-                .listRowBackground(theme.bgSecondary)
             }
             LoadMoreFooter(model: model, isEmpty: items.isEmpty, emptyText: "timeline.noLinks", emptyIcon: "ph-link-simple-regular")
                 .listRowBackground(Color.clear)

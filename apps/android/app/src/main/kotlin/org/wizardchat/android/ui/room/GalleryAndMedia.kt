@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -80,6 +81,7 @@ import org.wizardchat.android.matrix.RecentEmoji
 import org.wizardchat.android.matrix.TimelineModel
 import org.wizardchat.android.matrix.canSendMessage
 import org.wizardchat.android.ui.BarButton
+import org.wizardchat.android.ui.CopyToast
 import org.wizardchat.android.ui.composer.MediaPicker
 import org.wizardchat.android.ui.composer.MediaPickerTab
 import org.wizardchat.android.ui.L10n
@@ -464,6 +466,21 @@ fun RoomMediaScreen(
         MediaSection.links -> linksModel
     }
     LaunchedEffect(section) { model.start() }
+    val session = LocalSession.current
+    val scope = rememberCoroutineScope()
+    val reactionPacks = remember { PacksStore() }
+    var reactingTo by remember { mutableStateOf<Pair<TimelineModel, ChatEntry>?>(null) }
+    var forwarding by remember { mutableStateOf<ChatEntry?>(null) }
+    var canReact by remember { mutableStateOf(false) }
+    LaunchedEffect(room.id) { canReact = session.canSendMessage(room.id) }
+    fun actions(model: TimelineModel) = MediaViewerActions(
+        reply = onReply.takeIf { canReact },
+        react = if (canReact) { key, entry -> scope.launch { model.toggleReaction(key, entry) } } else null,
+        moreReactions = if (canReact) { entry -> reactingTo = model to entry } else null,
+        forward = { entry -> if (entry.eventId != null) forwarding = entry },
+        showInChat = onShowInChat,
+        openAllMedia = null,
+    )
     Column(Modifier.fillMaxSize().background(theme.bgSecondary)) {
         WizardTopBar(tr("timeline.mediaLinksAndDocs"), onBack = onBack)
         SegmentedPicker(
@@ -473,11 +490,82 @@ fun RoomMediaScreen(
             Modifier.fillMaxWidth().padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space4),
         )
         when (section) {
-            MediaSection.media -> MediaGrid(mediaModel, room, onReply, onShowInChat)
-            MediaSection.docs -> DocsList(docsModel)
-            MediaSection.links -> LinksList(linksModel)
+            MediaSection.media -> MediaGrid(mediaModel, actions(mediaModel))
+            MediaSection.docs -> DocsList(docsModel, actions(docsModel))
+            MediaSection.links -> LinksList(linksModel, actions(linksModel))
         }
     }
+    forwarding?.let { entry -> ForwardSheet(room.id, entry.eventId.orEmpty(), entry.summary) { forwarding = null } }
+    reactingTo?.let { (model, entry) ->
+        LaunchedEffect(entry.id) { reactionPacks.load(session, room.id) }
+        MediaPicker(
+            tab = MediaPickerTab.emoji,
+            store = reactionPacks,
+            onEmoji = { emoji, image -> scope.launch { model.toggleReaction(image?.url ?: emoji, entry) } },
+            onSticker = {},
+            onGif = {},
+            onDismiss = { reactingTo = null },
+            emojiOnly = true,
+        )
+    }
+}
+
+@Composable
+private fun entryMenuItems(
+    entry: ChatEntry,
+    actions: MediaViewerActions,
+    media: ChatEntry.MediaContent? = null,
+    url: String? = null,
+): List<MenuItem> {
+    val context = LocalContext.current
+    val loader = LocalMedia.current
+    val scope = rememberCoroutineScope()
+    fun withFile(media: ChatEntry.MediaContent, use: suspend (java.io.File) -> Unit) {
+        val loader = loader ?: return
+        scope.launch {
+            val file = runCatching { loader.file(media.source, media.filename) }.getOrNull()
+            if (file == null) CopyToast.show(L10n.format("common.somethingWentWrong")) else use(file)
+        }
+    }
+    return buildList {
+        val showInChat = actions.showInChat
+        if (showInChat != null && entry.eventId != null) add(MenuItem(tr("timeline.showInChat"), "chat-circle") { showInChat(entry) })
+        if (url != null) {
+            add(MenuItem(tr("desktopPicker.share"), "export") { shareText(context, url) })
+        }
+        if (media != null && loader != null) {
+            add(MenuItem(tr("desktopPicker.share"), "export") {
+                withFile(media) { shareFile(context, it, media.mimetype ?: "*/*") }
+            })
+            if (canSaveToDownloads || media.mimetype.orEmpty().startsWith("image/")) {
+                add(MenuItem(tr("common.download"), "download-simple") { withFile(media) { downloadMedia(context, media, it) } })
+            }
+        }
+    }
+}
+
+private fun shareText(context: android.content.Context, text: String) {
+    val intent = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+        .putExtra(android.content.Intent.EXTRA_TEXT, text)
+    context.startActivity(android.content.Intent.createChooser(intent, null).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+private fun <T> LazyListScope.monthSections(items: List<T>, timestamp: (T) -> java.time.Instant, key: (T) -> Any, content: @Composable (T) -> Unit) {
+    items.groupBy { Formats.monthYear(timestamp(it)) }.forEach { (month, group) ->
+        stickyHeader(key = "month:$month") { MonthHeader(month) }
+        items(group, key = key) { content(it) }
+    }
+}
+
+@Composable
+private fun MonthHeader(month: String) {
+    Text(
+        month,
+        Modifier.fillMaxWidth().background(theme.bgSecondary).padding(horizontal = WZ.Space.space4, vertical = WZ.Space.space2),
+        style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold),
+        color = theme.textMuted,
+    )
 }
 
 @Composable
@@ -513,16 +601,10 @@ internal fun EmptyState(title: String, icon: String, modifier: Modifier = Modifi
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun MediaGrid(model: TimelineModel, room: RoomSummary, onReply: ((ChatEntry) -> Unit)?, onShowInChat: ((ChatEntry) -> Unit)?) {
-    val session = LocalSession.current
-    val scope = rememberCoroutineScope()
-    val reactionPacks = remember { PacksStore() }
+private fun MediaGrid(model: TimelineModel, actions: MediaViewerActions) {
     var openIndex by remember { mutableStateOf<Int?>(null) }
-    var reactingTo by remember { mutableStateOf<ChatEntry?>(null) }
-    var forwarding by remember { mutableStateOf<ChatEntry?>(null) }
-    var canReact by remember { mutableStateOf(false) }
-    LaunchedEffect(room.id) { canReact = session.canSendMessage(room.id) }
     val items = model.entries.asReversed().mapNotNull { entry ->
         when (val kind = entry.kind) {
             is ChatEntry.Kind.Image -> Triple(entry, kind.media, false)
@@ -539,17 +621,14 @@ private fun MediaGrid(model: TimelineModel, room: RoomSummary, onReply: ((ChatEn
         verticalArrangement = Arrangement.spacedBy(WZ.Space.space1),
     ) {
         sections.forEach { (month, indices) ->
-            item(key = "month:$month", span = { GridItemSpan(maxLineSpan) }) {
-                Text(
-                    month,
-                    Modifier.padding(horizontal = WZ.Space.space4, vertical = WZ.Space.space2),
-                    style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold),
-                    color = theme.textMuted,
-                )
-            }
+            item(key = "month:$month", span = { GridItemSpan(maxLineSpan) }) { MonthHeader(month) }
             items(indices, key = { items[it].first.id }) { index ->
-                val (_, media, isVideo) = items[index]
-                Box(Modifier.aspectRatio(1f).clickable { openIndex = index }) { MediaThumb(media, isVideo) }
+                val (entry, media, isVideo) = items[index]
+                var menu by remember { mutableStateOf(false) }
+                Box(Modifier.aspectRatio(1f).combinedClickable(onLongClick = { menu = true }) { openIndex = index }) {
+                    MediaThumb(media, isVideo)
+                    WizardMenu(menu, { menu = false }, entryMenuItems(entry, actions, media))
+                }
             }
         }
         item(span = { GridItemSpan(maxLineSpan) }) {
@@ -557,28 +636,7 @@ private fun MediaGrid(model: TimelineModel, room: RoomSummary, onReply: ((ChatEn
         }
     }
     openIndex?.let { start ->
-        val actions = MediaViewerActions(
-            reply = onReply.takeIf { canReact },
-            react = if (canReact) { key, entry -> scope.launch { model.toggleReaction(key, entry) } } else null,
-            moreReactions = if (canReact) { entry -> reactingTo = entry } else null,
-            forward = { entry -> if (entry.eventId != null) forwarding = entry },
-            showInChat = onShowInChat,
-            openAllMedia = null,
-        )
         MediaViewer(items.map { MediaViewerItem(it.second, it.first, it.third) }, start, actions) { openIndex = null }
-    }
-    forwarding?.let { entry -> ForwardSheet(room.id, entry.eventId.orEmpty(), entry.summary) { forwarding = null } }
-    reactingTo?.let { entry ->
-        LaunchedEffect(entry.id) { reactionPacks.load(session, room.id) }
-        MediaPicker(
-            tab = MediaPickerTab.emoji,
-            store = reactionPacks,
-            onEmoji = { emoji, image -> scope.launch { model.toggleReaction(image?.url ?: emoji, entry) } },
-            onSticker = {},
-            onGif = {},
-            onDismiss = { reactingTo = null },
-            emojiOnly = true,
-        )
     }
 }
 
@@ -608,8 +666,9 @@ private fun MediaThumb(media: ChatEntry.MediaContent, isVideo: Boolean) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun DocsList(model: TimelineModel) {
+private fun DocsList(model: TimelineModel, actions: MediaViewerActions) {
     val items = model.entries.asReversed().mapNotNull { entry ->
         when (val kind = entry.kind) {
             is ChatEntry.Kind.File -> entry to kind.media
@@ -618,18 +677,8 @@ private fun DocsList(model: TimelineModel) {
         }
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalBottomBarInset.current)) {
-        items(items, key = { it.first.id }) { (entry, media) ->
-            Column(
-                Modifier.fillMaxWidth().padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space4),
-                verticalArrangement = Arrangement.spacedBy(WZ.Space.space2),
-            ) {
-                FileMessageView(media)
-                Text(
-                    "${entry.senderName} · ${Formats.abbreviatedDate(entry.timestamp)}",
-                    style = wizardFont(WZ.FontSize.sm),
-                    color = theme.textMuted,
-                )
-            }
+        monthSections(items, { it.first.timestamp }, { it.first.id }) { (entry, media) ->
+            DocRow(entry, media, actions)
         }
         item { LoadMoreFooter(model, items.isEmpty(), "timeline.noDocuments", "file") }
     }
@@ -637,7 +686,77 @@ private fun DocsList(model: TimelineModel) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun LinksList(model: TimelineModel) {
+private fun DocRow(entry: ChatEntry, media: ChatEntry.MediaContent, actions: MediaViewerActions) {
+    val context = LocalContext.current
+    val loader = LocalMedia.current
+    val scope = rememberCoroutineScope()
+    val kind = remember(media.filename, media.mimetype) { previewKind(media.filename, media.mimetype) }
+    var menu by remember { mutableStateOf(false) }
+    var previewing by remember { mutableStateOf(false) }
+    var loading by remember { mutableStateOf(false) }
+    if (previewing && kind != null) FilePreview(media, kind) { previewing = false }
+    val extension = media.filename.substringAfterLast('.', "").lowercase()
+    val icon = when {
+        media.mimetype.orEmpty().startsWith("audio/") -> "music-note"
+        kind != null -> "file-text"
+        else -> "file"
+    }
+    Box {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .combinedClickable(onLongClick = { menu = true }) {
+                    if (kind != null) {
+                        previewing = true
+                    } else if (loader != null && !loading) {
+                        scope.launch {
+                            loading = true
+                            val file = runCatching { loader.file(media.source, media.filename) }.getOrNull()
+                            loading = false
+                            if (file != null) openFile(context, file, media.mimetype)
+                        }
+                    }
+                }
+                .padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space3),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
+        ) {
+            Box(
+                Modifier.size(WZ.Space.space12).background(theme.fill, RoundedCornerShape(WZ.Radius.lg)),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (loading) Spinner(size = WZ.SizeIcon.md) else PhIcon(icon, size = WZ.SizeIcon.lg, tint = theme.accent)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(WZ.Space.space1)) {
+                Text(
+                    media.filename,
+                    style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold),
+                    color = theme.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.MiddleEllipsis,
+                )
+                Text(
+                    listOfNotNull(media.size?.let { Formats.fileSize(it) }, extension.ifEmpty { null }).joinToString(" · "),
+                    style = wizardFont(WZ.FontSize.sm),
+                    color = theme.textMuted,
+                    maxLines = 1,
+                )
+                Text(
+                    "${entry.senderName} · ${Formats.abbreviatedDate(entry.timestamp)}",
+                    style = wizardFont(WZ.FontSize.xs),
+                    color = theme.textMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        WizardMenu(menu, { menu = false }, entryMenuItems(entry, actions, media))
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun LinksList(model: TimelineModel, actions: MediaViewerActions) {
     val uriHandler = LocalUriHandler.current
     val seen = HashSet<String>()
     val items = model.entries.asReversed().flatMap { entry ->
@@ -648,7 +767,7 @@ private fun LinksList(model: TimelineModel) {
         }
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalBottomBarInset.current)) {
-        items(items, key = { it.first }) { (_, url, entry) ->
+        monthSections(items, { it.third.timestamp }, { it.first }) { (_, url, entry) ->
             var menu by remember { mutableStateOf(false) }
             Box {
                 Row(
@@ -686,7 +805,7 @@ private fun LinksList(model: TimelineModel) {
                 WizardMenu(
                     menu,
                     { menu = false },
-                    listOf(MenuItem(tr("common.copyLink"), "copy") { copyToClipboard(url, L10n.format("timeline.linkCopied")) }),
+                    entryMenuItems(entry, actions, url = url),
                 )
             }
         }

@@ -617,7 +617,7 @@ fun <T> SegmentedPicker(
     selected: T,
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
-    selectedColor: Color = theme.bgTertiary,
+    selectedColor: Color = theme.accent.copy(alpha = 0.16f),
 ) {
     SingleChoiceSegmentedButtonRow(modifier) {
         options.forEachIndexed { index, (value, label) ->
@@ -627,15 +627,19 @@ fun <T> SegmentedPicker(
                 shape = SegmentedButtonDefaults.itemShape(index, options.size),
                 colors = SegmentedButtonDefaults.colors(
                     activeContainerColor = selectedColor,
-                    activeContentColor = theme.textPrimary,
+                    activeContentColor = theme.accent,
                     inactiveContainerColor = theme.fill,
                     inactiveContentColor = theme.textPrimary,
-                    activeBorderColor = theme.border,
+                    activeBorderColor = theme.accent,
                     inactiveBorderColor = theme.border,
                 ),
                 icon = {},
             ) {
-                Text(label, style = wizardFont(WZ.FontSize.sm, FontWeight.Medium), maxLines = 1)
+                Text(
+                    label,
+                    style = wizardFont(WZ.FontSize.sm, if (selected == value) FontWeight.SemiBold else FontWeight.Medium),
+                    maxLines = 1,
+                )
             }
         }
     }

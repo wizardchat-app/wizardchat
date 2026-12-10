@@ -229,7 +229,7 @@ internal suspend fun saveToPhotos(context: Context, file: File, mimetype: String
             }
         }.isSuccess
     }
-    CopyToast.show(L10n.format(if (saved) "common.savedToPhotos" else "common.somethingWentWrong"))
+    if (!saved) CopyToast.show(L10n.format("common.somethingWentWrong"))
 }
 
 /** Shows a playing GIF/WebP drawable */
@@ -570,12 +570,19 @@ fun FileMessageView(media: ChatEntry.MediaContent) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var loading by remember { mutableStateOf(false) }
+    val kind = remember(media.filename, media.mimetype) { previewKind(media.filename, media.mimetype) }
+    var previewing by remember { mutableStateOf(false) }
+    if (previewing && kind != null) FilePreview(media, kind) { previewing = false }
     Row(
         Modifier
             .widthIn(max = WZ.Size.sidebar)
             .clip(RoundedCornerShape(WZ.Radius.lg))
             .background(theme.fill)
             .messageTap {
+                if (kind != null) {
+                    previewing = true
+                    return@messageTap
+                }
                 if (loader == null || loading) return@messageTap
                 scope.launch {
                     loading = true
