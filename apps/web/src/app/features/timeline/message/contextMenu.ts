@@ -181,7 +181,9 @@ export function openMessageContextMenu(
             label: t('common.copyLink'),
             icon: createElement(LinkSimpleIcon, { size: 14 }),
             onClick: () => {
-              navigator.clipboard.writeText(makeEventPermalink(roomId, eventId)).catch(() => {});
+              navigator.clipboard
+                .writeText(makeEventPermalink(roomId, eventId, event.sender))
+                .catch(() => {});
             },
           },
         ]

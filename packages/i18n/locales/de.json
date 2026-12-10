@@ -2212,7 +2212,9 @@
     "startDmTitle": "Unterhaltung starten?",
     "startDmMessage": "Direktnachricht mit {{user}} starten?",
     "startDm": "Chat starten",
-    "failed": "Link konnte nicht geöffnet werden: {{error}}"
+    "failed": "Link konnte nicht geöffnet werden: {{error}}",
+    "messageIn": "Nachricht in {{room}}",
+    "message": "Nachricht"
   },
   "app": {
     "name": "WizardChat"

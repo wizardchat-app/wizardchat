@@ -406,7 +406,12 @@ struct RoomView: View {
             endPoll: { entry in Task { await timeline.endPoll(entry) } },
             roomId: room.id,
             openProfile: { profileUserId = $0 },
-            openRoomLink: { link in Task { RoomLinks.open(link, roomList: session.roomList, opener: roomOpener, preview: roomPreview) } },
+            openRoomLink: { link in
+                Task {
+                    RoomLinks.open(link, roomList: session.roomList, opener: roomOpener, preview: roomPreview,
+                                   currentRoomId: room.id) { notifier.eventToFocus = ($0, $1) }
+                }
+            },
             roomName: { [roomList = session.roomList] link in
                 MainActor.assumeIsolated { RoomLinks.knownName(link, roomList: roomList) }
             },
@@ -1012,7 +1017,7 @@ struct MessageRow: View {
             }
             .foregroundStyle(isNotice ? theme.textMuted : theme.textPrimary)
             .environment(\.openURL, OpenURLAction { url in
-                if RoomLinks.target(url.absoluteString) != nil, let actions {
+                if RoomLinks.permalink(url.absoluteString) != nil, let actions {
                     actions.openRoomLink(url.absoluteString)
                     return .handled
                 }
@@ -1024,10 +1029,11 @@ struct MessageRow: View {
             .accessibilityHint(entry.spoilers.isEmpty || spoilersRevealed ? "" : String(localized: "timeline.containsASpoilerTap"))
         case .message(let body, let isEmote, let isNotice):
             (compactPrefix + Text(MessageText.hidingSpoilers(
-                MessageText.withMentions(
+                MessageText.withRoomPills(MessageText.withMentions(
                     MessageText.attributed(isEmote ? "* \(entry.senderName) \(body)" : body,
                                            prettifyLinks: prefs.prettifyLinks),
                     entry.mentions, theme: theme, onAccent: onAccent),
+                    theme: theme, onAccent: onAccent, roomName: actions?.roomName ?? { _ in nil }),
                 spoilers: spoilersRevealed ? [] : entry.spoilers, cover: theme.textMuted))
                 .foregroundColor(isNotice ? theme.textMuted : theme.textPrimary)
                 .italic(isEmote)
@@ -1040,7 +1046,7 @@ struct MessageRow: View {
                         actions?.editHistory(entry)
                         return .handled
                     }
-                    if RoomLinks.target(url.absoluteString) != nil, let actions {
+                    if RoomLinks.permalink(url.absoluteString) != nil, let actions {
                         actions.openRoomLink(url.absoluteString)
                         return .handled
                     }
@@ -1068,12 +1074,13 @@ struct MessageRow: View {
     }
 
     private func captionText(_ caption: String) -> some View {
-        Text(MessageText.withMentions(MessageText.attributed(caption, prettifyLinks: prefs.prettifyLinks),
-                                      entry.mentions, theme: theme))
+        Text(MessageText.withRoomPills(MessageText.withMentions(MessageText.attributed(caption, prettifyLinks: prefs.prettifyLinks),
+                                                                entry.mentions, theme: theme),
+                                       theme: theme, roomName: actions?.roomName ?? { _ in nil }))
             .font(.wizard(WZ.FontSize.lg * scale))
             .foregroundStyle(theme.textPrimary)
             .environment(\.openURL, OpenURLAction { url in
-                if RoomLinks.target(url.absoluteString) != nil, let actions {
+                if RoomLinks.permalink(url.absoluteString) != nil, let actions {
                     actions.openRoomLink(url.absoluteString)
                     return .handled
                 }
@@ -1307,6 +1314,34 @@ enum MessageText {
         }
         if cursor < ns.length {
             result += AttributedString(ns.substring(from: cursor))
+        }
+        return result
+    }
+
+    static func roomPill(_ label: String, link: String, theme: WizardTheme, onAccent: Bool) -> AttributedString {
+        var pill = AttributedString(label)
+        let color = onAccent ? theme.textOnAccent : theme.accent
+        pill.foregroundColor = color
+        pill.backgroundColor = color.opacity(0.18)
+        pill.inlinePresentationIntent = .stronglyEmphasized
+        pill.link = URL(string: link) ?? URL(string: link.replacingOccurrences(of: "#/#", with: "#/%23"))
+        return pill
+    }
+
+    static func withRoomPills(_ text: AttributedString, theme: WizardTheme, onAccent: Bool = false,
+                              roomName: (String) -> String?) -> AttributedString {
+        guard text.runs.contains(where: { $0.link.map { RoomLinks.permalink($0.absoluteString) != nil } ?? false }) else {
+            return text
+        }
+        var result = AttributedString()
+        for run in text.runs {
+            let slice = AttributedString(text[run.range])
+            guard let link = run.link?.absoluteString,
+                  let label = RoomLinks.pillLabel(link, text: String(slice.characters), name: roomName(link)) else {
+                result += slice
+                continue
+            }
+            result += roomPill(label, link: link, theme: theme, onAccent: onAccent)
         }
         return result
     }
@@ -1610,7 +1645,7 @@ extension MessageText {
         var result = AttributedString()
         for span in spans {
             let pretty = style.prettifyLinks && span.mention == nil
-                ? span.link.flatMap { RoomLinks.target($0) == nil ? prettifiedLink(span.text, link: $0) : nil }
+                ? span.link.flatMap { RoomLinks.permalink($0) == nil ? prettifiedLink(span.text, link: $0) : nil }
                 : nil
             var part = span.link == nil && span.mention == nil && !span.code
                 ? attributed(span.text, prettifyLinks: style.prettifyLinks)
@@ -1624,17 +1659,9 @@ extension MessageText {
             if span.underline { part.underlineStyle = .single }
             if span.code { part.backgroundColor = theme.fill }
             if let link = span.link, let url = URL(string: link) { part.link = url }
-            if span.mention == nil, let link = span.link, RoomLinks.target(link) != nil {
-                if let name = style.roomName(link) {
-                    part = AttributedString("#" + name)
-                } else if !span.text.hasPrefix("#"), !span.text.hasPrefix("!") {
-                    part = AttributedString("#" + span.text)
-                }
-                let roomColor = style.onAccent ? theme.textOnAccent : theme.accent
-                part.foregroundColor = roomColor
-                part.backgroundColor = roomColor.opacity(0.18)
-                part.inlinePresentationIntent = .stronglyEmphasized
-                part.link = URL(string: link) ?? URL(string: link.replacingOccurrences(of: "#/#", with: "#/%23"))
+            if span.mention == nil, let link = span.link,
+               let label = RoomLinks.pillLabel(link, text: span.text, name: style.roomName(link)) {
+                part = roomPill(label, link: link, theme: theme, onAccent: style.onAccent)
             }
             if let userId = span.mention {
                 let isOwn = style.mentions.contains { $0.userId == userId && $0.isOwn }

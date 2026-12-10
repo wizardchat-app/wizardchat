@@ -324,11 +324,12 @@ fun RoomScreen(room: RoomSummary, client: WizardClient, onBack: () -> Unit, thre
             return
         }
         userScrolledAway = true
+        if (timeline.entries.indexOf(entry) < 15) timeline.paginateBackwards()
         delay(100)
         val target = listIndex(entry.id) ?: return
         listState.scrollToItem(target)
         val item = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == target }
-        if (item != null) listState.animateScrollBy(-(viewport / 2 - item.size / 2f).coerceAtLeast(0f))
+        if (item != null) listState.animateScrollBy(item.offset - (viewport / 2 - item.size / 2f))
         highlightedId = entry.id
         delay(2000)
         highlightedId = null
@@ -360,7 +361,7 @@ fun RoomScreen(room: RoomSummary, client: WizardClient, onBack: () -> Unit, thre
         val (roomId, eventId) = notifier.eventToFocus ?: return@LaunchedEffect
         if (threadRoot != null || roomId != room.id) return@LaunchedEffect
         notifier.eventToFocus = null
-        jump(eventId)
+        scope.launch { jump(eventId) }
     }
     LaunchedEffect(timeline.entries.isEmpty()) {
         if (timeline.entries.isEmpty() || positioned) return@LaunchedEffect
@@ -418,7 +419,7 @@ fun RoomScreen(room: RoomSummary, client: WizardClient, onBack: () -> Unit, thre
         endPoll = { entry -> scope.launch { timeline.endPoll(entry) } },
         roomId = room.id,
         openProfile = { profileUserId = it },
-        openRoomLink = { url -> RoomLinks.open(url, session.roomList, navigator) },
+        openRoomLink = { url -> RoomLinks.open(url, session.roomList, navigator, room.id) },
         pinnedIds = timeline.pinnedIds,
         canPin = canPin,
         canRedactOthers = canRedactOthers,
@@ -1338,6 +1339,7 @@ private fun TextContent(
                 onMention,
                 underlineLinks = linkOnAccent,
                 onRoomLink = onRoomLink,
+                roomName = { RoomLinks.knownName(it, session.roomList) },
             )
             val edited = tr("timeline.edited")
             val hint = if (entry.spoilers.isEmpty() || spoilersRevealed) null else tr("timeline.containsASpoilerTap")
@@ -1528,6 +1530,7 @@ private fun richText(spans: List<RichSpan>, style: RichStyle): AnnotatedString =
         val mention = span.mention
         val link = span.link
         val emoticon = span.emoticon
+        val roomPill = if (mention == null && link != null) RoomLinks.pillLabel(link, span.text, style.roomName(link)) else null
         when {
             hidden -> withStyle(spanStyle) { append(span.text) }
             emoticon != null -> appendInlineContent(emoticon, span.text)
@@ -1544,12 +1547,17 @@ private fun richText(spans: List<RichSpan>, style: RichStyle): AnnotatedString =
                 append(span.text)
                 pop()
             }
-            link != null && RoomLinks.target(link) != null -> {
+            link != null && roomPill != null -> {
                 val pill = TextLinkStyles(style.mentionColors.pill(isOwn = false))
                 val onRoomLink = style.onRoomLink
                 pushLink(if (onRoomLink != null) LinkAnnotation.Clickable(link, pill) { onRoomLink(link) } else LinkAnnotation.Url(link, pill))
-                val name = style.roomName(link)
-                append(if (name != null) "#$name" else if (span.text.startsWith("#") || span.text.startsWith("!")) span.text else "#${span.text}")
+                append(roomPill)
+                pop()
+            }
+            link != null && style.onRoomLink != null && RoomLinks.permalink(link) != null -> {
+                val onRoomLink = style.onRoomLink
+                pushLink(LinkAnnotation.Clickable(link, TextLinkStyles(SpanStyle(color = style.linkColor, textDecoration = if (style.underlineLinks) TextDecoration.Underline else null))) { onRoomLink(link) })
+                withStyle(spanStyle) { append(span.text) }
                 pop()
             }
             link != null -> {
@@ -1657,7 +1665,7 @@ private fun MessageMenu(entry: ChatEntry, actions: MessageActions?, onDismiss: (
         }
         if (actions != null && eventId != null) {
             item(tr("common.copyLink"), "link-simple") {
-                copyToClipboard("https://matrix.to/#/${actions.roomId}/$eventId", L10n.format("timeline.linkCopied"))
+                copyToClipboard(RoomLinks.eventLink(actions.roomId, eventId, entry.sender), L10n.format("timeline.linkCopied"))
             }
             val forward = actions.forward
             if (forward != null && entry.isForwardable) item(tr("timeline.forward"), "arrow-bend-up-right") { forward(entry) }

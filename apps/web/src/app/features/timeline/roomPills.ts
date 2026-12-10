@@ -1,5 +1,6 @@
 import type { useStore } from 'jotai';
 import { allJoinedSpacesAtom, roomsAtom } from '@/app/data';
+import i18n from '@/i18n';
 import { parseMatrixToUrl } from '@/util/matrixTo';
 
 type Store = ReturnType<typeof useStore>;
@@ -18,8 +19,8 @@ function nameRoomPills(root: ParentNode, store: Store): void {
     const name = knownRoomName(a.getAttribute('href') ?? '', store);
     if (!name) continue;
     a.dataset.named = 'true';
-    a.title = a.textContent ?? '';
-    a.textContent = `#${name}`;
+    a.title = a.dataset.event ? (a.getAttribute('href') ?? '') : (a.textContent ?? '');
+    a.textContent = a.dataset.event ? i18n.t('link.messageIn', { room: `#${name}` }) : `#${name}`;
   }
 }
 

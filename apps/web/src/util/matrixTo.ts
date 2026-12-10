@@ -20,7 +20,7 @@ export function parseMatrixToFragment(fragment: string): MatrixToTarget | null {
   if (!first) return null;
 
   if (first.startsWith('@') && first.includes(':')) return { kind: 'user', userId: first };
-  if ((first.startsWith('!') || first.startsWith('#')) && first.includes(':')) {
+  if (first.startsWith('!') || (first.startsWith('#') && first.includes(':'))) {
     return {
       kind: 'room',
       roomIdOrAlias: first,

@@ -232,7 +232,7 @@ struct MessageMenuOverlay: View {
             middle.append(.init(title: String(localized: "timeline.selectText"), icon: "ph-text-aa-regular") { actions.selectText(entry) })
         }
         if let eventId = entry.eventId {
-            let link = "https://matrix.to/#/\(actions.roomId)/\(eventId)"
+            let link = RoomLinks.eventLink(roomId: actions.roomId, eventId: eventId, sender: entry.sender)
             middle.append(.init(title: String(localized: "common.copyLink"), icon: "ph-link-simple-regular") {
                 copyToClipboard(link, message: String(localized: "timeline.linkCopied"))
             })

@@ -1,5 +1,6 @@
 import { marked, Renderer } from 'marked';
 import DOMPurify from 'dompurify';
+import i18n from '@/i18n';
 import { parseMatrixToUrl } from './matrixTo';
 
 // Set before each parse call to pass current user context into the renderer.
@@ -173,9 +174,18 @@ function roomPillLabel(href: string, text: string): string | null {
   return label.startsWith('#') || label.startsWith('!') ? label : `#${label}`;
 }
 
-function isRoomLink(href: string): boolean {
+function eventPillLabel(href: string, text: string): string | null {
   const target = parseMatrixToUrl(href);
-  return target?.kind === 'room' && !target.eventId;
+  if (target?.kind !== 'room' || !target.eventId) return null;
+  const label = text.trim();
+  if (label && label !== href && !/^https?:\/\//.test(label)) return null;
+  return target.roomIdOrAlias.startsWith('#')
+    ? i18n.t('link.messageIn', { room: target.roomIdOrAlias })
+    : i18n.t('link.message');
+}
+
+function isRoomLink(href: string): boolean {
+  return parseMatrixToUrl(href)?.kind === 'room';
 }
 
 function applyMentionPills(html: string, myUserId?: string): string {
@@ -188,9 +198,11 @@ function applyMentionPills(html: string, myUserId?: string): string {
     const href = a.getAttribute('href') ?? '';
     if (!href.startsWith('https://matrix.to/#/@')) {
       const label = roomPillLabel(href, a.textContent ?? '');
-      if (label) {
+      const eventLabel = label ? null : eventPillLabel(href, a.textContent ?? '');
+      if (label || eventLabel) {
         a.className = 'mention-pill room-pill';
-        a.textContent = label;
+        a.textContent = label ?? eventLabel;
+        if (eventLabel) a.dataset.event = 'true';
       }
       return;
     }
@@ -398,6 +410,8 @@ function cacheKey(
     (renderPills ? '1' : '0') +
     (prettifyLinks ? '1' : '0') +
     (alreadyHtml ? '1' : '0') +
+    '|' +
+    i18n.language +
     '|' +
     originsKey +
     '|' +

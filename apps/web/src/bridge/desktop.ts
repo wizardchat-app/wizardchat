@@ -3,6 +3,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import i18n from '@/i18n';
+import { parseMatrixToUrl } from '@/util/matrixTo';
 import { desktopApi, onDesktopEvent } from './desktopApi';
 
 export const isDesktop = import.meta.env.DESKTOP;
@@ -125,6 +126,8 @@ export function installDesktopHooks(): void {
       const link = (event.target as Element | null)?.closest?.('a[href]');
       if (!(link instanceof HTMLAnchorElement) || link.hasAttribute('download')) return;
       if (link.origin === location.origin || !isExternal(link.href)) return;
+      const modified = event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
+      if (event.button === 0 && !modified && parseMatrixToUrl(link.href)) return;
       event.preventDefault();
       void openUrl(link.href);
     },

@@ -90,13 +90,17 @@ object MessageText {
         onMention: ((String) -> Unit)? = null,
         underlineLinks: Boolean = false,
         onRoomLink: ((String) -> Unit)? = null,
+        roomName: ((String) -> String?)? = null,
     ): AnnotatedString {
         val parts = mutableListOf<Pair<String, String?>>()
+        val pills = mutableSetOf<Int>()
         var cursor = 0
         for (match in links(text)) {
             if (match.start > cursor) parts += text.substring(cursor, match.start) to null
             val original = text.substring(match.start, match.end)
-            parts += (if (prettifyLinks) prettified(match.url) ?: original else original) to match.url
+            val pill = if (roomName != null) RoomLinks.pillLabel(match.url, original, roomName(match.url)) else null
+            if (pill != null) pills += parts.size
+            parts += (pill ?: if (prettifyLinks) prettified(match.url) ?: original else original) to match.url
             cursor = match.end
         }
         if (cursor < text.length) parts += text.substring(cursor) to null
@@ -105,24 +109,29 @@ object MessageText {
         val linked = mutableListOf<IntRange>()
         return buildAnnotatedString {
             var offset = 0
-            for ((part, url) in parts) {
-                val range = offset until offset + part.length
+            for ((index, part) in parts.withIndex()) {
+                val (segment, url) = part
+                val range = offset until offset + segment.length
                 if (url != null && hidden.none { it.overlaps(range) }) {
-                    val styles = TextLinkStyles(SpanStyle(color = linkColor, textDecoration = if (underlineLinks) TextDecoration.Underline else null))
+                    val styles = if (index in pills && mentionColors != null) {
+                        TextLinkStyles(mentionColors.pill(isOwn = false))
+                    } else {
+                        TextLinkStyles(SpanStyle(color = linkColor, textDecoration = if (underlineLinks) TextDecoration.Underline else null))
+                    }
                     pushLink(
-                        if (onRoomLink != null && RoomLinks.target(url) != null) {
+                        if (onRoomLink != null && RoomLinks.permalink(url) != null) {
                             LinkAnnotation.Clickable(url, styles) { onRoomLink(url) }
                         } else {
                             LinkAnnotation.Url(url, styles)
                         },
                     )
-                    append(part)
+                    append(segment)
                     pop()
                     linked += range
                 } else {
-                    append(part)
+                    append(segment)
                 }
-                offset += part.length
+                offset += segment.length
             }
             if (mentionColors != null) {
                 for ((range, mention) in mentionRanges(shown, mentions)) {
