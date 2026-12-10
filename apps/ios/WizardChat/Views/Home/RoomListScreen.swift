@@ -185,6 +185,9 @@ struct RoomListScreen: View {
                 }
             }
             if let onOpenInbox {
+                if #available(iOS 26, *) {
+                    ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     InboxButton(roomList: roomList, action: onOpenInbox)
                 }
