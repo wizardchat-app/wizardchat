@@ -1191,6 +1191,8 @@
     "mediaTabMedia": "Media",
     "mediaTabDocs": "Docs",
     "mediaTabLinks": "Links",
+    "allMedia": "All media",
+    "showInChat": "Show in chat",
     "selectText": "Select text",
     "openThread": "Open thread",
     "pinnedEmpty": "No pinned messages.",

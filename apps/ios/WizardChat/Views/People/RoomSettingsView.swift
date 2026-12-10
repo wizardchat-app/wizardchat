@@ -6,6 +6,7 @@ struct RoomSettingsView: View {
     let room: RoomSummary
     let client: WizardClient
     var onJump: ((String) -> Void)?
+    var onMediaReply: ((ChatEntry) -> Void)?
 
     @EnvironmentObject private var session: MatrixSession
     @EnvironmentObject private var prefs: AppPreferences
@@ -101,7 +102,8 @@ struct RoomSettingsView: View {
                         }
                     }
                     NavigationLink {
-                        RoomMediaView(room: room, client: client)
+                        RoomMediaView(room: room, client: client, onReply: onMediaReply,
+                                      onShowInChat: onJump.map { jump in { entry in entry.eventId.map(jump) } })
                     } label: {
                         Label(String(localized: "timeline.mediaLinksAndDocs"), image: "ph-images-regular")
                     }

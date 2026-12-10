@@ -7,6 +7,7 @@ import SwiftUI
 
 struct ImageMessageView: View {
     let media: ChatEntry.MediaContent
+    var entry: ChatEntry?
     var isSticker = false
     var isPrivateRoom = true
     var spoiler: String?
@@ -15,6 +16,7 @@ struct ImageMessageView: View {
     @Environment(\.mediaLoader) private var mediaLoader
     @Environment(\.theme) private var theme
     @Environment(\.animatesMedia) private var animatesMedia
+    @Environment(\.mediaViewerActions) private var viewerActions
     @State private var image: UIImage?
     @State private var failure: MediaFailure?
     @State private var attempt = 0
@@ -104,9 +106,8 @@ struct ImageMessageView: View {
             }
         }
         .fullScreenCover(isPresented: $showViewer) {
-            ImageViewer(image: image, title: media.caption ?? media.filename,
-                        fullSource: canAnimate || preview != media.source ? media.source : nil,
-                        animates: canAnimate, loader: mediaLoader)
+            MediaViewer(items: [MediaViewerItem(media: media, entry: entry, placeholder: image)], startIndex: 0,
+                        actions: isSticker ? nil : viewerActions)
         }
         .accessibilityLabel(media.body)
     }
@@ -140,52 +141,6 @@ struct MediaFailedView: View {
         }
         .foregroundStyle(theme.textMuted)
         .padding(WZ.Space.space3)
-    }
-}
-
-struct ImageViewer: View {
-    @Environment(\.theme) private var theme
-    let image: UIImage?
-    let title: String
-    var fullSource: MediaSource?
-    var animates = false
-    var loader: MediaLoader?
-    @Environment(\.dismiss) private var dismiss
-    @State private var full: UIImage?
-
-    private var shown: UIImage? { full ?? image }
-
-    var body: some View {
-        NavigationStack {
-            ZStack {
-                theme.overlay.ignoresSafeArea()
-                if let full, full.images != nil {
-                    AnimatedImageView(image: full, contentMode: .scaleAspectFit)
-                        .zoomable()
-                } else if let image = shown {
-                    Image(uiImage: image)
-                        .resizable()
-                        .scaledToFit()
-                        .zoomable()
-                }
-            }
-            .task {
-                guard let fullSource, let loader else { return }
-                full = await loader.image(for: fullSource, thumbnailSize: nil, animated: animates)
-            }
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(.visible, for: .navigationBar)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(String(localized: "common.done")) { dismiss() } }
-                if let image = shown {
-                    ToolbarItem(placement: .primaryAction) {
-                        ShareLink(item: Image(uiImage: image), preview: SharePreview(title, image: Image(uiImage: image)))
-                    }
-                }
-            }
-        }
-        .preferredColorScheme(.dark)
     }
 }
 

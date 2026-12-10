@@ -47,6 +47,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import org.wizardchat.android.LocalSession
 import org.wizardchat.android.LocalPrefs
+import org.wizardchat.android.matrix.ChatEntry
 import org.wizardchat.android.matrix.canSendState
 import org.wizardchat.android.matrix.displayName
 import org.wizardchat.android.matrix.memberProfile
@@ -124,7 +125,13 @@ internal fun SharedPage(page: PeoplePage, push: (PeoplePage) -> Unit, pop: () ->
 
 /** Room details and settings; `onJump` opens a message */
 @Composable
-fun RoomSettingsSheet(room: RoomSummary, client: WizardClient, onDismiss: () -> Unit, onJump: (String) -> Unit) {
+fun RoomSettingsSheet(
+    room: RoomSummary,
+    client: WizardClient,
+    onDismiss: () -> Unit,
+    onMediaReply: ((ChatEntry) -> Unit)? = null,
+    onJump: (String) -> Unit,
+) {
     val context = LocalContext.current
     val session = LocalSession.current
     val prefs = LocalPrefs.current
@@ -273,7 +280,7 @@ fun RoomSettingsSheet(room: RoomSummary, client: WizardClient, onDismiss: () -> 
                                 onDismiss()
                                 onJump(eventId)
                             }, pop)
-                            PeoplePage.Media -> RoomMediaScreen(room, client, pop)
+                            PeoplePage.Media -> RoomMediaScreen(room, client, onMediaReply, { entry -> entry.eventId?.let(onJump) }, pop)
                             is PeoplePage.Pinned -> PinnedMessagesScreen(room, client, page.canPin, pop)
                             PeoplePage.Bridges -> RoomBridgesScreen(room.id, bridges, pop)
                             else -> {}

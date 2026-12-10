@@ -259,6 +259,7 @@ internal fun AnimatedDrawable(drawable: Drawable, fit: Boolean, modifier: Modifi
 @Composable
 fun ImageMessageView(
     media: ChatEntry.MediaContent,
+    entry: ChatEntry? = null,
     isSticker: Boolean = false,
     isPrivateRoom: Boolean = true,
     spoiler: String? = null,
@@ -266,6 +267,7 @@ fun ImageMessageView(
     val prefs = LocalPrefs.current
     val loader = LocalMedia.current
     val animatesMedia = LocalAnimatesMedia.current
+    val viewerActions = LocalMediaViewerActions.current
     var revealed by remember { mutableStateOf(false) }
     var showViewer by remember { mutableStateOf(false) }
     val interaction = remember { MutableInteractionSource() }
@@ -372,7 +374,11 @@ fun ImageMessageView(
         }
     }
     if (showViewer) {
-        ImageViewer(full ?: image, viewerAnimated.takeIf { canAnimate }, media.caption ?: media.filename, media.source, media.filename, media.mimetype) {
+        MediaViewer(
+            listOf(MediaViewerItem(media, entry, placeholder = full ?: image, placeholderAnimated = viewerAnimated.takeIf { canAnimate })),
+            0,
+            viewerActions.takeIf { !isSticker },
+        ) {
             showViewer = false
             viewerAnimated = null
         }
@@ -401,64 +407,6 @@ fun MediaFailed(failure: MediaFailure, compact: Boolean = false, onRetry: (() ->
                     style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold),
                     color = theme.accent,
                 )
-            }
-        }
-    }
-}
-
-/** The full-screen picture with zoom */
-@Composable
-fun ImageViewer(
-    image: Bitmap?,
-    animated: Drawable?,
-    title: String,
-    source: MediaSource?,
-    filename: String,
-    mimetype: String?,
-    onDismiss: () -> Unit,
-) {
-    val context = LocalContext.current
-    val loader = LocalMedia.current
-    val scope = rememberCoroutineScope()
-    FullScreenDialog(onDismiss) {
-        Column(Modifier.fillMaxSize().background(Color.Black)) {
-            Row(
-                Modifier.fillMaxWidth().background(Color(0xFF1C1C1E)).statusBarsPadding().height(WZ.Space.space11)
-                    .padding(horizontal = WZ.Space.space3),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                BarButton("x", tr("common.close"), onDismiss, tint = Color.White)
-                Text(
-                    title,
-                    Modifier.weight(1f),
-                    style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold),
-                    color = Color.White,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                )
-                if (image != null && source != null && loader != null) {
-                    BarButton("download-simple", tr("common.saveToPhotos"), {
-                        scope.launch {
-                            val file = runCatching { loader.file(source, filename) }.getOrNull() ?: return@launch
-                            saveToPhotos(context, file, mimetype ?: "image/png")
-                        }
-                    }, tint = Color.White)
-                    BarButton("export", tr("desktopPicker.share"), {
-                        scope.launch {
-                            val file = runCatching { loader.file(source, filename) }.getOrNull() ?: return@launch
-                            shareFile(context, file, mimetype ?: "image/*")
-                        }
-                    }, tint = Color.White)
-                } else {
-                    Spacer(Modifier.size(WZ.Space.space11))
-                }
-            }
-            ZoomableBox(Modifier.weight(1f).fillMaxWidth().navigationBarsPadding()) {
-                when {
-                    animated != null -> AnimatedDrawable(animated, fit = true, modifier = Modifier.fillMaxSize())
-                    image != null -> Image(image.asImageBitmap(), title, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-                }
             }
         }
     }

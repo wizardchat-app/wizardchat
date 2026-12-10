@@ -410,8 +410,11 @@ class TimelineModel(
 
     suspend fun toggleReaction(key: String, entry: ChatEntry) {
         val timeline = timeline ?: return
-        val itemKey = entry.itemKey ?: return
-        report { timeline.toggleReaction(itemKey, key) }
+        val own = entry.galleryItems.filter { item -> item.reactions.any { it.key == key && it.reactedByMe } }
+        for (target in own.ifEmpty { listOf(entry) }) {
+            val itemKey = target.itemKey ?: continue
+            report { timeline.toggleReaction(itemKey, key) }
+        }
     }
 
     /** Sends a picked file (`content://` or `file://`) */
@@ -926,11 +929,25 @@ class TimelineModel(
                 if (group.size >= 2) {
                     entry = entry.copy(galleryItems = group, readBy = emptyList(), readAt = emptyMap())
                     for (image in group) entry = entry.mergeReceipts(image.readBy, image.readAt)
+                    entry = entry.copy(reactions = mergedReactions(group))
                 }
                 result += entry
                 index = if (group.size >= 2) next else index + 1
             }
             return result
+        }
+
+        private fun mergedReactions(group: List<ChatEntry>): List<ChatEntry.ReactionGroup> {
+            val senders = linkedMapOf<String, LinkedHashSet<String>>()
+            val mine = mutableSetOf<String>()
+            for (image in group) {
+                for (reaction in image.reactions) {
+                    senders.getOrPut(reaction.key) { linkedSetOf() } += reaction.senders
+                    if (reaction.reactedByMe) mine += reaction.key
+                }
+            }
+            return senders.filterValues { it.isNotEmpty() }
+                .map { (key, users) -> ChatEntry.ReactionGroup(key, users.size, key in mine, users.toList()) }
         }
 
         private fun quote(reply: ReplyPreview): ChatEntry.ReplyQuote = when (reply) {

@@ -256,6 +256,8 @@ internal object Formats {
 
     fun abbreviatedDateTime(instant: Instant): String = format(instant, "yMMMd" + hourSkeleton() + "m")
 
+    fun monthYear(instant: Instant): String = format(instant, "yMMMM")
+
     /** "October 31, 2026" */
     fun longDate(instant: Instant): String =
         DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "MMMMdy"), locale).format(instant.atZone(zone))

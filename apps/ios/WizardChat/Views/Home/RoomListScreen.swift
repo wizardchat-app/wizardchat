@@ -174,6 +174,9 @@ struct RoomListScreen: View {
                     .accessibilityLabel(String(localized: "nav.viewOptions"))
             }
             if spaceId != nil {
+                if #available(iOS 26, *) {
+                    ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showSpaceSettings = true } label: { Image("ph-gear-regular") }
                         .accessibilityLabel(String(localized: "space.settingsTitle"))

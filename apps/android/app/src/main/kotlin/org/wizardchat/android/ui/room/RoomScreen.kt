@@ -85,6 +85,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -111,6 +112,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 import java.time.Instant
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -225,6 +228,7 @@ fun RoomScreen(room: RoomSummary, client: WizardClient, onBack: () -> Unit, thre
     var reactionDetailsId by remember { mutableStateOf<String?>(null) }
     val reactionPacks = remember { PacksStore() }
     var showSettings by remember { mutableStateOf(false) }
+    var showMedia by remember { mutableStateOf(false) }
     var canPin by remember { mutableStateOf(false) }
     var canRedactOthers by remember { mutableStateOf(false) }
     var canSendMessage by remember { mutableStateOf(true) }
@@ -466,7 +470,15 @@ fun RoomScreen(room: RoomSummary, client: WizardClient, onBack: () -> Unit, thre
         if (threadRoot != null) return@LaunchedEffect
         runCatching { client.threadUnreads(room.id) }.onSuccess { list -> threadUnreads = list.associateBy { it.rootEventId } }
     }
-    CompositionLocalProvider(LocalThreadUnreads provides threadUnreads) {
+    val viewerActions = MediaViewerActions(
+        reply = actions.reply.takeIf { canSendMessage },
+        react = actions.react.takeIf { canSendMessage },
+        moreReactions = actions.moreReactions.takeIf { canSendMessage },
+        forward = actions.forward,
+        showInChat = if (threadRoot == null) { entry -> entry.eventId?.let { notifier.eventToFocus = room.id to it } } else null,
+        openAllMedia = { showMedia = true },
+    )
+    CompositionLocalProvider(LocalThreadUnreads provides threadUnreads, LocalMediaViewerActions provides viewerActions) {
     Column(Modifier.fillMaxSize().background(theme.bgSecondary)) {
         RoomTopBar(room, onBack, onShowSettings = { showSettings = true }, onCall = ::startCall,
             inCall = room.inCall || calls.isInCall(room.id),
@@ -567,6 +579,31 @@ fun RoomScreen(room: RoomSummary, client: WizardClient, onBack: () -> Unit, thre
     }
     }
 
+    val mediaReply: (ChatEntry) -> Unit = { entry ->
+        showMedia = false
+        showSettings = false
+        actions.reply(entry)
+    }
+    val mediaShowInChat: (ChatEntry) -> Unit = { entry ->
+        showMedia = false
+        showSettings = false
+        entry.eventId?.let { notifier.eventToFocus = room.id to it }
+    }
+    if (showMedia) {
+        FullScreenDialog({ showMedia = false }) {
+            val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+            val lightBars = !theme.isDark
+            LaunchedEffect(window, lightBars) {
+                window?.let { WindowCompat.getInsetsController(it, it.decorView).isAppearanceLightStatusBars = lightBars }
+            }
+            RoomMediaScreen(
+                room,
+                client,
+                onReply = if (canSendMessage) mediaReply else null,
+                onShowInChat = if (threadRoot == null) mediaShowInChat else null,
+            ) { showMedia = false }
+        }
+    }
     if (showSettings) {
         RoomSettingsSheet(
             room,
@@ -580,6 +617,7 @@ fun RoomScreen(room: RoomSummary, client: WizardClient, onBack: () -> Unit, thre
                 scope.launch { timeline.loadPinned() }
                 notifier.eventToFocus = room.id to eventId
             },
+            onMediaReply = if (canSendMessage) mediaReply else null,
         )
     }
     if (showThreads) {
@@ -1219,7 +1257,7 @@ private fun MessageContent(entry: ChatEntry, actions: MessageActions?, isPrivate
             if (entry.galleryItems.size >= 2) {
                 GalleryGridView(entry.galleryItems, isPrivateRoom)
             } else {
-                ImageMessageView(kind.media, isPrivateRoom = isPrivateRoom, spoiler = entry.mediaSpoiler)
+                ImageMessageView(kind.media, entry, isPrivateRoom = isPrivateRoom, spoiler = entry.mediaSpoiler)
             }
             kind.media.caption?.let { CaptionText(it, entry, captionStyle, actions?.openProfile) }
         }

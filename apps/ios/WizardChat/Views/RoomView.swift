@@ -62,6 +62,7 @@ struct RoomView: View {
     @State private var afterMenu: (() -> Void)?
     @StateObject private var reactionPacks = PacksStore()
     @State private var showSettings = false
+    @State private var showMedia = false
     @State private var barWidth: CGFloat = 0
     @State private var canPin = false
     @State private var canRedactOthers = false
@@ -95,6 +96,7 @@ struct RoomView: View {
         GeometryReader { outer in
             ScrollViewReader { proxy in
                 timelineScroll(proxy)
+                    .environment(\.mediaViewerActions, viewerActions)
                     // Flipped (newest first, at the visual bottom), so history and images
                     // loading in above can't move what you're reading. Safe areas are flipped
                     // too, so they're applied by hand: the composer at the visual bottom, the
@@ -283,9 +285,18 @@ struct RoomView: View {
             }
         }
         .sheet(isPresented: $showSettings, onDismiss: { Task { await timeline.loadPinned() } }) {
-            RoomSettingsView(room: room, client: timeline.client) { eventId in
+            RoomSettingsView(room: room, client: timeline.client, onJump: { eventId in
                 showSettings = false
                 notifier.eventToFocus = (room.id, eventId)
+            }, onMediaReply: canSendMessage ? mediaReply : nil)
+        }
+        .sheet(isPresented: $showMedia) {
+            NavigationStack {
+                RoomMediaView(room: room, client: timeline.client, onReply: canSendMessage ? mediaReply : nil,
+                              onShowInChat: threadRoot == nil ? mediaShowInChat : nil)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) { Button(String(localized: "common.done")) { showMedia = false } }
+                    }
             }
         }
         .sheet(item: $sourceText) { source in SourceView(json: source.id) }
@@ -392,6 +403,30 @@ struct RoomView: View {
         calls.showCallScreen = true
         guard !calls.isInCall(roomId: room.id) else { return }
         Task { await calls.join(room, session: session, intent: video ? "video" : "audio", ring: true) }
+    }
+
+    private func mediaReply(_ entry: ChatEntry) {
+        showMedia = false
+        showSettings = false
+        replyTo = entry
+        editing = nil
+    }
+
+    private func mediaShowInChat(_ entry: ChatEntry) {
+        showMedia = false
+        showSettings = false
+        entry.eventId.map { notifier.eventToFocus = (room.id, $0) }
+    }
+
+    private var viewerActions: MediaViewerActions {
+        MediaViewerActions(
+            reply: canSendMessage ? { replyTo = $0; editing = nil } : nil,
+            react: canSendMessage ? { key, entry in Task { await timeline.toggleReaction(key, on: entry) } } : nil,
+            moreReactions: canSendMessage ? { reactingTo = $0 } : nil,
+            forward: { entry in forwarding = entry.eventId.map { ForwardTarget(id: $0, preview: entry.summary) } },
+            showInChat: threadRoot == nil ? { entry in entry.eventId.map { notifier.eventToFocus = (room.id, $0) } } : nil,
+            openAllMedia: { showMedia = true }
+        )
     }
 
     private var actions: MessageActions {
@@ -1122,7 +1157,7 @@ struct MessageRow: View {
                 if entry.galleryItems.count >= 2 {
                     GalleryGridView(items: entry.galleryItems, isPrivateRoom: isPrivateRoom)
                 } else {
-                    ImageMessageView(media: media, isPrivateRoom: isPrivateRoom, spoiler: entry.mediaSpoiler)
+                    ImageMessageView(media: media, entry: entry, isPrivateRoom: isPrivateRoom, spoiler: entry.mediaSpoiler)
                 }
                 if let caption = media.caption { captionText(caption) }
             }

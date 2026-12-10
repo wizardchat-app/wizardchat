@@ -1191,6 +1191,8 @@
     "mediaTabMedia": "Medien",
     "mediaTabDocs": "Dokumente",
     "mediaTabLinks": "Links",
+    "allMedia": "Alle Medien",
+    "showInChat": "Im Chat anzeigen",
     "selectText": "Text auswählen",
     "openThread": "Thread öffnen",
     "pinnedEmpty": "Keine angehefteten Nachrichten.",
