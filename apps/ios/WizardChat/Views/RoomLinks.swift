@@ -9,8 +9,35 @@ enum RoomLinks {
         let eventId: String?
     }
 
+    static let matrixURIPattern = try? NSRegularExpression(
+        pattern: #"matrix:(?://[^/\s]+/)?(?:u|user|r|room|roomid)/[^\s<>"')]*[^\s<>"').,!?;:]"#,
+        options: .caseInsensitive
+    )
+    private static let matrixURIParts = try? NSRegularExpression(
+        pattern: #"^matrix:(?://[^/]*/)?([a-z]+)/([^/?#]+)(?:/(?:e|event)/([^/?#]+))?/?(?:\?([^#]*))?$"#,
+        options: .caseInsensitive
+    )
+    private static let matrixURISigils = ["u": "@", "user": "@", "r": "#", "room": "#", "roomid": "!"]
+
+    static func matrixTo(_ uri: String) -> String? {
+        let ns = uri as NSString
+        guard let match = matrixURIParts?.firstMatch(in: uri, range: NSRange(location: 0, length: ns.length)),
+              let sigil = matrixURISigils[ns.substring(with: match.range(at: 1)).lowercased()] else { return nil }
+        func part(_ index: Int) -> String? {
+            let range = match.range(at: index)
+            guard range.location != NSNotFound else { return nil }
+            let raw = ns.substring(with: range)
+            return raw.removingPercentEncoding ?? raw
+        }
+        guard let rawId = part(2) else { return nil }
+        let id = sigil + rawId.drop { "@#!".contains($0) }
+        let event = part(3).map { "/$" + $0.drop { $0 == "$" } } ?? ""
+        let via = (part(4) ?? "").split(separator: "&").filter { $0.hasPrefix("via=") && $0.count > 4 }
+        return prefix + id + event + (via.isEmpty ? "" : "?" + via.joined(separator: "&"))
+    }
+
     static func permalink(_ link: String) -> Permalink? {
-        let decoded = link.replacingOccurrences(of: "%23", with: "#")
+        let decoded = (matrixTo(link) ?? link).replacingOccurrences(of: "%23", with: "#")
         guard decoded.hasPrefix(prefix) else { return nil }
         let path = decoded.dropFirst(prefix.count).split(separator: "?", maxSplits: 1).first.map(String.init) ?? ""
         let parts = path.split(separator: "/", omittingEmptySubsequences: false).map { $0.removingPercentEncoding ?? String($0) }
@@ -33,7 +60,7 @@ enum RoomLinks {
 
     static func pillLabel(_ link: String, text: String, name: String?) -> String? {
         guard let target = permalink(link) else { return nil }
-        let bare = text == link || text.hasPrefix("http") || text.hasPrefix("matrix.to")
+        let bare = text == link || text.hasPrefix("http") || text.hasPrefix("matrix.to") || text.hasPrefix("matrix:")
         if target.eventId != nil {
             guard bare else { return nil }
             if let name { return L10n.format("link.messageIn", "#" + name) }
@@ -78,7 +105,7 @@ enum RoomLinks {
         } else if let space = roomList?.allSpaces.first(where: { $0.id == target.id }) {
             opener.open(space.id, true)
         } else {
-            preview(RoomPreviewRequest(link.replacingOccurrences(of: "%23", with: "#")))
+            preview(RoomPreviewRequest((matrixTo(link) ?? link).replacingOccurrences(of: "%23", with: "#")))
         }
     }
 }

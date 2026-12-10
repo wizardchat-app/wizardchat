@@ -1,7 +1,7 @@
 import { marked, Renderer } from 'marked';
 import DOMPurify from 'dompurify';
 import i18n from '@/i18n';
-import { parseMatrixToUrl } from './matrixTo';
+import { MATRIX_URI_RE, matrixUriToMatrixTo, parseMatrixToUrl } from './matrixTo';
 
 // Set before each parse call to pass current user context into the renderer.
 let currentMyUserId: string | null = null;
@@ -168,7 +168,7 @@ function roomPillLabel(href: string, text: string): string | null {
   const target = parseMatrixToUrl(href);
   if (target?.kind !== 'room' || target.eventId) return null;
   const label = text.trim();
-  if (!label || label === href || /^https?:\/\//.test(label)) {
+  if (!label || label === href || /^(https?:\/\/|matrix:)/i.test(label)) {
     return target.roomIdOrAlias.startsWith('#') ? target.roomIdOrAlias : null;
   }
   return label.startsWith('#') || label.startsWith('!') ? label : `#${label}`;
@@ -178,7 +178,7 @@ function eventPillLabel(href: string, text: string): string | null {
   const target = parseMatrixToUrl(href);
   if (target?.kind !== 'room' || !target.eventId) return null;
   const label = text.trim();
-  if (label && label !== href && !/^https?:\/\//.test(label)) return null;
+  if (label && label !== href && !/^(https?:\/\/|matrix:)/i.test(label)) return null;
   return target.roomIdOrAlias.startsWith('#')
     ? i18n.t('link.messageIn', { room: target.roomIdOrAlias })
     : i18n.t('link.message');
@@ -189,7 +189,7 @@ function isRoomLink(href: string): boolean {
 }
 
 function applyMentionPills(html: string, myUserId?: string): string {
-  if (!html.includes('matrix.to/#/')) return html;
+  if (!html.includes('matrix.to/#/') && !html.includes('matrix:')) return html;
 
   const tmp = document.createElement('div');
   tmp.innerHTML = html;
@@ -208,7 +208,8 @@ function applyMentionPills(html: string, myUserId?: string): string {
     }
 
     const userId = href.slice('https://matrix.to/#/'.length);
-    const displayName = a.textContent ?? userId;
+    const text = a.textContent ?? '';
+    const displayName = text && !/^matrix:/i.test(text) ? text : userId;
     const label = displayName.startsWith('@') ? displayName : `@${displayName}`;
     const isSelf = myUserId && userId === myUserId;
 
@@ -306,9 +307,10 @@ function highlightRoomMentions(html: string): string {
 }
 
 export const URL_RE = /https?:\/\/[^\s<>"')]+/g;
+const LINK_RE = new RegExp(`${URL_RE.source}|${MATRIX_URI_RE.source}`, 'gi');
 
 function autoLinkUrls(html: string): string {
-  if (!html.includes('://')) return html;
+  if (!html.includes('://') && !html.includes('matrix:')) return html;
 
   const tmp = document.createElement('div');
   tmp.innerHTML = html;
@@ -321,15 +323,15 @@ function autoLinkUrls(html: string): string {
     const textNode = node as Text;
     const parent = textNode.parentElement;
     const skip = parent && parent.closest('a, code, pre');
-    if (!skip && textNode.data && URL_RE.test(textNode.data)) {
-      URL_RE.lastIndex = 0;
+    if (!skip && textNode.data && LINK_RE.test(textNode.data)) {
+      LINK_RE.lastIndex = 0;
       const parts: Array<string | Node> = [];
       let lastIndex = 0;
       let m: RegExpExecArray | null;
-      while ((m = URL_RE.exec(textNode.data)) !== null) {
+      while ((m = LINK_RE.exec(textNode.data)) !== null) {
         if (m.index > lastIndex) parts.push(textNode.data.slice(lastIndex, m.index));
         const a = tmp.ownerDocument.createElement('a');
-        a.href = m[0];
+        a.href = matrixUriToMatrixTo(m[0]) ?? m[0];
         a.target = '_blank';
         a.rel = 'noopener noreferrer';
         a.textContent = m[0];

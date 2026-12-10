@@ -14,7 +14,21 @@ object RoomLinks {
 
     data class Permalink(val id: String, val eventId: String?)
 
-    fun permalink(url: String): Permalink? {
+    val matrixUriPattern = Regex("""matrix:(?://[^/\s]+/)?(?:u|user|r|room|roomid)/[^\s<>"')]*[^\s<>"').,!?;:]""", RegexOption.IGNORE_CASE)
+    private val matrixUriParts = Regex("""^matrix:(?://[^/]*/)?([a-z]+)/([^/?#]+)(?:/(?:e|event)/([^/?#]+))?/?(?:\?([^#]*))?$""", RegexOption.IGNORE_CASE)
+    private val matrixUriSigils = mapOf("u" to "@", "user" to "@", "r" to "#", "room" to "#", "roomid" to "!")
+
+    fun matrixTo(uri: String): String? {
+        val match = matrixUriParts.matchEntire(uri.trim()) ?: return null
+        val sigil = matrixUriSigils[match.groupValues[1].lowercase()] ?: return null
+        val id = sigil + Uri.decode(match.groupValues[2]).trimStart('@', '#', '!')
+        val event = match.groupValues[3].takeIf { it.isNotEmpty() }?.let { "/\$" + Uri.decode(it).trimStart('\$') } ?: ""
+        val via = match.groupValues[4].split('&').filter { it.startsWith("via=") && it.length > 4 }
+        return PREFIX + id + event + if (via.isEmpty()) "" else "?" + via.joinToString("&")
+    }
+
+    fun permalink(link: String): Permalink? {
+        val url = matrixTo(link) ?: link
         if (!url.startsWith(PREFIX)) return null
         val path = url.removePrefix(PREFIX).substringBefore('?')
         val parts = path.split('/').map { Uri.decode(it) }
@@ -29,7 +43,7 @@ object RoomLinks {
 
     fun pillLabel(url: String, text: String, name: String?): String? {
         val target = permalink(url) ?: return null
-        val bare = text == url || text.startsWith("http") || text.startsWith("matrix.to")
+        val bare = text == url || text.startsWith("http") || text.startsWith("matrix.to") || text.startsWith("matrix:")
         if (target.eventId != null) {
             if (!bare) return null
             if (name != null) return L10n.format("link.messageIn", "#$name")
@@ -66,7 +80,7 @@ object RoomLinks {
         val roomId = roomList?.joinedRooms?.firstOrNull { it.id == target.id || it.canonicalAlias == target.id }?.id
             ?: roomList?.allSpaces?.firstOrNull { it.id == target.id }?.id
         if (roomId == null) {
-            navigator.preview(RoomPreviewRequest.parse(url))
+            navigator.preview(RoomPreviewRequest.parse(matrixTo(url) ?: url))
             return
         }
         val isSpace = roomList?.allSpaces?.any { it.id == roomId } == true || roomList?.room(roomId)?.isSpace == true

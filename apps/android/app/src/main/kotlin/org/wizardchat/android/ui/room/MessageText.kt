@@ -62,8 +62,11 @@ object MessageText {
     private data class Match(val start: Int, val end: Int, val url: String)
 
     private fun links(text: String): List<Match> {
+        val uris = RoomLinks.matrixUriPattern.findAll(text).mapNotNull { m ->
+            RoomLinks.matrixTo(m.value)?.let { Match(m.range.first, m.range.last + 1, it) }
+        }.toList()
         val spannable = SpannableString(text)
-        if (!Linkify.addLinks(spannable, Linkify.WEB_URLS)) return emptyList()
+        if (!Linkify.addLinks(spannable, Linkify.WEB_URLS)) return uris
         return spannable.getSpans(0, spannable.length, URLSpan::class.java)
             .map { span ->
                 val start = spannable.getSpanStart(span)
@@ -71,6 +74,8 @@ object MessageText {
                 val raw = text.substring(start, end)
                 Match(start, end, if (raw.contains("://")) raw else span.url.replaceFirst("http://", "https://"))
             }
+            .filter { link -> uris.none { link.start < it.end && it.start < link.end } }
+            .plus(uris)
             .sortedBy { it.start }
     }
 

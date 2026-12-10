@@ -1324,8 +1324,18 @@ enum MessageText {
         let ns = text as NSString
         var result = AttributedString()
         var cursor = 0
-        for match in detector.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
-            guard let url = match.url else { continue }
+        let all = NSRange(location: 0, length: ns.length)
+        let uris = (RoomLinks.matrixURIPattern?.matches(in: text, range: all) ?? []).compactMap { match -> (NSRange, URL)? in
+            guard let link = RoomLinks.matrixTo(ns.substring(with: match.range)),
+                  let url = URL(string: link) ?? URL(string: link.replacingOccurrences(of: "#/#", with: "#/%23")) else { return nil }
+            return (match.range, url)
+        }
+        let detected = detector.matches(in: text, range: all).compactMap { match -> (NSRange, URL)? in
+            guard let url = match.url, !uris.contains(where: { NSIntersectionRange($0.0, match.range).length > 0 }) else { return nil }
+            return (match.range, url)
+        }
+        for match in (uris + detected).sorted(by: { $0.0.location < $1.0.location }).map({ (range: $0.0, url: $0.1) }) {
+            let url = match.url
             if match.range.location > cursor {
                 result += AttributedString(ns.substring(with: NSRange(location: cursor, length: match.range.location - cursor)))
             }
