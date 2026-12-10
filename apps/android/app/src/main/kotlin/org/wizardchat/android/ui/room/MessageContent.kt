@@ -614,7 +614,7 @@ fun FileMessageView(media: ChatEntry.MediaContent) {
             }
         }
         Spacer(Modifier.weight(0.001f))
-        if (loading) Spinner(size = WZ.SizeIcon.md) else PhIcon("download-simple", tint = theme.textMuted)
+        if (loading) Spinner(size = WZ.SizeIcon.md)
     }
 }
 

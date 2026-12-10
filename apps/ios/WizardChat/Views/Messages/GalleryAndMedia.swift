@@ -508,7 +508,7 @@ private struct EntryMenuItems: View {
 }
 
 @MainActor
-private enum ShareSheet {
+enum ShareSheet {
     static func present(items: [Any]) {
         guard let scene = UIApplication.shared.connectedScenes
             .compactMap({ $0 as? UIWindowScene }).first(where: { $0.activationState == .foregroundActive }),

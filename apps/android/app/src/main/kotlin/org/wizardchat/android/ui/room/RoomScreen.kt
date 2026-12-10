@@ -85,6 +85,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -121,6 +122,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.wizardchat.android.LocalPrefs
 import org.wizardchat.android.LocalSession
+import org.wizardchat.android.LocalMedia
 import org.wizardchat.android.matrix.ChatEntry
 import org.wizardchat.android.matrix.Emoji
 import org.wizardchat.android.matrix.MessageLayout
@@ -1711,6 +1713,18 @@ private fun MessageMenu(entry: ChatEntry, actions: MessageActions?, onDismiss: (
         if (copyableText != null) {
             item(tr("timeline.copyText"), "copy") { copyToClipboard(copyableText) }
             if (actions != null) item(tr("timeline.selectText"), "text-aa") { actions.selectText(copyableText) }
+        }
+        val attachment = entry.attachment
+        val loader = LocalMedia.current
+        if (attachment != null && loader != null && (canSaveToDownloads || entry.kind is ChatEntry.Kind.Image)) {
+            val context = LocalContext.current
+            val scope = rememberCoroutineScope()
+            item(tr("common.download"), "download-simple") {
+                scope.launch {
+                    val file = runCatching { loader.file(attachment.source, attachment.filename) }.getOrNull()
+                    if (file == null) CopyToast.show(L10n.format("common.somethingWentWrong")) else downloadMedia(context, attachment, file)
+                }
+            }
         }
         if (actions != null && eventId != null) {
             item(tr("common.copyLink"), "link-simple") {

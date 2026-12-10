@@ -121,6 +121,15 @@ data class ChatEntry(
     val copyableText: String?
         get() = if (kind is Kind.Message) summary.ifEmpty { null } else editableText?.ifEmpty { null }
 
+    val attachment: MediaContent?
+        get() = when (val kind = kind) {
+            is Kind.Image -> kind.media
+            is Kind.Video -> kind.media
+            is Kind.File -> kind.media
+            is Kind.Audio -> kind.media
+            else -> null
+        }
+
     /** `duration` is in seconds */
     data class MediaContent(
         val source: MediaSource,

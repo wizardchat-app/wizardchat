@@ -232,10 +232,7 @@ struct FileMessageView: View {
     @State private var loading = false
 
     var body: some View {
-        Button {
-            Task { await open() }
-        } label: {
-            HStack(spacing: WZ.Space.space5) {
+        HStack(spacing: WZ.Space.space5) {
                 Image("ph-file-regular")
                     .font(.system(size: WZ.SizeIcon.lg))
                     .foregroundStyle(theme.accent)
@@ -253,17 +250,13 @@ struct FileMessageView: View {
                     }
                 }
                 Spacer(minLength: 0)
-                if loading { ProgressView() } else {
-                    Image("ph-download-simple-regular")
-                        .font(.system(size: WZ.SizeIcon.md))
-                        .foregroundStyle(theme.textMuted)
-                }
-            }
-            .padding(WZ.Space.space4)
-            .frame(maxWidth: WZ.Size.sidebar)
-            .background(theme.fill, in: RoundedRectangle(cornerRadius: WZ.Radius.lg, style: .continuous))
+                if loading { ProgressView() }
         }
-        .buttonStyle(.plain)
+        .padding(WZ.Space.space4)
+        .frame(maxWidth: WZ.Size.sidebar)
+        .background(theme.fill, in: RoundedRectangle(cornerRadius: WZ.Radius.lg, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: WZ.Radius.lg, style: .continuous))
+        .onTapGesture { Task { await open() } }
         .quickLookPreview($previewURL)
     }
 

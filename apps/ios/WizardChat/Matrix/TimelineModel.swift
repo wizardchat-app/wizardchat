@@ -49,6 +49,14 @@ struct ChatEntry: Identifiable {
         return caption
     }
 
+    var attachment: MediaContent? {
+        switch kind {
+        case .image(let media), .video(let media), .file(let media): media
+        case .audio(let media, _, _): media
+        default: nil
+        }
+    }
+
     var copyableText: String? {
         if case .message = kind { return summary.isEmpty ? nil : summary }
         guard let caption = editableText, !caption.isEmpty else { return nil }

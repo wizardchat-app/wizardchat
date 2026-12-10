@@ -37,6 +37,7 @@ struct MessageMenuOverlay: View {
     @EnvironmentObject private var recentEmoji: RecentEmoji
     @EnvironmentObject private var prefs: AppPreferences
     @Environment(\.theme) private var theme
+    @Environment(\.mediaLoader) private var mediaLoader
     @State private var shown = false
     @State private var capsuleHeight: CGFloat = 0
     @State private var contentHeight: CGFloat = 0
@@ -230,6 +231,14 @@ struct MessageMenuOverlay: View {
         if let text = entry.copyableText {
             middle.append(.init(title: String(localized: "timeline.copyText"), icon: "ph-copy-regular") { copyToClipboard(text) })
             middle.append(.init(title: String(localized: "timeline.selectText"), icon: "ph-text-aa-regular") { actions.selectText(entry) })
+        }
+        if let media = entry.attachment, let mediaLoader {
+            middle.append(.init(title: String(localized: "desktopPicker.share"), icon: "ph-export-regular") {
+                Task {
+                    guard let file = try? await mediaLoader.file(for: media.source, filename: media.filename, mimetype: media.mimetype) else { return }
+                    ShareSheet.present(items: [file])
+                }
+            })
         }
         if let eventId = entry.eventId {
             let link = RoomLinks.eventLink(roomId: actions.roomId, eventId: eventId, sender: entry.sender)
