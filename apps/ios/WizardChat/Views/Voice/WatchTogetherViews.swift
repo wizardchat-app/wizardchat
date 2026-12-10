@@ -811,7 +811,7 @@ struct WatchStageView: View {
                     Label(menu: String(localized: "call.watchTogether.stopForEveryone"), icon: "ph-stop-fill", destructive: true)
                 }
             } label: {
-                WatchRoundIcon(icon: "ph-dots-three-vertical-bold")
+                WatchRoundIcon(icon: "ph-dots-three-bold")
             }
             .menuOrder(.fixed)
             .tint(theme.textPrimary)

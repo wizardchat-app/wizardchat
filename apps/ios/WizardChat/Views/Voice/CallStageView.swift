@@ -848,7 +848,7 @@ extension Color {
 
 struct TileMenuLabel: View {
     var body: some View {
-        Image("ph-dots-three-vertical-bold")
+        Image("ph-dots-three-bold")
             .font(.system(size: 16, weight: .bold))
             .foregroundStyle(.white)
             .frame(width: 28, height: 28)
