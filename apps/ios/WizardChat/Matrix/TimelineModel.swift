@@ -143,6 +143,7 @@ struct ChatEntry: Identifiable {
     var readAt: [String: Date] = [:]
     var sendFailed = false
     var replyTo: ReplyQuote?
+    var isForwarded = false
     var isEditable = false
     var allowsActions: Bool {
         switch kind {
@@ -748,6 +749,7 @@ final class TimelineModel: ObservableObject {
         entry.isEditable = event.isEditable
         entry.thread = event.thread
         entry.replyTo = event.inReplyTo.map(Self.quote)
+        entry.isForwarded = event.forwarded
         entry.reactions = event.reactions.map {
             .init(key: $0.key, count: $0.count, reactedByMe: $0.mine, senders: $0.senders)
         }

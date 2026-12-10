@@ -98,3 +98,66 @@ export const footerHint = style({
   alignItems: 'center',
   gap: '4px',
 });
+
+export const checkOn = style({
+  color: vars.color.accent,
+  flexShrink: 0,
+});
+
+export const checkOff = style({
+  color: vars.color.textMuted,
+  flexShrink: 0,
+});
+
+export const forwardCompose = style({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '8px',
+  padding: '12px 16px',
+  borderTop: `1px solid ${vars.color.border}`,
+  flexShrink: 0,
+});
+
+export const forwardPreview = style({
+  borderInlineStart: `3px solid ${vars.color.accent}`,
+  paddingInlineStart: '8px',
+  borderRadius: vars.radius.xs,
+  color: vars.color.textMuted,
+  fontSize: vars.font.size.sm,
+});
+
+export const forwardPreviewLabel = style({
+  display: 'flex',
+  alignItems: 'center',
+  gap: '4px',
+  fontStyle: 'italic',
+});
+
+export const forwardPreviewBody = style({
+  color: vars.color.textPrimary,
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+});
+
+export const forwardRow = style({
+  display: 'flex',
+  alignItems: 'center',
+  gap: '8px',
+});
+
+export const forwardInput = style({
+  flex: 1,
+  minWidth: 0,
+  background: vars.color.bgInput,
+  border: `1px solid ${vars.color.border}`,
+  borderRadius: vars.radius.md,
+  padding: '8px 12px',
+  font: 'inherit',
+  fontSize: vars.font.size.md,
+  color: vars.color.textPrimary,
+  outline: 'none',
+  selectors: {
+    '&:focus': { borderColor: vars.color.accent },
+  },
+});

@@ -1,11 +1,17 @@
 package org.wizardchat.android.ui.room
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -21,12 +27,12 @@ import org.wizardchat.android.ui.CloseButton
 import org.wizardchat.android.LocalSession
 import org.wizardchat.android.matrix.displayName
 import org.wizardchat.android.ui.Avatar
-import org.wizardchat.android.ui.BarTextButton
 import org.wizardchat.android.ui.CopyToast
 import org.wizardchat.android.ui.GroupedSection
 import org.wizardchat.android.ui.L10n
 import org.wizardchat.android.ui.RowDivider
-import org.wizardchat.android.ui.Spinner
+import org.wizardchat.android.ui.PrimaryButton
+import org.wizardchat.android.ui.WizardTextField
 import org.wizardchat.android.ui.WizardSheet
 import org.wizardchat.android.ui.WizardSearchField
 import org.wizardchat.android.ui.people.FormList
@@ -39,13 +45,15 @@ import org.wizardchat.android.ui.tr
 import org.wizardchat.core.RoomSummary
 import org.wizardchat.tokens.WZ
 
-/** Picks a room or DM to forward a message to */
+/** Picks rooms or DMs to forward a message to, with an optional message */
 @Composable
-internal fun ForwardSheet(fromRoomId: String, eventId: String, onDismiss: () -> Unit) {
+internal fun ForwardSheet(fromRoomId: String, eventId: String, preview: String, onDismiss: () -> Unit) {
     val session = LocalSession.current
     val scope = rememberCoroutineScope()
     var search by remember { mutableStateOf("") }
-    var sendingTo by remember { mutableStateOf<String?>(null) }
+    var selected by remember { mutableStateOf(listOf<String>()) }
+    var message by remember { mutableStateOf("") }
+    var sending by remember { mutableStateOf(false) }
     val query = search.trim()
     val eligible = session.roomList?.joinedRooms.orEmpty()
         .filter { !it.isInvite && !it.isSpace && (it.isDirect || !it.isVoice) }
@@ -60,18 +68,23 @@ internal fun ForwardSheet(fromRoomId: String, eventId: String, onDismiss: () -> 
         eligible.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.displayName })
     }
 
-    fun forward(toRoomId: String) {
-        if (sendingTo != null) return
+    fun toggle(roomId: String) {
+        selected = if (roomId in selected) selected - roomId else selected + roomId
+    }
+
+    fun send() {
+        if (sending || selected.isEmpty()) return
         val client = session.client ?: return
-        sendingTo = toRoomId
+        val text = message.trim().ifEmpty { null }
+        sending = true
         scope.launch {
             try {
-                client.forwardEvent(fromRoomId, eventId, toRoomId)
+                for (roomId in selected) client.forwardEvent(fromRoomId, eventId, roomId, text)
                 onDismiss()
             } catch (e: Exception) {
                 CopyToast.show(L10n.format("timeline.forwardFailed", errorText(e)))
             } finally {
-                sendingTo = null
+                sending = false
             }
         }
     }
@@ -93,9 +106,9 @@ internal fun ForwardSheet(fromRoomId: String, eventId: String, onDismiss: () -> 
                             Row(
                                 Modifier
                                     .fillMaxWidth()
-                                    .clickable(enabled = sendingTo == null) { forward(room.id) }
+                                    .clickable(enabled = !sending) { toggle(room.id) }
                                     .heightIn(min = WZ.Space.space11)
-                                    .padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space4),
+                                    .padding(start = WZ.Space.space5, end = WZ.Space.space2, top = WZ.Space.space2, bottom = WZ.Space.space2),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
                             ) {
@@ -108,11 +121,32 @@ internal fun ForwardSheet(fromRoomId: String, eventId: String, onDismiss: () -> 
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
-                                if (sendingTo == room.id) Spinner()
+                                Checkbox(
+                                    room.id in selected,
+                                    onCheckedChange = null,
+                                    colors = CheckboxDefaults.colors(checkedColor = theme.accent, uncheckedColor = theme.textMuted),
+                                )
                             }
                         }
                     }
                 }
+            }
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .background(theme.groupedBackground)
+                    .imePadding()
+                    .navigationBarsPadding()
+                    .padding(WZ.Space.space6),
+                verticalArrangement = Arrangement.spacedBy(WZ.Space.space4),
+            ) {
+                if (preview.isNotEmpty()) {
+                    ForwardedFrame(true) {
+                        Text(preview, style = wizardFont(WZ.FontSize.md), color = theme.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                WizardTextField(message, { message = it }, tr("timeline.forwardMessagePlaceholder"), singleLine = false, enabled = !sending)
+                PrimaryButton(tr("common.send"), ::send, enabled = selected.isNotEmpty() && !sending, loading = sending)
             }
         }
     }

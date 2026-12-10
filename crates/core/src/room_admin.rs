@@ -911,28 +911,79 @@ impl WizardClient {
         Ok(versions)
     }
 
-    /// Sends a copy of a message to another room (without its replies, threads or edits).
+    /// Sends a copy of a message (as last edited, without replies or threads) to another room,
+    /// marked as forwarded, followed by an optional message.
     pub async fn forward_event(
         &self,
         from_room_id: &str,
         event_id: &str,
         to_room_id: &str,
+        message: Option<String>,
     ) -> Result<()> {
         let source = self.event_source(from_room_id, event_id).await?;
         let event = source.decrypted.unwrap_or(source.original);
         let event_type =
             str_of(&event, "/type").ok_or_else(|| Error::InvalidId("no event type".into()))?;
-        let mut content = event.get("content").cloned().unwrap_or_else(|| json!({}));
-        if let Some(obj) = content.as_object_mut() {
-            obj.remove("m.relates_to");
-            obj.remove("m.new_content");
-            if let Some(Value::Object(mentions)) = obj.get_mut("m.mentions") {
-                mentions.clear();
-            }
+        let edit = self.latest_edit(from_room_id, event_id, &event).await;
+        self.send_event(
+            to_room_id,
+            &event_type,
+            forwarded_content(&event, edit.as_ref()),
+        )
+        .await?;
+        if let Some(message) = message.filter(|m| !m.trim().is_empty()) {
+            use matrix_sdk::ruma::events::room::message::RoomMessageEventContent;
+            self.room(to_room_id)?
+                .send(RoomMessageEventContent::text_markdown(message.trim()))
+                .await?;
         }
-        self.send_event(to_room_id, &event_type, content).await?;
         Ok(())
     }
+
+    async fn latest_edit(&self, room_id: &str, event_id: &str, event: &Value) -> Option<Value> {
+        use matrix_sdk::{
+            room::{IncludeRelations, RelationsOptions},
+            ruma::{api::Direction, events::relation::RelationType, uint},
+        };
+        let sender = str_of(event, "/sender");
+        let relations = self
+            .room(room_id)
+            .ok()?
+            .relations(
+                OwnedEventId::try_from(event_id).ok()?,
+                RelationsOptions {
+                    dir: Direction::Backward,
+                    limit: Some(uint!(20)),
+                    include_relations: IncludeRelations::RelationsOfType(RelationType::Replacement),
+                    ..Default::default()
+                },
+            )
+            .await
+            .ok()?;
+        relations
+            .chunk
+            .iter()
+            .filter_map(|e| e.raw().deserialize_as_unchecked::<Value>().ok())
+            .filter(|edit| str_of(edit, "/sender") == sender)
+            .max_by_key(|edit| edit.get("origin_server_ts").and_then(Value::as_u64))
+    }
+}
+
+pub const FORWARDED_KEY: &str = "org.wizardchat.forwarded";
+
+fn forwarded_content(event: &Value, latest_edit: Option<&Value>) -> Value {
+    let mut content = latest_edit
+        .and_then(|edit| edit.pointer("/content/m.new_content"))
+        .or_else(|| event.get("content"))
+        .cloned()
+        .unwrap_or_else(|| json!({}));
+    if let Some(obj) = content.as_object_mut() {
+        obj.remove("m.relates_to");
+        obj.remove("m.new_content");
+        obj.insert("m.mentions".into(), json!({}));
+        obj.insert(FORWARDED_KEY.into(), json!(true));
+    }
+    content
 }
 
 /// A room tag with its sort order (favourites, low priority, custom `u.*` tags)
@@ -1161,6 +1212,38 @@ impl WizardClient {
             result?;
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod forward_tests {
+    use super::*;
+
+    #[test]
+    fn forwarded_content_is_marked_and_loses_relations_and_mentions() {
+        let event = json!({"content": {
+            "msgtype": "m.text", "body": "hi",
+            "m.relates_to": {"m.in_reply_to": {"event_id": "$a"}},
+            "m.mentions": {"user_ids": ["@b:x"]}
+        }});
+        assert_eq!(
+            forwarded_content(&event, None),
+            json!({"msgtype": "m.text", "body": "hi", "m.mentions": {}, FORWARDED_KEY: true})
+        );
+    }
+
+    #[test]
+    fn forwarded_content_uses_the_latest_edit() {
+        let event = json!({"content": {"msgtype": "m.text", "body": "old"}});
+        let edit = json!({"content": {
+            "msgtype": "m.text", "body": "* new",
+            "m.new_content": {"msgtype": "m.text", "body": "new"},
+            "m.relates_to": {"rel_type": "m.replace", "event_id": "$a"}
+        }});
+        assert_eq!(
+            forwarded_content(&event, Some(&edit)),
+            json!({"msgtype": "m.text", "body": "new", "m.mentions": {}, FORWARDED_KEY: true})
+        );
     }
 }
 

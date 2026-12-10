@@ -231,7 +231,7 @@ fun RoomScreen(room: RoomSummary, client: WizardClient, onBack: () -> Unit, thre
     var replacementRoom by remember { mutableStateOf<String?>(null) }
     var reporting by remember { mutableStateOf<ChatEntry?>(null) }
     var deleting by remember { mutableStateOf<ChatEntry?>(null) }
-    var forwarding by remember { mutableStateOf<String?>(null) }
+    var forwarding by remember { mutableStateOf<ChatEntry?>(null) }
     var sourceText by remember { mutableStateOf<String?>(null) }
     var selectingText by remember { mutableStateOf<String?>(null) }
     var editHistory by remember { mutableStateOf<List<MessageVersion>?>(null) }
@@ -428,7 +428,7 @@ fun RoomScreen(room: RoomSummary, client: WizardClient, onBack: () -> Unit, thre
         report = { reporting = it },
         viewSource = { entry -> scope.launch { sourceText = timeline.source(entry) } },
         selectText = { selectingText = it },
-        forward = { entry -> forwarding = entry.eventId },
+        forward = { entry -> if (entry.eventId != null) forwarding = entry },
         editHistory = { entry ->
             val eventId = entry.eventId
             if (eventId != null) {
@@ -591,7 +591,7 @@ fun RoomScreen(room: RoomSummary, client: WizardClient, onBack: () -> Unit, thre
     sourceText?.let { SourceSheet(it) { sourceText = null } }
     selectingText?.let { SelectTextSheet(it) { selectingText = null } }
     editHistory?.let { EditHistorySheet(it) { editHistory = null } }
-    forwarding?.let { eventId -> ForwardSheet(room.id, eventId) { forwarding = null } }
+    forwarding?.let { entry -> ForwardSheet(room.id, entry.eventId.orEmpty(), entry.summary) { forwarding = null } }
     deleting?.let { entry ->
         ConfirmDialog(
             title = tr("timeline.deleteMessage"),
@@ -1131,7 +1131,9 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
                         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3)) {
                             val sending = entry.isSending && !entry.sendFailed
                             Box(Modifier.weight(1f, fill = false).alpha(if (sending) 0.5f else 1f), contentAlignment = Alignment.Center) {
-                                MessageContent(entry, actions, isPrivateRoom, isText)
+                                ForwardedFrame(entry.isForwarded && entry.allowsActions) {
+                                    MessageContent(entry, actions, isPrivateRoom, isText)
+                                }
                             }
                             if (entry.sendFailed) {
                                 Box {

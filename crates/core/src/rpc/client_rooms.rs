@@ -224,8 +224,8 @@ rpc_methods! {
             this.edit_history(&room_id, &event_id).await
         }
 
-        call fn forwardEvent(from_room_id: String, event_id: String, to_room_id: String) -> () {
-            this.forward_event(&from_room_id, &event_id, &to_room_id).await
+        call fn forwardEvent(from_room_id: String, event_id: String, to_room_id: String, message: Option<String>) -> () {
+            this.forward_event(&from_room_id, &event_id, &to_room_id, message).await
         }
 
         call fn emailAddresses() -> Vec<ThirdPartyId> {

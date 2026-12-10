@@ -139,8 +139,9 @@ export const addRoomToSpaceAtom = atom<AddRoomToSpaceState | null>(null);
 
 export interface ForwardMessageState {
   open: boolean;
-  eventType: string;
-  content: Record<string, unknown>;
+  roomId: string;
+  eventId: string;
+  preview: string;
 }
 export const forwardMessageAtom = atom<ForwardMessageState | null>(null);
 

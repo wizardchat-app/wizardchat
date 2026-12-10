@@ -2662,6 +2662,8 @@ public enum TimelineEntry: Codable, Hashable, Sendable {
         /// Set on messages that started a thread
         public var thread: ThreadSummaryView?
         public var edited: Bool
+        /// Sent with "Forward"
+        public var forwarded: Bool
         public var reactions: [Reaction]
         public var sendState: SendState?
         /// Who has read up to here (their latest receipt is on this message)
@@ -2671,7 +2673,7 @@ public enum TimelineEntry: Codable, Hashable, Sendable {
         /// Why sending failed, when `sendState` is `failed`
         public var sendError: String?
 
-        public init(id: String, itemKey: String, eventId: String? = nil, sender: String, senderName: String? = nil, senderAvatar: String? = nil, timestamp: Int, isOwn: Bool, isEditable: Bool, content: EntryContent, inReplyTo: ReplyPreview? = nil, threadRoot: String? = nil, thread: ThreadSummaryView? = nil, edited: Bool, reactions: [Reaction], sendState: SendState? = nil, readBy: [ReadReceiptView], mentions: MentionsView? = nil, sendError: String? = nil) {
+        public init(id: String, itemKey: String, eventId: String? = nil, sender: String, senderName: String? = nil, senderAvatar: String? = nil, timestamp: Int, isOwn: Bool, isEditable: Bool, content: EntryContent, inReplyTo: ReplyPreview? = nil, threadRoot: String? = nil, thread: ThreadSummaryView? = nil, edited: Bool, forwarded: Bool, reactions: [Reaction], sendState: SendState? = nil, readBy: [ReadReceiptView], mentions: MentionsView? = nil, sendError: String? = nil) {
             self.id = id
             self.itemKey = itemKey
             self.eventId = eventId
@@ -2686,6 +2688,7 @@ public enum TimelineEntry: Codable, Hashable, Sendable {
             self.threadRoot = threadRoot
             self.thread = thread
             self.edited = edited
+            self.forwarded = forwarded
             self.reactions = reactions
             self.sendState = sendState
             self.readBy = readBy
@@ -3823,8 +3826,8 @@ public final class WizardClient: Remote, @unchecked Sendable {
         try await call("WizardClient.editHistory", [.value(roomId), .value(eventId)])
     }
 
-    public func forwardEvent(fromRoomId: String, eventId: String, toRoomId: String) async throws {
-        _ = try await call("WizardClient.forwardEvent", [.value(fromRoomId), .value(eventId), .value(toRoomId)]) as Empty
+    public func forwardEvent(fromRoomId: String, eventId: String, toRoomId: String, message: String? = nil) async throws {
+        _ = try await call("WizardClient.forwardEvent", [.value(fromRoomId), .value(eventId), .value(toRoomId), .value(message)]) as Empty
     }
 
     public func emailAddresses() async throws -> [ThirdPartyId] {

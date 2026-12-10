@@ -138,7 +138,7 @@ async fn main() -> Result<(), BoxError> {
     me.report_event(&room, &event_id, Some("test report"))
         .await?;
     let target = me.create_room("Forward target").await?;
-    me.forward_event(&room, &event_id, &target).await?;
+    me.forward_event(&room, &event_id, &target, None).await?;
     println!("view source, report, forward");
 
     let mxc = me.upload_media(PIXEL.to_vec(), "image/png").await?;

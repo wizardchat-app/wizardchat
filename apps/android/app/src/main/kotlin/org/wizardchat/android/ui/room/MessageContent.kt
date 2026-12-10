@@ -937,6 +937,26 @@ fun PollMessageView(poll: ChatEntry.PollContent, isOwn: Boolean, onVote: (String
 }
 
 @Composable
+fun ForwardedFrame(forwarded: Boolean, content: @Composable () -> Unit) {
+    if (!forwarded) return content()
+    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4)) {
+        Box(Modifier.width(WZ.Space.space1).fillMaxHeight().background(theme.accent, CircleShape))
+        Column(verticalArrangement = Arrangement.spacedBy(WZ.Space.space1)) {
+            ForwardedLabel()
+            content()
+        }
+    }
+}
+
+@Composable
+fun ForwardedLabel() {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space2)) {
+        PhIcon("arrow-bend-up-right", tint = theme.textMuted, size = WZ.SizeIcon.xs)
+        Text(tr("timeline.forwarded"), style = wizardFont(WZ.FontSize.sm).copy(fontStyle = FontStyle.Italic), color = theme.textMuted)
+    }
+}
+
+@Composable
 fun ReplyQuoteView(quote: ChatEntry.ReplyQuote, isPrivateRoom: Boolean = true, modifier: Modifier = Modifier) {
     val kind = quote.mediaKind
     val media = quote.media

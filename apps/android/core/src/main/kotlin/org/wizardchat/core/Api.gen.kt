@@ -1705,6 +1705,8 @@ sealed interface TimelineEntry {
         /** Set on messages that started a thread */
         val thread: ThreadSummaryView? = null,
         val edited: Boolean,
+        /** Sent with "Forward" */
+        val forwarded: Boolean,
         val reactions: List<Reaction>,
         val sendState: SendState? = null,
         /** Who has read up to here (their latest receipt is on this message) */
@@ -2627,8 +2629,8 @@ class WizardClient(handle: Long, props: JsonObject) : Remote(handle, props) {
     suspend fun editHistory(roomId: String, eventId: String): List<MessageVersion> =
         Runtime.call("WizardClient.editHistory", handle, listOf(Arg.value<String>(roomId), Arg.value<String>(eventId)))
 
-    suspend fun forwardEvent(fromRoomId: String, eventId: String, toRoomId: String) {
-        Runtime.callUnit("WizardClient.forwardEvent", handle, listOf(Arg.value<String>(fromRoomId), Arg.value<String>(eventId), Arg.value<String>(toRoomId)))
+    suspend fun forwardEvent(fromRoomId: String, eventId: String, toRoomId: String, message: String? = null) {
+        Runtime.callUnit("WizardClient.forwardEvent", handle, listOf(Arg.value<String>(fromRoomId), Arg.value<String>(eventId), Arg.value<String>(toRoomId), Arg.value<String?>(message)))
     }
 
     suspend fun emailAddresses(): List<ThirdPartyId> =

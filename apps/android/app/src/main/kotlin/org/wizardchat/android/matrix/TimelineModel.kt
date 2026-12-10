@@ -70,6 +70,7 @@ data class ChatEntry(
     val readAt: Map<String, Instant> = emptyMap(),
     val sendFailed: Boolean = false,
     val replyTo: ReplyQuote? = null,
+    val isForwarded: Boolean = false,
     val isEditable: Boolean = false,
     val isGrouped: Boolean = false,
     val spoilers: List<String> = emptyList(),
@@ -840,6 +841,7 @@ class TimelineModel(
                 isEditable = event.isEditable,
                 thread = event.thread,
                 replyTo = event.inReplyTo?.let(::quote),
+                isForwarded = event.forwarded,
                 reactions = event.reactions.map {
                     ChatEntry.ReactionGroup(it.key, it.count.toInt(), it.mine, it.senders)
                 },

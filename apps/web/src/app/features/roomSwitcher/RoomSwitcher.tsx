@@ -7,6 +7,8 @@ import {
   SpeakerHighIcon,
   StackIcon,
   CubeIcon,
+  CheckCircleIcon,
+  CircleIcon,
 } from '@phosphor-icons/react';
 import { ArrowBendUpRightIcon } from '@/app/components/icons/directional';
 import type { SpaceNode } from '@wizardchat/core';
@@ -20,6 +22,7 @@ import {
 import { useToast } from '@/app/hooks/useToast';
 import { getErrorMessage } from '@/util/error';
 import { Avatar } from '@/app/components/Avatar';
+import { Button } from '@/app/components/Button/Button';
 import { Dialog } from '@/app/components/Dialog/Dialog';
 import { KeyCaps } from '@/app/components/KeyCaps';
 import { EmptyState } from '@/app/components/EmptyState';
@@ -95,23 +98,26 @@ async function addToSpace(
 }
 
 async function forwardMessage(
-  entry: RoomEntry,
+  roomIds: string[],
   state: ForwardMessageState,
+  message: string,
   toast: ReturnType<typeof useToast>,
-  setLoadingId: (id: string | null) => void,
-  setForwardState: (state: null) => void,
+  setSending: (sending: boolean) => void,
+  close: () => void,
   t: (key: string, opts?: Record<string, unknown>) => string
 ) {
   const client = getMatrixClientOrNull();
-  if (!client) return;
-  setLoadingId(entry.roomId);
+  if (!client || roomIds.length === 0) return;
+  setSending(true);
   try {
-    await client.sendEvent(entry.roomId, state.eventType, state.content);
-    setForwardState(null);
+    for (const roomId of roomIds) {
+      await client.forwardEvent(state.roomId, state.eventId, roomId, message.trim() || null);
+    }
+    close();
   } catch (err) {
     toast.error(t('timeline.forwardFailed', { error: getErrorMessage(err) }));
   } finally {
-    setLoadingId(null);
+    setSending(false);
   }
 }
 
@@ -125,6 +131,9 @@ export function RoomSwitcher() {
   const [query, setQuery] = useState('');
   const [highlightedIndex, setHighlightedIndex] = useState(0);
   const [loadingId, setLoadingId] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [message, setMessage] = useState('');
+  const [sending, setSending] = useState(false);
   const listboxId = useId();
 
   const client = getMatrixClientOrNull();
@@ -141,19 +150,30 @@ export function RoomSwitcher() {
     setQuery('');
     setHighlightedIndex(0);
     setLoadingId(null);
+    setSelected([]);
+    setMessage('');
   }, [setAddState, setForwardState, forwardState, addState]);
 
   const select = useCallback(
     (entry: RoomEntry) => {
       if (loadingId) return;
       if (forwardState?.open) {
-        void forwardMessage(entry, forwardState, toast, setLoadingId, setForwardState, t);
+        setSelected((ids) =>
+          ids.includes(entry.roomId)
+            ? ids.filter((id) => id !== entry.roomId)
+            : [...ids, entry.roomId]
+        );
       } else if (addState?.open) {
         void addToSpace(entry, addState, toast, setLoadingId, setAddState, t);
       }
     },
-    [loadingId, forwardState, addState, toast, setForwardState, setAddState, t]
+    [loadingId, forwardState, addState, toast, setAddState, t]
   );
+
+  const sendForward = useCallback(() => {
+    if (!forwardState?.open || sending) return;
+    void forwardMessage(selected, forwardState, message, toast, setSending, close, t);
+  }, [forwardState, sending, selected, message, toast, close, t]);
 
   const entries = useRoomEntries();
   const graph = useSpaceGraph();
@@ -209,6 +229,7 @@ export function RoomSwitcher() {
         close();
         return;
       }
+      if ((e.target as HTMLElement | null)?.dataset.forwardMessage && e.key !== 'Escape') return;
       if (e.key === 'ArrowDown') {
         e.preventDefault();
         setHighlightedIndex((i) => Math.min(i + 1, displayed.length - 1));
@@ -220,6 +241,7 @@ export function RoomSwitcher() {
         return;
       }
       if (e.key === 'Enter') {
+        if ((e.target as HTMLElement | null)?.dataset.forwardMessage) return;
         e.preventDefault();
         const entry = displayed[highlightedIndex];
         if (entry) select(entry);
@@ -314,7 +336,9 @@ export function RoomSwitcher() {
                 key={entry.roomId}
                 id={`${listboxId}-option-${idx}`}
                 role="option"
-                aria-selected={idx === highlightedIndex}
+                aria-selected={
+                  inForwardMode ? selected.includes(entry.roomId) : idx === highlightedIndex
+                }
                 aria-disabled={isPending}
                 tabIndex={-1}
                 className={entryClass}
@@ -347,11 +371,57 @@ export function RoomSwitcher() {
                 <span className={css.resultName}>
                   <HighlightedText text={entry.name} query={searchText} />
                 </span>
+                {inForwardMode &&
+                  (selected.includes(entry.roomId) ? (
+                    <CheckCircleIcon size={22} weight="fill" className={css.checkOn} />
+                  ) : (
+                    <CircleIcon size={22} className={css.checkOff} />
+                  ))}
               </div>
             );
           })
         )}
       </div>
+      {inForwardMode && (
+        <div className={css.forwardCompose}>
+          {forwardState.preview && (
+            <div className={css.forwardPreview}>
+              <div className={css.forwardPreviewLabel}>
+                <ArrowBendUpRightIcon size={14} />
+                {t('timeline.forwarded')}
+              </div>
+              <div className={css.forwardPreviewBody} dir="auto">
+                {forwardState.preview}
+              </div>
+            </div>
+          )}
+          <div className={css.forwardRow}>
+            <input
+              className={css.forwardInput}
+              type="text"
+              placeholder={t('timeline.forwardMessagePlaceholder')}
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  sendForward();
+                }
+              }}
+              data-forward-message="true"
+              dir="auto"
+            />
+            <Button
+              size="sm"
+              disabled={selected.length === 0}
+              loading={sending}
+              onClick={sendForward}
+            >
+              {t('common.send')}
+            </Button>
+          </div>
+        </div>
+      )}
       {keyboardHints && (
         <div className={css.footer}>
           <span className={css.footerHint}>

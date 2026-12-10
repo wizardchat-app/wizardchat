@@ -71,7 +71,7 @@ struct RoomView: View {
     @State private var deleting: ChatEntry?
     @State private var reportReason = ""
     @State private var sourceText: IdentifiedString?
-    @State private var forwarding: IdentifiedString?
+    @State private var forwarding: ForwardTarget?
     @State private var editHistory: EditHistory?
     @State private var selectingText: IdentifiedString?
     @State private var linkPreviews: LinkPreviewLoader?
@@ -289,7 +289,7 @@ struct RoomView: View {
             }
         }
         .sheet(item: $sourceText) { source in SourceView(json: source.id) }
-        .sheet(item: $forwarding) { forwarding in ForwardSheet(fromRoomId: room.id, eventId: forwarding.id) }
+        .sheet(item: $forwarding) { forwarding in ForwardSheet(fromRoomId: room.id, eventId: forwarding.id, preview: forwarding.preview) }
         .sheet(item: $editHistory) { history in EditHistoryView(versions: history.versions) }
         .sheet(item: $selectingText) { text in SelectTextView(text: text.id) }
         .alert(String(localized: "timeline.deleteMessage"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
@@ -422,7 +422,7 @@ struct RoomView: View {
             togglePin: { entry in Task { await timeline.togglePin(entry) } },
             report: { reporting = $0 },
             viewSource: { entry in Task { sourceText = await timeline.source(of: entry).map(IdentifiedString.init) } },
-            forward: { entry in forwarding = entry.eventId.map(IdentifiedString.init) },
+            forward: { entry in forwarding = entry.eventId.map { ForwardTarget(id: $0, preview: entry.summary) } },
             editHistory: { entry in
                 guard let eventId = entry.eventId else { return }
                 Task {
@@ -889,7 +889,7 @@ struct MessageRow: View {
                             }
                     }
                     HStack(alignment: .bottom, spacing: WZ.Space.space3) {
-                        messageContent
+                        forwardedFrame
                             .opacity(entry.isSending && !entry.sendFailed ? 0.5 : 1)
                         if entry.sendFailed {
                             Button { showFailed = true } label: {
@@ -953,6 +953,29 @@ struct MessageRow: View {
     }
 
     private var onAccent: Bool { isClassic && entry.isOwn && theme.colorScheme == .dark }
+
+    @ViewBuilder
+    private var forwardedFrame: some View {
+        if entry.isForwarded && entry.allowsActions {
+            HStack(spacing: WZ.Space.space4) {
+                Capsule().fill(theme.accent).frame(width: WZ.Space.space1)
+                VStack(alignment: .leading, spacing: WZ.Space.space1) {
+                    Label {
+                        Text(String(localized: "timeline.forwarded")).italic()
+                    } icon: {
+                        Image("ph-arrow-bend-up-right-regular")
+                    }
+                    .labelStyle(.titleAndIcon)
+                    .font(.wizard(WZ.FontSize.sm * scale))
+                    .foregroundStyle(theme.textMuted)
+                    messageContent
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        } else {
+            messageContent
+        }
+    }
 
     @ViewBuilder
     private var messageContent: some View {

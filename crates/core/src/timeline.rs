@@ -29,6 +29,7 @@ use serde::Serialize;
 
 use crate::{
     content::{content_of, reply_preview, EntryContent, ReplyPreview},
+    room_admin::FORWARDED_KEY,
     Error, ListDiff, Result, WizardClient,
 };
 
@@ -58,6 +59,8 @@ pub enum TimelineEntry {
         /// Set on messages that started a thread
         thread: Option<ThreadSummaryView>,
         edited: bool,
+        /// Sent with "Forward"
+        forwarded: bool,
         reactions: Vec<Reaction>,
         send_state: Option<SendState>,
         /// Who has read up to here (their latest receipt is on this message)
@@ -275,6 +278,11 @@ fn event_entry(
                 }
             }),
         edited,
+        forwarded: event
+            .original_json()
+            .and_then(|raw| raw.deserialize_as_unchecked::<serde_json::Value>().ok())
+            .and_then(|raw| raw.pointer(&format!("/content/{FORWARDED_KEY}"))?.as_bool())
+            .unwrap_or(false),
         reactions,
         send_state,
         read_by,

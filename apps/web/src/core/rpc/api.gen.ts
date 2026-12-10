@@ -1422,6 +1422,10 @@ export type TimelineEntry =
        */
       thread: ThreadSummaryView | null;
       edited: boolean;
+      /**
+       * Sent with "Forward"
+       */
+      forwarded: boolean;
       reactions: Array<Reaction>;
       sendState: SendState | null;
       /**
@@ -2440,11 +2444,17 @@ export class WizardClient extends Remote {
     >;
   }
 
-  forwardEvent(fromRoomId: string, eventId: string, toRoomId: string): Promise<void> {
+  forwardEvent(
+    fromRoomId: string,
+    eventId: string,
+    toRoomId: string,
+    message?: string | null
+  ): Promise<void> {
     return runtime.call('WizardClient.forwardEvent', this, [
       fromRoomId,
       eventId,
       toRoomId,
+      message,
     ]) as Promise<void>;
   }
 
