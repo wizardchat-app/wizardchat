@@ -135,6 +135,7 @@ async fn main() -> Result<(), BoxError> {
         Some(r#"<img data-mx-emoticon src="mxc://localhost/abc" alt=":e:"> <a href="matrix:r/room:localhost">room</a>"#),
         None,
         None,
+        None,
     )
     .await?;
     let html = wait_for(&b, "the formatted message", |entries| {

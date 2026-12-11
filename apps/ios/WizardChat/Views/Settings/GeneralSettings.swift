@@ -273,6 +273,10 @@ struct PrivacySettings: View {
             SettingsSection(note: "settings.privacy.readReceiptsNote") {
                 ToggleRow(label: "settings.privacy.sendReadReceipts", isOn: $prefs.sendReadReceipts)
             }
+            SettingsSection(note: "settings.privacy.linkPreviewsNote") {
+                PickerRow(label: "settings.privacy.linkPreviews", selection: $prefs.linkPreviews,
+                          options: [(.off, "settings.privacy.linkPreviewsOff"), (.unencrypted, "settings.privacy.linkPreviewsUnencrypted"), (.all, "settings.privacy.linkPreviewsAll")])
+            }
             SettingsSection(title: "settings.privacy.media") {
                 PickerRow(label: "settings.privacy.mediaVisibility", selection: $prefs.mediaVisibility,
                           options: [(.always, "settings.privacy.mediaVisibilityAlways"), (.private, "settings.privacy.mediaVisibilityPrivate"), (.never, "settings.privacy.mediaVisibilityNever")])

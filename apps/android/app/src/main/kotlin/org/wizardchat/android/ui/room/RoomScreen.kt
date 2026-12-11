@@ -1204,8 +1204,9 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
                         }
                         val loader = actions?.linkPreviews
                         val body = (entry.kind as? ChatEntry.Kind.Message)?.body
-                        if (loader != null && body != null) {
-                            MessageText.firstPreviewURL(body)?.let { LinkPreviewCard(it, loader) }
+                        if (body != null) {
+                            LinkPreviewPick.pick(LocalPrefs.current.linkPreviews, loader != null, entry.linkPreviews, body)
+                                ?.let { LinkPreviewCard(it, loader) }
                         }
                         if (entry.reactions.isNotEmpty() && entry.allowsActions) {
                             ReactionsBar(entry.reactions) { actions?.showReactions?.invoke(entry) }

@@ -1,12 +1,9 @@
-//! Link previews, thread lists, account data types, key backup and own devices.
+//! Thread lists, account data types, key backup and own devices.
 
 use std::time::Duration;
 
 use matrix_sdk::{
-    room::ListThreadsOptions,
-    ruma::api::client::{
-        authenticated_media::get_media_preview, threads::get_threads::v1::IncludeThreads,
-    },
+    room::ListThreadsOptions, ruma::api::client::threads::get_threads::v1::IncludeThreads,
 };
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -22,8 +19,10 @@ pub struct UrlPreview {
     pub title: Option<String>,
     pub description: Option<String>,
     pub site_name: Option<String>,
-    /// `mxc://`
+    /// `mxc://`, for images that aren't encrypted
     pub image_url: Option<String>,
+    /// Opaque media source for `media` (`{ url }` or `{ file }`)
+    pub image_source: Option<Value>,
     pub image_width: Option<u64>,
     pub image_height: Option<u64>,
 }
@@ -64,27 +63,7 @@ fn text(value: &Value, pointer: &str) -> Option<String> {
 impl WizardClient {
     /// A preview of a link, if the server can make one.
     pub async fn url_preview(&self, url: &str) -> Result<Option<UrlPreview>> {
-        let response = self
-            .sdk()
-            .send(get_media_preview::v1::Request::new(url.to_owned()))
-            .await?;
-        let Some(data) = response.data else {
-            return Ok(None);
-        };
-        let og: Value = serde_json::from_str(data.get()).map_err(|e| Error::Sdk(e.to_string()))?;
-        let preview = UrlPreview {
-            url: url.to_owned(),
-            title: text(&og, "/og:title"),
-            description: text(&og, "/og:description"),
-            site_name: text(&og, "/og:site_name"),
-            image_url: text(&og, "/og:image").filter(|u| u.starts_with("mxc://")),
-            image_width: og.get("og:image:width").and_then(Value::as_u64),
-            image_height: og.get("og:image:height").and_then(Value::as_u64),
-        };
-        Ok((preview.title.is_some()
-            || preview.description.is_some()
-            || preview.image_url.is_some())
-        .then_some(preview))
+        crate::link_previews::fetch(self.sdk(), url).await
     }
 
     /// The room's threads, newest activity first; `mine` only those the user took part in.

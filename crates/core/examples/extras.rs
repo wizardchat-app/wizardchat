@@ -15,9 +15,9 @@ use std::{
 
 use serde_json::json;
 use wizardchat_core::{
-    Attachment, CreateRoomOptions, EntryContent, ListDiff, MentionsInput, MessageKind,
-    NotificationGroup, NotificationLevel, NotificationMode, StoreConfig, TimelineEntry,
-    WizardClient,
+    Attachment, CreateRoomOptions, EntryContent, LinkPreviewChoice, ListDiff, MentionsInput,
+    MessageKind, NotificationGroup, NotificationLevel, NotificationMode, StoreConfig,
+    TimelineEntry, WizardClient,
 };
 
 use common::BoxError;
@@ -102,14 +102,16 @@ async fn main() -> Result<(), BoxError> {
             user_ids: vec![other_id.clone()],
             room: false,
         }),
+        None,
     )
     .await?;
-    mine.send_message(MessageKind::Emote, "waves", None, None, None)
+    mine.send_message(MessageKind::Emote, "waves", None, None, None, None)
         .await?;
     mine.send_message(
         MessageKind::Notice,
         "a notice",
         Some("<b>a notice</b>"),
+        None,
         None,
         None,
     )
@@ -206,6 +208,74 @@ async fn main() -> Result<(), BoxError> {
         Ok(preview) => println!("link preview: {:?}", preview.map(|p| p.title)),
         Err(e) => println!("  link previews unavailable on this server ({e})"),
     }
+
+    mine.send_message(
+        MessageKind::Text,
+        "hidden https://example.org",
+        None,
+        None,
+        None,
+        Some(LinkPreviewChoice::Hide),
+    )
+    .await?;
+    mine.send_message(
+        MessageKind::Text,
+        "attached https://example.org",
+        None,
+        None,
+        None,
+        Some(LinkPreviewChoice::Attach {
+            url: "https://example.org".into(),
+        }),
+    )
+    .await?;
+    eventually("the hidden preview", async || {
+        find(&their_entries, |e| {
+            body_is(e, "hidden https://example.org")
+                && matches!(e, TimelineEntry::Event { link_previews: Some(p), .. } if p.is_empty())
+        })
+    })
+    .await?;
+    let attached = eventually("the attached preview", async || {
+        find(&their_entries, |e| {
+            body_is(e, "attached https://example.org")
+        })
+    })
+    .await?;
+    let TimelineEntry::Event { link_previews, .. } = attached else {
+        unreachable!()
+    };
+    println!(
+        "hidden previews arrive empty; attached: {:?}",
+        link_previews.map(|p| p.into_iter().map(|p| p.title).collect::<Vec<_>>())
+    );
+    let locked = me
+        .create_room_with(CreateRoomOptions {
+            name: "Previews".into(),
+            encrypted: Some(true),
+            ..Default::default()
+        })
+        .await?;
+    let (locked_timeline, locked_entries) = watch(&me, &locked).await?;
+    locked_timeline
+        .send_event(
+            "m.room.message",
+            json!({
+                "msgtype": "m.text",
+                "body": "look https://example.org",
+                "m.url_previews": [{
+                    "matrix:matched_url": "https://example.org",
+                    "og:title": "Example",
+                    "matrix:image:encrypted": { "url": "mxc://localhost/abc", "v": "v2" },
+                }],
+            }),
+        )
+        .await?;
+    eventually("the preview in an encrypted room", async || {
+        find(&locked_entries, |e| body_is(e, "look https://example.org") && matches!(e, TimelineEntry::Event { link_previews: Some(p), .. } if p.len() == 1 && p[0].title.as_deref() == Some("Example") && p[0].image_source.as_ref().is_some_and(|s| s.get("file").is_some())))
+    })
+    .await?;
+    println!("previews attached to encrypted messages are read with their encrypted image");
 
     let space = me
         .create_room_with(CreateRoomOptions {
@@ -358,6 +428,7 @@ async fn main() -> Result<(), BoxError> {
             Some("<span data-mx-spoiler>secret</span>"),
             None,
             None,
+            None,
         )
         .await?;
         let spoiler = eventually("the spoiler notification", async || {
@@ -376,7 +447,7 @@ async fn main() -> Result<(), BoxError> {
             .set_room_notification_mode(&room, Some(NotificationMode::Mentions))
             .await?;
         theirs
-            .send_message(MessageKind::Text, "my question", None, None, None)
+            .send_message(MessageKind::Text, "my question", None, None, None, None)
             .await?;
         let question = eventually("their message", async || {
             find(&entries, |e| body_is(e, "my question"))
@@ -396,13 +467,14 @@ async fn main() -> Result<(), BoxError> {
         ] {
             other.set_push_rule_level("override", &rule, "off").await?;
         }
-        mine.send_message(MessageKind::Text, "not for you", None, None, None)
+        mine.send_message(MessageKind::Text, "not for you", None, None, None, None)
             .await?;
         mine.send_message(
             MessageKind::Text,
             "the answer",
             None,
             Some(&question_id),
+            None,
             None,
         )
         .await?;

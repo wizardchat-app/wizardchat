@@ -26,6 +26,7 @@ mod error;
 mod extras;
 mod features;
 mod joining;
+mod link_previews;
 pub mod logging;
 #[cfg(not(target_arch = "wasm32"))]
 mod media_stream;
@@ -75,6 +76,7 @@ pub use extras::{ThreadInfo, ThreadPage, UrlPreview};
 pub use features::{
     EmojiPack, Notification, NotificationKind, PackImage, RedactedEvent, SearchHit,
 };
+pub use link_previews::LinkPreviewChoice;
 #[cfg(not(target_arch = "wasm32"))]
 pub use media_stream::MediaStream;
 pub use profile::{

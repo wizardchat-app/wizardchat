@@ -84,3 +84,29 @@ globalStyle(`${card} a`, {
 globalStyle(`${card} a:hover`, {
   textDecoration: 'none',
 });
+
+export const composerCard = style([
+  card,
+  {
+    flexDirection: 'row',
+    alignItems: 'center',
+    margin: '8px 8px 0',
+    maxWidth: 'none',
+    ':hover': { backgroundColor: vars.color.bgSecondary },
+  },
+]);
+
+export const composerImage = style({
+  width: '64px',
+  height: '64px',
+  objectFit: 'cover',
+  flexShrink: 0,
+  backgroundColor: vars.color.bgTertiary,
+});
+
+export const composerBody = style([body, { flex: 1 }]);
+
+export const remove = style({
+  flexShrink: 0,
+  marginInlineEnd: '6px',
+});

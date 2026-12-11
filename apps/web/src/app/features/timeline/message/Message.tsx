@@ -707,6 +707,7 @@ export const Message = memo(function Message({
       readBy: [],
       mentions: null,
       sendError: null,
+      linkPreviews: null,
     });
   }, [inReplyTo, replyTarget, myId]);
 

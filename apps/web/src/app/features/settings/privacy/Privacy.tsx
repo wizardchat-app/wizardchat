@@ -5,11 +5,13 @@ import {
   typingIndicatorsAtom,
   sendReadReceiptsAtom,
   mediaVisibilityAtom,
+  linkPreviewsAtom,
   stripPhotoMetadataAtom,
   compressImagesAtom,
   streamerModeAtom,
   streamerModeActiveAtom,
   type MediaVisibility,
+  type LinkPreviews,
   type StreamerMode,
 } from '@/app/store/atoms';
 import { ToggleRow } from '@/app/components/Toggle';
@@ -34,6 +36,12 @@ const MEDIA_VISIBILITY_OPTIONS: Record<MediaVisibility, string> = {
   never: 'settings.privacy.mediaVisibilityNever',
 };
 
+const LINK_PREVIEW_OPTIONS: Record<LinkPreviews, string> = {
+  off: 'settings.privacy.linkPreviewsOff',
+  unencrypted: 'settings.privacy.linkPreviewsUnencrypted',
+  all: 'settings.privacy.linkPreviewsAll',
+};
+
 const STREAMER_MODE_OPTIONS: Record<StreamerMode, string> = {
   always: 'settings.privacy.streamerModeAlways',
   screenshare: 'settings.privacy.streamerModeScreenshare',
@@ -45,6 +53,7 @@ export function Privacy() {
   const [typingIndicators, setTypingIndicators] = useAtom(typingIndicatorsAtom);
   const [sendReadReceipts, setSendReadReceipts] = useAtom(sendReadReceiptsAtom);
   const [mediaVisibility, setMediaVisibility] = useAtom(mediaVisibilityAtom);
+  const [linkPreviews, setLinkPreviews] = useAtom(linkPreviewsAtom);
   const [streamerMode, setStreamerMode] = useAtom(streamerModeAtom);
   const [stripPhotoMetadata, setStripPhotoMetadata] = useAtom(stripPhotoMetadataAtom);
   const [compressImages, setCompressImages] = useAtom(compressImagesAtom);
@@ -68,6 +77,21 @@ export function Privacy() {
           checked={sendReadReceipts}
           onChange={setSendReadReceipts}
         />
+        <div className={css.settingRow}>
+          <div className={css.settingInfo}>
+            <span className={css.settingLabel}>{t('settings.privacy.linkPreviews')}</span>
+            <span className={css.settingNote}>{t('settings.privacy.linkPreviewsNote')}</span>
+          </div>
+          <Select
+            aria-label={t('settings.privacy.linkPreviews')}
+            value={linkPreviews}
+            options={Object.entries(LINK_PREVIEW_OPTIONS).map(([option, labelKey]) => ({
+              value: option,
+              label: t(labelKey),
+            }))}
+            onChange={(v) => setLinkPreviews(v as LinkPreviews)}
+          />
+        </div>
       </div>
 
       <div className={css.divider} />

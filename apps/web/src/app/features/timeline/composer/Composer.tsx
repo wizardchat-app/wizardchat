@@ -40,6 +40,7 @@ import { PollCreatorModal } from './PollCreatorModal';
 import { LocationShareModal } from './LocationShareModal';
 import { VoiceRecordComposerTile } from './VoiceRecordComposerTile';
 import { AttachmentTray } from './AttachmentTray';
+import { LinkPreview } from '../message/LinkPreview';
 import { RichComposer } from './editor/RichComposer';
 import { insertEmoji } from './editor/insertEmoji';
 import { isMod } from './editor/keyboard';
@@ -174,6 +175,7 @@ export function Composer({
     cancelLink,
     sendMessage,
     isEmpty,
+    linkPreview,
     attachments,
     removeAttachment,
     updateAttachment,
@@ -453,6 +455,16 @@ export function Composer({
               onRemove={removeAttachment}
               onUpdate={updateAttachment}
             />
+            {linkPreview.url && attachments.length === 0 && (
+              <LinkPreview
+                client={client}
+                url={linkPreview.url}
+                onRemove={() => {
+                  linkPreview.dismiss();
+                  ReactEditor.focus(editor);
+                }}
+              />
+            )}
             <div className={css.inputRow}>
               <Tooltip content={t('composer.attach')}>
                 <button

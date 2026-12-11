@@ -6,6 +6,7 @@ enum MessageLayout: String, CaseIterable { case modern, classic, compact }
 enum Density: String, CaseIterable { case compact, `default`, spacious }
 enum ReducedMotion: String, CaseIterable { case system, on, off }
 enum MediaVisibility: String, CaseIterable { case always, `private`, never }
+enum LinkPreviews: String, CaseIterable { case off, unencrypted, all }
 enum PresenceOverride: String, CaseIterable { case auto, online, unavailable, offline }
 
 @MainActor
@@ -49,6 +50,7 @@ final class AppPreferences: ObservableObject {
     @Published var typingIndicators: Bool { didSet { save("typingIndicators", typingIndicators); syncIfNeeded() } }
     @Published var sendReadReceipts: Bool { didSet { save("sendReadReceipts", sendReadReceipts); syncIfNeeded() } }
     @Published var mediaVisibility: MediaVisibility { didSet { save("mediaVisibility", mediaVisibility.rawValue); syncIfNeeded() } }
+    @Published var linkPreviews: LinkPreviews { didSet { save("linkPreviews", linkPreviews.rawValue); syncIfNeeded() } }
     @Published var presenceOverride: PresenceOverride { didSet { save("presenceOverride", presenceOverride.rawValue) } }
     @Published var showPresenceDots: Bool { didSet { save("showPresenceDots", showPresenceDots); syncIfNeeded() } }
     @Published var notificationSounds: Bool { didSet { save("notificationSounds", notificationSounds) } }
@@ -98,6 +100,7 @@ final class AppPreferences: ObservableObject {
         typingIndicators = d.object(forKey: "typingIndicators") as? Bool ?? true
         sendReadReceipts = d.object(forKey: "sendReadReceipts") as? Bool ?? true
         mediaVisibility = MediaVisibility(rawValue: d.string(forKey: "mediaVisibility") ?? "") ?? .always
+        linkPreviews = LinkPreviews(rawValue: d.string(forKey: "linkPreviews") ?? "") ?? .unencrypted
         presenceOverride = PresenceOverride(rawValue: d.string(forKey: "presenceOverride") ?? "") ?? .auto
         showPresenceDots = d.object(forKey: "showPresenceDots") as? Bool ?? true
         notificationSounds = d.object(forKey: "notificationSounds") as? Bool ?? true
@@ -180,6 +183,7 @@ final class AppPreferences: ObservableObject {
             sendReadReceipts: sendReadReceipts,
             mediaVisibility: mediaVisibility.rawValue,
             prettifyLinks: prettifyLinks,
+            linkPreviews: linkPreviews.rawValue,
             showRoomAvatars: showRoomAvatars,
             mergeHomeAndDms: mergeHomeAndDms,
             sortRoomsByActivity: sortRoomsByActivity,
@@ -226,6 +230,7 @@ final class AppPreferences: ObservableObject {
         apply(settings.typingIndicators, to: \.typingIndicators)
         apply(settings.mediaVisibility.flatMap(MediaVisibility.init(rawValue:)), to: \.mediaVisibility)
         apply(settings.prettifyLinks, to: \.prettifyLinks)
+        apply(settings.linkPreviews.flatMap(LinkPreviews.init(rawValue:)), to: \.linkPreviews)
         apply(settings.showRoomAvatars, to: \.showRoomAvatars)
         apply(settings.mergeHomeAndDms, to: \.mergeHomeAndDms)
         apply(settings.sortRoomsByActivity, to: \.sortRoomsByActivity)

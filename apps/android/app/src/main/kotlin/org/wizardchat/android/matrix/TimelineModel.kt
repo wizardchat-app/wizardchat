@@ -31,6 +31,7 @@ import org.wizardchat.core.AttachmentOptions
 import org.wizardchat.core.AttachmentThumbnail
 import org.wizardchat.core.CallHistoryView
 import org.wizardchat.core.EntryContent
+import org.wizardchat.core.LinkPreviewChoice
 import org.wizardchat.core.ListDiff
 import org.wizardchat.core.MediaInfo
 import org.wizardchat.core.MediaSource
@@ -46,6 +47,7 @@ import org.wizardchat.core.Subscription
 import org.wizardchat.core.ThreadSummaryView
 import org.wizardchat.core.TimelineEntry
 import org.wizardchat.core.TimelineKind
+import org.wizardchat.core.UrlPreview
 import org.wizardchat.core.WizardClient
 
 data class MessageMention(val label: String, val userId: String, val isOwn: Boolean)
@@ -80,6 +82,7 @@ data class ChatEntry(
     val mediaSpoiler: String? = null,
     val galleryItems: List<ChatEntry> = emptyList(),
     val thread: ThreadSummaryView? = null,
+    val linkPreviews: List<UrlPreview>? = null,
 ) {
     sealed interface Kind {
         data class Message(val body: String, val isEmote: Boolean, val isNotice: Boolean) : Kind
@@ -388,12 +391,19 @@ class TimelineModel(
         }
     }
 
-    suspend fun send(text: String, html: String? = null, emote: Boolean = false, replyTo: String? = null, mentions: Mentions? = null) {
+    suspend fun send(
+        text: String,
+        html: String? = null,
+        emote: Boolean = false,
+        replyTo: String? = null,
+        mentions: Mentions? = null,
+        linkPreview: LinkPreviewChoice? = null,
+    ) {
         val trimmed = text.trim()
         val timeline = timeline ?: return
         if (trimmed.isEmpty()) return
         report {
-            timeline.sendMessage(if (emote) MessageKind.emote else MessageKind.text, trimmed, html, replyTo, mentions)
+            timeline.sendMessage(if (emote) MessageKind.emote else MessageKind.text, trimmed, html, replyTo, mentions, linkPreview)
         }
     }
 
@@ -854,6 +864,7 @@ class TimelineModel(
                 thread = event.thread,
                 replyTo = event.inReplyTo?.let(::quote),
                 isForwarded = event.forwarded,
+                linkPreviews = event.linkPreviews,
                 reactions = event.reactions.map {
                     ChatEntry.ReactionGroup(it.key, it.count.toInt(), it.mine, it.senders)
                 },

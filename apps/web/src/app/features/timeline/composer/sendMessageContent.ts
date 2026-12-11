@@ -1,4 +1,4 @@
-import type { Mentions, MessageKind, RoomTimeline } from '@wizardchat/core';
+import type { LinkPreviewChoice, Mentions, MessageKind, RoomTimeline } from '@wizardchat/core';
 import type { EventEntry } from '../message/entry';
 
 export type ReplyTarget = EventEntry;
@@ -100,7 +100,11 @@ export function textMessageFrom(
 export async function sendTextMessage(
   timeline: RoomTimeline,
   message: TextMessage,
-  { replyTo, myId }: { replyTo?: ReplyTarget | null; myId?: string }
+  {
+    replyTo,
+    myId,
+    linkPreview = null,
+  }: { replyTo?: ReplyTarget | null; myId?: string; linkPreview?: LinkPreviewChoice | null }
 ): Promise<void> {
   const mentions = replyMentions(
     { replyTo, myId, mentionedUserIds: message.mentionedUserIds },
@@ -111,6 +115,7 @@ export async function sendTextMessage(
     message.body,
     message.html,
     replyTo?.eventId ?? null,
-    mentions
+    mentions,
+    linkPreview
   );
 }

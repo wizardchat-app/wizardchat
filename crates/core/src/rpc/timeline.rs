@@ -7,7 +7,7 @@ use serde_json::Value;
 use super::{Bytes, Listener, Subscription};
 use crate::{
     timeline::{UploadProgress, UploadedAttachment},
-    Attachment, ListDiff, MentionsInput, MessageKind, TimelineEntry, TypingUser,
+    Attachment, LinkPreviewChoice, ListDiff, MentionsInput, MessageKind, TimelineEntry, TypingUser,
 };
 
 /// How `sendFile` uploads and sends a file
@@ -187,15 +187,17 @@ rpc_methods! {
             this.load_reply_details(&event_id).await
         }
 
-        /// Sends a text, emote or notice; without `html` the body is Markdown.
+        /// Sends a text, emote or notice; without `html` the body is Markdown. `linkPreview`
+        /// attaches a preview of a link (or hides them) for readers (MSC4095).
         call fn sendMessage(
             kind: MessageKind,
             body: String,
             html: Option<String>,
             reply_to: Option<String>,
             mentions: Option<MentionsInput>,
+            link_preview: Option<LinkPreviewChoice>,
         ) -> () {
-            this.send_message(kind, &body, html.as_deref(), reply_to.as_deref(), mentions).await
+            this.send_message(kind, &body, html.as_deref(), reply_to.as_deref(), mentions, link_preview).await
         }
 
         /// Sends any message-like event content with a local echo; `m.relates_to` is kept.

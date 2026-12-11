@@ -38,6 +38,7 @@ export type ThemeName =
   | 'Prism'
   | 'Custom';
 export type MediaVisibility = 'always' | 'private' | 'never';
+export type LinkPreviews = 'off' | 'unencrypted' | 'all';
 export type StreamerMode = 'always' | 'screenshare' | 'off';
 export type ReducedMotion = 'system' | 'on' | 'off';
 export type ChatDensity = 'compact' | 'default' | 'spacious';
@@ -66,6 +67,7 @@ export interface Preferences {
   notificationBanners: boolean;
   sendReadReceipts: boolean;
   prettifyLinks: boolean;
+  linkPreviews: LinkPreviews;
   markdown: boolean;
   showRoomAvatars: boolean;
   showLastMessage: boolean;
@@ -185,6 +187,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   notificationBanners: import.meta.env.DESKTOP,
   sendReadReceipts: true,
   prettifyLinks: false,
+  linkPreviews: 'unencrypted',
   markdown: true,
   showRoomAvatars: true,
   showLastMessage: false,
@@ -237,6 +240,7 @@ export const notificationSoundsAtom = preferenceFieldAtom('notificationSounds');
 export const notificationBannersAtom = preferenceFieldAtom('notificationBanners');
 export const sendReadReceiptsAtom = preferenceFieldAtom('sendReadReceipts');
 export const prettifyLinksAtom = preferenceFieldAtom('prettifyLinks');
+export const linkPreviewsAtom = preferenceFieldAtom('linkPreviews');
 export const markdownAtom = preferenceFieldAtom('markdown');
 export const showRoomAvatarsAtom = preferenceFieldAtom('showRoomAvatars');
 export const showLastMessageAtom = preferenceFieldAtom('showLastMessage');

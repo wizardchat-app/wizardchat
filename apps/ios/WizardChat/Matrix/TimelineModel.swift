@@ -167,6 +167,7 @@ struct ChatEntry: Identifiable {
     var mediaSpoiler: String?
     var galleryItems: [ChatEntry] = []
     var thread: ThreadSummaryView?
+    var linkPreviews: [UrlPreview]?
 
     var summary: String {
         switch kind {
@@ -376,11 +377,13 @@ final class TimelineModel: ObservableObject {
         }
     }
 
-    func send(_ text: String, html: String? = nil, emote: Bool = false, replyTo: String? = nil, mentions: Mentions? = nil) async {
+    func send(_ text: String, html: String? = nil, emote: Bool = false, replyTo: String? = nil, mentions: Mentions? = nil,
+              linkPreview: LinkPreviewChoice? = nil) async {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let timeline, !trimmed.isEmpty else { return }
         await report {
-            try await timeline.sendMessage(kind: emote ? .emote : .text, body: trimmed, html: html, replyTo: replyTo, mentions: mentions)
+            try await timeline.sendMessage(kind: emote ? .emote : .text, body: trimmed, html: html, replyTo: replyTo, mentions: mentions,
+                                           linkPreview: linkPreview)
         }
     }
 
@@ -762,6 +765,7 @@ final class TimelineModel: ObservableObject {
         entry.thread = event.thread
         entry.replyTo = event.inReplyTo.map(Self.quote)
         entry.isForwarded = event.forwarded
+        entry.linkPreviews = event.linkPreviews
         entry.reactions = event.reactions.map {
             .init(key: $0.key, count: $0.count, reactedByMe: $0.mine, senders: $0.senders)
         }

@@ -111,6 +111,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import org.wizardchat.android.LocalPrefs
 import org.wizardchat.android.LocalSession
 import org.wizardchat.android.WizardApplication
 import org.wizardchat.android.matrix.RoomMention
@@ -130,11 +131,16 @@ import org.wizardchat.android.ui.PhWeight
 import org.wizardchat.android.ui.Spinner
 import org.wizardchat.android.ui.WizardMenu
 import org.wizardchat.android.ui.room.EmojiText
+import org.wizardchat.android.ui.room.LinkPreviewCard
+import org.wizardchat.android.ui.room.LinkPreviewLoader
+import org.wizardchat.android.ui.room.LinkPreviewPick
+import org.wizardchat.android.ui.room.MessageText
 import org.wizardchat.android.ui.room.RoomLinks
 import org.wizardchat.android.ui.theme.nameColor
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
 import org.wizardchat.android.ui.tr
+import org.wizardchat.core.LinkPreviewChoice
 import org.wizardchat.core.Member
 import org.wizardchat.core.Mentions
 import org.wizardchat.core.PackImage
@@ -206,6 +212,17 @@ fun ComposerView(
     val isRecording = recorder.state == VoiceRecorder.State.recording || recorder.state == VoiceRecorder.State.paused
     val hasSelection = !draft.selection.collapsed
     val draftKey = threadRoot?.let { "draft.${room.id}.$it" } ?: "draft.${room.id}"
+
+    val prefs = LocalPrefs.current
+    val attachesLinkPreviews = editing == null && LinkPreviewPick.attaches(prefs.linkPreviews, room.isEncrypted)
+    val typedLink = if (attachesLinkPreviews && attachments.isEmpty()) MessageText.firstTypedLink(text) else null
+    var shownLink by remember { mutableStateOf<String?>(null) }
+    var removedLink by remember { mutableStateOf<String?>(null) }
+    val linkPreviewLoader = remember(timeline) { LinkPreviewLoader(timeline.client) }
+    LaunchedEffect(typedLink) {
+        if (typedLink != null) delay(600)
+        shownLink = typedLink
+    }
 
     val currentEditing by rememberUpdatedState(editing)
     val currentOnTyping by rememberUpdatedState(onTyping)
@@ -380,7 +397,11 @@ fun ComposerView(
         usedEmotes.clear()
         mentions.clear()
         roomLinks.clear()
-        timeline.send(plain, html = html, replyTo = reply, mentions = Mentions(userIds, if (room) true else null))
+        val linkPreview = MessageText.firstTypedLink(body)?.takeIf { attachesLinkPreviews }?.let { link ->
+            if (link == removedLink) LinkPreviewChoice.Hide else LinkPreviewChoice.Attach(link)
+        }
+        removedLink = null
+        timeline.send(plain, html = html, replyTo = reply, mentions = Mentions(userIds, if (room) true else null), linkPreview = linkPreview)
     }
 
     suspend fun submit() {
@@ -580,6 +601,11 @@ fun ComposerView(
                         ContextBar("pencil-simple", tr("timeline.editing"), entry.summary, entry.rich?.emoticons().orEmpty()) {
                             onEditingChange(null)
                             setDraft("")
+                        }
+                    }
+                    shownLink?.takeIf { it == typedLink && it != removedLink }?.let { link ->
+                        Box(Modifier.padding(horizontal = WZ.Space.space2).padding(top = WZ.Space.space2)) {
+                            LinkPreviewCard(LinkPreviewPick.Fetch(link), linkPreviewLoader) { removedLink = link }
                         }
                     }
                     if (attachments.isNotEmpty() || preparing > 0) {

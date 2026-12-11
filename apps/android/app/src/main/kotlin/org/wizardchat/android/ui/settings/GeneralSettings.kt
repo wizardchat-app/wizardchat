@@ -66,6 +66,7 @@ import org.wizardchat.android.LocalPrefs
 import org.wizardchat.android.LocalSession
 import org.wizardchat.android.matrix.AppPreferences
 import org.wizardchat.android.matrix.Density
+import org.wizardchat.android.matrix.LinkPreviews
 import org.wizardchat.android.matrix.MediaVisibility
 import org.wizardchat.android.matrix.MessageLayout
 import org.wizardchat.android.matrix.TimeFormat
@@ -476,6 +477,18 @@ internal fun PrivacySettings(onBack: () -> Unit) {
             )
             SettingsDivider()
             ToggleRow(tr("settings.privacy.sendReadReceipts"), prefs.sendReadReceipts, { prefs.sendReadReceipts = it }, note = tr("settings.privacy.readReceiptsNote"))
+            SettingsDivider()
+            PickerRow(
+                tr("settings.privacy.linkPreviews"),
+                prefs.linkPreviews,
+                listOf(
+                    LinkPreviews.off to tr("settings.privacy.linkPreviewsOff"),
+                    LinkPreviews.unencrypted to tr("settings.privacy.linkPreviewsUnencrypted"),
+                    LinkPreviews.all to tr("settings.privacy.linkPreviewsAll"),
+                ),
+                { prefs.linkPreviews = it },
+                note = tr("settings.privacy.linkPreviewsNote"),
+            )
         }
         SettingsSection(tr("settings.privacy.media")) {
             PickerRow(

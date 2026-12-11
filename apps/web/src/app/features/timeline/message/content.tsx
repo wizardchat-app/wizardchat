@@ -37,12 +37,18 @@ import { getMediaAnimates } from './media';
 import { MediaSpoiler } from './MediaSpoiler';
 import type { MediaCover } from './MediaSpoiler';
 import { AnimatedImage } from './AnimatedImage';
-import { largeEmojiAtom, prettifyLinksAtom, sessionVerificationAtom } from '@/app/store/atoms';
+import {
+  largeEmojiAtom,
+  linkPreviewsAtom,
+  prettifyLinksAtom,
+  sessionVerificationAtom,
+} from '@/app/store/atoms';
 import { AudioFilePlayer } from '@/app/components/AudioFilePlayer/AudioFilePlayer';
 import { VoiceMessagePlayer } from '@/app/components/VoiceMessagePlayer/VoiceMessagePlayer';
 import { PollViewer } from './PollViewer';
 import { LinkPreview } from './LinkPreview';
 import { extractFirstUrl } from '@/util/extractFirstUrl';
+import { linkPreviewSource } from '@/util/linkPreviewSource';
 import { formatFileSize } from '@/util/format';
 import { fetchMediaBlobUrl } from '@/app/components/Avatar';
 import type { EventEntry } from './entry';
@@ -482,6 +488,7 @@ export function MessageContent({
 }: MessageContentProps) {
   const { t } = useTranslation();
   const prettifyLinks = useAtomValue(prettifyLinksAtom);
+  const linkPreviews = useAtomValue(linkPreviewsAtom);
   const largeEmoji = useAtomValue(largeEmojiAtom);
   const sessionVerified = useAtomValue(sessionVerificationAtom).status !== 'unverified';
   const room = useRoom(roomId);
@@ -944,8 +951,12 @@ export function MessageContent({
   }
 
   const html = renderRichTextHtml(textContent, myId, prettifyLinks);
-  const firstUrl = extractFirstUrl(textBody, textHtml ?? undefined);
-  const isEncrypted = !!roomId && room?.isEncrypted === true;
+  const previewSource = linkPreviewSource(
+    linkPreviews,
+    roomId ? room?.isEncrypted : undefined,
+    optimisticBody === null ? event.linkPreviews : null,
+    extractFirstUrl(textBody, textHtml ?? undefined)
+  );
   const emojiOnlyMsg = largeEmoji && isRenderedEmojiOnly(html);
 
   return (
@@ -959,7 +970,16 @@ export function MessageContent({
         revealedSpoilers={revealedSpoilers}
         onRevealSpoiler={handleRevealSpoiler}
       />
-      {firstUrl && <LinkPreview url={firstUrl} client={client} isEncrypted={isEncrypted} />}
+      {previewSource &&
+        ('preview' in previewSource ? (
+          <LinkPreview
+            client={client}
+            url={previewSource.preview.url}
+            preview={previewSource.preview}
+          />
+        ) : (
+          <LinkPreview client={client} url={previewSource.fetch} />
+        ))}
     </div>
   );
 }

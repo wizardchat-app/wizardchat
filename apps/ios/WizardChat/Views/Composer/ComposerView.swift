@@ -19,6 +19,8 @@ struct ComposerView: View {
     @Environment(\.displayScale) private var displayScale
 
     @State private var draft = ""
+    @State private var shownLink: String?
+    @State private var removedLink: String?
     @State private var selection = NSRange(location: 0, length: 0)
     @State private var formatting = false
     @State private var attachments: [PendingAttachment] = []
@@ -41,6 +43,12 @@ struct ComposerView: View {
     @State private var focused = false
 
     private var trimmed: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var attachesLinkPreviews: Bool {
+        editing == nil && LinkPreviewPick.attaches(prefs.linkPreviews, isEncrypted: room.isEncrypted)
+    }
+    private var typedLink: String? {
+        attachesLinkPreviews && attachments.isEmpty ? MessageText.firstTypedLink(in: draft) : nil
+    }
     private var canSend: Bool { (!trimmed.isEmpty || !attachments.isEmpty || editing?.editableMedia != nil) && preparing == 0 }
     @State private var preparing = 0
     private var isRecording: Bool { [.recording, .paused].contains(recorder.state) }
@@ -76,6 +84,12 @@ struct ComposerView: View {
                             self.editing = nil
                             draft = ""
                         } }
+                        if let link = shownLink, link == typedLink, link != removedLink, let url = URL(string: link) {
+                            LinkPreviewCard(pick: .fetch(url), loader: LinkPreviewLoader(client: timeline.client)) {
+                                removedLink = link
+                            }
+                            .padding([.horizontal, .top], WZ.Space.space2)
+                        }
                         if !attachments.isEmpty || preparing > 0 { attachmentTray }
                         if formatting || (focused && hasSelection) {
                             formatBar
@@ -102,6 +116,10 @@ struct ComposerView: View {
         .animation(.spring(duration: WZ.MotionDuration.slow), value: isRecording)
         .sensoryFeedback(.impact(weight: .light), trigger: sent)
         .task { await packStore.load(session: session, roomId: room.id) }
+        .task(id: typedLink) {
+            if typedLink != nil { try? await Task.sleep(for: .milliseconds(600)) }
+            if !Task.isCancelled { shownLink = typedLink }
+        }
         .onAppear {
             if draft.isEmpty, editing == nil, let saved = UserDefaults.standard.string(forKey: draftKey) { draft = saved }
         }
@@ -786,8 +804,12 @@ struct ComposerView: View {
         usedEmotes = [:]
         mentions = [:]
         roomLinks = [:]
+        let link = attachesLinkPreviews ? MessageText.firstTypedLink(in: text) : nil
+        let linkPreview: LinkPreviewChoice? = link.map { $0 == removedLink ? .hide : .attach(.init(url: $0)) }
+        removedLink = nil
         await timeline.send(Self.withoutEmoteMarks(text), html: html, replyTo: replyTo,
-                            mentions: Mentions(userIds: Array(Set(userIds)).sorted(), room: room ? true : nil))
+                            mentions: Mentions(userIds: Array(Set(userIds)).sorted(), room: room ? true : nil),
+                            linkPreview: linkPreview)
     }
 
     /// Builds HTML only when the message has custom emoji or mentions (otherwise the core turns

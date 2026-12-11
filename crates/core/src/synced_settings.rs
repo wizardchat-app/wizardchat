@@ -65,6 +65,10 @@ pub struct SyncedSettings {
     #[cfg_attr(feature = "typegen", specta(optional))]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub prettify_links: Option<bool>,
+    /// `off`, `unencrypted` or `all` (rooms)
+    #[cfg_attr(feature = "typegen", specta(optional))]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub link_previews: Option<String>,
     #[cfg_attr(feature = "typegen", specta(optional))]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub markdown: Option<bool>,
@@ -188,6 +192,7 @@ impl SyncedSettings {
             media_visibility: one_of("mediaVisibility", &["always", "private", "never"]),
             streamer_mode: one_of("streamerMode", &["always", "screenshare", "off"]),
             prettify_links: bool_of("prettifyLinks"),
+            link_previews: one_of("linkPreviews", &["off", "unencrypted", "all"]),
             markdown: bool_of("markdown"),
             show_room_avatars: bool_of("showRoomAvatars"),
             merge_home_and_dms: bool_of("mergeHomeAndDms"),

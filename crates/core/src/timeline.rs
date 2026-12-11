@@ -69,6 +69,9 @@ pub enum TimelineEntry {
         mentions: Option<MentionsView>,
         /// Why sending failed, when `sendState` is `failed`
         send_error: Option<String>,
+        /// Previews the sender attached (MSC4095); empty when the sender hid them, missing when
+        /// the message has none
+        link_previews: Option<Vec<crate::UrlPreview>>,
     },
     DateDivider {
         id: String,
@@ -231,6 +234,23 @@ fn event_entry(
         Some(EventSendState::SendingFailed { error, .. }) => Some(send_error_text(error)),
         _ => None,
     };
+    let original: Option<serde_json::Value> = event
+        .original_json()
+        .and_then(|raw| raw.deserialize_as_unchecked().ok());
+    let content = content_of(event.content(), own_user.map(|u| u.as_ref()), raw.as_ref());
+    let link_previews = match &content {
+        EntryContent::Text { .. } | EntryContent::Notice { .. } | EntryContent::Emote { .. }
+            if event.is_local_echo() =>
+        {
+            Some(vec![])
+        }
+        EntryContent::Text { body, .. }
+        | EntryContent::Notice { body, .. }
+        | EntryContent::Emote { body, .. } => {
+            crate::link_previews::bundled(raw.as_ref(), original.as_ref(), body)
+        }
+        _ => None,
+    };
     TimelineEntry::Event {
         id,
         item_key: item_key(&event.identifier()),
@@ -241,7 +261,7 @@ fn event_entry(
         timestamp: u64::from(event.timestamp().0),
         is_own: event.is_own(),
         is_editable: event.is_editable(),
-        content: content_of(event.content(), own_user.map(|u| u.as_ref()), raw.as_ref()),
+        content,
         in_reply_to: msg_like
             .and_then(|m| m.in_reply_to.as_ref())
             .map(reply_preview),
@@ -278,9 +298,8 @@ fn event_entry(
                 }
             }),
         edited,
-        forwarded: event
-            .original_json()
-            .and_then(|raw| raw.deserialize_as_unchecked::<serde_json::Value>().ok())
+        forwarded: original
+            .as_ref()
             .and_then(|raw| raw.pointer(&format!("/content/{FORWARDED_KEY}"))?.as_bool())
             .unwrap_or(false),
         reactions,
@@ -288,6 +307,7 @@ fn event_entry(
         read_by,
         mentions,
         send_error,
+        link_previews,
     }
 }
 
@@ -1051,8 +1071,12 @@ impl RoomTimeline {
         html: Option<&str>,
         reply_to: Option<&str>,
         mentions: Option<MentionsInput>,
+        link_preview: Option<crate::LinkPreviewChoice>,
     ) -> Result<()> {
-        use matrix_sdk::ruma::events::room::message::MessageType;
+        use matrix_sdk::{
+            room::reply::{EnforceThread, Reply},
+            ruma::events::room::message::{AddMentions, MessageType, ReplyWithinThread},
+        };
         let msgtype = match (kind, html) {
             (MessageKind::Text, Some(html)) => MessageType::text_html(body, html),
             (MessageKind::Text, None) => MessageType::text_markdown(body),
@@ -1065,18 +1089,32 @@ impl RoomTimeline {
         if let Some(input) = mentions {
             content = content.add_mentions(mentions_of(input));
         }
-        match reply_to {
+        let room = self.timeline.room();
+        let extra = match link_preview {
+            Some(choice) => crate::link_previews::content_for(room, choice).await,
+            None => None,
+        };
+        let content: RoomMessageEventContent = match reply_to {
+            // Built here rather than with `send_reply`, which can't carry extra fields
             Some(event_id) => {
-                self.timeline
-                    .send_reply(content, parse_event_id(event_id)?)
-                    .await?;
+                let reply = Reply {
+                    event_id: parse_event_id(event_id)?,
+                    enforce_thread: if self.thread_root.is_some() {
+                        EnforceThread::Threaded(ReplyWithinThread::Yes)
+                    } else {
+                        EnforceThread::MaybeThreaded
+                    },
+                    add_mentions: AddMentions::Yes,
+                };
+                room.make_reply_event(content, reply)
+                    .await
+                    .map_err(|e| Error::Sdk(e.to_string()))?
             }
-            None => {
-                self.timeline
-                    .send(content.with_relation(None).into())
-                    .await?;
-            }
-        }
+            None => content.with_relation(None),
+        };
+        self.timeline
+            .send_with_extra_content(content.into(), extra)
+            .await?;
         Ok(())
     }
 

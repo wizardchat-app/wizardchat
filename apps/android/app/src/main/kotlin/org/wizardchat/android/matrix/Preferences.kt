@@ -30,6 +30,7 @@ enum class MessageLayout { modern, classic, compact }
 enum class Density { compact, default, spacious }
 enum class ReducedMotion { system, on, off }
 enum class MediaVisibility { always, private, never }
+enum class LinkPreviews { off, unencrypted, all }
 enum class PresenceOverride { auto, online, unavailable, offline }
 enum class TimeFormat { automatic, twelveHour, twentyFourHour }
 
@@ -74,6 +75,7 @@ class AppPreferences(context: Context) {
     var typingIndicators by pref(defaults.getBoolean("typingIndicators", true), synced = true) { putBoolean("typingIndicators", it) }
     var sendReadReceipts by pref(defaults.getBoolean("sendReadReceipts", true), synced = true) { putBoolean("sendReadReceipts", it) }
     var mediaVisibility by pref(enumPref("mediaVisibility", MediaVisibility.always), synced = true) { putString("mediaVisibility", it.name) }
+    var linkPreviews by pref(enumPref("linkPreviews", LinkPreviews.unencrypted), synced = true) { putString("linkPreviews", it.name) }
     var presenceOverride by pref(enumPref("presenceOverride", PresenceOverride.auto)) { putString("presenceOverride", it.name) }
     var showPresenceDots by pref(defaults.getBoolean("showPresenceDots", true), synced = true) { putBoolean("showPresenceDots", it) }
     var notificationSounds by pref(defaults.getBoolean("notificationSounds", true)) { putBoolean("notificationSounds", it) }
@@ -177,6 +179,7 @@ class AppPreferences(context: Context) {
             sendReadReceipts = sendReadReceipts,
             mediaVisibility = mediaVisibility.name,
             prettifyLinks = prettifyLinks,
+            linkPreviews = linkPreviews.name,
             showRoomAvatars = showRoomAvatars,
             mergeHomeAndDms = mergeHomeAndDms,
             sortRoomsByActivity = sortRoomsByActivity,
@@ -223,6 +226,7 @@ class AppPreferences(context: Context) {
             settings.typingIndicators?.let { if (it != typingIndicators) typingIndicators = it }
             settings.mediaVisibility?.let { enumOf<MediaVisibility>(it) }?.let { if (it != mediaVisibility) mediaVisibility = it }
             settings.prettifyLinks?.let { if (it != prettifyLinks) prettifyLinks = it }
+            settings.linkPreviews?.let { enumOf<LinkPreviews>(it) }?.let { if (it != linkPreviews) linkPreviews = it }
             settings.showRoomAvatars?.let { if (it != showRoomAvatars) showRoomAvatars = it }
             settings.mergeHomeAndDms?.let { if (it != mergeHomeAndDms) mergeHomeAndDms = it }
             settings.sortRoomsByActivity?.let { if (it != sortRoomsByActivity) sortRoomsByActivity = it }

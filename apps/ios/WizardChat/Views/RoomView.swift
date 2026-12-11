@@ -940,9 +940,10 @@ struct MessageRow: View {
                             }
                         }
                     }
-                    if let loader = actions?.linkPreviews, case .message(let body, _, _) = entry.kind,
-                       let url = MessageText.firstPreviewURL(in: body) {
-                        LinkPreviewCard(url: url, loader: loader)
+                    if case .message(let body, _, _) = entry.kind,
+                       let pick = LinkPreviewPick.pick(prefs.linkPreviews, canFetch: actions?.linkPreviews != nil,
+                                                       attached: entry.linkPreviews, body: body) {
+                        LinkPreviewCard(pick: pick, loader: actions?.linkPreviews)
                     }
                     if !entry.reactions.isEmpty && entry.allowsActions {
                         ReactionsBar(reactions: entry.reactions) { _ in actions?.showReactions(entry) }

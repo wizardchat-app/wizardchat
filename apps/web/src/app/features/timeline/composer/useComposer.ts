@@ -62,6 +62,7 @@ import {
 } from './sendMessageContent';
 import { editStateFor, findAdjacentEditableMessage } from '../message/editNavigation';
 import { useRichEditor } from './useRichEditor';
+import { useComposerLinkPreview, type ComposerLinkPreview } from './useComposerLinkPreview';
 import type { CustomEditor, MentionElement } from './editor/types';
 
 const EMPTY_ATTACHMENTS: ComposerAttachment[] = [];
@@ -105,6 +106,7 @@ export interface ComposerState {
   cancelLink: () => void;
   sendMessage: () => Promise<void>;
   isEmpty: boolean;
+  linkPreview: ComposerLinkPreview;
   attachments: ComposerAttachment[];
   removeAttachment: (id: string) => void;
   updateAttachment: (
@@ -190,6 +192,12 @@ export function useComposer({
     client,
     roomId,
   });
+
+  const draftText = useMemo(
+    () => (isEmpty ? '' : toMarkdown(editorValue).markdown),
+    [isEmpty, editorValue]
+  );
+  const linkPreview = useComposerLinkPreview(draftText, roomId, true);
 
   const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isTypingRef = useRef(false);
@@ -396,7 +404,12 @@ export function useComposer({
           return;
         }
         const timeline = await getTimeline();
-        await sendTextMessage(timeline, message, { replyTo, myId });
+        await sendTextMessage(timeline, message, {
+          replyTo,
+          myId,
+          linkPreview: linkPreview.choiceFor(message.body),
+        });
+        linkPreview.reset();
         if (replyTo) onClearReply();
         onSent?.();
       } catch (err) {
@@ -426,6 +439,7 @@ export function useComposer({
     replyTo,
     onClearReply,
     onSent,
+    linkPreview,
     t,
     toast,
     confirmDialog,
@@ -786,6 +800,7 @@ export function useComposer({
     cancelLink,
     sendMessage,
     isEmpty,
+    linkPreview,
     attachments,
     removeAttachment,
     updateAttachment,

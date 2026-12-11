@@ -214,6 +214,12 @@ object MessageText {
         (uri.scheme?.lowercase() == "http" || uri.scheme?.lowercase() == "https") && uri.host?.lowercase() != "matrix.to"
     }
 
+    /** The first web link as typed, for attaching its preview (MSC4095 matches it in the body) */
+    fun firstTypedLink(text: String): String? = links(text).map { text.substring(it.start, it.end) }.firstOrNull { typed ->
+        val uri = Uri.parse(typed)
+        (uri.scheme?.lowercase() == "http" || uri.scheme?.lowercase() == "https") && uri.host?.lowercase() != "matrix.to"
+    }
+
     fun allWebURLs(text: String): List<String> = links(text).map { it.url }.filter {
         val scheme = Uri.parse(it).scheme?.lowercase()
         scheme == "http" || scheme == "https"

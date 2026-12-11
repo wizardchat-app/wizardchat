@@ -9,6 +9,7 @@ export const SYNCED_PREFERENCE_KEYS = [
   'mediaVisibility',
   'streamerMode',
   'prettifyLinks',
+  'linkPreviews',
   'markdown',
   'showRoomAvatars',
   'mergeHomeAndDms',
