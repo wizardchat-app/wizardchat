@@ -9,6 +9,9 @@ struct Zoomable: ViewModifier {
     @State private var offset: CGSize = .zero
     @State private var baseOffset: CGSize = .zero
 
+    var dismissOffset: Binding<CGSize>?
+    var onDismiss: (() -> Void)?
+
     func body(content: Content) -> some View {
         GeometryReader { geo in
             content
@@ -26,6 +29,7 @@ struct Zoomable: ViewModifier {
                         .onEnded { _ in baseOffset = offset },
                     including: scale > 1 ? .all : .subviews
                 )
+                .modifier(DragToDismiss(offset: dismissOffset, onDismiss: onDismiss, isEnabled: scale <= 1))
                 .simultaneousGesture(
                     MagnifyGesture()
                         .onChanged { value in
@@ -71,5 +75,37 @@ struct Zoomable: ViewModifier {
 }
 
 extension View {
-    func zoomable() -> some View { modifier(Zoomable()) }
+    func zoomable(dismissOffset: Binding<CGSize>? = nil, onDismiss: (() -> Void)? = nil) -> some View {
+        modifier(Zoomable(dismissOffset: dismissOffset, onDismiss: onDismiss))
+    }
+}
+
+struct DragToDismiss: ViewModifier {
+    var offset: Binding<CGSize>?
+    var onDismiss: (() -> Void)?
+    var isEnabled = true
+
+    @State private var dismissing = false
+
+    func body(content: Content) -> some View {
+        content.simultaneousGesture(
+            DragGesture(minimumDistance: 12, coordinateSpace: .global)
+                .onChanged { value in
+                    guard isEnabled else { return }
+                    let down = value.translation.height > 0 && value.translation.height > abs(value.translation.width)
+                    guard dismissing || down else { return }
+                    dismissing = true
+                    offset?.wrappedValue = value.translation
+                }
+                .onEnded { value in
+                    guard dismissing else { return }
+                    dismissing = false
+                    if value.translation.height > 120 || value.predictedEndTranslation.height > 400 {
+                        onDismiss?()
+                    } else {
+                        withAnimation(.snappy) { offset?.wrappedValue = .zero }
+                    }
+                }
+        )
+    }
 }

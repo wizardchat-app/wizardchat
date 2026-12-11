@@ -67,6 +67,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.animation.core.Animatable
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.animation.core.VectorConverter
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -241,6 +247,10 @@ fun MediaViewer(items: List<MediaViewerItem>, startIndex: Int, actions: MediaVie
     val pager = rememberPagerState(initialPage = startIndex) { items.size }
     var menu by remember { mutableStateOf(false) }
     var reacting by remember { mutableStateOf(false) }
+    var drag by remember { mutableStateOf(Offset.Zero) }
+    val dismissDistance = with(LocalDensity.current) { 120.dp.toPx() }
+    val progress = (drag.y / (dismissDistance * 3)).coerceIn(0f, 1f)
+    val chromeAlpha = (1f - progress * 4).coerceIn(0f, 1f)
     val item = items.getOrNull(pager.currentPage)
     val entry = item?.entry
     val bar = Color(0xFF1C1C1E)
@@ -249,9 +259,9 @@ fun MediaViewer(items: List<MediaViewerItem>, startIndex: Int, actions: MediaVie
         then()
     }
     FullScreenDialog(onDismiss) {
-        Column(Modifier.fillMaxSize().background(Color.Black)) {
+        Column(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 1f - progress))) {
             Row(
-                Modifier.fillMaxWidth().background(bar).statusBarsPadding().height(WZ.Space.space11)
+                Modifier.fillMaxWidth().graphicsLayer { alpha = chromeAlpha }.background(bar).statusBarsPadding().height(WZ.Space.space11)
                     .padding(horizontal = WZ.Space.space3),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -288,9 +298,25 @@ fun MediaViewer(items: List<MediaViewerItem>, startIndex: Int, actions: MediaVie
                     Spacer(Modifier.size(WZ.Space.space11))
                 }
             }
-            HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth()) { page -> MediaPage(items[page]) }
+            HorizontalPager(
+                pager,
+                Modifier.weight(1f).fillMaxWidth().graphicsLayer {
+                    translationX = drag.x
+                    translationY = drag.y
+                    scaleX = 1f - 0.3f * progress
+                    scaleY = 1f - 0.3f * progress
+                },
+            ) { page ->
+                MediaPage(items[page], { drag }, { drag = it }, { total ->
+                    if (total.y > dismissDistance) {
+                        onDismiss()
+                    } else {
+                        scope.launch { Animatable(total, Offset.VectorConverter).animateTo(Offset.Zero) { drag = value } }
+                    }
+                })
+            }
             Box(
-                Modifier.fillMaxWidth().background(bar).navigationBarsPadding().height(WZ.Space.space12)
+                Modifier.fillMaxWidth().graphicsLayer { alpha = chromeAlpha }.background(bar).navigationBarsPadding().height(WZ.Space.space12)
                     .padding(horizontal = WZ.Space.space3),
             ) {
                 Row(Modifier.align(Alignment.CenterStart), horizontalArrangement = Arrangement.spacedBy(WZ.Space.space1)) {
@@ -364,7 +390,7 @@ fun MediaViewer(items: List<MediaViewerItem>, startIndex: Int, actions: MediaVie
 }
 
 @Composable
-private fun MediaPage(item: MediaViewerItem) {
+private fun MediaPage(item: MediaViewerItem, dismissOffset: () -> Offset, onDismissDrag: (Offset) -> Unit, onDismissRelease: (Offset) -> Unit) {
     val media = item.media
     val isVideo = item.isVideo
     val loader = LocalMedia.current
@@ -390,13 +416,16 @@ private fun MediaPage(item: MediaViewerItem) {
                 .onFailure { if (animated == null) failure = MediaFailure.of(it) }
         }
     }
-    Box(Modifier.fillMaxSize().background(theme.overlay), contentAlignment = Alignment.Center) {
+    Box(
+        Modifier.fillMaxSize().background(theme.overlay).then(if (isVideo) Modifier.dismissDrag(dismissOffset, onDismissDrag, onDismissRelease) else Modifier),
+        contentAlignment = Alignment.Center,
+    ) {
         val drawable = animated ?: item.placeholderAnimated
         val bitmap = image ?: item.placeholder
         val failed = failure.takeIf { bitmap == null && drawable == null }
         when {
-            drawable != null -> ZoomableBox(Modifier.fillMaxSize()) { AnimatedDrawable(drawable, fit = true, modifier = Modifier.fillMaxSize()) }
-            bitmap != null -> ZoomableBox(Modifier.fillMaxSize()) {
+            drawable != null -> ZoomableBox(Modifier.fillMaxSize(), onDismissDrag.takeUnless { isVideo }, onDismissRelease, dismissOffset) { AnimatedDrawable(drawable, fit = true, modifier = Modifier.fillMaxSize()) }
+            bitmap != null -> ZoomableBox(Modifier.fillMaxSize(), onDismissDrag.takeUnless { isVideo }, onDismissRelease, dismissOffset) {
                 Image(bitmap.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
             }
             failed != null && !isVideo -> MediaFailed(failed) {

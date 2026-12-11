@@ -416,7 +416,13 @@ private const val MAX_ZOOM = 5f
 private const val DOUBLE_TAP_ZOOM = 2.5f
 
 @Composable
-internal fun ZoomableBox(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+internal fun ZoomableBox(
+    modifier: Modifier = Modifier,
+    onDismissDrag: ((Offset) -> Unit)? = null,
+    onDismissRelease: ((Offset) -> Unit)? = null,
+    dismissOffset: () -> Offset = { Offset.Zero },
+    content: @Composable BoxScope.() -> Unit,
+) {
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
     var size by remember { mutableStateOf(IntSize.Zero) }
@@ -443,16 +449,28 @@ internal fun ZoomableBox(modifier: Modifier = Modifier, content: @Composable Box
             }
             .pointerInput(Unit) {
                 awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false)
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val start = down.position + dismissOffset()
+                    var drag = Offset.Zero
+                    var dismissing = false
                     do {
                         val event = awaitPointerEvent()
-                        if (event.changes.size > 1 || scale > 1f) {
+                        if (onDismissDrag != null && scale <= 1f && event.changes.size == 1) {
+                            val change = event.changes[0]
+                            drag = change.position + dismissOffset() - start
+                            if (!dismissing && drag.y > viewConfiguration.touchSlop && drag.y > kotlin.math.abs(drag.x)) dismissing = true
+                            if (dismissing) {
+                                onDismissDrag(drag)
+                                event.changes.forEach { if (it.positionChanged()) it.consume() }
+                            }
+                        } else if (event.changes.size > 1 || scale > 1f) {
                             val zoom = (scale * event.calculateZoom()).coerceIn(1f, MAX_ZOOM)
                             offset = clamp(offset + event.calculatePan(), zoom)
                             scale = zoom
                             event.changes.forEach { if (it.positionChanged()) it.consume() }
                         }
                     } while (event.changes.any { it.pressed })
+                    if (dismissing) onDismissRelease?.invoke(drag)
                     if (scale < 1.05f) {
                         scale = 1f
                         offset = Offset.Zero
@@ -1272,5 +1290,29 @@ private fun ReceiptName(roomId: String, userId: String, modifier: Modifier = Mod
         if (name != null) {
             Text(userId, style = wizardFont(WZ.FontSize.sm), color = theme.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+    }
+}
+
+internal fun Modifier.dismissDrag(
+    offset: () -> Offset,
+    onDrag: (Offset) -> Unit,
+    onRelease: (Offset) -> Unit,
+): Modifier = pointerInput(Unit) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false)
+        val start = down.position + offset()
+        var drag = Offset.Zero
+        var dismissing = false
+        do {
+            val event = awaitPointerEvent()
+            val change = event.changes.firstOrNull() ?: break
+            drag = change.position + offset() - start
+            if (!dismissing && drag.y > viewConfiguration.touchSlop && drag.y > kotlin.math.abs(drag.x)) dismissing = true
+            if (dismissing) {
+                onDrag(drag)
+                event.changes.forEach { if (it.positionChanged()) it.consume() }
+            }
+        } while (event.changes.any { it.pressed })
+        if (dismissing) onRelease(drag)
     }
 }

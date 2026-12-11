@@ -202,26 +202,48 @@ struct MediaViewer: View {
     @EnvironmentObject private var recentEmoji: RecentEmoji
     @State private var index = 0
     @State private var loaded: [Int: UIImage] = [:]
+    @State private var dragOffset: CGSize = .zero
+    @State private var closing = false
 
     private var current: MediaViewerItem? { items.indices.contains(index) ? items[index] : nil }
     private var entry: ChatEntry? { current?.entry }
+
+    private var dragProgress: CGFloat { closing ? 1 : min(1, max(0, dragOffset.height) / 350) }
 
     var body: some View {
         NavigationStack {
             TabView(selection: $index) {
                 ForEach(items.indices, id: \.self) { i in
-                    MediaPage(media: items[i].media, isVideo: items[i].isVideo, placeholder: items[i].placeholder) { loaded[i] = $0 }
+                    MediaPage(media: items[i].media, isVideo: items[i].isVideo, placeholder: items[i].placeholder,
+                              dismissOffset: $dragOffset, onDismiss: dismissAnimated) { loaded[i] = $0 }
                         .tag(i)
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
-            .background(theme.overlay.ignoresSafeArea())
+            .scaleEffect(1 - 0.3 * dragProgress)
+            .offset(dragOffset)
+            .background(Color.black.opacity(1 - dragProgress).ignoresSafeArea())
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(.visible, for: .navigationBar, .bottomBar)
+            .toolbar(dragProgress > 0 ? .hidden : .visible, for: .navigationBar, .bottomBar)
+            .animation(.easeOut(duration: 0.15), value: dragProgress > 0)
             .toolbar { toolbar }
         }
+        .presentationBackground(.clear)
         .preferredColorScheme(.dark)
         .onAppear { index = startIndex }
+    }
+
+    private func dismissAnimated() {
+        withAnimation(.easeOut(duration: 0.2)) {
+            closing = true
+            dragOffset.height += 140
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) { dismiss() }
+        }
     }
 
     @ToolbarContentBuilder
@@ -324,6 +346,8 @@ private struct MediaPage: View {
     let media: ChatEntry.MediaContent
     let isVideo: Bool
     var placeholder: UIImage?
+    @Binding var dismissOffset: CGSize
+    var onDismiss: () -> Void
     var onLoad: (UIImage) -> Void = { _ in }
     @Environment(\.mediaLoader) private var mediaLoader
     @Environment(\.theme) private var theme
@@ -334,16 +358,16 @@ private struct MediaPage: View {
 
     var body: some View {
         ZStack {
-            theme.overlay
+            Color.clear
             if let image = image ?? placeholder {
                 if image.images != nil {
                     AnimatedImageView(image: image, contentMode: .scaleAspectFit)
-                        .zoomable()
+                        .zoomable(dismissOffset: isVideo ? nil : $dismissOffset, onDismiss: isVideo ? nil : onDismiss)
                 } else {
                     Image(uiImage: image)
                         .resizable()
                         .scaledToFit()
-                        .zoomable()
+                        .zoomable(dismissOffset: isVideo ? nil : $dismissOffset, onDismiss: isVideo ? nil : onDismiss)
                 }
             } else if let failure, !isVideo {
                 MediaFailedView(failure: failure) {
@@ -364,6 +388,8 @@ private struct MediaPage: View {
                 .accessibilityLabel(String(localized: "timeline.playVideo"))
             }
         }
+        .contentShape(Rectangle())
+        .modifier(DragToDismiss(offset: isVideo ? $dismissOffset : nil, onDismiss: onDismiss, isEnabled: isVideo))
         .task(id: attempt) {
             if let placeholder, !isVideo { onLoad(placeholder) }
             guard let mediaLoader else { return }
