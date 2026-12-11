@@ -1,13 +1,15 @@
 import { useEffect } from 'react';
-import { useAtomValue } from 'jotai';
+import { useAtomValue, useSetAtom } from 'jotai';
 import { activeCustomThemeAtom, themeAtom } from '@/app/store/atoms/settings';
 import { DEFAULT_THEME, THEMES } from './themes.css';
 import { LIGHT_THEMES, THEME_TOKENS } from './themeTokens';
 import { applyCustomTheme, customThemeTokens } from './customTheme';
+import { appliedThemeColorsAtom, readAppliedThemeColors } from './appliedColors';
 
 export function useApplyTheme(onApplied?: (bg: string, text: string) => void) {
   const theme = useAtomValue(themeAtom);
   const custom = useAtomValue(activeCustomThemeAtom);
+  const setAppliedColors = useSetAtom(appliedThemeColorsAtom);
   useEffect(() => {
     const root = document.documentElement;
     Object.values(THEMES).forEach((cls) => root.classList.remove(cls));
@@ -25,6 +27,7 @@ export function useApplyTheme(onApplied?: (bg: string, text: string) => void) {
       meta.setAttribute('content', color.bgPrimary);
       meta.removeAttribute('media');
     });
+    setAppliedColors(readAppliedThemeColors(root));
     onApplied?.(color.bgPrimary, color.textPrimary);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [theme, custom]);

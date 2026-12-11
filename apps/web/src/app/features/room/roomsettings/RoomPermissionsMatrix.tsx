@@ -7,6 +7,7 @@ import {
   powerLevelOf,
   refreshRoomSettings,
   useClient,
+  useRoomRoles,
   useRoomSettings,
   useUserId,
 } from '@/app/data';
@@ -17,6 +18,7 @@ import { BASE_ROLE_LEVELS, getRoomCreators, getRoleLabel } from '@/app/features/
 import { getErrorMessage } from '@/util/error';
 import { Button } from '@/app/components/Button';
 import * as settingsCss from '@/app/components/Settings/Settings.css';
+import { RolesSection } from './RolesSection';
 import {
   type PermissionRow,
   type PowerLevelsContent,
@@ -40,6 +42,7 @@ export const RoomPermissionsMatrix = ({ roomId }: { roomId: string }) => {
   const queryClient = useQueryClient();
   const myUserId = useUserId();
   const { data: settings } = useRoomSettings(roomId);
+  const { data: roomRoles } = useRoomRoles(roomId);
 
   const isSpace = settings?.isSpace ?? false;
   const groups = useMemo(() => getPermissionGroups(isSpace), [isSpace]);
@@ -57,6 +60,9 @@ export const RoomPermissionsMatrix = ({ roomId }: { roomId: string }) => {
 
   const knownLevels = useMemo(() => {
     const levels = new Set<number>(BASE_ROLE_LEVELS);
+    for (const tag of roomRoles?.tags ?? []) {
+      if (tag.level !== null && tag.level >= 0) levels.add(tag.level);
+    }
     for (const member of members) {
       if (Number.isFinite(member.powerLevel) && member.powerLevel >= 0) {
         levels.add(member.powerLevel);
@@ -67,9 +73,12 @@ export const RoomPermissionsMatrix = ({ roomId }: { roomId: string }) => {
       if (level !== undefined && Number.isFinite(level) && level >= 0) levels.add(level);
     }
     return [...levels].sort((a, b) => b - a);
-  }, [members, creators]);
+  }, [members, creators, roomRoles]);
 
-  const levelLabel = useCallback((level: number) => getRoleLabel(String(level), t), [t]);
+  const levelLabel = useCallback(
+    (level: number) => getRoleLabel(String(level), t, roomRoles),
+    [t, roomRoles]
+  );
 
   const [edits, setEdits] = useState<Record<string, number>>({});
   const [customOpen, setCustomOpen] = useState<Record<string, boolean>>({});
@@ -170,6 +179,7 @@ export const RoomPermissionsMatrix = ({ roomId }: { roomId: string }) => {
             <h3 className={settingsCss.sectionTitle}>
               {t(`room.settings.permissions.groups.${group.id}`)}
             </h3>
+            {group.id === 'roles' && <RolesSection roomId={roomId} isSpace={isSpace} />}
 
             {group.rows.map((row) => {
               const value = currentValue(row);

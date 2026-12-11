@@ -1643,7 +1643,6 @@
       "previewOtherMessage": "привіт, {{mention}}, ось посилання: https://wizardchat.org",
       "previewOwnMessage": "чаклую повідомлення для {{mention}}",
       "themedAppIcon": "Значок застосунку під тему",
-      "colorUsernames": "Кольорові імена користувачів",
       "groupImages": "Об’єднувати зображення в галереї",
       "groupImagesNote": "Зображення, надіслані одне за одним, показуються разом сіткою.",
       "prettifyLinks": "Спрощувати посилання",

@@ -40,7 +40,7 @@ export function TypingIndicator({ client, roomId, timeline }: Props) {
   const { t } = useTranslation();
   const typingIndicators = useAtomValue(typingIndicatorsAtom);
   const users = useTypingUsers(roomId, timeline);
-  const colorFor = useUsernameColor();
+  const colorFor = useUsernameColor(roomId);
 
   if (users.length === 0 || !typingIndicators) return null;
 

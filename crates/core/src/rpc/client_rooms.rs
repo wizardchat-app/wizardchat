@@ -4,9 +4,9 @@ use serde_json::Value;
 
 use super::{Bytes, Listener, Subscription};
 use crate::{
-    AuditLogPage, EventSource, ListDiff, MemberEntry, MessageVersion, RoomSettings,
-    ServerCapabilities, SpaceHierarchy, SpaceSummary, ThirdPartyId, ThreadUnread, UnreadMention,
-    UnreadThread, WizardClient,
+    AuditLogPage, EventSource, ListDiff, MemberEntry, MessageVersion, RoleTagChange, RoleTagCopy,
+    RoomRoles, RoomSettings, ServerCapabilities, SpaceHierarchy, SpaceSummary, ThirdPartyId,
+    ThreadUnread, UnreadMention, UnreadThread, WizardClient,
 };
 
 rpc_methods! {
@@ -132,6 +132,26 @@ rpc_methods! {
 
         call fn setPowerLevels(room_id: String, content: Value) -> () {
             this.set_power_levels(&room_id, content).await
+        }
+
+        call fn roomRoles(room_id: String) -> RoomRoles {
+            this.room_roles(&room_id).await
+        }
+
+        call fn setRoleTags(room_id: String, changes: Vec<RoleTagChange>) -> () {
+            this.set_role_tags(&room_id, changes).await
+        }
+
+        call fn copyRoleTags(from_room_id: String, to_room_ids: Vec<String>) -> RoleTagCopy {
+            this.copy_role_tags(&from_room_id, &to_room_ids).await
+        }
+
+        call fn copyRoleTagsToChildren(space_id: String) -> RoleTagCopy {
+            this.copy_role_tags_to_children(&space_id).await
+        }
+
+        call fn roleTagParentSpaces(room_id: String) -> Vec<String> {
+            this.role_tag_parent_spaces(&room_id).await
         }
 
         /// Moves the room to a new version; returns the new room's id.

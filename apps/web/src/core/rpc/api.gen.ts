@@ -233,6 +233,8 @@ export type CustomStatus = {
   expiresAt?: number | null;
 };
 
+export type DefaultRole = 'founder' | 'admin' | 'moderator' | 'member';
+
 export type DeviceInfo = {
   deviceId: string;
   displayName: string | null;
@@ -547,6 +549,15 @@ export type MemberEntry = {
   reason: string | null;
 };
 
+export type MemberRole = {
+  level: number | null;
+  name: string | null;
+  defaultRole: DefaultRole | null;
+  exact: boolean;
+  color: string | null;
+  icon: RoleIcon | null;
+};
+
 export type MentionRule = 'user' | 'room';
 
 /**
@@ -850,6 +861,24 @@ export type RichSpan = {
  */
 export type RingEnd = 'answered' | 'declined' | 'callerLeft' | 'expired';
 
+export type RoleColors = 'names' | 'dot' | 'off';
+
+export type RoleIcon = { key: string; isImage: boolean };
+
+export type RoleTag = {
+  level: number | null;
+  name: string | null;
+  defaultRole: DefaultRole | null;
+  color: string | null;
+  icon: RoleIcon | null;
+};
+
+export type RoleTagChange = { level: number | null; tag?: RoleTagInput | null };
+
+export type RoleTagCopy = { updated: Array<string>; skipped: Array<string>; failed: Array<string> };
+
+export type RoleTagInput = { name: string; color?: string | null; icon?: string | null };
+
 export type RoomDetails = {
   id: string;
   name: string | null;
@@ -905,6 +934,15 @@ export type RoomPermissions = {
   pin: boolean;
   manageWidgets: boolean;
   enableEncryption: boolean;
+};
+
+export type RoomRoles = {
+  tags: Array<RoleTag>;
+  hasEvent: boolean;
+  canEdit: boolean;
+  hasCreators: boolean;
+  users: Array<UserRole>;
+  defaultRole: MemberRole;
 };
 
 /**
@@ -1312,7 +1350,7 @@ export type SyncedSettings = {
   mergeHomeAndDms?: boolean | null;
   sortRoomsByActivity?: boolean | null;
   showPresenceDots?: boolean | null;
-  colorUsernames?: boolean | null;
+  roleColors?: RoleColors | null;
   groupImages?: boolean | null;
   stripPhotoMetadata?: boolean | null;
   compressImages?: boolean | null;
@@ -1602,6 +1640,8 @@ export type UserProfile = {
 };
 
 export type UserResult = { userId: string; displayName: string | null; avatarUrl: string | null };
+
+export type UserRole = { userId: string; role: MemberRole };
 
 /**
  * What is known about someone's cryptographic identity
@@ -2320,6 +2360,33 @@ export class WizardClient extends Remote {
 
   setPowerLevels(roomId: string, content: JsonValue): Promise<void> {
     return runtime.call('WizardClient.setPowerLevels', this, [roomId, content]) as Promise<void>;
+  }
+
+  roomRoles(roomId: string): Promise<RoomRoles> {
+    return runtime.call('WizardClient.roomRoles', this, [roomId]) as Promise<RoomRoles>;
+  }
+
+  setRoleTags(roomId: string, changes: Array<RoleTagChange>): Promise<void> {
+    return runtime.call('WizardClient.setRoleTags', this, [roomId, changes]) as Promise<void>;
+  }
+
+  copyRoleTags(fromRoomId: string, toRoomIds: Array<string>): Promise<RoleTagCopy> {
+    return runtime.call('WizardClient.copyRoleTags', this, [
+      fromRoomId,
+      toRoomIds,
+    ]) as Promise<RoleTagCopy>;
+  }
+
+  copyRoleTagsToChildren(spaceId: string): Promise<RoleTagCopy> {
+    return runtime.call('WizardClient.copyRoleTagsToChildren', this, [
+      spaceId,
+    ]) as Promise<RoleTagCopy>;
+  }
+
+  roleTagParentSpaces(roomId: string): Promise<Array<string>> {
+    return runtime.call('WizardClient.roleTagParentSpaces', this, [roomId]) as Promise<
+      Array<string>
+    >;
   }
 
   /** Moves the room to a new version; returns the new room's id. */

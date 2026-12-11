@@ -482,6 +482,14 @@ async fn child_links(room: &Room) -> Vec<SpaceLink> {
     children
 }
 
+pub(crate) async fn child_room_ids(space: &Room) -> Vec<String> {
+    child_links(space)
+        .await
+        .into_iter()
+        .map(|l| l.room_id)
+        .collect()
+}
+
 impl WizardClient {
     /// Every joined space with its children, read from local state (cheap; call on changes).
     pub async fn space_graph(&self) -> Result<Vec<SpaceNode>> {

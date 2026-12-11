@@ -27,6 +27,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -98,7 +99,13 @@ import org.wizardchat.android.ui.theme.ThemeChoice
 import org.wizardchat.android.ui.theme.ThemeMode
 import org.wizardchat.android.ui.theme.themeOptions
 import org.wizardchat.android.ui.theme.WizardTheme
-import org.wizardchat.android.ui.theme.nameColor
+import org.wizardchat.android.ui.theme.LocalRoomRoles
+import org.wizardchat.android.ui.theme.SenderName
+import org.wizardchat.android.matrix.RoleColorMode
+import org.wizardchat.core.DefaultRole
+import org.wizardchat.core.MemberRole
+import org.wizardchat.core.RoomRoles
+import org.wizardchat.core.UserRole
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
 import org.wizardchat.android.ui.tr
@@ -182,7 +189,16 @@ internal fun AppearanceSettings(onBack: (() -> Unit)?, onDone: (() -> Unit)? = n
             SettingsDivider()
             PickerRow(tr("settings.appearance.density"), prefs.chatDensity, densityOptions(), { prefs.chatDensity = it })
             SettingsDivider()
-            ToggleRow(tr("settings.appearance.colorUsernames"), prefs.colorUsernames, { prefs.colorUsernames = it })
+            PickerRow(
+                tr("settings.appearance.roleColors"),
+                prefs.roleColors,
+                listOf(
+                    RoleColorMode.names to tr("settings.appearance.roleColorsNames"),
+                    RoleColorMode.dot to tr("settings.appearance.roleColorsDot"),
+                    RoleColorMode.off to tr("settings.appearance.roleColorsOff"),
+                ),
+                { prefs.roleColors = it },
+            )
             SettingsDivider()
             ToggleRow(
                 tr("settings.appearance.groupImages"),
@@ -333,29 +349,43 @@ private fun ChatPreview() {
     val session = LocalSession.current
     val now = remember { System.currentTimeMillis() }
     val ownName = session.displayName ?: session.userId ?: tr("nav.you")
-    Column(Modifier.fillMaxWidth().padding(vertical = WZ.Space.space4)) {
-        PreviewMessage(
-            "Merlin",
-            null,
-            "settings.appearance.previewOtherMessage",
-            mention = mentionLabel(ownName),
-            mentionsMe = true,
-            isOwn = false,
-            senderId = "@merlin:wizardchat.org",
-            timestamp = now - 120_000,
-        )
-        PreviewMessage(
-            ownName,
-            session.avatarUrl,
-            "settings.appearance.previewOwnMessage",
-            mention = mentionLabel("Merlin"),
-            mentionsMe = false,
-            senderId = session.userId ?: "@you:wizardchat.org",
-            isOwn = true,
-            timestamp = now - 60_000,
+    val sampleRoles = remember {
+        RoomRoles(
+            tags = emptyList(),
+            hasEvent = false,
+            canEdit = false,
+            hasCreators = false,
+            users = listOf(UserRole(PREVIEW_SENDER, MemberRole(level = 100, defaultRole = DefaultRole.admin, exact = true))),
+            defaultRole = MemberRole(level = 0, defaultRole = DefaultRole.member, exact = true),
         )
     }
+    CompositionLocalProvider(LocalRoomRoles provides sampleRoles) {
+        Column(Modifier.fillMaxWidth().padding(vertical = WZ.Space.space4)) {
+            PreviewMessage(
+                "Merlin",
+                null,
+                "settings.appearance.previewOtherMessage",
+                mention = mentionLabel(ownName),
+                mentionsMe = true,
+                isOwn = false,
+                senderId = PREVIEW_SENDER,
+                timestamp = now - 120_000,
+            )
+            PreviewMessage(
+                ownName,
+                session.avatarUrl,
+                "settings.appearance.previewOwnMessage",
+                mention = mentionLabel("Merlin"),
+                mentionsMe = false,
+                senderId = session.userId ?: "@you:wizardchat.org",
+                isOwn = true,
+                timestamp = now - 60_000,
+            )
+        }
+    }
 }
+
+private const val PREVIEW_SENDER = "@merlin:wizardchat.org"
 
 private fun mentionLabel(name: String) = if (name.startsWith("@")) name else "@$name"
 
@@ -405,13 +435,11 @@ private fun PreviewMessage(
         ) {
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4)) {
                 if (!alignRight) {
-                    Text(
+                    SenderName(
                         sender,
+                        senderId,
+                        wizardFont(WZ.FontSize.md * scale, FontWeight.SemiBold),
                         Modifier.weight(1f, fill = false),
-                        style = wizardFont(WZ.FontSize.md * scale, FontWeight.SemiBold),
-                        color = nameColor(senderId),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 Text(

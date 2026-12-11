@@ -131,7 +131,7 @@ import org.wizardchat.android.ui.Spinner
 import org.wizardchat.android.ui.UnreadDot
 import org.wizardchat.android.ui.WizardSheet
 import org.wizardchat.android.ui.composer.PackThumb
-import org.wizardchat.android.ui.theme.nameColor
+import org.wizardchat.android.ui.theme.SenderName
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
 import org.wizardchat.android.ui.tr
@@ -928,7 +928,7 @@ fun ReplyQuoteView(quote: ChatEntry.ReplyQuote, isPrivateRoom: Boolean = true, m
         Box(Modifier.width(WZ.Space.space1).fillMaxHeight().background(theme.accent, CircleShape))
         if (kind != null && media != null) ReplyMediaTile(kind, media, hidden)
         Column {
-            Text(quote.senderName, style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold), color = nameColor(quote.sender), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            SenderName(quote.senderName, quote.sender, wizardFont(WZ.FontSize.sm, FontWeight.SemiBold), icon = false)
             EmojiText(
                 text,
                 quote.emotes,

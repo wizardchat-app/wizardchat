@@ -50,6 +50,61 @@ extension MatrixSession {
 }
 
 @MainActor
+final class RoleStore: ObservableObject {
+    nonisolated static let tagsEvent = "in.cinny.room.power_level_tags"
+
+    @Published private(set) var rooms: [String: RoomRoles] = [:]
+    private var client: WizardClient?
+    private var requested: Set<String> = []
+    private var subscription: Subscription?
+
+    func start(_ client: WizardClient?) {
+        subscription?.cancel()
+        subscription = nil
+        rooms = [:]
+        requested = []
+        self.client = client
+        guard let client else { return }
+        subscription = client.watchStateChanges { [weak self] change in
+            guard change.eventType == Self.tagsEvent || change.eventType == "m.room.power_levels" else { return }
+            Task { @MainActor in self?.changed(change.roomId) }
+        }
+    }
+
+    func roles(in roomId: String?) -> RoomRoles? {
+        guard let roomId else { return nil }
+        if rooms[roomId] == nil, client != nil, requested.insert(roomId).inserted {
+            Task { await refresh(roomId) }
+        }
+        return rooms[roomId]
+    }
+
+    func role(of userId: String, in roomId: String?) -> MemberRole? {
+        roles(in: roomId)?.role(of: userId)
+    }
+
+    @discardableResult
+    func refresh(_ roomId: String) async -> RoomRoles? {
+        guard let client else { return nil }
+        requested.insert(roomId)
+        guard let roles = try? await client.roomRoles(roomId: roomId), self.client === client else { return rooms[roomId] }
+        if rooms[roomId] != roles { rooms[roomId] = roles }
+        return roles
+    }
+
+    private func changed(_ roomId: String) {
+        guard requested.contains(roomId) else { return }
+        Task { await refresh(roomId) }
+    }
+}
+
+extension RoomRoles {
+    func role(of userId: String) -> MemberRole {
+        users.first { $0.userId == userId }?.role ?? defaultRole
+    }
+}
+
+@MainActor
 final class StatusDirectory {
     static let shared = StatusDirectory()
     private static let maxAge: TimeInterval = 5 * 60

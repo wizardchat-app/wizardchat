@@ -35,16 +35,6 @@ export const vars = {
     bgAccentGlow1: tokens.color.accent.glow1,
     bgAccentGlow2: tokens.color.accent.glow2,
   },
-  username: {
-    c1: tokens.color.username.c1,
-    c2: tokens.color.username.c2,
-    c3: tokens.color.username.c3,
-    c4: tokens.color.username.c4,
-    c5: tokens.color.username.c5,
-    c6: tokens.color.username.c6,
-    c7: tokens.color.username.c7,
-    c8: tokens.color.username.c8,
-  },
   logo: {
     p0: tokens.color.logo.p0,
     p1: tokens.color.logo.p1,

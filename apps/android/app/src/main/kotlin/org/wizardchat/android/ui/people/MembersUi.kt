@@ -1,12 +1,17 @@
 package org.wizardchat.android.ui.people
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,10 +25,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
@@ -44,6 +52,7 @@ import org.wizardchat.android.ui.GroupedSection
 import org.wizardchat.android.ui.L10n
 import org.wizardchat.android.ui.PhIcon
 import org.wizardchat.android.ui.PhWeight
+import org.wizardchat.android.ui.PresenceStatusMenu
 import org.wizardchat.android.ui.RowDivider
 import org.wizardchat.android.ui.Spinner
 import org.wizardchat.android.ui.WizardSheet
@@ -53,15 +62,26 @@ import org.wizardchat.android.ui.home.LocalNavigator
 import org.wizardchat.android.ui.room.ReportDialog
 import org.wizardchat.android.ui.settings.VerificationModel
 import org.wizardchat.android.ui.settings.VerificationSheet
+import org.wizardchat.android.ui.theme.ROLE_EVENTS
+import org.wizardchat.android.ui.theme.RoleIconView
+import org.wizardchat.android.ui.theme.rememberRoomRoles
+import org.wizardchat.android.ui.theme.roleColor
+import org.wizardchat.android.ui.theme.roleLabel
+import org.wizardchat.android.ui.theme.roleOf
+import org.wizardchat.android.ui.theme.senderStyle
+import org.wizardchat.android.ui.theme.tagColor
+import org.wizardchat.android.ui.theme.tagLabel
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
 import org.wizardchat.android.ui.tr
 import org.wizardchat.core.Member
 import org.wizardchat.core.MemberEntry
+import org.wizardchat.core.MemberRole
 import org.wizardchat.core.MutualRoom
+import org.wizardchat.core.RoleIcon
+import org.wizardchat.core.RoomRoles
 import org.wizardchat.core.UserTrust
 import org.wizardchat.tokens.WZ
-import org.wizardchat.android.ui.PresenceStatusMenu
 
 /** A room's members grouped by role (a page inside room or space settings) */
 @Composable
@@ -76,10 +96,12 @@ internal fun MembersScreen(roomId: String, onBack: () -> Unit) {
     var selected by remember { mutableStateOf<String?>(null) }
     var showInvite by remember { mutableStateOf(false) }
     var canInvite by remember { mutableStateOf(false) }
+    var roles by remember { mutableStateOf<RoomRoles?>(null) }
 
     suspend fun load() {
         val client = session.client ?: return
         members = runCatching { client.members(roomId) }.getOrDefault(emptyList())
+        roles = runCatching { client.roomRoles(roomId) }.getOrNull() ?: roles
         val permissions = runCatching { client.roomDetails(roomId) }.getOrNull()?.permissions
         canInvite = permissions?.invite ?: false
         knocking = if (canInvite) runCatching { client.membersInState(roomId, "knock") }.getOrDefault(emptyList()) else emptyList()
@@ -90,7 +112,9 @@ internal fun MembersScreen(roomId: String, onBack: () -> Unit) {
         load()
         val client = session.client ?: return@LaunchedEffect
         val changes = Channel<Unit>(Channel.CONFLATED)
-        val subscription = client.watchStateChanges { if (it.roomId == roomId && it.eventType == "m.room.member") changes.trySend(Unit) }
+        val subscription = client.watchStateChanges {
+            if (it.roomId == roomId && (it.eventType == "m.room.member" || it.eventType in ROLE_EVENTS)) changes.trySend(Unit)
+        }
         try {
             for (change in changes) load()
         } finally {
@@ -111,14 +135,14 @@ internal fun MembersScreen(roomId: String, onBack: () -> Unit) {
     }
     val pending = matching(knocking)
     val bannedMatches = matching(banned)
-    fun role(member: Member) = if (member.level >= 100) 0 else if (member.level >= 50) 1 else 2
     fun sorted(list: List<Member>) = list.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
-    val groups = listOf(
-        "room.members.admins" to sorted(joined.filter { role(it) == 0 }),
-        "room.members.moderators" to sorted(joined.filter { role(it) == 1 }),
-        "common.members" to sorted(joined.filter { role(it) == 2 }),
-        "room.members.invited" to sorted(filtered.filter { it.isInvite }),
-    ).filter { it.second.isNotEmpty() }
+    val roleGroups = roles?.let { current ->
+        joined.groupBy { current.roleOf(it.userId) }
+            .toList()
+            .sortedByDescending { (role, _) -> role.level ?: Long.MAX_VALUE }
+            .map { (role, list) -> role to sorted(list) }
+    }.orEmpty()
+    val invited = sorted(filtered.filter { it.isInvite })
 
     SheetPage {
         WizardTopBar(tr("common.members"), onBack = onBack)
@@ -142,12 +166,22 @@ internal fun MembersScreen(roomId: String, onBack: () -> Unit) {
                         EntrySection("${tr("room.members.pending")}  ${pending.size}", pending) { selected = it }
                     }
                 }
-                groups.forEach { (title, list) ->
-                    item(key = title) {
-                        GroupedSection(header = "${tr(title)}  ${list.size}") {
+                roleGroups.forEach { (role, list) ->
+                    item(key = "role${role.level}|${role.exact}") {
+                        GroupedSection(headerContent = { RoleHeader(role, list.size) }) {
                             list.forEachIndexed { index, member ->
                                 if (index > 0) RowDivider()
-                                MemberRow(member) { selected = member.userId }
+                                MemberRow(member, roles) { selected = member.userId }
+                            }
+                        }
+                    }
+                }
+                if (invited.isNotEmpty()) {
+                    item(key = "invited") {
+                        GroupedSection(header = "${tr("room.members.invited")}  ${invited.size}") {
+                            invited.forEachIndexed { index, member ->
+                                if (index > 0) RowDivider()
+                                MemberRow(member, roles) { selected = member.userId }
                             }
                         }
                     }
@@ -171,6 +205,20 @@ internal fun MembersScreen(roomId: String, onBack: () -> Unit) {
 }
 
 @Composable
+private fun RowScope.RoleHeader(role: MemberRole, count: Int) {
+    role.icon?.let { RoleIconView(it, WZ.FontSize.sm) }
+    Text(
+        roleLabel(role),
+        Modifier.weight(1f, fill = false),
+        style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold),
+        color = theme.textMuted,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+    Text("$count", style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold), color = theme.textMuted)
+}
+
+@Composable
 private fun EntrySection(header: String, entries: List<MemberEntry>, onSelect: (String) -> Unit) {
     GroupedSection(header = header) {
         entries.forEachIndexed { index, entry ->
@@ -188,7 +236,7 @@ private fun EntrySection(header: String, entries: List<MemberEntry>, onSelect: (
 }
 
 @Composable
-private fun MemberRow(member: Member, onClick: () -> Unit) {
+private fun MemberRow(member: Member, roles: RoomRoles?, onClick: () -> Unit) {
     val session = LocalSession.current
     val own = member.userId == session.userId
     var fetched by remember(member.userId) { mutableStateOf<String?>(null) }
@@ -197,9 +245,16 @@ private fun MemberRow(member: Member, onClick: () -> Unit) {
         if (!own && !member.isInvite) fetched = StatusDirectory.status(member.userId, client)?.text
     }
     val status = if (own) session.customStatus?.text else fetched
-    PersonRow(member.displayName, member.userId, member.avatarUrl, onClick, subtitle = status, showUserId = false, presence = !member.isInvite) {
-        RoleBadge(member.level)
-    }
+    PersonRow(
+        member.displayName,
+        member.userId,
+        member.avatarUrl,
+        onClick,
+        subtitle = status,
+        showUserId = false,
+        presence = !member.isInvite,
+        sender = senderStyle(member.userId, roles),
+    )
 }
 
 private enum class ProfileAction { Kick, Ban, Ignore }
@@ -240,6 +295,7 @@ fun UserProfileSheet(userId: String, roomId: String?, onDismiss: () -> Unit, onC
     var trustReloads by remember { mutableIntStateOf(0) }
     var verification by remember { mutableStateOf<VerificationModel?>(null) }
     val isMe = userId == session.userId
+    val roles = rememberRoomRoles(roomId)
 
     LaunchedEffect(userId, trustReloads) {
         if (!isMe) trust = runCatching { session.client?.userTrust(userId) }.getOrNull()
@@ -398,11 +454,13 @@ fun UserProfileSheet(userId: String, roomId: String?, onDismiss: () -> Unit, onC
                 ) {
                     Avatar(name ?: userId, avatarUrl, WZ.SizeAvatar.xl, presenceOf = userId, presenceRing = theme.bgPrimary)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space2)) {
+                        val sender = senderStyle(userId, roles)
+                        sender.dot?.let { Box(Modifier.size(WZ.Space.space4).clip(CircleShape).background(it)) }
                         Text(
                             name ?: userId,
                             Modifier.weight(1f, fill = false),
                             style = wizardFont(WZ.FontSize.xxl, FontWeight.Bold),
-                            color = theme.textPrimary,
+                            color = sender.color,
                             textAlign = TextAlign.Center,
                         )
                         if (trust?.verified == true) {
@@ -424,7 +482,7 @@ fun UserProfileSheet(userId: String, roomId: String?, onDismiss: () -> Unit, onC
                             textAlign = TextAlign.Center,
                         )
                     }
-                    if (isMember) RoleBadge(level)
+                    if (isMember) roles?.let { RoleBadge(it.roleOf(userId)) }
                 }
             }
             if (isMe) {
@@ -433,7 +491,7 @@ fun UserProfileSheet(userId: String, roomId: String?, onDismiss: () -> Unit, onC
             if (roomId != null && isMember && rights.canChange(level, isMe)) {
                 item {
                     GroupedSection {
-                        RoleMenu(roomId, userId, level, rights) {
+                        RoleMenu(roomId, userId, level, rights, roles) {
                             reloads++
                             onChanged()
                         }
@@ -641,7 +699,7 @@ internal enum class RoleLevel(val value: Long, val titleKey: String, val whoKey:
 
 /** The name of a power level: creator, admin, moderator, member or a custom number */
 internal fun roleName(level: Long): String = when {
-    level == Long.MAX_VALUE -> L10n.format("room.members.owner")
+    level == Long.MAX_VALUE -> L10n.format("room.members.founder")
     level >= 100 -> L10n.format("room.members.admin")
     level >= 50 -> L10n.format("room.members.moderator")
     level == 0L -> L10n.format("room.members.member")
@@ -650,18 +708,21 @@ internal fun roleName(level: Long): String = when {
 
 /** The role row in a profile; picking a level that can't be undone asks first */
 @Composable
-private fun RoleMenu(roomId: String, userId: String, currentLevel: Long, rights: RoleRights, onChanged: () -> Unit) {
+private fun RoleMenu(roomId: String, userId: String, currentLevel: Long, rights: RoleRights, roles: RoomRoles?, onChanged: () -> Unit) {
     val session = LocalSession.current
     val scope = rememberCoroutineScope()
     var expanded by remember { mutableStateOf(false) }
-    var confirmLevel by remember { mutableStateOf<RoleLevel?>(null) }
+    var confirmLevel by remember { mutableStateOf<Long?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     val isSelf = userId == session.userId
 
-    fun set(level: RoleLevel) {
+    val options = roles?.tags?.mapNotNull { tag -> tag.level?.let { Triple(it, tagLabel(tag), tag) } }?.takeIf { it.isNotEmpty() }
+        ?: RoleLevel.entries.map { Triple(it.value, tr(it.titleKey), null) }
+
+    fun set(level: Long) {
         scope.launch {
             try {
-                session.requireClient.setPowerLevel(roomId, userId, level.value.toDouble())
+                session.requireClient.setPowerLevel(roomId, userId, level.toDouble())
                 error = null
                 onChanged()
             } catch (e: Exception) {
@@ -672,15 +733,22 @@ private fun RoleMenu(roomId: String, userId: String, currentLevel: Long, rights:
 
     Box {
         GroupedRow(tr("room.members.role"), icon = "shield-check", iconTint = theme.control, onClick = { expanded = true }) {
-            Text(roleName(currentLevel), style = wizardFont(WZ.FontSize.lg), color = theme.textMuted)
+            Text(roles?.roleOf(userId)?.let { roleLabel(it) } ?: roleName(currentLevel), style = wizardFont(WZ.FontSize.lg), color = theme.textMuted)
         }
         PickMenu(
             expanded,
             { expanded = false },
-            RoleLevel.entries.map { level ->
-                PickItem(tr(level.titleKey), checked = currentLevel == level.value, enabled = rights.canAssign(level.value)) {
+            options.sortedByDescending { it.first }.map { (level, title, tag) ->
+                val color = tag?.let { theme.tagColor(it) }
+                PickItem(
+                    title,
+                    checked = currentLevel == level,
+                    enabled = rights.canAssign(level),
+                    color = color,
+                    icon = { RoleMark(tag?.icon, color) },
+                ) {
                     // Making someone your equal, or lowering yourself, can't be undone by you
-                    if ((level.value >= rights.ownLevel && !isSelf) || (isSelf && level.value < currentLevel)) {
+                    if ((level >= rights.ownLevel && !isSelf) || (isSelf && level < currentLevel)) {
                         confirmLevel = level
                     } else {
                         set(level)
@@ -723,3 +791,16 @@ private fun MutualRoomRow(room: MutualRoom, onClick: () -> Unit) {
         )
     }
 }
+
+@Composable
+private fun RoleMark(icon: RoleIcon?, color: Color?) {
+    Box(Modifier.size(WZ.SizeIcon.md), contentAlignment = Alignment.Center) {
+        if (icon != null) {
+            RoleIconView(icon, WZ.FontSize.lg)
+        } else {
+            val dot = Modifier.size(WZ.Space.space4).clip(CircleShape)
+            Box(if (color != null) dot.background(color) else dot.border(1.5.dp, theme.textMuted, CircleShape))
+        }
+    }
+}
+

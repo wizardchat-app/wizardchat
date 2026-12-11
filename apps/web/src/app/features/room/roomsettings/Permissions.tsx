@@ -13,6 +13,7 @@ import {
   queryKeys,
   useClient,
   useRoomDetails,
+  useRoomRoles,
   useRoomSettings,
   useUserId,
 } from '@/app/data';
@@ -53,6 +54,7 @@ export function PermissionsPanel({ roomId }: PermissionsPanelProps) {
   const { knockRequests } = useKnockRequests(client, roomId);
   const { bannedMembers } = useBannedMembers(client, roomId);
   const { data: settings } = useRoomSettings(roomId);
+  const { data: roomRoles } = useRoomRoles(roomId);
   const details = useRoomDetails(roomId);
   const myLevel = settings ? powerLevelOf(settings.powerLevels, myUserId, settings.creators) : 0;
   const canModerate = myLevel >= 50;
@@ -76,8 +78,8 @@ export function PermissionsPanel({ roomId }: PermissionsPanelProps) {
     for (const m of allMembers) seen.add(getRoleKey(m, creators));
     return [...seen]
       .sort((a, b) => getRoleRank(b) - getRoleRank(a))
-      .map((roleKey) => ({ value: roleKey, label: getRoleLabel(roleKey, t) }));
-  }, [allMembers, creators, t]);
+      .map((roleKey) => ({ value: roleKey, label: getRoleLabel(roleKey, t, roomRoles) }));
+  }, [allMembers, creators, t, roomRoles]);
 
   const filterOptions = useMemo(
     () => [{ value: 'all', label: t('room.members.allRoles') }, ...roleOptions],

@@ -108,7 +108,7 @@ const withAlpha = (hex: string, alpha: number) =>
 
 const rgba = (hex: string, alpha: number) => `rgba(${toRgb(hex).join(', ')}, ${alpha})`;
 
-function luminance(hex: string): number {
+export function luminance(hex: string): number {
   const [r, g, b] = toRgb(hex).map((c) => {
     const s = c / 255;
     return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
@@ -259,7 +259,6 @@ export function customThemeTokens(theme: CustomTheme): ThemeColorTokens {
       bgAccentGlow1: c.accent.glow1,
       bgAccentGlow2: c.accent.glow2,
     },
-    username: c.username,
     radius: { sm: '4px', md: '8px', lg: '18px' },
     font: { body: "'Roboto', sans-serif" },
   };

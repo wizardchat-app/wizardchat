@@ -10,6 +10,7 @@ struct MembersView: View {
     let roomId: String
 
     @EnvironmentObject private var session: MatrixSession
+    @EnvironmentObject private var roleStore: RoleStore
     @Environment(\.theme) private var theme
     @State private var members: [Member] = []
     @State private var knocking: [MemberEntry] = []
@@ -22,7 +23,8 @@ struct MembersView: View {
 
     private struct Group: Identifiable {
         let id: String
-        let title: LocalizedStringKey
+        let title: String
+        var role: MemberRole?
         let members: [Member]
     }
 
@@ -30,19 +32,23 @@ struct MembersView: View {
         let filtered = search.isEmpty ? members : members.filter {
             ($0.displayName ?? "").localizedCaseInsensitiveContains(search) || $0.userId.localizedCaseInsensitiveContains(search)
         }
-        let joined = filtered.filter { !$0.isInvite }
-        func role(_ member: Member) -> Int {
-            member.level >= 100 ? 0 : member.level >= 50 ? 1 : 2
-        }
         let sorted = { (list: [Member]) in
             list.sorted { ($0.displayName ?? $0.userId).localizedCaseInsensitiveCompare($1.displayName ?? $1.userId) == .orderedAscending }
         }
-        return [
-            Group(id: "admins", title: "room.members.admins", members: sorted(joined.filter { role($0) == 0 })),
-            Group(id: "mods", title: "room.members.moderators", members: sorted(joined.filter { role($0) == 1 })),
-            Group(id: "members", title: "common.members", members: sorted(joined.filter { role($0) == 2 })),
-            Group(id: "invited", title: "room.members.invited", members: sorted(filtered.filter(\.isInvite))),
-        ].filter { !$0.members.isEmpty }
+        let joined = filtered.filter { !$0.isInvite }
+        var result: [Group]
+        if let roles = roleStore.roles(in: roomId) {
+            let byLevel = Dictionary(grouping: joined) { roles.role(of: $0.userId).level }
+            result = byLevel.keys.sorted { ($0 ?? .max) > ($1 ?? .max) }.map { level in
+                let list = byLevel[level] ?? []
+                let role = roles.role(of: list[0].userId)
+                return Group(id: "role-\(level.map(String.init) ?? "founder")", title: role.label, role: role, members: sorted(list))
+            }
+        } else {
+            result = [Group(id: "members", title: String(localized: "common.members"), members: sorted(joined))]
+        }
+        result.append(Group(id: "invited", title: String(localized: "room.members.invited"), members: sorted(filtered.filter(\.isInvite))))
+        return result.filter { !$0.members.isEmpty }
     }
 
     private var pending: [MemberEntry] { matching(knocking) }
@@ -75,11 +81,17 @@ struct MembersView: View {
             ForEach(groups) { group in
                 Section {
                     ForEach(group.members, id: \.userId) { member in
-                        Button { selected = member.userId } label: { MemberRow(member: member) }
-                            .buttonStyle(.plain)
+                        Button { selected = member.userId } label: {
+                            MemberRow(member: member, role: group.role)
+                        }
+                        .buttonStyle(.plain)
                     }
                 } header: {
-                    Text(group.title) + Text("  \(group.members.count)").foregroundStyle(theme.textMuted.opacity(0.7))
+                    HStack(spacing: WZ.Space.space2) {
+                        RoleIconView(icon: group.role?.icon, size: WZ.FontSize.sm)
+                        Text(group.title).foregroundStyle(theme.textMuted)
+                        Text("\(group.members.count)").foregroundStyle(theme.textMuted.opacity(0.7))
+                    }
                 }
             }
             if !bannedMatches.isEmpty {
@@ -102,7 +114,7 @@ struct MembersView: View {
             guard let client = session.client else { return }
             let (changes, continuation) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
             let subscription = client.watchStateChanges { [roomId] change in
-                if change.roomId == roomId && change.eventType == "m.room.member" { continuation.yield() }
+                if change.roomId == roomId && Self.watchedEvents.contains(change.eventType) { continuation.yield() }
             }
             continuation.onTermination = { _ in subscription.cancel() }
             for await _ in changes { await load() }
@@ -115,9 +127,12 @@ struct MembersView: View {
         }
     }
 
+    nonisolated private static let watchedEvents: Set<String> = ["m.room.member", "m.room.power_levels", RoleStore.tagsEvent]
+
     private func load() async {
         guard let client = session.client else { return }
         MemberDirectory.shared.forget(roomId: roomId)
+        await roleStore.refresh(roomId)
         members = (try? await client.members(roomId: roomId)) ?? []
         let permissions = (try? await client.roomDetails(roomId: roomId))?.permissions
         canInvite = permissions?.invite ?? false
@@ -153,6 +168,7 @@ private struct EntryRow: View {
 
 private struct MemberRow: View {
     let member: Member
+    let role: MemberRole?
     @EnvironmentObject private var session: MatrixSession
     @Environment(\.theme) private var theme
     @State private var fetchedStatus: String?
@@ -166,46 +182,20 @@ private struct MemberRow: View {
             AvatarView(name: member.displayName ?? member.userId, url: member.avatarUrl, size: WZ.SizeAvatar.md,
                        presenceOf: member.isInvite ? nil : member.userId)
             VStack(alignment: .leading, spacing: WZ.Space.space0) {
-                Text(member.displayName ?? member.userId)
-                    .font(.wizard(WZ.FontSize.lg, .medium))
-                    .foregroundStyle(theme.textPrimary)
+                RoleNameLabel(name: member.displayName ?? member.userId, role: member.isInvite ? nil : role,
+                              font: .wizard(WZ.FontSize.lg, .medium), size: WZ.FontSize.lg, showIcon: false)
                 if let status {
                     Text(status).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.textMuted)
                 }
             }
             .lineLimit(1)
             Spacer()
-            RoleBadge(level: member.level)
         }
         .contentShape(Rectangle())
         .task(id: member.userId) {
             guard let client = session.client, member.userId != session.userId, !member.isInvite else { return }
             fetchedStatus = await StatusDirectory.shared.status(of: member.userId, client: client)?.text
         }
-    }
-}
-
-/// The member's role, tinted in its colour as on the web
-struct RoleBadge: View {
-    let level: Int64
-    @Environment(\.theme) private var theme
-
-    private var role: (text: LocalizedStringKey, color: Color) {
-        switch level {
-        case .max: ("room.members.founder", theme.roleFounder)
-        case 100...: ("room.members.admin", theme.roleAdmin)
-        case 50..<100: ("room.members.moderator", theme.roleModerator)
-        default: ("room.members.member", theme.roleMember)
-        }
-    }
-
-    var body: some View {
-        Text(role.text)
-            .font(.wizard(WZ.FontSize.xs, .semibold))
-            .foregroundStyle(role.color)
-            .padding(.horizontal, WZ.Space.space3)
-            .padding(.vertical, WZ.Space.space1)
-            .background(role.color.opacity(0.15), in: Capsule())
     }
 }
 
@@ -216,6 +206,8 @@ struct UserProfileSheet: View {
 
     @EnvironmentObject private var session: MatrixSession
     @EnvironmentObject private var notifier: MessageNotifier
+    @EnvironmentObject private var roleStore: RoleStore
+    @EnvironmentObject private var prefs: AppPreferences
     @Environment(\.dismiss) private var dismiss
     @Environment(\.theme) private var theme
     @Environment(\.roomOpener) private var roomOpener
@@ -246,6 +238,7 @@ struct UserProfileSheet: View {
     enum Action: Identifiable { case kick, ban, unban, ignore, report; var id: Self { self } }
 
     private var isMe: Bool { userId == session.userId }
+    private var role: MemberRole? { isMember ? roleStore.role(of: userId, in: roomId) : nil }
 
     private var mutualGroups: [(title: String, rooms: [MutualRoom])] {
         [
@@ -263,9 +256,12 @@ struct UserProfileSheet: View {
                         AvatarView(name: name ?? userId, url: avatarUrl, size: WZ.SizeAvatar.xl,
                                    presenceOf: userId, presenceRing: theme.groupedBackground)
                         HStack(spacing: WZ.Space.space2) {
+                            if let dot = theme.roleDot(role, mode: prefs.roleColors) {
+                                Circle().fill(dot).frame(width: WZ.FontSize.xxl * 0.5, height: WZ.FontSize.xxl * 0.5)
+                            }
                             Text(name ?? userId)
                                 .font(.wizard(WZ.FontSize.xxl, .bold))
-                                .foregroundStyle(theme.textPrimary)
+                                .foregroundStyle(theme.nameColor(role, mode: prefs.roleColors))
                                 .multilineTextAlignment(.center)
                             if trust?.verified == true {
                                 Image("ph-shield-check-fill")
@@ -290,7 +286,7 @@ struct UserProfileSheet: View {
                                 .foregroundStyle(theme.textSecondary)
                                 .multilineTextAlignment(.center)
                         }
-                        if isMember { RoleBadge(level: level) }
+                        if let role { RoleBadge(role: role) }
                     }
                     .frame(maxWidth: .infinity)
                     .listRowBackground(Color.clear)

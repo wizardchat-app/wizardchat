@@ -171,32 +171,6 @@
         "$value": "#f0642826",
         "$description": "Messages that mention you"
       }
-    },
-    "username": {
-      "c1": {
-        "$value": "#4ea8ff"
-      },
-      "c2": {
-        "$value": "#d66bd1"
-      },
-      "c3": {
-        "$value": "#2bd4a0"
-      },
-      "c4": {
-        "$value": "#ff6b92"
-      },
-      "c5": {
-        "$value": "#ff9a4d"
-      },
-      "c6": {
-        "$value": "#3fd3d6"
-      },
-      "c7": {
-        "$value": "#8c87ff"
-      },
-      "c8": {
-        "$value": "#8fdb4a"
-      }
     }
   }
 }

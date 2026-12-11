@@ -1,4 +1,4 @@
-import { style } from '@vanilla-extract/css';
+import { globalStyle, style } from '@vanilla-extract/css';
 import { vars } from '@/theme/vars.css';
 import { scaleIn, fast } from '@/theme/animations.css';
 
@@ -177,17 +177,25 @@ export const infoValue = style({
   whiteSpace: 'nowrap',
 });
 
-export const roleBadge = style({
+const chip = {
   fontSize: vars.font.size.sm,
-  fontWeight: 600,
-  paddingBlock: '2px',
-  paddingInline: '6px 8px',
-  borderRadius: vars.radius.sm,
+  fontWeight: 500,
+  paddingBlock: '4px',
+  paddingInline: '8px 10px',
+  borderRadius: vars.radius.md,
+  gap: '8px',
+} as const;
+
+export const roleSelect = style({ display: 'inline-flex' });
+
+globalStyle(`${roleSelect} > button`, chip);
+
+export const roleBadge = style({
+  ...chip,
   textTransform: 'capitalize',
   flexShrink: 0,
   display: 'inline-flex',
   alignItems: 'center',
-  gap: '6px',
   backgroundColor: vars.color.bgTertiary,
   border: `1px solid ${vars.color.border}`,
   color: vars.color.textPrimary,
@@ -198,20 +206,9 @@ export const roleDot = style({
   height: '12px',
   borderRadius: '50%',
   flexShrink: 0,
+  boxSizing: 'border-box',
+  border: `1.5px solid ${vars.color.textMuted}`,
 });
-
-export const roleAdminDot = style([roleDot, { backgroundColor: 'var(--wz-color-role-admin)' }]);
-export const roleModeratorDot = style([
-  roleDot,
-  { backgroundColor: 'var(--wz-color-role-moderator)' },
-]);
-export const roleMemberDot = style([roleDot, { backgroundColor: 'var(--wz-color-role-member)' }]);
-export const roleFounderDot = style([roleDot, { backgroundColor: 'var(--wz-color-role-founder)' }]);
-
-export const roleAdmin = style([roleBadge]);
-export const roleModerator = style([roleBadge]);
-export const roleMember = style([roleBadge]);
-export const roleFounder = style([roleBadge]);
 
 export const modActions = style({
   display: 'flex',
@@ -329,6 +326,7 @@ export const mutualToggle = style([
   infoRow,
   {
     width: '100%',
+    gap: '10px',
     padding: '8px 10px',
     borderRadius: vars.radius.md,
     border: `1px solid ${vars.color.border}`,
@@ -398,7 +396,7 @@ export const ownMenu = style({
   flexDirection: 'column',
   borderRadius: vars.radius.md,
   border: `1px solid ${vars.color.border}`,
-  backgroundColor: vars.color.bgSecondary,
+  backgroundColor: vars.color.bgTertiary,
   overflow: 'hidden',
 });
 
@@ -412,8 +410,8 @@ export const ownMenuItem = style({
   background: 'none',
   color: vars.color.textPrimary,
   fontFamily: 'inherit',
-  fontSize: vars.font.size.md,
-  fontWeight: 600,
+  fontSize: vars.font.size.sm,
+  fontWeight: 500,
   textAlign: 'start',
   cursor: 'pointer',
   transition: `background-color ${fast}`,
@@ -427,7 +425,7 @@ export const ownMenuIcon = style({
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
-  width: '18px',
+  width: '16px',
   flexShrink: 0,
   color: vars.color.textMuted,
 });

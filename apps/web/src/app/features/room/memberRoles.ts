@@ -1,4 +1,5 @@
-import type { RoomSettings } from '@wizardchat/core';
+import type { MemberRole, RoomRoles, RoomSettings } from '@wizardchat/core';
+import { roleForLevel, roleLabel } from './roles';
 import type { MemberEntry } from './useMembers';
 
 const CREATORS_MIN_ROOM_VERSION = 12;
@@ -54,7 +55,14 @@ export function getRoleRank(roleKey: RoleKey): number {
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 
-export function getRoleLabel(roleKey: RoleKey, t: Translate): string {
+export function getRoleOf(roleKey: RoleKey, roles: RoomRoles): MemberRole {
+  return roleForLevel(roles, parseRoleKey(roleKey));
+}
+
+export function getRoleLabel(roleKey: RoleKey, t: Translate, roles?: RoomRoles): string {
+  if (roles && (roleKey === FOUNDER_ROLE_KEY || parseRoleKey(roleKey) !== null)) {
+    return roleLabel(getRoleOf(roleKey, roles), t);
+  }
   if (roleKey === FOUNDER_ROLE_KEY) return t('room.members.founder');
 
   const level = parseRoleKey(roleKey);
@@ -82,6 +90,7 @@ export interface RoleHeaderItem {
   roleKey: RoleKey;
   label: string;
   count: number;
+  role?: MemberRole;
 }
 
 export interface MemberListItem {
@@ -98,7 +107,8 @@ export function isRoleHeader(item: RoleSectionItem): item is RoleHeaderItem {
 export function buildRoleSections(
   sortedMembers: MemberEntry[],
   creators: Set<string>,
-  t: Translate
+  t: Translate,
+  roles?: RoomRoles
 ): RoleSectionItem[] {
   const items: RoleSectionItem[] = [];
   let currentRoleKey: RoleKey | null = null;
@@ -109,7 +119,14 @@ export function buildRoleSections(
 
     if (roleKey !== currentRoleKey || currentHeader === null) {
       currentRoleKey = roleKey;
-      currentHeader = { kind: 'role', roleKey, label: getRoleLabel(roleKey, t), count: 0 };
+      const role = roles ? getRoleOf(roleKey, roles) : undefined;
+      currentHeader = {
+        kind: 'role',
+        roleKey,
+        label: role ? roleLabel(role, t) : getRoleLabel(roleKey, t),
+        count: 0,
+        role,
+      };
       items.push(currentHeader);
     }
 

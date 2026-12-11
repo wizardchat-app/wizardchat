@@ -14,7 +14,7 @@ The core ([`synced_settings.rs`](../crates/core/src/synced_settings.rs)) picks t
 `watchSyncedSettings` and `updateSyncedSettings` and send only changed keys.
 
 **Every device:** `language`, `typingIndicators`, `sendReadReceipts`, `mediaVisibility`, `markdown`,
-`emoticonsToEmoji`, `stripPhotoMetadata`, `compressImages`, `timeFormat`, `prettifyLinks`, `colorUsernames`,
+`emoticonsToEmoji`, `stripPhotoMetadata`, `compressImages`, `timeFormat`, `prettifyLinks`, `roleColors`,
 `largeEmoji`, `showJoinLeave`, `showProfileChanges`, `showRoomAvatars`, `showPresenceDots`, `mergeHomeAndDms`,
 `sortRoomsByActivity`, `customThemes`, `lightTheme`, `darkTheme`, `autoplayGifs`, `reducedMotion`
 

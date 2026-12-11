@@ -60,7 +60,7 @@ export function CallHistoryDisplay({ call, client, roomId }: CallHistoryProps) {
   const callUi = useAtomValue(callUiAtom);
   const callActions = useAtomValue(callActionsAtom);
   const members = useLoadedMembers(roomId);
-  const colorFor = useUsernameColor();
+  const colorFor = useUsernameColor(roomId);
   const setProfile = useSetAtom(userProfileAtom);
 
   const isOngoing = call.outcome === 'ongoing';

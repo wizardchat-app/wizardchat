@@ -66,7 +66,7 @@ export function ThreadListPanel({
   onClose,
 }: ThreadListPanelProps) {
   const { t, i18n } = useTranslation();
-  const colorFor = useUsernameColor();
+  const colorFor = useUsernameColor(roomId);
   const [filter, setFilter] = useAtom(threadFilterAtom);
   const [threadLastSeen, setThreadLastSeen] = useAtom(threadLastSeenAtom);
   const [threadPanelWidth, setThreadPanelWidth] = useAtom(threadPanelWidthAtom);

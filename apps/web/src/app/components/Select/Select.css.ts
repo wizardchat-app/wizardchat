@@ -78,6 +78,9 @@ export const caret = style({
 });
 
 export const option = style({
+  display: 'flex',
+  alignItems: 'center',
+  gap: '8px',
   padding: '6px 8px',
   borderRadius: vars.radius.sm,
   fontSize: vars.font.size.md,
@@ -86,6 +89,25 @@ export const option = style({
   overflow: 'hidden',
   textOverflow: 'ellipsis',
   cursor: 'pointer',
+});
+
+export const optionIcon = style({
+  display: 'flex',
+  alignItems: 'center',
+  flexShrink: 0,
+});
+
+export const optionLabel = style({
+  flex: 1,
+  minWidth: 0,
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+});
+
+export const optionHint = style({
+  flexShrink: 0,
+  fontSize: vars.font.size.sm,
+  color: vars.color.textMuted,
 });
 
 export const optionHighlight = style([

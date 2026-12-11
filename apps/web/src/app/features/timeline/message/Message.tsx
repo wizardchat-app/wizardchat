@@ -106,7 +106,9 @@ import { EditMessageComposer } from './EditMessageComposer';
 import { ReplyMediaThumb, isReplyMediaEvent } from './ReplyMediaThumb';
 import { extractPollData } from './PollViewer';
 import * as css from '../Timeline.css';
-import { useUsernameColor } from '@/app/hooks/useUsernameColor';
+import { useRoleColors } from '@/app/hooks/useUsernameColor';
+import { RoleDot, RoleIcon } from '@/app/features/room/RoleBits';
+import { roleLabel } from '@/app/features/room/roles';
 
 const FLOATING_OVERLAY_SELECTOR =
   '[data-emoji-picker], [data-popover], [role="menu"], [role="listbox"], [role="dialog"]';
@@ -232,12 +234,18 @@ export const Message = memo(function Message({
   const members = useLoadedMembers(roomId);
   const eventKey = entryEventId(event);
 
-  const colorFor = useUsernameColor();
+  const roleColors = useRoleColors(roomId);
+  const colorFor = roleColors.nameColor;
   const senderColor = colorFor(senderId);
+  const senderDot = roleColors.dotColor(senderId);
+  const senderRole = senderId ? roleColors.roleOf(senderId) : undefined;
   const senderNameStyle = useMemo(
     () => (senderColor ? { color: senderColor } : undefined),
     [senderColor]
   );
+  const senderRoleIcon = senderRole?.icon ? (
+    <RoleIcon icon={senderRole.icon} label={roleLabel(senderRole, t)} />
+  ) : null;
 
   const handleNameClick = useCallback(() => {
     setMentionInsert({ text: `@${senderName} `, displayName: senderName, userId: senderId });
@@ -1049,9 +1057,11 @@ export const Message = memo(function Message({
                   style={senderNameStyle}
                   onClick={handleNameClick}
                 >
+                  <RoleDot color={senderDot} />
                   <bdi>{senderName}</bdi>
                 </button>
               )}
+              {!alignRight && senderRoleIcon}
               <span className={css.msgTime}>{timeFormat.time(ts)}</span>
               {isEdited && (
                 <button type="button" className={css.editedMarkerHeader} onClick={openEditHistory}>
@@ -1134,8 +1144,10 @@ export const Message = memo(function Message({
                     style={senderNameStyle}
                     onClick={handleNameClick}
                   >
+                    <RoleDot color={senderDot} />
                     <bdi>{senderName}</bdi>
                   </button>
+                  {senderRoleIcon}
                 </span>
                 {!isEditing && isCompactInline && (
                   <div className={css.compactText}>

@@ -19,7 +19,7 @@ interface ReplyPreviewProps {
 
 export function ReplyPreview({ replyTo, onClear, roomId }: ReplyPreviewProps) {
   const { t } = useTranslation();
-  const colorFor = useUsernameColor();
+  const colorFor = useUsernameColor(roomId);
   const preview = buildReplyContent(replyTo);
   const senderId = preview?.senderId ?? replyTo.sender;
   const member = useMember(roomId, senderId);

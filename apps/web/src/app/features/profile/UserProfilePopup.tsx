@@ -80,8 +80,18 @@ import { MutualRooms } from './MutualRooms';
 import { useUserPronouns } from './pronouns';
 
 import { makeUserPermalink } from '@/util/matrix';
-import { powerLevelOf, queryKeys, useAllRooms, useMembersIn, useRoomSettings } from '@/app/data';
-import { getRoleKey, getRoleLabel, getRoomCreators } from '@/app/features/room/memberRoles';
+import {
+  powerLevelOf,
+  queryKeys,
+  useAllRooms,
+  useMembersIn,
+  useRoomRoles,
+  useRoomSettings,
+} from '@/app/data';
+import { getRoleKey, getRoleOf, getRoomCreators } from '@/app/features/room/memberRoles';
+import { roleLabel as labelOfRole, shownRoleColor, tagName } from '@/app/features/room/roles';
+import { RoleIcon } from '@/app/features/room/RoleBits';
+import { appliedThemeColorsAtom } from '@/theme/appliedColors';
 import { logicalPlacement } from '@/i18n/direction';
 
 const POPUP_MARGIN = 12;
@@ -102,6 +112,8 @@ export function UserProfilePopup() {
   const queryClient = useQueryClient();
   const rooms = useAllRooms();
   const { data: roomSettings } = useRoomSettings(profileState?.roomId);
+  const { data: roomRoles } = useRoomRoles(profileState?.roomId);
+  const themeColors = useAtomValue(appliedThemeColorsAtom);
   const { data: knocking } = useMembersIn(profileState?.roomId, 'knock');
   const isOwn = profileState?.userId === myId;
   const userVerification = useUserVerification(client, isOwn ? null : profileState?.userId);
@@ -509,29 +521,47 @@ export function UserProfilePopup() {
     { userId: profileState.userId, powerLevel: localPowerLevel },
     getRoomCreators(roomSettings)
   );
-  const roleLabel = getRoleLabel(roleKey, t);
-  const roleClass =
-    roleKey === 'founder'
-      ? css.roleFounder
-      : localPowerLevel >= 100
-        ? css.roleAdmin
-        : localPowerLevel >= 50
-          ? css.roleModerator
-          : css.roleMember;
-  const roleDotClass =
-    roleKey === 'founder'
-      ? css.roleFounderDot
-      : localPowerLevel >= 100
-        ? css.roleAdminDot
-        : localPowerLevel >= 50
-          ? css.roleModeratorDot
-          : css.roleMemberDot;
+  const role = roomRoles ? getRoleOf(roleKey, roomRoles) : null;
+  const roleLabel = role ? labelOfRole(role, t) : '';
+  const roleColor = role ? shownRoleColor(role, themeColors) : undefined;
+  const roleDot = (
+    <span
+      className={css.roleDot}
+      style={roleColor ? { backgroundColor: roleColor, borderColor: roleColor } : undefined}
+    />
+  );
+  const roleMark = role?.icon ? <RoleIcon icon={role.icon} label={roleLabel} /> : roleDot;
 
-  const rolePowerOptions = [
-    { value: '100', label: t('room.members.admin') },
-    { value: '50', label: t('room.members.moderator') },
-    { value: '0', label: t('room.members.member') },
-  ];
+  const taggedOptions = (roomRoles?.tags ?? [])
+    .filter((tag) => tag.level !== null)
+    .map((tag) => {
+      const label = tagName(tag, t) ?? String(tag.level);
+      const color = shownRoleColor(tag, themeColors);
+      return {
+        value: String(tag.level),
+        label,
+        color,
+        icon: tag.icon ? (
+          <RoleIcon icon={tag.icon} label={label} />
+        ) : (
+          <span
+            className={css.roleDot}
+            style={color ? { backgroundColor: color, borderColor: color } : undefined}
+          />
+        ),
+      };
+    });
+  const rolePowerOptions = taggedOptions.some((o) => o.value === String(localPowerLevel))
+    ? taggedOptions
+    : [
+        ...taggedOptions,
+        {
+          value: String(localPowerLevel),
+          label: roleLabel,
+          color: roleColor,
+          icon: roleMark,
+        },
+      ];
 
   const shownPresence = presenceOverride === 'auto' ? (ownPresence ?? 'online') : presenceOverride;
 
@@ -667,52 +697,58 @@ export function UserProfilePopup() {
           <Tooltip content={profile.homeserver}>
             <span className={css.infoValue}>{profile.homeserver}</span>
           </Tooltip>
-          {profileState.roomId && !isOwn && profile.canModify && roleKey !== 'founder' ? (
-            <Select
-              surface="pill"
-              icon={<span className={roleDotClass} />}
-              value={String(localPowerLevel)}
-              options={rolePowerOptions}
-              aria-label={t('room.members.role')}
-              onChange={async (next) => {
-                if (!client || !profileState.roomId || !profile) return;
-                const newLevel = Number(next);
-                const newLabel = rolePowerOptions.find((o) => o.value === next)?.label ?? roleLabel;
-                const prevLevel = localPowerLevel;
-                setLocalPowerLevel(newLevel);
-                try {
-                  await client.setPowerLevel(profileState.roomId, profile.userId, newLevel);
-                  void queryClient.invalidateQueries({
-                    queryKey: queryKeys.members(profileState.roomId),
-                  });
-                  void queryClient.invalidateQueries({
-                    queryKey: queryKeys.roomSettings(profileState.roomId),
-                  });
-                  toast.success(
-                    t('room.settings.members.permissionsApplySuccess', {
-                      name: profile.displayName,
-                      level: newLabel,
-                    })
-                  );
-                } catch (err) {
-                  toast.error(
-                    t('room.settings.permissions.saveFailed', {
-                      error: getErrorMessage(err),
-                    })
-                  );
-                  setLocalPowerLevel(prevLevel);
-                }
-              }}
-            />
-          ) : (
-            profileState.roomId && (
-              <span className={roleClass}>
-                <span className={roleDotClass} />
+        </div>
+
+        {profileState.roomId && (
+          <div className={css.infoRow}>
+            {!isOwn && profile.canModify && roleKey !== 'founder' ? (
+              <span className={css.roleSelect}>
+                <Select
+                  surface="pill"
+                  icon={roleMark}
+                  value={String(localPowerLevel)}
+                  options={rolePowerOptions}
+                  aria-label={t('room.members.role')}
+                  onChange={async (next) => {
+                    if (!client || !profileState.roomId || !profile) return;
+                    const newLevel = Number(next);
+                    const newLabel =
+                      rolePowerOptions.find((o) => o.value === next)?.label ?? roleLabel;
+                    const prevLevel = localPowerLevel;
+                    setLocalPowerLevel(newLevel);
+                    try {
+                      await client.setPowerLevel(profileState.roomId, profile.userId, newLevel);
+                      void queryClient.invalidateQueries({
+                        queryKey: queryKeys.members(profileState.roomId),
+                      });
+                      void queryClient.invalidateQueries({
+                        queryKey: queryKeys.roomSettings(profileState.roomId),
+                      });
+                      toast.success(
+                        t('room.settings.members.permissionsApplySuccess', {
+                          name: profile.displayName,
+                          level: newLabel,
+                        })
+                      );
+                    } catch (err) {
+                      toast.error(
+                        t('room.settings.permissions.saveFailed', {
+                          error: getErrorMessage(err),
+                        })
+                      );
+                      setLocalPowerLevel(prevLevel);
+                    }
+                  }}
+                />
+              </span>
+            ) : (
+              <span className={css.roleBadge}>
+                {roleMark}
                 {roleLabel}
               </span>
-            )
-          )}
-        </div>
+            )}
+          </div>
+        )}
 
         {!isOwn && client && (
           <MutualRooms client={client} userId={profile.userId} onOpen={handleClose} />
@@ -721,7 +757,7 @@ export function UserProfilePopup() {
         {isOwn && (
           <div className={css.ownMenu}>
             <button type="button" className={css.ownMenuItem} onClick={editProfile}>
-              <PencilSimpleIcon size={20} className={css.ownMenuIcon} />
+              <PencilSimpleIcon size={16} className={css.ownMenuIcon} />
               <span className={css.ownMenuLabel}>{t('profile.editProfile')}</span>
             </button>
             <button

@@ -482,10 +482,18 @@ fun GroupedSection(
     header: String? = null,
     footer: String? = null,
     modifier: Modifier = Modifier,
+    headerContent: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     Column(modifier.fillMaxWidth().padding(horizontal = WZ.Space.space6)) {
-        if (header != null) {
+        if (headerContent != null) {
+            Row(
+                Modifier.padding(start = WZ.Space.space5, end = WZ.Space.space5, bottom = WZ.Space.space3, top = WZ.Space.space6),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(WZ.Space.space2),
+                content = headerContent,
+            )
+        } else if (header != null) {
             Text(
                 header,
                 Modifier.padding(start = WZ.Space.space5, bottom = WZ.Space.space3, top = WZ.Space.space6),

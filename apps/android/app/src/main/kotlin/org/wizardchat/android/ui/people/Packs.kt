@@ -349,7 +349,7 @@ internal fun PackEditorScreen(roomId: String, stateKey: String, initial: JsonObj
     }
 }
 
-private fun pngData(data: ByteArray): ByteArray? {
+internal fun pngData(data: ByteArray): ByteArray? {
     val image = BitmapFactory.decodeByteArray(data, 0, data.size) ?: return null
     return ByteArrayOutputStream().use { out ->
         image.compress(Bitmap.CompressFormat.PNG, 100, out)

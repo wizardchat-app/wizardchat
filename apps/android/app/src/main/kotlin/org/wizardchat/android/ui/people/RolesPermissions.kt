@@ -3,15 +3,14 @@ package org.wizardchat.android.ui.people
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -25,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import kotlinx.coroutines.launch
@@ -36,13 +36,17 @@ import org.wizardchat.android.ui.Avatar
 import org.wizardchat.android.ui.ConfirmDialog
 import org.wizardchat.android.ui.GroupedRow
 import org.wizardchat.android.ui.GroupedSection
+import org.wizardchat.android.ui.L10n
 import org.wizardchat.android.ui.PhIcon
 import org.wizardchat.android.ui.RowDivider
 import org.wizardchat.android.ui.WizardTopBar
+import org.wizardchat.android.ui.theme.levelName
+import org.wizardchat.android.ui.theme.rememberRoomRoles
+import org.wizardchat.android.ui.theme.roleLabel
+import org.wizardchat.android.ui.theme.roleOf
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
 import org.wizardchat.android.ui.tr
-import org.wizardchat.android.ui.L10n
 import org.wizardchat.core.Member
 import org.wizardchat.tokens.WZ
 
@@ -159,6 +163,7 @@ internal fun RolesPermissionsScreen(roomId: String, onBack: () -> Unit) {
     var pending by remember { mutableStateOf<Pair<PermissionRow, Long>?>(null) }
     var customRow by remember { mutableStateOf<PermissionRow?>(null) }
     var customText by remember { mutableStateOf("") }
+    val roles = rememberRoomRoles(roomId)
 
     suspend fun load() {
         val client = session.client ?: return
@@ -185,7 +190,9 @@ internal fun RolesPermissionsScreen(roomId: String, onBack: () -> Unit) {
         }
     }
 
-    val known = (memberLevels + setOf(0L, 50L, 100L)).sortedDescending()
+    val tagLevels = roles?.tags?.mapNotNull { it.level }?.filter { it >= 0 }.orEmpty()
+    val known = (memberLevels + setOf(0L, 50L, 100L) + tagLevels).distinct().sortedDescending()
+    val label: (Long) -> String = { level -> roles?.levelName(level) ?: levelLabel(level) }
     val groups = permissionGroups.mapNotNull { (id, rows) ->
         val shown = rows.filter { it.scope == RowScope.Both || (it.scope == RowScope.Space) == isSpace }
         if (shown.isEmpty()) null else id to shown
@@ -197,6 +204,7 @@ internal fun RolesPermissionsScreen(roomId: String, onBack: () -> Unit) {
             row,
             row.effective(current),
             known,
+            label,
             rights.ownLevel,
             rights.canEditLevels,
             onPick = { pending = row to it },
@@ -210,8 +218,9 @@ internal fun RolesPermissionsScreen(roomId: String, onBack: () -> Unit) {
     SheetPage {
         WizardTopBar(tr("room.settings.permissions.title"), onBack = onBack)
         FormList(Modifier.weight(1f)) {
+            item { RoleTagsSection(roomId, isSpace) }
             item {
-                GroupedSection(header = tr("room.settings.permissions.groups.roles"), footer = tr("room.members.changeRoleHint")) {
+                GroupedSection(footer = tr("room.members.changeRoleHint")) {
                     levels?.let { current ->
                         row(defaultRoleRow, current)
                         RowDivider()
@@ -239,7 +248,7 @@ internal fun RolesPermissionsScreen(roomId: String, onBack: () -> Unit) {
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                            Text(roleName(member.level), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
+                            Text(roles?.roleOf(member.userId)?.let { roleLabel(it) } ?: roleName(member.level), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
                         }
                     }
                 }
@@ -319,6 +328,7 @@ private fun PermissionRowView(
     row: PermissionRow,
     current: Long,
     known: List<Long>,
+    levelLabel: (Long) -> String,
     ownLevel: Long,
     enabled: Boolean,
     onPick: (Long) -> Unit,

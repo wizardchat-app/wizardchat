@@ -105,7 +105,14 @@ export function Select<T extends string = string>({
             onClick={() => menu.select(index)}
             onMouseEnter={() => menu.setHighlight(index)}
           >
-            {option.label}
+            {option.icon && <span className={css.optionIcon}>{option.icon}</span>}
+            <span
+              className={css.optionLabel}
+              style={option.color ? { color: option.color } : undefined}
+            >
+              {option.label}
+            </span>
+            {option.hint && <span className={css.optionHint}>{option.hint}</span>}
           </div>
         );
       })}

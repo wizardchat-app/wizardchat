@@ -478,13 +478,13 @@ async fn main() -> Result<(), BoxError> {
         .await?;
     client
         .update_synced_settings(wizardchat_core::SyncedSettings {
-            color_usernames: Some(false),
+            role_colors: Some("off".into()),
             chat_font_size: Some(18),
             ..Default::default()
         })
         .await?;
     let settings = client.synced_settings().await?;
-    assert_eq!(settings.color_usernames, Some(false));
+    assert_eq!(settings.role_colors.as_deref(), Some("off"));
     assert_eq!(settings.chat_font_size, Some(18));
     let stored = client
         .account_data("org.wizardchat.settings")
@@ -493,7 +493,7 @@ async fn main() -> Result<(), BoxError> {
     assert_eq!(stored["theme"], "hallow");
     assert_eq!(stored["sendTyping"], false);
     assert_eq!(stored["fromTheFuture"], 1);
-    assert_eq!(stored["colorUsernames"], false);
+    assert_eq!(stored["roleColors"], "off");
     let mut settings = client.synced_settings().await?;
     for _ in 0..20 {
         if settings.typing_indicators.is_some() {

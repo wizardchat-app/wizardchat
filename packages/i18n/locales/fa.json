@@ -1595,7 +1595,6 @@
       "previewOtherMessage": "سلام {{mention}}، این یک پیوند است: https://wizardchat.org",
       "previewOwnMessage": "در حال فرستادن پیامی برای {{mention}}",
       "themedAppIcon": "نماد برنامه هماهنگ با تم",
-      "colorUsernames": "رنگی کردن نام‌های کاربری",
       "groupImages": "گروه‌بندی تصاویر در گالری",
       "groupImagesNote": "تصاویری که پشت سر هم فرستاده می‌شوند با هم در یک شبکه نمایش داده می‌شوند.",
       "prettifyLinks": "زیباسازی پیوندها",
