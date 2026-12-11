@@ -508,6 +508,7 @@ impl WizardClient {
         let (timeline, paginating) = match self.thread_timelines.get(room.room_id(), &root) {
             Some(found) => found,
             None => {
+                seed_thread_info(room, &root).await;
                 let focus = TimelineFocus::Thread {
                     thread_id: root.clone(),
                 };
@@ -616,6 +617,48 @@ async fn build_timeline(room: &matrix_sdk::Room, focus: TimelineFocus) -> Result
         .event_filter(|event, rules| default_event_filter(event, rules) || shown_too(event))
         .build()
         .await?)
+}
+
+async fn seed_thread_info(room: &matrix_sdk::Room, root: &EventId) {
+    use matrix_sdk::cross_process_lock::MappedCrossProcessLockState::{Clean, Dirty};
+    let client = room.client();
+    let store = client.event_cache_store();
+    let Ok(Clean(guard) | Dirty(guard)) = store.lock().await else {
+        return;
+    };
+    let has_replies = guard
+        .load_thread_info(room.room_id(), root, false)
+        .await
+        .ok()
+        .flatten()
+        .is_some_and(|info| info.number_of_replies > 0);
+    drop(guard);
+    if has_replies {
+        return;
+    }
+    let Some(summary) = room
+        .event(root, None)
+        .await
+        .ok()
+        .and_then(|event| event.thread_summary())
+        .filter(|summary| summary.num_replies > 0)
+    else {
+        return;
+    };
+    let Ok(Clean(guard) | Dirty(guard)) = store.lock().await else {
+        return;
+    };
+    let Ok(Some(mut info)) = guard.load_thread_info(room.room_id(), root, true).await else {
+        return;
+    };
+    if info.number_of_replies > 0 {
+        return;
+    }
+    info.number_of_replies = summary.num_replies;
+    info.latest_event = summary.latest_reply;
+    if let Err(error) = guard.update_thread_info(room.room_id(), root, &info).await {
+        tracing::warn!("couldn't seed the thread summary: {error}");
+    }
 }
 
 /// What the SDK hides by default but should be shown: custom msgtypes and stable polls
