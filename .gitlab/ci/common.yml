@@ -29,12 +29,15 @@ variables:
 
 workflow:
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_SOURCE_BRANCH_NAME == "weblate"'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && ($CI_MERGE_REQUEST_SOURCE_BRANCH_NAME == "weblate" || $CI_PROJECT_ID != "88253244")'
       variables:
         LINT_ONLY: 'true'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS'
       when: never
+    - if: '$CI_COMMIT_BRANCH && $CI_PROJECT_ID != "88253244"'
+      variables:
+        LINT_ONLY: 'true'
     - if: '$CI_COMMIT_BRANCH'
 
 .node-cache:
