@@ -518,7 +518,9 @@ struct PollMessageView: View {
 struct ReplyQuoteView: View {
     let quote: ChatEntry.ReplyQuote
     var isPrivateRoom = true
+    var roomId: String?
     @EnvironmentObject private var prefs: AppPreferences
+    @EnvironmentObject private var roles: RoleStore
     @Environment(\.theme) private var theme
     @Environment(\.mediaLoader) private var mediaLoader
     @State private var thumb: UIImage?
@@ -552,9 +554,8 @@ struct ReplyQuoteView: View {
             Capsule().fill(theme.accent).frame(width: WZ.Space.space1)
             if quote.mediaKind != nil { mediaTile }
             VStack(alignment: .leading, spacing: WZ.Space.space0) {
-                Text(quote.senderName)
-                    .font(.wizard(WZ.FontSize.sm, .semibold))
-                    .foregroundStyle(theme.nameColor(quote.sender, colored: prefs.colorUsernames))
+                RoleNameLabel(name: quote.senderName, role: roles.role(of: quote.sender, in: roomId),
+                              font: .wizard(WZ.FontSize.sm, .semibold), size: WZ.FontSize.sm)
                 EmojiText(text: text, emotes: quote.emotes, size: WZ.FontSize.sm * 1.2)
                     .font(.wizard(WZ.FontSize.sm))
                     .foregroundStyle(theme.textMuted)

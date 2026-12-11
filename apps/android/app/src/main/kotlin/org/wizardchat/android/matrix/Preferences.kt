@@ -33,6 +33,7 @@ enum class MediaVisibility { always, private, never }
 enum class LinkPreviews { off, unencrypted, all }
 enum class PresenceOverride { auto, online, unavailable, offline }
 enum class TimeFormat { automatic, twelveHour, twentyFourHour }
+enum class RoleColorMode { names, dot, off }
 
 /** Settings on this device, and the ones synced through account data */
 class AppPreferences(context: Context) {
@@ -57,7 +58,7 @@ class AppPreferences(context: Context) {
     var chatDensity by pref(enumPref("chatDensity", Density.default), synced = true) { putString("chatDensity", it.name) }
     var uiDensity by pref(enumPref("uiDensity", Density.default), synced = true) { putString("uiDensity", it.name) }
     var groupImages by pref(defaults.getBoolean("groupImages", true), synced = true) { putBoolean("groupImages", it) }
-    var colorUsernames by pref(defaults.getBoolean("colorUsernames", true), synced = true) { putBoolean("colorUsernames", it) }
+    var roleColors by pref(enumPref("roleColors", RoleColorMode.names), synced = true) { putString("roleColors", it.name) }
     var largeEmoji by pref(defaults.getBoolean("largeEmoji", true), synced = true) { putBoolean("largeEmoji", it) }
     var emoticonsToEmoji by pref(defaults.getBoolean("emoticonsToEmoji", false), synced = true) { putBoolean("emoticonsToEmoji", it) }
     var showJoinLeave by pref(defaults.getBoolean("showJoinLeave", true), synced = true) { putBoolean("showJoinLeave", it) }
@@ -184,7 +185,7 @@ class AppPreferences(context: Context) {
             mergeHomeAndDms = mergeHomeAndDms,
             sortRoomsByActivity = sortRoomsByActivity,
             showPresenceDots = showPresenceDots,
-            colorUsernames = colorUsernames,
+            roleColors = roleColors.name,
             groupImages = groupImages,
             largeEmoji = largeEmoji,
             emoticonsToEmoji = emoticonsToEmoji,
@@ -231,7 +232,7 @@ class AppPreferences(context: Context) {
             settings.mergeHomeAndDms?.let { if (it != mergeHomeAndDms) mergeHomeAndDms = it }
             settings.sortRoomsByActivity?.let { if (it != sortRoomsByActivity) sortRoomsByActivity = it }
             settings.showPresenceDots?.let { if (it != showPresenceDots) showPresenceDots = it }
-            settings.colorUsernames?.let { if (it != colorUsernames) colorUsernames = it }
+            settings.roleColors?.let { enumOf<RoleColorMode>(it) }?.let { if (it != roleColors) roleColors = it }
             settings.groupImages?.let { if (it != groupImages) groupImages = it }
             settings.largeEmoji?.let { if (it != largeEmoji) largeEmoji = it }
             settings.emoticonsToEmoji?.let { if (it != emoticonsToEmoji) emoticonsToEmoji = it }

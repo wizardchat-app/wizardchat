@@ -147,7 +147,8 @@ struct AppearanceSettings: View {
                 PickerRow(label: "settings.appearance.density", selection: $prefs.chatDensity,
                           options: [(.compact, "settings.appearance.densityCompact"), (.default, "settings.appearance.densityDefault"), (.spacious, "settings.appearance.densitySpacious")])
                 SettingsDivider()
-                ToggleRow(label: "settings.appearance.colorUsernames", isOn: $prefs.colorUsernames)
+                PickerRow(label: "settings.appearance.roleColors", selection: $prefs.roleColors,
+                          options: [(.names, "settings.appearance.roleColorsNames"), (.dot, "settings.appearance.roleColorsDot"), (.off, "settings.appearance.roleColorsOff")])
                 SettingsDivider()
                 ToggleRow(label: "settings.appearance.showJoinLeave", isOn: $prefs.showJoinLeave)
                 SettingsDivider()

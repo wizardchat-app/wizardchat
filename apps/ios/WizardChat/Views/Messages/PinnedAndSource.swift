@@ -29,7 +29,7 @@ struct PinnedMessagesView: View {
     var body: some View {
             List {
                 ForEach(messages) { entry in
-                    MessageRow(entry: entry, isPrivateRoom: room.isDirect)
+                    MessageRow(entry: entry, isPrivateRoom: room.isDirect, roomId: room.id)
                         .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
                         .listRowBackground(theme.bgSecondary)
                         .swipeActions {

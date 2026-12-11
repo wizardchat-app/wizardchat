@@ -1,36 +1,45 @@
-import { useCallback } from 'react';
+import { useMemo } from 'react';
 import { useAtomValue } from 'jotai';
-import { colorUsernamesAtom } from '@/app/store/atoms/settings';
-import { vars } from '@/theme/vars.css';
+import type { MemberRole, RoomRoles } from '@wizardchat/core';
+import { roleColorsAtom } from '@/app/store/atoms/settings';
+import { useRoomRoles } from '@/app/data';
+import { roleOf, shownRoleColor } from '@/app/features/room/roles';
+import { appliedThemeColorsAtom } from '@/theme/appliedColors';
 
-const COLORS = [
-  vars.username.c1,
-  vars.username.c2,
-  vars.username.c3,
-  vars.username.c4,
-  vars.username.c5,
-  vars.username.c6,
-  vars.username.c7,
-  vars.username.c8,
-];
-
-function hashCode(text: string): number {
-  let hash = 0;
-  for (let i = 0; i < text.length; i += 1) {
-    hash = (hash << 5) - hash + text.charCodeAt(i);
-    hash |= 0;
-  }
-  return Math.abs(hash);
+export interface RoleColors {
+  roles: RoomRoles | undefined;
+  roleOf: (userId: string) => MemberRole | undefined;
+  colorOf: (userId: string | null | undefined) => string | undefined;
+  nameColor: (userId: string | null | undefined) => string | undefined;
+  dotColor: (userId: string | null | undefined) => string | undefined;
 }
 
-export function usernameColor(userId: string): string {
-  return COLORS[hashCode(userId) % COLORS.length];
+export function useRoleColors(roomId: string | null | undefined): RoleColors {
+  const mode = useAtomValue(roleColorsAtom);
+  const theme = useAtomValue(appliedThemeColorsAtom);
+  const { data: roles } = useRoomRoles(roomId);
+  return useMemo(() => {
+    const cache = new Map<string, string | undefined>();
+    const colorOf = (userId: string | null | undefined) => {
+      if (!userId || !roles) return undefined;
+      if (!cache.has(userId)) {
+        const role = roleOf(roles, userId);
+        cache.set(userId, role ? shownRoleColor(role, theme) : undefined);
+      }
+      return cache.get(userId);
+    };
+    return {
+      roles,
+      roleOf: (userId: string) => roleOf(roles, userId),
+      colorOf,
+      nameColor: (userId) => (mode === 'names' ? colorOf(userId) : undefined),
+      dotColor: (userId) => (mode === 'dot' ? colorOf(userId) : undefined),
+    };
+  }, [roles, theme, mode]);
 }
 
-export function useUsernameColor(): (userId: string | null | undefined) => string | undefined {
-  const enabled = useAtomValue(colorUsernamesAtom);
-  return useCallback(
-    (userId) => (enabled && userId ? usernameColor(userId) : undefined),
-    [enabled]
-  );
+export function useUsernameColor(
+  roomId: string | null | undefined
+): (userId: string | null | undefined) => string | undefined {
+  return useRoleColors(roomId).nameColor;
 }

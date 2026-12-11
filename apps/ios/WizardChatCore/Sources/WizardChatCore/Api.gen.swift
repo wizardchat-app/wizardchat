@@ -422,6 +422,13 @@ public struct CustomStatus: Codable, Hashable, Sendable {
     }
 }
 
+public enum DefaultRole: String, Codable, Hashable, Sendable, CaseIterable {
+    case founder = "founder"
+    case admin = "admin"
+    case moderator = "moderator"
+    case member = "member"
+}
+
 public struct DeviceInfo: Codable, Hashable, Sendable {
     public var deviceId: String
     public var displayName: String?
@@ -1170,6 +1177,24 @@ public struct MemberEntry: Codable, Hashable, Sendable {
     }
 }
 
+public struct MemberRole: Codable, Hashable, Sendable {
+    public var level: Int?
+    public var name: String?
+    public var defaultRole: DefaultRole?
+    public var exact: Bool
+    public var color: String?
+    public var icon: RoleIcon?
+
+    public init(level: Int? = nil, name: String? = nil, defaultRole: DefaultRole? = nil, exact: Bool, color: String? = nil, icon: RoleIcon? = nil) {
+        self.level = level
+        self.name = name
+        self.defaultRole = defaultRole
+        self.exact = exact
+        self.color = color
+        self.icon = icon
+    }
+}
+
 public enum MentionRule: String, Codable, Hashable, Sendable, CaseIterable {
     case user = "user"
     case room = "room"
@@ -1867,6 +1892,68 @@ public enum RingEnd: String, Codable, Hashable, Sendable, CaseIterable {
     case expired = "expired"
 }
 
+public typealias RoleColors = String
+
+public struct RoleIcon: Codable, Hashable, Sendable {
+    public var key: String
+    public var isImage: Bool
+
+    public init(key: String, isImage: Bool) {
+        self.key = key
+        self.isImage = isImage
+    }
+}
+
+public struct RoleTag: Codable, Hashable, Sendable {
+    public var level: Int?
+    public var name: String?
+    public var defaultRole: DefaultRole?
+    public var color: String?
+    public var icon: RoleIcon?
+
+    public init(level: Int? = nil, name: String? = nil, defaultRole: DefaultRole? = nil, color: String? = nil, icon: RoleIcon? = nil) {
+        self.level = level
+        self.name = name
+        self.defaultRole = defaultRole
+        self.color = color
+        self.icon = icon
+    }
+}
+
+public struct RoleTagChange: Codable, Hashable, Sendable {
+    public var level: Int?
+    public var tag: RoleTagInput?
+
+    public init(level: Int? = nil, tag: RoleTagInput? = nil) {
+        self.level = level
+        self.tag = tag
+    }
+}
+
+public struct RoleTagCopy: Codable, Hashable, Sendable {
+    public var updated: [String]
+    public var skipped: [String]
+    public var failed: [String]
+
+    public init(updated: [String], skipped: [String], failed: [String]) {
+        self.updated = updated
+        self.skipped = skipped
+        self.failed = failed
+    }
+}
+
+public struct RoleTagInput: Codable, Hashable, Sendable {
+    public var name: String
+    public var color: String?
+    public var icon: String?
+
+    public init(name: String, color: String? = nil, icon: String? = nil) {
+        self.name = name
+        self.color = color
+        self.icon = icon
+    }
+}
+
 public struct RoomDetails: Codable, Hashable, Sendable {
     public var id: String
     public var name: String?
@@ -1953,6 +2040,24 @@ public struct RoomPermissions: Codable, Hashable, Sendable {
         self.pin = pin
         self.manageWidgets = manageWidgets
         self.enableEncryption = enableEncryption
+    }
+}
+
+public struct RoomRoles: Codable, Hashable, Sendable {
+    public var tags: [RoleTag]
+    public var hasEvent: Bool
+    public var canEdit: Bool
+    public var hasCreators: Bool
+    public var users: [UserRole]
+    public var defaultRole: MemberRole
+
+    public init(tags: [RoleTag], hasEvent: Bool, canEdit: Bool, hasCreators: Bool, users: [UserRole], defaultRole: MemberRole) {
+        self.tags = tags
+        self.hasEvent = hasEvent
+        self.canEdit = canEdit
+        self.hasCreators = hasCreators
+        self.users = users
+        self.defaultRole = defaultRole
     }
 }
 
@@ -2525,7 +2630,7 @@ public struct SyncedSettings: Codable, Hashable, Sendable {
     public var mergeHomeAndDms: Bool?
     public var sortRoomsByActivity: Bool?
     public var showPresenceDots: Bool?
-    public var colorUsernames: Bool?
+    public var roleColors: RoleColors?
     public var groupImages: Bool?
     public var stripPhotoMetadata: Bool?
     public var compressImages: Bool?
@@ -2554,7 +2659,7 @@ public struct SyncedSettings: Codable, Hashable, Sendable {
     public var theme: String?
     public var activeCustomTheme: String?
 
-    public init(language: String? = nil, messageLayout: String? = nil, typingIndicators: Bool? = nil, sendReadReceipts: Bool? = nil, mediaVisibility: String? = nil, streamerMode: String? = nil, prettifyLinks: Bool? = nil, linkPreviews: String? = nil, markdown: Bool? = nil, showRoomAvatars: Bool? = nil, mergeHomeAndDms: Bool? = nil, sortRoomsByActivity: Bool? = nil, showPresenceDots: Bool? = nil, colorUsernames: Bool? = nil, groupImages: Bool? = nil, stripPhotoMetadata: Bool? = nil, compressImages: Bool? = nil, largeEmoji: Bool? = nil, emoticonsToEmoji: Bool? = nil, showJoinLeave: Bool? = nil, showProfileChanges: Bool? = nil, customThemes: [JSONValue]? = nil, lightTheme: String? = nil, darkTheme: String? = nil, themedAppIcon: Bool? = nil, chatFontSize: Int? = nil, chatDensity: String? = nil, alignOwnRight: Bool? = nil, timeFormat: String? = nil, uiDensity: String? = nil, showLastMessage: Bool? = nil, spacesSidebar: Bool? = nil, autoplayGifs: Bool? = nil, reducedMotion: String? = nil, theme: String? = nil, activeCustomTheme: String? = nil) {
+    public init(language: String? = nil, messageLayout: String? = nil, typingIndicators: Bool? = nil, sendReadReceipts: Bool? = nil, mediaVisibility: String? = nil, streamerMode: String? = nil, prettifyLinks: Bool? = nil, linkPreviews: String? = nil, markdown: Bool? = nil, showRoomAvatars: Bool? = nil, mergeHomeAndDms: Bool? = nil, sortRoomsByActivity: Bool? = nil, showPresenceDots: Bool? = nil, roleColors: RoleColors? = nil, groupImages: Bool? = nil, stripPhotoMetadata: Bool? = nil, compressImages: Bool? = nil, largeEmoji: Bool? = nil, emoticonsToEmoji: Bool? = nil, showJoinLeave: Bool? = nil, showProfileChanges: Bool? = nil, customThemes: [JSONValue]? = nil, lightTheme: String? = nil, darkTheme: String? = nil, themedAppIcon: Bool? = nil, chatFontSize: Int? = nil, chatDensity: String? = nil, alignOwnRight: Bool? = nil, timeFormat: String? = nil, uiDensity: String? = nil, showLastMessage: Bool? = nil, spacesSidebar: Bool? = nil, autoplayGifs: Bool? = nil, reducedMotion: String? = nil, theme: String? = nil, activeCustomTheme: String? = nil) {
         self.language = language
         self.messageLayout = messageLayout
         self.typingIndicators = typingIndicators
@@ -2568,7 +2673,7 @@ public struct SyncedSettings: Codable, Hashable, Sendable {
         self.mergeHomeAndDms = mergeHomeAndDms
         self.sortRoomsByActivity = sortRoomsByActivity
         self.showPresenceDots = showPresenceDots
-        self.colorUsernames = colorUsernames
+        self.roleColors = roleColors
         self.groupImages = groupImages
         self.stripPhotoMetadata = stripPhotoMetadata
         self.compressImages = compressImages
@@ -3118,6 +3223,16 @@ public struct UserResult: Codable, Hashable, Sendable {
         self.userId = userId
         self.displayName = displayName
         self.avatarUrl = avatarUrl
+    }
+}
+
+public struct UserRole: Codable, Hashable, Sendable {
+    public var userId: String
+    public var role: MemberRole
+
+    public init(userId: String, role: MemberRole) {
+        self.userId = userId
+        self.role = role
     }
 }
 
@@ -3779,6 +3894,26 @@ public final class WizardClient: Remote, @unchecked Sendable {
 
     public func setPowerLevels(roomId: String, content: JSONValue) async throws {
         _ = try await call("WizardClient.setPowerLevels", [.value(roomId), .value(content)]) as Empty
+    }
+
+    public func roomRoles(roomId: String) async throws -> RoomRoles {
+        try await call("WizardClient.roomRoles", [.value(roomId)])
+    }
+
+    public func setRoleTags(roomId: String, changes: [RoleTagChange]) async throws {
+        _ = try await call("WizardClient.setRoleTags", [.value(roomId), .value(changes)]) as Empty
+    }
+
+    public func copyRoleTags(fromRoomId: String, toRoomIds: [String]) async throws -> RoleTagCopy {
+        try await call("WizardClient.copyRoleTags", [.value(fromRoomId), .value(toRoomIds)])
+    }
+
+    public func copyRoleTagsToChildren(spaceId: String) async throws -> RoleTagCopy {
+        try await call("WizardClient.copyRoleTagsToChildren", [.value(spaceId)])
+    }
+
+    public func roleTagParentSpaces(roomId: String) async throws -> [String] {
+        try await call("WizardClient.roleTagParentSpaces", [.value(roomId)])
     }
 
     /// Moves the room to a new version; returns the new room's id.

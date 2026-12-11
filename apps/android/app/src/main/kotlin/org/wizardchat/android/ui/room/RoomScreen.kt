@@ -157,9 +157,15 @@ import org.wizardchat.android.ui.home.LocalNavigator
 import org.wizardchat.android.ui.home.Route
 import org.wizardchat.android.ui.people.RoomSettingsSheet
 import org.wizardchat.android.ui.people.UserProfileSheet
-import org.wizardchat.android.ui.theme.nameColor
+import org.wizardchat.android.ui.theme.LocalRoomRoles
+import org.wizardchat.android.ui.theme.SenderName
+import org.wizardchat.android.ui.theme.appendRoleDot
+import org.wizardchat.android.ui.theme.appendSender
+import org.wizardchat.android.ui.theme.rememberRoomRoles
+import org.wizardchat.android.ui.theme.roleInlineContent
+import org.wizardchat.android.ui.theme.senderStyle
 import org.wizardchat.android.ui.theme.theme
-import org.wizardchat.android.ui.theme.withNameColors
+import org.wizardchat.android.ui.theme.withSenderStyles
 import org.wizardchat.android.ui.theme.wizardFont
 import org.wizardchat.android.ui.tr
 import org.wizardchat.android.ui.voice.CallBar
@@ -210,6 +216,13 @@ class MessageActions(
 /** A room's timeline and composer, or with `threadRoot` one of its threads */
 @Composable
 fun RoomScreen(room: RoomSummary, client: WizardClient, onBack: () -> Unit, threadRoot: String? = null) {
+    CompositionLocalProvider(LocalRoomRoles provides rememberRoomRoles(room.id)) {
+        RoomScreenContent(room, client, onBack, threadRoot)
+    }
+}
+
+@Composable
+private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: () -> Unit, threadRoot: String?) {
     val prefs = LocalPrefs.current
     val session = LocalSession.current
     val calls = LocalCalls.current
@@ -965,16 +978,17 @@ private fun CallRow(call: CallHistoryView, roomId: String, joinCall: (() -> Unit
         }
         CallOutcome.unanswered -> if (mine) tr("call.event.unansweredYours") else tr("call.event.unansweredOther", name)
     }.replace(Regex("</?name>"), "")
-    val starterColor = nameColor(call.startedBy)
+    val starter = senderStyle(call.startedBy)
     val text = buildAnnotatedString {
         val start = if (mine) -1 else line.indexOf(name)
         if (start < 0) {
             append(line)
         } else {
             append(line.substring(0, start))
+            appendRoleDot(starter)
             val link = LinkAnnotation.Clickable(
                 "profile",
-                TextLinkStyles(SpanStyle(color = starterColor, fontWeight = FontWeight.SemiBold)),
+                TextLinkStyles(SpanStyle(color = starter.color, fontWeight = FontWeight.SemiBold)),
             ) { openProfile(call.startedBy) }
             withLink(link) { append(name) }
             append(line.substring(start + name.length))
@@ -997,7 +1011,7 @@ private fun CallRow(call: CallHistoryView, roomId: String, joinCall: (() -> Unit
                 tint = if (answered) theme.success else theme.danger,
             )
         }
-        Text(text, Modifier.weight(1f), style = wizardFont(WZ.FontSize.md), color = theme.textMuted)
+        Text(text, Modifier.weight(1f), style = wizardFont(WZ.FontSize.md), color = theme.textMuted, inlineContent = roleInlineContent(listOf(starter)))
         if (call.outcome == CallOutcome.ongoing && joinCall != null) {
             Text(
                 tr("common.join"),
@@ -1131,13 +1145,11 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
                             if (entry.kind !is ChatEntry.Kind.Message) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3)) {
                                     Text(Formats.time(entry.timestamp), style = wizardFont(WZ.FontSize.xs * scale), color = theme.textMuted)
-                                    Text(
+                                    SenderName(
                                         entry.senderName,
+                                        entry.sender,
+                                        wizardFont(WZ.FontSize.md * scale, FontWeight.SemiBold),
                                         Modifier.clickable(enabled = actions != null) { actions?.openProfile?.invoke(entry.sender) },
-                                        style = wizardFont(WZ.FontSize.md * scale, FontWeight.SemiBold),
-                                        color = nameColor(entry.sender),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                             }
@@ -1148,13 +1160,11 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
                                 horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4),
                             ) {
                                 if (!alignRight) {
-                                    Text(
+                                    SenderName(
                                         entry.senderName,
+                                        entry.sender,
+                                        wizardFont(WZ.FontSize.md * scale, FontWeight.SemiBold),
                                         Modifier.weight(1f, fill = false).clickable(enabled = actions != null) { actions?.openProfile?.invoke(entry.sender) },
-                                        style = wizardFont(WZ.FontSize.md * scale, FontWeight.SemiBold),
-                                        color = nameColor(entry.sender),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                                 Text(Formats.time(entry.timestamp), style = wizardFont(WZ.FontSize.sm * scale), color = theme.textMuted)
@@ -1337,13 +1347,15 @@ private fun TextContent(
             verticalArrangement = Arrangement.spacedBy(WZ.Space.space3),
         ) {
             if (prefs.messageLayout == MessageLayout.compact) {
+                val sender = senderStyle(entry.sender)
                 Text(
                     buildAnnotatedString {
                         withStyle(SpanStyle(fontSize = WZ.FontSize.xs * scale, color = theme.textMuted)) { append(Formats.time(entry.timestamp)) }
                         append("  ")
-                        withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = nameColor(entry.sender))) { append(entry.senderName) }
+                        appendSender(entry.senderName, sender, icon = true)
                     },
                     style = style,
+                    inlineContent = roleInlineContent(listOf(sender)),
                 )
             }
             RichBlocks(
@@ -1396,11 +1408,12 @@ private fun TextContent(
             val edited = tr("timeline.edited")
             val hint = if (entry.spoilers.isEmpty() || spoilersRevealed) null else tr("timeline.containsASpoilerTap")
             val compact = prefs.messageLayout == MessageLayout.compact
+            val sender = senderStyle(entry.sender)
             val full = buildAnnotatedString {
                 if (compact) {
                     withStyle(SpanStyle(fontSize = WZ.FontSize.xs * scale, color = theme.textMuted)) { append(Formats.time(entry.timestamp)) }
                     append("  ")
-                    withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = nameColor(entry.sender))) { append(entry.senderName) }
+                    appendSender(entry.senderName, sender, icon = true)
                     append("  ")
                 }
                 withStyle(SpanStyle(fontStyle = if (kind.isEmote) FontStyle.Italic else FontStyle.Normal)) { append(text) }
@@ -1422,6 +1435,7 @@ private fun TextContent(
                     .then(if (hint != null) Modifier.semantics { contentDescription = "${text.text} $hint" } else Modifier),
                 style = style,
                 color = if (kind.isNotice) theme.textMuted else theme.textPrimary,
+                inlineContent = if (compact) roleInlineContent(listOf(sender)) else emptyMap(),
             )
         }
         is ChatEntry.Kind.Redacted -> DeletedLabel("trash", tr("timeline.messageDeleted"), scale)
@@ -1865,20 +1879,21 @@ private fun OfflineStatus() {
 
 @Composable
 private fun TypingIndicator(names: List<String>, ids: List<String>) {
-    val colored = names.zip(ids).map { (name, id) -> name to nameColor(id) }
+    val styled = names.zip(ids).map { (name, id) -> name to senderStyle(id) }
     Text(
-        withNameColors(
+        withSenderStyles(
             when (names.size) {
                 1 -> tr("timeline.oneTyping", names[0])
                 2 -> tr("timeline.twoTyping", names[0], names[1])
                 else -> tr("timeline.typingMany")
             },
-            colored,
+            styled,
         ),
         Modifier.fillMaxWidth().padding(horizontal = WZ.Space.space8),
         style = wizardFont(WZ.FontSize.sm, FontWeight.Medium),
         color = theme.textMuted,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
+        inlineContent = roleInlineContent(styled.map { it.second }),
     )
 }

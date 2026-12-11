@@ -15,7 +15,7 @@ export const SYNCED_PREFERENCE_KEYS = [
   'mergeHomeAndDms',
   'sortRoomsByActivity',
   'showPresenceDots',
-  'colorUsernames',
+  'roleColors',
   'groupImages',
   'stripPhotoMetadata',
   'compressImages',

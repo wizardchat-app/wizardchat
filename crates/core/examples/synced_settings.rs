@@ -15,7 +15,7 @@ use wizardchat_core::{SyncedSettings, WizardClient};
 
 use common::BoxError;
 
-const KEYS: [&str; 2] = ["colorUsernames", "largeEmoji"];
+const KEYS: [&str; 2] = ["typingIndicators", "largeEmoji"];
 
 type Echoes = mpsc::UnboundedReceiver<(Instant, SyncedSettings)>;
 
@@ -157,15 +157,15 @@ async fn main() -> Result<(), BoxError> {
         (
             "two settings, the second tapped while the first is being saved",
             vec![
-                (Some(0), "colorUsernames", false),
+                (Some(0), "typingIndicators", false),
                 (None, "largeEmoji", false),
             ],
         ),
         (
             "one setting tapped off, then on again while that is being saved",
             vec![
-                (Some(0), "colorUsernames", false),
-                (None, "colorUsernames", true),
+                (Some(0), "typingIndicators", false),
+                (None, "typingIndicators", true),
             ],
         ),
     ];
@@ -210,7 +210,7 @@ async fn main() -> Result<(), BoxError> {
             tokio::time::sleep(Duration::from_millis(40)).await;
         }
         println!(
-            "  {:>5}ms tap   colorUsernames = {value}",
+            "  {:>5}ms tap   typingIndicators = {value}",
             start.elapsed().as_millis()
         );
         let client = client.clone();
@@ -218,7 +218,7 @@ async fn main() -> Result<(), BoxError> {
         tokio::spawn(async move {
             let _ = client
                 .update_synced_settings(changes(
-                    [("colorUsernames".to_string(), json!(value))]
+                    [("typingIndicators".to_string(), json!(value))]
                         .into_iter()
                         .collect(),
                 ))
@@ -228,19 +228,19 @@ async fn main() -> Result<(), BoxError> {
     while let Ok(Some((at, settings))) =
         tokio::time::timeout(Duration::from_secs(3), echoes.recv()).await
     {
-        let shown = as_map(&settings)["colorUsernames"].clone();
+        let shown = as_map(&settings)["typingIndicators"].clone();
         let settled = at > last_tap + Duration::from_millis(5);
         let ok = !settled || shown == json!(false);
         println!(
-            "  {:>5}ms shown colorUsernames = {shown}{}",
+            "  {:>5}ms shown typingIndicators = {shown}{}",
             (at - start).as_millis(),
             if ok { "" } else { "  <- flipped back" }
         );
         failed |= !ok;
     }
     let server = server_settings(&client).await;
-    println!("  server colorUsernames = {}", server["colorUsernames"]);
-    failed |= server["colorUsernames"] != json!(false);
+    println!("  server typingIndicators = {}", server["typingIndicators"]);
+    failed |= server["typingIndicators"] != json!(false);
 
     println!("\n== a layout setting goes to this form factor's event ==");
     client

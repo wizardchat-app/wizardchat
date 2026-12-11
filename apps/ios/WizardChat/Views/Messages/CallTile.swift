@@ -10,6 +10,7 @@ struct CallTile: View {
     @EnvironmentObject private var prefs: AppPreferences
     @EnvironmentObject private var calls: CallManager
     @EnvironmentObject private var session: MatrixSession
+    @EnvironmentObject private var roles: RoleStore
     @Environment(\.theme) private var theme
     @State private var starterName: String?
 
@@ -58,13 +59,18 @@ struct CallTile: View {
         return L10n.format("call.event.hours", hours)
     }
 
+    private var starterStyle: NameStyle {
+        theme.nameStyle(roles.role(of: call.startedBy, in: roomId), mode: prefs.roleColors)
+    }
+
     private var text: AttributedString {
         var text = AttributedString(line)
         text.foregroundColor = theme.textMuted
-        if call.startedBy != session.userId, let range = text.range(of: name) {
-            text[range].foregroundColor = theme.nameColor(call.startedBy, colored: prefs.colorUsernames)
-            text[range].font = .wizard(WZ.FontSize.md, .semibold)
-            text[range].link = URL(string: "wizardchat-profile:open")
+        if call.startedBy != session.userId {
+            text = withNameStyles(text, [(name, starterStyle)], size: WZ.FontSize.md) { name in
+                name.font = .wizard(WZ.FontSize.md, .semibold)
+                name.link = URL(string: "wizardchat-profile:open")
+            }
         }
         let start = Date(timeIntervalSince1970: TimeInterval(call.startedAt) / 1000)
         var time = AttributedString("  " + start.timeText(timeFormat))
@@ -81,7 +87,7 @@ struct CallTile: View {
                 .frame(width: WZ.SizeAvatar.md)
             Text(text)
                 .font(.wizard(WZ.FontSize.md))
-                .tint(theme.nameColor(call.startedBy, colored: prefs.colorUsernames))
+                .tint(starterStyle.color)
                 .environment(\.openURL, OpenURLAction { _ in
                     openProfile(call.startedBy)
                     return .handled

@@ -8,6 +8,7 @@ enum ReducedMotion: String, CaseIterable { case system, on, off }
 enum MediaVisibility: String, CaseIterable { case always, `private`, never }
 enum LinkPreviews: String, CaseIterable { case off, unencrypted, all }
 enum PresenceOverride: String, CaseIterable { case auto, online, unavailable, offline }
+enum RoleColorMode: String, CaseIterable { case names, dot, off }
 
 @MainActor
 final class AppPreferences: ObservableObject {
@@ -33,7 +34,7 @@ final class AppPreferences: ObservableObject {
     @Published var chatDensity: Density { didSet { save("chatDensity", chatDensity.rawValue); syncIfNeeded() } }
     @Published var uiDensity: Density { didSet { save("uiDensity", uiDensity.rawValue); syncIfNeeded() } }
     @Published var prettifyLinks: Bool { didSet { save("prettifyLinks", prettifyLinks); syncIfNeeded() } }
-    @Published var colorUsernames: Bool { didSet { save("colorUsernames", colorUsernames); syncIfNeeded() } }
+    @Published var roleColors: RoleColorMode { didSet { save("roleColors", roleColors.rawValue); syncIfNeeded() } }
     @Published var groupImages: Bool { didSet { save("groupImages", groupImages); syncIfNeeded() } }
     @Published var largeEmoji: Bool { didSet { save("largeEmoji", largeEmoji); syncIfNeeded() } }
     @Published var emoticonsToEmoji: Bool { didSet { save("emoticonsToEmoji", emoticonsToEmoji); syncIfNeeded() } }
@@ -83,7 +84,7 @@ final class AppPreferences: ObservableObject {
         chatDensity = Density(rawValue: d.string(forKey: "chatDensity") ?? "") ?? .default
         uiDensity = Density(rawValue: d.string(forKey: "uiDensity") ?? "") ?? .default
         prettifyLinks = d.object(forKey: "prettifyLinks") as? Bool ?? false
-        colorUsernames = d.object(forKey: "colorUsernames") as? Bool ?? true
+        roleColors = RoleColorMode(rawValue: d.string(forKey: "roleColors") ?? "") ?? .names
         groupImages = d.object(forKey: "groupImages") as? Bool ?? true
         largeEmoji = d.object(forKey: "largeEmoji") as? Bool ?? true
         emoticonsToEmoji = d.object(forKey: "emoticonsToEmoji") as? Bool ?? false
@@ -188,7 +189,7 @@ final class AppPreferences: ObservableObject {
             mergeHomeAndDms: mergeHomeAndDms,
             sortRoomsByActivity: sortRoomsByActivity,
             showPresenceDots: showPresenceDots,
-            colorUsernames: colorUsernames,
+            roleColors: roleColors.rawValue,
             groupImages: groupImages,
             largeEmoji: largeEmoji,
             emoticonsToEmoji: emoticonsToEmoji,
@@ -235,7 +236,7 @@ final class AppPreferences: ObservableObject {
         apply(settings.mergeHomeAndDms, to: \.mergeHomeAndDms)
         apply(settings.sortRoomsByActivity, to: \.sortRoomsByActivity)
         apply(settings.showPresenceDots, to: \.showPresenceDots)
-        apply(settings.colorUsernames, to: \.colorUsernames)
+        apply(settings.roleColors.flatMap(RoleColorMode.init(rawValue:)), to: \.roleColors)
         apply(settings.groupImages, to: \.groupImages)
         apply(settings.largeEmoji, to: \.largeEmoji)
         apply(settings.emoticonsToEmoji, to: \.emoticonsToEmoji)

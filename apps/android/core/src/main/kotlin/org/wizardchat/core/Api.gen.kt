@@ -286,6 +286,14 @@ data class CustomStatus(
 )
 
 @Serializable
+enum class DefaultRole {
+    @SerialName("founder") founder,
+    @SerialName("admin") admin,
+    @SerialName("moderator") moderator,
+    @SerialName("member") member,
+}
+
+@Serializable
 data class DeviceInfo(
     val deviceId: String,
     val displayName: String? = null,
@@ -748,6 +756,16 @@ data class MemberEntry(
 )
 
 @Serializable
+data class MemberRole(
+    val level: Long? = null,
+    val name: String? = null,
+    val defaultRole: DefaultRole? = null,
+    val exact: Boolean,
+    val color: String? = null,
+    val icon: RoleIcon? = null,
+)
+
+@Serializable
 enum class MentionRule {
     @SerialName("user") user,
     @SerialName("room") room,
@@ -1198,6 +1216,43 @@ enum class RingEnd {
     @SerialName("expired") expired,
 }
 
+typealias RoleColors = String
+
+@Serializable
+data class RoleIcon(
+    val key: String,
+    val isImage: Boolean,
+)
+
+@Serializable
+data class RoleTag(
+    val level: Long? = null,
+    val name: String? = null,
+    val defaultRole: DefaultRole? = null,
+    val color: String? = null,
+    val icon: RoleIcon? = null,
+)
+
+@Serializable
+data class RoleTagChange(
+    val level: Long? = null,
+    val tag: RoleTagInput? = null,
+)
+
+@Serializable
+data class RoleTagCopy(
+    val updated: List<String>,
+    val skipped: List<String>,
+    val failed: List<String>,
+)
+
+@Serializable
+data class RoleTagInput(
+    val name: String,
+    val color: String? = null,
+    val icon: String? = null,
+)
+
 @Serializable
 data class RoomDetails(
     val id: String,
@@ -1252,6 +1307,16 @@ data class RoomPermissions(
     val pin: Boolean,
     val manageWidgets: Boolean,
     val enableEncryption: Boolean,
+)
+
+@Serializable
+data class RoomRoles(
+    val tags: List<RoleTag>,
+    val hasEvent: Boolean,
+    val canEdit: Boolean,
+    val hasCreators: Boolean,
+    val users: List<UserRole>,
+    val defaultRole: MemberRole,
 )
 
 /** A user-made section of the room list */
@@ -1629,7 +1694,7 @@ data class SyncedSettings(
     val mergeHomeAndDms: Boolean? = null,
     val sortRoomsByActivity: Boolean? = null,
     val showPresenceDots: Boolean? = null,
-    val colorUsernames: Boolean? = null,
+    val roleColors: RoleColors? = null,
     val groupImages: Boolean? = null,
     val stripPhotoMetadata: Boolean? = null,
     val compressImages: Boolean? = null,
@@ -1981,6 +2046,12 @@ data class UserResult(
     val userId: String,
     val displayName: String? = null,
     val avatarUrl: String? = null,
+)
+
+@Serializable
+data class UserRole(
+    val userId: String,
+    val role: MemberRole,
 )
 
 /** What is known about someone's cryptographic identity */
@@ -2583,6 +2654,22 @@ class WizardClient(handle: Long, props: JsonObject) : Remote(handle, props) {
     suspend fun setPowerLevels(roomId: String, content: JsonElement) {
         Runtime.callUnit("WizardClient.setPowerLevels", handle, listOf(Arg.value<String>(roomId), Arg.value<JsonElement>(content)))
     }
+
+    suspend fun roomRoles(roomId: String): RoomRoles =
+        Runtime.call("WizardClient.roomRoles", handle, listOf(Arg.value<String>(roomId)))
+
+    suspend fun setRoleTags(roomId: String, changes: List<RoleTagChange>) {
+        Runtime.callUnit("WizardClient.setRoleTags", handle, listOf(Arg.value<String>(roomId), Arg.value<List<RoleTagChange>>(changes)))
+    }
+
+    suspend fun copyRoleTags(fromRoomId: String, toRoomIds: List<String>): RoleTagCopy =
+        Runtime.call("WizardClient.copyRoleTags", handle, listOf(Arg.value<String>(fromRoomId), Arg.value<List<String>>(toRoomIds)))
+
+    suspend fun copyRoleTagsToChildren(spaceId: String): RoleTagCopy =
+        Runtime.call("WizardClient.copyRoleTagsToChildren", handle, listOf(Arg.value<String>(spaceId)))
+
+    suspend fun roleTagParentSpaces(roomId: String): List<String> =
+        Runtime.call("WizardClient.roleTagParentSpaces", handle, listOf(Arg.value<String>(roomId)))
 
     /** Moves the room to a new version; returns the new room's id. */
     suspend fun upgradeRoom(roomId: String, version: String): String =

@@ -9,7 +9,7 @@ import { Button, IconButton } from '@/app/components/Button';
 import { Select } from '@/app/components/Select';
 import { Spinner } from '@/app/components/Spinner';
 import { EmptyState } from '@/app/components/EmptyState';
-import { useMembers, useRoom } from '@/app/data';
+import { useMembers, useRoom, useRoomRoles } from '@/app/data';
 import { getErrorMessage } from '@/util/error';
 import { getRoleLabel } from '../memberRoles';
 import * as panelCss from '@/app/components/Settings/Settings.css';
@@ -50,6 +50,7 @@ export function AuditLogPanel({ roomId, client }: { roomId: string; client: Wiza
   const timeFormat = useTimeFormat();
   const [filter, setFilter] = useState<AuditFilter>('all');
   const { data: members } = useMembers(roomId);
+  const { data: roomRoles } = useRoomRoles(roomId);
   const query = useInfiniteQuery({
     queryKey: ['auditLog', roomId],
     queryFn: ({ pageParam }) => client.auditLog(roomId, pageParam),
@@ -100,7 +101,10 @@ export function AuditLogPanel({ roomId, client }: { roomId: string; client: Wiza
     const resolved = value(line);
     const [from, to] =
       line.fromLevel !== null && line.toLevel !== null
-        ? [getRoleLabel(String(line.fromLevel), t), getRoleLabel(String(line.toLevel), t)]
+        ? [
+            getRoleLabel(String(line.fromLevel), t, roomRoles),
+            getRoleLabel(String(line.toLevel), t, roomRoles),
+          ]
         : [];
     return (
       <div key={index} className={css.line}>

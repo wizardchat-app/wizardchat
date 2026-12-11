@@ -11,6 +11,7 @@ struct WizardChatApp: App {
     @StateObject private var recentEmoji = RecentEmoji()
     @StateObject private var verificationRequests = VerificationRequests()
     @StateObject private var presence = PresenceStore()
+    @StateObject private var roles = RoleStore()
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.scenePhase) private var scenePhase
@@ -71,6 +72,7 @@ struct WizardChatApp: App {
             .environmentObject(calls)
             .environmentObject(recentEmoji)
             .environmentObject(presence)
+            .environmentObject(roles)
             .environment(\.mediaLoader, session.media)
             }
             .transaction { transaction in
@@ -113,6 +115,7 @@ struct WizardChatApp: App {
         recentEmoji.stop()
         verificationRequests.stop()
         MemberDirectory.shared.reset()
+        roles.start(session.state == .loggedIn ? session.client : nil)
         prefs.onSyncedSettingsChange = nil
         prefs.stopWatchingSynced()
         guard session.state == .loggedIn, session.client != nil else {

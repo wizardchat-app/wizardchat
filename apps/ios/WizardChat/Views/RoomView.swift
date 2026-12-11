@@ -194,7 +194,7 @@ struct RoomView: View {
                 if session.connectionLost {
                     OfflineStatus()
                 } else if prefs.typingIndicators && !timeline.typingNames.isEmpty {
-                    TypingIndicator(names: timeline.typingNames, ids: timeline.typingIds)
+                    TypingIndicator(names: timeline.typingNames, ids: timeline.typingIds, roomId: room.id)
                 }
                 if let replacementRoom {
                     TombstoneBar(roomId: room.id, replacementRoom: replacementRoom, client: timeline.client)
@@ -832,8 +832,10 @@ struct MessageRow: View {
     let entry: ChatEntry
     var actions: MessageActions?
     var isPrivateRoom = true
+    var roomId: String?
     @EnvironmentObject private var prefs: AppPreferences
     @EnvironmentObject private var notifier: MessageNotifier
+    @EnvironmentObject private var roles: RoleStore
     @Environment(\.theme) private var theme
     @Environment(\.mediaLoader) private var mediaLoader
     @State private var spoilersRevealed = false
@@ -853,7 +855,7 @@ struct MessageRow: View {
         text.foregroundColor = theme.textMuted
         return text
     }
-    private var senderColor: Color { theme.nameColor(entry.sender, colored: prefs.colorUsernames) }
+    private var senderRole: MemberRole? { roles.role(of: entry.sender, in: actions?.roomId ?? roomId) }
 
     private var isMessageText: Bool {
         if case .message = entry.kind { true } else { false }
@@ -887,20 +889,16 @@ struct MessageRow: View {
                                 Text(entry.timestamp.timeText(timeFormat))
                                     .font(.wizard(WZ.FontSize.xs * scale))
                                     .foregroundStyle(theme.textMuted)
-                                Text(entry.senderName)
-                                    .font(.wizard(WZ.FontSize.md * scale, .semibold))
-                                    .foregroundStyle(senderColor)
-                                    .lineLimit(1)
+                                RoleNameLabel(name: entry.senderName, role: senderRole,
+                                              font: .wizard(WZ.FontSize.md * scale, .semibold), size: WZ.FontSize.md * scale)
                                     .onTapGesture { actions?.openProfile(entry.sender) }
                             }
                         }
                     } else if !entry.isGrouped {
                         HStack(alignment: .firstTextBaseline, spacing: WZ.Space.space4) {
                             if !alignRight {
-                                Text(entry.senderName)
-                                    .font(.wizard(WZ.FontSize.md * scale, .semibold))
-                                    .foregroundStyle(senderColor)
-                                    .lineLimit(1)
+                                RoleNameLabel(name: entry.senderName, role: senderRole,
+                                              font: .wizard(WZ.FontSize.md * scale, .semibold), size: WZ.FontSize.md * scale)
                                     .onTapGesture { actions?.openProfile(entry.sender) }
                             }
                             Text(entry.timestamp.timeText(timeFormat))
@@ -916,7 +914,7 @@ struct MessageRow: View {
                         .padding(.bottom, WZ.Space.space2)
                     }
                     if let quote = entry.replyTo {
-                        ReplyQuoteView(quote: quote, isPrivateRoom: isPrivateRoom)
+                        ReplyQuoteView(quote: quote, isPrivateRoom: isPrivateRoom, roomId: actions?.roomId ?? roomId)
                             .contentShape(Rectangle())
                             .onTapGesture {
                                 guard let actions, !quote.eventId.isEmpty else { return }
@@ -1050,9 +1048,8 @@ struct MessageRow: View {
             .font(.wizard(WZ.FontSize.xs * scale))
             .foregroundColor(theme.textMuted)
             + Text(verbatim: "  ")
-            + Text(entry.senderName)
-            .font(.wizard(WZ.FontSize.md * scale, .semibold))
-            .foregroundColor(senderColor)
+            + theme.nameText(entry.senderName, style: theme.nameStyle(senderRole, mode: prefs.roleColors),
+                             font: .wizard(WZ.FontSize.md * scale, .semibold), size: WZ.FontSize.md * scale)
             + Text(verbatim: "  ")
     }
 
@@ -1834,11 +1831,14 @@ private struct OfflineStatus: View {
 private struct TypingIndicator: View {
     let names: [String]
     let ids: [String]
+    let roomId: String
     @EnvironmentObject private var prefs: AppPreferences
+    @EnvironmentObject private var roles: RoleStore
     @Environment(\.theme) private var theme
 
     var body: some View {
-        Text(withNameColors(text, Array(zip(names, ids.map { theme.nameColor($0, colored: prefs.colorUsernames) }))))
+        let styles = ids.map { theme.nameStyle(roles.role(of: $0, in: roomId), mode: prefs.roleColors) }
+        Text(withNameStyles(AttributedString(text), Array(zip(names, styles)), size: WZ.FontSize.sm))
             .font(.wizard(WZ.FontSize.sm, .medium))
             .foregroundStyle(theme.textMuted)
             .lineLimit(1)

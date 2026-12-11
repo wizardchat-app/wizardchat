@@ -164,15 +164,7 @@ struct CustomTheme: Hashable, Identifiable, Codable {
             logoHoverGlow: defaultLogo.logoHoverGlow,
             messageMine: accent.mix(surface, light ? 0.78 : 0.5).color(),
             messageOther: raised.color(),
-            messageHighlight: base.messageHighlight,
-            usernameC1: base.usernameC1,
-            usernameC2: base.usernameC2,
-            usernameC3: base.usernameC3,
-            usernameC4: base.usernameC4,
-            usernameC5: base.usernameC5,
-            usernameC6: base.usernameC6,
-            usernameC7: base.usernameC7,
-            usernameC8: base.usernameC8
+            messageHighlight: base.messageHighlight
         )
     }
 }
@@ -219,6 +211,56 @@ private struct RGB {
     func color(alpha: Double = 1) -> Color {
         Color(.sRGB, red: r / 255, green: g / 255, blue: b / 255, opacity: (alpha * 255).rounded() / 255)
     }
+
+    init(color: Color) {
+        var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
+        UIColor(color).getRed(&red, green: &green, blue: &blue, alpha: &alpha)
+        self.init(Double(red) * 255, Double(green) * 255, Double(blue) * 255)
+    }
+
+    var hex: String { String(format: "#%02x%02x%02x", Int(r), Int(g), Int(b)) }
+
+    func contrast(with other: RGB) -> Double {
+        let a = luminance, b = other.luminance
+        return (max(a, b) + 0.05) / (min(a, b) + 0.05)
+    }
+
+    var hsl: (h: Double, s: Double, l: Double) {
+        let red = r / 255, green = g / 255, blue = b / 255
+        let high = max(red, green, blue), low = min(red, green, blue)
+        let l = (high + low) / 2
+        guard high != low else { return (0, 0, l) }
+        let d = high - low
+        let s = l > 0.5 ? d / (2 - high - low) : d / (high + low)
+        let h: Double
+        switch high {
+        case red: h = (green - blue) / d + (green < blue ? 6 : 0)
+        case green: h = (blue - red) / d + 2
+        default: h = (red - green) / d + 4
+        }
+        return (h / 6, s, l)
+    }
+
+    init(hsl: (h: Double, s: Double, l: Double)) {
+        guard hsl.s > 0 else {
+            self.init(hsl.l * 255, hsl.l * 255, hsl.l * 255)
+            return
+        }
+        let q = hsl.l < 0.5 ? hsl.l * (1 + hsl.s) : hsl.l + hsl.s - hsl.l * hsl.s
+        let p = 2 * hsl.l - q
+        func channel(_ t: Double) -> Double {
+            let t = t < 0 ? t + 1 : t > 1 ? t - 1 : t
+            if t < 1 / 6 { return p + (q - p) * 6 * t }
+            if t < 1 / 2 { return q }
+            if t < 2 / 3 { return p + (q - p) * (2 / 3 - t) * 6 }
+            return p
+        }
+        self.init(channel(hsl.h + 1 / 3) * 255, channel(hsl.h) * 255, channel(hsl.h - 1 / 3) * 255)
+    }
+}
+
+extension Color {
+    var hexString: String { RGB(color: self).hex }
 }
 
 struct WizardTheme {
@@ -274,20 +316,39 @@ struct WizardTheme {
     var roleAdmin: Color { colors.roleAdmin }
     var roleModerator: Color { colors.roleModerator }
     var roleMember: Color { colors.roleMember }
-    var usernameColors: [Color] {
-        [colors.usernameC1, colors.usernameC2, colors.usernameC3, colors.usernameC4,
-         colors.usernameC5, colors.usernameC6, colors.usernameC7, colors.usernameC8]
+    func roleColor(_ role: MemberRole?) -> Color? {
+        guard let role else { return nil }
+        return rawRoleColor(hex: role.color, defaultRole: role.defaultRole).map(readable)
     }
 
-    func usernameColor(_ userId: String) -> Color {
-        var hash: Int32 = 0
-        for unit in userId.utf16 { hash = hash &* 31 &+ Int32(unit) }
-        return usernameColors[Int(abs(Int64(hash)) % Int64(usernameColors.count))]
+    func rawRoleColor(hex: String?, defaultRole: DefaultRole?) -> Color? {
+        if let hex { return Color(hex: hex) }
+        switch defaultRole {
+        case .founder: return roleFounder
+        case .admin: return roleAdmin
+        case .moderator: return roleModerator
+        default: return nil
+        }
     }
 
-    func nameColor(_ userId: String?, colored: Bool) -> Color {
-        guard colored, let userId, !userId.isEmpty else { return textPrimary }
-        return usernameColor(userId)
+    func nameColor(_ role: MemberRole?, mode: RoleColorMode) -> Color {
+        mode == .names ? roleColor(role) ?? textPrimary : textPrimary
+    }
+
+    func roleDot(_ role: MemberRole?, mode: RoleColorMode) -> Color? {
+        mode == .dot ? roleColor(role) : nil
+    }
+
+    func readable(_ color: Color) -> Color {
+        let background = RGB(color: bgPrimary)
+        let lighten = colorScheme == .dark
+        var rgb = RGB(color: color)
+        var hsl = rgb.hsl
+        for _ in 0..<20 where rgb.contrast(with: background) < 4.5 {
+            hsl.l = min(1, max(0, hsl.l + (lighten ? 0.05 : -0.05)))
+            rgb = RGB(hsl: hsl)
+        }
+        return rgb.color()
     }
 
     static let radiusSm = WZ.Radius.sm
@@ -373,15 +434,4 @@ enum FontRegistry {
             button.setTitleTextAttributes([.font: roboto("Roboto-Regular", 17, .body)], for: state)
         }
     }
-}
-
-func withNameColors(_ text: String, _ names: [(String, Color)]) -> AttributedString {
-    var result = AttributedString(text)
-    var searchStart = result.startIndex
-    for (name, color) in names where !name.isEmpty {
-        guard let range = result[searchStart...].range(of: name) else { continue }
-        result[range].foregroundColor = color
-        searchStart = range.upperBound
-    }
-    return result
 }

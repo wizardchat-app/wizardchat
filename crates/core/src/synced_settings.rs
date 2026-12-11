@@ -86,7 +86,8 @@ pub struct SyncedSettings {
     pub show_presence_dots: Option<bool>,
     #[cfg_attr(feature = "typegen", specta(optional))]
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub color_usernames: Option<bool>,
+    #[cfg_attr(feature = "typegen", specta(type = Option<crate::rpc::types::RoleColors>))]
+    pub role_colors: Option<String>,
     #[cfg_attr(feature = "typegen", specta(optional))]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub group_images: Option<bool>,
@@ -198,7 +199,7 @@ impl SyncedSettings {
             merge_home_and_dms: bool_of("mergeHomeAndDms"),
             sort_rooms_by_activity: bool_of("sortRoomsByActivity"),
             show_presence_dots: bool_of("showPresenceDots"),
-            color_usernames: bool_of("colorUsernames"),
+            role_colors: one_of("roleColors", &["names", "dot", "off"]),
             group_images: bool_of("groupImages"),
             strip_photo_metadata: bool_of("stripPhotoMetadata"),
             compress_images: bool_of("compressImages"),
@@ -488,7 +489,7 @@ mod tests {
         let settings = parse(json!({
             "language": "de",
             "messageLayout": "compact",
-            "colorUsernames": false,
+            "roleColors": "dot",
             "chatFontSize": 16,
             "reducedMotion": "sometimes",
             "timeFormat": "12h",
@@ -499,7 +500,7 @@ mod tests {
         }));
         assert_eq!(settings.language.as_deref(), Some("de"));
         assert_eq!(settings.message_layout.as_deref(), Some("compact"));
-        assert_eq!(settings.color_usernames, Some(false));
+        assert_eq!(settings.role_colors.as_deref(), Some("dot"));
         assert_eq!(settings.chat_font_size, Some(16));
         assert_eq!(settings.reduced_motion, None);
         assert_eq!(settings.time_format.as_deref(), Some("12h"));
@@ -539,40 +540,38 @@ mod tests {
     #[test]
     fn an_echo_of_an_older_write_keeps_newer_changes() {
         let mut pending = Pending::default();
-        pending.add(&map(json!({ "colorUsernames": false })));
+        pending.add(&map(json!({ "typingIndicators": false })));
         let first = pending.unsent();
         pending.sent(&first, 1);
         pending.add(&map(json!({ "largeEmoji": false })));
-        let echo = json!({ "colorUsernames": false, "largeEmoji": true, "org.wizardchat.device_writes": { "D": 1 } });
+        let echo = json!({ "typingIndicators": false, "largeEmoji": true, "org.wizardchat.device_writes": { "D": 1 } });
         assert_eq!(pending.overlay(map(echo), "D")["largeEmoji"], json!(false));
     }
 
     #[test]
     fn a_change_counts_until_its_own_write_comes_back() {
         let mut pending = Pending::default();
-        pending.add(&map(json!({ "colorUsernames": true })));
+        pending.add(&map(json!({ "typingIndicators": true })));
         let first = pending.unsent();
         pending.sent(&first, 1);
-        pending.add(&map(json!({ "colorUsernames": false })));
+        pending.add(&map(json!({ "typingIndicators": false })));
         let second = pending.unsent();
         pending.sent(&second, 2);
-        pending.add(&map(json!({ "colorUsernames": true })));
+        pending.add(&map(json!({ "typingIndicators": true })));
         let third = pending.unsent();
         pending.sent(&third, 3);
         for (write, value) in [(1, true), (2, false)] {
-            let echo =
-                json!({ "colorUsernames": value, "org.wizardchat.device_writes": { "D": write } });
+            let echo = json!({ "typingIndicators": value, "org.wizardchat.device_writes": { "D": write } });
             assert_eq!(
-                pending.overlay(map(echo), "D")["colorUsernames"],
+                pending.overlay(map(echo), "D")["typingIndicators"],
                 json!(true)
             );
         }
-        let echo = json!({ "colorUsernames": true, "org.wizardchat.device_writes": { "D": 3 } });
+        let echo = json!({ "typingIndicators": true, "org.wizardchat.device_writes": { "D": 3 } });
         pending.overlay(map(echo), "D");
-        let other_device =
-            json!({ "colorUsernames": false, "org.wizardchat.device_writes": { "D": 3, "E": 1 } });
+        let other_device = json!({ "typingIndicators": false, "org.wizardchat.device_writes": { "D": 3, "E": 1 } });
         assert_eq!(
-            pending.overlay(map(other_device), "D")["colorUsernames"],
+            pending.overlay(map(other_device), "D")["typingIndicators"],
             json!(false)
         );
     }
@@ -580,15 +579,17 @@ mod tests {
     #[test]
     fn one_write_sends_every_change_so_far() {
         let mut pending = Pending::default();
-        pending.add(&map(json!({ "colorUsernames": false })));
-        pending.add(&map(json!({ "largeEmoji": false, "colorUsernames": true })));
+        pending.add(&map(json!({ "typingIndicators": false })));
+        pending.add(&map(
+            json!({ "largeEmoji": false, "typingIndicators": true }),
+        ));
         let mut unsent = pending.unsent();
         unsent.sort_by(|a, b| a.0.cmp(&b.0));
         assert_eq!(
             unsent,
             vec![
-                ("colorUsernames".into(), json!(true), 2),
-                ("largeEmoji".into(), json!(false), 2)
+                ("largeEmoji".into(), json!(false), 2),
+                ("typingIndicators".into(), json!(true), 2)
             ]
         );
         pending.sent(&unsent, 1);
@@ -598,12 +599,12 @@ mod tests {
     #[test]
     fn a_failed_write_drops_only_its_own_changes() {
         let mut pending = Pending::default();
-        pending.add(&map(json!({ "colorUsernames": false })));
+        pending.add(&map(json!({ "typingIndicators": false })));
         let first = pending.unsent();
-        pending.add(&map(json!({ "colorUsernames": true })));
+        pending.add(&map(json!({ "typingIndicators": true })));
         pending.failed(&first);
         assert_eq!(
-            pending.overlay(map(json!({})), "D")["colorUsernames"],
+            pending.overlay(map(json!({})), "D")["typingIndicators"],
             json!(true)
         );
     }

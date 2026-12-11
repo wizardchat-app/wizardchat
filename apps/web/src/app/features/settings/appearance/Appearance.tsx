@@ -13,7 +13,7 @@ import {
   showLastMessageAtom,
   mergeHomeAndDmsAtom,
   showPresenceDotsAtom,
-  colorUsernamesAtom,
+  roleColorsAtom,
   groupImagesAtom,
   largeEmojiAtom,
   emoticonsToEmojiAtom,
@@ -40,7 +40,10 @@ import { markdownToHtml } from '@/util/markdownToHtml';
 import * as timelineCss from '@/app/features/timeline/Timeline.css';
 import * as css from './Appearance.css';
 import * as layoutCss from '../Settings.css';
-import { useUsernameColor } from '@/app/hooks/useUsernameColor';
+import type { RoleColors } from '@wizardchat/core';
+import { RoleDot } from '@/app/features/room/RoleBits';
+import { shownRoleColor } from '@/app/features/room/roles';
+import { appliedThemeColorsAtom } from '@/theme/appliedColors';
 
 const PREVIEW_OTHER_NAME = 'Merlin';
 const PREVIEW_OTHER_ID = '@merlin:wizardchat.org';
@@ -52,7 +55,6 @@ interface PreviewMessageProps {
   layout: MessageLayout;
   isOwn: boolean;
   alignRight?: boolean;
-  senderId: string;
   senderName: string;
   senderAvatar?: string | null;
   html: string;
@@ -63,14 +65,19 @@ function PreviewMessage({
   layout,
   isOwn,
   alignRight,
-  senderId,
   senderName,
   senderAvatar,
   html,
   time,
 }: PreviewMessageProps) {
   const client = getMatrixClientOrNull();
-  const senderColor = useUsernameColor()(senderId);
+  const roleColors = useAtomValue(roleColorsAtom);
+  const theme = useAtomValue(appliedThemeColorsAtom);
+  const roleColor = isOwn
+    ? undefined
+    : shownRoleColor({ color: null, defaultRole: 'admin' }, theme);
+  const senderColor = roleColors === 'names' ? roleColor : undefined;
+  const senderDot = roleColors === 'dot' ? roleColor : undefined;
   const contentClass =
     layout === 'classic'
       ? isOwn
@@ -87,6 +94,7 @@ function PreviewMessage({
               <span className={timelineCss.compactHeader}>
                 <span className={timelineCss.compactTime}>{time}</span>
                 <span className={css.previewSender} style={{ color: senderColor }}>
+                  <RoleDot color={senderDot} />
                   {senderName}
                 </span>
               </span>
@@ -124,6 +132,7 @@ function PreviewMessage({
           <div className={timelineCss.msgMeta}>
             {!alignRight && (
               <span className={css.previewSender} style={{ color: senderColor }}>
+                <RoleDot color={senderDot} />
                 {senderName}
               </span>
             )}
@@ -186,7 +195,6 @@ function ChatPreview({
       <PreviewMessage
         layout={layout}
         isOwn={false}
-        senderId={PREVIEW_OTHER_ID}
         senderName={PREVIEW_OTHER_NAME}
         html={otherHtml}
         time={time(2)}
@@ -195,7 +203,6 @@ function ChatPreview({
         layout={layout}
         isOwn
         alignRight={layout === 'classic' && alignOwnRight}
-        senderId={myId ?? '@you:wizardchat.org'}
         senderName={myName}
         senderAvatar={me?.avatarUrl}
         html={ownHtml}
@@ -216,7 +223,7 @@ export function Appearance() {
   const [showLastMessage, setShowLastMessage] = useAtom(showLastMessageAtom);
   const [mergeHomeAndDms, setMergeHomeAndDms] = useAtom(mergeHomeAndDmsAtom);
   const [showPresenceDots, setShowPresenceDots] = useAtom(showPresenceDotsAtom);
-  const [colorUsernames, setColorUsernames] = useAtom(colorUsernamesAtom);
+  const [roleColors, setRoleColors] = useAtom(roleColorsAtom);
   const [groupImages, setGroupImages] = useAtom(groupImagesAtom);
   const [largeEmoji, setLargeEmoji] = useAtom(largeEmojiAtom);
   const [emoticonsToEmoji, setEmoticonsToEmoji] = useAtom(emoticonsToEmojiAtom);
@@ -304,11 +311,21 @@ export function Appearance() {
           />
         </div>
 
-        <ToggleRow
-          label={t('settings.appearance.colorUsernames')}
-          checked={colorUsernames}
-          onChange={setColorUsernames}
-        />
+        <div className={layoutCss.settingRow}>
+          <div className={layoutCss.settingInfo}>
+            <span className={layoutCss.settingLabel}>{t('settings.appearance.roleColors')}</span>
+          </div>
+          <Select<RoleColors>
+            aria-label={t('settings.appearance.roleColors')}
+            value={roleColors}
+            options={[
+              { value: 'names', label: t('settings.appearance.roleColorsNames') },
+              { value: 'dot', label: t('settings.appearance.roleColorsDot') },
+              { value: 'off', label: t('settings.appearance.roleColorsOff') },
+            ]}
+            onChange={setRoleColors}
+          />
+        </div>
         <ToggleRow
           label={t('settings.appearance.groupImages')}
           description={t('settings.appearance.groupImagesNote')}

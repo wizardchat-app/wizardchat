@@ -5,6 +5,7 @@ import type {
   Member,
   MemberEntry,
   RoomDetails,
+  RoomRoles,
   RoomSettings,
   RoomSummary,
   SpaceNode,
@@ -148,6 +149,7 @@ export function useRoomDetails(roomId: string | null | undefined): RoomDetails |
 export const queryKeys = {
   roomSettings: (roomId: string) => ['roomSettings', roomId] as const,
   members: (roomId: string) => ['members', roomId] as const,
+  roomRoles: (roomId: string) => ['roomRoles', roomId] as const,
   membersIn: (roomId: string, membership: string) => ['membersIn', roomId, membership] as const,
   profile: (userId: string) => ['profile', userId] as const,
   trust: (userId: string) => ['trust', userId] as const,
@@ -226,6 +228,15 @@ export function useMember(
 ): Member | null {
   const { data } = useMembers(roomId);
   return useMemo(() => data?.find((m) => m.userId === userId) ?? null, [data, userId]);
+}
+
+export function useRoomRoles(roomId: string | null | undefined) {
+  return useCoreQuery<RoomRoles>(
+    queryKeys.roomRoles(roomId ?? ''),
+    (c) => c.roomRoles(roomId!),
+    !!roomId,
+    5 * 60_000
+  );
 }
 
 /** Banned, knocking or invited people */

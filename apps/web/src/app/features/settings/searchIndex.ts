@@ -87,7 +87,7 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
   ['appearance', 'settings.appearance.textSize'],
   ['appearance', 'settings.appearance.density'],
   ['appearance', 'settings.appearance.uiZoom', 'settings.appearance.uiZoomNote'],
-  ['appearance', 'settings.appearance.colorUsernames'],
+  ['appearance', 'settings.appearance.roleColors'],
   ['appearance', 'settings.appearance.groupImages'],
   ['appearance', 'settings.appearance.largeEmoji', 'settings.appearance.largeEmojiNote'],
   ['appearance', 'settings.appearance.showJoinLeave'],

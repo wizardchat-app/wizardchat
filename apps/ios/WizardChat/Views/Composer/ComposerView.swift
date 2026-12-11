@@ -14,6 +14,7 @@ struct ComposerView: View {
 
     @EnvironmentObject private var session: MatrixSession
     @EnvironmentObject private var prefs: AppPreferences
+    @EnvironmentObject private var roles: RoleStore
     @Environment(\.theme) private var theme
     @Environment(\.mediaLoader) private var mediaLoader
     @Environment(\.displayScale) private var displayScale
@@ -76,7 +77,7 @@ struct ComposerView: View {
                         if let replyTo { contextBar(icon: "ph-arrow-bend-up-left-regular",
                                                     title: replyTo.senderName, text: replyTo.replySummary,
                                                     emotes: replyTo.rich?.emoticons ?? [:],
-                                                    name: (replyTo.senderName, theme.nameColor(replyTo.sender, colored: prefs.colorUsernames))) {
+                                                    name: (replyTo.senderName, theme.nameStyle(roles.role(of: replyTo.sender, in: room.id), mode: prefs.roleColors))) {
                             self.replyTo = nil
                         } }
                         if let editing { contextBar(icon: "ph-pencil-simple-regular", title: String(localized: "timeline.editing"), text: editing.summary,
@@ -343,16 +344,13 @@ struct ComposerView: View {
         setCursor(draft.index(draft.startIndex, offsetBy: startOffset + replaced.count))
     }
 
-    private func contextTitle(_ title: String, _ name: (String, Color)?) -> AttributedString {
-        var result = AttributedString(title)
-        guard let (name, color) = name, !name.isEmpty, let range = result.range(of: name) else { return result }
-        result[range].foregroundColor = color
-        result[range].font = .wizard(WZ.FontSize.sm, .semibold)
-        return result
+    private func contextTitle(_ title: String, _ name: (String, NameStyle)?) -> AttributedString {
+        guard let name else { return AttributedString(title) }
+        return withNameStyles(AttributedString(title), [name], size: WZ.FontSize.sm) { $0.font = .wizard(WZ.FontSize.sm, .semibold) }
     }
 
     private func contextBar(icon: String, title: String, text: String, emotes: [String: String] = [:],
-                            name: (String, Color)? = nil, onClose: @escaping () -> Void) -> some View {
+                            name: (String, NameStyle)? = nil, onClose: @escaping () -> Void) -> some View {
         HStack(spacing: WZ.Space.space4) {
             Image(icon).foregroundStyle(theme.textMuted)
             HStack(spacing: WZ.Space.space3) {

@@ -92,7 +92,7 @@ export function ThreadPanel({
   const setThreadLastSeen = useSetAtom(threadLastSeenAtom);
   const setReport = useSetAtom(reportMessageAtom);
   const setProfile = useSetAtom(userProfileAtom);
-  const colorFor = useUsernameColor();
+  const colorFor = useUsernameColor(roomId);
   const [threadPanelWidth, setThreadPanelWidth] = useAtom(threadPanelWidthAtom);
   const [expanded, setExpanded] = useAtom(threadPanelExpandedAtom);
 

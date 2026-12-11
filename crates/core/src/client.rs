@@ -94,6 +94,7 @@ pub struct WizardClient {
     pub(crate) synced_settings: crate::synced_settings::SyncedSettingsState,
     pub(crate) synced_data: crate::synced_data::SyncedDataState,
     avatar_colors: Mutex<HashMap<String, Option<String>>>,
+    pub(crate) role_tags: crate::role_tags::RoleTagsCache,
     pub(crate) thread_timelines: crate::timeline::ThreadTimelines,
     pub(crate) joined_here: crate::joining::JoinedHereState,
 }
@@ -151,6 +152,8 @@ impl WizardClient {
     }
 
     pub(crate) fn from_sdk(client: Client) -> Self {
+        let role_tags = crate::role_tags::RoleTagsCache::default();
+        crate::role_tags::watch_role_tags(&client, role_tags.clone());
         Self {
             client,
             restored: false,
@@ -164,6 +167,7 @@ impl WizardClient {
             synced_settings: Default::default(),
             synced_data: Default::default(),
             avatar_colors: Mutex::new(HashMap::new()),
+            role_tags,
             thread_timelines: Default::default(),
             joined_here: Default::default(),
         }

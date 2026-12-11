@@ -81,11 +81,17 @@ import org.wizardchat.android.ui.GroupedRow
 import org.wizardchat.android.ui.PhIcon
 import org.wizardchat.android.ui.PhWeight
 import org.wizardchat.android.ui.copyToClipboard
+import org.wizardchat.android.ui.theme.RoleIconView
+import org.wizardchat.android.ui.theme.SenderName
+import org.wizardchat.android.ui.theme.SenderStyle
+import org.wizardchat.android.ui.theme.roleColor
+import org.wizardchat.android.ui.theme.roleLabel
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
 import org.wizardchat.android.ui.tr
 import org.wizardchat.core.CreateRoomOptions
 import org.wizardchat.core.Member
+import org.wizardchat.core.MemberRole
 import org.wizardchat.core.UserProfile
 import org.wizardchat.core.UserResult
 import org.wizardchat.tokens.WZ
@@ -303,24 +309,21 @@ internal fun EmptyState(title: String, icon: String, modifier: Modifier = Modifi
     }
 }
 
-/** The small role capsule next to admins, moderators and creators */
+/** The small role capsule in a profile: label, colour and icon */
 @Composable
-internal fun RoleBadge(level: Long) {
-    val (key, color) = when {
-        level == Long.MAX_VALUE -> "room.members.founder" to theme.roleFounder
-        level >= 100 -> "room.members.admin" to theme.roleAdmin
-        level >= 50 -> "room.members.moderator" to theme.roleModerator
-        else -> "room.members.member" to theme.roleMember
-    }
-    Text(
-        tr(key),
+internal fun RoleBadge(role: MemberRole) {
+    val color = theme.roleColor(role) ?: theme.textMuted
+    Row(
         Modifier
             .clip(CircleShape)
             .background(color.copy(alpha = 0.15f))
             .padding(horizontal = WZ.Space.space3, vertical = WZ.Space.space1),
-        style = wizardFont(WZ.FontSize.xs, FontWeight.SemiBold),
-        color = color,
-    )
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(WZ.Space.space2),
+    ) {
+        Text(roleLabel(role), style = wizardFont(WZ.FontSize.xs, FontWeight.SemiBold), color = color)
+        role.icon?.let { RoleIconView(it, WZ.FontSize.xs) }
+    }
 }
 
 /** A circle badge in an avatar's corner showing it can be changed */
@@ -335,7 +338,14 @@ internal fun CameraBadge(saving: Boolean, size: Dp, modifier: Modifier = Modifie
 }
 
 /** A menu item that can be disabled or show a check */
-internal data class PickItem(val label: String, val checked: Boolean = false, val enabled: Boolean = true, val onClick: () -> Unit)
+internal data class PickItem(
+    val label: String,
+    val checked: Boolean = false,
+    val enabled: Boolean = true,
+    val color: Color? = null,
+    val icon: (@Composable () -> Unit)? = null,
+    val onClick: () -> Unit,
+)
 
 @Composable
 internal fun PickMenu(expanded: Boolean, onDismiss: () -> Unit, items: List<PickItem>) {
@@ -343,11 +353,14 @@ internal fun PickMenu(expanded: Boolean, onDismiss: () -> Unit, items: List<Pick
         items.forEach { item ->
             DropdownMenuItem(
                 text = {
-                    Text(
-                        item.label,
-                        style = wizardFont(WZ.FontSize.lg),
-                        color = if (item.enabled) theme.textPrimary else theme.textMuted,
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3)) {
+                        item.icon?.invoke()
+                        Text(
+                            item.label,
+                            style = wizardFont(WZ.FontSize.lg),
+                            color = if (item.enabled) item.color ?: theme.textPrimary else theme.textMuted,
+                        )
+                    }
                 },
                 leadingIcon = {
                     if (item.checked) PhIcon("check", PhWeight.bold, tint = theme.textPrimary) else Spacer(Modifier.size(WZ.SizeIcon.md))
@@ -423,6 +436,7 @@ internal fun PersonRow(
     subtitle: String? = null,
     showUserId: Boolean = true,
     presence: Boolean = false,
+    sender: SenderStyle? = null,
     trailing: @Composable () -> Unit = {},
 ) {
     Row(
@@ -435,13 +449,17 @@ internal fun PersonRow(
     ) {
         org.wizardchat.android.ui.Avatar(name ?: userId, avatarUrl, WZ.SizeAvatar.md, presenceOf = userId.takeIf { presence })
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(WZ.Space.space0)) {
-            Text(
-                name ?: userId,
-                style = wizardFont(WZ.FontSize.lg, FontWeight.Medium),
-                color = theme.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            if (sender != null) {
+                SenderName(name ?: userId, userId, wizardFont(WZ.FontSize.lg, FontWeight.Medium), icon = false, sender = sender)
+            } else {
+                Text(
+                    name ?: userId,
+                    style = wizardFont(WZ.FontSize.lg, FontWeight.Medium),
+                    color = theme.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             if (subtitle != null || (showUserId && name != null)) {
                 Text(subtitle ?: userId, style = wizardFont(WZ.FontSize.sm), color = theme.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }

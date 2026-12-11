@@ -28,6 +28,8 @@ import {
 } from './memberRoles';
 import type { RoleSectionItem } from './memberRoles';
 import { useUserStatusText } from '@/app/features/status/customStatus';
+import { useRoleColors } from '@/app/hooks/useUsernameColor';
+import { RoleDot, RoleIcon } from './RoleBits';
 import * as css from './MembersList.css';
 
 const MemberRow = memo(function MemberRow({
@@ -36,12 +38,16 @@ const MemberRow = memo(function MemberRow({
   roomId,
   showPresence,
   ownPresence,
+  nameColor,
+  dotColor,
 }: {
   member: MemberEntry;
   client: ReturnType<typeof getMatrixClientOrNull>;
   roomId: string | null;
   showPresence: boolean;
   ownPresence: PresenceState | undefined;
+  nameColor?: string;
+  dotColor?: string;
 }) {
   const setProfile = useSetAtom(userProfileAtom);
   const localUserId = useAtomValue(userIdAtom);
@@ -91,13 +97,15 @@ const MemberRow = memo(function MemberRow({
         />
         {statusText ? (
           <span className={css.memberText}>
-            <span className={css.memberNameStacked}>
+            <span className={css.memberNameStacked} style={{ color: nameColor }}>
+              <RoleDot color={dotColor} />
               <bdi>{member.displayName}</bdi>
             </span>
             <span className={css.memberStatus}>{statusText}</span>
           </span>
         ) : (
-          <span className={css.memberName}>
+          <span className={css.memberName} style={{ color: nameColor }}>
+            <RoleDot color={dotColor} />
             <bdi>{member.displayName}</bdi>
           </span>
         )}
@@ -124,6 +132,8 @@ export function MembersList({ roomId: propRoomId }: MembersListProps = {}) {
 
   const { data: settings } = useRoomSettings(roomId);
   const creators = useMemo(() => getRoomCreators(settings), [settings]);
+  const roleColors = useRoleColors(roomId);
+  const roles = roleColors.roles;
 
   const sortedMembers = useMemo(() => {
     return [...members]
@@ -132,7 +142,7 @@ export function MembersList({ roomId: propRoomId }: MembersListProps = {}) {
   }, [members, creators]);
 
   const roleSections = useMemo(() => {
-    const sections = buildRoleSections(sortedMembers, creators, t);
+    const sections = buildRoleSections(sortedMembers, creators, t, roles);
     if (invited.length === 0) return sections;
     return [
       ...sections,
@@ -144,7 +154,7 @@ export function MembersList({ roomId: propRoomId }: MembersListProps = {}) {
       },
       ...invited.map((member) => ({ kind: 'member' as const, member })),
     ];
-  }, [sortedMembers, invited, creators, t]);
+  }, [sortedMembers, invited, creators, t, roles]);
 
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -200,6 +210,7 @@ export function MembersList({ roomId: propRoomId }: MembersListProps = {}) {
               if (isRoleHeader(item)) {
                 return (
                   <div key={`role-${item.roleKey}`} className={css.roleHeader} style={rowStyle}>
+                    {item.role && <RoleIcon icon={item.role.icon} label={item.label} />}
                     <span className={css.roleHeaderLabel}>{item.label}</span>
                     <span className={css.roleHeaderCount}>{item.count}</span>
                   </div>
@@ -214,6 +225,12 @@ export function MembersList({ roomId: propRoomId }: MembersListProps = {}) {
                     roomId={roomId}
                     showPresence={showPresence}
                     ownPresence={ownPresenceGated}
+                    nameColor={
+                      item.member.isPending ? undefined : roleColors.nameColor(item.member.userId)
+                    }
+                    dotColor={
+                      item.member.isPending ? undefined : roleColors.dotColor(item.member.userId)
+                    }
                   />
                 </div>
               );

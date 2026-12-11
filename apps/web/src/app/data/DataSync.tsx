@@ -21,7 +21,8 @@ function staleQueries(roomId: string, eventType: string): unknown[][] {
   if (eventType === 'm.room.member') {
     keys.push(['members', roomId], ['membersIn', roomId]);
   }
-  if (eventType === 'm.room.power_levels') keys.push(['members', roomId]);
+  if (eventType === 'm.room.power_levels') keys.push(['members', roomId], ['roomRoles', roomId]);
+  if (eventType === 'in.cinny.room.power_level_tags') keys.push(['roomRoles', roomId]);
   if (eventType === 'm.widget' || eventType === 'im.vector.modular.widgets')
     keys.push(['widgets', roomId]);
   if (eventType === 'm.space.child') keys.push(['spaceChildren', roomId]);

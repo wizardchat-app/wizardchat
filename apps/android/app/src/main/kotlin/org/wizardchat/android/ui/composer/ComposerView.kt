@@ -136,7 +136,10 @@ import org.wizardchat.android.ui.room.LinkPreviewLoader
 import org.wizardchat.android.ui.room.LinkPreviewPick
 import org.wizardchat.android.ui.room.MessageText
 import org.wizardchat.android.ui.room.RoomLinks
-import org.wizardchat.android.ui.theme.nameColor
+import org.wizardchat.android.ui.theme.SenderStyle
+import org.wizardchat.android.ui.theme.appendSender
+import org.wizardchat.android.ui.theme.roleInlineContent
+import org.wizardchat.android.ui.theme.senderStyle
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
 import org.wizardchat.android.ui.tr
@@ -593,7 +596,7 @@ fun ComposerView(
                 }
                 Column(Modifier.weight(1f).floatingGlass(RoundedCornerShape(COMPOSER_HEIGHT / 2), theme.bgTertiary)) {
                     replyTo?.let { entry ->
-                        ContextBar("arrow-bend-up-left", entry.senderName, entry.replySummary, entry.rich?.emoticons().orEmpty(), entry.senderName to nameColor(entry.sender)) {
+                        ContextBar("arrow-bend-up-left", entry.senderName, entry.replySummary, entry.rich?.emoticons().orEmpty(), entry.senderName to senderStyle(entry.sender)) {
                             onReplyToChange(null)
                         }
                     }
@@ -899,7 +902,7 @@ private fun FormatButton(icon: String, label: String, tint: Color = theme.textPr
 }
 
 @Composable
-private fun ContextBar(icon: String, title: String, text: String, emotes: Map<String, String>, name: Pair<String, Color>? = null, onClose: () -> Unit) {
+private fun ContextBar(icon: String, title: String, text: String, emotes: Map<String, String>, name: Pair<String, SenderStyle>? = null, onClose: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -916,6 +919,7 @@ private fun ContextBar(icon: String, title: String, text: String, emotes: Map<St
                 color = theme.textMuted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                inlineContent = roleInlineContent(listOfNotNull(name?.second)),
             )
             Box(Modifier.weight(1f)) {
                 EmojiText(text, emotes, wizardFont(WZ.FontSize.sm), theme.textMuted, maxLines = 1)
@@ -1162,9 +1166,14 @@ private fun isAnimatedImage(data: ByteArray): Boolean {
     }
 }
 
-private fun contextTitle(title: String, name: Pair<String, Color>?): AnnotatedString = buildAnnotatedString {
-    append(title)
-    val (text, color) = name ?: return@buildAnnotatedString
-    val start = title.indexOf(text).takeIf { text.isNotEmpty() && it >= 0 } ?: return@buildAnnotatedString
-    addStyle(SpanStyle(color = color, fontWeight = FontWeight.SemiBold), start, start + text.length)
+private fun contextTitle(title: String, name: Pair<String, SenderStyle>?): AnnotatedString = buildAnnotatedString {
+    val (text, style) = name ?: (title to null)
+    val start = title.indexOf(text).takeIf { style != null && text.isNotEmpty() && it >= 0 }
+    if (style == null || start == null) {
+        append(title)
+        return@buildAnnotatedString
+    }
+    append(title.substring(0, start))
+    appendSender(text, style)
+    append(title.substring(start + text.length))
 }
