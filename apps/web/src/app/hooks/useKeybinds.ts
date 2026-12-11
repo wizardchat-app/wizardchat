@@ -1,6 +1,6 @@
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { DEFAULT_KEYBINDS, globalKeyStatusAtom, keybindsAtom } from '@/app/store/atoms';
-import { globalKeysGrantedAtom } from '@/app/store/atoms/call';
+import { globalKeysGrantedAtom, systemShortcutsAtom } from '@/app/store/atoms/call';
 import {
   keybindCapture,
   matchesComboDown,
@@ -11,6 +11,8 @@ import { useEffect, useCallback, useRef } from 'react';
 
 const ACTIONS = ['toggleMute', 'toggleDeafen', 'toggleScreenShare', 'toggleCamera'] as const;
 type Action = (typeof ACTIONS)[number];
+
+const SYSTEM_SHORTCUTS = [...ACTIONS, 'pushToTalk'] as const;
 
 const isAction = (id: string): id is Action => (ACTIONS as readonly string[]).includes(id);
 const capturingKeybind = (target: EventTarget | null) =>
@@ -26,6 +28,7 @@ export function useVoiceKeybinds(
   }
 ) {
   const [keybinds] = useAtom(keybindsAtom);
+  useSystemShortcuts(isInVoiceCall);
   const handlersRef = useRef(handlers);
   handlersRef.current = handlers;
   const global = useRef(new Set<Action>());
@@ -145,4 +148,35 @@ export function useGlobalKeysPermissionWatch() {
     }, 2000);
     return () => clearInterval(timer);
   }, [waiting, setGranted]);
+}
+
+export function useSystemShortcuts(enabled: boolean) {
+  const keybinds = useAtomValue(keybindsAtom);
+  const setShortcuts = useSetAtom(systemShortcutsAtom);
+  const codes = JSON.stringify(
+    Object.fromEntries(
+      SYSTEM_SHORTCUTS.map((id) => [id, keybinds[id] ?? DEFAULT_KEYBINDS[id] ?? ''])
+    )
+  );
+
+  useEffect(() => {
+    const desktop = window.desktopAPI;
+    if (!enabled || !desktop?.systemShortcuts) return;
+    let cancelled = false;
+    desktop
+      .systemShortcuts(JSON.parse(codes) as Record<string, string>)
+      .then((shortcuts) => {
+        if (!cancelled) setShortcuts(shortcuts);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [enabled, codes, setShortcuts]);
+
+  useEffect(() => {
+    const desktop = window.desktopAPI;
+    if (!enabled || !desktop?.onSystemShortcuts) return;
+    return desktop.onSystemShortcuts(setShortcuts);
+  }, [enabled, setShortcuts]);
 }

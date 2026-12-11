@@ -1848,6 +1848,7 @@
       "mouseButton": "Mouse {{n}}",
       "alsoUsedFor": "Also used for {{name}}.",
       "mouseOnlyFocused": "Mouse buttons only work here while WizardChat is focused. To use this one in other apps too, remap the button to a key in your mouse settings or app, and bind that key instead.",
+      "keyOnlyFocused": "Only works while WizardChat is focused, as your desktop didn't allow this shortcut in other apps.",
       "needsPermission": "Only works while WizardChat is focused until you allow it to monitor keyboard and mouse input."
     },
     "keyBackup": {

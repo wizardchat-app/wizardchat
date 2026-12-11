@@ -39,6 +39,8 @@ interface DesktopAPI {
     code: string | null
   ) => Promise<'active' | 'taken' | 'no-permission' | 'unsupported'>;
   onGlobalKey?: (cb: (id: string, down: boolean) => void) => () => void;
+  systemShortcuts?: (codes: Record<string, string>) => Promise<SystemShortcuts | null>;
+  onSystemShortcuts?: (cb: (shortcuts: SystemShortcuts) => void) => () => void;
   /** Keeps the display on natively, as the webview's Wake Lock API isn't everywhere */
   setKeepAwake?: (on: boolean) => Promise<void>;
   getPushToTalkPermission?: () => Promise<boolean>;
@@ -92,6 +94,8 @@ interface DesktopTrayState {
   call: { title: string; muted: boolean; deafened: boolean } | null;
   updateReady: boolean;
 }
+
+type SystemShortcuts = Record<string, string>;
 
 interface DesktopWindowSettings {
   closeToTray: boolean;

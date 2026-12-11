@@ -11,8 +11,11 @@ use std::{
 
 use device_query::{DeviceQuery, DeviceState, Keycode};
 use serde::Serialize;
-use tauri::{Emitter, State};
+use tauri::Emitter;
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
+
+#[cfg(target_os = "linux")]
+mod portal;
 
 const POLL: Duration = Duration::from_millis(15);
 const RELEASE_DELAY: Duration = Duration::from_millis(120);
@@ -590,18 +593,57 @@ fn watch_key_state(app: AppHandle, keys: &GlobalKeys, id: String, code: &str) ->
     "active"
 }
 
+#[cfg(not(target_os = "linux"))]
 #[tauri::command]
 pub fn global_key_set(
     app: AppHandle,
-    state: State<'_, GlobalKeys>,
+    state: tauri::State<'_, GlobalKeys>,
     id: String,
     code: Option<String>,
 ) -> &'static str {
-    let keys = state.inner();
+    set_directly(app, state.inner(), id, code)
+}
+
+#[cfg(target_os = "linux")]
+#[tauri::command]
+pub async fn global_key_set(app: AppHandle, id: String, code: Option<String>) -> &'static str {
+    use tauri::Manager;
+    let code = code.filter(|code| !code.is_empty());
+    let portal = crate::wayland_session() && portal::set(&app, &id, code.as_deref()).await;
+    let (done, status) = tokio::sync::oneshot::channel();
+    let main = app.clone();
+    let ran = app.run_on_main_thread(move || {
+        let keys = main.state::<GlobalKeys>();
+        let status = if portal {
+            unregister(&main, keys.inner(), &id);
+            tracing::info!(target: "wizardchat", "global key {id}: portal");
+            "active"
+        } else {
+            set_directly(main.clone(), keys.inner(), id, code)
+        };
+        let _ = done.send(status);
+    });
+    if ran.is_err() {
+        return "unsupported";
+    }
+    status.await.unwrap_or("unsupported")
+}
+
+fn set_directly(
+    app: AppHandle,
+    keys: &GlobalKeys,
+    id: String,
+    code: Option<String>,
+) -> &'static str {
     unregister(&app, keys, &id);
     let Some(code) = code.filter(|code| !code.is_empty()) else {
         return "active";
     };
+    #[cfg(target_os = "linux")]
+    if crate::wayland_session() {
+        tracing::info!(target: "wizardchat", "global key {id} {code}: unsupported");
+        return "unsupported";
+    }
     let status = match system_hotkey(&code) {
         Some(shortcut) if register(&app, keys, &id, shortcut) => "active",
         Some(_) => match watch_key_state(app, keys, id.clone(), &code) {
@@ -612,6 +654,24 @@ pub fn global_key_set(
     };
     tracing::info!(target: "wizardchat", "global key {id} {code}: {status}");
     status
+}
+
+#[cfg(target_os = "linux")]
+#[tauri::command]
+pub async fn system_shortcuts(
+    app: AppHandle,
+    codes: HashMap<String, String>,
+) -> Option<portal::SystemShortcuts> {
+    if !crate::wayland_session() {
+        return None;
+    }
+    portal::shortcuts(&app, codes).await
+}
+
+#[cfg(not(target_os = "linux"))]
+#[tauri::command]
+pub fn system_shortcuts() -> Option<()> {
+    None
 }
 
 #[tauri::command]

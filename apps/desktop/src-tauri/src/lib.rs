@@ -152,14 +152,46 @@ fn sandbox_args() -> Vec<(String, Option<String>)> {
 }
 
 #[cfg(target_os = "linux")]
-fn start_cef() -> bool {
-    use tauri_runtime_cef::{CefConfig, LinuxWindowing};
+pub(crate) fn wayland_window() -> bool {
     let flatpak_wayland = std::path::Path::new("/.flatpak-info").exists()
         && std::env::var_os("WAYLAND_DISPLAY").is_some_and(|display| !display.is_empty());
-    let wayland =
-        flatpak_wayland || std::env::var("WIZARDCHAT_WAYLAND").is_ok_and(|value| value == "1");
+    flatpak_wayland || std::env::var("WIZARDCHAT_WAYLAND").is_ok_and(|value| value == "1")
+}
+
+#[cfg(target_os = "linux")]
+pub(crate) fn wayland_session() -> bool {
+    std::env::var_os("WAYLAND_DISPLAY").is_some_and(|display| !display.is_empty())
+}
+
+#[cfg(target_os = "linux")]
+pub(crate) async fn register_with_portals() {
+    static REGISTERED: tokio::sync::OnceCell<()> = tokio::sync::OnceCell::const_new();
+    REGISTERED
+        .get_or_init(|| async {
+            let registered = match ashpd::AppID::try_from("org.wizardchat.WizardChat") {
+                Ok(id) => ashpd::register_host_app(id).await,
+                Err(e) => Err(e),
+            };
+            if let Err(e) = registered {
+                tracing::info!(target: "wizardchat", "couldn't register with the portals: {e}");
+            }
+        })
+        .await;
+}
+
+#[cfg(target_os = "linux")]
+fn start_cef() -> bool {
+    use tauri_runtime_cef::{CefConfig, LinuxWindowing};
+    let wayland = wayland_window();
     tauri_runtime_cef::configure(CefConfig {
-        identifier: "org.wizardchat.desktop".into(),
+        identifier: "org.wizardchat.WizardChat".into(),
+        cache_path: std::env::var_os("XDG_CACHE_HOME")
+            .map(std::path::PathBuf::from)
+            .filter(|dir| dir.is_absolute())
+            .or_else(|| {
+                std::env::var_os("HOME").map(|home| std::path::Path::new(&home).join(".cache"))
+            })
+            .map(|dir| dir.join("org.wizardchat.desktop").join("cef")),
         custom_schemes: ["tauri", "ipc", "asset", media_stream::SCHEME]
             .map(String::from)
             .into(),
@@ -251,6 +283,8 @@ pub fn run() {
             logs::setup(app.handle());
             #[cfg(target_os = "linux")]
             gtk::init()?;
+            #[cfg(target_os = "linux")]
+            tauri::async_runtime::spawn(register_with_portals());
             // Account stores (`StoreConfig.location`) are relative paths: keep them in app data
             let data = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data)?;
@@ -302,6 +336,7 @@ pub fn run() {
             links::take_deep_link,
             global_keys::global_key_set,
             global_keys::global_keys_permission,
+            global_keys::system_shortcuts,
             keep_awake::keep_awake,
             time_format::system_uses_12_hour,
             tray::window_settings,

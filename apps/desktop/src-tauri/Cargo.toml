@@ -55,7 +55,8 @@ tauri = { version = "2", default-features = false, features = ["wry"] }
 gtk = "0.18"
 x11rb = { version = "0.13", features = ["randr", "shm", "xfixes", "xinput"] }
 rustix = { version = "1", features = ["mm"] }
-ashpd = { version = "0.14", default-features = false, features = ["tokio", "screencast"] }
+ashpd = { version = "0.14", default-features = false, features = ["tokio", "screencast", "global_shortcuts"] }
+futures-util = "0.3"
 pipewire = "0.10"
 tauri-runtime-cef = { git = "https://github.com/SableClient/tauri-runtime-cef", rev = "98deb1763" }
 

@@ -85,6 +85,8 @@ export const desktopApi: DesktopAPI = {
     onDesktopEvent<{ id: string; down: boolean }>('global-key', ({ id, down }) =>
       listener(id, down)
     ),
+  systemShortcuts: (codes) => invoke<SystemShortcuts | null>('system_shortcuts', { codes }),
+  onSystemShortcuts: (listener) => onDesktopEvent<SystemShortcuts>('system-shortcuts', listener),
   setKeepAwake: (on) => invoke('keep_awake', { on }),
   getPushToTalkPermission: () => invoke<boolean>('global_keys_permission', { prompt: false }),
   requestPushToTalkPermission: () => invoke<boolean>('global_keys_permission', { prompt: true }),

@@ -10340,6 +10340,7 @@ dependencies = [
  "block2",
  "device_query",
  "dispatch2",
+ "futures-util",
  "gtk",
  "jpeg-encoder",
  "keepawake",

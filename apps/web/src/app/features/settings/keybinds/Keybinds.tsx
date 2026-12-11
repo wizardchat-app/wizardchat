@@ -7,7 +7,9 @@ import {
   globalKeyStatusAtom,
   keybindsAtom,
   pushToTalkEnabledAtom,
+  systemShortcutsAtom,
 } from '@/app/store/atoms';
+import { useSystemShortcuts } from '@/app/hooks/useKeybinds';
 import { Tooltip } from '@/app/components/Tooltip';
 import { KeyCaps } from '@/app/components/KeyCaps';
 import { Button } from '@/app/components/Button';
@@ -24,6 +26,7 @@ import {
   modifierOfCode,
   mouseCode,
   parseCombo,
+  parseSystemTrigger,
   serializeCombo,
   type Modifier,
 } from '@/app/features/keyboardShortcuts/keyCombo';
@@ -52,6 +55,8 @@ export function Keybinds() {
   const [heldPreview, setHeldPreview] = useState<string[]>([]);
   const isPushToTalk = useAtomValue(pushToTalkEnabledAtom);
   const globalStatus = useAtomValue(globalKeyStatusAtom);
+  const systemShortcuts = useAtomValue(systemShortcutsAtom);
+  useSystemShortcuts(true);
 
   const startListening = (action: KeybindAction) => {
     setHeldPreview([]);
@@ -170,6 +175,7 @@ export function Keybinds() {
             const shared = sharedWith(item.id);
             const fallback = DEFAULT_KEYBINDS[item.id];
             const isListening = listening === item.id;
+            const systemTrigger = systemShortcuts?.[item.id];
             let content: React.ReactNode;
             if (isListening) {
               content =
@@ -178,6 +184,15 @@ export function Keybinds() {
                 ) : (
                   <span className={css.keybindPlaceholder}>{t('settings.keybinds.pressAKey')}</span>
                 );
+            } else if (systemTrigger) {
+              const systemCombo = parseSystemTrigger(systemTrigger);
+              content = (
+                <KeyCaps
+                  keys={
+                    systemCombo ? comboKeys(systemCombo) : [systemTrigger.replace(/^press\s+/i, '')]
+                  }
+                />
+              );
             } else {
               content = combo ? (
                 <KeyCaps keys={comboKeys(combo)} />
@@ -210,6 +225,9 @@ export function Keybinds() {
                     <span className={css.settingNote}>
                       {t('settings.keybinds.mouseOnlyFocused')}
                     </span>
+                  )}
+                  {globalStatus[item.id] === 'unsupported' && combo && !isMouseCode(combo.code) && (
+                    <span className={css.settingNote}>{t('settings.keybinds.keyOnlyFocused')}</span>
                   )}
                   {shared && (
                     <span className={css.settingNote}>

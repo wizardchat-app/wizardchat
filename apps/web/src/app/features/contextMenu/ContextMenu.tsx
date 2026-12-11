@@ -10,6 +10,7 @@ import * as css from './ContextMenu.css';
 import { isRtl, logicalPlacement } from '@/i18n/direction';
 
 const SUBMENU_CLOSE_DELAY = 150;
+const BLUR_CLOSE_DELAY = 100;
 
 function enabledIndexes(items: ContextMenuItem[], baseIndex = 0): number[] {
   return items
@@ -114,12 +115,17 @@ export function ContextMenu() {
       }
       if (!isInsidePicker(e.target)) closeMenu();
     };
-    const handleBlur = () => closeMenu();
+    let blurTimer: number | undefined;
+    const handleBlur = () => {
+      blurTimer = window.setTimeout(closeMenu, BLUR_CLOSE_DELAY);
+    };
+    const handleFocus = () => window.clearTimeout(blurTimer);
 
     document.addEventListener('mousedown', handleMousedown);
     document.addEventListener('contextmenu', handleContextmenu);
     document.addEventListener('keydown', handleKeyDown);
     window.addEventListener('blur', handleBlur);
+    window.addEventListener('focus', handleFocus);
     window.addEventListener('wheel', handleUserScroll, { capture: true, passive: true });
     window.addEventListener('touchmove', handleUserScroll, { capture: true, passive: true });
 
@@ -128,6 +134,8 @@ export function ContextMenu() {
       document.removeEventListener('contextmenu', handleContextmenu);
       document.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('blur', handleBlur);
+      window.removeEventListener('focus', handleFocus);
+      window.clearTimeout(blurTimer);
       window.removeEventListener('wheel', handleUserScroll, true);
       window.removeEventListener('touchmove', handleUserScroll, true);
     };
