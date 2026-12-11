@@ -40,12 +40,7 @@ macOS and Linux, and as a native app for iOS and Android. All apps share one Rus
 ### Desktop
 
 Download the installer for your system from [wizardchat.org][desktop]: Windows, macOS (Apple Silicon or Intel) and Linux
-(`.deb`, `.rpm` or Flatpak bundle). On Arch Linux, install [`wizardchat-bin`](https://aur.archlinux.org/packages/wizardchat-bin)
-from the AUR:
-
-```sh
-yay -S wizardchat-bin
-```
+(`.deb`, `.rpm` or Flatpak bundle). Arch and Gentoo users can also install a [community package](#community-packages).
 
 ### Android
 
@@ -80,6 +75,22 @@ Or sideload it with [SideStore](https://sidestore.io) or [AltStore](https://alts
 
 With a free Apple account, push notifications, the share sheet and widgets may not work. The `.ipa` is also on the
 [releases page][releases] if you'd rather install it by hand.
+
+### Community packages
+
+Packaged and kept up to date by people from the community, not by us, so a new release may take a little while to
+arrive there:
+
+- **Arch Linux**: [`wizardchat-bin`](https://aur.archlinux.org/packages/wizardchat-bin) from the AUR, e.g.
+  `yay -S wizardchat-bin`
+- **Gentoo**: [`net-im/wizardchat-bin`](https://github.com/Weuxel/portage-weuxel/tree/master/net-im/wizardchat-bin)
+  from the `weuxel` overlay:
+
+  ```sh
+  eselect repository add weuxel git https://github.com/Weuxel/portage-weuxel.git
+  emaint sync -r weuxel
+  emerge net-im/wizardchat-bin
+  ```
 
 ### Pre-releases
 
