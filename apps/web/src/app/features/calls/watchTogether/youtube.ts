@@ -43,6 +43,7 @@ interface PlayerOptions {
   videoId: string;
   autoplay: boolean;
   start: number;
+  controls?: boolean;
   onReady: () => void;
   onStateChange: (state: number, videoId?: string) => void;
   onRateChange?: (rate: number) => void;
@@ -81,7 +82,7 @@ export function createYouTubePlayer(host: HTMLElement, options: PlayerOptions): 
         videoId: options.videoId,
         autoplay: options.autoplay,
         start: options.start,
-        controls: false,
+        controls: options.controls ?? false,
       });
     } else if (data.type === 'ready') {
       options.onReady();

@@ -1,12 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
+import { useAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
-import { XIcon } from '@phosphor-icons/react';
+import { PlayIcon, XIcon } from '@phosphor-icons/react';
 import type { MediaSource, UrlPreview, WizardClient } from '@wizardchat/core';
 import { useLinkPreview } from '@/app/hooks/useLinkPreview';
 import { useMediaBlobUrl } from '@/app/components/Avatar';
-import { IconButton } from '@/app/components/Button';
+import { Button, IconButton } from '@/app/components/Button';
+import {
+  parseYouTubeId,
+  youtubeConsentAtom,
+} from '@/app/features/calls/watchTogether/watchTogether';
 import { Tooltip } from '@/app/components/Tooltip';
 import { getCachedBlobUrl, mediaSourceCacheKey, setCachedBlobUrl } from './mediaCache';
+import { YouTubeEmbed, playingEmbedAtom, youtubeStart } from './YouTubeEmbed';
 import * as css from './LinkPreview.css';
 
 function usePreviewImage(client: WizardClient, preview: UrlPreview | null | undefined) {
@@ -72,6 +78,10 @@ interface LinkPreviewProps {
 
 export function LinkPreview({ client, url, preview, onRemove }: LinkPreviewProps) {
   const { t } = useTranslation();
+  const cardId = useId();
+  const [playingId, setPlayingId] = useAtom(playingEmbedAtom);
+  const [consent, setConsent] = useAtom(youtubeConsentAtom);
+  const [asking, setAsking] = useState(false);
   const { data: fetched } = useLinkPreview(client, preview ? null : url);
   const data = preview ?? fetched;
   const image = usePreviewImage(client, data);
@@ -106,14 +116,73 @@ export function LinkPreview({ client, url, preview, onRemove }: LinkPreviewProps
     );
   }
 
+  const videoId = showImage ? parseYouTubeId(data.url || url) : null;
+  const play = () => {
+    setAsking(false);
+    setPlayingId(cardId);
+  };
+
+  let media = null;
+  if (videoId && playingId === cardId) {
+    media = (
+      <div className={css.media}>
+        <YouTubeEmbed videoId={videoId} start={youtubeStart(data.url || url)} />
+      </div>
+    );
+  } else if (videoId && asking) {
+    media = (
+      <div className={css.consent}>
+        <span className={css.title}>{t('call.watchTogether.consentTitle')}</span>
+        <span className={css.consentBody}>{t('call.watchTogether.consentBody')}</span>
+        <div className={css.consentActions}>
+          <Button variant="secondary" size="sm" onClick={() => setAsking(false)}>
+            {t('common.cancel')}
+          </Button>
+          <Button
+            size="sm"
+            onClick={() => {
+              setConsent(true);
+              play();
+            }}
+          >
+            {t('timeline.playVideo')}
+          </Button>
+        </div>
+      </div>
+    );
+  } else if (videoId) {
+    media = (
+      <div className={css.media}>
+        {image.src ? (
+          <img src={image.src} alt="" className={css.mediaImage} onError={image.refetch} />
+        ) : (
+          <div className={css.mediaImage} />
+        )}
+        <button
+          type="button"
+          className={css.play}
+          aria-label={t('timeline.playVideo')}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (consent) play();
+            else setAsking(true);
+          }}
+        >
+          <PlayIcon size={24} weight="fill" />
+        </button>
+      </div>
+    );
+  } else if (showImage) {
+    media = image.src ? (
+      <img src={image.src} alt="" className={css.image} onError={image.refetch} />
+    ) : (
+      <div className={css.imagePlaceholder} />
+    );
+  }
+
   return (
     <div className={css.card}>
-      {showImage &&
-        (image.src ? (
-          <img src={image.src} alt="" className={css.image} onError={image.refetch} />
-        ) : (
-          <div className={css.imagePlaceholder} />
-        ))}
+      {media}
       <div className={css.body}>
         <Tooltip content={url} placement="top">
           <a

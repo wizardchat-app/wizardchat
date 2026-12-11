@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -30,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
@@ -41,6 +43,7 @@ import kotlinx.coroutines.CompletableDeferred
 import org.wizardchat.android.LocalMedia
 import org.wizardchat.android.matrix.LinkPreviews
 import org.wizardchat.android.ui.PhIcon
+import org.wizardchat.android.ui.PhWeight
 import org.wizardchat.android.ui.tr
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
@@ -145,7 +148,21 @@ fun LinkPreviewCard(pick: LinkPreviewPick, loader: LinkPreviewLoader?, onRemove:
         ComposerLinkPreview(preview, image, onRemove)
         return
     }
-    val hint = tr("timeline.opensTheLink")
+    val video = remember(preview, image != null) { if (image != null) YouTubeVideo.of(preview.url, preview.title) else null }
+    var asking by remember { mutableStateOf(false) }
+    var playing by remember { mutableStateOf<YouTubeVideo?>(null) }
+    if (asking && video != null) {
+        YouTubeConsentDialog(
+            onPlay = {
+                youtubeConsent = true
+                asking = false
+                playing = video
+            },
+            onDismiss = { asking = false },
+        )
+    }
+    playing?.let { YouTubeEmbedSheet(it) { playing = null } }
+    val hint = tr(if (video != null) "timeline.playVideo" else "timeline.opensTheLink")
     Row(
         Modifier
             .padding(top = WZ.Space.space2)
@@ -153,7 +170,13 @@ fun LinkPreviewCard(pick: LinkPreviewPick, loader: LinkPreviewLoader?, onRemove:
             .height(IntrinsicSize.Min)
             .clip(RoundedCornerShape(WZ.Radius.lg))
             .background(theme.fill)
-            .clickable { runCatching { uriHandler.openUri(preview.url) } }
+            .clickable {
+                when {
+                    video == null -> runCatching { uriHandler.openUri(preview.url) }
+                    youtubeConsent -> playing = video
+                    else -> asking = true
+                }
+            }
             .semantics { contentDescription = "${preview.siteName} ${preview.title} $hint" }
             .padding(WZ.Space.space4),
         horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4),
@@ -172,16 +195,25 @@ fun LinkPreviewCard(pick: LinkPreviewPick, loader: LinkPreviewLoader?, onRemove:
                 Text(it, style = wizardFont(WZ.FontSize.sm), color = theme.textSecondary, maxLines = 3, overflow = TextOverflow.Ellipsis)
             }
             image?.let {
-                Image(
-                    it.asImageBitmap(),
-                    null,
-                    Modifier
-                        .padding(top = WZ.Space.space2)
-                        .widthIn(max = WZ.Size.sidebar)
-                        .heightIn(max = WZ.SizeAvatar.xxl)
-                        .clip(RoundedCornerShape(WZ.Radius.md)),
-                    contentScale = ContentScale.Crop,
-                )
+                Box(Modifier.padding(top = WZ.Space.space2), contentAlignment = Alignment.Center) {
+                    Image(
+                        it.asImageBitmap(),
+                        null,
+                        Modifier
+                            .widthIn(max = WZ.Size.sidebar)
+                            .heightIn(max = WZ.SizeAvatar.xxl)
+                            .clip(RoundedCornerShape(WZ.Radius.md)),
+                        contentScale = ContentScale.Crop,
+                    )
+                    if (video != null) {
+                        Box(
+                            Modifier.size(WZ.SizeAvatar.md).background(Color.Black.copy(alpha = 0.6f), CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            PhIcon("play", PhWeight.fill, size = WZ.SizeIcon.md, tint = Color.White)
+                        }
+                    }
+                }
             }
         }
     }

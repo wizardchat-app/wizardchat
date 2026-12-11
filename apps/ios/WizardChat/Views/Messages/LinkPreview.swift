@@ -94,12 +94,27 @@ struct LinkPreviewCard: View {
     @Environment(\.theme) private var theme
     @State private var data: LinkPreviewData?
     @State private var image: UIImage?
+    @AppStorage("youtubeConsent") private var youtubeConsent = false
+    @State private var askingYouTube = false
+    @State private var playing: YouTubeVideo?
+
+    private var video: YouTubeVideo? {
+        guard let data, image != nil else { return nil }
+        return YouTubeVideo(url: data.url, title: data.title)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
             if let data {
                 if let onRemove {
                     composerCard(data, onRemove: onRemove)
+                } else if let video {
+                    Button {
+                        if youtubeConsent { playing = video } else { askingYouTube = true }
+                    } label: { card(data) }
+                        .buttonStyle(.plain)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityHint(String(localized: "timeline.playVideo"))
                 } else {
                     Button { openURL(data.url) } label: { card(data) }
                         .buttonStyle(.plain)
@@ -108,6 +123,16 @@ struct LinkPreviewCard: View {
                 }
             }
         }
+        .alert(String(localized: "call.watchTogether.consentTitle"), isPresented: $askingYouTube) {
+            Button(String(localized: "common.cancel"), role: .cancel) {}
+            Button(String(localized: "timeline.playVideo")) {
+                youtubeConsent = true
+                playing = video
+            }
+        } message: {
+            Text(String(localized: "call.watchTogether.consentBody"))
+        }
+        .sheet(item: $playing) { YouTubeEmbedSheet(video: $0) }
         .task(id: pick.url) {
             switch pick {
             case .attached(let attached): data = attached
@@ -177,6 +202,15 @@ struct LinkPreviewCard: View {
                         .scaledToFill()
                         .frame(maxWidth: WZ.Size.sidebar, maxHeight: WZ.SizeAvatar.xxl)
                         .clipShape(RoundedRectangle(cornerRadius: WZ.Radius.md, style: .continuous))
+                        .overlay {
+                            if video != nil {
+                                Image("ph-play-fill")
+                                    .font(.system(size: WZ.SizeIcon.md))
+                                    .foregroundStyle(.white)
+                                    .frame(width: WZ.SizeAvatar.md, height: WZ.SizeAvatar.md)
+                                    .background(.black.opacity(0.6), in: Circle())
+                            }
+                        }
                         .padding(.top, WZ.Space.space2)
                 }
             }

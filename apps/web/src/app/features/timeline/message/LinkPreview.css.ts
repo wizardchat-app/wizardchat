@@ -110,3 +110,81 @@ export const remove = style({
   flexShrink: 0,
   marginInlineEnd: '6px',
 });
+
+export const media = style({
+  position: 'relative',
+  width: '100%',
+  aspectRatio: '16 / 9',
+  backgroundColor: '#000',
+  overflow: 'hidden',
+});
+
+export const mediaImage = style({
+  display: 'block',
+  width: '100%',
+  height: '100%',
+  objectFit: 'cover',
+});
+
+export const play = style({
+  position: 'absolute',
+  inset: 0,
+  margin: 'auto',
+  width: '56px',
+  height: '56px',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  border: 0,
+  borderRadius: vars.radius.full,
+  backgroundColor: 'rgba(0, 0, 0, 0.6)',
+  color: '#fff',
+  cursor: 'pointer',
+  ':hover': { backgroundColor: 'rgba(0, 0, 0, 0.75)' },
+  ':focus-visible': { outline: `2px solid ${vars.color.accent}`, outlineOffset: '2px' },
+});
+
+export const embedPlayer = style({
+  position: 'absolute',
+  inset: 0,
+});
+
+globalStyle(`${embedPlayer} iframe`, {
+  display: 'block',
+  width: '100%',
+  height: '100%',
+  border: 0,
+});
+
+export const embedError = style({
+  position: 'absolute',
+  inset: 0,
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  padding: '16px',
+  textAlign: 'center',
+  fontSize: vars.font.size.sm,
+  color: 'rgba(255, 255, 255, 0.8)',
+});
+
+export const consent = style({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '6px',
+  padding: '10px',
+  borderBottom: `1px solid ${vars.color.border}`,
+});
+
+export const consentBody = style({
+  fontSize: vars.font.size.sm,
+  color: vars.color.textSecondary,
+  lineHeight: '1.4',
+});
+
+export const consentActions = style({
+  display: 'flex',
+  justifyContent: 'flex-end',
+  gap: '8px',
+  marginTop: '4px',
+});
