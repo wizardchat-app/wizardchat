@@ -70,16 +70,21 @@ struct GalleryGridView: View {
         let extra = all.count - visible.count
         let columns = visible.count <= 2 ? visible.count : (visible.count == 4 ? 2 : 3)
         let tile = (width - spacing * CGFloat(columns - 1)) / CGFloat(columns)
-        LazyVGrid(columns: Array(repeating: GridItem(.fixed(tile), spacing: spacing), count: columns),
-                  spacing: spacing) {
-            ForEach(Array(visible.enumerated()), id: \.element.entry.id) { index, item in
-                GalleryTile(media: item.media, spoiler: item.entry.mediaSpoiler, isPrivateRoom: isPrivateRoom,
-                            moreCount: index == visible.count - 1 && extra > 0 ? extra : 0) {
-                    openIndex = index
-                }
-                .frame(width: tile, height: tile)
-                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [tileFrames] in
-                    tileFrames?.frames[item.entry.id] = $0
+        VStack(alignment: .leading, spacing: spacing) {
+            ForEach(Array(stride(from: 0, to: visible.count, by: columns)), id: \.self) { start in
+                HStack(spacing: spacing) {
+                    ForEach(start..<min(start + columns, visible.count), id: \.self) { index in
+                        let item = visible[index]
+                        GalleryTile(media: item.media, spoiler: item.entry.mediaSpoiler, isPrivateRoom: isPrivateRoom,
+                                    moreCount: index == visible.count - 1 && extra > 0 ? extra : 0) {
+                            openIndex = index
+                        }
+                        .frame(width: tile, height: tile)
+                        .clipped()
+                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [tileFrames] in
+                            tileFrames?.frames[item.entry.id] = $0
+                        }
+                    }
                 }
             }
         }
