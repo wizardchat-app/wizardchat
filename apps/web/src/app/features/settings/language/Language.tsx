@@ -1,6 +1,9 @@
+import { useEffect } from 'react';
 import { useAtom, useSetAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
-import { languageAtom, timeFormatAtom, type TimeFormat } from '@/app/store/atoms';
+import { languageAtom, mirrorRtlAtom, timeFormatAtom, type TimeFormat } from '@/app/store/atoms';
+import { applyDocumentDirection } from '@/i18n';
+import { ToggleRow } from '@/app/components/Toggle';
 import { SUPPORTED_LANGUAGES, languageLabel } from '@/i18n/languages';
 import { Select } from '@/app/components/Select';
 import * as css from '../Settings.css';
@@ -9,6 +12,11 @@ export function Language() {
   const { t, i18n } = useTranslation();
   const setLanguage = useSetAtom(languageAtom);
   const [timeFormat, setTimeFormat] = useAtom(timeFormatAtom);
+  const [mirrorRtl, setMirrorRtl] = useAtom(mirrorRtlAtom);
+
+  useEffect(() => {
+    applyDocumentDirection();
+  }, [mirrorRtl]);
 
   const handleLanguageChange = (lang: string) => {
     i18n.changeLanguage(lang);
@@ -50,6 +58,14 @@ export function Language() {
             onChange={setTimeFormat}
           />
         </div>
+
+        {i18n.dir(i18n.language) === 'rtl' && (
+          <ToggleRow
+            label={t('settings.language.mirrorRtl')}
+            checked={mirrorRtl}
+            onChange={setMirrorRtl}
+          />
+        )}
       </div>
     </div>
   );

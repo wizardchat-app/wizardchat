@@ -58,6 +58,7 @@ final class AppPreferences: ObservableObject {
     @Published var notificationBanners: Bool { didSet { save("notificationBanners", notificationBanners) } }
     @Published var language: String { didSet { save("language", language); applyLanguage(); syncIfNeeded() } }
     @Published var developerMode: Bool { didSet { save("developerMode", developerMode) } }
+    @Published var mirrorRtl: Bool { didSet { save("mirrorRtl", mirrorRtl) } }
     @Published var pushToTalk: Bool { didSet { save("pushToTalk", pushToTalk) } }
 
     var onSyncedSettingsChange: ((SyncedSettings) -> Void)?
@@ -109,6 +110,7 @@ final class AppPreferences: ObservableObject {
         language = d.string(forKey: "language") ?? ""
         pushToTalk = d.bool(forKey: "pushToTalk")
         developerMode = d.bool(forKey: "developerMode")
+        mirrorRtl = d.object(forKey: "mirrorRtl") as? Bool ?? true
         if storedMode == nil {
             save("themeMode", themeMode.rawValue)
             save("theme.light", lightTheme.rawValue)

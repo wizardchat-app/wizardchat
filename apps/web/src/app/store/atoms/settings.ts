@@ -19,6 +19,7 @@ import {
   STORAGE_KEY_PREFERENCES,
   STORAGE_KEY_KEYBINDS,
   STORAGE_KEY_LANGUAGE,
+  STORAGE_KEY_MIRROR_RTL,
   STORAGE_KEY_DEVELOPER_MODE,
   STORAGE_KEY_MIC_MUTED,
   STORAGE_KEY_DEAFENED,
@@ -298,6 +299,7 @@ const rawStringStorage = {
   removeItem: (key: string) => localStorage.removeItem(key),
 };
 
+export const mirrorRtlAtom = atomWithStorage<boolean>(STORAGE_KEY_MIRROR_RTL, true);
 export const languageAtom = atomWithStorage<string>(STORAGE_KEY_LANGUAGE, 'en', rawStringStorage);
 
 export const developerModeAtom = atomWithStorage<boolean>(STORAGE_KEY_DEVELOPER_MODE, false);

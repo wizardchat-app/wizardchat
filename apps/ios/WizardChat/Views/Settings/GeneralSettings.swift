@@ -394,9 +394,14 @@ struct LanguageSettings: View {
                 PickerRow(label: "settings.language.timeFormat", selection: $prefs.timeFormat,
                           options: [(.automatic, "settings.language.timeFormatAuto"), (.twelveHour, "settings.language.timeFormat12h"),
                                     (.twentyFourHour, "settings.language.timeFormat24h")])
+                if Locale.Language(identifier: Bundle.main.preferredLocalizations.first ?? "en").characterDirection == .rightToLeft {
+                    SettingsDivider()
+                    ToggleRow(label: "settings.language.mirrorRtl", isOn: $prefs.mirrorRtl)
+                }
             }
         }
         .onChange(of: prefs.language) { _, _ in changed = true }
+        .onChange(of: prefs.mirrorRtl) { _, _ in changed = true }
     }
 
     private static func label(_ code: String) -> String {

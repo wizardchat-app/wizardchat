@@ -1741,7 +1741,8 @@
       "timeFormat24h": "24-hour",
       "languageDisplay": "Display language",
       "languageSystem": "System",
-      "restartHint": "Close and reopen WizardChat to switch the language."
+      "restartHint": "Close and reopen WizardChat to switch the language.",
+      "mirrorRtl": "Mirror layout for right-to-left languages"
     },
     "notifications": {
       "title": "Notifications",

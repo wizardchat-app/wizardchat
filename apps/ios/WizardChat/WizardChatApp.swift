@@ -19,6 +19,9 @@ struct WizardChatApp: App {
 
     init() {
         FontRegistry.registerFonts()
+        if UserDefaults.standard.object(forKey: "mirrorRtl") as? Bool == false {
+            UIView.appearance().semanticContentAttribute = .forceLeftToRight
+        }
     }
 
     var body: some Scene {
@@ -171,6 +174,7 @@ private struct ThemedRoot<Content: View>: View {
         content(theme)
             .environment(\.theme, theme)
             .environment(\.timeFormat, prefs.timeFormat)
+            .transformEnvironment(\.layoutDirection) { if !prefs.mirrorRtl { $0 = .leftToRight } }
             .tint(theme.control)
             .toggleStyle(SwitchToggleStyle(tint: theme.accent))
             .preferredColorScheme(prefs.themeMode.forcedScheme)

@@ -85,6 +85,7 @@ class AppPreferences(context: Context) {
         putString("language", it)
         applyLanguage(it)
     }
+    var mirrorRtl by pref(defaults.getBoolean("mirrorRtl", true)) { putBoolean("mirrorRtl", it) }
     var developerMode by pref(defaults.getBoolean("developerMode", false)) { putBoolean("developerMode", it) }
     var pushToTalk by pref(defaults.getBoolean("pushToTalk", false)) { putBoolean("pushToTalk", it) }
     var verifySkippedDevice by pref(defaults.getString("verifySkippedDevice", "") ?: "") {
