@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=WizardChat
+Comment=Simple, Secure, Magical
+Exec=wizardchat-desktop
+Icon=wizardchat-desktop
+Terminal=false
+NoDisplay=true

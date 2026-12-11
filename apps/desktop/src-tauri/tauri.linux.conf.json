@@ -19,7 +19,8 @@
           "libpipewire-0.3-0t64 | libpipewire-0.3-0"
         ],
         "files": {
-          "/usr/lib/wizardchat": "cef-dist"
+          "/usr/lib/wizardchat": "cef-dist",
+          "/usr/share/applications/org.wizardchat.WizardChat.desktop": "linux/org.wizardchat.WizardChat.desktop"
         },
         "desktopTemplate": "linux/desktop-template.desktop",
         "postInstallScript": "linux/postinst.sh"
@@ -37,7 +38,8 @@
           "libpipewire-0.3.so.0()(64bit)"
         ],
         "files": {
-          "/usr/lib/wizardchat": "cef-dist"
+          "/usr/lib/wizardchat": "cef-dist",
+          "/usr/share/applications/org.wizardchat.WizardChat.desktop": "linux/org.wizardchat.WizardChat.desktop"
         },
         "desktopTemplate": "linux/desktop-template.desktop",
         "postInstallScript": "linux/postinst.sh"

@@ -1848,6 +1848,7 @@
       "mouseButton": "Maustaste {{n}}",
       "alsoUsedFor": "Auch für {{name}} belegt.",
       "mouseOnlyFocused": "Maustasten funktionieren hier nur, solange WizardChat im Fokus ist. Um diese auch in anderen Apps zu nutzen, belege die Maustaste in deinen Maus-Einstellungen oder der Maus-App mit einer Taste und lege stattdessen diese Taste fest.",
+      "keyOnlyFocused": "Funktioniert nur, solange WizardChat im Fokus ist, da dein Desktop dieses Tastenkürzel in anderen Apps nicht zulässt.",
       "needsPermission": "Funktioniert nur, solange WizardChat im Fokus ist, bis du erlaubst, Tastatur- und Mauseingaben zu überwachen."
     },
     "keyBackup": {

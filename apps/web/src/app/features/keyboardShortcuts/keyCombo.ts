@@ -46,6 +46,78 @@ export function parseCombo(value: string | undefined | null): KeyCombo | null {
   return { modifiers, code };
 }
 
+const SYSTEM_MODIFIERS: Record<string, Modifier> = {
+  control: 'Ctrl',
+  ctrl: 'Ctrl',
+  primary: 'Ctrl',
+  shift: 'Shift',
+  alt: 'Alt',
+  mod1: 'Alt',
+  super: 'Meta',
+  logo: 'Meta',
+  meta: 'Meta',
+  mod4: 'Meta',
+};
+
+const SYSTEM_KEYS: Record<string, string> = {
+  space: 'Space',
+  return: 'Enter',
+  enter: 'Enter',
+  escape: 'Escape',
+  tab: 'Tab',
+  backspace: 'Backspace',
+  up: 'ArrowUp',
+  down: 'ArrowDown',
+  left: 'ArrowLeft',
+  right: 'ArrowRight',
+  home: 'Home',
+  end: 'End',
+  page_up: 'PageUp',
+  page_down: 'PageDown',
+  insert: 'Insert',
+  delete: 'Delete',
+  kp_add: 'NumpadAdd',
+  kp_subtract: 'NumpadSubtract',
+  kp_multiply: 'NumpadMultiply',
+  kp_divide: 'NumpadDivide',
+  kp_decimal: 'NumpadDecimal',
+  kp_equal: 'NumpadEqual',
+  kp_enter: 'NumpadEnter',
+  grave: 'Backquote',
+  minus: 'Minus',
+  equal: 'Equal',
+  bracketleft: 'BracketLeft',
+  bracketright: 'BracketRight',
+  backslash: 'Backslash',
+  semicolon: 'Semicolon',
+  apostrophe: 'Quote',
+  comma: 'Comma',
+  period: 'Period',
+  slash: 'Slash',
+};
+
+export function parseSystemTrigger(trigger: string): KeyCombo | null {
+  const text = trigger.trim().replace(/^press\s+/i, '');
+  const tagged = [...text.matchAll(/<([^>]+)>/g)].map((match) => match[1] ?? '');
+  const parts = tagged.length > 0 ? [...tagged, text.replace(/<[^>]+>/g, '')] : text.split('+');
+  const key = parts.pop()?.trim();
+  if (!key) return null;
+  const modifiers: Modifier[] = [];
+  for (const part of parts) {
+    const modifier = SYSTEM_MODIFIERS[part.trim().toLowerCase()];
+    if (!modifier) return null;
+    if (!modifiers.includes(modifier)) modifiers.push(modifier);
+  }
+  const lower = key.toLowerCase();
+  let code: string | undefined;
+  if (/^[a-z]$/.test(lower)) code = `Key${lower.toUpperCase()}`;
+  else if (/^[0-9]$/.test(lower)) code = `Digit${lower}`;
+  else if (/^f([1-9]|1[0-9]|2[0-4])$/.test(lower)) code = lower.toUpperCase();
+  else if (/^kp_[0-9]$/.test(lower)) code = `Numpad${lower.slice(3)}`;
+  else code = SYSTEM_KEYS[lower];
+  return code ? { modifiers, code } : null;
+}
+
 export function serializeCombo(combo: KeyCombo): string {
   const modifiers = MODIFIERS.filter((m) => combo.modifiers.includes(m));
   return [...modifiers, combo.code].join('+');

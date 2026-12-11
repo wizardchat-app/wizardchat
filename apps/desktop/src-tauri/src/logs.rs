@@ -12,10 +12,10 @@ pub fn open_log_dir<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
     let dir = log_dir(&app)?;
     let file = dir.join("wizardchat.log");
     if file.exists() {
-        return app
-            .opener()
-            .reveal_item_in_dir(file)
-            .map_err(|e| e.to_string());
+        match app.opener().reveal_item_in_dir(&file) {
+            Ok(()) => return Ok(()),
+            Err(e) => tracing::warn!(target: "wizardchat", "couldn't reveal the log file: {e}"),
+        }
     }
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     app.opener()
