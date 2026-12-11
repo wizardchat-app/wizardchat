@@ -37,7 +37,7 @@ Notification settings (all messages, mentions only, mute, keywords) decide only 
 | Message in the main timeline         |    🔵    |       🔵       |    🔵 *     |              –              |          –           |    if it notifies     |
 | Mention of you in the main timeline  | 🔴 **n** |       🔴       |  🔴 **n**   |              –              |     🔴 Mentions      |    if it notifies     |
 | Room marked unread                   |    🔵    |       🔵       |    🔵 *     |              –              |          –           | counted (not Android) |
-| Reply in a thread you're not part of |    –     |       –        |      –      |             🔵              |          –           |    if it notifies     |
+| Reply in a thread you're not part of |    –     |       –        |      –      |             🔵              |          –           |           –           |
 | Reply in a thread you're part of     |    –     |       –        |      –      |             🔵              |      🔵 Threads      |    if it notifies     |
 | Mention of you in any thread         | 🔴 **n** |       🔴       |  🔴 **n**   |             🔴              | 🔴 Mentions, Threads |    if it notifies     |
 | Invite                               |    –     |       –        |      –      |              –              |      🔵 Invites      |           –           |
@@ -54,7 +54,7 @@ Notification settings (all messages, mentions only, mute, keywords) decide only 
 
 ## App icon and system badges
 
-These follow the notification rules, not the dots: everything that sends you a notification counts, thread replies included, plus rooms marked unread. Muted rooms never count.
+These follow the notification rules, not the dots: everything that sends you a notification counts, replies in threads you are part of included, plus rooms marked unread. Muted rooms never count.
 
 | Platform                                   | Shows                                                                |
 | ------------------------------------------ | -------------------------------------------------------------------- |

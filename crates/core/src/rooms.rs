@@ -1346,11 +1346,15 @@ async fn unread_counts(room: &Room, threads: &[ThreadScan]) -> Option<UnreadCoun
     }
     let thread_mentions: u64 = threads.iter().map(|thread| thread.mentions).sum();
     let muted = is_muted(room);
-    // Thread replies that notify count for the app icon like any other notification
+    // Thread replies that notify count for the app icon, in threads the user is part of
     let thread_notifying: u64 = if muted {
         0
     } else {
-        threads.iter().map(|thread| thread.notifying).sum()
+        threads
+            .iter()
+            .filter(|thread| thread.involves_user())
+            .map(|thread| thread.notifying)
+            .sum()
     };
     let server_counts = room.unread_notification_counts();
     let server = server_counts.notification_count;
