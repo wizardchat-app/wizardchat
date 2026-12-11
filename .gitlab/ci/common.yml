@@ -29,6 +29,9 @@ variables:
 
 workflow:
   rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_SOURCE_BRANCH_NAME == "weblate"'
+      variables:
+        LINT_ONLY: 'true'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS'
       when: never
@@ -81,6 +84,12 @@ workflow:
       when: never
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_COMMIT_BRANCH'
+
+.checks-rules:
+  rules:
+    - if: '$LINT_ONLY == "true"'
+      when: never
+    - !reference [.branch-rules, rules]
 
 .release-rules:
   rules:

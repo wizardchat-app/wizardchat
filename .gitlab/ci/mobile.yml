@@ -40,6 +40,8 @@ android-check:
   interruptible: true
   needs: []
   rules:
+    - if: '$LINT_ONLY == "true"'
+      when: never
     - if: '$RELEASE != "checks only"'
       when: never
     - if: '$CI_COMMIT_BRANCH || $CI_PIPELINE_SOURCE == "merge_request_event"'
@@ -102,6 +104,8 @@ ios-check:
   tags: [saas-macos-medium-m1]
   needs: []
   rules:
+    - if: '$LINT_ONLY == "true"'
+      when: never
     - if: '$RELEASE != "checks only"'
       when: never
     - if: '$CI_COMMIT_BRANCH || $CI_PIPELINE_SOURCE == "merge_request_event"'

@@ -17,6 +17,8 @@ rust-check:
   image: node:22-bookworm
   tags: [saas-linux-large-amd64]
   rules:
+    - if: '$LINT_ONLY == "true"'
+      when: never
     - if: '$RELEASE != "checks only"'
       when: never
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
@@ -49,7 +51,7 @@ rust-check:
 
 build-web:
   stage: build
-  extends: [.branch-rules, .rust-web]
+  extends: [.checks-rules, .rust-web]
   interruptible: true
   image: node:22-bookworm
   script:
@@ -57,7 +59,7 @@ build-web:
 
 nginx-config:
   stage: lint
-  extends: .branch-rules
+  extends: .checks-rules
   interruptible: true
   image: nginx:alpine
   script:
