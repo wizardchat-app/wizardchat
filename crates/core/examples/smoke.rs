@@ -503,7 +503,6 @@ async fn main() -> Result<(), BoxError> {
         settings = client.synced_settings().await?;
     }
     assert_eq!(settings.typing_indicators, Some(false));
-    assert_eq!(settings.theme.as_deref(), Some("hallow"));
     println!("synced settings merged into account data and read back, with the old typing key");
 
     client.logout().await?;

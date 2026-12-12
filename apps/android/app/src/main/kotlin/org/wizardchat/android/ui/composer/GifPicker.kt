@@ -116,14 +116,6 @@ fun GifPicker(onPick: suspend (GiphyGif) -> Unit) {
 
     DisposableEffect(client) {
         if (client == null) return@DisposableEffect onDispose {}
-        if (!composerDefaults.getBoolean("gifFavouritesMoved", false)) {
-            val urls = known.map { it.url }
-            scope.launch {
-                if (urls.isEmpty() || runCatching { client.setGifFavourites(urls, true) }.isSuccess) {
-                    composerDefaults.edit().putBoolean("gifFavouritesMoved", true).apply()
-                }
-            }
-        }
         val subscription = client.watchGifFavourites { favouriteUrls = it }
         onDispose { subscription.cancel() }
     }

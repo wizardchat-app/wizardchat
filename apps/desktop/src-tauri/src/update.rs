@@ -62,29 +62,11 @@ fn current_build() -> u64 {
     env!("WIZARDCHAT_BUILD").parse().unwrap_or(0)
 }
 
-fn build_number(version: &str) -> u64 {
-    let (core, pre) = version.split_once('-').unwrap_or((version, ""));
-    let mut parts = core
-        .split('+')
-        .next()
-        .unwrap_or_default()
-        .split('.')
-        .map(|part| part.parse::<u64>().unwrap_or(0));
-    let mut part = || parts.next().unwrap_or(0);
-    let (major, minor, patch) = (part(), part(), part());
-    let next = pre
-        .strip_prefix("next.")
-        .and_then(|n| n.parse().ok())
-        .unwrap_or(99);
-    major * 1_000_000 + minor * 10_000 + patch * 100 + next
-}
-
-fn release_build(update: &Update) -> u64 {
+fn release_build(update: &Update) -> Option<u64> {
     update
         .raw_json
         .get("build")
         .and_then(|build| build.as_u64())
-        .unwrap_or_else(|| build_number(&update.version))
 }
 
 /// Releases are signed: without the public key in `plugins.updater.pubkey` nothing can be verified
@@ -121,7 +103,7 @@ async fn check(app: &AppHandle, feed: &Url, install: bool) -> tauri_plugin_updat
     let Some(update) = updater.check().await? else {
         return Ok(());
     };
-    if release_build(&update) <= current_build() {
+    if release_build(&update).is_none_or(|build| build <= current_build()) {
         return Ok(());
     }
     let pending = if install {
@@ -131,7 +113,7 @@ async fn check(app: &AppHandle, feed: &Url, install: bool) -> tauri_plugin_updat
         let tag = update.raw_json.get("tag").and_then(|tag| tag.as_str());
         Pending::Download(match tag {
             Some(tag) => format!("{RELEASES}/{tag}"),
-            None => format!("{RELEASES}/v{}", update.version),
+            None => RELEASES.to_string(),
         })
     };
     *app.state::<PendingUpdate>().0.lock().unwrap() = Some(pending);
@@ -150,7 +132,7 @@ async fn stable_build(app: &AppHandle) -> tauri_plugin_updater::Result<Option<u6
         .build()?
         .check()
         .await?;
-    Ok(update.as_ref().map(release_build))
+    Ok(update.as_ref().and_then(release_build))
 }
 
 async fn first_channel(app: &AppHandle, path: &Path) -> Option<Channel> {
@@ -265,17 +247,4 @@ fn relaunch_after_exit() -> bool {
         .process_group(0)
         .spawn()
         .is_ok()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::build_number;
-
-    #[test]
-    fn orders_releases_by_build() {
-        assert_eq!(build_number("26.12.7-next.3"), 26120703);
-        assert_eq!(build_number("26.12.6"), 26120699);
-        assert!(26120702 > build_number("26.12.6"));
-        assert!(26120702 > build_number("26.12.7-next.1"));
-    }
 }

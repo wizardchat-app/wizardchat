@@ -3,17 +3,9 @@ import type { RoleColors } from '@wizardchat/core';
 import type { CustomTheme } from '@/theme/customTheme';
 import { atomWithStorage } from 'jotai/utils';
 import { MOD_MODIFIER } from '@/app/util/platform';
-import {
-  DEFAULT_SLOTS,
-  legacyThemeSlot,
-  resolveSlot,
-  slotKey,
-  type ColorMode,
-  type ThemeMode,
-} from '@/theme/themeSlots';
+import { DEFAULT_SLOTS, resolveSlot, type ColorMode, type ThemeMode } from '@/theme/themeSlots';
 import { themeEditorAtom } from './ui';
 import {
-  STORAGE_KEY_THEME,
   STORAGE_KEY_THEME_MODE,
   STORAGE_KEY_MESSAGE_LAYOUT,
   STORAGE_KEY_PREFERENCES,
@@ -103,47 +95,6 @@ export interface Preferences {
   voiceSounds: Partial<Record<string, boolean>>;
   soundboardVolume: number;
 }
-
-function migrateLegacyTheme() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY_THEME);
-    if (raw === null || localStorage.getItem(STORAGE_KEY_THEME_MODE) !== null) return;
-    let legacy: unknown = raw;
-    try {
-      legacy = JSON.parse(raw);
-    } catch {
-      // Stored unquoted by older settings sync
-    }
-    const prefs = JSON.parse(localStorage.getItem(STORAGE_KEY_PREFERENCES) ?? '{}') ?? {};
-    const customThemes = Array.isArray(prefs.customThemes) ? prefs.customThemes : [];
-    const slot = legacyThemeSlot(legacy, prefs.activeCustomTheme, customThemes);
-    const mode: ThemeMode = !slot || slot.wasDefault ? 'system' : slot.mode;
-    localStorage.setItem(STORAGE_KEY_THEME_MODE, JSON.stringify(mode));
-    if (slot)
-      localStorage.setItem(
-        STORAGE_KEY_PREFERENCES,
-        JSON.stringify({ ...prefs, [slotKey(slot.mode)]: slot.value })
-      );
-    localStorage.removeItem(STORAGE_KEY_THEME);
-  } catch {
-    // Unreadable legacy values: start from the defaults
-  }
-}
-migrateLegacyTheme();
-
-function migrateUiDensity() {
-  try {
-    const prefs = JSON.parse(localStorage.getItem(STORAGE_KEY_PREFERENCES) ?? 'null');
-    if (!prefs || !('uiDensity' in prefs)) return;
-    const uiZoom = prefs.uiDensity === 'compact' ? 90 : prefs.uiDensity === 'spacious' ? 110 : 100;
-    delete prefs.uiDensity;
-    delete prefs.uiScale;
-    localStorage.setItem(STORAGE_KEY_PREFERENCES, JSON.stringify({ ...prefs, uiZoom }));
-  } catch {
-    // Unreadable preferences: start from the defaults
-  }
-}
-migrateUiDensity();
 
 export const themeModeAtom = atomWithStorage<ThemeMode>(
   STORAGE_KEY_THEME_MODE,

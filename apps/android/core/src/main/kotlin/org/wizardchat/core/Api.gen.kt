@@ -1719,9 +1719,6 @@ data class SyncedSettings(
     val autoplayGifs: Boolean? = null,
     /** `system`, `on` or `off` */
     val reducedMotion: String? = null,
-    /** The theme of versions before light and dark themes, read only */
-    val theme: String? = null,
-    val activeCustomTheme: String? = null,
 )
 
 /** An email address on the account */

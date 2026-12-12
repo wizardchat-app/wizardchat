@@ -1,7 +1,6 @@
 import type { SyncedSettings as CoreSyncedSettings } from '@wizardchat/core';
 import type { MessageLayout, Preferences } from '@/app/store/atoms';
-import { isCustomThemeList, type CustomTheme } from '@/theme/customTheme';
-import { legacyThemeSlot, slotKey } from '@/theme/themeSlots';
+import { isCustomThemeList } from '@/theme/customTheme';
 
 export const SYNCED_PREFERENCE_KEYS = [
   'typingIndicators',
@@ -58,12 +57,6 @@ export function fromCoreSettings(core: CoreSyncedSettings): Partial<SyncedSettin
   }
   if (settings.customThemes !== undefined && !isCustomThemeList(settings.customThemes)) {
     delete settings.customThemes;
-  }
-
-  if (settings.lightTheme === undefined && settings.darkTheme === undefined) {
-    const customThemes: CustomTheme[] = settings.customThemes ?? [];
-    const slot = legacyThemeSlot(core.theme, core.activeCustomTheme, customThemes);
-    if (slot) settings[slotKey(slot.mode)] = slot.value;
   }
 
   return settings;

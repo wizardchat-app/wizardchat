@@ -30,8 +30,6 @@ export const builtinMode = (theme: BuiltinTheme): ColorMode =>
 export const builtinThemesOf = (mode: ColorMode) =>
   BUILTIN_THEMES.filter((theme) => builtinMode(theme) === mode);
 
-export const slotKey = (mode: ColorMode) => (mode === 'light' ? 'lightTheme' : 'darkTheme');
-
 export function resolveSlot(
   value: string | undefined,
   mode: ColorMode,
@@ -39,17 +37,4 @@ export function resolveSlot(
 ): BuiltinTheme | CustomTheme {
   if (value && isBuiltinTheme(value)) return value;
   return customThemes.find((t) => t.id === value) ?? DEFAULT_SLOTS[mode];
-}
-
-export function legacyThemeSlot(
-  theme: unknown,
-  activeCustomTheme: unknown,
-  customThemes: CustomTheme[]
-): { mode: ColorMode; value: string; wasDefault: boolean } | null {
-  if (typeof theme !== 'string') return null;
-  if (isBuiltinTheme(theme))
-    return { mode: builtinMode(theme), value: theme, wasDefault: theme === DEFAULT_SLOTS.dark };
-  if (theme !== 'Custom') return null;
-  const custom = customThemes.find((t) => t.id === activeCustomTheme) ?? customThemes[0];
-  return custom ? { mode: custom.mode, value: custom.id, wasDefault: false } : null;
 }

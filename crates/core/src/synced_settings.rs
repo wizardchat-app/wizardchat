@@ -28,11 +28,6 @@ const FORM_FACTOR_KEYS: [&str; 10] = [
     "spacesSidebar",
 ];
 
-#[cfg(any(target_os = "ios", target_os = "android"))]
-const LEGACY_FORM_FACTOR_KEYS: &[&str] = &["groupImages"];
-#[cfg(not(any(target_os = "ios", target_os = "android")))]
-const LEGACY_FORM_FACTOR_KEYS: &[&str] = &FORM_FACTOR_KEYS;
-
 /// The app settings synced across the account's devices, or across the devices of one form
 /// factor (layout and density). Every field is optional: unset or invalid values are left out,
 /// and `updateSyncedSettings` only writes the fields that are set.
@@ -152,13 +147,6 @@ pub struct SyncedSettings {
     #[cfg_attr(feature = "typegen", specta(optional))]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reduced_motion: Option<String>,
-    /// The theme of versions before light and dark themes, read only
-    #[cfg_attr(feature = "typegen", specta(optional))]
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub theme: Option<String>,
-    #[cfg_attr(feature = "typegen", specta(optional))]
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub active_custom_theme: Option<String>,
 }
 
 impl SyncedSettings {
@@ -223,8 +211,6 @@ impl SyncedSettings {
             spaces_sidebar: bool_of("spacesSidebar"),
             autoplay_gifs: bool_of("autoplayGifs"),
             reduced_motion: one_of("reducedMotion", &["system", "on", "off"]),
-            theme: string_of("theme").map(str::to_owned),
-            active_custom_theme: string_of("activeCustomTheme").map(str::to_owned),
         }
     }
 }
@@ -308,7 +294,6 @@ fn combine(
             Some(value) => {
                 account.insert(key.into(), value.clone());
             }
-            None if LEGACY_FORM_FACTOR_KEYS.contains(&key) => {}
             None => {
                 account.remove(key);
             }
@@ -350,28 +335,8 @@ impl WizardClient {
         Ok(self.with_pending(as_map(account), as_map(form_factor)))
     }
 
-    async fn move_form_factor_settings(&self) -> Result<()> {
-        let _write = self.synced_settings.write.lock().await;
-        if self.account_data(FORM_FACTOR_EVENT).await?.is_some() {
-            return Ok(());
-        }
-        let account = as_map(self.account_data(ACCOUNT_EVENT).await?);
-        let moved: Map<String, Value> = LEGACY_FORM_FACTOR_KEYS
-            .iter()
-            .filter_map(|key| Some((key.to_string(), account.get(*key)?.clone())))
-            .collect();
-        if moved.is_empty() {
-            return Ok(());
-        }
-        self.set_account_data(FORM_FACTOR_EVENT, Value::Object(moved))
-            .await
-    }
-
     /// Calls `on_change` with the settings now and whenever they change.
     pub async fn watch_synced_settings(&self, on_change: impl FnMut(SyncedSettings)) -> Result<()> {
-        if let Err(error) = self.move_form_factor_settings().await {
-            tracing::warn!("couldn't move the form factor settings: {error}");
-        }
         let state = Mutex::new((None, None, on_change));
         let changed = |account: Option<Map<String, Value>>,
                        form_factor: Option<Map<String, Value>>| {
@@ -478,7 +443,7 @@ impl WizardClient {
 mod tests {
     use serde_json::{json, Value};
 
-    use super::{combine, Pending, SyncedSettings, LEGACY_FORM_FACTOR_KEYS};
+    use super::{combine, Pending, SyncedSettings};
 
     fn parse(content: Value) -> SyncedSettings {
         SyncedSettings::from_content(content.as_object().unwrap())
@@ -616,11 +581,8 @@ mod tests {
         let combined = combine(account.clone(), &map(json!({ "messageLayout": "compact" })));
         assert_eq!(combined["messageLayout"], json!("compact"));
         assert_eq!(combined["markdown"], json!(true));
-        assert_eq!(combined.get("groupImages"), Some(&json!(false)));
+        assert!(!combined.contains_key("groupImages"));
         let without = combine(account, &map(json!({})));
-        assert_eq!(
-            without.contains_key("messageLayout"),
-            LEGACY_FORM_FACTOR_KEYS.contains(&"messageLayout")
-        );
+        assert!(!without.contains_key("messageLayout"));
     }
 }

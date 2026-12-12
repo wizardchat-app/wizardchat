@@ -1383,11 +1383,6 @@ export type SyncedSettings = {
    * `system`, `on` or `off`
    */
   reducedMotion?: string | null;
-  /**
-   * The theme of versions before light and dark themes, read only
-   */
-  theme?: string | null;
-  activeCustomTheme?: string | null;
 };
 
 /**

@@ -68,12 +68,11 @@ final class AppPreferences: ObservableObject {
 
     init() {
         let d = UserDefaults.standard
-        let legacyTheme = d.string(forKey: "theme.device").flatMap(WZ.Theme.init(rawValue:))
         let storedMode = d.string(forKey: "themeMode").flatMap(ThemeMode.init(rawValue:))
-        themeMode = storedMode ?? legacyTheme.map { $0.colorScheme == .light ? .light : .dark } ?? .system
+        themeMode = storedMode ?? .system
         func slot(_ key: String, _ scheme: ColorScheme) -> ThemeChoice {
             d.string(forKey: key).flatMap(ThemeChoice.init(rawValue:))
-                ?? .builtin(legacyTheme.flatMap { $0.colorScheme == scheme ? $0 : nil } ?? .fallback(for: scheme))
+                ?? .builtin(.fallback(for: scheme))
         }
         lightTheme = slot("theme.light", .light)
         darkTheme = slot("theme.dark", .dark)
@@ -115,7 +114,6 @@ final class AppPreferences: ObservableObject {
             save("themeMode", themeMode.rawValue)
             save("theme.light", lightTheme.rawValue)
             save("theme.dark", darkTheme.rawValue)
-            d.removeObject(forKey: "theme.device")
         }
     }
 

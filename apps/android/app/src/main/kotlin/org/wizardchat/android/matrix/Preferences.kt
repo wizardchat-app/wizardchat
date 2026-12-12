@@ -19,7 +19,6 @@ import org.wizardchat.android.ui.theme.CustomTheme
 import org.wizardchat.android.ui.theme.ThemeChoice
 import org.wizardchat.android.ui.theme.WizardTheme
 import org.wizardchat.android.ui.theme.fallbackTheme
-import org.wizardchat.android.ui.theme.themeFrom
 import org.wizardchat.core.Presence
 import org.wizardchat.core.Subscription
 import org.wizardchat.core.SyncedSettings
@@ -41,8 +40,7 @@ class AppPreferences(context: Context) {
     val languages: List<String> = context.resources.getStringArray(R.array.app_languages).toList()
 
     // Per device like the system's light and dark mode
-    private val legacyTheme = themeFrom(defaults.getString("theme.device", null))
-    var themeMode by pref(enumPref("themeMode", legacyTheme?.let { if (it.isDark) ThemeMode.dark else ThemeMode.light } ?: ThemeMode.system)) {
+    var themeMode by pref(enumPref("themeMode", ThemeMode.system)) {
         putString("themeMode", it.name)
     }
     var lightTheme by pref(themeSlot("theme.light", dark = false), synced = true) { putString("theme.light", it.rawValue) }
@@ -101,7 +99,6 @@ class AppPreferences(context: Context) {
                 .putString("themeMode", themeMode.name)
                 .putString("theme.light", lightTheme.rawValue)
                 .putString("theme.dark", darkTheme.rawValue)
-                .remove("theme.device")
                 .apply()
         }
     }
@@ -134,7 +131,7 @@ class AppPreferences(context: Context) {
 
     private fun themeSlot(key: String, dark: Boolean): ThemeChoice =
         ThemeChoice.from(defaults.getString(key, null))
-            ?: ThemeChoice.Builtin(legacyTheme?.takeIf { it.isDark == dark } ?: fallbackTheme(dark))
+            ?: ThemeChoice.Builtin(fallbackTheme(dark))
 
     var onSyncedSettingsChange: ((SyncedSettings) -> Unit)? = null
     private var isApplyingRemote = false

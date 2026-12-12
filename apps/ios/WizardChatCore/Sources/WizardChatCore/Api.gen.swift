@@ -2655,11 +2655,8 @@ public struct SyncedSettings: Codable, Hashable, Sendable {
     public var autoplayGifs: Bool?
     /// `system`, `on` or `off`
     public var reducedMotion: String?
-    /// The theme of versions before light and dark themes, read only
-    public var theme: String?
-    public var activeCustomTheme: String?
 
-    public init(language: String? = nil, messageLayout: String? = nil, typingIndicators: Bool? = nil, sendReadReceipts: Bool? = nil, mediaVisibility: String? = nil, streamerMode: String? = nil, prettifyLinks: Bool? = nil, linkPreviews: String? = nil, markdown: Bool? = nil, showRoomAvatars: Bool? = nil, mergeHomeAndDms: Bool? = nil, sortRoomsByActivity: Bool? = nil, showPresenceDots: Bool? = nil, roleColors: RoleColors? = nil, groupImages: Bool? = nil, stripPhotoMetadata: Bool? = nil, compressImages: Bool? = nil, largeEmoji: Bool? = nil, emoticonsToEmoji: Bool? = nil, showJoinLeave: Bool? = nil, showProfileChanges: Bool? = nil, customThemes: [JSONValue]? = nil, lightTheme: String? = nil, darkTheme: String? = nil, themedAppIcon: Bool? = nil, chatFontSize: Int? = nil, chatDensity: String? = nil, alignOwnRight: Bool? = nil, timeFormat: String? = nil, uiDensity: String? = nil, showLastMessage: Bool? = nil, spacesSidebar: Bool? = nil, autoplayGifs: Bool? = nil, reducedMotion: String? = nil, theme: String? = nil, activeCustomTheme: String? = nil) {
+    public init(language: String? = nil, messageLayout: String? = nil, typingIndicators: Bool? = nil, sendReadReceipts: Bool? = nil, mediaVisibility: String? = nil, streamerMode: String? = nil, prettifyLinks: Bool? = nil, linkPreviews: String? = nil, markdown: Bool? = nil, showRoomAvatars: Bool? = nil, mergeHomeAndDms: Bool? = nil, sortRoomsByActivity: Bool? = nil, showPresenceDots: Bool? = nil, roleColors: RoleColors? = nil, groupImages: Bool? = nil, stripPhotoMetadata: Bool? = nil, compressImages: Bool? = nil, largeEmoji: Bool? = nil, emoticonsToEmoji: Bool? = nil, showJoinLeave: Bool? = nil, showProfileChanges: Bool? = nil, customThemes: [JSONValue]? = nil, lightTheme: String? = nil, darkTheme: String? = nil, themedAppIcon: Bool? = nil, chatFontSize: Int? = nil, chatDensity: String? = nil, alignOwnRight: Bool? = nil, timeFormat: String? = nil, uiDensity: String? = nil, showLastMessage: Bool? = nil, spacesSidebar: Bool? = nil, autoplayGifs: Bool? = nil, reducedMotion: String? = nil) {
         self.language = language
         self.messageLayout = messageLayout
         self.typingIndicators = typingIndicators
@@ -2694,8 +2691,6 @@ public struct SyncedSettings: Codable, Hashable, Sendable {
         self.spacesSidebar = spacesSidebar
         self.autoplayGifs = autoplayGifs
         self.reducedMotion = reducedMotion
-        self.theme = theme
-        self.activeCustomTheme = activeCustomTheme
     }
 }
 

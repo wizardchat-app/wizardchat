@@ -18,7 +18,6 @@ struct GifPicker: View {
     @EnvironmentObject private var session: MatrixSession
     @AppStorage("gifConsent") private var consented = false
     @AppStorage("gifFavourites") private var knownData = Data()
-    @AppStorage("gifFavouritesMoved") private var movedToAccount = false
     @State private var favouriteUrls: [String] = []
     @State private var search = ""
     @State private var showFavourites = false
@@ -166,14 +165,6 @@ struct GifPicker: View {
 
     private func watchFavourites() async {
         guard let client = session.client else { return }
-        if !movedToAccount {
-            let urls = known.map(\.url)
-            if urls.isEmpty {
-                movedToAccount = true
-            } else if (try? await client.setGifFavourites(urls: urls, favourite: true)) != nil {
-                movedToAccount = true
-            }
-        }
         let (updates, continuation) = AsyncStream<[String]>.makeStream(bufferingPolicy: .bufferingNewest(1))
         let subscription = client.watchGifFavourites { continuation.yield($0) }
         defer { subscription.cancel() }
