@@ -201,8 +201,9 @@ final class MatrixSession: ObservableObject {
         SessionStore.removeStore(pending.folder)
     }
 
-    /// Leaving the app: stop syncing so coming back starts a fresh connection (iOS freezes the
-    /// app and its open connection goes stale). Calls keep syncing, they need room events.
+    /// Leaving the app (after `BackgroundSync` kept it going a little longer): stop syncing so coming back
+    /// starts a fresh connection (iOS freezes the app and its open connection goes stale). Calls keep syncing,
+    /// they need room events.
     func pauseSync(keepRunning: Bool) async {
         guard !keepRunning, let client, syncState == .running else { return }
         try? await client.stopSync()
@@ -223,6 +224,7 @@ final class MatrixSession: ObservableObject {
     }
 
     init() {
+        BackgroundSync.session = self
         pathMonitor.pathUpdateHandler = { [weak self] path in
             Task { @MainActor in self?.networkChanged(path.status == .satisfied) }
         }

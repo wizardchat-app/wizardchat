@@ -108,6 +108,7 @@ pub struct Notification {
     pub event_id: String,
     pub sender: String,
     pub sender_name: Option<String>,
+    pub sender_avatar_url: Option<String>,
     /// Empty for messages with a spoiler
     pub body: String,
     /// The message hides a spoiler: show a placeholder instead of its text
@@ -599,12 +600,11 @@ pub(crate) async fn notification_for(
             .and_then(Value::as_str)
             .is_some_and(|html| html.contains("data-mx-spoiler"));
     let sender_id = OwnedUserId::try_from(sender).ok()?;
-    let sender_name = room
-        .get_member_no_sync(&sender_id)
-        .await
-        .ok()
-        .flatten()
+    let member = room.get_member_no_sync(&sender_id).await.ok().flatten();
+    let sender_name = member
+        .as_ref()
         .and_then(|m| m.display_name().map(ToOwned::to_owned));
+    let sender_avatar_url = member.and_then(|m| m.avatar_url().map(ToString::to_string));
     Some(Notification {
         room_id: room.room_id().to_string(),
         room_name: crate::rooms::room_name(room),
@@ -612,6 +612,7 @@ pub(crate) async fn notification_for(
         event_id: event.get("event_id")?.as_str()?.to_owned(),
         sender: sender.to_owned(),
         sender_name,
+        sender_avatar_url,
         body: match kind {
             _ if spoiler => String::new(),
             NotificationKind::Message => content

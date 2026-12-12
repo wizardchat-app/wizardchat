@@ -26,6 +26,7 @@ pub fn store(example: &str, device: &str) -> StoreConfig {
         manual_encryption_setup: false,
         process_name: None,
         cache_location: None,
+        push_room: None,
     }
 }
 

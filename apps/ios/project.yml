@@ -54,7 +54,9 @@ targets:
         UILaunchScreen:
           UIColorName: LaunchBackground
         # Keep voice room audio running with the screen off or the app in the background
-        UIBackgroundModes: [audio]
+        UIBackgroundModes: [audio, fetch]
+        # Syncs now and then in the background so keys and tokens are current when a push arrives
+        BGTaskSchedulerPermittedIdentifiers: [org.wizardchat.ios.refresh]
         # Opened by the share extension to send what you shared
         CFBundleURLTypes:
           - CFBundleURLName: org.wizardchat.ios

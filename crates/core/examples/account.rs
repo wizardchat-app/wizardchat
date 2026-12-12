@@ -20,6 +20,7 @@ fn store(name: &str) -> StoreConfig {
         manual_encryption_setup: false,
         process_name: None,
         cache_location: None,
+        push_room: None,
     }
 }
 

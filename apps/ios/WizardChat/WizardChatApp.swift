@@ -91,13 +91,14 @@ struct WizardChatApp: App {
             switch phase {
             case .background:
                 UIApplication.shared.ignoreSnapshotOnNextApplicationLaunch()
-                let work = BackgroundWork("pause-sync")
+                let work = BackgroundWork("presence")
                 Task {
                     await session.applyPresence(prefs.ownPresence(active: false))
-                    await session.pauseSync(keepRunning: calls.isInCall)
                     work.end()
                 }
+                BackgroundSync.leave { calls.isInCall }
             case .active:
+                BackgroundSync.returnToApp()
                 Task {
                     await session.resumeSync()
                     await session.applyPresence(prefs.ownPresence(active: true))
@@ -189,12 +190,15 @@ private struct ThemedRoot<Content: View>: View {
 }
 
 @MainActor
-private final class BackgroundWork {
+final class BackgroundWork {
     private var id = UIBackgroundTaskIdentifier.invalid
 
-    init(_ name: String) {
+    init(_ name: String, onExpire: (() -> Void)? = nil) {
         id = UIApplication.shared.beginBackgroundTask(withName: name) { [weak self] in
-            MainActor.assumeIsolated { self?.end() }
+            MainActor.assumeIsolated {
+                onExpire?()
+                self?.end()
+            }
         }
     }
 

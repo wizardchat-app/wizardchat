@@ -44,4 +44,9 @@ pub struct StoreConfig {
     #[serde(default)]
     #[cfg_attr(feature = "typegen", specta(optional))]
     pub cache_location: Option<String>,
+    /// For the notification extension: load only this room and keep memory use and request
+    /// times low, so a push is handled within the extension's time and memory limits
+    #[serde(default)]
+    #[cfg_attr(feature = "typegen", specta(optional))]
+    pub push_room: Option<String>,
 }

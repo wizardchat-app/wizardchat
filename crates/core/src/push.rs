@@ -208,6 +208,29 @@ impl WizardClient {
     }
 
     pub async fn pushed_event(&self, room_id: &str, event_id: &str) -> Result<Option<PushedEvent>> {
+        let started = std::time::Instant::now();
+        let result = self.fetch_pushed_event(room_id, event_id).await;
+        let elapsed_ms = started.elapsed().as_millis() as u64;
+        match &result {
+            Ok(Some(PushedEvent::Message { notification })) => tracing::info!(
+                elapsed_ms,
+                undecrypted = notification.encrypted,
+                "push ready as a message"
+            ),
+            Ok(Some(PushedEvent::Call { .. })) => {
+                tracing::info!(elapsed_ms, "push ready as a call")
+            }
+            Ok(None) => tracing::info!(elapsed_ms, "push needs no notification"),
+            Err(error) => tracing::warn!(elapsed_ms, "push failed: {error}"),
+        }
+        result
+    }
+
+    async fn fetch_pushed_event(
+        &self,
+        room_id: &str,
+        event_id: &str,
+    ) -> Result<Option<PushedEvent>> {
         let room_id = parse_room_id(room_id)?;
         let event_id = parse_event_id(event_id)?;
         let own_user = self.sdk().user_id().ok_or(Error::NotSignedIn)?.to_owned();
@@ -277,6 +300,7 @@ impl WizardClient {
                 room_avatar_url: item.room_avatar_url.clone(),
                 is_direct: item.is_direct_message_room,
                 sender_name: item.sender_display_name.clone().or(n.sender_name),
+                sender_avatar_url: item.sender_avatar_url.clone().or(n.sender_avatar_url),
                 ..n
             },
         }))
@@ -301,6 +325,7 @@ fn invite_notification(
         event_id: event_id.to_owned(),
         sender: event.sender.to_string(),
         sender_name: item.sender_display_name.clone(),
+        sender_avatar_url: item.sender_avatar_url.clone(),
         body: String::new(),
         spoiler: false,
         encrypted: false,
@@ -339,6 +364,7 @@ fn undecrypted_notification(
         event_id: raw.get_field("event_id").ok().flatten()?,
         sender,
         sender_name: None,
+        sender_avatar_url: None,
         body: String::new(),
         spoiler: false,
         encrypted: true,

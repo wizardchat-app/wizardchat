@@ -86,7 +86,7 @@ rpc_methods! {
 
         /// Hands over a session another tab on the same store saved after refreshing its tokens.
         call fn adoptSession(session: Session) -> () {
-            this.adopt_session(&session);
+            this.adopt_session(&session).await;
             Ok(())
         }
 

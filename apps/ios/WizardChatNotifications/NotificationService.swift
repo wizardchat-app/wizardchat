@@ -36,8 +36,8 @@ final class NotificationService: UNNotificationServiceExtension {
         }
         guard let roomId, let eventId else {
             task = Task { [weak self] in
-                _ = await Self.withClient(userId: userId) { client, ownUserId -> Bool? in
-                    await Self.clearRead(client: client, userId: ownUserId, except: nil)
+                _ = await Self.withClient(userId: userId, roomId: nil) { client, ownUserId -> Bool? in
+                    await Self.clearRead(client: client, userId: ownUserId)
                     return nil
                 }
                 self?.finish(fallback)
@@ -95,19 +95,26 @@ final class NotificationService: UNNotificationServiceExtension {
 
     private static func message(userId: String?, roomId: String, eventId: String,
                                 unread: Int?) async -> Outcome? {
-        await withClient(userId: userId) { client, ownUserId -> Outcome? in
+        await withClient(userId: userId, roomId: roomId) { client, ownUserId -> Outcome? in
+            let center = UNUserNotificationCenter.current()
             // The app may have notified it already while it was going to the background
-            let delivered = await UNUserNotificationCenter.current().deliveredNotifications()
+            let delivered = await center.deliveredNotifications()
             if delivered.contains(where: { $0.request.content.userInfo["eventId"] as? String == eventId }) {
                 return .skip
             }
-            async let cleared: Void = clearRead(client: client, userId: ownUserId, except: roomId)
-            // APNs holds low-priority pushes, so the room may have been read by the time this one arrives
-            async let read = try? client.readRooms(roomIds: [roomId])
+            let mine = delivered.filter { $0.request.content.userInfo["userId"] as? String == ownUserId }
+            let others = Set(mine.compactMap { $0.request.content.userInfo["roomId"] as? String }).subtracting([roomId])
+            // One request for both: APNs holds low-priority pushes, so this room may have been read by the time
+            // this one arrives, and the other delivered rooms may have been read since
+            async let read = try? client.readRooms(roomIds: [roomId] + Array(others))
             let content = try await build(client: client, userId: ownUserId, roomId: roomId, eventId: eventId,
                                           unread: unread)
-            await cleared
-            if await read?.contains(roomId) == true { return .skip }
+            let readRooms = Set(await read ?? [])
+            let stale = mine
+                .filter { readRooms.contains($0.request.content.userInfo["roomId"] as? String ?? "") }
+                .map(\.request.identifier)
+            if !stale.isEmpty { center.removeDeliveredNotifications(withIdentifiers: stale) }
+            if readRooms.contains(roomId) { return .skip }
             return content.map(Outcome.show) ?? .skip
         }
     }
@@ -121,14 +128,13 @@ final class NotificationService: UNNotificationServiceExtension {
         NotificationContent.fill(content, with: notification, userId: userId)
         if notification.sound { content.sound = .default }
         if let unread { content.badge = NSNumber(value: Badge.set(unread, for: userId)) }
-        async let senderAvatar = avatar(try? await client.userProfile(userId: notification.sender).avatarUrl,
-                                        client: client)
+        async let senderAvatar = avatar(notification.senderAvatarUrl, client: client)
         async let roomAvatar = avatar(notification.roomAvatarUrl, client: client)
         return await NotificationContent.asMessage(content, from: notification, senderAvatar: senderAvatar,
                                                   roomAvatar: roomAvatar)
     }
 
-    private static func withClient<T>(userId: String?,
+    private static func withClient<T>(userId: String?, roomId: String?,
                                       _ body: (WizardClient, String) async throws -> T?) async -> T? {
         // Without a shared store, a token refresh here would sign the app out
         guard AppGroup.isShared else { return nil }
@@ -139,7 +145,8 @@ final class NotificationService: UNNotificationServiceExtension {
         if session.oauthClientId == nil { session.refreshToken = nil }
         do {
             let client = try await WizardClient.restore(session: session,
-                                                        store: stored.store(process: SessionStore.extensionProcess))
+                                                        store: stored.store(process: SessionStore.extensionProcess,
+                                                                            pushRoom: roomId))
             let saving = session.oauthClientId == nil ? nil : client.watchSession { event in
                 guard case .refreshed(let refreshed) = event,
                       var latest = SessionStore.all().first(where: { $0.session.userId == stored.session.userId })
@@ -155,12 +162,11 @@ final class NotificationService: UNNotificationServiceExtension {
         }
     }
 
-    private static func clearRead(client: WizardClient, userId: String, except: String?) async {
+    private static func clearRead(client: WizardClient, userId: String) async {
         let center = UNUserNotificationCenter.current()
         let delivered = await center.deliveredNotifications()
             .filter { $0.request.content.userInfo["userId"] as? String == userId }
         let rooms = Set(delivered.compactMap { $0.request.content.userInfo["roomId"] as? String })
-            .subtracting(except.map { [$0] } ?? [])
         guard !rooms.isEmpty, let read = try? await client.readRooms(roomIds: Array(rooms)) else { return }
         let ids = delivered
             .filter { read.contains($0.request.content.userInfo["roomId"] as? String ?? "") }

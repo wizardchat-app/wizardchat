@@ -10,6 +10,7 @@ use matrix_sdk::{
         oauth::{ClientId, OAuthSession, UserSession},
         SessionTokens,
     },
+    config::RequestConfig,
     encryption::{BackupDownloadStrategy, EncryptionSettings},
     media::{MediaFormat, MediaRequestParameters, MediaThumbnailSettings},
     ruma::{
@@ -17,8 +18,9 @@ use matrix_sdk::{
         events::{
             push_rules::PushRulesEventContent, room::MediaSource, GlobalAccountDataEventType,
         },
-        OwnedDeviceId, OwnedMxcUri, OwnedUserId, TransactionId, UInt,
+        OwnedDeviceId, OwnedMxcUri, OwnedRoomId, OwnedUserId, TransactionId, UInt,
     },
+    store::RoomLoadSettings,
     Client, ClientBuilder, SessionMeta,
 };
 use matrix_sdk_ui::{
@@ -135,6 +137,15 @@ impl WizardClient {
         } else {
             builder
         };
+        let builder = if store.push_room.is_some() {
+            builder.request_config(
+                RequestConfig::new()
+                    .timeout(PUSH_REQUEST_TIMEOUT)
+                    .max_retry_time(PUSH_MAX_RETRY_TIME),
+            )
+        } else {
+            builder
+        };
         let builder = match &store.process_name {
             Some(name) => builder.cross_process_store_config(
                 matrix_sdk::cross_process_lock::CrossProcessLockConfig::multi_process(name.clone()),
@@ -202,6 +213,12 @@ impl WizardClient {
             .map_err(|e| Error::InvalidId(e.to_string()))?;
         let device_id: OwnedDeviceId = session.device_id.as_str().into();
         let meta = SessionMeta { user_id, device_id };
+        let room_load = match store.push_room.as_deref() {
+            Some(room) => RoomLoadSettings::One(
+                OwnedRoomId::try_from(room).map_err(|e| Error::InvalidId(e.to_string()))?,
+            ),
+            None => RoomLoadSettings::All,
+        };
         #[cfg_attr(target_arch = "wasm32", allow(unused_mut))]
         let mut tokens = SessionTokens {
             access_token: session.access_token,
@@ -210,7 +227,12 @@ impl WizardClient {
         #[cfg(not(target_arch = "wasm32"))]
         let token_file = crate::token_file::TokenFile::new(&store).map(Arc::new);
         #[cfg(not(target_arch = "wasm32"))]
-        if let Some(newer) = token_file.as_ref().and_then(|file| file.read()) {
+        if let Some(mut newer) = token_file.as_ref().and_then(|file| file.read()) {
+            // Without a refresh token the caller must not refresh: only OAuth has a cross-process
+            // lock, so a native-login refresh here would rotate out the token the app holds
+            if tokens.refresh_token.is_none() {
+                newer.refresh_token = None;
+            }
             tokens = newer;
         }
         let shared_tokens = Arc::new(Mutex::new(Some(tokens.clone())));
@@ -247,15 +269,18 @@ impl WizardClient {
                     .await
                     .map_err(|e| Error::Sdk(e.to_string()))?;
                 client
-                    .restore_session(OAuthSession {
-                        client_id: ClientId::new(client_id),
-                        user: UserSession { meta, tokens },
-                    })
+                    .restore_session_with(
+                        OAuthSession {
+                            client_id: ClientId::new(client_id),
+                            user: UserSession { meta, tokens },
+                        },
+                        room_load,
+                    )
                     .await?
             }
             None => {
                 client
-                    .restore_session(MatrixSession { meta, tokens })
+                    .restore_session_with(MatrixSession { meta, tokens }, room_load)
                     .await?
             }
         }
@@ -267,14 +292,35 @@ impl WizardClient {
     }
 
     /// Takes over a session another instance on the same store stored after refreshing its
-    /// tokens, so this one doesn't refresh with tokens the server already rotated out.
-    pub fn adopt_session(&self, session: &Session) {
-        if self.user_id().as_deref() == Some(session.user_id.as_str()) {
-            *self.shared_tokens.lock().unwrap() = Some(SessionTokens {
-                access_token: session.access_token.clone(),
-                refresh_token: session.refresh_token.clone(),
-            });
+    /// tokens, so this one doesn't refresh with tokens the server already rotated out. The tokens
+    /// are loaded right away: waiting for the next request to fail with a 401 would send a sync
+    /// with a dead access token and end in an error and a restart of the sync.
+    pub async fn adopt_session(&self, session: &Session) {
+        if self.user_id().as_deref() != Some(session.user_id.as_str()) {
+            return;
         }
+        let stale = self
+            .client
+            .session_tokens()
+            .is_some_and(|current| current.access_token != session.access_token);
+        *self.shared_tokens.lock().unwrap() = Some(SessionTokens {
+            access_token: session.access_token.clone(),
+            refresh_token: session.refresh_token.clone(),
+        });
+        #[cfg(not(target_arch = "wasm32"))]
+        if stale
+            && self.restored
+            && matches!(
+                self.client.auth_api(),
+                Some(matrix_sdk::authentication::AuthApi::OAuth(_))
+            )
+        {
+            if let Err(error) = self.client.refresh_access_token().await {
+                tracing::warn!("couldn't load the tokens another process refreshed: {error}");
+            }
+        }
+        #[cfg(target_arch = "wasm32")]
+        let _ = stale;
     }
 
     /// The current session, to be stored by the app. Changes when tokens are refreshed.
@@ -574,12 +620,18 @@ pub fn sniff_mime_type(bytes: &[u8]) -> Option<&'static str> {
 
 #[cfg(not(target_arch = "wasm32"))]
 const SQLITE_POOL_SIZE: usize = 8;
+/// The notification extension has about 30 s in all, so one stuck request mustn't take all of it
+const PUSH_REQUEST_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(15);
+const PUSH_MAX_RETRY_TIME: std::time::Duration = std::time::Duration::from_secs(5);
 
 #[cfg(not(target_arch = "wasm32"))]
 fn sqlite_config(store: &StoreConfig) -> matrix_sdk::SqliteStoreConfig {
     use base64::{engine::general_purpose::STANDARD, Engine};
-    let config =
-        matrix_sdk::SqliteStoreConfig::new(&store.location).pool_max_size(SQLITE_POOL_SIZE);
+    let config = if store.push_room.is_some() {
+        matrix_sdk::SqliteStoreConfig::with_low_memory_config(&store.location)
+    } else {
+        matrix_sdk::SqliteStoreConfig::new(&store.location).pool_max_size(SQLITE_POOL_SIZE)
+    };
     let Some(passphrase) = store.passphrase.as_deref() else {
         return config;
     };

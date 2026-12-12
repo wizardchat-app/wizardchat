@@ -14,10 +14,11 @@ struct StoredSession: Codable {
 
     var store: StoreConfig { store(process: SessionStore.appProcess) }
 
-    func store(process: String) -> StoreConfig {
+    func store(process: String, pushRoom: String? = nil) -> StoreConfig {
         StoreConfig(location: SessionStore.storePath(for: storeFolder).path, passphrase: passphrase,
                     excludeInsecureDevices: excludeInsecureDevices, manualEncryptionSetup: true,
-                    processName: process, cacheLocation: SessionStore.cachePath(for: storeFolder).path)
+                    processName: process, cacheLocation: SessionStore.cachePath(for: storeFolder).path,
+                    pushRoom: pushRoom)
     }
 
     static func newStore() -> (folder: String, config: StoreConfig) {

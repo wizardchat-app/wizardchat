@@ -603,6 +603,7 @@ export type Notification = {
   eventId: string;
   sender: string;
   senderName: string | null;
+  senderAvatarUrl: string | null;
   /**
    * Empty for messages with a spoiler
    */
@@ -1309,6 +1310,11 @@ export type StoreConfig = {
   manualEncryptionSetup?: boolean;
   processName?: string | null;
   cacheLocation?: string | null;
+  /**
+   * For the notification extension: load only this room and keep memory use and request
+   * times low, so a push is handled within the extension's time and memory limits
+   */
+  pushRoom?: string | null;
 };
 
 /**
