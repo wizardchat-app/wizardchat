@@ -792,7 +792,7 @@ private suspend fun deactivate(session: MatrixSession, password: String, erase: 
 private enum class ClearAfter { Today, FourHours, OneHour, ThirtyMinutes, Never }
 
 @Composable
-private fun CustomStatusSheet(onDismiss: () -> Unit) {
+internal fun CustomStatusSheet(onDismiss: () -> Unit) {
     val session = LocalSession.current
     val scope = rememberCoroutineScope()
     val initial = remember { StatusEmoji.split(session.customStatus?.text ?: "") }

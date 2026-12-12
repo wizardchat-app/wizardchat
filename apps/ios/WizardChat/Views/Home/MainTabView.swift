@@ -31,25 +31,16 @@ struct MainTabView: View {
     @StateObject private var encryptionSetup = EncryptionSetupModel()
     @AppStorage(EncryptionSetupScreen.skippedKey) private var skippedVerificationDevice = ""
 
+    @State private var rail = RailNavigator()
+
     var body: some View {
-        TabView(selection: Binding(get: { tab }, set: select)) {
-            tabItem(.home, title: "nav.home", icon: "house", unread: roomList.unreadState(of: .home))
-            if !prefs.mergeHomeAndDms {
-                tabItem(.dms, title: "search.switcher.prefixDms", icon: "chat-circle", unread: roomList.unreadState(of: .dms))
-            }
-            tabItem(.spaces, title: "room.settings.permissions.groups.spaces", icon: "stack", unread: spacesUnread)
-            SwiftUI.Tab(value: Tab.me) {
-                tabContent(.me).tint(theme.control)
-            } label: {
-                Group {
-                    if let profileIcon { Image(uiImage: profileIcon) } else { Image.ph("user", .fill) }
-                }
-                .accessibilityLabel(String(localized: "nav.you"))
+        Group {
+            if prefs.navigation == .sidebar {
+                railLayout
+            } else {
+                tabs
             }
         }
-        .tint(theme.control)
-        .modifier(MinimizeTabBarOnScroll())
-        .modifier(CallAccessoryModifier(show: showsCallBar(in: tab), namespace: callTransition, onOpen: openCall))
         .task(id: "\(session.avatarUrl ?? "")|\(session.displayName ?? session.userId ?? "")") {
             profileIcon = await AvatarImage.circular(session.avatarUrl, name: session.displayName ?? session.userId ?? "",
                                                      media: session.media, theme: theme, side: WZ.SizeIcon.xl)
@@ -66,7 +57,7 @@ struct MainTabView: View {
             CopyToastView().padding(.top, WZ.Space.space2)
         }
         .overlay(alignment: .top) {
-            if showsConnectionBanner(in: tab) {
+            if prefs.navigation == .sidebar ? railShowsConnectionBanner : showsConnectionBanner(in: tab) {
                 ConnectionBanner()
             }
         }
@@ -109,7 +100,9 @@ struct MainTabView: View {
         }
         .environment(\.roomOpener, RoomOpener(
             open: { id, isSpace in if isSpace { showSpace(id) } else { show(id) } },
-            openChat: { id in paths[tab, default: []].append(.chat(id)) }
+            openChat: { id in
+                if prefs.navigation == .sidebar { rail.path.append(.chat(id)) } else { paths[tab, default: []].append(.chat(id)) }
+            }
         ))
         .roomPreviewHost($preview, roomList: roomList, onOpen: open(_:isSpace:))
         .onOpenURL { url in
@@ -152,6 +145,8 @@ struct MainTabView: View {
                             onCreateRoom: {
                                 tab = .home
                                 paths[.home] = []
+                                rail.selection = .home
+                                rail.show(.list)
                                 newRoomAfterSheet = true
                             })
         }
@@ -159,6 +154,36 @@ struct MainTabView: View {
         .sheet(isPresented: $showExplore) {
             ExploreView(roomList: roomList, onOpen: open(_:isSpace:))
         }
+    }
+
+    private var railLayout: some View {
+        RailLayout(roomList: roomList, nav: rail,
+                   onCreateSpace: openCreateOrJoin, onJoin: openJoin, onExplore: { showExplore = true },
+                   onInbox: { showInbox = true }, onOpenCall: openCall, onRoute: railRoute) { route in
+            railDestination(route)
+        }
+        .tint(theme.control)
+    }
+
+    private var tabs: some View {
+        TabView(selection: Binding(get: { tab }, set: select)) {
+            tabItem(.home, title: "nav.home", icon: "house", unread: roomList.unreadState(of: .home))
+            if !prefs.mergeHomeAndDms {
+                tabItem(.dms, title: "search.switcher.prefixDms", icon: "chat-circle", unread: roomList.unreadState(of: .dms))
+            }
+            tabItem(.spaces, title: "room.settings.permissions.groups.spaces", icon: "stack", unread: spacesUnread)
+            SwiftUI.Tab(value: Tab.me) {
+                tabContent(.me).tint(theme.control)
+            } label: {
+                Group {
+                    if let profileIcon { Image(uiImage: profileIcon) } else { Image.ph("user", .fill) }
+                }
+                .accessibilityLabel(String(localized: "nav.you"))
+            }
+        }
+        .tint(theme.control)
+        .modifier(MinimizeTabBarOnScroll())
+        .modifier(CallAccessoryModifier(show: showsCallBar(in: tab), namespace: callTransition, onOpen: openCall))
     }
 
     private func tabItem(_ item: Tab, title: LocalizedStringKey, icon: String, unread: UnreadState) -> some TabContent<Tab> {
@@ -224,7 +249,11 @@ struct MainTabView: View {
                                     .task { await previewIfUnknown(id, route: route, in: item) }
                             }
                         }
+                        .gesture(membersSwipe { paths[item, default: []].append(.members(id)) })
                         .toolbar(.hidden, for: .tabBar)
+                    case .members(let id):
+                        MembersView(roomId: id)
+                            .toolbar(.hidden, for: .tabBar)
                     case .space(let id):
                         RoomListScreen(roomList: roomList, selection: .space(id), onJoin: openJoin)
                     case .thread(let id, let root):
@@ -275,6 +304,75 @@ struct MainTabView: View {
         }
     }
 
+    private var railShowsConnectionBanner: Bool {
+        guard rail.panel == .chat, let route = rail.path.last ?? rail.room else { return rail.panel == .list }
+        switch route {
+        case .chat, .thread: return false
+        case .room(let id): return roomList.room(id: id)?.isVoice ?? true
+        case .space, .members: return true
+        }
+    }
+
+    private func membersSwipe(_ open: @escaping () -> Void) -> RailPanGesture {
+        RailPanGesture(
+            canBegin: { _, velocity in velocity.x < 0 },
+            onChange: { _ in },
+            onEnd: { translation, velocity in
+                if translation < -WZ.Space.space12 || velocity < -500 { open() }
+            }
+        )
+    }
+
+    private func railRoute(_ route: Route) {
+        switch route {
+        case .room, .chat: rail.open(route)
+        case .space(let id): showSpace(id)
+        case .thread(let id, let root):
+            rail.open(.room(id))
+            rail.path = [.thread(id, root)]
+        case .members:
+            rail.show(.members)
+        }
+    }
+
+    @ViewBuilder
+    private func railDestination(_ route: Route) -> some View {
+        switch route {
+        case .room(let id), .chat(let id):
+            if let room = roomList.room(id: id) {
+                if room.isVoice, case .room = route {
+                    VoiceRoomView(room: room, client: roomList.client) { rail.path.append(.chat(id)) }
+                } else {
+                    RoomView(room: room, client: roomList.client).id(room.id)
+                }
+            } else {
+                ProgressView().tint(theme.accent)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(theme.bgSecondary.ignoresSafeArea())
+                    .task { await railPreviewIfUnknown(id) }
+            }
+        case .space(let id):
+            RoomListScreen(roomList: roomList, selection: .space(id), onJoin: openJoin)
+        case .thread(let id, let root):
+            if let room = roomList.room(id: id) {
+                RoomView(room: room, client: roomList.client, threadRoot: root).id("\(id)|\(root)")
+            } else {
+                ProgressView().tint(theme.accent)
+            }
+        case .members(let id):
+            MembersView(roomId: id)
+        }
+    }
+
+    private func railPreviewIfUnknown(_ id: String) async {
+        try? await Task.sleep(for: .seconds(8))
+        guard !Task.isCancelled, roomList.isLoaded, roomList.room(id: id) == nil, rail.roomId == id else { return }
+        rail.room = nil
+        rail.path = []
+        rail.show(.list)
+        preview = RoomPreviewRequest(id)
+    }
+
     private func binding(for item: Tab) -> Binding<[Route]> {
         Binding(get: { paths[item] ?? [] }, set: { paths[item] = $0 })
     }
@@ -287,6 +385,19 @@ struct MainTabView: View {
 
     private func show(_ roomId: String) {
         let room = roomList.room(id: roomId)
+        if prefs.navigation == .sidebar {
+            if !roomList.rooms(for: rail.selection).contains(where: { $0.id == roomId }) {
+                if room?.isDirect == true {
+                    rail.selection = prefs.mergeHomeAndDms ? .home : .dms
+                } else if let space = roomList.space(containing: roomId) {
+                    rail.selection = .space(space.id)
+                } else {
+                    rail.selection = .home
+                }
+            }
+            rail.open(.room(roomId))
+            return
+        }
         if room?.isDirect == true, !prefs.mergeHomeAndDms {
             tab = .dms
             paths[.dms] = [.room(roomId)]
@@ -313,7 +424,11 @@ struct MainTabView: View {
 
     private func showThread(_ roomId: String, root: String) {
         show(roomId)
-        paths[tab, default: []].append(.thread(roomId, root))
+        if prefs.navigation == .sidebar {
+            rail.path.append(.thread(roomId, root))
+        } else {
+            paths[tab, default: []].append(.thread(roomId, root))
+        }
     }
 
     private func openJoin() {
@@ -327,6 +442,11 @@ struct MainTabView: View {
     }
 
     private func showSpace(_ spaceId: String) {
+        if prefs.navigation == .sidebar {
+            rail.selection = .space(spaceId)
+            rail.show(.list)
+            return
+        }
         tab = .spaces
         paths[.spaces] = [.space(spaceId)]
     }

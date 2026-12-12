@@ -25,7 +25,7 @@ const FORM_FACTOR_KEYS: [&str; 10] = [
     "showLastMessage",
     "streamerMode",
     "themedAppIcon",
-    "spacesSidebar",
+    "navigation",
 ];
 
 /// The app settings synced across the account's devices, or across the devices of one form
@@ -139,7 +139,7 @@ pub struct SyncedSettings {
     pub show_last_message: Option<bool>,
     #[cfg_attr(feature = "typegen", specta(optional))]
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub spaces_sidebar: Option<bool>,
+    pub navigation: Option<String>,
     #[cfg_attr(feature = "typegen", specta(optional))]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub autoplay_gifs: Option<bool>,
@@ -208,7 +208,7 @@ impl SyncedSettings {
             time_format: one_of("timeFormat", &["auto", "12h", "24h"]),
             ui_density: one_of("uiDensity", &["compact", "default", "spacious"]),
             show_last_message: bool_of("showLastMessage"),
-            spaces_sidebar: bool_of("spacesSidebar"),
+            navigation: one_of("navigation", &["tabs", "sidebar"]),
             autoplay_gifs: bool_of("autoplayGifs"),
             reduced_motion: one_of("reducedMotion", &["system", "on", "off"]),
         }

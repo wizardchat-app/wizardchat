@@ -43,14 +43,14 @@ import org.wizardchat.android.ui.theme.wizardFont
 import org.wizardchat.core.Presence
 import org.wizardchat.tokens.WZ
 
-private fun Presence.asOverride() = when (this) {
+internal fun Presence.asOverride() = when (this) {
     Presence.online -> PresenceOverride.online
     Presence.unavailable -> PresenceOverride.unavailable
     Presence.offline -> PresenceOverride.offline
 }
 
 @Composable
-private fun presenceLabel(state: PresenceOverride) = when (state) {
+internal fun presenceLabel(state: PresenceOverride) = when (state) {
     PresenceOverride.auto -> tr("presence.auto")
     PresenceOverride.online -> tr("presence.online")
     PresenceOverride.unavailable -> tr("presence.away")

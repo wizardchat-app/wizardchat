@@ -195,7 +195,7 @@ struct GlobalSearchResults: View {
             if !spaces.isEmpty {
                 Section(String(localized: "room.settings.permissions.groups.spaces")) {
                     ForEach(spaces) { space in
-                        NavigationLink(value: Route.space(space.id)) {
+                        RouteLink(value: Route.space(space.id)) {
                             row(name: space.name, avatarUrl: space.avatarUrl, isSpace: true, initial: true, icon: "ph-squares-four-regular")
                         }
                     }

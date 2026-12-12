@@ -82,9 +82,9 @@ private val stackSaver = Saver<List<SettingsPageId>, ArrayList<String>>(
  * the tab (`isTab = false`) a Done button calls `onDismiss`.
  */
 @Composable
-fun SettingsScreen(isTab: Boolean, onDismiss: (() -> Unit)? = null) {
+internal fun SettingsScreen(isTab: Boolean, onDismiss: (() -> Unit)? = null, start: SettingsPageId? = null) {
     // Saveable so a language switch (which recreates the activity) stays on its page
-    var stack by rememberSaveable(stateSaver = stackSaver) { mutableStateOf(listOf<SettingsPageId>()) }
+    var stack by rememberSaveable(stateSaver = stackSaver) { mutableStateOf(listOfNotNull(start)) }
     val pop = { stack = stack.dropLast(1) }
 
     PredictiveBackStack(stack, pop, "settings") { path ->

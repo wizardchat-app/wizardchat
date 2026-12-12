@@ -6,6 +6,7 @@ enum Route: Hashable {
     case space(String)
     case chat(String)
     case thread(String, String)
+    case members(String)
 }
 
 struct RoomListScreen: View {
@@ -15,6 +16,7 @@ struct RoomListScreen: View {
     var onJoin: (() -> Void)?
     var onExplore: (() -> Void)?
     var embedded = false
+    var onSearch: (() -> Void)?
 
     @EnvironmentObject private var prefs: AppPreferences
     @EnvironmentObject private var notifier: MessageNotifier
@@ -28,6 +30,7 @@ struct RoomListScreen: View {
     @State private var showNewMessage = false
     @State private var showSpaceSettings = false
     @State private var reordering = false
+    @State private var barWidth: CGFloat = 0
     @State private var showInterfaceSettings = false
     @State private var newSectionFor: String?
     @State private var renaming: RoomSection?
@@ -65,16 +68,6 @@ struct RoomListScreen: View {
 
     var body: some View {
         List {
-            if embedded {
-                Text(title)
-                    .font(.wizard(WZ.FontSize.xxl, .bold))
-                    .foregroundStyle(theme.textPrimary)
-                    .lineLimit(2)
-                    .accessibilityAddTraits(.isHeader)
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 4, trailing: 16))
-            }
             if onOpenInbox != nil {
                 VerificationBanner()
                     .listRowBackground(Color.clear)
@@ -141,7 +134,8 @@ struct RoomListScreen: View {
         .listSectionSpacing(0)
         .environment(\.defaultMinListHeaderHeight, 0)
         .scrollContentBackground(.hidden)
-        .background(theme.bgPrimary.ignoresSafeArea())
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { barWidth = $0 }
+        .background((embedded ? Color.clear : theme.bgPrimary).ignoresSafeArea())
         .modifier(RootTitle(title: title, isRoot: spaceId == nil, embedded: embedded))
         // Under the title: iOS 26 would otherwise put it at the bottom, behind the tab island.
         // Typing searches everything, not just this list.
@@ -150,9 +144,20 @@ struct RoomListScreen: View {
                 GlobalSearchResults(roomList: roomList, query: search)
             }
         }
-        .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .automatic),
-                    prompt: Text(String(localized: "nav.searchPlaceholder")))
+        .modifier(ListSearch(enabled: !embedded, text: $search))
         .toolbar {
+            if embedded {
+                ToolbarItem(placement: .topBarLeading) {
+                    Text(title)
+                        .font(.wizard(WZ.FontSize.xxl, .bold))
+                        .foregroundStyle(theme.textPrimary)
+                        .lineLimit(1)
+                        .frame(maxWidth: max(barWidth - (spaceId == nil ? 150 : 200), WZ.Space.space12), alignment: .leading)
+                        .fixedSize()
+                        .accessibilityAddTraits(.isHeader)
+                }
+                .glassBackgroundHidden()
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     if spaceId == nil {
@@ -172,6 +177,15 @@ struct RoomListScreen: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu { viewOptions } label: { Image("ph-dots-three-regular") }
                     .accessibilityLabel(String(localized: "nav.viewOptions"))
+            }
+            if let onSearch {
+                if #available(iOS 26, *) {
+                    ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(action: onSearch) { Image("ph-magnifying-glass-regular") }
+                        .accessibilityLabel(String(localized: "common.search"))
+                }
             }
             if spaceId != nil {
                 if #available(iOS 26, *) {
@@ -271,7 +285,7 @@ struct RoomListScreen: View {
     }
 
     private func roomRow(_ room: RoomSummary) -> some View {
-        NavigationLink(value: Route.room(room.id)) {
+        RouteLink(value: Route.room(room.id)) {
             RoomRow(room: room, showsHashIcon: !prefs.showRoomAvatars && !room.isDirect,
                     muted: roomList.notificationMode(of: room) == .mute)
         }
@@ -554,7 +568,7 @@ struct RoomListScreen: View {
     }
 }
 
-private struct InboxButton: View {
+struct InboxButton: View {
     @ObservedObject var roomList: RoomListModel
     let action: () -> Void
     @Environment(\.theme) private var theme
@@ -675,6 +689,20 @@ struct SkeletonRow: View {
         .opacity(pulse ? 1 : 0.5)
         .animation(.easeInOut(duration: 0.8).repeatForever(), value: pulse)
         .onAppear { pulse = true }
+    }
+}
+
+private struct ListSearch: ViewModifier {
+    let enabled: Bool
+    @Binding var text: String
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content.searchable(text: $text, placement: .navigationBarDrawer(displayMode: .automatic),
+                               prompt: Text(String(localized: "nav.searchPlaceholder")))
+        } else {
+            content
+        }
     }
 }
 

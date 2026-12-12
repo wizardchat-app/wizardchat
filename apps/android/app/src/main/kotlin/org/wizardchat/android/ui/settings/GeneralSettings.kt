@@ -69,6 +69,7 @@ import org.wizardchat.android.LocalPrefs
 import org.wizardchat.android.LocalSession
 import org.wizardchat.android.matrix.AppPreferences
 import org.wizardchat.android.matrix.Density
+import org.wizardchat.android.matrix.NavigationStyle
 import org.wizardchat.android.matrix.LinkPreviews
 import org.wizardchat.android.matrix.MediaVisibility
 import org.wizardchat.android.matrix.MessageLayout
@@ -251,7 +252,15 @@ internal fun AppearanceSettings(onBack: (() -> Unit)?, onDone: (() -> Unit)? = n
                 SettingsDivider()
                 ToggleRow(tr("settings.appearance.mergeHomeAndDms"), prefs.mergeHomeAndDms, { prefs.mergeHomeAndDms = it })
                 SettingsDivider()
-                ToggleRow(tr("settings.appearance.spacesSidebar"), prefs.spacesSidebar, { prefs.spacesSidebar = it })
+                PickerRow(
+                    tr("settings.appearance.navigation"),
+                    prefs.navigation,
+                    listOf(
+                        NavigationStyle.tabs to tr("settings.appearance.navigationTabs"),
+                        NavigationStyle.sidebar to tr("settings.appearance.navigationSidebar"),
+                    ),
+                    { prefs.navigation = it },
+                )
             }
             SettingsSection(note = tr("settings.appearance.showPresenceDotsNote")) {
                 ToggleRow(tr("settings.appearance.showPresenceDots"), prefs.showPresenceDots, { prefs.showPresenceDots = it })

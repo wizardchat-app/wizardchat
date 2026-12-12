@@ -78,6 +78,9 @@ struct RoomView: View {
     @State private var linkPreviews: LinkPreviewLoader?
     @EnvironmentObject private var session: MatrixSession
     @Environment(\.roomOpener) private var roomOpener
+    @Environment(\.railRoom) private var railRoom
+    @Environment(\.roomHidden) private var roomHidden
+    @State private var hiddenNow = false
     @Environment(\.roomPreview) private var roomPreview
     @EnvironmentObject private var calls: CallManager
     @State private var profileUserId: String?
@@ -160,7 +163,7 @@ struct RoomView: View {
                             if threadRoot == nil, room.unreadMessages > 0 || room.markedUnread {
                                 await openAtFirstUnread(proxy)
                             }
-                            await timeline.markAsRead(sendReceipts: prefs.sendReadReceipts)
+                            if !hiddenNow { await timeline.markAsRead(sendReceipts: prefs.sendReadReceipts) }
                         }
                     }
                     .onChange(of: timeline.entries.last?.id) { _, lastId in
@@ -174,6 +177,19 @@ struct RoomView: View {
                         } else {
                             newWhileAway += 1
                         }
+                        guard !roomHidden else { return }
+                        Task { await timeline.markAsRead(sendReceipts: prefs.sendReadReceipts) }
+                    }
+                    .onChange(of: roomHidden) { _, hidden in
+                        hiddenNow = hidden
+                        guard threadRoot == nil else { return }
+                        if hidden {
+                            if notifier.activeRoomId == room.id { notifier.activeRoomId = nil }
+                            return
+                        }
+                        notifier.activeRoomId = room.id
+                        notifier.clear(roomId: room.id)
+                        guard positioned else { return }
                         Task { await timeline.markAsRead(sendReceipts: prefs.sendReadReceipts) }
                     }
             }
@@ -212,6 +228,12 @@ struct RoomView: View {
         .toolbarBackground(theme.bgSecondary, for: .navigationBar)
         .toolbarBackgroundVisibility(.visible, for: .navigationBar)
         .toolbar {
+            if threadRoot == nil, let railRoom {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button(action: railRoom.showList) { Image("ph-list-regular").foregroundStyle(theme.textPrimary) }
+                        .accessibilityLabel(String(localized: "nav.rooms"))
+                }
+            }
             ToolbarItem(placement: .topBarLeading) {
                 if threadRoot != nil {
                     ThreadTitle(room: room)
@@ -391,7 +413,8 @@ struct RoomView: View {
         }
         .onAppear {
             notifier.clear(roomId: room.id)
-            if threadRoot == nil { notifier.activeRoomId = room.id }
+            hiddenNow = roomHidden
+            if threadRoot == nil, !roomHidden { notifier.activeRoomId = room.id }
         }
         .onDisappear {
             if threadRoot == nil, notifier.activeRoomId == room.id { notifier.activeRoomId = nil }

@@ -185,7 +185,9 @@ struct AppearanceSettings: View {
                 SettingsDivider()
                 ToggleRow(label: "settings.appearance.mergeHomeAndDms", isOn: $prefs.mergeHomeAndDms)
                 SettingsDivider()
-                ToggleRow(label: "settings.appearance.spacesSidebar", isOn: $prefs.spacesSidebar)
+                PickerRow(label: "settings.appearance.navigation",
+                          selection: $prefs.navigation,
+                          options: [(.tabs, "settings.appearance.navigationTabs"), (.sidebar, "settings.appearance.navigationSidebar")])
             }
 
             SettingsSection(note: "settings.appearance.showPresenceDotsNote") {

@@ -112,7 +112,7 @@ fun RoomListScreen(
     onJoin: (() -> Unit)? = null,
     onExplore: (() -> Unit)? = null,
     embedded: Boolean = false,
-    leading: (@Composable () -> Unit)? = null,
+    onSearch: (() -> Unit)? = null,
 ) {
     val prefs = LocalPrefs.current
     val navigator = LocalNavigator.current
@@ -176,15 +176,26 @@ fun RoomListScreen(
         }
     }
 
+    val newItems = buildList {
+        if (spaceId == null) add(MenuItem(tr("common.newDm"), "chat-circle") { showNewMessage = true })
+        if (selection != SidebarSelection.Dms) add(MenuItem(tr("nav.newRoom"), "hash-straight") { showNewRoom = true })
+        if (selection != SidebarSelection.Dms && spaceId == null && onJoin != null) add(MenuItem(tr("space.join.title"), "link-simple", onClick = onJoin))
+    }
     val listState = rememberLazyListState()
     val scrolled by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0 } }
     Column(Modifier.fillMaxSize().background(theme.bgPrimary)) {
         WizardTopBar(
-            if (embedded) "" else title,
+            title,
             large = !embedded,
             collapsed = scrolled,
             onBack = if (spaceId != null && !embedded) navigator.pop else null,
         ) {
+            if (embedded && !reordering) {
+                Box {
+                    BarButton("plus", tr("nav.new"), { menuOpen = true })
+                    WizardMenu(menuOpen, { menuOpen = false }, newItems)
+                }
+            }
             Box {
                 BarButton("dots-three-vertical", tr("nav.viewOptions"), { optionsOpen = true })
                 WizardMenu(
@@ -211,37 +222,24 @@ fun RoomListScreen(
             if (spaceId != null) BarButton("gear", tr("space.settingsTitle"), { showSpaceSettings = true })
             if (reordering) BarTextButton(tr("common.done"), { reordering = false }, bold = true)
             if (onOpenInbox != null) InboxButton(roomList, onOpenInbox)
+            if (onSearch != null) BarButton("magnifying-glass", tr("common.search"), onSearch)
         }
         // Typing searches everything, not just this list
-        WizardSearchField(
-            search,
-            { search = it },
-            tr("nav.searchPlaceholder"),
-            Modifier.padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space2),
-        )
+        if (!embedded) {
+            WizardSearchField(
+                search,
+                { search = it },
+                tr("nav.searchPlaceholder"),
+                Modifier.padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space2),
+            )
+        }
         Row(Modifier.weight(1f)) {
-            leading?.invoke()
             Box(Modifier.weight(1f)) {
                 LazyColumn(
                     Modifier.fillMaxSize(),
                     state = listState,
                     contentPadding = PaddingValues(bottom = LocalBottomBarInset.current + WZ.Space.space6),
                 ) {
-                    if (embedded) {
-                        item(key = "title") {
-                            Text(
-                                title,
-                                Modifier
-                                    .padding(horizontal = WZ.Space.space6)
-                                    .padding(top = WZ.Space.space2, bottom = WZ.Space.space2)
-                                    .semantics { heading() },
-                                style = wizardFont(WZ.FontSize.xxl, FontWeight.Bold),
-                                color = theme.textPrimary,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
                     if (onOpenInbox != null) {
                         item(key = "verify") {
                             Box(Modifier.padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space2)) {
@@ -335,21 +333,13 @@ fun RoomListScreen(
                 }
                 if (search.isNotBlank()) {
                     GlobalSearchResults(roomList, search.trim(), onOpenRoom = { navigator.openRoom(it) })
-                } else if (!reordering) {
+                } else if (!reordering && !embedded) {
                     Box(
                         Modifier.align(Alignment.BottomEnd)
                             .padding(end = WZ.Space.space6, bottom = LocalBottomBarInset.current + WZ.Space.space6),
                     ) {
                         NewFab(tr("nav.new")) { menuOpen = true }
-                        WizardMenu(
-                            menuOpen,
-                            { menuOpen = false },
-                            buildList {
-                                if (spaceId == null) add(MenuItem(tr("common.newDm"), "chat-circle") { showNewMessage = true })
-                                if (selection != SidebarSelection.Dms) add(MenuItem(tr("nav.newRoom"), "hash-straight") { showNewRoom = true })
-                                if (selection != SidebarSelection.Dms && spaceId == null && onJoin != null) add(MenuItem(tr("space.join.title"), "link-simple", onClick = onJoin))
-                            },
-                        )
+                        WizardMenu(menuOpen, { menuOpen = false }, newItems)
                     }
                 }
             }

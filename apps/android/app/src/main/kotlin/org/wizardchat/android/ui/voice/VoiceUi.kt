@@ -429,14 +429,7 @@ fun CallBar(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val room = calls.room ?: return
     if (!calls.isInCall) return
     val returnLabel = tr("call.returnToCall")
-    val status = tr(
-        when {
-            calls.reconnecting -> "call.statusReconnecting"
-            calls.status == CallStatus.joiningSlow -> "call.joiningSlow"
-            calls.status == CallStatus.connected -> "call.statusConnected"
-            else -> "call.statusConnecting"
-        },
-    )
+    val status = callStatusText()
     Row(
         modifier
             .fillMaxWidth()
@@ -469,23 +462,45 @@ fun CallBar(onClick: () -> Unit, modifier: Modifier = Modifier) {
                 Text(
                     status,
                     style = wizardFont(WZ.FontSize.sm),
-                    color = if (calls.reconnecting) theme.warningColor else if (calls.status == CallStatus.connected) theme.success else theme.textMuted,
+                    color = callStatusColor(),
                     maxLines = 1,
                 )
             }
         }
-        if (LocalPrefs.current.pushToTalk) {
-            PushToTalkButton(size = WZ.SizeControl.md, iconSize = WZ.SizeIcon.md, plain = true)
-        } else {
-            BarGlyph(if (calls.micMuted) "microphone-slash" else "microphone", calls.micMuted, tr(if (calls.micMuted) "call.unmute" else "call.mute")) {
-                calls.toggleMic()
-            }
-        }
-        BarGlyph(if (calls.deafened) "speaker-slash" else "speaker-high", calls.deafened, tr(if (calls.deafened) "call.undeafen" else "call.deafen")) {
-            calls.toggleDeafen()
-        }
-        BarGlyph("phone-x", true, tr("call.hangup")) { calls.leave() }
+        CallBarControls()
     }
+}
+
+@Composable
+fun callStatusText(): String {
+    val calls = CallManager.shared
+    return tr(
+        when {
+            calls.reconnecting -> "call.statusReconnecting"
+            calls.status == CallStatus.joiningSlow -> "call.joiningSlow"
+            calls.status == CallStatus.connected -> "call.statusConnected"
+            else -> "call.statusConnecting"
+        },
+    )
+}
+
+@Composable
+fun callStatusColor() = CallManager.shared.let { if (it.status == CallStatus.connected && !it.reconnecting) theme.success else theme.warningColor }
+
+@Composable
+fun CallBarControls() {
+    val calls = CallManager.shared
+    if (LocalPrefs.current.pushToTalk) {
+        PushToTalkButton(size = WZ.SizeControl.md, iconSize = WZ.SizeIcon.md, plain = true)
+    } else {
+        BarGlyph(if (calls.micMuted) "microphone-slash" else "microphone", calls.micMuted, tr(if (calls.micMuted) "call.unmute" else "call.mute")) {
+            calls.toggleMic()
+        }
+    }
+    BarGlyph(if (calls.deafened) "speaker-slash" else "speaker-high", calls.deafened, tr(if (calls.deafened) "call.undeafen" else "call.deafen")) {
+        calls.toggleDeafen()
+    }
+    BarGlyph("phone-x", true, tr("call.hangup")) { calls.leave() }
 }
 
 @Composable

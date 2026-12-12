@@ -4,6 +4,7 @@ import WizardChatCore
 
 enum MessageLayout: String, CaseIterable { case modern, classic, compact }
 enum Density: String, CaseIterable { case compact, `default`, spacious }
+enum NavigationStyle: String, CaseIterable { case tabs, sidebar }
 enum ReducedMotion: String, CaseIterable { case system, on, off }
 enum MediaVisibility: String, CaseIterable { case always, `private`, never }
 enum LinkPreviews: String, CaseIterable { case off, unencrypted, all }
@@ -45,7 +46,7 @@ final class AppPreferences: ObservableObject {
     @Published var showLastMessage: Bool { didSet { save("showLastMessage", showLastMessage); syncIfNeeded() } }
     @Published var mergeHomeAndDms: Bool { didSet { save("mergeHomeAndDms", mergeHomeAndDms); syncIfNeeded() } }
     @Published var sortRoomsByActivity: Bool { didSet { save("sortRoomsByActivity", sortRoomsByActivity); syncIfNeeded() } }
-    @Published var spacesSidebar: Bool { didSet { save("spacesSidebar", spacesSidebar); syncIfNeeded() } }
+    @Published var navigation: NavigationStyle { didSet { save("navigation", navigation.rawValue); syncIfNeeded() } }
     @Published var reducedMotion: ReducedMotion { didSet { save("reducedMotion", reducedMotion.rawValue); syncIfNeeded() } }
     @Published var autoplayGifs: Bool { didSet { save("autoplayGifs", autoplayGifs); syncIfNeeded() } }
     @Published var typingIndicators: Bool { didSet { save("typingIndicators", typingIndicators); syncIfNeeded() } }
@@ -95,7 +96,7 @@ final class AppPreferences: ObservableObject {
         showLastMessage = d.bool(forKey: "showLastMessage")
         mergeHomeAndDms = d.bool(forKey: "mergeHomeAndDms")
         sortRoomsByActivity = d.bool(forKey: "sortRoomsByActivity")
-        spacesSidebar = d.bool(forKey: "spacesSidebar")
+        navigation = NavigationStyle(rawValue: d.string(forKey: "navigation") ?? "") ?? .tabs
         reducedMotion = ReducedMotion(rawValue: d.string(forKey: "reducedMotion") ?? "") ?? .system
         autoplayGifs = d.object(forKey: "autoplayGifs") as? Bool ?? true
         typingIndicators = d.object(forKey: "typingIndicators") as? Bool ?? true
@@ -204,7 +205,7 @@ final class AppPreferences: ObservableObject {
             timeFormat: timeFormat == .automatic ? "auto" : timeFormat.rawValue,
             uiDensity: uiDensity.rawValue,
             showLastMessage: showLastMessage,
-            spacesSidebar: spacesSidebar,
+            navigation: navigation.rawValue,
             autoplayGifs: autoplayGifs,
             reducedMotion: reducedMotion.rawValue
         )
@@ -251,7 +252,7 @@ final class AppPreferences: ObservableObject {
         apply(settings.timeFormat.flatMap { TimeFormat(rawValue: $0 == "auto" ? "automatic" : $0) }, to: \.timeFormat)
         apply(settings.uiDensity.flatMap(Density.init(rawValue:)), to: \.uiDensity)
         apply(settings.showLastMessage, to: \.showLastMessage)
-        apply(settings.spacesSidebar, to: \.spacesSidebar)
+        apply(settings.navigation.flatMap(NavigationStyle.init(rawValue:)), to: \.navigation)
         apply(settings.autoplayGifs, to: \.autoplayGifs)
         apply(settings.reducedMotion.flatMap(ReducedMotion.init(rawValue:)), to: \.reducedMotion)
         lastSynced = syncedSettings

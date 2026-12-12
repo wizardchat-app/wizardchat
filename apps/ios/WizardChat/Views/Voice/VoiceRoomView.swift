@@ -12,6 +12,7 @@ struct VoiceRoomView: View {
     @EnvironmentObject private var notifier: MessageNotifier
     @EnvironmentObject private var prefs: AppPreferences
     @Environment(\.theme) private var theme
+    @Environment(\.railRoom) private var railRoom
     @State private var showSettings = false
     @State private var showCallServer = false
     @State private var confirmSwitch = false
@@ -33,6 +34,12 @@ struct VoiceRoomView: View {
         .toolbarBackground(theme.bgSecondary, for: .navigationBar)
         .toolbarBackgroundVisibility(.visible, for: .navigationBar)
         .toolbar {
+            if let railRoom {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button(action: railRoom.showList) { Image("ph-list-regular").foregroundStyle(theme.textPrimary) }
+                        .accessibilityLabel(String(localized: "nav.rooms"))
+                }
+            }
             ToolbarItem(placement: .topBarLeading) {
                 Button { showSettings = true } label: {
                     RoomTitle(room: room, maxWidth: RoomTitle.maxWidth(barWidth: barWidth, buttons: 1))
@@ -314,6 +321,21 @@ struct CallControls: View {
     }
 }
 
+extension CallManager {
+    var statusText: String {
+        switch status {
+        case .reconnecting: String(localized: "call.statusReconnecting")
+        case .joiningSlow: String(localized: "call.joiningSlow")
+        case .connected: String(localized: "call.statusConnected")
+        case .joiningMedia, .joiningMembership: String(localized: "call.statusConnecting")
+        }
+    }
+
+    func statusColor(_ theme: WizardTheme) -> Color {
+        status == .connected ? theme.success : theme.warningColor
+    }
+}
+
 struct CallBar: View {
     enum Style { case floating, accessory, inline }
 
@@ -325,18 +347,8 @@ struct CallBar: View {
 
     private var compact: Bool { style == .inline }
 
-    private var statusText: String {
-        switch calls.status {
-        case .reconnecting: String(localized: "call.statusReconnecting")
-        case .joiningSlow: String(localized: "call.joiningSlow")
-        case .connected: String(localized: "call.statusConnected")
-        case .joiningMedia, .joiningMembership: String(localized: "call.statusConnecting")
-        }
-    }
-
-    private var statusColor: Color {
-        calls.reconnecting ? theme.warningColor : calls.status == .connected ? theme.success : theme.textMuted
-    }
+    private var statusText: String { calls.statusText }
+    private var statusColor: Color { calls.statusColor(theme) }
 
     var body: some View {
         if let room = calls.room, calls.isInCall {

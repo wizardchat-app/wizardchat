@@ -38,7 +38,7 @@ struct JumpBackInSection: View {
 
     private func item(_ room: RoomSummary) -> some View {
         let unread = room.isUnread
-        return NavigationLink(value: Route.room(room.id)) {
+        return RouteLink(value: Route.room(room.id)) {
             VStack(spacing: WZ.Space.space2) {
                 AvatarView(name: room.displayName, url: room.avatarUrl, size: WZ.SizeAvatar.lg, initial: !room.isDirect)
                     .overlay(alignment: .topTrailing) {

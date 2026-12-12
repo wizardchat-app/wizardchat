@@ -107,13 +107,11 @@ import androidx.compose.runtime.rememberUpdatedState
 @Composable
 fun SpacesScreen(roomList: RoomListModel, onCreateSpace: () -> Unit, onExplore: () -> Unit, onJoin: () -> Unit) {
     val navigator = LocalNavigator.current
-    val prefs = LocalPrefs.current
     val scope = rememberCoroutineScope()
     var search by remember { mutableStateOf("") }
     var settingsSpace by remember { mutableStateOf<SpaceSummary?>(null) }
     var leavingSpace by remember { mutableStateOf<SpaceSummary?>(null) }
     val spaces = if (search.isEmpty()) roomList.spaces else roomList.spaces.filter { it.name.contains(search, ignoreCase = true) }
-    val sidebarSpace = if (prefs.spacesSidebar) roomList.space(prefs.spacesSidebarSpace) ?: roomList.spaces.firstOrNull() else null
 
     @Composable
     fun menuItems(space: SpaceSummary) = spaceMenuItems(
@@ -124,34 +122,7 @@ fun SpacesScreen(roomList: RoomListModel, onCreateSpace: () -> Unit, onExplore: 
         onLeave = { leavingSpace = space },
     )
 
-    val spaceIds = roomList.spaces.map { it.id }
-    var pendingOrder by remember { mutableStateOf<List<String>?>(null) }
-    LaunchedEffect(spaceIds) {
-        if (pendingOrder?.let { it == spaceIds || it.toSet() != spaceIds.toSet() } == true) pendingOrder = null
-    }
-    val railOrder = pendingOrder ?: spaceIds
-    val railState = rememberScrollState()
-
-    if (sidebarSpace != null) {
-        key(sidebarSpace.id) {
-            RoomListScreen(roomList, SidebarSelection.Space(sidebarSpace.id), null, onJoin, embedded = true) {
-                SpaceRail(
-                    order = railOrder,
-                    roomList = roomList,
-                    selectedId = sidebarSpace.id,
-                    onSelect = { prefs.spacesSidebarSpace = it },
-                    onMove = { id, order ->
-                        pendingOrder = order
-                        scope.launch {
-                            runCatching { roomList.client.moveSpace(id, order.indexOf(id).toLong()) }
-                                .onFailure { pendingOrder = null }
-                        }
-                    },
-                    state = railState,
-                )
-            }
-        }
-    } else Column(Modifier.fillMaxSize().background(theme.bgPrimary)) {
+    Column(Modifier.fillMaxSize().background(theme.bgPrimary)) {
         val gridState = rememberLazyGridState()
         val scrolled by remember { derivedStateOf { gridState.firstVisibleItemIndex > 0 || gridState.firstVisibleItemScrollOffset > 0 } }
         WizardTopBar(tr("room.settings.permissions.groups.spaces"), large = true, collapsed = scrolled) {
@@ -232,150 +203,6 @@ private fun SpaceGridItem(space: SpaceSummary, unread: UnreadState, menuItems: L
             Avatar(space.name, space.avatarUrl, WZ.SizeAvatar.xl, cornerRadius = WZ.Radius.xl, initial = true)
         }
         WizardMenu(menuOpen, { menuOpen = false }, menuItems)
-    }
-}
-
-@Composable
-private fun SpaceRail(
-    order: List<String>,
-    roomList: RoomListModel,
-    selectedId: String,
-    onSelect: (String) -> Unit,
-    onMove: (String, List<String>) -> Unit,
-    state: ScrollState,
-) {
-    var dragging by remember { mutableStateOf<String?>(null) }
-    var dragFrom by remember { mutableIntStateOf(0) }
-    var dragDelta by remember { mutableFloatStateOf(0f) }
-    val currentOrder by rememberUpdatedState(order)
-    val move by rememberUpdatedState(onMove)
-    val density = LocalDensity.current
-    val pitch = with(density) { (WZ.SizeAvatar.md + WZ.Space.space5).toPx() }
-    val padTop = with(density) { WZ.Space.space4.toPx() }
-    val dragTarget = if (dragging == null) dragFrom else (dragFrom + (dragDelta / pitch).roundToInt()).coerceIn(0, order.lastIndex)
-
-    Column(
-        Modifier
-            .fillMaxHeight()
-            .verticalScroll(state, enabled = dragging == null)
-            .padding(start = WZ.Space.space4, top = WZ.Space.space2, bottom = LocalBottomBarInset.current + WZ.Space.space4),
-    ) {
-        Column(
-            Modifier
-                .width(WZ.SizeAvatar.md + WZ.Space.space4 * 2)
-                .clip(RoundedCornerShape(WZ.Radius.xl))
-                .background(theme.bgSecondary)
-                .pointerInput(Unit) {
-                    detectDragGesturesAfterLongPress(
-                        onDragStart = { start ->
-                            val index = ((start.y - padTop) / pitch).toInt()
-                            if (index in currentOrder.indices) {
-                                dragFrom = index
-                                dragDelta = 0f
-                                dragging = currentOrder[index]
-                            }
-                        },
-                        onDrag = { change, amount ->
-                            if (dragging == null) return@detectDragGesturesAfterLongPress
-                            change.consume()
-                            dragDelta += amount.y
-                        },
-                        onDragEnd = {
-                            val id = dragging ?: return@detectDragGesturesAfterLongPress
-                            val list = currentOrder
-                            val to = (dragFrom + (dragDelta / pitch).roundToInt()).coerceIn(0, list.lastIndex)
-                            dragging = null
-                            dragDelta = 0f
-                            if (to != dragFrom) move(id, list.toMutableList().apply { add(to, removeAt(dragFrom)) })
-                        },
-                        onDragCancel = {
-                            dragging = null
-                            dragDelta = 0f
-                        },
-                    )
-                }
-                .padding(vertical = WZ.Space.space4),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(WZ.Space.space5),
-        ) {
-            order.forEachIndexed { index, id ->
-                val space = roomList.space(id) ?: return@forEachIndexed
-                key(id) {
-                    val isDragging = id == dragging
-                    val shift = when {
-                        dragging == null || isDragging -> 0f
-                        index in (dragFrom + 1)..dragTarget -> -pitch
-                        index in dragTarget until dragFrom -> pitch
-                        else -> 0f
-                    }
-                    val animatedShift by animateFloatAsState(
-                        shift,
-                        if (dragging == null) snap() else tween(WZ.MotionDuration.fast),
-                        label = "spaceRailShift",
-                    )
-                    SpaceRailItem(
-                        space,
-                        roomList.unreadState(SidebarSelection.Space(id)),
-                        selected = id == selectedId,
-                        lifted = isDragging,
-                        modifier = Modifier
-                            .zIndex(if (isDragging) 1f else 0f)
-                            .graphicsLayer { translationY = if (isDragging) dragDelta else animatedShift },
-                    ) { onSelect(id) }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SpaceRailItem(
-    space: SpaceSummary,
-    unread: UnreadState,
-    selected: Boolean,
-    lifted: Boolean,
-    modifier: Modifier = Modifier,
-    onSelect: () -> Unit,
-) {
-    val indicator by animateDpAsState(
-        when {
-            lifted -> 0.dp
-            selected -> WZ.Space.space9
-            unread.unread -> WZ.Space.space4
-            else -> 0.dp
-        },
-        label = "spaceRailIndicator",
-    )
-    val elevation by animateDpAsState(if (lifted) WZ.Space.space4 else 0.dp, label = "spaceRailLift")
-    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Box(
-            Modifier
-                .align(Alignment.CenterStart)
-                .size(WZ.Space.space2, indicator)
-                .clip(CircleShape)
-                .background(theme.textPrimary),
-        )
-        Box(
-            Modifier
-                .graphicsLayer {
-                    shadowElevation = elevation.toPx()
-                    shape = RoundedCornerShape(WZ.Radius.lg)
-                    clip = true
-                }
-                .semantics { this.selected = selected }
-                .clickable(onClickLabel = space.name, onClick = onSelect),
-        ) {
-            Avatar(space.name, space.avatarUrl, WZ.SizeAvatar.md, cornerRadius = WZ.Radius.lg, initial = true)
-            if (unread.mention) {
-                MentionBadge(
-                    unread.mentions,
-                    Modifier
-                        .align(Alignment.TopEnd)
-                        .offset(x = WZ.Space.space2, y = -WZ.Space.space2)
-                        .border(WZ.BorderWidth.thick, theme.bgSecondary, CircleShape),
-                )
-            }
-        }
     }
 }
 

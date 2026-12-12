@@ -27,6 +27,7 @@ import org.wizardchat.tokens.WZ
 
 enum class MessageLayout { modern, classic, compact }
 enum class Density { compact, default, spacious }
+enum class NavigationStyle { tabs, sidebar }
 enum class ReducedMotion { system, on, off }
 enum class MediaVisibility { always, private, never }
 enum class LinkPreviews { off, unencrypted, all }
@@ -67,8 +68,7 @@ class AppPreferences(context: Context) {
     var showLastMessage by pref(defaults.getBoolean("showLastMessage", false), synced = true) { putBoolean("showLastMessage", it) }
     var mergeHomeAndDms by pref(defaults.getBoolean("mergeHomeAndDms", false), synced = true) { putBoolean("mergeHomeAndDms", it) }
     var sortRoomsByActivity by pref(defaults.getBoolean("sortRoomsByActivity", false), synced = true) { putBoolean("sortRoomsByActivity", it) }
-    var spacesSidebar by pref(defaults.getBoolean("spacesSidebar", false), synced = true) { putBoolean("spacesSidebar", it) }
-    var spacesSidebarSpace by pref(defaults.getString("spacesSidebarSpace", "") ?: "") { putString("spacesSidebarSpace", it) }
+    var navigation by pref(enumPref("navigation", NavigationStyle.tabs), synced = true) { putString("navigation", it.name) }
     var reducedMotion by pref(enumPref("reducedMotion", ReducedMotion.system), synced = true) { putString("reducedMotion", it.name) }
     var autoplayGifs by pref(defaults.getBoolean("autoplayGifs", true), synced = true) { putBoolean("autoplayGifs", it) }
     var typingIndicators by pref(defaults.getBoolean("typingIndicators", true), synced = true) { putBoolean("typingIndicators", it) }
@@ -198,7 +198,7 @@ class AppPreferences(context: Context) {
             timeFormat = SYNCED_TIME_FORMATS.getValue(timeFormat),
             uiDensity = uiDensity.name,
             showLastMessage = showLastMessage,
-            spacesSidebar = spacesSidebar,
+            navigation = navigation.name,
             autoplayGifs = autoplayGifs,
             reducedMotion = reducedMotion.name,
         )
@@ -246,7 +246,7 @@ class AppPreferences(context: Context) {
                 ?.let { if (it != timeFormat) timeFormat = it }
             settings.uiDensity?.let { enumOf<Density>(it) }?.let { if (it != uiDensity) uiDensity = it }
             settings.showLastMessage?.let { if (it != showLastMessage) showLastMessage = it }
-            settings.spacesSidebar?.let { if (it != spacesSidebar) spacesSidebar = it }
+            settings.navigation?.let { enumOf<NavigationStyle>(it) }?.let { if (it != navigation) navigation = it }
             settings.autoplayGifs?.let { if (it != autoplayGifs) autoplayGifs = it }
             settings.reducedMotion?.let { enumOf<ReducedMotion>(it) }?.let { if (it != reducedMotion) reducedMotion = it }
         } finally {

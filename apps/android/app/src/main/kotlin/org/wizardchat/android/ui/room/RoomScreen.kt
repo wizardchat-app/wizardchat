@@ -68,6 +68,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -354,9 +355,11 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
         highlightedId = null
     }
 
+    val hidden = org.wizardchat.android.ui.home.LocalRoomHidden.current
+    val hiddenNow by rememberUpdatedState(hidden)
     DisposableEffect(timeline) {
         notifier.clear(room.id)
-        if (threadRoot == null) notifier.activeRoomId = room.id
+        if (threadRoot == null && !hidden) notifier.activeRoomId = room.id
         onDispose {
             if (threadRoot == null && notifier.activeRoomId == room.id) notifier.activeRoomId = null
             timeline.setTyping(false)
@@ -386,7 +389,17 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
         if (timeline.entries.isEmpty() || positioned) return@LaunchedEffect
         positioned = true
         if (threadRoot == null && (room.unreadMessages > 0 || room.markedUnread)) openAtFirstUnread()
-        timeline.markAsRead(prefs.sendReadReceipts)
+        if (!hiddenNow) timeline.markAsRead(prefs.sendReadReceipts)
+    }
+    LaunchedEffect(hidden) {
+        if (threadRoot != null) return@LaunchedEffect
+        if (hidden) {
+            if (notifier.activeRoomId == room.id) notifier.activeRoomId = null
+            return@LaunchedEffect
+        }
+        notifier.activeRoomId = room.id
+        notifier.clear(room.id)
+        if (positioned) timeline.markAsRead(prefs.sendReadReceipts)
     }
     LaunchedEffect(timeline.entries.lastOrNull()?.id) {
         if (timeline.entries.isEmpty() || !positioned) return@LaunchedEffect
@@ -397,7 +410,7 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
         } else {
             newWhileAway += 1
         }
-        timeline.markAsRead(prefs.sendReadReceipts)
+        if (!hidden) timeline.markAsRead(prefs.sendReadReceipts)
     }
     LaunchedEffect(listState) {
         var dragStartGap: Float? = null
@@ -744,7 +757,11 @@ internal fun RoomHeader(
         Modifier.fillMaxWidth().background(theme.bgSecondary).statusBarsPadding().height(WZ.Space.space12).padding(horizontal = WZ.Space.space2),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BarButton("arrow-left", tr("common.back"), onBack, tint = theme.textPrimary)
+        if (org.wizardchat.android.ui.home.LocalRailRoot.current) {
+            BarButton("list", tr("nav.rooms"), onBack, tint = theme.textPrimary)
+        } else {
+            BarButton("arrow-left", tr("common.back"), onBack, tint = theme.textPrimary)
+        }
         Box(
             Modifier
                 .weight(1f)

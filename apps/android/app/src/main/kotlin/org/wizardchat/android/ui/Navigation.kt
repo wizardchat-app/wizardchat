@@ -344,13 +344,14 @@ fun <T> PredictiveBackStack(
     stack: List<T>,
     onPop: () -> Unit,
     label: String,
+    enabled: Boolean = true,
     content: @Composable AnimatedContentScope.(List<T>) -> Unit,
 ) {
     val state = remember { SeekableTransitionState(stack) }
     val scope = rememberCoroutineScope()
     var dragging by remember { mutableStateOf(false) }
     LaunchedEffect(stack) { state.animateTo(stack) }
-    PredictiveBackHandler(enabled = stack.isNotEmpty()) { progress ->
+    PredictiveBackHandler(enabled = enabled && stack.isNotEmpty()) { progress ->
         val previous = stack.dropLast(1)
         dragging = true
         try {

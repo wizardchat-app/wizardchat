@@ -1685,6 +1685,9 @@
       "interface": "Oberfläche",
       "showLastMessage": "Nachrichtenvorschau anzeigen",
       "mergeHomeAndDms": "Direktnachrichten in Home anzeigen",
+      "navigation": "Navigation",
+      "navigationTabs": "Tab-Leiste",
+      "navigationSidebar": "Seitenleiste",
       "spacesSidebar": "Spaces als Seitenleiste anzeigen"
     },
     "accessibility": {

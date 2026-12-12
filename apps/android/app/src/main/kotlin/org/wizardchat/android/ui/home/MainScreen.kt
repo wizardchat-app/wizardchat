@@ -50,6 +50,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -112,6 +113,7 @@ sealed interface Route {
     /** A voice room's text chat */
     data class Chat(val id: String) : Route
     data class Thread(val roomId: String, val rootEventId: String) : Route
+    data class Members(val id: String) : Route
 }
 
 /** Opens rooms and spaces from anywhere in the main screen (inbox, search, links, notifications) */
@@ -151,10 +153,23 @@ fun MainScreen(roomList: RoomListModel) {
         if (roomList.isLoaded && whatsNew == null) whatsNew = org.wizardchat.android.ui.settings.WhatsNew.unseen(context)
     }
     val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val rail = remember { RailNavigator(context) }
+    val railMode = prefs.navigation == org.wizardchat.android.matrix.NavigationStyle.sidebar
 
     fun show(roomId: String) {
         val room = roomList.room(roomId)
         val space = roomList.spaceContaining(roomId)
+        if (railMode) {
+            if (roomList.rooms(rail.selection).none { it.id == roomId }) {
+                rail.selection = when {
+                    room?.isDirect == true -> if (prefs.mergeHomeAndDms) SidebarSelection.Home else SidebarSelection.Dms
+                    space != null -> SidebarSelection.Space(space.id)
+                    else -> SidebarSelection.Home
+                }
+            }
+            rail.open(Route.Room(roomId))
+            return
+        }
         when {
             room?.isDirect == true && !prefs.mergeHomeAndDms -> {
                 tab = Tab.dms
@@ -173,10 +188,19 @@ fun MainScreen(roomList: RoomListModel) {
 
     fun showThread(roomId: String, rootEventId: String) {
         show(roomId)
+        if (railMode) {
+            rail.path = rail.path + Route.Thread(roomId, rootEventId)
+            return
+        }
         paths[tab] = paths[tab].orEmpty() + Route.Thread(roomId, rootEventId)
     }
 
     fun showSpace(spaceId: String) {
+        if (railMode) {
+            rail.selection = SidebarSelection.Space(spaceId)
+            rail.show(RailPanel.list)
+            return
+        }
         tab = Tab.spaces
         paths[Tab.spaces] = listOf(Route.Space(spaceId))
     }
@@ -189,7 +213,7 @@ fun MainScreen(roomList: RoomListModel) {
         if (item == tab) paths[item] = emptyList() else tab = item
     }
 
-    fun showsIsland(item: Tab) = !keyboardVisible && paths[item].orEmpty().none { it is Route.Room || it is Route.Chat || it is Route.Thread }
+    fun showsIsland(item: Tab) = !keyboardVisible && paths[item].orEmpty().none { it is Route.Room || it is Route.Chat || it is Route.Thread || it is Route.Members }
 
     // Inside rooms the bar sits above the composer instead (RoomScreen)
     fun showsCallBar(item: Tab) = calls.room != null && calls.isInCall && showsIsland(item)
@@ -201,14 +225,45 @@ fun MainScreen(roomList: RoomListModel) {
         else -> true
     }
 
-    val navigator = remember(tab) {
-        Navigator(
-            openRoom = ::show,
-            openSpace = ::showSpace,
-            push = { route -> if (paths[tab]?.lastOrNull() != route) paths[tab] = paths[tab].orEmpty() + route },
-            pop = { paths[tab] = paths[tab].orEmpty().dropLast(1) },
-            preview = { preview = it },
-        )
+    val navigator = remember(tab, railMode) {
+        if (railMode) {
+            Navigator(
+                openRoom = ::show,
+                openSpace = ::showSpace,
+                push = { route ->
+                    when {
+                        route is Route.Space -> showSpace(route.id)
+                        route is Route.Members -> rail.show(RailPanel.members)
+                        rail.panel == RailPanel.list || rail.room == null -> rail.open(route)
+                        rail.path.lastOrNull() != route -> rail.path = rail.path + route
+                    }
+                },
+                pop = { if (rail.path.isNotEmpty()) rail.path = rail.path.dropLast(1) else rail.show(RailPanel.list) },
+                preview = { preview = it },
+            )
+        } else {
+            Navigator(
+                openRoom = ::show,
+                openSpace = ::showSpace,
+                push = { route -> if (paths[tab]?.lastOrNull() != route) paths[tab] = paths[tab].orEmpty() + route },
+                pop = { paths[tab] = paths[tab].orEmpty().dropLast(1) },
+                preview = { preview = it },
+            )
+        }
+    }
+
+    fun openCall() {
+        val room = calls.room
+        if (room?.isDirect == true) calls.showCallScreen = true else room?.let { show(it.id) }
+    }
+
+    fun railShowsConnectionBanner(): Boolean {
+        if (rail.panel != RailPanel.chat) return true
+        return when (val route = rail.path.lastOrNull() ?: rail.room) {
+            is Route.Chat, is Route.Thread -> false
+            is Route.Room -> roomList.room(route.id)?.isVoice ?: true
+            else -> true
+        }
     }
 
     LaunchedEffect(session.userId, session.avatarUrl, session.media) {
@@ -277,11 +332,29 @@ fun MainScreen(roomList: RoomListModel) {
     val readRooms = roomList.joinedRooms.filter { it.unreadCount == 0 && it.mentionCount == 0 }.map { "${it.id}|${it.latestEventTs ?: it.lastActivity}" }
     LaunchedEffect(readRooms) { notifier.clearRead(roomList.joinedRooms) }
 
-    BackHandler(enabled = paths[tab].orEmpty().isEmpty() && tab != Tab.home) { tab = Tab.home }
+    BackHandler(enabled = !railMode && paths[tab].orEmpty().isEmpty() && tab != Tab.home) { tab = Tab.home }
 
     val stateHolder = rememberSaveableStateHolder()
     CompositionLocalProvider(LocalNavigator provides navigator, LocalCalls provides calls, LocalNotifier provides notifier) {
         Box(Modifier.fillMaxSize().background(theme.bgPrimary)) {
+            if (railMode) {
+                RailLayout(
+                    roomList,
+                    rail,
+                    onCreateSpace = {
+                        createSpaceStartsInJoin = false
+                        showCreateSpace = true
+                    },
+                    onJoin = {
+                        createSpaceStartsInJoin = true
+                        showCreateSpace = true
+                    },
+                    onExplore = { showExplore = true },
+                    onInbox = { showInbox = true },
+                    onOpenCall = ::openCall,
+                    onOpenRoom = ::show,
+                ) { route -> RouteScreen(route, roomList) }
+            } else {
             val navBarInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
             val inset = (if (showsIsland(tab)) tabBarHeight + navBarInset else 0.dp) + (if (showsCallBar(tab)) callBarHeight else 0.dp)
             CompositionLocalProvider(LocalBottomBarInset provides inset) {
@@ -310,10 +383,7 @@ fun MainScreen(roomList: RoomListModel) {
             ) {
                 AnimatedVisibility(showsCallBar(tab), enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
                     CallBar(
-                        onClick = {
-                            val room = calls.room
-                            if (room?.isDirect == true) calls.showCallScreen = true else room?.let { show(it.id) }
-                        },
+                        onClick = ::openCall,
                         modifier = Modifier.padding(horizontal = WZ.Space.space6),
                     )
                 }
@@ -321,13 +391,14 @@ fun MainScreen(roomList: RoomListModel) {
                     TabBar(roomList, tab, ::select)
                 }
             }
+            }
 
             Column(
                 Modifier.align(Alignment.TopCenter).statusBarsPadding(),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(WZ.Space.space2),
             ) {
-                ConnectionBanner(visible = showsConnectionBanner(tab))
+                ConnectionBanner(visible = if (railMode) railShowsConnectionBanner() else showsConnectionBanner(tab))
                 CopyToastView(Modifier.padding(top = WZ.Space.space2))
                 IncomingCallBanner(Modifier.padding(top = WZ.Space.space2))
                 CallErrorBanner(Modifier.padding(top = WZ.Space.space2))
@@ -350,8 +421,13 @@ fun MainScreen(roomList: RoomListModel) {
                 startInJoin = createSpaceStartsInJoin,
                 onPreview = { preview = it },
                 onCreateRoom = {
-                    tab = Tab.home
-                    paths[Tab.home] = emptyList()
+                    if (railMode) {
+                        rail.selection = SidebarSelection.Home
+                        rail.show(RailPanel.list)
+                    } else {
+                        tab = Tab.home
+                        paths[Tab.home] = emptyList()
+                    }
                     showNewRoom = true
                 },
             )
@@ -403,31 +479,56 @@ private fun TabContent(
                 is Route.Space -> RoomListScreen(roomList, SidebarSelection.Space(route.id), null, onJoin)
                 is Route.Room, is Route.Chat -> {
                     val id = if (route is Route.Room) route.id else (route as Route.Chat).id
-                    val room = roomList.room(id)
-                    if (room == null) {
-                        LaunchedEffect(id, roomList.isLoaded) {
-                            if (!roomList.isLoaded) return@LaunchedEffect
-                            delay(5000)
-                            navigator.pop()
-                            navigator.preview(RoomPreviewRequest(id))
-                        }
-                    }
-                    when {
-                        room == null -> Box(Modifier.fillMaxSize().background(theme.bgPrimary), contentAlignment = Alignment.Center) { Spinner() }
-                        room.isVoice && route is Route.Room -> VoiceRoomScreen(room, onBack = navigator.pop, onOpenChat = { navigator.push(Route.Chat(id)) })
-                        else -> RoomScreen(room, roomList.client, onBack = navigator.pop)
+                    val threshold = with(LocalDensity.current) { WZ.Space.space12.toPx() }
+                    var dragged by remember { mutableFloatStateOf(0f) }
+                    Box(
+                        Modifier.fillMaxSize().railPan(
+                            canBegin = { it < 0 },
+                            onStart = { dragged = 0f },
+                            onDrag = { dragged += it },
+                            onEnd = { velocity -> if (dragged < -threshold || velocity < -1000f) navigator.push(Route.Members(id)) },
+                        ),
+                    ) {
+                        RouteScreen(route, roomList)
                     }
                 }
-                is Route.Thread -> {
-                    val room = roomList.room(route.roomId)
-                    if (room == null) {
-                        Box(Modifier.fillMaxSize().background(theme.bgPrimary), contentAlignment = Alignment.Center) { Spinner() }
-                    } else {
-                        RoomScreen(room, roomList.client, onBack = navigator.pop, threadRoot = route.rootEventId)
-                    }
-                }
+                else -> RouteScreen(route, roomList)
             }
         }
+    }
+}
+
+@Composable
+private fun RouteScreen(route: Route, roomList: RoomListModel) {
+    val navigator = LocalNavigator.current
+    when (route) {
+        is Route.Room, is Route.Chat -> {
+            val id = if (route is Route.Room) route.id else (route as Route.Chat).id
+            val room = roomList.room(id)
+            if (room == null) {
+                LaunchedEffect(id, roomList.isLoaded) {
+                    if (!roomList.isLoaded) return@LaunchedEffect
+                    delay(5000)
+                    navigator.pop()
+                    navigator.preview(RoomPreviewRequest(id))
+                }
+            }
+            when {
+                room == null -> Box(Modifier.fillMaxSize().background(theme.bgPrimary), contentAlignment = Alignment.Center) { Spinner() }
+                room.isVoice && route is Route.Room -> VoiceRoomScreen(room, onBack = navigator.pop, onOpenChat = { navigator.push(Route.Chat(id)) })
+                else -> RoomScreen(room, roomList.client, onBack = navigator.pop)
+            }
+        }
+        is Route.Thread -> {
+            val room = roomList.room(route.roomId)
+            if (room == null) {
+                Box(Modifier.fillMaxSize().background(theme.bgPrimary), contentAlignment = Alignment.Center) { Spinner() }
+            } else {
+                RoomScreen(room, roomList.client, onBack = navigator.pop, threadRoot = route.rootEventId)
+            }
+        }
+        is Route.Space -> RoomListScreen(roomList, SidebarSelection.Space(route.id), null)
+        is Route.Members -> org.wizardchat.android.ui.people.MembersScreen(route.id, onBack = navigator.pop)
     }
 }
 

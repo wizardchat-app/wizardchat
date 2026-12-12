@@ -81,6 +81,7 @@
   ["lightbulb", "regular"],
   ["link", "regular"],
   ["link-simple", "regular"],
+  ["list", "regular"],
   ["list-bullets", "regular"],
   ["list-numbers", "regular"],
   ["lock", "regular"],
