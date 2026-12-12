@@ -181,6 +181,7 @@ final class CallManager: NSObject, ObservableObject {
             wait.cancel()
         }
         alert = nil
+        if case .failed = state { state = .idle }
         attempt += 1
         let current = attempt
         guard await AVAudioApplication.requestRecordPermission() else {

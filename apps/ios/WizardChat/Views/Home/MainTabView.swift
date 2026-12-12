@@ -32,6 +32,8 @@ struct MainTabView: View {
     @AppStorage(EncryptionSetupScreen.skippedKey) private var skippedVerificationDevice = ""
 
     @State private var rail = RailNavigator()
+    @State private var voiceSheet: IdentifiedString?
+    @State private var routeAfterVoiceSheet: Route?
 
     var body: some View {
         Group {
@@ -40,6 +42,15 @@ struct MainTabView: View {
             } else {
                 tabs
             }
+        }
+        .environment(\.voiceOpener, openVoiceSheet)
+        .sheet(item: $voiceSheet, onDismiss: {
+            if let route = routeAfterVoiceSheet {
+                routeAfterVoiceSheet = nil
+                openVoiceRoute(route)
+            }
+        }) { item in
+            VoiceRoomSheet(roomId: item.id, roomList: roomList) { routeAfterVoiceSheet = $0 }
         }
         .task(id: "\(session.avatarUrl ?? "")|\(session.displayName ?? session.userId ?? "")") {
             profileIcon = await AvatarImage.circular(session.avatarUrl, name: session.displayName ?? session.userId ?? "",
@@ -128,7 +139,7 @@ struct MainTabView: View {
             if loaded, whatsNew == nil { whatsNew = WhatsNew.unseen }
         }
         .sheet(isPresented: $showInbox, onDismiss: { inboxInvite = nil }) {
-            InboxView(roomList: roomList, onOpenRoom: show, onOpenSpace: showSpace, onOpenThread: showThread,
+            InboxView(roomList: roomList, onOpenRoom: { show($0) }, onOpenSpace: showSpace, onOpenThread: showThread,
                       invite: inboxInvite)
         }
         .sheet(isPresented: $showCreateSpace, onDismiss: {
@@ -325,6 +336,7 @@ struct MainTabView: View {
 
     private func railRoute(_ route: Route) {
         switch route {
+        case .room(let id) where isVoice(id) && !calls.isInCall(roomId: id): voiceSheet = IdentifiedString(id: id)
         case .room, .chat: rail.open(route)
         case .space(let id): showSpace(id)
         case .thread(let id, let root):
@@ -383,8 +395,33 @@ struct MainTabView: View {
         if item == .me { settingsPopToRoot += 1 }
     }
 
-    private func show(_ roomId: String) {
+    private func isVoice(_ id: String) -> Bool {
+        roomList.room(id: id)?.isVoice == true
+    }
+
+    private func openVoiceSheet(_ id: String) {
+        if calls.isInCall(roomId: id) { openVoiceRoute(.room(id)) } else { voiceSheet = IdentifiedString(id: id) }
+    }
+
+    private func openVoiceRoute(_ route: Route) {
+        if prefs.navigation == .sidebar {
+            rail.open(route)
+        } else if tab == .me, case .chat(let id) = route {
+            show(id, chat: true)
+        } else if tab == .me, case .room(let id) = route {
+            show(id, sheet: false)
+        } else if paths[tab]?.last != route {
+            paths[tab, default: []].append(route)
+        }
+    }
+
+    private func show(_ roomId: String, chat: Bool = false, sheet: Bool = true) {
         let room = roomList.room(id: roomId)
+        if sheet, !chat, room?.isVoice == true, !calls.isInCall(roomId: roomId) {
+            voiceSheet = IdentifiedString(id: roomId)
+            return
+        }
+        let route: Route = chat ? .chat(roomId) : .room(roomId)
         if prefs.navigation == .sidebar {
             if !roomList.rooms(for: rail.selection).contains(where: { $0.id == roomId }) {
                 if room?.isDirect == true {
@@ -395,18 +432,18 @@ struct MainTabView: View {
                     rail.selection = .home
                 }
             }
-            rail.open(.room(roomId))
+            rail.open(route)
             return
         }
         if room?.isDirect == true, !prefs.mergeHomeAndDms {
             tab = .dms
-            paths[.dms] = [.room(roomId)]
+            paths[.dms] = [route]
         } else if let space = roomList.space(containing: roomId) {
             tab = .spaces
-            paths[.spaces] = [.space(space.id), .room(roomId)]
+            paths[.spaces] = [.space(space.id), route]
         } else {
             tab = .home
-            paths[.home] = [.room(roomId)]
+            paths[.home] = [route]
         }
     }
 
@@ -469,7 +506,7 @@ struct MainTabView: View {
             notifier.threadToOpen = nil
             showThread(roomId, root: root)
         } else {
-            show(roomId)
+            show(roomId, chat: notifier.eventToFocus?.0 == roomId)
         }
     }
 }

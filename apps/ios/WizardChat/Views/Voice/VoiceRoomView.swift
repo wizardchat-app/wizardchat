@@ -13,22 +13,31 @@ struct VoiceRoomView: View {
     @EnvironmentObject private var prefs: AppPreferences
     @Environment(\.theme) private var theme
     @Environment(\.railRoom) private var railRoom
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.voiceOpener) private var voiceOpener
     @State private var showSettings = false
-    @State private var showCallServer = false
-    @State private var confirmSwitch = false
     @State private var barWidth: CGFloat = 0
+    @State private var leftCall = false
 
     private var inThisCall: Bool { calls.isInCall(roomId: room.id) }
 
     var body: some View {
         VStack(spacing: WZ.Space.space0) {
-            if inThisCall {
+            if inThisCall, !leftCall {
                 InCallView(room: room, onOpenChat: onOpenChat)
             } else {
-                lobby
+                Spacer()
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { barWidth = $0 }
+        .onChange(of: inThisCall) { was, now in
+            if now {
+                leftCall = false
+            } else if was {
+                leave()
+                if case .failed = calls.state { reopenSheet() }
+            }
+        }
         .background(theme.bgSecondary.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(theme.bgSecondary, for: .navigationBar)
@@ -60,13 +69,6 @@ struct VoiceRoomView: View {
                     .accessibilityLabel(String(localized: "room.openChat"))
             }
         }
-        .sheet(isPresented: $showCallServer) { CallServerSheet() }
-        .alert(String(localized: "room.switchVoiceRoom"), isPresented: $confirmSwitch) {
-            Button(String(localized: "common.cancel"), role: .cancel) {}
-            Button(String(localized: "room.switch")) { Task { await calls.join(room, session: session) } }
-        } message: {
-            Text(String(localized: "room.switchVoiceRoomMessage"))
-        }
         .sheet(isPresented: $showSettings) {
             RoomSettingsView(room: room, client: client) { eventId in
                 showSettings = false
@@ -76,71 +78,19 @@ struct VoiceRoomView: View {
         }
     }
 
-    private var lobby: some View {
-        ScrollView {
-            VStack(spacing: WZ.Space.space6) {
-                AvatarView(name: room.displayName, url: room.avatarUrl, size: WZ.SizeAvatar.xl, initial: !room.isDirect)
-                    .overlay(alignment: .bottomTrailing) {
-                        Image("ph-speaker-high-regular")
-                            .font(.system(size: WZ.SizeIcon.sm))
-                            .foregroundStyle(room.callParticipants.isEmpty ? theme.textMuted : theme.success)
-                            .frame(width: WZ.Space.space9, height: WZ.Space.space9)
-                            .background(theme.bgSecondary, in: Circle())
-                            .overlay(Circle().stroke(room.callParticipants.isEmpty ? theme.border : theme.success,
-                                                     lineWidth: WZ.BorderWidth.thin))
-                    }
-                Text(room.displayName)
-                    .font(.wizard(WZ.FontSize.xxl, .bold))
-                    .foregroundStyle(theme.textPrimary)
-                Text(room.callParticipants.isEmpty
-                     ? String(localized: "call.empty")
-                     : L10n.format("call.inVoice", room.callParticipants.count))
-                    .font(.wizard(WZ.FontSize.md))
-                    .foregroundStyle(theme.textMuted)
-
-                if !room.callParticipants.isEmpty {
-                    VStack(spacing: WZ.Space.space0) {
-                        ForEach(room.callParticipants, id: \.self) { userId in
-                            ParticipantRow(roomId: room.id, userId: userId)
-                        }
-                    }
-                    .padding(.vertical, WZ.Space.space2)
-                    .background(theme.fill, in: RoundedRectangle(cornerRadius: WZ.Radius.xl, style: .continuous))
-                }
-
-                if case .failed(let message) = calls.state, calls.room?.id == room.id || calls.room == nil {
-                    Text(message).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.error).multilineTextAlignment(.center)
-                    if calls.failureNeedsCallServer {
-                        Button { showCallServer = true } label: {
-                            Label(String(localized: "call.setCallServer"), image: "ph-gear-regular")
-                        }
-                        .buttonStyle(SecondaryButtonStyle())
-                    }
-                }
-
-                if room.inCallElsewhere {
-                    Text(String(localized: "call.inCallElsewhere"))
-                        .font(.wizard(WZ.FontSize.sm))
-                        .foregroundStyle(theme.textMuted)
-                        .multilineTextAlignment(.center)
-                }
-
-                Button {
-                    if calls.isInCall { confirmSwitch = true } else { Task { await calls.join(room, session: session) } }
-                } label: {
-                    Label(room.inCallElsewhere ? String(localized: "call.joinHere") : String(localized: "call.joinVoice"),
-                          image: "ph-speaker-high-regular")
-                }
-                .buttonStyle(PrimaryButtonStyle())
-                Button(action: onOpenChat) {
-                    Label(String(localized: "room.openChat"), image: "ph-chat-text-regular")
-                }
-                .buttonStyle(SecondaryButtonStyle())
-            }
-            .padding(WZ.Space.space8)
-            .frame(maxWidth: WZ.SizeDialog.md)
-            .frame(maxWidth: .infinity)
+    private func reopenSheet() {
+        let open = voiceOpener
+        let id = room.id
+        Task {
+            try? await Task.sleep(for: .milliseconds(600))
+            open?(id)
         }
+    }
+
+    private func leave() {
+        guard !leftCall else { return }
+        leftCall = true
+        if let railRoom { railRoom.showList() } else { dismiss() }
     }
 }
 
@@ -536,5 +486,199 @@ struct PushToTalkButton: View {
             .accessibilityLabel(String(localized: talking ? "call.talking" : "call.holdToTalk"))
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { calls.setTalking(!calls.talking) }
+    }
+}
+
+struct VoiceRoomSheet: View {
+    let roomId: String
+    @ObservedObject var roomList: RoomListModel
+    let onOpen: (Route) -> Void
+
+    @EnvironmentObject private var calls: CallManager
+    @EnvironmentObject private var session: MatrixSession
+    @EnvironmentObject private var notifier: MessageNotifier
+    @EnvironmentObject private var prefs: AppPreferences
+    @Environment(\.theme) private var theme
+    @Environment(\.dismiss) private var dismiss
+    @State private var showSettings = false
+    @State private var showInvite = false
+    @State private var showCallServer = false
+    @State private var confirmSwitch = false
+    @State private var detent = Self.compact
+    @State private var joining = false
+
+    private static let compact = PresentationDetent.height(WZ.Space.space12 * 4.5)
+
+    var body: some View {
+        Group {
+            if let room = roomList.room(id: roomId) {
+                lobby(room)
+            } else {
+                ProgressView().tint(theme.accent).frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .background(theme.bgSecondary.ignoresSafeArea())
+        .presentationDetents([Self.compact, .medium, .large], selection: $detent)
+        .onAppear {
+            if roomList.room(id: roomId)?.callParticipants.isEmpty == false { detent = .medium }
+        }
+        .presentationDragIndicator(.visible)
+        .presentationBackground(theme.bgSecondary)
+        .sheet(isPresented: $showCallServer) { CallServerSheet() }
+        .sheet(isPresented: $showInvite) { UserPickerView(mode: .invite(roomId)) {} }
+        .sheet(isPresented: $showSettings) {
+            if let room = roomList.room(id: roomId) {
+                RoomSettingsView(room: room, client: roomList.client) { eventId in
+                    showSettings = false
+                    notifier.eventToFocus = (room.id, eventId)
+                    openChat()
+                }
+            }
+        }
+        .onChange(of: calls.isInCall(roomId: roomId)) { _, now in
+            guard now, joining else { return }
+            onOpen(.room(roomId))
+            dismiss()
+        }
+        .alert(String(localized: "room.switchVoiceRoom"), isPresented: $confirmSwitch) {
+            Button(String(localized: "common.cancel"), role: .cancel) {}
+            Button(String(localized: "room.switch")) { join() }
+        } message: {
+            Text(String(localized: "room.switchVoiceRoomMessage"))
+        }
+    }
+
+    private func lobby(_ room: RoomSummary) -> some View {
+        VStack(spacing: WZ.Space.space0) {
+            header(room)
+            ScrollView {
+                VStack(spacing: WZ.Space.space6) {
+                    if room.callParticipants.isEmpty {
+                        empty
+                    } else {
+                        Text(L10n.format("call.inVoice", room.callParticipants.count))
+                            .font(.wizard(WZ.FontSize.sm, .semibold))
+                            .foregroundStyle(theme.textMuted)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        VStack(spacing: WZ.Space.space0) {
+                            ForEach(room.callParticipants, id: \.self) { userId in
+                                ParticipantRow(roomId: room.id, userId: userId)
+                            }
+                        }
+                        .padding(.vertical, WZ.Space.space2)
+                        .background(theme.fill, in: RoundedRectangle(cornerRadius: WZ.Radius.xl, style: .continuous))
+                    }
+                    notices(room)
+                }
+                .padding(.horizontal, WZ.Space.space8)
+                .padding(.vertical, WZ.Space.space6)
+                .frame(maxWidth: WZ.SizeDialog.md)
+                .frame(maxWidth: .infinity)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            footer(room)
+        }
+    }
+
+    private func header(_ room: RoomSummary) -> some View {
+        HStack(spacing: WZ.Space.space3) {
+            circleButton("ph-x-regular", label: "common.close") { dismiss() }
+            Button { showSettings = true } label: {
+                RoomTitle(room: room, maxWidth: WZ.Size.sidebar * 0.6)
+                    .fixedSize()
+                    .padding(.leading, prefs.showRoomAvatars ? WZ.Space.space3 : WZ.Space.space6)
+                    .padding(.trailing, WZ.Space.space6)
+                    .padding(.vertical, WZ.Space.space2)
+                    .frame(minHeight: WZ.Space.space11)
+                    .floatingGlass(in: Capsule())
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(String(localized: "timeline.showsRoomSettingsMembers"))
+            Spacer(minLength: 0)
+            circleButton("ph-user-plus-regular", label: "common.invite") { showInvite = true }
+        }
+        .padding(.horizontal, WZ.Space.space6)
+        .padding(.top, WZ.Space.space8)
+    }
+
+    private var empty: some View {
+        VStack(spacing: WZ.Space.space4) {
+            Text(String(localized: "call.empty"))
+                .font(.wizard(WZ.FontSize.md))
+                .foregroundStyle(theme.textMuted)
+        }
+        .multilineTextAlignment(.center)
+        .padding(.top, WZ.Space.space4)
+    }
+
+    @ViewBuilder
+    private func notices(_ room: RoomSummary) -> some View {
+        if case .failed(let message) = calls.state, calls.room?.id == room.id || calls.room == nil {
+            Text(message).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.error).multilineTextAlignment(.center)
+            if calls.failureNeedsCallServer {
+                Button { showCallServer = true } label: {
+                    Label(String(localized: "call.setCallServer"), image: "ph-gear-regular")
+                }
+                .buttonStyle(SecondaryButtonStyle())
+            }
+        }
+        if room.inCallElsewhere {
+            Text(String(localized: "call.inCallElsewhere"))
+                .font(.wizard(WZ.FontSize.sm))
+                .foregroundStyle(theme.textMuted)
+                .multilineTextAlignment(.center)
+        }
+    }
+
+    private func footer(_ room: RoomSummary) -> some View {
+        HStack(spacing: WZ.Space.space4) {
+            if !prefs.pushToTalk {
+                circleButton(calls.micMuted ? "ph-microphone-slash-regular" : "ph-microphone-regular",
+                             label: calls.micMuted ? "call.unmute" : "call.mute",
+                             active: calls.micMuted, large: true) { calls.toggleMic() }
+            }
+            Button {
+                if calls.isInCall { confirmSwitch = true } else { join() }
+            } label: {
+                Label(room.inCallElsewhere ? String(localized: "call.joinHere") : String(localized: "call.joinVoice"),
+                      image: "ph-speaker-high-regular")
+            }
+            .buttonStyle(PrimaryButtonStyle())
+            .disabled(joining)
+            circleButton("ph-chat-text-regular", label: "room.openChat", large: true) { openChat() }
+        }
+        .padding(.horizontal, WZ.Space.space6)
+        .padding(.bottom, WZ.Space.space4)
+        .sensoryFeedback(.impact(weight: .light), trigger: calls.micMuted)
+    }
+
+    private func circleButton(_ icon: String, label: LocalizedStringKey, active: Bool = false, large: Bool = false,
+                              action: @escaping () -> Void) -> some View {
+        let side = WZ.Space.space11
+        return Button(action: action) {
+            Image(icon)
+                .font(.system(size: WZ.SizeIcon.md, weight: .semibold))
+                .foregroundStyle(active ? theme.danger : theme.textPrimary)
+                .frame(width: side, height: side)
+                .floatingGlass(in: Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+
+    private func join() {
+        guard let room = roomList.room(id: roomId) else { return }
+        joining = true
+        Task {
+            await calls.join(room, session: session)
+            joining = false
+        }
+    }
+
+    private func openChat() {
+        onOpen(.chat(roomId))
+        dismiss()
     }
 }

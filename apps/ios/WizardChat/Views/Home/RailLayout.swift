@@ -53,6 +53,8 @@ private struct RouteHandlerKey: EnvironmentKey {
 }
 
 extension EnvironmentValues {
+    @Entry var voiceOpener: ((String) -> Void)?
+
     var routeHandler: ((Route) -> Void)? {
         get { self[RouteHandlerKey.self] }
         set { self[RouteHandlerKey.self] = newValue }
@@ -61,16 +63,24 @@ extension EnvironmentValues {
 
 struct RouteLink<Label: View>: View {
     let value: Route
+    var voice = false
     @ViewBuilder let label: () -> Label
     @Environment(\.routeHandler) private var routeHandler
+    @Environment(\.voiceOpener) private var voiceOpener
 
-    init(value: Route, @ViewBuilder label: @escaping () -> Label) {
+    init(value: Route, voice: Bool = false, @ViewBuilder label: @escaping () -> Label) {
         self.value = value
+        self.voice = voice
         self.label = label
     }
 
     var body: some View {
-        if let routeHandler {
+        if voice, case .room(let id) = value, let voiceOpener {
+            Button { voiceOpener(id) } label: {
+                label().contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        } else if let routeHandler {
             Button { routeHandler(value) } label: {
                 label().contentShape(Rectangle())
             }

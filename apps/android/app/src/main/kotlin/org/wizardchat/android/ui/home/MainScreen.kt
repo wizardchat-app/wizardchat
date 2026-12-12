@@ -97,6 +97,7 @@ import org.wizardchat.android.ui.voice.DMCallScreen
 import org.wizardchat.android.ui.voice.AloneNotice
 import org.wizardchat.android.ui.voice.IncomingCallBanner
 import org.wizardchat.android.ui.voice.VoiceRoomScreen
+import org.wizardchat.android.ui.voice.VoiceRoomSheet
 import org.wizardchat.tokens.WZ
 import org.wizardchat.android.ui.MentionBadge
 import org.wizardchat.android.matrix.unreadState
@@ -154,11 +155,20 @@ fun MainScreen(roomList: RoomListModel) {
     }
     val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val rail = remember { RailNavigator(context) }
+    var voiceSheet by remember { mutableStateOf<String?>(null) }
     val railMode = prefs.navigation == org.wizardchat.android.matrix.NavigationStyle.sidebar
 
-    fun show(roomId: String) {
+    fun opensVoiceSheet(roomId: String): Boolean {
+        if (roomList.room(roomId)?.isVoice != true || calls.isInCall(roomId)) return false
+        voiceSheet = roomId
+        return true
+    }
+
+    fun show(roomId: String, chat: Boolean = false, sheet: Boolean = true) {
+        if (sheet && !chat && opensVoiceSheet(roomId)) return
         val room = roomList.room(roomId)
         val space = roomList.spaceContaining(roomId)
+        val route = if (chat) Route.Chat(roomId) else Route.Room(roomId)
         if (railMode) {
             if (roomList.rooms(rail.selection).none { it.id == roomId }) {
                 rail.selection = when {
@@ -167,21 +177,21 @@ fun MainScreen(roomList: RoomListModel) {
                     else -> SidebarSelection.Home
                 }
             }
-            rail.open(Route.Room(roomId))
+            rail.open(route)
             return
         }
         when {
             room?.isDirect == true && !prefs.mergeHomeAndDms -> {
                 tab = Tab.dms
-                paths[Tab.dms] = listOf(Route.Room(roomId))
+                paths[Tab.dms] = listOf(route)
             }
             space != null -> {
                 tab = Tab.spaces
-                paths[Tab.spaces] = listOf(Route.Space(space.id), Route.Room(roomId))
+                paths[Tab.spaces] = listOf(Route.Space(space.id), route)
             }
             else -> {
                 tab = Tab.home
-                paths[Tab.home] = listOf(Route.Room(roomId))
+                paths[Tab.home] = listOf(route)
             }
         }
     }
@@ -228,10 +238,11 @@ fun MainScreen(roomList: RoomListModel) {
     val navigator = remember(tab, railMode) {
         if (railMode) {
             Navigator(
-                openRoom = ::show,
+                openRoom = { show(it) },
                 openSpace = ::showSpace,
                 push = { route ->
                     when {
+                        route is Route.Room && opensVoiceSheet(route.id) -> Unit
                         route is Route.Space -> showSpace(route.id)
                         route is Route.Members -> rail.show(RailPanel.members)
                         rail.panel == RailPanel.list || rail.room == null -> rail.open(route)
@@ -243,9 +254,13 @@ fun MainScreen(roomList: RoomListModel) {
             )
         } else {
             Navigator(
-                openRoom = ::show,
+                openRoom = { show(it) },
                 openSpace = ::showSpace,
-                push = { route -> if (paths[tab]?.lastOrNull() != route) paths[tab] = paths[tab].orEmpty() + route },
+                push = { route ->
+                    if (!(route is Route.Room && opensVoiceSheet(route.id)) && paths[tab]?.lastOrNull() != route) {
+                        paths[tab] = paths[tab].orEmpty() + route
+                    }
+                },
                 pop = { paths[tab] = paths[tab].orEmpty().dropLast(1) },
                 preview = { preview = it },
             )
@@ -327,7 +342,7 @@ fun MainScreen(roomList: RoomListModel) {
         }
         showInbox = false
         preview = null
-        if (thread != null) showThread(roomId, thread) else show(roomId)
+        if (thread != null) showThread(roomId, thread) else show(roomId, chat = notifier.eventToFocus?.first == roomId)
     }
     val readRooms = roomList.joinedRooms.filter { it.unreadCount == 0 && it.mentionCount == 0 }.map { "${it.id}|${it.latestEventTs ?: it.lastActivity}" }
     LaunchedEffect(readRooms) { notifier.clearRead(roomList.joinedRooms) }
@@ -352,7 +367,7 @@ fun MainScreen(roomList: RoomListModel) {
                     onExplore = { showExplore = true },
                     onInbox = { showInbox = true },
                     onOpenCall = ::openCall,
-                    onOpenRoom = ::show,
+                    onOpenRoom = { show(it) },
                 ) { route -> RouteScreen(route, roomList) }
             } else {
             val navBarInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -413,7 +428,21 @@ fun MainScreen(roomList: RoomListModel) {
                 whatsNew = null
             }
         }
-        if (showInbox) InboxSheet(roomList, { showInbox = false }, onOpenRoom = ::show, onOpenSpace = ::showSpace, onOpenThread = ::showThread, onPreview = { preview = it })
+        voiceSheet?.let { id ->
+            VoiceRoomSheet(
+                id,
+                onDismiss = { voiceSheet = null },
+                onOpenCall = {
+                    when {
+                        railMode -> rail.open(Route.Room(id))
+                        tab == Tab.me -> show(id, sheet = false)
+                        else -> paths[tab] = paths[tab].orEmpty() + Route.Room(id)
+                    }
+                },
+                onOpenChat = { if (tab == Tab.me && !railMode) show(id, chat = true) else navigator.push(Route.Chat(id)) },
+            )
+        }
+        if (showInbox) InboxSheet(roomList, { showInbox = false }, onOpenRoom = { show(it) }, onOpenSpace = ::showSpace, onOpenThread = ::showThread, onPreview = { preview = it })
         if (showCreateSpace) {
             CreateSpaceSheet(
                 { showCreateSpace = false },
@@ -515,7 +544,7 @@ private fun RouteScreen(route: Route, roomList: RoomListModel) {
             }
             when {
                 room == null -> Box(Modifier.fillMaxSize().background(theme.bgPrimary), contentAlignment = Alignment.Center) { Spinner() }
-                room.isVoice && route is Route.Room -> VoiceRoomScreen(room, onBack = navigator.pop, onOpenChat = { navigator.push(Route.Chat(id)) })
+                room.isVoice && route is Route.Room -> VoiceRoomScreen(room, onBack = navigator.pop, onOpenChat = { navigator.push(Route.Chat(id)) }, onFailed = { navigator.push(Route.Room(id)) })
                 else -> RoomScreen(room, roomList.client, onBack = navigator.pop)
             }
         }

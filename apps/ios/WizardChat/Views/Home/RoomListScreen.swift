@@ -285,7 +285,7 @@ struct RoomListScreen: View {
     }
 
     private func roomRow(_ room: RoomSummary) -> some View {
-        RouteLink(value: Route.room(room.id)) {
+        RouteLink(value: Route.room(room.id), voice: room.isVoice) {
             RoomRow(room: room, showsHashIcon: !prefs.showRoomAvatars && !room.isDirect,
                     muted: roomList.notificationMode(of: room) == .mute)
         }

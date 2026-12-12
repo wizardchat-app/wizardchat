@@ -331,6 +331,7 @@ class CallManager {
     }
 
     private suspend fun joinNow(room: RoomSummary, session: MatrixSession, intent: String?, ring: Boolean) {
+        if (state is State.Failed) state = State.Idle
         if (incoming?.roomId == room.id) dismissIncoming()
         if (isInCall) leaveAndWait("switch")
         if (!CallTelecom.isCall(room.id)) {
@@ -481,6 +482,7 @@ class CallManager {
 
     /** [join] in the background, so it goes on when the screen that started it goes away */
     fun launchJoin(room: RoomSummary, session: MatrixSession, intent: String? = null, ring: Boolean = false) {
+        if (state is State.Failed) state = State.Idle
         scope.launch { join(room, session, intent, ring) }
     }
 

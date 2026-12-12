@@ -103,23 +103,35 @@ import org.wizardchat.core.CallStatus
 import org.wizardchat.core.RoomSummary
 import org.wizardchat.tokens.WZ
 
-/** A voice room: the lobby with who's in it, or the call stage once you're in */
+/** A voice room's call stage */
 @Composable
-fun VoiceRoomScreen(room: RoomSummary, onBack: () -> Unit, onOpenChat: () -> Unit) {
+fun VoiceRoomScreen(room: RoomSummary, onBack: () -> Unit, onOpenChat: () -> Unit, onFailed: () -> Unit) {
     val calls = CallManager.shared
     val session = LocalSession.current
     val live = session.roomList?.room(room.id) ?: room
     val inThisCall = calls.isInCall(room.id)
     var showSettings by remember { mutableStateOf(false) }
+    var wasInCall by remember { mutableStateOf(inThisCall) }
+    var leftCall by remember { mutableStateOf(false) }
+    LaunchedEffect(inThisCall) {
+        if (inThisCall) {
+            leftCall = false
+        } else if (wasInCall && !leftCall) {
+            leftCall = true
+            onBack()
+            if (calls.state is CallManager.State.Failed) onFailed()
+        }
+        wasInCall = inThisCall
+    }
 
     Column(Modifier.fillMaxSize().background(theme.bgSecondary)) {
         RoomHeader(live, onBack, onShowSettings = { showSettings = true }) {
             BarButton("chat-text", tr("room.openChat"), onOpenChat)
         }
-        if (inThisCall) {
+        if (inThisCall && !leftCall) {
             InCallView(live, Modifier.weight(1f), onOpenChat = onOpenChat)
         } else {
-            Lobby(live, onOpenChat, Modifier.weight(1f))
+            Spacer(Modifier.weight(1f))
         }
     }
     val client = session.client
@@ -128,67 +140,6 @@ fun VoiceRoomScreen(room: RoomSummary, onBack: () -> Unit, onOpenChat: () -> Uni
             showSettings = false
             MessageNotifier.shared.eventToFocus = room.id to eventId
             onOpenChat()
-        }
-    }
-}
-
-@Composable
-private fun Lobby(room: RoomSummary, onOpenChat: () -> Unit, modifier: Modifier = Modifier) {
-    val calls = CallManager.shared
-    val session = LocalSession.current
-    var confirmSwitch by remember { mutableStateOf(false) }
-    if (confirmSwitch) SwitchCallDialog({ calls.launchJoin(room, session) }) { confirmSwitch = false }
-    Column(
-        modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Column(
-            Modifier.widthIn(max = WZ.SizeDialog.md).fillMaxWidth().padding(WZ.Space.space8),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(WZ.Space.space6),
-        ) {
-            Box {
-                val active = room.callParticipants.isNotEmpty()
-                Avatar(room.displayName, room.avatarUrl, WZ.SizeAvatar.xl, initial = !room.isDirect)
-                Box(
-                    Modifier
-                        .align(Alignment.BottomEnd)
-                        .size(WZ.Space.space9)
-                        .clip(CircleShape)
-                        .background(theme.bgSecondary)
-                        .border(WZ.BorderWidth.thin, if (active) theme.success else theme.border, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    PhIcon("speaker-high", PhWeight.regular, size = WZ.SizeIcon.sm, tint = if (active) theme.success else theme.textMuted)
-                }
-            }
-            Text(room.displayName, style = wizardFont(WZ.FontSize.xxl, FontWeight.Bold), color = theme.textPrimary, textAlign = TextAlign.Center)
-            Text(
-                if (room.callParticipants.isEmpty()) tr("call.empty") else tr("call.inVoice", room.callParticipants.size),
-                style = wizardFont(WZ.FontSize.md),
-                color = theme.textMuted,
-            )
-
-            if (room.callParticipants.isNotEmpty()) {
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(WZ.Radius.xl))
-                        .background(theme.fill)
-                        .padding(vertical = WZ.Space.space2),
-                ) {
-                    room.callParticipants.forEach { userId -> ParticipantRow(room.id, userId) }
-                }
-            }
-
-            val failed = calls.state as? CallManager.State.Failed
-            if (failed != null && (failed.roomId == room.id || failed.roomId == null)) {
-                Text(failed.message, style = wizardFont(WZ.FontSize.sm), color = theme.error, textAlign = TextAlign.Center)
-                if (failed.noCallServer) CallServerButton()
-            }
-
-            LabelButton(tr("call.joinVoice"), "speaker-high", { if (calls.isInCall) confirmSwitch = true else calls.launchJoin(room, session) })
-            LabelButton(tr("room.openChat"), "chat-text", onOpenChat, primary = false)
         }
     }
 }
@@ -833,7 +784,7 @@ fun PushToTalkButton(size: Dp = WZ.Space.space10, iconSize: Dp = WZ.SizeIcon.sm,
 }
 
 @Composable
-private fun CallServerButton() {
+internal fun CallServerButton() {
     var open by remember { mutableStateOf(false) }
     LabelButton(tr("call.setCallServer"), "gear", { open = true }, primary = false)
     if (open) CallServerPage { open = false }
