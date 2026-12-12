@@ -20,6 +20,21 @@ import type { CustomEditor } from './types';
 import { Element, Leaf, MatrixClientContext } from './Elements';
 import { handleEditorKeyDown } from './keyboard';
 import { URL_RE } from '@/util/markdownToHtml';
+import { isFenceLineParagraph } from './toMarkdown';
+
+const COMPOSER_URL_RE = new RegExp(URL_RE.source.replace('<>', '<>`'), 'g');
+const INLINE_CODE_RE = /(`+)[^`]+?\1/g;
+
+function insideTypedFence(editor: CustomEditor, block: number): boolean {
+  let open = false;
+  for (const node of editor.children.slice(0, block + 1)) {
+    if (SlateElement.isElement(node) && isFenceLineParagraph(node)) {
+      if (node === editor.children[block]) return true;
+      open = !open;
+    }
+  }
+  return open;
+}
 
 export interface RichComposerProps {
   editor: CustomEditor;
@@ -97,11 +112,18 @@ export function RichComposer({
         (parent.type === 'code-block' || parent.type === 'link')
       )
         return [];
-      return Array.from(node.text.matchAll(URL_RE), (m) => ({
-        anchor: { path, offset: m.index },
-        focus: { path, offset: m.index + m[0].length },
-        url: true,
-      }));
+      if (insideTypedFence(editor, path[0])) return [];
+      const code = Array.from(node.text.matchAll(INLINE_CODE_RE), (m) => [
+        m.index,
+        m.index + m[0].length,
+      ]);
+      return Array.from(node.text.matchAll(COMPOSER_URL_RE))
+        .filter((m) => !code.some(([start, end]) => m.index < end && m.index + m[0].length > start))
+        .map((m) => ({
+          anchor: { path, offset: m.index },
+          focus: { path, offset: m.index + m[0].length },
+          url: true,
+        }));
     },
     [editor]
   );
