@@ -99,6 +99,7 @@ pub struct WizardClient {
     pub(crate) role_tags: crate::role_tags::RoleTagsCache,
     pub(crate) thread_timelines: crate::timeline::ThreadTimelines,
     pub(crate) joined_here: crate::joining::JoinedHereState,
+    pub(crate) room_link_names: crate::room_links::RoomLinkNames,
 }
 
 impl WizardClient {
@@ -181,6 +182,7 @@ impl WizardClient {
             role_tags,
             thread_timelines: Default::default(),
             joined_here: Default::default(),
+            room_link_names: Default::default(),
         }
     }
 

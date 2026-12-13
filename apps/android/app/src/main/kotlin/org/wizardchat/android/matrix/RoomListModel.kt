@@ -120,6 +120,7 @@ class RoomListModel(val client: WizardClient, private val scope: CoroutineScope)
     suspend fun decline(invite: RoomSummary) = client.declineInvite(invite.id)
 
     private val notificationOverrides = mutableStateMapOf<String, NotificationMode?>()
+    val linkNames = RoomLinkNames(client, scope)
 
     fun notificationMode(room: RoomSummary): NotificationMode? =
         if (room.id in notificationOverrides) notificationOverrides[room.id] else room.notificationMode
@@ -345,5 +346,19 @@ private val spaceOrder = Comparator<SpaceLink> { a, b ->
         x == null && y != null -> 1
         a.timestamp != b.timestamp -> a.timestamp.compareTo(b.timestamp)
         else -> a.roomId.compareTo(b.roomId)
+    }
+}
+
+class RoomLinkNames(private val client: WizardClient, private val scope: CoroutineScope) {
+    private val names = mutableStateMapOf<String, String>()
+    private val started = mutableSetOf<String>()
+
+    fun name(roomId: String, via: List<String>): String? {
+        names[roomId]?.let { return it }
+        if (!started.add(roomId)) return null
+        scope.launch {
+            runCatching { client.roomLinkName(roomId, via.ifEmpty { null }) }.getOrNull()?.let { names[roomId] = it }
+        }
+        return null
     }
 }

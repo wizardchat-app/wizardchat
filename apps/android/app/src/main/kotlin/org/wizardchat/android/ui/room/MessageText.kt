@@ -127,7 +127,7 @@ object MessageText {
         onMention: ((String) -> Unit)? = null,
         underlineLinks: Boolean = false,
         onRoomLink: ((String) -> Unit)? = null,
-        roomName: ((String) -> String?)? = null,
+        roomName: ((link: String, text: String) -> String?)? = null,
     ): AnnotatedString {
         val parts = mutableListOf<Pair<String, String?>>()
         val pills = mutableSetOf<Int>()
@@ -138,7 +138,7 @@ object MessageText {
             val original = text.substring(match.start, match.end)
             val user = RoomLinks.userId(match.url)?.takeIf { mentionColors != null && RoomLinks.isBare(match.url, original) }
             if (user != null) users[parts.size] = user
-            val pill = if (user != null) user else if (roomName != null) RoomLinks.pillLabel(match.url, original, roomName(match.url)) else null
+            val pill = if (user != null) user else if (roomName != null) RoomLinks.pillLabel(match.url, original, roomName(match.url, original)) else null
             if (pill != null) pills += parts.size
             parts += (pill ?: if (prettifyLinks) prettified(match.url) ?: original else original) to match.url
             cursor = match.end

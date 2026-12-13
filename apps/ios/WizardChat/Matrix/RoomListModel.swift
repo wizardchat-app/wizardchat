@@ -85,6 +85,7 @@ final class RoomListModel: ObservableObject {
     static let homeSpace = "home-space"
 
     let client: WizardClient
+    let linkNames: RoomLinkNames
     private var rooms: [RoomSummary] = []
     private var subscriptions: [Subscription] = []
     private var graphTask: Task<Void, Never>?
@@ -93,6 +94,7 @@ final class RoomListModel: ObservableObject {
 
     init(client: WizardClient) {
         self.client = client
+        linkNames = RoomLinkNames(client: client)
     }
 
     func start() {

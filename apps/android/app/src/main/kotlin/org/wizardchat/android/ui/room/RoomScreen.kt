@@ -1401,7 +1401,7 @@ private fun TextContent(
                     scale = scale,
                     onMention = onMention,
                     onRoomLink = onRoomLink,
-                    roomName = { RoomLinks.knownName(it, session.roomList) },
+                    roomName = { link, text -> RoomLinks.knownName(link, text, session.roomList) },
                     codeBackground = theme.fill,
                     cover = theme.textMuted,
                     underlineLinks = linkOnAccent,
@@ -1433,7 +1433,7 @@ private fun TextContent(
                 onMention,
                 underlineLinks = linkOnAccent,
                 onRoomLink = onRoomLink,
-                roomName = { RoomLinks.knownName(it, session.roomList) },
+                roomName = { link, text -> RoomLinks.knownName(link, text, session.roomList) },
             )
             val edited = tr("timeline.edited")
             val hint = if (entry.spoilers.isEmpty() || spoilersRevealed) null else tr("timeline.containsASpoilerTap")
@@ -1486,7 +1486,7 @@ private data class RichStyle(
     val scale: Float,
     val onMention: ((String) -> Unit)?,
     val onRoomLink: ((String) -> Unit)? = null,
-    val roomName: (String) -> String? = { null },
+    val roomName: (link: String, text: String) -> String? = { _, _ -> null },
     val codeBackground: Color,
     val cover: Color,
     val underlineLinks: Boolean = false,
@@ -1626,7 +1626,7 @@ private fun richText(spans: List<RichSpan>, style: RichStyle): AnnotatedString =
         val mention = span.mention
         val link = span.link
         val emoticon = span.emoticon
-        val roomPill = if (mention == null && link != null) RoomLinks.pillLabel(link, span.text, style.roomName(link)) else null
+        val roomPill = if (mention == null && link != null) RoomLinks.pillLabel(link, span.text, style.roomName(link, span.text)) else null
         when {
             hidden -> withStyle(spanStyle) { append(span.text) }
             emoticon != null -> appendInlineContent(emoticon, span.text)

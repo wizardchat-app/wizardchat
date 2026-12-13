@@ -4426,6 +4426,12 @@ public final class WizardClient: Remote, @unchecked Sendable {
         try await call("WizardClient.roomPreview", [.value(idOrAlias), .value(via)])
     }
 
+    /// The name to show for a link to a room or space the user isn't in, `null` when unknown.
+    /// Cached for the session, including misses.
+    public func roomLinkName(roomId: String, via: [String]? = nil) async throws -> String? {
+        try await call("WizardClient.roomLinkName", [.value(roomId), .value(via)])
+    }
+
     /// Calls `listener` with a `VerificationFlow` for every incoming verification request.
     @discardableResult
     public func watchVerificationRequests(listener: @escaping @Sendable (VerificationFlow) -> Void) -> Subscription {

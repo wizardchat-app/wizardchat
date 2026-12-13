@@ -3074,6 +3074,14 @@ export class WizardClient extends Remote {
     return runtime.call('WizardClient.roomPreview', this, [idOrAlias, via]) as Promise<PublicRoom>;
   }
 
+  /**
+   * The name to show for a link to a room or space the user isn't in, `null` when unknown.
+   * Cached for the session, including misses.
+   */
+  roomLinkName(roomId: string, via?: Array<string> | null): Promise<string | null> {
+    return runtime.call('WizardClient.roomLinkName', this, [roomId, via]) as Promise<string | null>;
+  }
+
   /** Calls `listener` with a `VerificationFlow` for every incoming verification request. */
   watchVerificationRequests(listener: (value: VerificationFlow) => void): Subscription {
     return runtime.watch('WizardClient.watchVerificationRequests', this, [listener], Subscription);

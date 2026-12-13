@@ -37,6 +37,7 @@ mod rich_text;
 mod role_tags;
 mod room_admin;
 mod room_details;
+mod room_links;
 mod rooms;
 pub mod rpc;
 mod sections;

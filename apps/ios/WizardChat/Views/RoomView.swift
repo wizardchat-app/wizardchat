@@ -471,8 +471,8 @@ struct RoomView: View {
                                    currentRoomId: room.id) { notifier.eventToFocus = ($0, $1) }
                 }
             },
-            roomName: { [roomList = session.roomList] link in
-                MainActor.assumeIsolated { RoomLinks.knownName(link, roomList: roomList) }
+            roomName: { [roomList = session.roomList] link, text in
+                MainActor.assumeIsolated { RoomLinks.knownName(link, text: text, roomList: roomList) }
             },
             pinnedIds: timeline.pinnedIds,
             canPin: canPin,
@@ -1091,7 +1091,7 @@ struct MessageRow: View {
                 RichBlocksView(blocks: entry.rich ?? [], style: RichStyle(
                     mentions: entry.mentions, revealSpoilers: spoilersRevealed || entry.spoilers.isEmpty,
                     prettifyLinks: prefs.prettifyLinks, scale: scale, theme: theme,
-                    roomName: actions?.roomName ?? { _ in nil },
+                    roomName: actions?.roomName ?? { _, _ in nil },
                     emojiSize: WZ.FontSize.lg * (isEmojiOnly ? 2.5 : 1) * scale * 1.2, onAccent: onAccent))
                 if entry.isEdited {
                     Text(String(localized: "timeline.edited"))
@@ -1118,7 +1118,7 @@ struct MessageRow: View {
                     MessageText.attributed(isEmote ? "* \(entry.senderName) \(body)" : body,
                                            prettifyLinks: prefs.prettifyLinks),
                     entry.mentions, theme: theme, onAccent: onAccent),
-                    theme: theme, onAccent: onAccent, roomName: actions?.roomName ?? { _ in nil }),
+                    theme: theme, onAccent: onAccent, roomName: actions?.roomName ?? { _, _ in nil }),
                 spoilers: spoilersRevealed ? [] : entry.spoilers, cover: theme.textMuted))
                 .foregroundColor(isNotice ? theme.textMuted : theme.textPrimary)
                 .italic(isEmote)
@@ -1161,7 +1161,7 @@ struct MessageRow: View {
     private func captionText(_ caption: String) -> some View {
         Text(MessageText.withRoomPills(MessageText.withMentions(MessageText.attributed(caption, prettifyLinks: prefs.prettifyLinks),
                                                                 entry.mentions, theme: theme),
-                                       theme: theme, roomName: actions?.roomName ?? { _ in nil }))
+                                       theme: theme, roomName: actions?.roomName ?? { _, _ in nil }))
             .font(.wizard(WZ.FontSize.lg * scale))
             .foregroundStyle(theme.textPrimary)
             .environment(\.openURL, OpenURLAction { url in
@@ -1339,7 +1339,7 @@ struct MessageActions {
     let roomId: String
     let openProfile: (String) -> Void
     var openRoomLink: (String) -> Void = { _ in }
-    var roomName: (String) -> String? = { _ in nil }
+    var roomName: (_ link: String, _ text: String) -> String? = { _, _ in nil }
     var pinnedIds: Set<String> = []
     var canPin = false
     var canRedactOthers = false
@@ -1479,7 +1479,7 @@ enum MessageText {
     }
 
     static func withRoomPills(_ text: AttributedString, theme: WizardTheme, onAccent: Bool = false,
-                              roomName: (String) -> String?) -> AttributedString {
+                              roomName: (_ link: String, _ text: String) -> String?) -> AttributedString {
         guard text.runs.contains(where: { $0.link.map { RoomLinks.permalink($0.absoluteString) != nil || mentionedUser($0) != nil } ?? false }) else {
             return text
         }
@@ -1491,7 +1491,8 @@ enum MessageText {
                 continue
             }
             guard let link = run.link?.absoluteString,
-                  let label = RoomLinks.pillLabel(link, text: String(slice.characters), name: roomName(link)) else {
+                  let label = RoomLinks.pillLabel(link, text: String(slice.characters),
+                                                  name: roomName(link, String(slice.characters))) else {
                 result += slice
                 continue
             }
@@ -1564,7 +1565,7 @@ struct RichStyle {
     let prettifyLinks: Bool
     let scale: CGFloat
     let theme: WizardTheme
-    var roomName: (String) -> String? = { _ in nil }
+    var roomName: (_ link: String, _ text: String) -> String? = { _, _ in nil }
     var emojiSize: CGFloat = 20
     var onAccent = false
 }
@@ -1814,7 +1815,7 @@ extension MessageText {
             if span.code { part.backgroundColor = theme.fill }
             if let link = span.link, let url = URL(string: link) { part.link = url }
             if span.mention == nil, let link = span.link,
-               let label = RoomLinks.pillLabel(link, text: span.text, name: style.roomName(link)) {
+               let label = RoomLinks.pillLabel(link, text: span.text, name: style.roomName(link, span.text)) {
                 part = roomPill(label, link: link, theme: theme, onAccent: style.onAccent)
             }
             if let userId = span.mention {

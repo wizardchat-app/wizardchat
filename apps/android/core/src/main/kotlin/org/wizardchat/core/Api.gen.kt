@@ -3110,6 +3110,13 @@ class WizardClient(handle: Long, props: JsonObject) : Remote(handle, props) {
     suspend fun roomPreview(idOrAlias: String, via: List<String>? = null): PublicRoom =
         Runtime.call("WizardClient.roomPreview", handle, listOf(Arg.value<String>(idOrAlias), Arg.value<List<String>?>(via)))
 
+    /**
+     * The name to show for a link to a room or space the user isn't in, `null` when unknown.
+     * Cached for the session, including misses.
+     */
+    suspend fun roomLinkName(roomId: String, via: List<String>? = null): String? =
+        Runtime.call("WizardClient.roomLinkName", handle, listOf(Arg.value<String>(roomId), Arg.value<List<String>?>(via)))
+
     /** Calls `listener` with a `VerificationFlow` for every incoming verification request. */
     fun watchVerificationRequests(listener: (VerificationFlow) -> Unit): Subscription =
         Runtime.watch("WizardClient.watchVerificationRequests", handle, listOf(Arg.listener<VerificationFlow>(listener)), ::Subscription)

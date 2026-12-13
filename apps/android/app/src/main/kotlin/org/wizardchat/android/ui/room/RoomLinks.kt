@@ -56,11 +56,11 @@ object RoomLinks {
         val bare = isBare(url, text)
         if (target.eventId != null) {
             if (!bare) return null
-            if (name != null) return L10n.format("link.messageIn", "#$name")
+            if (name != null) return L10n.format("link.messageIn", roomLabel(name))
             return if (target.id.startsWith('#')) L10n.format("link.messageIn", target.id) else L10n.format("link.message")
         }
-        if (name != null) return "#$name"
-        if (bare) return target.id.takeIf { it.startsWith('#') }
+        if (name != null) return roomLabel(name)
+        if (bare) return if (target.id.startsWith('#')) target.id else "#" + shortId(target.id)
         return if (text.startsWith("#") || text.startsWith("!")) text else "#$text"
     }
 
@@ -70,11 +70,25 @@ object RoomLinks {
         return PREFIX + roomId + "/" + eventId + if (query.isEmpty()) "" else "?$query"
     }
 
-    fun knownName(url: String, roomList: RoomListModel?): String? {
+    fun viaServers(link: String): List<String> =
+        (matrixTo(link) ?: link).substringAfter('?', "").split('&')
+            .filter { it.startsWith("via=") && it.length > 4 }
+            .map { Uri.decode(it.removePrefix("via=")) }
+
+    fun knownName(url: String, text: String, roomList: RoomListModel?): String? {
         val target = permalink(url)?.id ?: return null
         roomList?.joinedRooms?.firstOrNull { it.id == target || it.canonicalAlias == target }?.let { return it.name }
-        return roomList?.allSpaces?.firstOrNull { it.id == target }?.name
+        roomList?.allSpaces?.firstOrNull { it.id == target }?.let { return it.name }
+        if (!target.startsWith('!') || !isBare(url, text)) return null
+        return roomList?.linkNames?.name(target, viaServers(url))
     }
+
+    private fun shortId(id: String): String {
+        val bare = id.drop(1).substringBefore(':')
+        return if (bare.length > 8) bare.take(8) + "…" else bare
+    }
+
+    private fun roomLabel(name: String): String = if (name.startsWith('#')) name else "#$name"
 
     fun link(room: RoomSummary): String {
         room.canonicalAlias?.let { return PREFIX + it }

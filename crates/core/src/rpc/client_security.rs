@@ -152,6 +152,12 @@ rpc_methods! {
             this.room_preview(&id_or_alias, &via.unwrap_or_default()).await
         }
 
+        /// The name to show for a link to a room or space the user isn't in, `null` when unknown.
+        /// Cached for the session, including misses.
+        call fn roomLinkName(room_id: String, via: Option<Vec<String>>) -> Option<String> {
+            this.room_link_name(&room_id, &via.unwrap_or_default()).await
+        }
+
         /// Calls `listener` with a `VerificationFlow` for every incoming verification request.
         watch fn watchVerificationRequests(listener: Listener<Handle<VerificationFlow>>) -> Subscription {
             Ok(listener.clone().watch(async move {

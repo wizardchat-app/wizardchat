@@ -51,11 +51,28 @@ enum RoomLinks {
         return permalink.id
     }
 
+    static func viaServers(_ link: String) -> [String] {
+        let url = matrixTo(link) ?? link
+        guard let query = url.split(separator: "?", maxSplits: 1).dropFirst().first else { return [] }
+        return query.split(separator: "&").compactMap { item in
+            guard item.hasPrefix("via="), item.count > 4 else { return nil }
+            let server = String(item.dropFirst(4))
+            return server.removingPercentEncoding ?? server
+        }
+    }
+
     @MainActor
-    static func knownName(_ link: String, roomList: RoomListModel?) -> String? {
+    static func knownName(_ link: String, text: String, roomList: RoomListModel?) -> String? {
         guard let target = permalink(link)?.id else { return nil }
         if let room = roomList?.joinedRooms.first(where: { $0.id == target || $0.canonicalAlias == target }) { return room.name }
-        return roomList?.allSpaces.first { $0.id == target }?.name
+        if let space = roomList?.allSpaces.first(where: { $0.id == target }) { return space.name }
+        guard target.hasPrefix("!"), isBare(link, text: text) else { return nil }
+        return roomList?.linkNames.name(target, via: viaServers(link))
+    }
+
+    private static func shortId(_ id: String) -> String {
+        let bare = id.dropFirst().split(separator: ":", maxSplits: 1).first.map(String.init) ?? ""
+        return bare.count > 8 ? String(bare.prefix(8)) + "…" : bare
     }
 
     static func isBare(_ link: String, text: String) -> Bool {
@@ -67,11 +84,11 @@ enum RoomLinks {
         let bare = isBare(link, text: text)
         if target.eventId != nil {
             guard bare else { return nil }
-            if let name { return L10n.format("link.messageIn", "#" + name) }
+            if let name { return L10n.format("link.messageIn", name.hasPrefix("#") ? name : "#" + name) }
             return target.id.hasPrefix("#") ? L10n.format("link.messageIn", target.id) : String(localized: "link.message")
         }
-        if let name { return "#" + name }
-        if bare { return target.id.hasPrefix("#") ? target.id : nil }
+        if let name { return name.hasPrefix("#") ? name : "#" + name }
+        if bare { return target.id.hasPrefix("#") ? target.id : "#" + shortId(target.id) }
         return text.hasPrefix("#") || text.hasPrefix("!") ? text : "#" + text
     }
 
@@ -111,6 +128,27 @@ enum RoomLinks {
         } else {
             preview(RoomPreviewRequest((matrixTo(link) ?? link).replacingOccurrences(of: "%23", with: "#")))
         }
+    }
+}
+
+@MainActor @Observable
+final class RoomLinkNames {
+    @ObservationIgnored private let client: WizardClient
+    @ObservationIgnored private var started: Set<String> = []
+    private var names: [String: String] = [:]
+
+    init(client: WizardClient) {
+        self.client = client
+    }
+
+    func name(_ roomId: String, via: [String]) -> String? {
+        if let name = names[roomId] { return name }
+        guard started.insert(roomId).inserted else { return nil }
+        Task { [client] in
+            guard let name = try? await client.roomLinkName(roomId: roomId, via: via.isEmpty ? nil : via) else { return }
+            names[roomId] = name
+        }
+        return nil
     }
 }
 
