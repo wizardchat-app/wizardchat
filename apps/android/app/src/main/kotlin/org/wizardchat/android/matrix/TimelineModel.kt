@@ -95,7 +95,7 @@ data class ChatEntry(
         data class Poll(val poll: PollContent) : Kind
         data object Redacted : Kind
         data class Undecryptable(val text: String) : Kind
-        data class System(val text: String, val isProfileChange: Boolean = false) : Kind
+        data class System(val text: String, val isProfileChange: Boolean = false, val isState: Boolean = false) : Kind
         data class Call(val call: CallHistoryView) : Kind
         data class DateDivider(val date: Instant) : Kind
     }
@@ -656,7 +656,11 @@ class TimelineModel(
 
     private fun hidden(entry: ChatEntry): Boolean {
         val system = entry.kind as? ChatEntry.Kind.System ?: return false
-        return if (system.isProfileChange) !showProfileChanges else !showJoinLeave
+        return when {
+            system.isState -> !showStateEvents
+            system.isProfileChange -> !showProfileChanges
+            else -> !showJoinLeave
+        }
     }
 
     private fun rebuild() {
@@ -712,6 +716,13 @@ class TimelineModel(
         }
 
     var showProfileChanges: Boolean = WizardApplication.instance.prefs.showProfileChanges
+        set(value) {
+            if (field == value) return
+            field = value
+            rebuild()
+        }
+
+    var showStateEvents: Boolean = WizardApplication.instance.prefs.developerMode
         set(value) {
             if (field == value) return
             field = value
@@ -837,6 +848,10 @@ class TimelineModel(
                 is EntryContent.ProfileChange -> {
                     val text = describe(content, event.senderName ?: content.userId) ?: return null
                     ChatEntry.Kind.System(text, isProfileChange = true)
+                }
+                is EntryContent.State -> {
+                    val type = if (content.stateKey.isEmpty()) content.eventType else "${content.eventType} ${content.stateKey}"
+                    ChatEntry.Kind.System(plain("timeline.stateEventChanged", event.senderName ?: event.sender, type), isState = true)
                 }
                 is EntryContent.Call -> ChatEntry.Kind.Call(content.call)
                 EntryContent.CallPart -> return null

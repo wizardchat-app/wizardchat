@@ -21,7 +21,7 @@ struct ChatEntry: Identifiable {
         case poll(PollContent)
         case redacted
         case undecryptable(String)
-        case system(String, isProfileChange: Bool = false)
+        case system(String, isProfileChange: Bool = false, isState: Bool = false)
         case call(CallHistoryView)
         case dateDivider(Date)
     }
@@ -585,7 +585,8 @@ final class TimelineModel: ObservableObject {
     }
 
     private func isHidden(_ entry: ChatEntry) -> Bool {
-        guard case .system(_, let isProfileChange) = entry.kind else { return false }
+        guard case .system(_, let isProfileChange, let isState) = entry.kind else { return false }
+        if isState { return !showStateEvents }
         return isProfileChange ? !showProfileChanges : !showJoinLeave
     }
 
@@ -635,6 +636,10 @@ final class TimelineModel: ObservableObject {
 
     var showProfileChanges = UserDefaults.standard.object(forKey: "showProfileChanges") as? Bool ?? false {
         didSet { if showProfileChanges != oldValue { rebuild() } }
+    }
+
+    var showStateEvents = UserDefaults.standard.bool(forKey: "developerMode") {
+        didSet { if showStateEvents != oldValue { rebuild() } }
     }
 
     private func regroup() {
@@ -736,6 +741,9 @@ final class TimelineModel: ObservableObject {
         case .profileChange(let change):
             guard let text = describe(change, name: event.senderName ?? change.userId) else { return nil }
             kind = .system(text, isProfileChange: true)
+        case .state(let state):
+            let type = state.stateKey.isEmpty ? state.eventType : "\(state.eventType) \(state.stateKey)"
+            kind = .system(L10n.plain("timeline.stateEventChanged", event.senderName ?? event.sender, type), isState: true)
         case .call(let call):
             kind = .call(call.call)
         default:

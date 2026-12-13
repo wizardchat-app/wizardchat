@@ -4,7 +4,7 @@ import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import { useTimeFormat } from '@/app/hooks/useTimeFormat';
 import type { RoomTimeline, WizardClient as MatrixClient } from '@wizardchat/core';
-import { SmileyIcon, WarningIcon, ChatDotsIcon } from '@phosphor-icons/react';
+import { SmileyIcon, WarningIcon, ChatDotsIcon, CodeIcon } from '@phosphor-icons/react';
 import { Tooltip } from '@/app/components/Tooltip';
 import { Avatar } from '@/app/components/Avatar';
 import { MediaLightbox } from '@/app/components/MediaLightbox/MediaLightbox';
@@ -767,8 +767,30 @@ export const Message = memo(function Message({
   }
 
   if (isSystemMessage) {
-    return (
+    const display = (
       <SystemMessageDisplay event={event} senderName={senderName} client={client} roomId={roomId} />
+    );
+    if (!devModeEnabled || !event.eventId) return display;
+    return (
+      <div
+        onContextMenu={(e) =>
+          openContextMenu(e, [
+            {
+              label: t('timeline.viewSource'),
+              icon: <CodeIcon size={14} />,
+              onClick: () => handleViewSource(event),
+            },
+          ])
+        }
+      >
+        {display}
+        <ViewSourceModal
+          event={viewSourceEvent}
+          roomId={roomId}
+          client={client}
+          onClose={handleViewSourceClose}
+        />
+      </div>
     );
   }
 

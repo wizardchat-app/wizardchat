@@ -235,6 +235,7 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
     LaunchedEffect(timeline, prefs.groupImages) { timeline.groupImages = prefs.groupImages }
     LaunchedEffect(timeline, prefs.showJoinLeave) { timeline.showJoinLeave = prefs.showJoinLeave }
     LaunchedEffect(timeline, prefs.showProfileChanges) { timeline.showProfileChanges = prefs.showProfileChanges }
+    LaunchedEffect(timeline, prefs.developerMode) { timeline.showStateEvents = prefs.developerMode }
     val navigator = LocalNavigator.current
     var showThreads by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
@@ -930,6 +931,7 @@ private fun TimelineStart(room: RoomSummary) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TimelineRow(entry: ChatEntry, actions: MessageActions, isPrivateRoom: Boolean, joinCall: (() -> Unit)?) {
     when (val kind = entry.kind) {
@@ -953,7 +955,16 @@ private fun TimelineRow(entry: ChatEntry, actions: MessageActions, isPrivateRoom
         }
         is ChatEntry.Kind.System -> Text(
             kind.text,
-            Modifier.fillMaxWidth().padding(horizontal = WZ.Space.space9, vertical = WZ.Space.space1),
+            Modifier
+                .fillMaxWidth()
+                .then(
+                    if (LocalPrefs.current.developerMode && entry.eventId != null) {
+                        Modifier.combinedClickable(onLongClick = { actions.viewSource(entry) }, onClick = {})
+                    } else {
+                        Modifier
+                    },
+                )
+                .padding(horizontal = WZ.Space.space9, vertical = WZ.Space.space1),
             style = wizardFont(WZ.FontSize.sm),
             color = theme.textMuted,
             textAlign = TextAlign.Center,

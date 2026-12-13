@@ -72,6 +72,7 @@ function ProfileNameLink({
 export function SystemMessageDisplay({ event, senderName, client, roomId }: SystemMessageProps) {
   const content = event.content.type === 'membership' ? event.content : null;
   const profile = event.content.type === 'profileChange' ? event.content : null;
+  const state = event.content.type === 'state' ? event.content : null;
   const senderId = event.sender;
   const subjectId = content?.userId ?? profile?.userId ?? senderId;
   const openProfile = useProfileOpener(subjectId, roomId);
@@ -123,6 +124,17 @@ export function SystemMessageDisplay({ event, senderName, client, roomId }: Syst
     } else {
       return null;
     }
+  } else if (state) {
+    label = (
+      <Trans
+        i18nKey="timeline.stateEventChanged"
+        values={{
+          name: subjectName,
+          type: state.stateKey ? `${state.eventType} ${state.stateKey}` : state.eventType,
+        }}
+        components={{ name: <ProfileNameLink userId={subjectId} roomId={roomId} /> }}
+      />
+    );
   } else if (change === 'Joined' || change === 'InvitationAccepted') {
     label = (
       <Trans

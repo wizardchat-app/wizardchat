@@ -371,6 +371,7 @@ struct RoomView: View {
         .task { await timeline.start() }
         .onChange(of: prefs.groupImages, initial: true) { _, group in timeline.groupImages = group }
         .onChange(of: prefs.showJoinLeave, initial: true) { _, show in timeline.showJoinLeave = show }
+        .onChange(of: prefs.developerMode, initial: true) { _, show in timeline.showStateEvents = show }
         .onChange(of: prefs.showProfileChanges, initial: true) { _, show in timeline.showProfileChanges = show }
         .fullScreenCover(item: $menuTarget, onDismiss: {
             afterMenu?()
@@ -810,6 +811,7 @@ private struct TimelineRow: View {
     let actions: MessageActions
     let isPrivateRoom: Bool
     @Environment(\.theme) private var theme
+    @EnvironmentObject private var prefs: AppPreferences
 
     var body: some View {
         switch entry.kind {
@@ -825,7 +827,7 @@ private struct TimelineRow: View {
             .padding(.horizontal, WZ.Space.space6)
             .padding(.top, WZ.Space.space6)
             .padding(.bottom, WZ.Space.space3)
-        case .system(let text, _):
+        case .system(let text, _, _):
             Text(text)
                 .font(.wizard(WZ.FontSize.sm))
                 .foregroundStyle(theme.textMuted)
@@ -833,6 +835,10 @@ private struct TimelineRow: View {
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, WZ.Space.space9)
                 .padding(.vertical, WZ.Space.space1)
+                .contentShape(Rectangle())
+                .onLongPressGesture(minimumDuration: 0.35) {
+                    if prefs.developerMode && entry.eventId != nil { actions.viewSource(entry) }
+                }
         case .call(let call):
             CallTile(call: call, roomId: actions.roomId, openProfile: actions.openProfile)
                 .frame(maxWidth: .infinity)

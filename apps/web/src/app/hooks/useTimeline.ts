@@ -1,6 +1,7 @@
 import { useAtomValue } from 'jotai';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  developerModeAtom,
   groupImagesAtom,
   showJoinLeaveAtom,
   showProfileChangesAtom,
@@ -41,11 +42,16 @@ const MAIN_KIND: TimelineKind = { type: 'main' };
 export interface SystemEventOptions {
   showJoinLeave?: boolean;
   showProfileChanges?: boolean;
+  showStateEvents?: boolean;
 }
 
 export function isTimelineRenderedEntry(
   entry: TimelineEntry,
-  { showJoinLeave = true, showProfileChanges = false }: SystemEventOptions = {}
+  {
+    showJoinLeave = true,
+    showProfileChanges = false,
+    showStateEvents = false,
+  }: SystemEventOptions = {}
 ): entry is EventEntry {
   if (entry.kind !== 'event') return false;
   const { content } = entry;
@@ -59,6 +65,7 @@ export function isTimelineRenderedEntry(
     case 'profileChange':
       return showProfileChanges;
     case 'state':
+      return showStateEvents;
     case 'callPart':
     case 'other':
       return false;
@@ -117,6 +124,7 @@ export interface BuildContext {
   groupImages?: boolean;
   showJoinLeave?: boolean;
   showProfileChanges?: boolean;
+  showStateEvents?: boolean;
 }
 
 export type BuildItemsSeed = { prevEvent?: EventEntry | null };
@@ -148,8 +156,9 @@ export function buildItems(
     groupImages = true,
     showJoinLeave = true,
     showProfileChanges = false,
+    showStateEvents = false,
   } = ctx;
-  const shown = { showJoinLeave, showProfileChanges };
+  const shown = { showJoinLeave, showProfileChanges, showStateEvents };
   const items: TimelineItem[] = [];
   const events = entries.filter(isEventEntry);
 
@@ -164,7 +173,9 @@ export function buildItems(
     const event = events[i];
     if (!isTimelineRenderedEntry(event, shown)) continue;
     const isSystemMessage =
-      event.content.type === 'membership' || event.content.type === 'profileChange';
+      event.content.type === 'membership' ||
+      event.content.type === 'profileChange' ||
+      event.content.type === 'state';
     const isCallEvent = event.content.type === 'call';
 
     const sender = event.sender;
@@ -346,6 +357,7 @@ export function useBuildContext(client: WizardClient, roomId: string | null): Bu
   const groupImages = useAtomValue(groupImagesAtom);
   const showJoinLeave = useAtomValue(showJoinLeaveAtom);
   const showProfileChanges = useAtomValue(showProfileChangesAtom);
+  const showStateEvents = useAtomValue(developerModeAtom);
 
   const ignoredUsers = useMemo(() => new Set(ignored), [ignored]);
   const roomPerms = useMemo(
@@ -372,6 +384,7 @@ export function useBuildContext(client: WizardClient, roomId: string | null): Bu
       groupImages,
       showJoinLeave,
       showProfileChanges,
+      showStateEvents,
     }),
     [
       myId,
@@ -382,6 +395,7 @@ export function useBuildContext(client: WizardClient, roomId: string | null): Bu
       groupImages,
       showJoinLeave,
       showProfileChanges,
+      showStateEvents,
     ]
   );
   return context;
