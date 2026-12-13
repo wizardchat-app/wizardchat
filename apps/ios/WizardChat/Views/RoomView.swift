@@ -1380,20 +1380,70 @@ enum MessageText {
         return result
     }
 
+    private static let fence = try? NSRegularExpression(pattern: "^ {0,3}(`{3,}|~{3,})(.*)$")
+    private static let inlineCode = try? NSRegularExpression(pattern: "(?<!`)(`+)(?!`)[\\s\\S]*?[^`]\\1(?!`)")
+
+    static func codeRanges(_ text: String) -> [NSRange] {
+        var ranges: [NSRange] = []
+        var offset = 0
+        var open: (start: Int, marker: Character, length: Int)?
+        for line in text.components(separatedBy: "\n") {
+            let ns = line as NSString
+            let groups = fence?.firstMatch(in: line, range: NSRange(location: 0, length: ns.length))
+                .map { (ns.substring(with: $0.range(at: 1)), ns.substring(with: $0.range(at: 2))) }
+            if let current = open {
+                if case let (marker, info)? = groups, marker.first == current.marker, marker.count >= current.length,
+                   info.trimmingCharacters(in: .whitespaces).isEmpty {
+                    ranges.append(NSRange(location: current.start, length: offset + ns.length - current.start))
+                    open = nil
+                }
+            } else if case let (marker, info)? = groups, let first = marker.first, !(first == "`" && info.contains("`")) {
+                open = (offset, first, marker.count)
+            }
+            offset += ns.length + 1
+        }
+        let unfenced = NSMutableString(string: text)
+        if let current = open {
+            ranges.append(NSRange(location: current.start, length: unfenced.length - current.start))
+        }
+        for range in ranges {
+            unfenced.replaceCharacters(in: range, with: String(repeating: " ", count: range.length))
+        }
+        let inline = inlineCode?.matches(in: unfenced as String, range: NSRange(location: 0, length: unfenced.length)) ?? []
+        return ranges + inline.map(\.range)
+    }
+
+    static func webLinks(in text: String, skipping code: [NSRange]? = nil) -> [(range: NSRange, url: URL)] {
+        guard let detector else { return [] }
+        let ns = text as NSString
+        let visible = NSMutableString(string: text)
+        for range in code ?? codeRanges(text) {
+            visible.replaceCharacters(in: range, with: String(repeating: " ", count: range.length))
+        }
+        return detector.matches(in: visible as String, range: NSRange(location: 0, length: visible.length)).compactMap { match in
+            guard let url = match.url else { return nil }
+            if ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
+               ns.substring(with: match.range).range(of: "^https?://", options: [.regularExpression, .caseInsensitive]) == nil {
+                return nil
+            }
+            return (match.range, url)
+        }
+    }
+
     private static func detectLinks(_ text: String, prettifyLinks: Bool) -> AttributedString {
-        guard let detector else { return AttributedString(text) }
         let ns = text as NSString
         var result = AttributedString()
         var cursor = 0
         let all = NSRange(location: 0, length: ns.length)
+        let code = codeRanges(text)
         let uris = (RoomLinks.matrixURIPattern?.matches(in: text, range: all) ?? []).compactMap { match -> (NSRange, URL)? in
-            guard let link = RoomLinks.matrixTo(ns.substring(with: match.range)),
+            guard !code.contains(where: { NSIntersectionRange($0, match.range).length > 0 }),
+                  let link = RoomLinks.matrixTo(ns.substring(with: match.range)),
                   let url = URL(string: link) ?? URL(string: link.replacingOccurrences(of: "#/#", with: "#/%23")) else { return nil }
             return (match.range, url)
         }
-        let detected = detector.matches(in: text, range: all).compactMap { match -> (NSRange, URL)? in
-            guard let url = match.url, !uris.contains(where: { NSIntersectionRange($0.0, match.range).length > 0 }) else { return nil }
-            return (match.range, url)
+        let detected = webLinks(in: text, skipping: code).compactMap { match -> (NSRange, URL)? in
+            uris.contains(where: { NSIntersectionRange($0.0, match.range).length > 0 }) ? nil : match
         }
         for match in (uris + detected).sorted(by: { $0.0.location < $1.0.location }).map({ (range: $0.0, url: $0.1) }) {
             let url = match.url

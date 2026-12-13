@@ -856,11 +856,6 @@ private struct LinksList: View {
 
 extension MessageText {
     static func allWebURLs(in text: String) -> [URL] {
-        guard let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) else { return [] }
-        let ns = text as NSString
-        return detector.matches(in: text, range: NSRange(location: 0, length: ns.length)).compactMap { match in
-            guard let url = match.url, ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return nil }
-            return url
-        }
+        webLinks(in: text).map(\.url).filter { ["http", "https"].contains($0.scheme?.lowercased() ?? "") }
     }
 }

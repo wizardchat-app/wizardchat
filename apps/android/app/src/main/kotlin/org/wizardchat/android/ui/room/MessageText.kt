@@ -61,21 +61,53 @@ object MessageText {
 
     private data class Match(val start: Int, val end: Int, val url: String)
 
+    private val fence = Regex("^ {0,3}(`{3,}|~{3,})(.*)$")
+    private val inlineCode = Regex("(?<!`)(`+)(?!`)[\\s\\S]*?[^`]\\1(?!`)")
+    private val typedWebLink = Regex("^https?://", RegexOption.IGNORE_CASE)
+
+    private fun codeRanges(text: String): List<IntRange> {
+        val ranges = mutableListOf<IntRange>()
+        var offset = 0
+        var open: Triple<Int, Char, Int>? = null
+        for (line in text.split('\n')) {
+            val groups = fence.matchEntire(line)?.groupValues
+            val marker = groups?.get(1)
+            val info = groups?.get(2).orEmpty()
+            if (open != null) {
+                if (marker != null && marker[0] == open.second && marker.length >= open.third && info.isBlank()) {
+                    ranges += open.first until offset + line.length
+                    open = null
+                }
+            } else if (marker != null && !(marker[0] == '`' && '`' in info)) {
+                open = Triple(offset, marker[0], marker.length)
+            }
+            offset += line.length + 1
+        }
+        open?.let { ranges += it.first until text.length }
+        val unfenced = StringBuilder(text)
+        for (range in ranges) for (i in range) unfenced[i] = ' '
+        return ranges + inlineCode.findAll(unfenced).map { it.range }
+    }
+
     private fun links(text: String): List<Match> {
+        val code = codeRanges(text)
         val uris = RoomLinks.matrixUriPattern.findAll(text).mapNotNull { m ->
             RoomLinks.matrixTo(m.value)?.let { Match(m.range.first, m.range.last + 1, it) }
         }.toList()
         val spannable = SpannableString(text)
-        if (!Linkify.addLinks(spannable, Linkify.WEB_URLS)) return uris
-        return spannable.getSpans(0, spannable.length, URLSpan::class.java)
-            .map { span ->
-                val start = spannable.getSpanStart(span)
-                val end = spannable.getSpanEnd(span)
-                val raw = text.substring(start, end)
-                Match(start, end, if (raw.contains("://")) raw else span.url.replaceFirst("http://", "https://"))
-            }
-            .filter { link -> uris.none { link.start < it.end && it.start < link.end } }
-            .plus(uris)
+        val web = if (Linkify.addLinks(spannable, Linkify.WEB_URLS)) {
+            spannable.getSpans(0, spannable.length, URLSpan::class.java)
+                .map { span ->
+                    val start = spannable.getSpanStart(span)
+                    val end = spannable.getSpanEnd(span)
+                    Match(start, end, text.substring(start, end))
+                }
+                .filter { typedWebLink.containsMatchIn(it.url) && uris.none { uri -> it.start < uri.end && uri.start < it.end } }
+        } else {
+            emptyList()
+        }
+        return (web + uris)
+            .filter { link -> code.none { link.start <= it.last && it.first < link.end } }
             .sortedBy { it.start }
     }
 
