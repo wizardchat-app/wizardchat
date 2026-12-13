@@ -1778,12 +1778,10 @@ private fun MessageMenu(entry: ChatEntry, actions: MessageActions?, onDismiss: (
             val forward = actions.forward
             if (forward != null && entry.isForwardable) item(tr("timeline.forward"), "arrow-bend-up-right") { forward(entry) }
             if (entry.isEdited) item(tr("timeline.editHistory"), "clock-counter-clockwise") { actions.editHistory(entry) }
-            if (!entry.isOwn) item(tr("timeline.report"), "flag") { actions.report(entry) }
             if (LocalPrefs.current.developerMode) item(tr("timeline.viewSource"), "code") { actions.viewSource(entry) }
-            if (entry.isOwn || actions.canRedactOthers) {
-                HorizontalDivider(color = theme.border)
-                item(tr("common.delete"), "trash", destructive = true) { actions.delete(entry) }
-            }
+            HorizontalDivider(color = theme.border)
+            if (!entry.isOwn) item(tr("timeline.report"), "flag", destructive = true) { actions.report(entry) }
+            if (entry.isOwn || actions.canRedactOthers) item(tr("common.delete"), "trash", destructive = true) { actions.delete(entry) }
         }
     }
 }

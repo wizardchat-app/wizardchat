@@ -254,7 +254,7 @@ struct MessageMenuOverlay: View {
                 })
             }
             if !entry.isOwn {
-                middle.append(.init(title: String(localized: "timeline.report"), icon: "ph-flag-regular") { actions.report(entry) })
+                danger.append(.init(title: String(localized: "timeline.report"), icon: "ph-flag-regular", destructive: true) { actions.report(entry) })
             }
             if prefs.developerMode {
                 middle.append(.init(title: String(localized: "timeline.viewSource"), icon: "ph-code-regular") { actions.viewSource(entry) })
