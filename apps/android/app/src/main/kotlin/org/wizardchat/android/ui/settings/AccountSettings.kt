@@ -353,7 +353,7 @@ private fun ProfileCard(
                             .padding(ring)
                             .clickable { avatarMenu = true },
                     ) {
-                        Avatar(name, session.avatarUrl, size = avatarSize)
+                        Avatar(name, session.avatarUrl, size = avatarSize, id = session.userId)
                     }
                     EditBadge(Modifier.align(Alignment.TopEnd).padding(ring))
                     if (PresenceStore.visible) {

@@ -134,6 +134,7 @@ function SpaceAvatar({ space }: { space: SpaceEntry }) {
       <div className={css.spaceAvatarWrap}>
         <Avatar
           name={space.name}
+          id={space.roomId}
           mxcUrl={space.avatarMxc}
           client={client ?? undefined}
           size="fill"

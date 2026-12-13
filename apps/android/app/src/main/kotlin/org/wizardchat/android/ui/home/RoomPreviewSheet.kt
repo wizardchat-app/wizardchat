@@ -252,7 +252,7 @@ fun RoomPreviewSheet(
 @Composable
 private fun Header(room: PublicRoom, inviter: String?) {
     val name = room.name ?: room.alias ?: room.id
-    Avatar(name, room.avatarUrl, WZ.SizeAvatar.xl, cornerRadius = if (room.isSpace) WZ.Radius.lg else null, initial = true)
+    Avatar(name, room.avatarUrl, WZ.SizeAvatar.xl, cornerRadius = if (room.isSpace) WZ.Radius.lg else null, initial = true, id = room.id)
     Column(
         Modifier.fillMaxWidth().padding(horizontal = WZ.Space.space6),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -316,7 +316,7 @@ private fun SpaceRooms(children: List<SpaceChild>) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
             ) {
-                Avatar(child.name, child.avatarUrl, WZ.SizeAvatar.md, cornerRadius = if (child.isSpace) WZ.Radius.md else null, initial = true)
+                Avatar(child.name, child.avatarUrl, WZ.SizeAvatar.md, cornerRadius = if (child.isSpace) WZ.Radius.md else null, initial = true, id = child.id)
                 Column(Modifier.weight(1f)) {
                     Text(child.name, style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold), color = theme.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(memberCountText(child.memberCount), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted, maxLines = 1)

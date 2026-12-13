@@ -100,6 +100,8 @@ data class AuditPerson(
     val avatarUrl: String? = null,
 )
 
+typealias AvatarPlaceholder = String
+
 @Serializable
 enum class CallErrorKind {
     @SerialName("membership") membership,
@@ -1701,6 +1703,8 @@ data class SyncedSettings(
     val sortRoomsByActivity: Boolean? = null,
     val showPresenceDots: Boolean? = null,
     val roleColors: RoleColors? = null,
+    /** What users and rooms without a picture show: `hat` or `letter` */
+    val avatarPlaceholder: AvatarPlaceholder? = null,
     val groupImages: Boolean? = null,
     val stripPhotoMetadata: Boolean? = null,
     val compressImages: Boolean? = null,

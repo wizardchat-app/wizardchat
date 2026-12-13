@@ -12,9 +12,21 @@ extension EnvironmentValues {
     }
 }
 
+private struct AvatarPlaceholderKey: EnvironmentKey {
+    static let defaultValue: PlaceholderAvatar.Style = .hat
+}
+
+extension EnvironmentValues {
+    var avatarPlaceholder: PlaceholderAvatar.Style {
+        get { self[AvatarPlaceholderKey.self] }
+        set { self[AvatarPlaceholderKey.self] = newValue }
+    }
+}
+
 struct AvatarView: View {
     let name: String
     let url: String?
+    var id: String? = nil
     var size: CGFloat = WZ.SizeAvatar.md
     var cornerRadius: CGFloat? = nil
     var initial = false
@@ -24,25 +36,26 @@ struct AvatarView: View {
 
     @Environment(\.mediaLoader) private var mediaLoader
     @Environment(\.theme) private var theme
+    @Environment(\.avatarPlaceholder) private var placeholder
     @State private var image: UIImage?
 
     var body: some View {
         // The colour is only for the placeholder; transparent pictures show what's behind them
         let shown = image ?? url.flatMap { mediaLoader?.cachedThumbnail($0) }
         shape
-            .fill(shown == nil ? fallbackColor : .clear)
+            .fill(shown == nil ? theme.avatarColor(id: id, name: name) : .clear)
             .overlay {
                 if let shown {
                     Image(uiImage: shown)
                         .resizable()
                         .scaledToFill()
-                } else if initial {
-                    Text(initialLetter)
-                        .font(.system(size: size * 0.4, weight: .semibold))
-                        .foregroundStyle(theme.textOnAccent)
+                } else if initial || placeholder == .letter {
+                    Text(PlaceholderAvatar.letter(name))
+                        .font(.custom("Roboto-SemiBold", fixedSize: size * 0.4))
+                        .foregroundStyle(.white)
                 } else {
                     WizardMark()
-                        .fill(theme.textOnAccent)
+                        .fill(.white)
                         .frame(width: size * 0.58, height: size * 0.58)
                 }
             }
@@ -63,16 +76,10 @@ struct AvatarView: View {
     private var shape: RoundedRectangle {
         RoundedRectangle(cornerRadius: cornerRadius ?? size / 2, style: .continuous)
     }
+}
 
-    private var initialLetter: String {
-        name.unicodeScalars.first.map { String($0).uppercased() } ?? "?"
-    }
-
-    private var fallbackColor: Color {
-        let code = Double(name.unicodeScalars.first?.value ?? 63)
-        let hue = (code * 137.508).truncatingRemainder(dividingBy: 360) / 360
-        return Color(hue: hue, saturation: 0.75, brightness: 0.672)
-    }
+extension RoomSummary {
+    var avatarId: String { isDirect ? dmUserId ?? id : id }
 }
 
 extension WizardTheme {
@@ -265,11 +272,6 @@ struct WizardLogo: View {
         [(200, 70), (230, 80), (260, 75), (300, 0)],
     ].map { $0.map { CGPoint(x: $0.0, y: $0.1 + 40) } }
 
-    /// The polygons' outline as one path, so a single-colour mark has no seams between them
-    static let outline: [CGPoint] = [
-        (0, 280), (100, 230), (200, 70), (300, 0), (260, 75), (300, 230), (400, 280), (300, 320), (100, 320),
-    ].map { CGPoint(x: $0.0, y: $0.1 + 40) }
-
     var body: some View {
         Canvas { context, canvasSize in
             let scale = canvasSize.width / 400
@@ -282,16 +284,6 @@ struct WizardLogo: View {
         }
         .frame(width: size, height: size)
         .accessibilityLabel(String(localized: "app.name"))
-    }
-}
-
-struct WizardMark: Shape {
-    func path(in rect: CGRect) -> Path {
-        let scale = min(rect.width, rect.height) / 400
-        var path = Path()
-        path.addLines(WizardLogo.outline.map { CGPoint(x: rect.minX + $0.x * scale, y: rect.minY + $0.y * scale) })
-        path.closeSubpath()
-        return path
     }
 }
 

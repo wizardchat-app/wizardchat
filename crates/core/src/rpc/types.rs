@@ -32,6 +32,8 @@ ts_type!(
 
 ts_type!(RoleColors(String) = "'names' | 'dot' | 'off'", "String");
 
+ts_type!(AvatarPlaceholder(String) = "'hat' | 'letter'", "String");
+
 ts_type!(
     /// Who may read a room's history
     HistoryVisibility(String) = "'world_readable' | 'shared' | 'invited' | 'joined'",

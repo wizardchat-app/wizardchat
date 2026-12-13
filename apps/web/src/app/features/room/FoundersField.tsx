@@ -89,6 +89,7 @@ export function FoundersField({ client, founders, onChange }: FoundersFieldProps
           <div key={founder.userId} className={css.row}>
             <Avatar
               name={founder.displayName}
+              id={founder.userId}
               mxcUrl={founder.avatarMxc}
               client={client}
               size="sm"

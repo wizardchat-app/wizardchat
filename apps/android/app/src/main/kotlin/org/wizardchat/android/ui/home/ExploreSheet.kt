@@ -340,7 +340,7 @@ private fun RoomCard(room: PublicRoom, isJoined: Boolean, isKnocked: Boolean, is
         verticalArrangement = Arrangement.spacedBy(WZ.Space.space4),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4)) {
-            Avatar(name, room.avatarUrl, WZ.SizeAvatar.md, cornerRadius = WZ.Radius.sm, initial = true)
+            Avatar(name, room.avatarUrl, WZ.SizeAvatar.md, cornerRadius = WZ.Radius.sm, initial = true, id = room.id)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(WZ.Space.space1)) {
                 Text(name, style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold), color = theme.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 room.alias?.let {

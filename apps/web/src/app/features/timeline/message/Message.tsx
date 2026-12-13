@@ -1029,6 +1029,7 @@ export const Message = memo(function Message({
               >
                 <Avatar
                   name={senderName}
+                  id={senderId}
                   mxcUrl={senderAvatar}
                   client={client}
                   size="sm"
@@ -1241,6 +1242,7 @@ export const Message = memo(function Message({
                   <>
                     <Avatar
                       name={threadBadge.previewSenderName}
+                      id={threadBadge.previewSenderId}
                       mxcUrl={threadBadge.previewSenderAvatar}
                       client={client}
                       size="xs"

@@ -262,6 +262,10 @@ class WizardTheme(val id: WZ.Theme, val custom: CustomTheme? = null) {
     val roleModerator get() = colors.roleModerator
     val roleMember get() = colors.roleMember
     val logo get() = listOf(colors.logoP0, colors.logoP1, colors.logoP2, colors.logoP3, colors.logoP4, colors.logoP5)
+    val avatarColors get() = listOf(
+        colors.avatarC0, colors.avatarC1, colors.avatarC2, colors.avatarC3,
+        colors.avatarC4, colors.avatarC5, colors.avatarC6, colors.avatarC7,
+    )
     val isDark get() = id.isDark
 
     val fill get() = bgHover
@@ -325,11 +329,4 @@ fun WizardThemeRoot(resolved: WizardTheme, content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalTheme provides resolved) {
         MaterialTheme(colorScheme = scheme, content = content)
     }
-}
-
-/** A stable colour per name */
-fun hueColor(name: String): Color {
-    val code = (name.firstOrNull()?.code ?: 63).toDouble()
-    val hue = ((code * 137.508) % 360).toFloat()
-    return Color.hsv(hue, 0.75f, 0.672f)
 }

@@ -292,7 +292,7 @@ fun MainScreen(roomList: RoomListModel) {
     }
 
     val recentRooms = roomList.joinedRooms.take(8)
-    LaunchedEffect(recentRooms, session.media) {
+    LaunchedEffect(recentRooms, session.media, prefs.avatarPlaceholder) {
         val userId = session.userId ?: return@LaunchedEffect
         if (roomList.isLoaded) org.wizardchat.android.matrix.ShareShortcuts.publish(context, userId, recentRooms, session.media)
     }
@@ -578,7 +578,7 @@ private fun TabBar(roomList: RoomListModel, selected: Tab, onSelect: (Tab) -> Un
         NavigationBarItem(
             selected = selected == Tab.me,
             onClick = { onSelect(Tab.me) },
-            icon = { Avatar(session.displayName ?: session.userId ?: "", session.avatarUrl, WZ.SizeIcon.lg) },
+            icon = { Avatar(session.displayName ?: session.userId ?: "", session.avatarUrl, WZ.SizeIcon.lg, id = session.userId) },
             label = { Text(tr("nav.you"), style = wizardFont(WZ.FontSize.xs, FontWeight.SemiBold)) },
             colors = tabColors(),
         )

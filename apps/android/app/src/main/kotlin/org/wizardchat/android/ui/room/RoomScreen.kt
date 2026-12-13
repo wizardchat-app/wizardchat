@@ -143,6 +143,7 @@ import org.wizardchat.android.ui.L10n
 import org.wizardchat.android.ui.LocalBottomBarInset
 import org.wizardchat.android.ui.MenuItem
 import org.wizardchat.android.ui.PhIcon
+import org.wizardchat.android.ui.avatarId
 import org.wizardchat.android.ui.readsAgainstLayout
 import org.wizardchat.android.ui.PhWeight
 import org.wizardchat.android.ui.Spinner
@@ -800,7 +801,7 @@ internal fun RoomTitle(room: RoomSummary) {
             horizontalArrangement = Arrangement.spacedBy(if (prefs.showRoomAvatars) WZ.Space.space3 else WZ.Space.space1),
         ) {
             if (prefs.showRoomAvatars) {
-                Avatar(room.displayName, room.avatarUrl, WZ.SizeIcon.xl, initial = !room.isDirect)
+                Avatar(room.displayName, room.avatarUrl, WZ.SizeIcon.xl, initial = !room.isDirect, id = room.avatarId)
             } else if (!room.isDirect) {
                 PhIcon(if (room.isVoice) "speaker-high" else "hash-straight", size = WZ.SizeIcon.xs, tint = theme.textMuted)
             }
@@ -917,7 +918,7 @@ private fun TimelineStart(room: RoomSummary) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(WZ.Space.space4),
     ) {
-        Avatar(room.displayName, room.avatarUrl, WZ.SizeAvatar.xl, modifier = Modifier.padding(bottom = WZ.Space.space2), initial = !room.isDirect)
+        Avatar(room.displayName, room.avatarUrl, WZ.SizeAvatar.xl, modifier = Modifier.padding(bottom = WZ.Space.space2), initial = !room.isDirect, id = room.avatarId)
         Text(
             room.title,
             style = wizardFont(WZ.FontSize.xxl, FontWeight.Bold),
@@ -1150,6 +1151,7 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
                         entry.senderAvatarUrl,
                         WZ.SizeAvatar.md,
                         modifier = Modifier.padding(top = WZ.Space.space1).clickable(enabled = actions != null) { actions?.openProfile?.invoke(entry.sender) },
+                        id = entry.sender,
                     )
                 }
                 val receiptRoomId = actions?.roomId?.takeIf { entry.readBy.isNotEmpty() }

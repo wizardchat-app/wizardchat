@@ -563,7 +563,7 @@ private fun RailSidebar(
                                 clip = true
                             },
                         ) {
-                            Avatar(space.name, space.avatarUrl, WZ.SizeAvatar.md, cornerRadius = WZ.Radius.lg, initial = true)
+                            Avatar(space.name, space.avatarUrl, WZ.SizeAvatar.md, cornerRadius = WZ.Radius.lg, initial = true, id = space.id)
                         }
                     }
                 }
@@ -707,7 +707,7 @@ private fun RailUserPanel(
             horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Avatar(name, session.avatarUrl, WZ.SizeAvatar.md, presenceOf = session.userId, presenceRing = theme.bgTertiary)
+            Avatar(name, session.avatarUrl, WZ.SizeAvatar.md, presenceOf = session.userId, presenceRing = theme.bgTertiary, id = session.userId)
             Column(Modifier.weight(1f)) {
                 Text(name, style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold), color = theme.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val subtitle = if (callRoom != null) {
@@ -747,7 +747,7 @@ private fun RailProfileSheet(onDismiss: () -> Unit, onSettings: (SettingsPageId?
                 horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Avatar(name, session.avatarUrl, WZ.SizeAvatar.lg, presenceOf = session.userId, presenceRing = theme.groupedBackground)
+                Avatar(name, session.avatarUrl, WZ.SizeAvatar.lg, presenceOf = session.userId, presenceRing = theme.groupedBackground, id = session.userId)
                 Column(verticalArrangement = Arrangement.spacedBy(WZ.Space.space1)) {
                     Text(name, style = wizardFont(WZ.FontSize.xl, FontWeight.SemiBold), color = theme.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(session.userId ?: "", style = wizardFont(WZ.FontSize.sm), color = theme.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -797,7 +797,7 @@ private fun RailProfileSheet(onDismiss: () -> Unit, onSettings: (SettingsPageId?
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         val saved = remember(account.userId) { SessionStore.savedAvatar(account.userId) }
-                        Avatar(account.displayName ?: account.userId, if (current) session.avatarUrl else account.avatarUrl, WZ.SizeAvatar.sm, fallback = saved)
+                        Avatar(account.displayName ?: account.userId, if (current) session.avatarUrl else account.avatarUrl, WZ.SizeAvatar.sm, fallback = saved, id = account.userId)
                         Column(Modifier.weight(1f)) {
                             Text(account.displayName ?: account.userId, style = wizardFont(WZ.FontSize.lg), color = theme.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(account.userId, style = wizardFont(WZ.FontSize.sm), color = theme.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)

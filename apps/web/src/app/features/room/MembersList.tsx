@@ -89,6 +89,7 @@ const MemberRow = memo(function MemberRow({
       >
         <Avatar
           name={member.displayName}
+          id={member.userId}
           mxcUrl={member.avatarMxc}
           client={client ?? undefined}
           size="sm"

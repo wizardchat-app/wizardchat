@@ -565,7 +565,7 @@ struct ComposerView: View {
         case emoji(Emoji)
         case custom(PackImage)
         case command(String, String)
-        case room(name: String, avatarUrl: String?, detail: String?, link: String)
+        case room(id: String, name: String, avatarUrl: String?, detail: String?, link: String)
 
         var id: String {
             switch self {
@@ -573,7 +573,7 @@ struct ComposerView: View {
             case .emoji(let emoji): return "e\(emoji.u)"
             case .custom(let image): return "c\(image.id)"
             case .command(let name, _): return "/\(name)"
-            case .room(_, _, _, let link): return "r\(link)"
+            case .room(_, _, _, _, let link): return "r\(link)"
             }
         }
     }
@@ -601,19 +601,19 @@ struct ComposerView: View {
             let roomList = session.roomList
             let rooms: [Suggestion] = (roomList?.joinedRooms ?? [])
                 .filter { !$0.isDirect && !$0.isInvite && !$0.isTombstoned }
-                .map { .room(name: $0.displayName, avatarUrl: $0.avatarUrl,
+                .map { .room(id: $0.id, name: $0.displayName, avatarUrl: $0.avatarUrl,
                              detail: $0.isSpace ? String(localized: "explore.typeSpace") : $0.canonicalAlias,
                              link: RoomLinks.link($0)) }
             let joinedIds = Set((roomList?.joinedRooms ?? []).map(\.id))
             let spaces: [Suggestion] = (roomList?.allSpaces ?? []).filter { !joinedIds.contains($0.id) }
-                .map { .room(name: $0.name, avatarUrl: $0.avatarUrl, detail: String(localized: "explore.typeSpace"),
+                .map { .room(id: $0.id, name: $0.name, avatarUrl: $0.avatarUrl, detail: String(localized: "explore.typeSpace"),
                              link: RoomLinks.link($0)) }
             let matches = (rooms + spaces).filter {
-                guard case .room(let name, _, let detail, _) = $0 else { return false }
+                guard case .room(_, let name, _, let detail, _) = $0 else { return false }
                 return query.isEmpty || name.localizedCaseInsensitiveContains(query)
                     || (detail?.localizedCaseInsensitiveContains(query) ?? false)
             }
-            let starting = matches.filter { if case .room(let name, _, _, _) = $0 { return name.lowercased().hasPrefix(query.lowercased()) } else { return false } }
+            let starting = matches.filter { if case .room(_, let name, _, _, _) = $0 { return name.lowercased().hasPrefix(query.lowercased()) } else { return false } }
             let rest = matches.filter { item in !starting.contains { $0.id == item.id } }
             return Array((starting + rest).prefix(6))
         }
@@ -657,7 +657,7 @@ struct ComposerView: View {
                     HStack(spacing: WZ.Space.space4) {
                         switch suggestion {
                         case .member(let member):
-                            AvatarView(name: member.displayName ?? member.userId, url: member.avatarUrl, size: WZ.SizeAvatar.sm)
+                            AvatarView(name: member.displayName ?? member.userId, url: member.avatarUrl, id: member.userId, size: WZ.SizeAvatar.sm)
                             Text(member.displayName ?? member.userId).font(.wizard(WZ.FontSize.md, .medium))
                             Text(member.userId).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.textMuted)
                         case .emoji(let emoji):
@@ -666,8 +666,8 @@ struct ComposerView: View {
                         case .custom(let image):
                             PackThumb(url: image.url).frame(width: WZ.Space.space8, height: WZ.Space.space8)
                             Text(":\(image.shortcode):").font(.wizard(WZ.FontSize.md))
-                        case .room(let name, let avatarUrl, let detail, _):
-                            AvatarView(name: name, url: avatarUrl, size: WZ.SizeAvatar.sm)
+                        case .room(let id, let name, let avatarUrl, let detail, _):
+                            AvatarView(name: name, url: avatarUrl, id: id, size: WZ.SizeAvatar.sm)
                             Text(name).font(.wizard(WZ.FontSize.md, .medium))
                             if let detail { Text(detail).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.textMuted) }
                         case .command(let name, let description):
@@ -704,7 +704,7 @@ struct ComposerView: View {
             let name = member.displayName.map { "@" + $0 } ?? member.userId
             mentions[name] = member.userId
             draft += name + " "
-        case .room(let name, _, _, let link):
+        case .room(_, let name, _, _, let link):
             let label = "#" + name
             roomLinks[label] = link
             draft += label + " "

@@ -143,7 +143,7 @@ private fun SettingsRoot(isTab: Boolean, onDismiss: (() -> Unit)?, open: (Settin
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
                 ) {
-                    Avatar(name, session.avatarUrl, size = WZ.SizeAvatar.lg, presenceOf = session.userId)
+                    Avatar(name, session.avatarUrl, size = WZ.SizeAvatar.lg, presenceOf = session.userId, id = session.userId)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(WZ.Space.space1)) {
                         Text(
                             name,
@@ -200,7 +200,7 @@ private fun AccountSwitcher(onLogout: () -> Unit) {
                     },
                     leadingIcon = {
                         val saved = remember(account.userId) { SessionStore.savedAvatar(account.userId) }
-                        Avatar(account.displayName ?: account.userId, account.avatarUrl, size = WZ.SizeAvatar.sm, fallback = saved)
+                        Avatar(account.displayName ?: account.userId, account.avatarUrl, size = WZ.SizeAvatar.sm, fallback = saved, id = account.userId)
                     },
                     trailingIcon = if (isOpen) {
                         { PhIcon("check", tint = theme.control) }

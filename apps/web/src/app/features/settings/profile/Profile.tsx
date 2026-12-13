@@ -43,7 +43,12 @@ export function ProfileSettings() {
   const userId = profile?.userId ?? null;
   const { banner, saveBanner, removeBanner } = useUserBanner(client, userId);
   const { data: bannerSrc } = useUserBannerBlob(client, banner?.mxc);
-  const bannerGradient = useBannerGradient(client, profile?.avatarUrl, profile?.displayName ?? '');
+  const bannerGradient = useBannerGradient(
+    client,
+    profile?.avatarUrl,
+    profile?.displayName ?? '',
+    userId
+  );
 
   const statusText = useUserStatusText(client, userId);
   const openStatusDialog = useSetAtom(customStatusDialogOpenAtom);
@@ -208,6 +213,7 @@ export function ProfileSettings() {
             >
               <Avatar
                 name={profile.displayName}
+                id={profile.userId}
                 mxcUrl={profile.avatarUrl}
                 client={client}
                 size="fill"

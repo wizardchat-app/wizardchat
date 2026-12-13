@@ -168,6 +168,7 @@ function PinnedItem({ client, roomId, timeline, event, canUnpin, onJumpTo }: Pin
     <div className={css.item}>
       <Avatar
         name={senderName}
+        id={senderId}
         mxcUrl={member?.avatarUrl ?? event.senderAvatar}
         client={client}
         size="sm"

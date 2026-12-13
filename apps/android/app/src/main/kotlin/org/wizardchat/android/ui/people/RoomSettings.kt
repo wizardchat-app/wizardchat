@@ -300,7 +300,7 @@ fun RoomSettingsSheet(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(WZ.Space.space4),
                         ) {
-                            AvatarWithBadge(room.displayName, avatarUrl, canEditAvatar, saving, pickAvatar, initial = !room.isDirect)
+                            AvatarWithBadge(room.displayName, avatarUrl, canEditAvatar, saving, pickAvatar, initial = !room.isDirect, id = room.id)
                             if (room.isDirect && canEditAvatar && hasCustomAvatar) {
                                 BarTextButton(tr("room.settings.general.resetAvatar"), { confirmResetAvatar = true }, enabled = !saving)
                             }
@@ -481,9 +481,9 @@ fun RoomSettingsSheet(
 }
 
 @Composable
-private fun RoomAvatar(name: String, url: String?, canEdit: Boolean, onPick: () -> Unit, cornerRadius: Dp?, initial: Boolean) {
+private fun RoomAvatar(name: String, url: String?, canEdit: Boolean, onPick: () -> Unit, cornerRadius: Dp?, initial: Boolean, id: String?) {
     if (!canEdit) {
-        Avatar(name, url, WZ.SizeAvatar.xl, cornerRadius, initial = initial)
+        Avatar(name, url, WZ.SizeAvatar.xl, cornerRadius, initial = initial, id = id)
         return
     }
     val label = tr("room.info.changePicture")
@@ -493,7 +493,7 @@ private fun RoomAvatar(name: String, url: String?, canEdit: Boolean, onPick: () 
             .clickable(onClick = onPick)
             .semantics { contentDescription = label },
     ) {
-        Avatar(name, url, WZ.SizeAvatar.xl, cornerRadius, initial = initial)
+        Avatar(name, url, WZ.SizeAvatar.xl, cornerRadius, initial = initial, id = id)
     }
 }
 
@@ -509,9 +509,10 @@ internal fun AvatarWithBadge(
     badgeSize: Dp = WZ.Space.space9,
     bordered: Boolean = true,
     initial: Boolean = false,
+    id: String? = null,
 ) {
     Box {
-        RoomAvatar(name, url, canEdit, onPick, cornerRadius, initial)
+        RoomAvatar(name, url, canEdit, onPick, cornerRadius, initial, id)
         if (canEdit) {
             CameraBadge(
                 saving,

@@ -10,6 +10,7 @@ import {
   prettifyLinksAtom,
   markdownAtom,
   showRoomAvatarsAtom,
+  avatarPlaceholderAtom,
   showLastMessageAtom,
   mergeHomeAndDmsAtom,
   showPresenceDotsAtom,
@@ -40,7 +41,7 @@ import { markdownToHtml } from '@/util/markdownToHtml';
 import * as timelineCss from '@/app/features/timeline/Timeline.css';
 import * as css from './Appearance.css';
 import * as layoutCss from '../Settings.css';
-import type { RoleColors } from '@wizardchat/core';
+import type { AvatarPlaceholder, RoleColors } from '@wizardchat/core';
 import { RoleDot } from '@/app/features/room/RoleBits';
 import { shownRoleColor } from '@/app/features/room/roles';
 import { appliedThemeColorsAtom } from '@/theme/appliedColors';
@@ -56,6 +57,7 @@ interface PreviewMessageProps {
   isOwn: boolean;
   alignRight?: boolean;
   senderName: string;
+  senderId?: string | null;
   senderAvatar?: string | null;
   html: string;
   time: string;
@@ -66,6 +68,7 @@ function PreviewMessage({
   isOwn,
   alignRight,
   senderName,
+  senderId,
   senderAvatar,
   html,
   time,
@@ -115,6 +118,7 @@ function PreviewMessage({
           <div className={timelineCss.msgAvatarCol}>
             <Avatar
               name={senderName}
+              id={senderId}
               mxcUrl={senderAvatar}
               client={client}
               size="sm"
@@ -204,6 +208,7 @@ function ChatPreview({
         isOwn
         alignRight={layout === 'classic' && alignOwnRight}
         senderName={myName}
+        senderId={myId}
         senderAvatar={me?.avatarUrl}
         html={ownHtml}
         time={time(1)}
@@ -220,6 +225,7 @@ export function Appearance() {
   const [prettifyLinks, setPrettifyLinks] = useAtom(prettifyLinksAtom);
   const [markdown, setMarkdown] = useAtom(markdownAtom);
   const [showRoomAvatars, setShowRoomAvatars] = useAtom(showRoomAvatarsAtom);
+  const [avatarPlaceholder, setAvatarPlaceholder] = useAtom(avatarPlaceholderAtom);
   const [showLastMessage, setShowLastMessage] = useAtom(showLastMessageAtom);
   const [mergeHomeAndDms, setMergeHomeAndDms] = useAtom(mergeHomeAndDmsAtom);
   const [showPresenceDots, setShowPresenceDots] = useAtom(showPresenceDotsAtom);
@@ -324,6 +330,22 @@ export function Appearance() {
               { value: 'off', label: t('settings.appearance.roleColorsOff') },
             ]}
             onChange={setRoleColors}
+          />
+        </div>
+        <div className={layoutCss.settingRow}>
+          <div className={layoutCss.settingInfo}>
+            <span className={layoutCss.settingLabel}>
+              {t('settings.appearance.avatarPlaceholder')}
+            </span>
+          </div>
+          <Select<AvatarPlaceholder>
+            aria-label={t('settings.appearance.avatarPlaceholder')}
+            value={avatarPlaceholder}
+            options={[
+              { value: 'hat', label: t('settings.appearance.avatarPlaceholderHat') },
+              { value: 'letter', label: t('settings.appearance.avatarPlaceholderLetter') },
+            ]}
+            onChange={setAvatarPlaceholder}
           />
         </div>
         <ToggleRow

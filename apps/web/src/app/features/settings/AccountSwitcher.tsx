@@ -96,6 +96,7 @@ function AccountAvatar({ userId }: { userId: string }) {
   return (
     <Avatar
       name={profile?.displayName || stored?.displayName || localpart(userId)}
+      id={userId}
       mxcUrl={profile ? (profile.avatarUrl ?? null) : (stored?.avatarUrl ?? null)}
       client={client}
       size="xs"

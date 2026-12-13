@@ -735,9 +735,9 @@ private fun FloatingPip(
 }
 
 @Composable
-internal fun Backdrop(name: String, avatarUrl: String?, modifier: Modifier = Modifier) {
+internal fun Backdrop(name: String, avatarUrl: String?, modifier: Modifier = Modifier, id: String? = null) {
     BoxWithConstraints(modifier.fillMaxSize().background(theme.bgTertiary), contentAlignment = Alignment.Center) {
-        Avatar(name, avatarUrl, min(max(maxWidth.value, maxHeight.value), 1200f).dp, modifier = Modifier.blur(60.dp).alpha(0.55f))
+        Avatar(name, avatarUrl, min(max(maxWidth.value, maxHeight.value), 1200f).dp, modifier = Modifier.blur(60.dp).alpha(0.55f), id = id)
         Box(Modifier.fillMaxSize().background(theme.bgTertiary.copy(alpha = 0.5f)))
     }
 }
@@ -794,7 +794,7 @@ private fun PersonTile(
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        Backdrop(label, avatarUrl)
+        Backdrop(label, avatarUrl, id = participant.userId)
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(WZ.Space.space5),
@@ -810,7 +810,7 @@ private fun PersonTile(
                 label = "halo",
             )
             Box(Modifier.border(WZ.BorderWidth.thick, halo, CircleShape).padding(WZ.Space.space3)) {
-                Avatar(label, avatarUrl, avatarSize, modifier = Modifier.alpha(if (participant.connected) 1f else 0.5f))
+                Avatar(label, avatarUrl, avatarSize, modifier = Modifier.alpha(if (participant.connected) 1f else 0.5f), id = participant.userId)
             }
             if (style == TileStyle.Full) {
                 Row(
@@ -954,7 +954,7 @@ private fun ScreenTile(
     ) {
         when {
             participant.isLocal && !calls.showOwnScreen -> {
-                Backdrop(name, avatarUrl)
+                Backdrop(name, avatarUrl, id = participant.userId)
                 Column(
                     Modifier.padding(WZ.Space.space6),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -967,9 +967,9 @@ private fun ScreenTile(
                 }
             }
             !participant.watchingScreen -> {
-                Backdrop(name, avatarUrl)
+                Backdrop(name, avatarUrl, id = participant.userId)
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(WZ.Space.space5)) {
-                    if (!compact) Avatar(name, avatarUrl, WZ.SizeAvatar.lg)
+                    if (!compact) Avatar(name, avatarUrl, WZ.SizeAvatar.lg, id = participant.userId)
                     val watchLabel = tr("call.watchStream")
                     Row(
                         Modifier
@@ -1105,7 +1105,7 @@ private fun CallingView(room: RoomSummary, local: CallParticipantInfo?, insets: 
     var lastCamera by remember { mutableStateOf(camera) }
     if (camera != null) lastCamera = camera
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Backdrop(name, avatar)
+        Backdrop(name, avatar, id = room.dmUserId ?: room.id)
         AnimatedVisibility(camera != null, Modifier.fillMaxSize(), enter = fadeIn(), exit = fadeOut()) {
             Box(Modifier.fillMaxSize()) {
                 lastCamera?.let { track ->
@@ -1123,7 +1123,7 @@ private fun CallingView(room: RoomSummary, local: CallParticipantInfo?, insets: 
             verticalArrangement = Arrangement.spacedBy(WZ.Space.space6),
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Avatar(name, avatar, WZ.SizeAvatar.xxl)
+                Avatar(name, avatar, WZ.SizeAvatar.xxl, id = room.dmUserId ?: room.id)
                 if (calls.ring == CallManager.RingState.ringing) {
                     val pulse = rememberInfiniteTransition(label = "pulse")
                     val progress by pulse.animateFloat(0f, 1f, infiniteRepeatable(tween(1400, easing = LinearEasing), RepeatMode.Restart), label = "ring")
@@ -1183,7 +1183,7 @@ private fun VolumeSheet(roomId: String, userId: String) {
         verticalArrangement = Arrangement.spacedBy(WZ.Space.space6),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5), verticalAlignment = Alignment.CenterVertically) {
-            Avatar(profile.name ?: userId, profile.avatarUrl, WZ.SizeAvatar.md)
+            Avatar(profile.name ?: userId, profile.avatarUrl, WZ.SizeAvatar.md, id = userId)
             Text(
                 profile.name ?: userId,
                 style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold),

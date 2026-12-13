@@ -57,6 +57,7 @@ function ProfileNameLink({
     <span className={css.systemMsgInlineName}>
       <Avatar
         name={name}
+        id={userId}
         mxcUrl={avatarUrl}
         client={client}
         size="xs"
@@ -173,6 +174,7 @@ export function SystemMessageDisplay({ event, senderName, client, roomId }: Syst
     <div className={css.systemMsgRow}>
       <Avatar
         name={subjectName}
+        id={subjectId}
         mxcUrl={subjectAvatar}
         client={client}
         size="xs"

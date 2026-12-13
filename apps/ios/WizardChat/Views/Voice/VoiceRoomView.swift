@@ -348,7 +348,7 @@ struct CallBar: View {
     }
 
     private func artwork(_ room: RoomSummary) -> some View {
-        AvatarView(name: room.displayName, url: room.avatarUrl,
+        AvatarView(name: room.displayName, url: room.avatarUrl, id: room.avatarId,
                    size: compact ? WZ.SizeAvatar.sm : WZ.SizeControl.md, cornerRadius: WZ.Radius.md)
             .accessibilityHidden(true)
     }
@@ -404,7 +404,7 @@ struct ParticipantRow: View {
 
     var body: some View {
         HStack(spacing: WZ.Space.space5) {
-            AvatarView(name: name ?? userId, url: avatarUrl, size: WZ.SizeAvatar.md)
+            AvatarView(name: name ?? userId, url: avatarUrl, id: userId, size: WZ.SizeAvatar.md)
             Text(name ?? userId)
                 .font(.wizard(WZ.FontSize.lg, .medium))
                 .foregroundStyle(theme.textPrimary)
@@ -451,7 +451,7 @@ private struct MiniAvatar: View {
     @State private var url: String?
 
     var body: some View {
-        AvatarView(name: name ?? userId, url: url, size: WZ.SizeAvatar.xs)
+        AvatarView(name: name ?? userId, url: url, id: userId, size: WZ.SizeAvatar.xs)
             .task(id: userId) {
                 let profile = await session.memberProfile(userId, in: roomId)
                 name = profile.name

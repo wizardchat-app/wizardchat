@@ -150,7 +150,7 @@ private struct EntryRow: View {
 
     var body: some View {
         HStack(spacing: WZ.Space.space5) {
-            AvatarView(name: entry.displayName ?? entry.userId, url: entry.avatarUrl, size: WZ.SizeAvatar.md)
+            AvatarView(name: entry.displayName ?? entry.userId, url: entry.avatarUrl, id: entry.userId, size: WZ.SizeAvatar.md)
             VStack(alignment: .leading, spacing: WZ.Space.space0) {
                 Text(entry.displayName ?? entry.userId)
                     .font(.wizard(WZ.FontSize.lg, .medium))
@@ -179,7 +179,7 @@ private struct MemberRow: View {
 
     var body: some View {
         HStack(spacing: WZ.Space.space5) {
-            AvatarView(name: member.displayName ?? member.userId, url: member.avatarUrl, size: WZ.SizeAvatar.md,
+            AvatarView(name: member.displayName ?? member.userId, url: member.avatarUrl, id: member.userId, size: WZ.SizeAvatar.md,
                        presenceOf: member.isInvite ? nil : member.userId)
             VStack(alignment: .leading, spacing: WZ.Space.space0) {
                 RoleNameLabel(name: member.displayName ?? member.userId, role: member.isInvite ? nil : role,
@@ -253,7 +253,7 @@ struct UserProfileSheet: View {
             ThemedList {
                 Section {
                     VStack(spacing: WZ.Space.space4) {
-                        AvatarView(name: name ?? userId, url: avatarUrl, size: WZ.SizeAvatar.xl,
+                        AvatarView(name: name ?? userId, url: avatarUrl, id: userId, size: WZ.SizeAvatar.xl,
                                    presenceOf: userId, presenceRing: theme.groupedBackground)
                         HStack(spacing: WZ.Space.space2) {
                             if let dot = theme.roleDot(role, mode: prefs.roleColors) {
@@ -601,7 +601,7 @@ private struct MutualRoomsList: View {
                     ForEach(group.rooms, id: \.roomId) { room in
                         Button { open(room) } label: {
                             HStack(spacing: WZ.Space.space4) {
-                                AvatarView(name: room.name ?? room.roomId, url: room.avatarUrl, size: WZ.SizeAvatar.sm, initial: true)
+                                AvatarView(name: room.name ?? room.roomId, url: room.avatarUrl, id: room.roomId, size: WZ.SizeAvatar.sm, initial: true)
                                 Text(room.name ?? room.roomId)
                                     .font(.wizard(WZ.FontSize.lg))
                                     .foregroundStyle(theme.textPrimary)
@@ -689,7 +689,7 @@ struct UserPickerView: View {
                                 ForEach(selected, id: \.userId) { user in
                                     Button { toggle(user) } label: {
                                         HStack(spacing: WZ.Space.space3) {
-                                            AvatarView(name: user.displayName ?? user.userId, url: user.avatarUrl, size: WZ.SizeAvatar.xs)
+                                            AvatarView(name: user.displayName ?? user.userId, url: user.avatarUrl, id: user.userId, size: WZ.SizeAvatar.xs)
                                             Text(user.displayName ?? user.userId).font(.wizard(WZ.FontSize.md, .medium))
                                             Image("ph-x-regular").font(.system(size: WZ.SizeIcon.xs, weight: .bold))
                                         }
@@ -770,7 +770,7 @@ struct UserPickerView: View {
     private func row(_ user: UserResult) -> some View {
         Button { pick(user) } label: {
             HStack(spacing: WZ.Space.space5) {
-                AvatarView(name: user.displayName ?? user.userId, url: user.avatarUrl, size: WZ.SizeAvatar.md)
+                AvatarView(name: user.displayName ?? user.userId, url: user.avatarUrl, id: user.userId, size: WZ.SizeAvatar.md)
                 VStack(alignment: .leading, spacing: WZ.Space.space0) {
                     Text(user.displayName ?? user.userId)
                         .font(.wizard(WZ.FontSize.lg, .medium)).foregroundStyle(theme.textPrimary)

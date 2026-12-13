@@ -200,7 +200,13 @@ function SubspaceCategoryHeader({
         aria-expanded={!isClosed}
       >
         {showAvatar && !item.isRoot && (
-          <Avatar name={item.name} mxcUrl={item.avatarMxc} client={client ?? undefined} size="xs" />
+          <Avatar
+            name={item.name}
+            id={item.roomId}
+            mxcUrl={item.avatarMxc}
+            client={client ?? undefined}
+            size="xs"
+          />
         )}
         <span className={css.subspaceName}>{item.isRoot ? 'Rooms' : <bdi>{item.name}</bdi>}</span>
         <CaretDownIcon

@@ -241,7 +241,7 @@ struct RolesPermissionsView: View {
                 ForEach(staff, id: \.userId) { member in
                     Button { selected = member.userId } label: {
                         HStack(spacing: WZ.Space.space5) {
-                            AvatarView(name: member.displayName ?? member.userId, url: member.avatarUrl, size: WZ.SizeAvatar.sm)
+                            AvatarView(name: member.displayName ?? member.userId, url: member.avatarUrl, id: member.userId, size: WZ.SizeAvatar.sm)
                             Text(member.displayName ?? member.userId)
                                 .foregroundStyle(theme.textPrimary)
                                 .lineLimit(1)

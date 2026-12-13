@@ -136,7 +136,7 @@ struct RoomPreviewView: View {
 
     private var details: some View {
         VStack(spacing: WZ.Space.space4) {
-            AvatarView(name: name, url: room?.avatarUrl, size: WZ.SizeAvatar.xl,
+            AvatarView(name: name, url: room?.avatarUrl, id: room?.id, size: WZ.SizeAvatar.xl,
                        cornerRadius: isSpace ? WizardTheme.radiusMd : nil, initial: true)
             VStack(spacing: WZ.Space.space1) {
                 Text(name)
@@ -223,7 +223,7 @@ struct RoomPreviewView: View {
             }
             ForEach(children, id: \.id) { child in
                 HStack(spacing: WZ.Space.space4) {
-                    AvatarView(name: child.name, url: child.avatarUrl, size: WZ.SizeAvatar.md,
+                    AvatarView(name: child.name, url: child.avatarUrl, id: child.id, size: WZ.SizeAvatar.md,
                                cornerRadius: WizardTheme.radiusSm, initial: true)
                     VStack(alignment: .leading, spacing: WZ.Space.space0) {
                         Text(child.name)

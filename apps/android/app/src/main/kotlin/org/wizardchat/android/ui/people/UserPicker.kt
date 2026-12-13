@@ -252,7 +252,7 @@ private fun SelectedChip(user: UserResult, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3),
     ) {
-        Avatar(user.displayName ?: user.userId, user.avatarUrl, WZ.SizeAvatar.xs)
+        Avatar(user.displayName ?: user.userId, user.avatarUrl, WZ.SizeAvatar.xs, id = user.userId)
         Text(user.displayName ?: user.userId, style = wizardFont(WZ.FontSize.md, FontWeight.Medium), color = theme.textPrimary)
         PhIcon("x", PhWeight.bold, size = WZ.SizeIcon.xs, tint = theme.textPrimary)
     }

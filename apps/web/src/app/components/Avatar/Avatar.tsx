@@ -1,12 +1,12 @@
 import { useCallback, memo } from 'react';
 import type { WizardClient as MatrixClient } from '@wizardchat/core';
 import { useAtomValue } from 'jotai';
-import { showPresenceDotsAtom } from '@/app/store/atoms/settings';
+import { avatarPlaceholderAtom, showPresenceDotsAtom } from '@/app/store/atoms/settings';
 import type { PresenceState } from '@/app/store/atoms';
 import { useAvatarBlobUrl } from './useAvatarBlobUrl';
 import { mediaBlobCacheKey } from './fetchMediaBlobUrl';
 import { getCachedBlobUrl } from '@/app/features/timeline/message/mediaCache';
-import { getInitialAndHue } from './avatarHue';
+import { avatarColor, avatarLetter } from './avatarHue';
 import { WizardMark } from './WizardMark';
 import { Tooltip } from '@/app/components/Tooltip';
 import * as css from './Avatar.css';
@@ -48,6 +48,7 @@ const PRESENCE_COLOR_CLASS: Record<PresenceState, string> = {
 
 interface Props {
   name: string;
+  id?: string | null;
   mxcUrl?: string | null;
   src?: string | null;
   client?: MatrixClient | null;
@@ -62,6 +63,7 @@ interface Props {
 
 export const Avatar = memo(function Avatar({
   name,
+  id,
   mxcUrl,
   src,
   client,
@@ -73,7 +75,6 @@ export const Avatar = memo(function Avatar({
   onAvatarClick,
   placeholder = 'initial',
 }: Props) {
-  const { initial, hue } = getInitialAndHue(name);
   const pixels = THUMBNAIL_PIXELS[size];
   const { data: sharpSrc, refetch } = useAvatarBlobUrl(mxcUrl, client, pixels);
   const imgSrc =
@@ -106,6 +107,8 @@ export const Avatar = memo(function Avatar({
     : { className: wrapClass };
 
   const showDots = useAtomValue(showPresenceDotsAtom);
+  const placeholderStyle = useAtomValue(avatarPlaceholderAtom);
+  const hat = placeholder === 'logo' && placeholderStyle === 'hat';
   const dot =
     presence && showDots ? (
       onPresenceDotClick ? (
@@ -143,10 +146,10 @@ export const Avatar = memo(function Avatar({
     <div {...wrapProps}>
       <div
         className={combinedClass}
-        style={{ backgroundColor: `hsl(${hue}, 60%, 42%)` }}
+        style={{ backgroundColor: avatarColor(id, name) }}
         aria-label={name}
       >
-        {placeholder === 'logo' ? <WizardMark className={css.placeholderMark} /> : initial}
+        {hat ? <WizardMark className={css.placeholderMark} /> : avatarLetter(name)}
       </div>
       {dot}
     </div>

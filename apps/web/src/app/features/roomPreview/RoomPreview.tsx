@@ -81,6 +81,7 @@ function PreviewBody({ state }: { state: RoomPreviewState }) {
                 <li key={child.id} className={css.childRow}>
                   <Avatar
                     name={child.name}
+                    id={child.id}
                     mxcUrl={child.avatarUrl}
                     client={state.client ?? undefined}
                     size="sm"

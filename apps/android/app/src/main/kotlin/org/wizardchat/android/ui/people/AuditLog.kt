@@ -162,7 +162,7 @@ private fun AuditRow(item: AuditItem, session: MatrixSession, person: (String) -
         Modifier.fillMaxWidth().padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space4),
         horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
     ) {
-        Avatar(actorName, actorAvatar, WZ.SizeAvatar.sm)
+        Avatar(actorName, actorAvatar, WZ.SizeAvatar.sm, id = item.actorId)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(WZ.Space.space1)) {
             item.lines.forEach { line ->
                 Text(sentence(line, actorName, session, person), style = wizardFont(WZ.FontSize.md), color = theme.textSecondary)

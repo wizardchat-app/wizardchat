@@ -29,6 +29,7 @@ export function ReactionDetails({ client, emoji, shortcode, reactors }: Reaction
           <li key={reactor.userId} className={css.reactionDetailsRow}>
             <Avatar
               name={reactor.name}
+              id={reactor.userId}
               mxcUrl={reactor.avatarUrl}
               client={client}
               size="sm"

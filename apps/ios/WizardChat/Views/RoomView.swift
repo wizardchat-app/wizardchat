@@ -764,7 +764,7 @@ struct RoomTitle: View {
         VStack(alignment: .leading, spacing: WZ.Space.space0) {
             HStack(spacing: prefs.showRoomAvatars ? WZ.Space.space3 : WZ.Space.space1) {
                 if prefs.showRoomAvatars {
-                    AvatarView(name: room.displayName, url: room.avatarUrl, size: WZ.SizeAvatar.sm, initial: !room.isDirect)
+                    AvatarView(name: room.displayName, url: room.avatarUrl, id: room.avatarId, size: WZ.SizeAvatar.sm, initial: !room.isDirect)
                 } else if !room.isDirect {
                     Image(room.isVoice ? "ph-speaker-high-regular" : "ph-hash-straight-regular")
                         .font(.system(size: WZ.SizeIcon.xs, weight: .semibold))
@@ -787,7 +787,7 @@ private struct TimelineStart: View {
 
     var body: some View {
         VStack(spacing: WZ.Space.space4) {
-            AvatarView(name: room.displayName, url: room.avatarUrl, size: WZ.SizeAvatar.xl, initial: !room.isDirect)
+            AvatarView(name: room.displayName, url: room.avatarUrl, id: room.avatarId, size: WZ.SizeAvatar.xl, initial: !room.isDirect)
                 .padding(.bottom, WZ.Space.space2)
             Text(room.title)
                 .italic(room.isEmpty)
@@ -899,7 +899,7 @@ struct MessageRow: View {
             } else if entry.isGrouped || alignRight {
                 Color.clear.frame(width: WZ.SizeAvatar.md, height: WZ.Space.space0)
             } else {
-                AvatarView(name: entry.senderName, url: entry.senderAvatarUrl, size: WZ.SizeAvatar.md)
+                AvatarView(name: entry.senderName, url: entry.senderAvatarUrl, id: entry.sender, size: WZ.SizeAvatar.md)
                     .padding(.top, WZ.Space.space1)
                     .onTapGesture { actions?.openProfile(entry.sender) }
                     .accessibilityAddTraits(.isButton)

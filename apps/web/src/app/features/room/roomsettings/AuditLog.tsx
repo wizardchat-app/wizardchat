@@ -171,6 +171,7 @@ export function AuditLogPanel({ roomId, client }: { roomId: string; client: Wiza
                 <div key={item.id} className={css.row}>
                   <Avatar
                     name={actor.name}
+                    id={item.actorId}
                     mxcUrl={actor.avatar}
                     client={client}
                     size="sm"

@@ -34,6 +34,7 @@ enum class LinkPreviews { off, unencrypted, all }
 enum class PresenceOverride { auto, online, unavailable, offline }
 enum class TimeFormat { automatic, twelveHour, twentyFourHour }
 enum class RoleColorMode { names, dot, off }
+enum class AvatarPlaceholderStyle { hat, letter }
 
 /** Settings on this device, and the ones synced through account data */
 class AppPreferences(context: Context) {
@@ -65,6 +66,9 @@ class AppPreferences(context: Context) {
     var prettifyLinks by pref(defaults.getBoolean("prettifyLinks", false), synced = true) { putBoolean("prettifyLinks", it) }
     var themedAppIcon by pref(defaults.getBoolean("themedAppIcon", false), synced = true) { putBoolean("themedAppIcon", it) }
     var showRoomAvatars by pref(defaults.getBoolean("showRoomAvatars", true), synced = true) { putBoolean("showRoomAvatars", it) }
+    var avatarPlaceholder by pref(enumPref("avatarPlaceholder", AvatarPlaceholderStyle.hat), synced = true) {
+        putString("avatarPlaceholder", it.name)
+    }
     var showLastMessage by pref(defaults.getBoolean("showLastMessage", false), synced = true) { putBoolean("showLastMessage", it) }
     var mergeHomeAndDms by pref(defaults.getBoolean("mergeHomeAndDms", false), synced = true) { putBoolean("mergeHomeAndDms", it) }
     var sortRoomsByActivity by pref(defaults.getBoolean("sortRoomsByActivity", false), synced = true) { putBoolean("sortRoomsByActivity", it) }
@@ -180,6 +184,7 @@ class AppPreferences(context: Context) {
             prettifyLinks = prettifyLinks,
             linkPreviews = linkPreviews.name,
             showRoomAvatars = showRoomAvatars,
+            avatarPlaceholder = avatarPlaceholder.name,
             mergeHomeAndDms = mergeHomeAndDms,
             sortRoomsByActivity = sortRoomsByActivity,
             showPresenceDots = showPresenceDots,
@@ -227,6 +232,7 @@ class AppPreferences(context: Context) {
             settings.prettifyLinks?.let { if (it != prettifyLinks) prettifyLinks = it }
             settings.linkPreviews?.let { enumOf<LinkPreviews>(it) }?.let { if (it != linkPreviews) linkPreviews = it }
             settings.showRoomAvatars?.let { if (it != showRoomAvatars) showRoomAvatars = it }
+            settings.avatarPlaceholder?.let { enumOf<AvatarPlaceholderStyle>(it) }?.let { if (it != avatarPlaceholder) avatarPlaceholder = it }
             settings.mergeHomeAndDms?.let { if (it != mergeHomeAndDms) mergeHomeAndDms = it }
             settings.sortRoomsByActivity?.let { if (it != sortRoomsByActivity) sortRoomsByActivity = it }
             settings.showPresenceDots?.let { if (it != showPresenceDots) showPresenceDots = it }

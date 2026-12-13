@@ -894,7 +894,7 @@ private struct ReceiptAvatar: View {
     @State private var url: String?
 
     var body: some View {
-        AvatarView(name: name ?? userId, url: url, size: size)
+        AvatarView(name: name ?? userId, url: url, id: userId, size: size)
             .task(id: userId) {
                 let profile = await session.memberProfile(userId, in: roomId)
                 name = profile.name

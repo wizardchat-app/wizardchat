@@ -54,6 +54,7 @@ import org.wizardchat.android.ui.CountBadge
 import org.wizardchat.android.ui.MentionBadge
 import org.wizardchat.android.ui.UnreadDot
 import org.wizardchat.android.ui.WizardSheet
+import org.wizardchat.android.ui.avatarId
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
 import org.wizardchat.android.ui.tr
@@ -280,7 +281,7 @@ private fun Empty(text: String, icon: String) {
 @Composable
 private fun RoomAvatar(room: RoomSummary) {
     Box {
-        Avatar(room.displayName, room.avatarUrl, WZ.SizeAvatar.md, initial = !room.isDirect)
+        Avatar(room.displayName, room.avatarUrl, WZ.SizeAvatar.md, initial = !room.isDirect, id = room.avatarId)
         if (!room.isDirect) {
             Box(
                 Modifier

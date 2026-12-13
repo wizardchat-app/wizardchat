@@ -415,7 +415,7 @@ private struct RailSidebar: View {
             if !suppressTap { select(.space(space.id)) }
         } label: {
             RailItem(unread: roomList.unreadState(of: .space(space.id)), selected: selected && !lifted) {
-                AvatarView(name: space.name, url: space.avatarUrl, size: WZ.SizeAvatar.md, cornerRadius: WZ.Radius.lg, initial: true)
+                AvatarView(name: space.name, url: space.avatarUrl, id: space.id, size: WZ.SizeAvatar.md, cornerRadius: WZ.Radius.lg, initial: true)
             }
         }
         .buttonStyle(.plain)
@@ -545,7 +545,7 @@ private struct RailUserPanel: View {
         HStack(spacing: WZ.Space.space4) {
             HStack(spacing: WZ.Space.space4) {
                 let name = session.displayName ?? session.userId ?? ""
-                AvatarView(name: name, url: session.avatarUrl, size: WZ.SizeAvatar.md, presenceOf: session.userId,
+                AvatarView(name: name, url: session.avatarUrl, id: session.userId, size: WZ.SizeAvatar.md, presenceOf: session.userId,
                            presenceRing: theme.bgTertiary)
                 VStack(alignment: .leading, spacing: WZ.Space.space1) {
                     Text(name)

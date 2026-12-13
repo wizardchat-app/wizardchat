@@ -37,6 +37,7 @@ function UserRow({
     >
       <Avatar
         name={suggestion.displayName}
+        id={suggestion.userId}
         mxcUrl={suggestion.avatarMxc}
         client={client}
         size="sm"

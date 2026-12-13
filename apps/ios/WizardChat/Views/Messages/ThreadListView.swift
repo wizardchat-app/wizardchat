@@ -97,7 +97,7 @@ private struct ThreadRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: WZ.Space.space5) {
-            AvatarView(name: name ?? thread.sender, url: avatarUrl, size: WZ.SizeAvatar.sm)
+            AvatarView(name: name ?? thread.sender, url: avatarUrl, id: thread.sender, size: WZ.SizeAvatar.sm)
             VStack(alignment: .leading, spacing: WZ.Space.space1) {
                 HStack(spacing: WZ.Space.space3) {
                     Text(name ?? thread.sender)

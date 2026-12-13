@@ -228,6 +228,7 @@ function IgnoredUserRow({
     <div className={css.permRow}>
       <Avatar
         name={name}
+        id={userId}
         mxcUrl={user?.avatarUrl}
         client={client ?? undefined}
         size="sm"

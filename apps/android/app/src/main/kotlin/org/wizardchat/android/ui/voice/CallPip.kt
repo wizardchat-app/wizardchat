@@ -84,7 +84,7 @@ fun CallPipContent(modifier: Modifier = Modifier) {
         val avatarUrl = participant.avatarUrl ?: profile.avatarUrl
         val track = if (featured.screen) participant.screenTrack else participant.cameraTrack
 
-        Backdrop(name, avatarUrl)
+        Backdrop(name, avatarUrl, id = participant.userId)
         if (track != null) {
             CallVideoView(
                 track,
@@ -99,7 +99,7 @@ fun CallPipContent(modifier: Modifier = Modifier) {
                     .border(WZ.BorderWidth.thick, if (participant.speaking) theme.success else Color.Transparent, CircleShape)
                     .padding(WZ.Space.space2),
             ) {
-                Avatar(name, avatarUrl, WZ.SizeAvatar.lg)
+                Avatar(name, avatarUrl, WZ.SizeAvatar.lg, id = participant.userId)
             }
         }
         AnimatedContent(

@@ -183,6 +183,7 @@ export function PermissionsPanel({ roomId }: PermissionsPanelProps) {
     >
       <Avatar
         name={m.displayName}
+        id={m.userId}
         mxcUrl={m.avatarMxc}
         client={client}
         size="sm"
@@ -206,6 +207,7 @@ export function PermissionsPanel({ roomId }: PermissionsPanelProps) {
     >
       <Avatar
         name={m.displayName}
+        id={m.userId}
         mxcUrl={m.avatarMxc}
         client={client}
         size="sm"
@@ -229,6 +231,7 @@ export function PermissionsPanel({ roomId }: PermissionsPanelProps) {
     >
       <Avatar
         name={m.displayName}
+        id={m.userId}
         mxcUrl={m.avatarMxc}
         client={client}
         size="sm"

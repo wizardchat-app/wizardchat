@@ -72,7 +72,7 @@ struct SettingsView: View {
                     NavigationLink(value: Page.profile) {
                         HStack(spacing: WZ.Space.space5) {
                             let name = session.displayName ?? session.userId ?? ""
-                            AvatarView(name: name, url: session.avatarUrl, size: WZ.SizeAvatar.lg, presenceOf: session.userId)
+                            AvatarView(name: name, url: session.avatarUrl, id: session.userId, size: WZ.SizeAvatar.lg, presenceOf: session.userId)
                             VStack(alignment: .leading, spacing: WZ.Space.space1) {
                                 Text(name)
                                     .font(.wizard(WZ.FontSize.xxl, .semibold))
@@ -161,6 +161,7 @@ private struct AccountSwitcher: View {
     let onLogout: () -> Void
     @EnvironmentObject private var session: MatrixSession
     @Environment(\.theme) private var theme
+    @Environment(\.avatarPlaceholder) private var avatarPlaceholder
     @State private var avatars: [String: UIImage] = [:]
 
     var body: some View {
@@ -203,14 +204,15 @@ private struct AccountSwitcher: View {
         }
         .listRowBackground(theme.groupedRow)
         .task { await session.refreshAccountProfiles() }
-        .task(id: "\(session.userId ?? "")|\(session.accounts.map { "\($0.userId)\($0.avatarUrl ?? "")" })") { await loadAvatars() }
+        .task(id: "\(session.userId ?? "")|\(session.accounts.map { "\($0.userId)\($0.avatarUrl ?? "")" })|\(avatarPlaceholder)") { await loadAvatars() }
     }
 
     private func loadAvatars() async {
         var first: [String: UIImage] = [:]
         for account in session.accounts {
-            if let image = await AvatarImage.circular(nil, name: account.displayName ?? account.userId, media: nil,
-                                                      theme: theme, side: WZ.SizeAvatar.sm,
+            if let image = await AvatarImage.circular(nil, name: account.displayName ?? account.userId, id: account.userId,
+                                                      media: nil, theme: theme, placeholder: avatarPlaceholder,
+                                                      side: WZ.SizeAvatar.sm,
                                                       fallback: SessionStore.savedAvatar(account.userId)) {
                 first[account.userId] = mark(image, for: account.userId)
             }

@@ -127,7 +127,12 @@ export function UserProfilePopup() {
   const { banner } = useUserBanner(client, profileState?.userId ?? null);
   const { data: bannerSrc } = useUserBannerBlob(client, banner?.mxc);
   const { data: avatarBlob } = useAvatarBlobUrl(profile?.avatarMxc, client);
-  const bannerGradient = useBannerGradient(client, profile?.avatarMxc, profile?.displayName ?? '');
+  const bannerGradient = useBannerGradient(
+    client,
+    profile?.avatarMxc,
+    profile?.displayName ?? '',
+    profileState?.userId
+  );
   const [bannerLightboxOpen, setBannerLightboxOpen] = useState(false);
 
   const showPresence = useAtomValue(presenceVisibleAtom);
@@ -569,6 +574,7 @@ export function UserProfilePopup() {
     <div className={css.avatarWrap} onClick={handleAvatarClick}>
       <Avatar
         name={profile.displayName}
+        id={profile.userId}
         mxcUrl={ownAvatarMxc}
         client={client ?? undefined}
         size="lg"

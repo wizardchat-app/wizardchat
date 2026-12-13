@@ -8,7 +8,6 @@ import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Shader
-import android.graphics.Typeface
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.app.Person
 import androidx.core.content.pm.ShortcutInfoCompat
@@ -16,7 +15,11 @@ import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.wizardchat.android.ui.theme.hueColor
+import org.wizardchat.android.WizardApplication
+import org.wizardchat.android.ui.avatarColor
+import org.wizardchat.android.ui.avatarId
+import org.wizardchat.android.ui.placeholderBitmap
+import org.wizardchat.android.ui.placeholderTheme
 import org.wizardchat.core.RoomSummary
 
 object ShareShortcuts {
@@ -27,11 +30,14 @@ object ShareShortcuts {
 
     suspend fun publish(context: Context, userId: String, rooms: List<RoomSummary>, media: MediaLoader?) {
         val top = rooms.take(minOf(MAX, ShortcutManagerCompat.getMaxShortcutCountPerActivity(context)))
-        val key = top.map { "${it.id}|${it.displayName}|${it.avatarUrl}" }
+        val prefs = WizardApplication.instance.prefs
+        val theme = placeholderTheme(context, prefs)
+        val style = prefs.avatarPlaceholder
+        val key = top.map { "${it.id}|${it.displayName}|${it.avatarUrl}|$style|${theme.avatarColor(it.id, it.displayName).toArgb()}" }
         if (key == published) return
         val shortcuts = top.map { room ->
             val avatar = room.avatarUrl?.let { media?.thumbnail(it) }
-            val icon = IconCompat.createWithBitmap(withContext(Dispatchers.Default) { icon(room.displayName, avatar) })
+            val icon = IconCompat.createWithBitmap(withContext(Dispatchers.Default) { icon(avatar) ?: placeholderBitmap(theme, style, room.avatarId, room.displayName, ICON_SIZE) })
             ShortcutInfoCompat.Builder(context, room.id)
                 .setShortLabel(room.displayName)
                 .setIcon(icon)
@@ -54,30 +60,18 @@ object ShareShortcuts {
         published = null
     }
 
-    private fun icon(name: String, avatar: Bitmap?): Bitmap {
+    private fun icon(avatar: Bitmap?): Bitmap? {
+        avatar ?: return null
         val bitmap = Bitmap.createBitmap(ICON_SIZE, ICON_SIZE, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
         val radius = ICON_SIZE / 2f
-        if (avatar != null) {
-            val scale = ICON_SIZE / minOf(avatar.width, avatar.height).toFloat()
-            val shader = BitmapShader(avatar, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
-                setLocalMatrix(Matrix().apply {
-                    setScale(scale, scale)
-                    postTranslate((ICON_SIZE - avatar.width * scale) / 2, (ICON_SIZE - avatar.height * scale) / 2)
-                })
-            }
-            canvas.drawCircle(radius, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.shader = shader })
-        } else {
-            canvas.drawCircle(radius, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = hueColor(name).toArgb() })
-            val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = android.graphics.Color.WHITE
-                textSize = ICON_SIZE * 0.4f
-                typeface = Typeface.DEFAULT_BOLD
-                textAlign = Paint.Align.CENTER
-            }
-            val letter = name.firstOrNull()?.uppercase() ?: "?"
-            canvas.drawText(letter, radius, radius - (text.descent() + text.ascent()) / 2, text)
+        val scale = ICON_SIZE / minOf(avatar.width, avatar.height).toFloat()
+        val shader = BitmapShader(avatar, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
+            setLocalMatrix(Matrix().apply {
+                setScale(scale, scale)
+                postTranslate((ICON_SIZE - avatar.width * scale) / 2, (ICON_SIZE - avatar.height * scale) / 2)
+            })
         }
+        Canvas(bitmap).drawCircle(radius, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.shader = shader })
         return bitmap
     }
 }

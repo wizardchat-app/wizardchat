@@ -1,5 +1,7 @@
 import Foundation
 import Intents
+import SwiftUI
+import UIKit
 import UserNotifications
 import WizardChatCore
 
@@ -80,8 +82,10 @@ enum NotificationContent {
         let isRoom = !notification.isDirect && notification.roomName != nil
         content.body = body(of: notification)
         if notification.kind == .invite { return content }
-        let image = (isRoom ? roomAvatar : roomAvatar ?? senderAvatar).map { INImage(imageData: $0) }
         let id = isRoom ? notification.roomId : notification.sender
+        let name = (isRoom ? notification.roomName : nil) ?? senderName
+        let picture = (isRoom ? roomAvatar : roomAvatar ?? senderAvatar) ?? placeholder(id: id, name: name, letter: isRoom)
+        let image = picture.map { INImage(imageData: $0) }
         let sender = INPerson(personHandle: INPersonHandle(value: id, type: .unknown), nameComponents: nil,
                               displayName: isRoom ? notification.roomName : senderName, image: image,
                               contactIdentifier: nil, customIdentifier: id)
@@ -94,5 +98,34 @@ enum NotificationContent {
         try? await interaction.donate()
         guard let updated = try? content.updating(from: intent) else { return content }
         return updated
+    }
+
+    private static func placeholder(id: String, name: String, letter: Bool) -> Data? {
+        let defaults = UserDefaults(suiteName: AppGroup.id)
+        let theme = defaults?.string(forKey: "theme").flatMap(WZ.Theme.init(rawValue:)) ?? .default
+        let showLetter = letter || PlaceholderAvatar.style(in: defaults) == .letter
+        let side: CGFloat = 120
+        let rect = CGRect(x: 0, y: 0, width: side, height: side)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: rect.size, format: format).pngData { context in
+            UIColor(theme.colors.avatarColor(id: id, name: name)).setFill()
+            UIBezierPath(ovalIn: rect).fill()
+            UIColor.white.setFill()
+            if showLetter {
+                let text = PlaceholderAvatar.letter(name) as NSString
+                let attributes: [NSAttributedString.Key: Any] = [
+                    .font: UIFont.systemFont(ofSize: side * 0.4, weight: .semibold),
+                    .foregroundColor: UIColor.white,
+                ]
+                let size = text.size(withAttributes: attributes)
+                text.draw(at: CGPoint(x: (side - size.width) / 2, y: (side - size.height) / 2), withAttributes: attributes)
+            } else {
+                let mark = side * 0.58
+                let markRect = CGRect(x: (side - mark) / 2, y: (side - mark) / 2, width: mark, height: mark)
+                context.cgContext.addPath(PlaceholderAvatar.markPath(in: markRect))
+                context.cgContext.fillPath()
+            }
+        }
     }
 }

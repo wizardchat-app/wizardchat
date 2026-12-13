@@ -452,7 +452,7 @@ fun UserProfileSheet(userId: String, roomId: String?, onDismiss: () -> Unit, onC
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(WZ.Space.space4),
                 ) {
-                    Avatar(name ?: userId, avatarUrl, WZ.SizeAvatar.xl, presenceOf = userId, presenceRing = theme.bgPrimary)
+                    Avatar(name ?: userId, avatarUrl, WZ.SizeAvatar.xl, presenceOf = userId, presenceRing = theme.bgPrimary, id = userId)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space2)) {
                         val sender = senderStyle(userId, roles)
                         sender.dot?.let { Box(Modifier.size(WZ.Space.space4).clip(CircleShape).background(it)) }
@@ -780,7 +780,7 @@ private fun MutualRoomRow(room: MutualRoom, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4),
     ) {
-        Avatar(name, room.avatarUrl, WZ.SizeAvatar.sm, initial = true)
+        Avatar(name, room.avatarUrl, WZ.SizeAvatar.sm, initial = true, id = room.roomId)
         Text(
             name,
             Modifier.weight(1f),

@@ -531,13 +531,14 @@ private struct FloatingPip<Content: View>: View {
 struct CallBackdrop: View {
     let name: String
     let url: String?
+    var id: String? = nil
     @Environment(\.theme) private var theme
 
     var body: some View {
         GeometryReader { geo in
             ZStack {
                 theme.bgTertiary
-                AvatarView(name: name, url: url, size: max(geo.size.width, geo.size.height))
+                AvatarView(name: name, url: url, id: id, size: max(geo.size.width, geo.size.height))
                     .blur(radius: 60)
                     .opacity(0.55)
                     .frame(width: geo.size.width, height: geo.size.height)
@@ -580,13 +581,13 @@ private struct PersonTile: View {
 
     var body: some View {
         ZStack {
-            CallBackdrop(name: label, url: avatarUrl)
+            CallBackdrop(name: label, url: avatarUrl, id: participant.userId)
             if let track = participant.cameraTrack {
                 SwiftUIVideoView(track, layoutMode: .fill)
                     .transition(.opacity)
             } else {
                 VStack(spacing: WZ.Space.space5) {
-                    AvatarView(name: label, url: avatarUrl, size: avatarSize)
+                    AvatarView(name: label, url: avatarUrl, id: participant.userId, size: avatarSize)
                         .overlay {
                             Circle()
                                 .stroke(style != .full ? .clear : participant.soundboard != nil ? theme.info
@@ -722,7 +723,7 @@ private struct ScreenTile: View {
     var body: some View {
         ZStack {
             if participant.isLocal && !calls.showOwnScreen {
-                CallBackdrop(name: name ?? participant.userId, url: avatarUrl)
+                CallBackdrop(name: name ?? participant.userId, url: avatarUrl, id: participant.userId)
                 VStack(spacing: WZ.Space.space4) {
                     Image("ph-monitor-arrow-up-regular")
                         .font(.system(size: compact ? WZ.SizeIcon.md : WZ.SizeIcon.xl))
@@ -735,10 +736,10 @@ private struct ScreenTile: View {
                 .foregroundStyle(theme.textPrimary)
                 .padding(WZ.Space.space6)
             } else if !participant.watchingScreen {
-                CallBackdrop(name: name ?? participant.userId, url: avatarUrl)
+                CallBackdrop(name: name ?? participant.userId, url: avatarUrl, id: participant.userId)
                 VStack(spacing: WZ.Space.space5) {
                     if !compact {
-                        AvatarView(name: name ?? participant.userId, url: avatarUrl, size: WZ.SizeAvatar.lg)
+                        AvatarView(name: name ?? participant.userId, url: avatarUrl, id: participant.userId, size: WZ.SizeAvatar.lg)
                     }
                     Button(action: onWatch) {
                         Label(String(localized: "call.watchStream"), image: "ph-eye-regular")
@@ -888,11 +889,11 @@ private struct CallingView: View {
                     .overlay(Color.black.opacity(0.35))
                     .transition(.opacity)
             } else {
-                CallBackdrop(name: otherName ?? room.displayName, url: otherAvatar ?? room.avatarUrl)
+                CallBackdrop(name: otherName ?? room.displayName, url: otherAvatar ?? room.avatarUrl, id: room.avatarId)
                     .transition(.opacity)
             }
             VStack(spacing: WZ.Space.space6) {
-                AvatarView(name: otherName ?? room.displayName, url: otherAvatar ?? room.avatarUrl, size: WZ.SizeAvatar.xxl)
+                AvatarView(name: otherName ?? room.displayName, url: otherAvatar ?? room.avatarUrl, id: room.avatarId, size: WZ.SizeAvatar.xxl)
                     .overlay {
                         if calls.ring == .ringing {
                             RingPulse(color: theme.success)
@@ -973,7 +974,7 @@ private struct VolumeSheet: View {
     var body: some View {
         VStack(spacing: WZ.Space.space6) {
             HStack(spacing: WZ.Space.space5) {
-                AvatarView(name: name ?? userId, url: avatarUrl, size: WZ.SizeAvatar.md)
+                AvatarView(name: name ?? userId, url: avatarUrl, id: userId, size: WZ.SizeAvatar.md)
                 Text(stream ? L10n.format("call.screenShareOf", name ?? userId) : name ?? userId).font(.wizard(WZ.FontSize.lg, .semibold)).foregroundStyle(theme.textPrimary).lineLimit(1)
                 Spacer()
             }

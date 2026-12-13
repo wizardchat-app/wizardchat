@@ -108,7 +108,7 @@ struct RailProfileSheet: View {
     private var header: some View {
         HStack(spacing: WZ.Space.space5) {
             let name = session.displayName ?? session.userId ?? ""
-            AvatarView(name: name, url: session.avatarUrl, size: WZ.SizeAvatar.lg, presenceOf: session.userId)
+            AvatarView(name: name, url: session.avatarUrl, id: session.userId, size: WZ.SizeAvatar.lg, presenceOf: session.userId)
             VStack(alignment: .leading, spacing: WZ.Space.space1) {
                 Text(name)
                     .font(.wizard(WZ.FontSize.xl, .semibold))
@@ -151,7 +151,7 @@ private struct AccountRow: View {
             Group {
                 if current || saved == nil {
                     AvatarView(name: account.displayName ?? account.userId, url: current ? session.avatarUrl : nil,
-                               size: WZ.SizeAvatar.sm)
+                               id: account.userId, size: WZ.SizeAvatar.sm)
                 } else if let saved {
                     Image(uiImage: saved).resizable().scaledToFill()
                         .frame(width: WZ.SizeAvatar.sm, height: WZ.SizeAvatar.sm)

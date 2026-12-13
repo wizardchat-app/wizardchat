@@ -80,6 +80,7 @@ import org.wizardchat.android.ui.WizardMenu
 import org.wizardchat.android.ui.WizardTextField
 import org.wizardchat.android.ui.WizardSearchField
 import org.wizardchat.android.ui.WizardTopBar
+import org.wizardchat.android.ui.avatarId
 import org.wizardchat.android.ui.copyToClipboard
 import org.wizardchat.android.ui.people.CreateRoomSheet
 import org.wizardchat.android.ui.people.RoomSettingsSheet
@@ -576,6 +577,7 @@ fun RoomRow(room: RoomSummary, showsHashIcon: Boolean, modifier: Modifier = Modi
                     presenceOf = if (room.isDirect && !inCall) room.dmUserId else null,
                     presenceRing = theme.bgPrimary,
                     presenceSize = WZ.SizeAvatar.md,
+                    id = room.avatarId,
                 )
                 if (!room.isDirect || inCall) {
                     Box(

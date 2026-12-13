@@ -32,6 +32,7 @@ export const avatar = style({
   justifyContent: 'center',
   fontSize: vars.font.size.md,
   fontWeight: 600,
+  fontStyle: 'normal',
   color: '#fff',
   flexShrink: 0,
   overflow: 'hidden',

@@ -78,6 +78,7 @@ export function ReadReceiptsPopover({
           <button type="button" className={css.receiptPopoverRow} onClick={handleSelect(user)}>
             <Avatar
               name={user.displayName}
+              id={user.userId}
               mxcUrl={user.avatarUrl}
               client={client}
               size="sm"

@@ -86,6 +86,8 @@ export type AuditLogPage = {
 
 export type AuditPerson = { userId: string; displayName: string; avatarUrl: string | null };
 
+export type AvatarPlaceholder = 'hat' | 'letter';
+
 export type CallErrorKind = 'membership' | 'timeout' | 'disconnected' | 'replaced' | 'removed';
 
 export type CallEvent =
@@ -1357,6 +1359,10 @@ export type SyncedSettings = {
   sortRoomsByActivity?: boolean | null;
   showPresenceDots?: boolean | null;
   roleColors?: RoleColors | null;
+  /**
+   * What users and rooms without a picture show: `hat` or `letter`
+   */
+  avatarPlaceholder?: AvatarPlaceholder | null;
   groupImages?: boolean | null;
   stripPhotoMetadata?: boolean | null;
   compressImages?: boolean | null;

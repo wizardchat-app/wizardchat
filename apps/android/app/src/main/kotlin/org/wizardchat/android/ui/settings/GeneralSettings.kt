@@ -68,6 +68,7 @@ import java.util.Locale
 import org.wizardchat.android.LocalPrefs
 import org.wizardchat.android.LocalSession
 import org.wizardchat.android.matrix.AppPreferences
+import org.wizardchat.android.matrix.AvatarPlaceholderStyle
 import org.wizardchat.android.matrix.Density
 import org.wizardchat.android.matrix.NavigationStyle
 import org.wizardchat.android.matrix.LinkPreviews
@@ -201,6 +202,16 @@ internal fun AppearanceSettings(onBack: (() -> Unit)?, onDone: (() -> Unit)? = n
                     RoleColorMode.off to tr("settings.appearance.roleColorsOff"),
                 ),
                 { prefs.roleColors = it },
+            )
+            SettingsDivider()
+            PickerRow(
+                tr("settings.appearance.avatarPlaceholder"),
+                prefs.avatarPlaceholder,
+                listOf(
+                    AvatarPlaceholderStyle.hat to tr("settings.appearance.avatarPlaceholderHat"),
+                    AvatarPlaceholderStyle.letter to tr("settings.appearance.avatarPlaceholderLetter"),
+                ),
+                { prefs.avatarPlaceholder = it },
             )
             SettingsDivider()
             ToggleRow(
@@ -438,7 +449,7 @@ private fun PreviewMessage(
         if (alignRight) {
             Spacer(Modifier.width(WZ.SizeAvatar.md))
         } else {
-            Avatar(sender, avatarUrl, size = WZ.SizeAvatar.md, modifier = Modifier.padding(top = WZ.Space.space1))
+            Avatar(sender, avatarUrl, size = WZ.SizeAvatar.md, modifier = Modifier.padding(top = WZ.Space.space1), id = senderId)
         }
         Column(
             Modifier.weight(1f).padding(end = WZ.Space.space5),
@@ -614,7 +625,7 @@ private fun IgnoredUsersSection() {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
             ) {
-                Avatar(name, user.avatarUrl, WZ.SizeAvatar.sm)
+                Avatar(name, user.avatarUrl, WZ.SizeAvatar.sm, id = user.userId)
                 Column(Modifier.weight(1f)) {
                     Text(name, style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold), color = theme.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(user.userId, style = wizardFont(WZ.FontSize.sm), color = theme.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)

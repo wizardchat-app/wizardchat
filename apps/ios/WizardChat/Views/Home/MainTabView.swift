@@ -11,6 +11,7 @@ struct MainTabView: View {
     @EnvironmentObject private var prefs: AppPreferences
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.theme) private var theme
+    @Environment(\.avatarPlaceholder) private var avatarPlaceholder
 
     @State private var showCallServer = false
     @State private var tab: Tab = .home
@@ -52,9 +53,10 @@ struct MainTabView: View {
         }) { item in
             VoiceRoomSheet(roomId: item.id, roomList: roomList) { routeAfterVoiceSheet = $0 }
         }
-        .task(id: "\(session.avatarUrl ?? "")|\(session.displayName ?? session.userId ?? "")") {
+        .task(id: "\(session.avatarUrl ?? "")|\(session.displayName ?? session.userId ?? "")|\(avatarPlaceholder)") {
             profileIcon = await AvatarImage.circular(session.avatarUrl, name: session.displayName ?? session.userId ?? "",
-                                                     media: session.media, theme: theme, side: WZ.SizeIcon.xl)
+                                                     id: session.userId, media: session.media, theme: theme,
+                                                     placeholder: avatarPlaceholder, side: WZ.SizeIcon.xl)
             // Saved for the account switcher, which can't always reach this account's server
             if let userId = session.userId {
                 if let url = session.avatarUrl {

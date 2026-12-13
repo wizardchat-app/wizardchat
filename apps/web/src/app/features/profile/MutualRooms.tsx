@@ -70,7 +70,13 @@ export function MutualRooms({
                       navigate(path(room));
                     }}
                   >
-                    <Avatar name={name} mxcUrl={room.avatarUrl} client={client} size="xs" />
+                    <Avatar
+                      name={name}
+                      id={room.isDirect ? userId : room.roomId}
+                      mxcUrl={room.avatarUrl}
+                      client={client}
+                      size="xs"
+                    />
                     <span className={css.mutualName}>{name}</span>
                   </button>
                 );

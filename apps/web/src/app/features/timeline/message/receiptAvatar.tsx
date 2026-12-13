@@ -2,7 +2,9 @@ import { useCallback } from 'react';
 import type { WizardClient as MatrixClient } from '@wizardchat/core';
 import { Tooltip } from '@/app/components/Tooltip';
 import { useAvatarBlobUrl } from '@/app/components/Avatar/useAvatarBlobUrl';
-import { WizardMark, getInitialAndHue } from '@/app/components/Avatar';
+import { useAtomValue } from 'jotai';
+import { WizardMark, avatarColor, avatarLetter } from '@/app/components/Avatar';
+import { avatarPlaceholderAtom } from '@/app/store/atoms/settings';
 import type { ReceiptUser } from '@/app/hooks/useRoomReceipts';
 import * as css from '../Timeline.css';
 
@@ -21,9 +23,10 @@ export function ReceiptAvatar({
     refetch();
   }, [refetch]);
 
-  const { hue } = getInitialAndHue(user.displayName || '?');
-
-  const avatarStyle = imgSrc ? undefined : { backgroundColor: `hsl(${hue}, 60%, 42%)` };
+  const hat = useAtomValue(avatarPlaceholderAtom) === 'hat';
+  const avatarStyle = imgSrc
+    ? undefined
+    : { backgroundColor: avatarColor(user.userId, user.displayName) };
 
   const child = imgSrc ? (
     <img
@@ -32,8 +35,10 @@ export function ReceiptAvatar({
       className={css.readReceiptAvatarImg}
       onError={handleImgError}
     />
-  ) : (
+  ) : hat ? (
     <WizardMark className={css.readReceiptAvatarMark} />
+  ) : (
+    avatarLetter(user.displayName)
   );
 
   if (onClick) {

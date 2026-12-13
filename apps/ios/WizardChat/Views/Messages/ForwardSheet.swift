@@ -41,7 +41,7 @@ struct ForwardSheet: View {
                 ForEach(rooms) { room in
                     Button { toggle(room.id) } label: {
                         HStack(spacing: WZ.Space.space5) {
-                            AvatarView(name: room.displayName, url: room.avatarUrl, size: WZ.SizeAvatar.sm, initial: !room.isDirect)
+                            AvatarView(name: room.displayName, url: room.avatarUrl, id: room.avatarId, size: WZ.SizeAvatar.sm, initial: !room.isDirect)
                             Text(room.displayName).foregroundStyle(theme.textPrimary).lineLimit(1)
                             Spacer()
                             Image(selected.contains(room.id) ? "ph-check-circle-fill" : "ph-circle-regular")

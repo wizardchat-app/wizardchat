@@ -78,6 +78,7 @@ export function UserPanel() {
         <span className={speaking ? css.avatarRingSpeaking : css.avatarRing}>
           <Avatar
             name={displayName}
+            id={userId}
             mxcUrl={avatarMxc}
             client={client ?? undefined}
             size="sm"

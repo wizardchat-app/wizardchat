@@ -144,6 +144,8 @@ targets:
       - path: WizardChat/Matrix/SessionStore.swift
       - path: WizardChat/Matrix/NotificationContent.swift
       - path: Shared/L10n.swift
+      - path: Shared/PlaceholderAvatar.swift
+      - ../../packages/design-tokens/dist/swift/WizardChatTokens.swift
       - ../../packages/i18n/dist/apple/Localizable.xcstrings
     dependencies:
       - package: WizardChatCore
@@ -178,6 +180,7 @@ targets:
     sources:
       - WizardChatShare
       - path: Shared/ShareInbox.swift
+      - path: Shared/PlaceholderAvatar.swift
       - path: Shared/L10n.swift
       - ../../packages/design-tokens/dist/swift/WizardChatTokens.swift
       - ../../packages/icons/dist/apple/Icons.xcassets

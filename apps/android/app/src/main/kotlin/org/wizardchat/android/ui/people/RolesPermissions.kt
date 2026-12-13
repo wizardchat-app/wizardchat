@@ -239,7 +239,7 @@ internal fun RolesPermissionsScreen(roomId: String, onBack: () -> Unit) {
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
                         ) {
-                            Avatar(member.name, member.avatarUrl, WZ.SizeAvatar.sm)
+                            Avatar(member.name, member.avatarUrl, WZ.SizeAvatar.sm, id = member.userId)
                             Text(
                                 member.name,
                                 Modifier.weight(1f),

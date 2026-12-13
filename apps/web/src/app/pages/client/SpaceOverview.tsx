@@ -111,7 +111,13 @@ function RoomRow({
       className={entry.isJoined ? css.roomRowClickable : css.roomRow}
       onClick={entry.isJoined ? () => onSelect(entry.roomId) : undefined}
     >
-      <Avatar name={entry.name} mxcUrl={entry.avatarMxc} client={client ?? undefined} size="sm" />
+      <Avatar
+        name={entry.name}
+        id={entry.roomId}
+        mxcUrl={entry.avatarMxc}
+        client={client ?? undefined}
+        size="sm"
+      />
 
       <div className={css.roomInfo}>
         <div className={css.roomName}>
@@ -409,6 +415,7 @@ function SpaceSectionView({
         {!isRoot && (
           <Avatar
             name={section.spaceName}
+            id={section.spaceId}
             mxcUrl={section.spaceAvatarMxc}
             client={client ?? undefined}
             size="sm"
@@ -1007,6 +1014,7 @@ export function SpaceOverview({ spaceId }: SpaceOverviewProps) {
               <>
                 <Avatar
                   name={spaceName}
+                  id={spaceId}
                   mxcUrl={spaceAvatarMxc}
                   client={client ?? undefined}
                   size="xl"
@@ -1047,6 +1055,7 @@ export function SpaceOverview({ spaceId }: SpaceOverviewProps) {
               <>
                 <Avatar
                   name={spaceSummary.name ?? spaceId}
+                  id={spaceId}
                   mxcUrl={spaceSummary.avatar_url ?? null}
                   client={client ?? undefined}
                   size="xl"

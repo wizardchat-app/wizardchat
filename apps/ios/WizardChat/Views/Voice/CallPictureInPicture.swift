@@ -26,6 +26,7 @@ struct CallPictureInPictureSource: UIViewRepresentable {
             .environmentObject(session)
             .environmentObject(prefs)
             .environment(\.theme, theme)
+            .environment(\.avatarPlaceholder, prefs.avatarPlaceholder)
             .environment(\.mediaLoader, mediaLoader)
         context.coordinator.update(content: AnyView(content), enabled: pictureInPicture && calls.state == .joined,
                                    active: scenePhase == .active,
@@ -136,12 +137,12 @@ private struct CallPictureInPictureContent: View {
             }
             if CallPictureInPicture.watching(calls) == nil, let featured, let participant {
                 let label = name ?? participant.userId
-                CallBackdrop(name: label, url: avatarUrl)
+                CallBackdrop(name: label, url: avatarUrl, id: participant.userId)
                 if let track = featured.track {
                     SwiftUIVideoView(track, layoutMode: featured.screen ? .fit : .fill, renderMode: .sampleBuffer)
                         .transition(.opacity)
                 } else {
-                    AvatarView(name: label, url: avatarUrl, size: WZ.SizeAvatar.xl)
+                    AvatarView(name: label, url: avatarUrl, id: participant.userId, size: WZ.SizeAvatar.xl)
                         .overlay {
                             Circle()
                                 .stroke(participant.speaking ? theme.success : .clear, lineWidth: WZ.BorderWidth.thick)

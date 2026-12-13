@@ -154,6 +154,14 @@ struct CustomTheme: Hashable, Identifiable, Codable {
             roleAdmin: base.roleAdmin,
             roleModerator: base.roleModerator,
             roleMember: base.roleMember,
+            avatarC0: base.avatarC0,
+            avatarC1: base.avatarC1,
+            avatarC2: base.avatarC2,
+            avatarC3: base.avatarC3,
+            avatarC4: base.avatarC4,
+            avatarC5: base.avatarC5,
+            avatarC6: base.avatarC6,
+            avatarC7: base.avatarC7,
             logoP0: defaultLogo.logoP0,
             logoP1: defaultLogo.logoP1,
             logoP2: defaultLogo.logoP2,
@@ -307,6 +315,7 @@ struct WizardTheme {
     var linkColor: Color { colors.textLink }
     var logo: [Color] { [colors.logoP0, colors.logoP1, colors.logoP2, colors.logoP3, colors.logoP4, colors.logoP5] }
     static var baseLogo: [Color] { WizardTheme(.default).logo }
+    func avatarColor(id: String?, name: String) -> Color { colors.avatarColor(id: id, name: name) }
     var colorScheme: ColorScheme { id.colorScheme }
     var presenceOnline: Color { colors.presenceOnline }
     var presenceAway: Color { colors.presenceAway }

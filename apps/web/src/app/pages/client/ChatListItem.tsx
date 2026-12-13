@@ -24,6 +24,7 @@ interface ChatListItemProps {
   avatarMxc?: string | null;
   avatarUrl?: string | null;
   avatarPlaceholder?: 'initial' | 'logo';
+  avatarId?: string;
   isActive: boolean;
   unread?: UnreadState;
   hasVoiceRoom?: boolean;
@@ -49,6 +50,7 @@ export function ChatListItem({
   avatarMxc,
   avatarUrl,
   avatarPlaceholder,
+  avatarId,
   isActive,
   unread,
   hasVoiceRoom,
@@ -147,6 +149,7 @@ export function ChatListItem({
               ) : (
                 <Avatar
                   name={name}
+                  id={avatarId ?? roomId}
                   mxcUrl={avatarMxc ?? null}
                   client={client ?? undefined}
                   size="sm"

@@ -87,11 +87,11 @@ import org.wizardchat.android.LocalPrefs
 import org.wizardchat.android.LocalSession
 import org.wizardchat.android.WizardApplication
 import org.wizardchat.android.ui.theme.WizardTheme
-import org.wizardchat.android.ui.theme.hueColor
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
 import org.wizardchat.tokens.WZ
 import org.wizardchat.android.matrix.UnreadState
+import org.wizardchat.android.matrix.AvatarPlaceholderStyle
 
 @Composable
 fun Avatar(
@@ -105,13 +105,14 @@ fun Avatar(
     presenceOf: String? = null,
     presenceRing: Color? = null,
     presenceSize: Dp? = null,
+    id: String? = null,
 ) {
     if (presenceOf == null) {
-        AvatarImage(name, url, size, cornerRadius, modifier, fallback, initial)
+        AvatarImage(name, id, url, size, cornerRadius, modifier, fallback, initial)
         return
     }
     Box(modifier.size(size)) {
-        AvatarImage(name, url, size, cornerRadius, Modifier, fallback, initial)
+        AvatarImage(name, id, url, size, cornerRadius, Modifier, fallback, initial)
         PresenceBadge(presenceOf, presenceSize ?: size, presenceRing, Modifier.align(Alignment.BottomEnd))
     }
 }
@@ -119,6 +120,7 @@ fun Avatar(
 @Composable
 private fun AvatarImage(
     name: String,
+    id: String?,
     url: String?,
     size: Dp,
     cornerRadius: Dp?,
@@ -141,26 +143,23 @@ private fun AvatarImage(
             .size(size)
             .clip(shape)
             // The colour is only for the placeholder; transparent pictures show what's behind them
-            .background(if (image == null) hueColor(name) else Color.Transparent),
+            .background(if (image == null) theme.avatarColor(id, name) else Color.Transparent),
         contentAlignment = Alignment.Center,
     ) {
         val bitmap = image
         if (bitmap != null) {
             Image(bitmap.asImageBitmap(), null, Modifier.size(size), contentScale = ContentScale.Crop)
-        } else if (initial) {
+        } else if (initial || LocalPrefs.current.avatarPlaceholder == AvatarPlaceholderStyle.letter) {
             Text(
-                initialLetter(name),
-                color = theme.textOnAccent,
+                avatarLetter(name),
+                color = Color.White,
                 style = wizardFont((size.value * 0.4f).sp, FontWeight.SemiBold),
             )
         } else {
-            WizardMark(theme.textOnAccent, Modifier.size(size * 0.58f))
+            WizardMark(Color.White, Modifier.size(size * 0.58f))
         }
     }
 }
-
-private fun initialLetter(name: String): String =
-    if (name.isEmpty()) "?" else String(Character.toChars(name.codePointAt(0))).uppercase()
 
 @Composable
 fun WizardMark(color: Color, modifier: Modifier = Modifier) {
@@ -176,7 +175,7 @@ fun WizardMark(color: Color, modifier: Modifier = Modifier) {
 }
 
 // The polygons' outline as one path, so a single-colour mark has no seams between them
-private val logoOutline = listOf(
+internal val logoOutline = listOf(
     0 to 280, 100 to 230, 200 to 70, 300 to 0, 260 to 75, 300 to 230, 400 to 280, 300 to 320, 100 to 320,
 ).map { (x, y) -> Offset(x.toFloat(), y + 40f) }
 

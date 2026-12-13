@@ -28,6 +28,7 @@ enum ShareInbox {
         let name: String
         let isDirect: Bool
         var avatar: String? = nil
+        var avatarId: String? = nil
     }
 
     struct Item: Codable, Identifiable {
@@ -46,6 +47,14 @@ enum ShareInbox {
 
     static var theme: WZ.Theme {
         UserDefaults(suiteName: group)?.string(forKey: "theme").flatMap(WZ.Theme.init(rawValue:)) ?? .default
+    }
+
+    static func saveAvatarPlaceholder(_ style: PlaceholderAvatar.Style) {
+        UserDefaults(suiteName: group)?.set(style.rawValue, forKey: PlaceholderAvatar.defaultsKey)
+    }
+
+    static var avatarPlaceholder: PlaceholderAvatar.Style {
+        PlaceholderAvatar.style(in: UserDefaults(suiteName: group))
     }
 
     private static var container: URL? {

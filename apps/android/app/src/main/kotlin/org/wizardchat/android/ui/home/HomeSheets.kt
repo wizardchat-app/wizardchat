@@ -200,7 +200,7 @@ private fun SpaceGridItem(space: SpaceSummary, unread: UnreadState, menuItems: L
     var menuOpen by remember { mutableStateOf(false) }
     Box {
         SpaceTile(space.name, unread, Modifier.combinedClickable(onClick = onOpen, onLongClick = { menuOpen = true })) {
-            Avatar(space.name, space.avatarUrl, WZ.SizeAvatar.xl, cornerRadius = WZ.Radius.xl, initial = true)
+            Avatar(space.name, space.avatarUrl, WZ.SizeAvatar.xl, cornerRadius = WZ.Radius.xl, initial = true, id = space.id)
         }
         WizardMenu(menuOpen, { menuOpen = false }, menuItems)
     }

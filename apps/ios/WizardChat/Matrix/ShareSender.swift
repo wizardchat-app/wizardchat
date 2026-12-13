@@ -57,7 +57,8 @@ enum ShareSender {
                 let avatar = room.avatarUrl.flatMap { url in
                     ShareInbox.avatarFile(url).map { FileManager.default.fileExists(atPath: $0.path) } == true ? url : nil
                 }
-                return ShareInbox.RoomEntry(id: room.id, name: room.displayName, isDirect: room.isDirect, avatar: avatar)
+                return ShareInbox.RoomEntry(id: room.id, name: room.displayName, isDirect: room.isDirect, avatar: avatar,
+                                            avatarId: room.avatarId)
             })
         }
         save()

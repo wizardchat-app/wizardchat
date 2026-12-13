@@ -447,7 +447,7 @@ internal fun PersonRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
     ) {
-        org.wizardchat.android.ui.Avatar(name ?: userId, avatarUrl, WZ.SizeAvatar.md, presenceOf = userId.takeIf { presence })
+        org.wizardchat.android.ui.Avatar(name ?: userId, avatarUrl, WZ.SizeAvatar.md, presenceOf = userId.takeIf { presence }, id = userId)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(WZ.Space.space0)) {
             if (sender != null) {
                 SenderName(name ?: userId, userId, wizardFont(WZ.FontSize.lg, FontWeight.Medium), icon = false, sender = sender)

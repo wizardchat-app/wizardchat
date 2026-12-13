@@ -48,6 +48,7 @@ function PersonAvatar({ person, client }: { person: ActiveNowPerson; client: Wiz
   return (
     <Avatar
       name={profile?.displayName ?? person.name}
+      id={person.userId}
       mxcUrl={person.avatarMxc ?? profile?.avatarUrl ?? null}
       client={client}
       size="xs"

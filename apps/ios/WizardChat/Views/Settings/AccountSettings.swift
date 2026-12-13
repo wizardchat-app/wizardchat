@@ -195,7 +195,7 @@ private struct ProfileCard: View {
                         Button(role: .destructive, action: onRemoveAvatar) { Label(menu: String(localized: "common.removeAvatar"), icon: "ph-trash-regular", destructive: true) }
                     }
                 } label: {
-                    AvatarView(name: name, url: session.avatarUrl, size: avatarSize)
+                    AvatarView(name: name, url: session.avatarUrl, id: session.userId, size: avatarSize)
                         .padding(ring)
                         .background(theme.groupedRow, in: Circle())
                         .overlay(alignment: .topTrailing) { editBadge.scaleEffect(0.8).offset(x: -ring, y: ring) }

@@ -1277,7 +1277,7 @@ private fun ReceiptAvatar(roomId: String, userId: String, size: Dp) {
         name = profile.name
         url = profile.avatarUrl
     }
-    Avatar(name ?: userId, url, size)
+    Avatar(name ?: userId, url, size, id = userId)
 }
 
 @Composable

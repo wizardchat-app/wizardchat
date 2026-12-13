@@ -341,6 +341,7 @@ export function ThreadListPanel({
                 <div className={css.threadItemAvatar}>
                   <Avatar
                     name={senderName}
+                    id={senderId}
                     mxcUrl={senderAvatar}
                     client={client}
                     size="sm"

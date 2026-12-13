@@ -150,6 +150,9 @@ struct AppearanceSettings: View {
                 PickerRow(label: "settings.appearance.roleColors", selection: $prefs.roleColors,
                           options: [(.names, "settings.appearance.roleColorsNames"), (.dot, "settings.appearance.roleColorsDot"), (.off, "settings.appearance.roleColorsOff")])
                 SettingsDivider()
+                PickerRow(label: "settings.appearance.avatarPlaceholder", selection: $prefs.avatarPlaceholder,
+                          options: [(.hat, "settings.appearance.avatarPlaceholderHat"), (.letter, "settings.appearance.avatarPlaceholderLetter")])
+                SettingsDivider()
                 ToggleRow(label: "settings.appearance.showJoinLeave", isOn: $prefs.showJoinLeave)
                 SettingsDivider()
                 ToggleRow(label: "settings.appearance.showProfileChanges", isOn: $prefs.showProfileChanges)
@@ -318,7 +321,7 @@ struct PrivacySettings: View {
 
     private func ignoredRow(_ user: UserProfile) -> some View {
         HStack(spacing: WZ.Space.space5) {
-            AvatarView(name: Self.name(user), url: user.avatarUrl, size: WZ.SizeAvatar.sm)
+            AvatarView(name: Self.name(user), url: user.avatarUrl, id: user.userId, size: WZ.SizeAvatar.sm)
             VStack(alignment: .leading, spacing: WZ.Space.space0) {
                 Text(Self.name(user))
                     .font(.wizard(WZ.FontSize.md, .semibold))

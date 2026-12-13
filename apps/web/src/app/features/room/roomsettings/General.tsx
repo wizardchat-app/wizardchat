@@ -336,7 +336,13 @@ export function GeneralPanel({ roomId, onClose }: GeneralPanelProps) {
               {avatarPreview ? (
                 <img src={avatarPreview} alt="preview" className={css.avatarPreviewImg} />
               ) : (
-                <Avatar name={roomName} mxcUrl={shownAvatarMxc} client={client} size="xl" />
+                <Avatar
+                  name={roomName}
+                  id={roomId}
+                  mxcUrl={shownAvatarMxc}
+                  client={client}
+                  size="xl"
+                />
               )}
               {canSetAvatar && !currentAvatarMxc && !avatarPreview && (
                 <div className={css.avatarOverlay}>

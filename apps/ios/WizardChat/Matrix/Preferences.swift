@@ -36,6 +36,9 @@ final class AppPreferences: ObservableObject {
     @Published var uiDensity: Density { didSet { save("uiDensity", uiDensity.rawValue); syncIfNeeded() } }
     @Published var prettifyLinks: Bool { didSet { save("prettifyLinks", prettifyLinks); syncIfNeeded() } }
     @Published var roleColors: RoleColorMode { didSet { save("roleColors", roleColors.rawValue); syncIfNeeded() } }
+    @Published var avatarPlaceholder: PlaceholderAvatar.Style {
+        didSet { save(PlaceholderAvatar.defaultsKey, avatarPlaceholder.rawValue); syncIfNeeded() }
+    }
     @Published var groupImages: Bool { didSet { save("groupImages", groupImages); syncIfNeeded() } }
     @Published var largeEmoji: Bool { didSet { save("largeEmoji", largeEmoji); syncIfNeeded() } }
     @Published var emoticonsToEmoji: Bool { didSet { save("emoticonsToEmoji", emoticonsToEmoji); syncIfNeeded() } }
@@ -86,6 +89,7 @@ final class AppPreferences: ObservableObject {
         uiDensity = Density(rawValue: d.string(forKey: "uiDensity") ?? "") ?? .default
         prettifyLinks = d.object(forKey: "prettifyLinks") as? Bool ?? false
         roleColors = RoleColorMode(rawValue: d.string(forKey: "roleColors") ?? "") ?? .names
+        avatarPlaceholder = PlaceholderAvatar.style(in: d)
         groupImages = d.object(forKey: "groupImages") as? Bool ?? true
         largeEmoji = d.object(forKey: "largeEmoji") as? Bool ?? true
         emoticonsToEmoji = d.object(forKey: "emoticonsToEmoji") as? Bool ?? false
@@ -191,6 +195,7 @@ final class AppPreferences: ObservableObject {
             sortRoomsByActivity: sortRoomsByActivity,
             showPresenceDots: showPresenceDots,
             roleColors: roleColors.rawValue,
+            avatarPlaceholder: avatarPlaceholder.rawValue,
             groupImages: groupImages,
             largeEmoji: largeEmoji,
             emoticonsToEmoji: emoticonsToEmoji,
@@ -238,6 +243,7 @@ final class AppPreferences: ObservableObject {
         apply(settings.sortRoomsByActivity, to: \.sortRoomsByActivity)
         apply(settings.showPresenceDots, to: \.showPresenceDots)
         apply(settings.roleColors.flatMap(RoleColorMode.init(rawValue:)), to: \.roleColors)
+        apply(settings.avatarPlaceholder.flatMap(PlaceholderAvatar.Style.init(rawValue:)), to: \.avatarPlaceholder)
         apply(settings.groupImages, to: \.groupImages)
         apply(settings.largeEmoji, to: \.largeEmoji)
         apply(settings.emoticonsToEmoji, to: \.emoticonsToEmoji)

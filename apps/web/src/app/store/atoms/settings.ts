@@ -1,5 +1,5 @@
 import { atom } from 'jotai';
-import type { RoleColors } from '@wizardchat/core';
+import type { AvatarPlaceholder, RoleColors } from '@wizardchat/core';
 import type { CustomTheme } from '@/theme/customTheme';
 import { atomWithStorage } from 'jotai/utils';
 import { MOD_MODIFIER } from '@/app/util/platform';
@@ -69,6 +69,7 @@ export interface Preferences {
   sortRoomsByActivity: boolean;
   showPresenceDots: boolean;
   roleColors: RoleColors;
+  avatarPlaceholder: AvatarPlaceholder;
   groupImages: boolean;
   stripPhotoMetadata: boolean;
   compressImages: boolean;
@@ -148,6 +149,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   sortRoomsByActivity: false,
   showPresenceDots: true,
   roleColors: 'names',
+  avatarPlaceholder: 'hat',
   groupImages: true,
   stripPhotoMetadata: true,
   compressImages: false,
@@ -201,6 +203,7 @@ export const mergeHomeAndDmsAtom = preferenceFieldAtom('mergeHomeAndDms');
 export const sortRoomsByActivityAtom = preferenceFieldAtom('sortRoomsByActivity');
 export const showPresenceDotsAtom = preferenceFieldAtom('showPresenceDots');
 export const roleColorsAtom = preferenceFieldAtom('roleColors');
+export const avatarPlaceholderAtom = preferenceFieldAtom('avatarPlaceholder');
 export const groupImagesAtom = preferenceFieldAtom('groupImages');
 export const stripPhotoMetadataAtom = preferenceFieldAtom('stripPhotoMetadata');
 export const compressImagesAtom = preferenceFieldAtom('compressImages');

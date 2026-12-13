@@ -71,7 +71,7 @@ struct AuditLogView: View {
     private func row(_ item: AuditItem) -> some View {
         let actor = person(item.actorId)
         return HStack(alignment: .top, spacing: WZ.Space.space5) {
-            AvatarView(name: actor.name, url: actor.avatar, size: WZ.SizeAvatar.sm)
+            AvatarView(name: actor.name, url: actor.avatar, id: item.actorId, size: WZ.SizeAvatar.sm)
             VStack(alignment: .leading, spacing: WZ.Space.space1) {
                 ForEach(Array(item.lines.enumerated()), id: \.offset) { _, line in
                     Text(sentence(line, actor: actor.name))

@@ -221,6 +221,7 @@ function InboxContent() {
               >
                 <Avatar
                   name={invite.name}
+                  id={invite.roomId}
                   mxcUrl={invite.avatarMxc}
                   client={client ?? undefined}
                   size="sm"
@@ -283,6 +284,7 @@ function InboxContent() {
             >
               <Avatar
                 name={thread.roomName}
+                id={thread.roomId}
                 mxcUrl={thread.roomAvatarMxc}
                 client={client ?? undefined}
                 size="sm"
@@ -324,6 +326,7 @@ function InboxContent() {
             >
               <Avatar
                 name={mention.roomName}
+                id={mention.roomId}
                 mxcUrl={mention.roomAvatarMxc}
                 client={client ?? undefined}
                 size="sm"

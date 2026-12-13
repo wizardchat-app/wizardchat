@@ -143,6 +143,8 @@ public struct AuditPerson: Codable, Hashable, Sendable {
     }
 }
 
+public typealias AvatarPlaceholder = String
+
 public enum CallErrorKind: String, Codable, Hashable, Sendable, CaseIterable {
     case membership = "membership"
     case timeout = "timeout"
@@ -2637,6 +2639,8 @@ public struct SyncedSettings: Codable, Hashable, Sendable {
     public var sortRoomsByActivity: Bool?
     public var showPresenceDots: Bool?
     public var roleColors: RoleColors?
+    /// What users and rooms without a picture show: `hat` or `letter`
+    public var avatarPlaceholder: AvatarPlaceholder?
     public var groupImages: Bool?
     public var stripPhotoMetadata: Bool?
     public var compressImages: Bool?
@@ -2662,7 +2666,7 @@ public struct SyncedSettings: Codable, Hashable, Sendable {
     /// `system`, `on` or `off`
     public var reducedMotion: String?
 
-    public init(language: String? = nil, messageLayout: String? = nil, typingIndicators: Bool? = nil, sendReadReceipts: Bool? = nil, mediaVisibility: String? = nil, streamerMode: String? = nil, prettifyLinks: Bool? = nil, linkPreviews: String? = nil, markdown: Bool? = nil, showRoomAvatars: Bool? = nil, mergeHomeAndDms: Bool? = nil, sortRoomsByActivity: Bool? = nil, showPresenceDots: Bool? = nil, roleColors: RoleColors? = nil, groupImages: Bool? = nil, stripPhotoMetadata: Bool? = nil, compressImages: Bool? = nil, largeEmoji: Bool? = nil, emoticonsToEmoji: Bool? = nil, showJoinLeave: Bool? = nil, showProfileChanges: Bool? = nil, customThemes: [JSONValue]? = nil, lightTheme: String? = nil, darkTheme: String? = nil, themedAppIcon: Bool? = nil, chatFontSize: Int? = nil, chatDensity: String? = nil, alignOwnRight: Bool? = nil, timeFormat: String? = nil, uiDensity: String? = nil, showLastMessage: Bool? = nil, navigation: String? = nil, autoplayGifs: Bool? = nil, reducedMotion: String? = nil) {
+    public init(language: String? = nil, messageLayout: String? = nil, typingIndicators: Bool? = nil, sendReadReceipts: Bool? = nil, mediaVisibility: String? = nil, streamerMode: String? = nil, prettifyLinks: Bool? = nil, linkPreviews: String? = nil, markdown: Bool? = nil, showRoomAvatars: Bool? = nil, mergeHomeAndDms: Bool? = nil, sortRoomsByActivity: Bool? = nil, showPresenceDots: Bool? = nil, roleColors: RoleColors? = nil, avatarPlaceholder: AvatarPlaceholder? = nil, groupImages: Bool? = nil, stripPhotoMetadata: Bool? = nil, compressImages: Bool? = nil, largeEmoji: Bool? = nil, emoticonsToEmoji: Bool? = nil, showJoinLeave: Bool? = nil, showProfileChanges: Bool? = nil, customThemes: [JSONValue]? = nil, lightTheme: String? = nil, darkTheme: String? = nil, themedAppIcon: Bool? = nil, chatFontSize: Int? = nil, chatDensity: String? = nil, alignOwnRight: Bool? = nil, timeFormat: String? = nil, uiDensity: String? = nil, showLastMessage: Bool? = nil, navigation: String? = nil, autoplayGifs: Bool? = nil, reducedMotion: String? = nil) {
         self.language = language
         self.messageLayout = messageLayout
         self.typingIndicators = typingIndicators
@@ -2677,6 +2681,7 @@ public struct SyncedSettings: Codable, Hashable, Sendable {
         self.sortRoomsByActivity = sortRoomsByActivity
         self.showPresenceDots = showPresenceDots
         self.roleColors = roleColors
+        self.avatarPlaceholder = avatarPlaceholder
         self.groupImages = groupImages
         self.stripPhotoMetadata = stripPhotoMetadata
         self.compressImages = compressImages

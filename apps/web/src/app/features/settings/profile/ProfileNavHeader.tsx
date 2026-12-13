@@ -29,6 +29,7 @@ export function ProfileNavHeader({
     >
       <Avatar
         name={name}
+        id={userId}
         mxcUrl={user?.avatarUrl ?? null}
         client={getMatrixClientOrNull()}
         size="md"

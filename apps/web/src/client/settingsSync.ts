@@ -15,6 +15,7 @@ export const SYNCED_PREFERENCE_KEYS = [
   'sortRoomsByActivity',
   'showPresenceDots',
   'roleColors',
+  'avatarPlaceholder',
   'groupImages',
   'stripPhotoMetadata',
   'compressImages',

@@ -35,6 +35,7 @@ import org.wizardchat.android.ui.PrimaryButton
 import org.wizardchat.android.ui.WizardTextField
 import org.wizardchat.android.ui.WizardSheet
 import org.wizardchat.android.ui.WizardSearchField
+import org.wizardchat.android.ui.avatarId
 import org.wizardchat.android.ui.people.FormList
 import org.wizardchat.android.ui.people.SheetBar
 import org.wizardchat.android.ui.people.SheetPage
@@ -112,7 +113,7 @@ internal fun ForwardSheet(fromRoomId: String, eventId: String, preview: String, 
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
                             ) {
-                                Avatar(room.displayName, room.avatarUrl, WZ.SizeAvatar.sm, initial = !room.isDirect)
+                                Avatar(room.displayName, room.avatarUrl, WZ.SizeAvatar.sm, initial = !room.isDirect, id = room.avatarId)
                                 Text(
                                     room.displayName,
                                     Modifier.weight(1f),

@@ -204,7 +204,7 @@ private struct ActiveFace: View {
     @State private var profile: MemberDirectory.Profile?
 
     var body: some View {
-        AvatarView(name: name ?? profile?.name ?? person, url: avatarUrl ?? profile?.avatarUrl, size: WZ.SizeAvatar.sm)
+        AvatarView(name: name ?? profile?.name ?? person, url: avatarUrl ?? profile?.avatarUrl, id: person, size: WZ.SizeAvatar.sm)
             .overlay(Circle().stroke(theme.bgSecondary, lineWidth: WZ.Space.space1))
             .task(id: person) {
                 guard name == nil else { return }

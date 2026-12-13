@@ -83,6 +83,11 @@ pub struct SyncedSettings {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "typegen", specta(type = Option<crate::rpc::types::RoleColors>))]
     pub role_colors: Option<String>,
+    /// What users and rooms without a picture show: `hat` or `letter`
+    #[cfg_attr(feature = "typegen", specta(optional))]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typegen", specta(type = Option<crate::rpc::types::AvatarPlaceholder>))]
+    pub avatar_placeholder: Option<String>,
     #[cfg_attr(feature = "typegen", specta(optional))]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub group_images: Option<bool>,
@@ -188,6 +193,7 @@ impl SyncedSettings {
             sort_rooms_by_activity: bool_of("sortRoomsByActivity"),
             show_presence_dots: bool_of("showPresenceDots"),
             role_colors: one_of("roleColors", &["names", "dot", "off"]),
+            avatar_placeholder: one_of("avatarPlaceholder", &["hat", "letter"]),
             group_images: bool_of("groupImages"),
             strip_photo_metadata: bool_of("stripPhotoMetadata"),
             compress_images: bool_of("compressImages"),
@@ -455,6 +461,7 @@ mod tests {
             "language": "de",
             "messageLayout": "compact",
             "roleColors": "dot",
+            "avatarPlaceholder": "initials",
             "chatFontSize": 16,
             "reducedMotion": "sometimes",
             "timeFormat": "12h",
@@ -466,6 +473,7 @@ mod tests {
         assert_eq!(settings.language.as_deref(), Some("de"));
         assert_eq!(settings.message_layout.as_deref(), Some("compact"));
         assert_eq!(settings.role_colors.as_deref(), Some("dot"));
+        assert_eq!(settings.avatar_placeholder, None);
         assert_eq!(settings.chat_font_size, Some(16));
         assert_eq!(settings.reduced_motion, None);
         assert_eq!(settings.time_format.as_deref(), Some("12h"));

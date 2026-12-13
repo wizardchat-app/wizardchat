@@ -40,7 +40,7 @@ struct JumpBackInSection: View {
         let unread = room.isUnread
         return RouteLink(value: Route.room(room.id), voice: room.isVoice) {
             VStack(spacing: WZ.Space.space2) {
-                AvatarView(name: room.displayName, url: room.avatarUrl, size: WZ.SizeAvatar.lg, initial: !room.isDirect)
+                AvatarView(name: room.displayName, url: room.avatarUrl, id: room.avatarId, size: WZ.SizeAvatar.lg, initial: !room.isDirect)
                     .overlay(alignment: .topTrailing) {
                         if unread {
                             Circle()

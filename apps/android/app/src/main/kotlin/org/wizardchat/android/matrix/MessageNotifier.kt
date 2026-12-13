@@ -39,6 +39,8 @@ import org.wizardchat.android.WizardApplication
 import org.wizardchat.android.ui.L10n
 import org.wizardchat.android.ui.PhIcons
 import org.wizardchat.android.ui.PhWeight
+import org.wizardchat.android.ui.placeholderBitmap
+import org.wizardchat.android.ui.placeholderTheme
 import org.wizardchat.core.IncomingCall
 import org.wizardchat.core.Notification
 import org.wizardchat.core.NotificationKind
@@ -146,7 +148,13 @@ class MessageNotifier {
         val senderName = notification.senderName ?: notification.sender
         val senderAvatar = runCatching { MemberDirectory.profile(notification.sender, notification.roomId, client).avatarUrl }.getOrNull()
         val invite = notification.kind == NotificationKind.invite
-        val senderIcon = if (invite) null else avatarBitmap(senderAvatar, client)
+        val placeholders = placeholderTheme(context, prefs)
+        val senderIcon = if (invite) {
+            null
+        } else {
+            avatarBitmap(senderAvatar, client)
+                ?: placeholderBitmap(placeholders, prefs.avatarPlaceholder, notification.sender, senderName, PLACEHOLDER_SIZE)
+        }
         val sender = Person.Builder()
             .setName(senderName)
             .setKey(notification.sender)
@@ -161,7 +169,13 @@ class MessageNotifier {
         val largeIcon = when {
             invite -> null
             notification.isDirect -> avatarBitmap(roomAvatar, client) ?: senderIcon
-            else -> avatarBitmap(roomAvatar, client)
+            else -> avatarBitmap(roomAvatar, client) ?: placeholderBitmap(
+                placeholders,
+                prefs.avatarPlaceholder,
+                notification.roomId,
+                notification.roomName ?: senderName,
+                PLACEHOLDER_SIZE,
+            )
         }
         post(
             userId = userId,
@@ -503,6 +517,7 @@ class MessageNotifier {
         val shared = MessageNotifier()
 
         private const val CHANNEL_MESSAGES = "messages"
+        private const val PLACEHOLDER_SIZE = 192
         private const val CHANNEL_SILENT = "messages_silent"
         private const val KEY_REPLY = "reply"
         private const val ACTION_REPLY = "org.wizardchat.android.REPLY"

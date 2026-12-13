@@ -45,6 +45,16 @@ export const vars = {
     hover: tokens.color.logo.hover,
     hoverGlow: tokens.color.logo.hoverGlow,
   },
+  avatar: [
+    tokens.color.avatar.c0,
+    tokens.color.avatar.c1,
+    tokens.color.avatar.c2,
+    tokens.color.avatar.c3,
+    tokens.color.avatar.c4,
+    tokens.color.avatar.c5,
+    tokens.color.avatar.c6,
+    tokens.color.avatar.c7,
+  ],
   radius: {
     xs: tokens.radius.xs,
     sm: tokens.radius.sm,

@@ -532,6 +532,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
           if (matches.length < limit) {
             matches.push({
               eventId: item.eventId,
+              sender: item.senderId,
               senderName: item.senderName,
               senderAvatar: item.senderAvatar,
               body: entryBody(item.event),

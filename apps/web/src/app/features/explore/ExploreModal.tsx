@@ -15,18 +15,13 @@ import { useToast } from '@/app/hooks/useToast';
 import { getErrorMessage } from '@/util/error';
 import { viaServersFor } from '@/util/matrix';
 import { Dialog } from '@/app/components/Dialog/Dialog';
-import { useAvatarBlobUrl } from '@/app/components/Avatar';
+import { avatarColor, avatarLetter, useAvatarBlobUrl } from '@/app/components/Avatar';
 import { Select } from '@/app/components/Select';
 import { roomPath, useOpenRoomPreview } from '@/app/features/roomPreview';
 import * as css from './ExploreModal.css';
 
 type ExploreTab = 'featured' | 'server' | 'other';
 type RoomFilter = 'all' | 'spaces' | 'rooms';
-
-function getHueFromName(name: string): number {
-  const code = (name || '?').codePointAt(0) ?? 63;
-  return Math.round((code * 137.508) % 360);
-}
 
 function formatMembers(count: number): string {
   if (count >= 1000) return `${(count / 1000).toFixed(1)}k`;
@@ -63,7 +58,6 @@ function RoomCard({
   joiningId,
 }: RoomCardProps) {
   const { t } = useTranslation();
-  const hue = getHueFromName(name);
   const { data: avatarBlob } = useAvatarBlobUrl(avatarMxc, client);
   const key = alias ?? roomId;
   const isJoining = joiningId === key;
@@ -88,10 +82,10 @@ function RoomCard({
           style={
             avatarBlob
               ? { backgroundImage: `url(${avatarBlob})`, backgroundSize: 'cover' }
-              : { backgroundColor: `hsl(${hue}, 55%, 42%)` }
+              : { backgroundColor: avatarColor(roomId, name) }
           }
         >
-          {!avatarBlob && name.charAt(0).toUpperCase()}
+          {!avatarBlob && avatarLetter(name)}
         </div>
         <div className={css.cardInfo}>
           <div className={css.cardName} title={name}>

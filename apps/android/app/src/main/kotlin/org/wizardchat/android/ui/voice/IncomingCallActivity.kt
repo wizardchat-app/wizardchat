@@ -153,7 +153,7 @@ private fun RingingScreen(call: RingingCall, onAnswer: () -> Unit, onDecline: ()
     ) {
         Spacer(Modifier.weight(1f))
         Box(contentAlignment = Alignment.Center) {
-            Avatar(name, profile.avatarUrl, WZ.SizeAvatar.xxl)
+            Avatar(name, profile.avatarUrl, WZ.SizeAvatar.xxl, id = call.callerId)
             Box(
                 Modifier
                     .size(WZ.SizeAvatar.xxl)

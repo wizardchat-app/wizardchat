@@ -187,7 +187,13 @@ export function GeneralPanel({ spaceId }: GeneralPanelProps) {
               {avatarPreview ? (
                 <img src={avatarPreview} alt="preview" className={css.avatarPreviewImg} />
               ) : (
-                <Avatar name={spaceName} mxcUrl={currentAvatarMxc} client={client} size="xl" />
+                <Avatar
+                  name={spaceName}
+                  id={spaceId}
+                  mxcUrl={currentAvatarMxc}
+                  client={client}
+                  size="xl"
+                />
               )}
               {canSetAvatar && !currentAvatarMxc && !avatarPreview && (
                 <div className={css.avatarOverlay}>

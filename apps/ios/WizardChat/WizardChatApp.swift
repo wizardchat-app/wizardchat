@@ -175,12 +175,14 @@ private struct ThemedRoot<Content: View>: View {
         content(theme)
             .environment(\.theme, theme)
             .environment(\.timeFormat, prefs.timeFormat)
+            .environment(\.avatarPlaceholder, prefs.avatarPlaceholder)
             .transformEnvironment(\.layoutDirection) { if !prefs.mirrorRtl { $0 = .leftToRight } }
             .tint(theme.control)
             .toggleStyle(SwitchToggleStyle(tint: theme.accent))
             .preferredColorScheme(prefs.themeMode.forcedScheme)
             .background(theme.bgPrimary.ignoresSafeArea())
             .onChange(of: theme.id, initial: true) { _, id in ShareInbox.saveTheme(id.rawValue) }
+            .onChange(of: prefs.avatarPlaceholder, initial: true) { _, style in ShareInbox.saveAvatarPlaceholder(style) }
             .onChange(of: prefs.themedAppIcon && theme.custom == nil ? theme.id.appIcon : nil, initial: true) { _, name in
                 guard UIApplication.shared.supportsAlternateIcons,
                       UIApplication.shared.alternateIconName != name else { return }

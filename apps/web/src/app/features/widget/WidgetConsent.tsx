@@ -53,6 +53,7 @@ export function WidgetConsent({ client, roomId, widget, onContinue }: Props) {
         <>
           <Avatar
             name={creator.displayName}
+            id={creator.userId}
             mxcUrl={creator.avatarMxc}
             client={client}
             size="lg"

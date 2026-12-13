@@ -229,6 +229,6 @@ private fun FaceAvatar(person: ActivePerson, roomId: String) {
         if (person.name == null) profile = session.memberProfile(person.userId, roomId)
     }
     Box(Modifier.border(WZ.Space.space1, theme.bgSecondary, CircleShape)) {
-        Avatar(person.name ?: profile?.name ?: person.userId, person.avatarUrl ?: profile?.avatarUrl, WZ.SizeAvatar.sm)
+        Avatar(person.name ?: profile?.name ?: person.userId, person.avatarUrl ?: profile?.avatarUrl, WZ.SizeAvatar.sm, id = person.userId)
     }
 }
