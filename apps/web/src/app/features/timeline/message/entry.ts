@@ -41,6 +41,7 @@ export function entryBody(entry: EventEntry): string {
     case 'emote':
     case 'sticker':
     case 'location':
+    case 'gallery':
       return content.body;
     case 'image':
     case 'video':

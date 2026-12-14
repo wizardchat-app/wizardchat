@@ -322,6 +322,16 @@ export type EntryContent =
   | { type: 'sticker'; body: string; media: MediaInfo }
   | { type: 'poll'; poll: PollView }
   | {
+      type: 'gallery';
+      body: string;
+      html: string | null;
+      /**
+       * The formatting in `html` as blocks to draw; `None` when it has none
+       */
+      rich: Array<RichBlock> | null;
+      items: Array<GalleryItem>;
+    }
+  | {
       type: 'location';
       body: string;
       /**
@@ -374,6 +384,13 @@ export type EventSource = {
    */
   decrypted: JsonValue | null;
 };
+
+/**
+ * Fills in what typed contents drop: spoilers, voice and waveform, blurhash
+ */
+export type GalleryItem = { kind: GalleryItemKind; media: MediaInfo };
+
+export type GalleryItemKind = 'image' | 'video' | 'audio' | 'file';
 
 /**
  * Who may read a room's history

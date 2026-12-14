@@ -701,6 +701,15 @@ fn message_kind(content: &Value) -> NotificationKind {
         Some("m.audio") => NotificationKind::Audio,
         Some("m.file") => NotificationKind::File,
         Some("m.location") => NotificationKind::Location,
+        Some(gallery)
+            if crate::content::GALLERY_MSGTYPES.contains(&gallery)
+                && content
+                    .get("body")
+                    .and_then(Value::as_str)
+                    .is_none_or(|b| b.trim().is_empty()) =>
+        {
+            NotificationKind::Image
+        }
         _ => NotificationKind::Message,
     }
 }
@@ -728,5 +737,27 @@ fn poll_question(content: &Value) -> Option<String> {
 impl From<serde_json::Error> for Error {
     fn from(error: serde_json::Error) -> Self {
         Error::Sdk(error.to_string())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn galleries_without_a_caption_notify_as_photos() {
+        let kind = |content: Value| message_kind(&content);
+        assert_eq!(
+            kind(serde_json::json!({ "msgtype": "m.gallery", "body": "", "itemtypes": [] })),
+            NotificationKind::Image
+        );
+        assert_eq!(
+            kind(serde_json::json!({ "msgtype": "dm.filament.gallery", "body": "Trip" })),
+            NotificationKind::Message
+        );
+        assert_eq!(
+            kind(serde_json::json!({ "msgtype": "org.example.custom", "body": "hi" })),
+            NotificationKind::Message
+        );
     }
 }

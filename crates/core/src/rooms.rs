@@ -1606,6 +1606,14 @@ fn last_message_of(event: &Value) -> Option<LastMessage> {
             "m.audio" => "audio",
             "m.file" => "file",
             "m.location" => "location",
+            gallery if crate::content::GALLERY_MSGTYPES.contains(&gallery) => {
+                if str_at(content, "/body").is_some_and(|b| !b.trim().is_empty()) {
+                    "text"
+                } else {
+                    "image"
+                }
+            }
+            _ if str_at(content, "/body").is_some_and(|b| !b.trim().is_empty()) => "text",
             _ => return None,
         },
         "m.sticker" => "sticker",
@@ -1823,5 +1831,29 @@ mod tests {
             },
         });
         assert_eq!(last_message_of(&event).unwrap().body, "News bold");
+    }
+
+    #[test]
+    fn last_message_of_galleries_and_unknown_msgtypes() {
+        let event = |content: Value| serde_json::json!({ "type": "m.room.message", "sender": "@a:x", "content": content });
+        let kind = |content: Value| last_message_of(&event(content)).map(|m| (m.kind, m.body));
+        assert_eq!(
+            kind(serde_json::json!({ "msgtype": "m.gallery", "body": "Trip", "itemtypes": [] })),
+            Some(("text".into(), "Trip".into()))
+        );
+        assert_eq!(
+            kind(
+                serde_json::json!({ "msgtype": "dm.filament.gallery", "body": "", "itemtypes": [] })
+            ),
+            Some(("image".into(), String::new()))
+        );
+        assert_eq!(
+            kind(serde_json::json!({ "msgtype": "org.example.custom", "body": "hi" })),
+            Some(("text".into(), "hi".into()))
+        );
+        assert_eq!(
+            kind(serde_json::json!({ "msgtype": "org.example.custom", "body": "" })),
+            None
+        );
     }
 }

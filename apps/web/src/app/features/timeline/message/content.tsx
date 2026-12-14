@@ -53,6 +53,7 @@ import { formatFileSize } from '@/util/format';
 import { fetchMediaBlobUrl } from '@/app/components/Avatar';
 import type { EventEntry } from './entry';
 import type { MediaFailure } from './encryption';
+import { GalleryContent } from './GalleryGrid';
 import { blurhashDataUrl } from '@/util/blurhash';
 
 import * as css from '../Timeline.css';
@@ -888,6 +889,42 @@ export function MessageContent({
           </a>
         )}
       </span>
+    );
+  }
+
+  if (content.type === 'gallery') {
+    return (
+      <GalleryContent
+        event={event}
+        client={client}
+        senderName={senderName}
+        mediaCover={mediaCover}
+        onRevealMedia={onRevealMedia}
+        renderEntry={(entry, media) => (
+          <MessageContent
+            event={entry}
+            client={client}
+            timeline={timeline}
+            mediaSrc={media?.mediaSrc ?? null}
+            thumbnailSrc={media?.thumbnailSrc ?? null}
+            isDecrypting={media?.isDecrypting ?? false}
+            mediaFailure={media?.mediaFailure ?? null}
+            onRetryMedia={media?.onRetryMedia}
+            onMediaError={media?.onMediaError}
+            requestFullRes={media?.requestFullRes}
+            isRedacted={false}
+            isEventDecrypting={false}
+            isUndecryptable={false}
+            searchQuery={searchQuery}
+            myId={myId}
+            senderName={senderName}
+            roomId={roomId}
+            onMentionClick={onMentionClick}
+            mediaCover={mediaCover}
+            onRevealMedia={onRevealMedia}
+          />
+        )}
+      />
     );
   }
 

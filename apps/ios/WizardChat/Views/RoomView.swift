@@ -1207,6 +1207,35 @@ struct MessageRow: View {
         case .poll(let poll):
             PollMessageView(poll: poll, isOwn: entry.isOwn,
                             onVote: { actions?.vote($0, entry) }, onEnd: { actions?.endPoll(entry) })
+        case .gallery(let caption, let items):
+            VStack(alignment: .leading, spacing: WZ.Space.space2) {
+                let images = items.filter { if case .image = $0.kind { true } else { false } }
+                if images.count >= 2 {
+                    GalleryGridView(items: images, isPrivateRoom: isPrivateRoom)
+                } else if let image = images.first, case .image(let media) = image.kind {
+                    ImageMessageView(media: media, entry: image, isPrivateRoom: isPrivateRoom, spoiler: image.mediaSpoiler)
+                }
+                ForEach(items.filter { if case .image = $0.kind { false } else { true } }) { item in
+                    switch item.kind {
+                    case .video(let media): VideoMessageView(media: media, spoiler: item.mediaSpoiler)
+                    case .audio(let media, let isVoice, let waveform): AudioMessageView(media: media, isVoice: isVoice, waveform: waveform)
+                    case .file(let media): FileMessageView(media: media)
+                    default: EmptyView()
+                    }
+                }
+                if let rich = entry.rich {
+                    RichBlocksView(blocks: rich, style: RichStyle(
+                        mentions: entry.mentions, revealSpoilers: spoilersRevealed || entry.spoilers.isEmpty,
+                        prettifyLinks: prefs.prettifyLinks, scale: scale, theme: theme,
+                        roomName: actions?.roomName ?? { _, _ in nil },
+                        emojiSize: WZ.FontSize.lg * scale * 1.2, onAccent: onAccent))
+                        .font(.wizard(WZ.FontSize.lg * scale))
+                        .foregroundStyle(theme.textPrimary)
+                        .onTapGesture { if !entry.spoilers.isEmpty { withAnimation { spoilersRevealed.toggle() } } }
+                } else if let caption {
+                    captionText(caption)
+                }
+            }
         default:
             EmptyView()
         }

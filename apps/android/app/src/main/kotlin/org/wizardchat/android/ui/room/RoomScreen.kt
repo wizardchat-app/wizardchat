@@ -1321,6 +1321,32 @@ private fun MessageContent(entry: ChatEntry, actions: MessageActions?, isPrivate
             onVote = { actions?.vote?.invoke(it, entry) },
             onEnd = { actions?.endPoll?.invoke(entry) },
         )
+        is ChatEntry.Kind.Gallery -> Column(verticalArrangement = Arrangement.spacedBy(WZ.Space.space2)) {
+            val images = kind.items.filter { it.kind is ChatEntry.Kind.Image }
+            if (images.size >= 2) {
+                GalleryGridView(images, isPrivateRoom)
+            } else {
+                images.firstOrNull()?.let { image ->
+                    ImageMessageView((image.kind as ChatEntry.Kind.Image).media, image, isPrivateRoom = isPrivateRoom, spoiler = image.mediaSpoiler)
+                }
+            }
+            kind.items.filter { it.kind !is ChatEntry.Kind.Image }.forEach { item ->
+                when (val itemKind = item.kind) {
+                    is ChatEntry.Kind.Video -> VideoMessageView(itemKind.media, item.mediaSpoiler)
+                    is ChatEntry.Kind.Audio -> AudioMessageView(itemKind.media, itemKind.isVoice, itemKind.waveform)
+                    is ChatEntry.Kind.File -> FileMessageView(itemKind.media)
+                    else -> {}
+                }
+            }
+            kind.caption?.let {
+                TextContent(
+                    entry.copy(kind = ChatEntry.Kind.Message(it, isEmote = false, isNotice = false), isEdited = false),
+                    linkOnAccent = false,
+                    onMention = actions?.openProfile,
+                    onRoomLink = actions?.openRoomLink,
+                )
+            }
+        }
         else -> {}
     }
 }

@@ -19,6 +19,7 @@ struct ChatEntry: Identifiable {
         case file(MediaContent)
         case location(body: String, geoUri: String, description: String?)
         case poll(PollContent)
+        case gallery(caption: String?, items: [ChatEntry])
         case redacted
         case undecryptable(String)
         case system(String, isProfileChange: Bool = false, isState: Bool = false)
@@ -28,7 +29,7 @@ struct ChatEntry: Identifiable {
 
     var isForwardable: Bool {
         switch kind {
-        case .message, .image, .sticker, .video, .audio, .file, .location: true
+        case .message, .image, .sticker, .video, .audio, .file, .location, .gallery: true
         default: false
         }
     }
@@ -59,6 +60,7 @@ struct ChatEntry: Identifiable {
 
     var copyableText: String? {
         if case .message = kind { return summary.isEmpty ? nil : summary }
+        if case .gallery(let caption, _) = kind { return caption }
         guard let caption = editableText, !caption.isEmpty else { return nil }
         return caption
     }
@@ -179,6 +181,7 @@ struct ChatEntry: Identifiable {
         case .file(let media): return media.filename
         case .location: return String(localized: "timeline.locationShared")
         case .poll(let poll): return poll.question
+        case .gallery(let caption, _): return caption ?? String(localized: "timeline.summary.image")
         default: return ""
         }
     }
@@ -192,6 +195,7 @@ struct ChatEntry: Identifiable {
         case .sticker: return Self.mediaLabel("sticker")
         case .location: return Self.mediaLabel("location")
         case .poll(let poll): return L10n.format("nav.preview.poll", poll.question)
+        case .gallery(let caption, _): return Self.mediaLabel("image", caption: caption)
         default: return summary
         }
     }
@@ -731,6 +735,14 @@ final class TimelineModel: ObservableObject {
                 hasEnded: poll.ended,
                 totalVotes: poll.totalVotes
             ))
+        case .gallery(let gallery):
+            let mentioned = Self.mentionText(gallery.html, ownUserId: ownUserId)
+            let caption = mentioned?.text ?? gallery.body
+            kind = .gallery(caption: caption.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : caption,
+                            items: Self.galleryItems(gallery.items, of: event))
+            mentions = mentioned?.mentions ?? []
+            rich = gallery.rich
+            spoilers = Self.spoilers(in: gallery.html)
         case .redacted:
             kind = .redacted
         case .unableToDecrypt(let utd):
@@ -899,6 +911,26 @@ final class TimelineModel: ObservableObject {
         }
     }
 
+    private static func galleryItems(_ items: [GalleryItem], of event: TimelineEntry.Event) -> [ChatEntry] {
+        items.enumerated().map { index, item in
+            let media = ChatEntry.MediaContent(item.media)
+            let kind: ChatEntry.Kind = switch item.kind {
+            case .image: .image(media)
+            case .video: .video(media)
+            case .audio: .audio(media, isVoice: item.media.voice, waveform: (item.media.waveform ?? []).map { Float($0) / 1024 })
+            case .file: .file(media)
+            }
+            var entry = ChatEntry(id: "\(event.id)#\(index)", kind: kind, sender: event.sender,
+                                  senderName: event.senderName ?? event.sender, senderAvatarUrl: event.senderAvatar,
+                                  isOwn: event.isOwn, timestamp: date(event.timestamp),
+                                  isSending: event.sendState == .sending, isEdited: event.edited)
+            entry.itemKey = event.itemKey
+            entry.eventId = event.eventId
+            entry.mediaSpoiler = item.media.spoiler ? item.media.spoilerReason ?? "" : nil
+            return entry
+        }
+    }
+
     private static func quote(_ reply: ReplyPreview) -> ChatEntry.ReplyQuote {
         switch reply {
         case .ready(let ready):
@@ -943,6 +975,7 @@ final class TimelineModel: ObservableObject {
                 case .sticker: ChatEntry.mediaLabel("sticker")
         case .location: ChatEntry.mediaLabel("location")
         case .poll(let poll): L10n.format("nav.preview.poll", poll.poll.question)
+        case .gallery(let gallery): ChatEntry.mediaLabel("image", caption: gallery.body.isEmpty ? nil : gallery.body)
         default: nil
         }
     }

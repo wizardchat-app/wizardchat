@@ -339,7 +339,8 @@ export const Message = memo(function Message({
 
   // Decrypted media (encrypted attachments)
   const mediaSpoiler = getMediaInfoSpoiler(media);
-  const isMediaType = contentType === 'image' || contentType === 'video';
+  const isMediaType =
+    contentType === 'image' || contentType === 'video' || contentType === 'gallery';
   const isGallery = galleryEvents != null && galleryEvents.length >= 2;
   const hasMedia = isMediaType || isGallery;
 

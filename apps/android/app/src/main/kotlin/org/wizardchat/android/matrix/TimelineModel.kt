@@ -31,6 +31,8 @@ import org.wizardchat.core.AttachmentOptions
 import org.wizardchat.core.AttachmentThumbnail
 import org.wizardchat.core.CallHistoryView
 import org.wizardchat.core.EntryContent
+import org.wizardchat.core.GalleryItem
+import org.wizardchat.core.GalleryItemKind
 import org.wizardchat.core.LinkPreviewChoice
 import org.wizardchat.core.ListDiff
 import org.wizardchat.core.MediaInfo
@@ -93,6 +95,7 @@ data class ChatEntry(
         data class File(val media: MediaContent) : Kind
         data class Location(val body: String, val geoUri: String, val description: String?) : Kind
         data class Poll(val poll: PollContent) : Kind
+        data class Gallery(val caption: String?, val items: List<ChatEntry>) : Kind
         data object Redacted : Kind
         data class Undecryptable(val text: String) : Kind
         data class System(val text: String, val isProfileChange: Boolean = false, val isState: Boolean = false) : Kind
@@ -104,7 +107,7 @@ data class ChatEntry(
 
     val isForwardable: Boolean
         get() = when (kind) {
-            is Kind.Message, is Kind.Image, is Kind.Sticker, is Kind.Video, is Kind.Audio, is Kind.File, is Kind.Location -> true
+            is Kind.Message, is Kind.Image, is Kind.Sticker, is Kind.Video, is Kind.Audio, is Kind.File, is Kind.Location, is Kind.Gallery -> true
             else -> false
         }
 
@@ -122,7 +125,11 @@ data class ChatEntry(
             ?: editableMedia?.let { media -> media.caption?.takeIf { it.isNotBlank() && it != media.filename } ?: "" }
 
     val copyableText: String?
-        get() = if (kind is Kind.Message) summary.ifEmpty { null } else editableText?.ifEmpty { null }
+        get() = when (val kind = kind) {
+            is Kind.Message -> summary.ifEmpty { null }
+            is Kind.Gallery -> kind.caption
+            else -> editableText?.ifEmpty { null }
+        }
 
     val attachment: MediaContent?
         get() = when (val kind = kind) {
@@ -206,6 +213,7 @@ data class ChatEntry(
             is Kind.File -> kind.media.filename
             is Kind.Location -> L10n.format("timeline.locationShared")
             is Kind.Poll -> kind.poll.question
+            is Kind.Gallery -> kind.caption ?: L10n.format("timeline.summary.image")
             else -> ""
         }
 
@@ -218,6 +226,7 @@ data class ChatEntry(
             is Kind.Sticker -> mediaLabel("sticker")
             is Kind.Location -> mediaLabel("location")
             is Kind.Poll -> L10n.format("nav.preview.poll", kind.poll.question)
+            is Kind.Gallery -> mediaLabel("image", kind.caption)
             else -> summary
         }
 
@@ -839,6 +848,13 @@ class TimelineModel(
                         ),
                     )
                 }
+                is EntryContent.Gallery -> {
+                    rich = content.rich
+                    spoilers = spoilers(content.html)
+                    val mentioned = mentionText(content.html, ownUserId)
+                    mentions = mentioned?.second ?: emptyList()
+                    ChatEntry.Kind.Gallery((mentioned?.first ?: content.body).takeIf { it.isNotBlank() }, galleryItems(content.items, event))
+                }
                 is EntryContent.Redacted -> ChatEntry.Kind.Redacted
                 is EntryContent.UnableToDecrypt -> ChatEntry.Kind.Undecryptable(decryptionMessage(content.reason))
                 is EntryContent.Membership -> {
@@ -885,6 +901,31 @@ class TimelineModel(
                 },
             ).addReceipts(event.readBy, ownUserId)
         }
+
+        private fun galleryItems(items: List<GalleryItem>, event: TimelineEntry.Event): List<ChatEntry> =
+            items.mapIndexed { index, item ->
+                val media = ChatEntry.MediaContent(item.media)
+                val kind = when (item.kind) {
+                    GalleryItemKind.image -> ChatEntry.Kind.Image(media)
+                    GalleryItemKind.video -> ChatEntry.Kind.Video(media)
+                    GalleryItemKind.audio -> ChatEntry.Kind.Audio(media, item.media.voice, (item.media.waveform ?: emptyList()).map { it / 1024f })
+                    GalleryItemKind.file -> ChatEntry.Kind.File(media)
+                }
+                ChatEntry(
+                    id = "${event.id}#$index",
+                    kind = kind,
+                    sender = event.sender,
+                    senderName = event.senderName ?: event.sender,
+                    senderAvatarUrl = event.senderAvatar,
+                    isOwn = event.isOwn,
+                    timestamp = Instant.ofEpochMilli(event.timestamp),
+                    isSending = event.sendState == SendState.sending,
+                    isEdited = event.edited,
+                    itemKey = event.itemKey,
+                    eventId = event.eventId,
+                    mediaSpoiler = if (item.media.spoiler) item.media.spoilerReason ?: "" else null,
+                )
+            }
 
         private val spoilerPattern = Regex(
             "<span[^>]*data-mx-spoiler[^>]*>(.*?)</span>",
@@ -1015,6 +1056,7 @@ class TimelineModel(
             is EntryContent.Sticker -> mediaLabel("sticker")
             is EntryContent.Location -> mediaLabel("location")
             is EntryContent.Poll -> L10n.format("nav.preview.poll", content.poll.question)
+            is EntryContent.Gallery -> mediaLabel("image", content.body.ifBlank { null })
             else -> null
         }
 

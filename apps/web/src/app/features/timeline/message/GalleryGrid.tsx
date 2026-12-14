@@ -1,12 +1,12 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { WizardClient as MatrixClient } from '@wizardchat/core';
-import { useDecryptedMedia } from './encryption';
+import type { EntryContent, WizardClient as MatrixClient } from '@wizardchat/core';
+import { useDecryptedMedia, type MediaFailure } from './encryption';
 import { getMediaAnimates } from './media';
 import { getMediaInfoSpoiler } from './spoiler';
 import { entryEventId, entryMedia, type EventEntry as MatrixEvent } from './entry';
-import { MediaSpoiler } from './MediaSpoiler';
+import { MediaSpoiler, type MediaCover } from './MediaSpoiler';
 import { AnimatedImage } from './AnimatedImage';
 import { MediaLightbox } from '@/app/components/MediaLightbox/MediaLightbox';
 import * as css from '../Timeline.css';
@@ -139,7 +139,7 @@ export function MessageGallery({
   const count = events.length;
   const visibleCount = Math.min(count, MAX_VISIBLE);
   const extras = count > MAX_VISIBLE ? count - MAX_VISIBLE : 0;
-  const cols = count >= 5 ? 3 : 2;
+  const cols = count === 1 ? 1 : count >= 5 ? 3 : 2;
 
   const srcsRef = useRef<Array<GalleryReady | undefined>>([]);
   const [tick, setTick] = useState(0);
@@ -252,13 +252,18 @@ export function MessageGallery({
       <div className={css.gallery} style={gridStyle}>
         {events.slice(0, visibleCount).map((event, idx) => {
           const isTall = count === 3 && idx === 0;
+          const media = entryMedia(event);
+          const aspectRatio =
+            count === 1 && media?.width && media.height
+              ? `${media.width} / ${media.height}`
+              : '1 / 1';
           return (
             <MemoGalleryImage
               key={event.id ?? idx}
               index={idx}
               event={event}
               client={client}
-              style={isTall ? { gridRow: 'span 2' } : { aspectRatio: '1 / 1' }}
+              style={isTall ? { gridRow: 'span 2' } : { aspectRatio }}
               revealed={revealedIndices.has(idx)}
               onReveal={handleReveal}
               onReady={handleReady}
@@ -323,5 +328,109 @@ export function MessageGallery({
             </span>
           ))}
     </>
+  );
+}
+
+export interface GalleryItemMedia {
+  mediaSrc: string | null;
+  thumbnailSrc: string | null;
+  isDecrypting: boolean;
+  mediaFailure: MediaFailure | null;
+  onRetryMedia: () => void;
+  onMediaError: () => void;
+  requestFullRes: () => Promise<string | null>;
+}
+
+type RenderGalleryEntry = (entry: MatrixEvent, media: GalleryItemMedia | null) => ReactNode;
+
+function GalleryItemEntry({
+  entry,
+  client,
+  enabled,
+  render,
+}: {
+  entry: MatrixEvent;
+  client: MatrixClient;
+  enabled: boolean;
+  render: RenderGalleryEntry;
+}) {
+  const media = useDecryptedMedia(entry, client, { enabled });
+  return render(entry, {
+    mediaSrc: media.mediaSrc,
+    thumbnailSrc: media.thumbnailSrc,
+    isDecrypting: media.isDecrypting,
+    mediaFailure: media.failure,
+    onRetryMedia: media.retry,
+    onMediaError: media.onMediaError,
+    requestFullRes: media.requestFullRes,
+  });
+}
+
+interface GalleryContentProps {
+  event: MatrixEvent;
+  client: MatrixClient;
+  senderName: string;
+  mediaCover?: MediaCover | null;
+  onRevealMedia?: () => void;
+  renderEntry: RenderGalleryEntry;
+}
+
+export function GalleryContent({
+  event,
+  client,
+  senderName,
+  mediaCover = null,
+  onRevealMedia,
+  renderEntry,
+}: GalleryContentProps) {
+  const { content } = event;
+  const entries = useMemo(
+    () =>
+      content.type === 'gallery'
+        ? content.items.map((item, i): MatrixEvent => ({
+            ...event,
+            id: `${event.id}#${i}`,
+            content: { type: item.kind, media: item.media } as EntryContent,
+          }))
+        : [],
+    [event, content]
+  );
+  if (content.type !== 'gallery') return null;
+  const images = entries.filter((e) => e.content.type === 'image');
+  const others = entries.filter((e) => e.content.type !== 'image');
+  const caption =
+    content.body.trim() !== '' || content.html
+      ? renderEntry(
+          {
+            ...event,
+            content: { type: 'text', body: content.body, html: content.html, rich: content.rich },
+          },
+          null
+        )
+      : null;
+  return (
+    <div className={css.mediaWrap}>
+      {images.length > 0 && (
+        <MessageGallery
+          events={images}
+          client={client}
+          senderName={senderName}
+          senderAvatar={event.senderAvatar}
+          forceCovered={mediaCover != null}
+          coverLabel={mediaCover?.label}
+          onRevealTile={onRevealMedia}
+        />
+      )}
+      {others.map((entry) => (
+        <GalleryItemEntry
+          key={entry.id}
+          entry={entry}
+          client={client}
+          enabled={mediaCover == null}
+          render={renderEntry}
+        />
+      ))}
+      {caption}
+    </div>
   );
 }

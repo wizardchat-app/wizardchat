@@ -56,6 +56,14 @@ pub enum EntryContent {
     Poll {
         poll: PollView,
     },
+    /// Several media items in one message (MSC4274), with `body` as the caption
+    Gallery {
+        body: String,
+        html: Option<String>,
+        /// The formatting in `html` as blocks to draw; `None` when it has none
+        rich: Option<Vec<crate::rich_text::RichBlock>>,
+        items: Vec<GalleryItem>,
+    },
     #[serde(rename_all = "camelCase")]
     Location {
         body: String,
@@ -140,6 +148,26 @@ pub struct MediaInfo {
 }
 
 /// Fills in what typed contents drop: spoilers, voice and waveform, blurhash
+#[derive(Clone, Debug, Serialize)]
+#[cfg_attr(feature = "typegen", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct GalleryItem {
+    pub kind: GalleryItemKind,
+    pub media: MediaInfo,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "typegen", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub enum GalleryItemKind {
+    Image,
+    Video,
+    Audio,
+    File,
+}
+
+pub(crate) const GALLERY_MSGTYPES: [&str; 2] = ["m.gallery", "dm.filament.gallery"];
+
 fn enrich_media(media: &mut MediaInfo, raw: Option<&Value>) {
     let Some(raw) = raw else { return };
     let flag = raw
@@ -341,6 +369,44 @@ fn media_info(msgtype: &MessageType) -> Option<MediaInfo> {
     })
 }
 
+fn gallery_item(item: &Value) -> Option<GalleryItem> {
+    let itemtype = item.get("itemtype")?.as_str()?;
+    let mut json = item.clone();
+    let object = json.as_object_mut()?;
+    object.remove("itemtype");
+    object.insert("msgtype".into(), itemtype.into());
+    let msgtype: MessageType = serde_json::from_value(json).ok()?;
+    let mut media = media_info(&msgtype)?;
+    enrich_media(&mut media, Some(item));
+    let kind = match msgtype {
+        MessageType::Image(_) if is_svg(&media) => GalleryItemKind::File,
+        MessageType::Image(_) => {
+            enrich_image(&mut media, item);
+            GalleryItemKind::Image
+        }
+        MessageType::Video(_) => GalleryItemKind::Video,
+        MessageType::Audio(_) => GalleryItemKind::Audio,
+        MessageType::File(_) => GalleryItemKind::File,
+        _ => return None,
+    };
+    Some(GalleryItem { kind, media })
+}
+
+fn gallery_content(content: &Value, body: &str, html: Option<String>) -> EntryContent {
+    let items = content
+        .get("itemtypes")
+        .and_then(Value::as_array)
+        .map(|items| items.iter().filter_map(gallery_item).collect())
+        .unwrap_or_default();
+    let rich = html.as_deref().and_then(crate::rich_text::rich_blocks);
+    EntryContent::Gallery {
+        body: body.to_owned(),
+        html,
+        rich,
+        items,
+    }
+}
+
 fn message_content(msgtype: &MessageType, body: &str, raw: Option<&Value>) -> EntryContent {
     // The SDK already sanitised the typed content (dropping custom emoji), so start over from
     // the event as sent where there is one
@@ -408,6 +474,19 @@ fn message_content(msgtype: &MessageType, body: &str, raw: Option<&Value>) -> En
         MessageType::VerificationRequest(c) => EntryContent::VerificationRequest {
             to: c.to.to_string(),
         },
+        _ if GALLERY_MSGTYPES.contains(&msgtype.msgtype()) => {
+            let typed = serde_json::to_value(msgtype).unwrap_or(Value::Null);
+            let content = raw
+                .map(|r| r.get("m.new_content").unwrap_or(r))
+                .unwrap_or(&typed);
+            let html = raw_html.clone().or_else(|| {
+                (typed.get("format").and_then(Value::as_str) == Some("org.matrix.custom.html"))
+                    .then(|| typed.get("formatted_body").and_then(Value::as_str))
+                    .flatten()
+                    .map(sanitize)
+            });
+            gallery_content(content, body, html)
+        }
         _ => EntryContent::Text {
             body: body.to_owned(),
             html: None,
@@ -632,6 +711,15 @@ pub(crate) fn summary_of(content: &TimelineItemContent) -> String {
             .unwrap_or(media.filename),
         EntryContent::Poll { poll } => poll.question,
         EntryContent::Location { body, .. } => body,
+        EntryContent::Gallery {
+            body, rich, items, ..
+        } => rich
+            .as_deref()
+            .and_then(crate::rich_text::first_line)
+            .or_else(|| body.lines().next().map(ToOwned::to_owned))
+            .filter(|line| !line.is_empty())
+            .or_else(|| items.into_iter().next().map(|item| item.media.filename))
+            .unwrap_or_default(),
         _ => String::new(),
     }
 }
@@ -662,6 +750,70 @@ mod tests {
         UnstableVoiceContentBlock,
     };
     use matrix_sdk::ruma::{events::room::MediaSource, mxc_uri};
+
+    fn gallery_json(msgtype: &str) -> Value {
+        serde_json::json!({
+            "msgtype": msgtype,
+            "body": "Trip **photos**",
+            "format": "org.matrix.custom.html",
+            "formatted_body": "Trip <strong>photos</strong>",
+            "itemtypes": [
+                { "itemtype": "m.image", "body": "a.png", "url": "mxc://x/a",
+                  "info": { "mimetype": "image/png", "w": 10, "h": 20 } },
+                { "itemtype": "m.image", "body": "b.png", "file": {
+                    "url": "mxc://x/b", "v": "v2", "iv": "AAAAAAAAAAAAAAAAAAAAAA",
+                    "hashes": { "sha256": "47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU" },
+                    "key": { "kty": "oct", "key_ops": ["encrypt", "decrypt"], "alg": "A256CTR",
+                             "k": "qcHVMSgYg-71CauWBezXI5qkaRb0LuIy-Wx5kIaHMIA", "ext": true } } },
+                { "itemtype": "m.video", "body": "c.mp4", "url": "mxc://x/c" },
+                { "itemtype": "m.file", "body": "d.txt", "url": "mxc://x/d" },
+                { "itemtype": "m.text", "body": "skipped" }
+            ]
+        })
+    }
+
+    #[test]
+    fn galleries_list_their_items_under_both_msgtypes() {
+        for msgtype in GALLERY_MSGTYPES {
+            let raw = gallery_json(msgtype);
+            let typed: MessageType = serde_json::from_value(raw.clone()).expect("msgtype");
+            for raw in [Some(&raw), None] {
+                let EntryContent::Gallery {
+                    body, html, items, ..
+                } = message_content(&typed, typed.body(), raw)
+                else {
+                    panic!("{msgtype} is not a gallery");
+                };
+                assert_eq!(body, "Trip **photos**");
+                assert_eq!(html.as_deref(), Some("Trip <strong>photos</strong>"));
+                let kinds: Vec<_> = items.iter().map(|i| i.kind).collect();
+                assert_eq!(
+                    kinds,
+                    [
+                        GalleryItemKind::Image,
+                        GalleryItemKind::Image,
+                        GalleryItemKind::Video,
+                        GalleryItemKind::File
+                    ]
+                );
+                assert_eq!(items[0].media.source["url"], "mxc://x/a");
+                assert_eq!(items[0].media.height, Some(20));
+                assert_eq!(items[1].media.source["file"]["url"], "mxc://x/b");
+            }
+        }
+    }
+
+    #[test]
+    fn unknown_msgtypes_show_their_body() {
+        let typed: MessageType = serde_json::from_value(serde_json::json!({
+            "msgtype": "org.example.custom", "body": "fallback"
+        }))
+        .expect("msgtype");
+        assert!(matches!(
+            message_content(&typed, typed.body(), None),
+            EntryContent::Text { body, .. } if body == "fallback"
+        ));
+    }
 
     #[test]
     fn html_is_sanitised_and_scripts_dropped() {

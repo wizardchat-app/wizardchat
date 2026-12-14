@@ -571,6 +571,20 @@ public enum EntryContent: Codable, Hashable, Sendable {
             self.poll = poll
         }
     }
+    public struct Gallery: Codable, Hashable, Sendable {
+        public var body: String
+        public var html: String?
+        /// The formatting in `html` as blocks to draw; `None` when it has none
+        public var rich: [RichBlock]?
+        public var items: [GalleryItem]
+
+        public init(body: String, html: String? = nil, rich: [RichBlock]? = nil, items: [GalleryItem]) {
+            self.body = body
+            self.html = html
+            self.rich = rich
+            self.items = items
+        }
+    }
     public struct Location: Codable, Hashable, Sendable {
         public var body: String
         /// `geo:lat,long`
@@ -661,6 +675,8 @@ public enum EntryContent: Codable, Hashable, Sendable {
     case file(File)
     case sticker(Sticker)
     case poll(Poll)
+    /// Several media items in one message (MSC4274), with `body` as the caption
+    case gallery(Gallery)
     case location(Location)
     /// An in-room request to verify, from the sender to `to`
     case verificationRequest(VerificationRequest)
@@ -692,6 +708,7 @@ public enum EntryContent: Codable, Hashable, Sendable {
         case "file": self = .file(try File(from: decoder))
         case "sticker": self = .sticker(try Sticker(from: decoder))
         case "poll": self = .poll(try Poll(from: decoder))
+        case "gallery": self = .gallery(try Gallery(from: decoder))
         case "location": self = .location(try Location(from: decoder))
         case "verificationRequest": self = .verificationRequest(try VerificationRequest(from: decoder))
         case "redacted": self = .redacted(try Redacted(from: decoder))
@@ -735,6 +752,9 @@ public enum EntryContent: Codable, Hashable, Sendable {
             try value.encode(to: encoder)
         case .poll(let value):
             try container.encode("poll", forKey: AnyKey("type"))
+            try value.encode(to: encoder)
+        case .gallery(let value):
+            try container.encode("gallery", forKey: AnyKey("type"))
             try value.encode(to: encoder)
         case .location(let value):
             try container.encode("location", forKey: AnyKey("type"))
@@ -783,6 +803,24 @@ public struct EventSource: Codable, Hashable, Sendable {
         self.original = original
         self.decrypted = decrypted
     }
+}
+
+/// Fills in what typed contents drop: spoilers, voice and waveform, blurhash
+public struct GalleryItem: Codable, Hashable, Sendable {
+    public var kind: GalleryItemKind
+    public var media: MediaInfo
+
+    public init(kind: GalleryItemKind, media: MediaInfo) {
+        self.kind = kind
+        self.media = media
+    }
+}
+
+public enum GalleryItemKind: String, Codable, Hashable, Sendable, CaseIterable {
+    case image = "image"
+    case video = "video"
+    case audio = "audio"
+    case file = "file"
 }
 
 /// Who may read a room's history

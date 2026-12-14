@@ -382,6 +382,15 @@ sealed interface EntryContent {
     data class Poll(
         val poll: PollView,
     ) : EntryContent
+    /** Several media items in one message (MSC4274), with `body` as the caption */
+    @Serializable
+    data class Gallery(
+        val body: String,
+        val html: String? = null,
+        /** The formatting in `html` as blocks to draw; `None` when it has none */
+        val rich: List<RichBlock>? = null,
+        val items: List<GalleryItem>,
+    ) : EntryContent
     @Serializable
     data class Location(
         val body: String,
@@ -451,6 +460,7 @@ sealed interface EntryContent {
             "file" -> CoreJson.decodeFromJsonElement(File.serializer(), json)
             "sticker" -> CoreJson.decodeFromJsonElement(Sticker.serializer(), json)
             "poll" -> CoreJson.decodeFromJsonElement(Poll.serializer(), json)
+            "gallery" -> CoreJson.decodeFromJsonElement(Gallery.serializer(), json)
             "location" -> CoreJson.decodeFromJsonElement(Location.serializer(), json)
             "verificationRequest" -> CoreJson.decodeFromJsonElement(VerificationRequest.serializer(), json)
             "redacted" -> CoreJson.decodeFromJsonElement(Redacted.serializer(), json)
@@ -474,6 +484,7 @@ sealed interface EntryContent {
             is File -> tagged(CoreJson.encodeToJsonElement(File.serializer(), value), "type", "file")
             is Sticker -> tagged(CoreJson.encodeToJsonElement(Sticker.serializer(), value), "type", "sticker")
             is Poll -> tagged(CoreJson.encodeToJsonElement(Poll.serializer(), value), "type", "poll")
+            is Gallery -> tagged(CoreJson.encodeToJsonElement(Gallery.serializer(), value), "type", "gallery")
             is Location -> tagged(CoreJson.encodeToJsonElement(Location.serializer(), value), "type", "location")
             is VerificationRequest -> tagged(CoreJson.encodeToJsonElement(VerificationRequest.serializer(), value), "type", "verificationRequest")
             is Redacted -> tagged(CoreJson.encodeToJsonElement(Redacted.serializer(), value), "type", "redacted")
@@ -498,6 +509,21 @@ data class EventSource(
     /** Decrypted, when it was encrypted */
     val decrypted: JsonElement? = null,
 )
+
+/** Fills in what typed contents drop: spoilers, voice and waveform, blurhash */
+@Serializable
+data class GalleryItem(
+    val kind: GalleryItemKind,
+    val media: MediaInfo,
+)
+
+@Serializable
+enum class GalleryItemKind {
+    @SerialName("image") image,
+    @SerialName("video") video,
+    @SerialName("audio") audio,
+    @SerialName("file") file,
+}
 
 /** Who may read a room's history */
 typealias HistoryVisibility = String
