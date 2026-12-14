@@ -1247,7 +1247,10 @@ async fn scan_unread(room: &Room, mention_limit: usize) -> Option<UnreadScan> {
     let boundary = events.iter().rposition(|(e, _)| {
         str_at(e, "/event_id").is_some_and(|id| receipt_ids.contains(id))
             || (str_at(e, "/sender") == Some(own.as_str())
-                && str_at(e, "/content/m.relates_to/rel_type") != Some("m.thread"))
+                && !matches!(
+                    str_at(e, "/content/m.relates_to/rel_type"),
+                    Some("m.thread" | "m.replace")
+                ))
     });
 
     let own_event = |id: &str| {
@@ -1276,8 +1279,9 @@ async fn scan_unread(room: &Room, mention_limit: usize) -> Option<UnreadScan> {
         if event.pointer("/unsigned/redacted_because").is_some() {
             continue;
         }
-        // Thread replies count on their thread (scan_threads), which has its own read state
-        if rel_type == Some("m.thread") {
+        // Thread replies count on their thread (scan_threads), which has its own read state.
+        // Edits aren't new messages, and an edit of a thread reply can't take a main receipt
+        if matches!(rel_type, Some("m.thread" | "m.replace")) {
             continue;
         }
         let actions = match actions {

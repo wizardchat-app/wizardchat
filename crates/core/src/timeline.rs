@@ -686,7 +686,8 @@ const RECEIPTABLE_TYPES: [&str; 7] = [
     "org.matrix.msc4075.rtc.notification",
 ];
 
-/// The event, when read receipts may point at it: messages and call rings, not joins or call state
+/// The event, when read receipts may point at it: messages and call rings, not joins, call state
+/// or edits (the server rejects a main receipt on an edit of a thread reply)
 fn receiptable(raw: &Raw<AnySyncTimelineEvent>, in_threads: bool) -> Option<OwnedEventId> {
     let json: serde_json::Value = raw.deserialize_as_unchecked().ok()?;
     let event_type = json.get("type")?.as_str()?;
@@ -695,11 +696,10 @@ fn receiptable(raw: &Raw<AnySyncTimelineEvent>, in_threads: bool) -> Option<Owne
     {
         return None;
     }
-    let threaded = json
+    let rel_type = json
         .pointer("/content/m.relates_to/rel_type")
-        .and_then(serde_json::Value::as_str)
-        == Some("m.thread");
-    if threaded && !in_threads {
+        .and_then(serde_json::Value::as_str);
+    if rel_type == Some("m.replace") || (rel_type == Some("m.thread") && !in_threads) {
         return None;
     }
     OwnedEventId::try_from(json.get("event_id")?.as_str()?).ok()

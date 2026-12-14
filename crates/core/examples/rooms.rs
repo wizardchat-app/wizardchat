@@ -207,6 +207,63 @@ async fn main() -> Result<(), BoxError> {
     assert!(mentions.iter().all(|m| m.sender == other_id));
     println!("inbox mentions: the keyword highlight and the reply, newest first");
 
+    let edited = me
+        .create_room_with(CreateRoomOptions {
+            name: "Edited thread".into(),
+            encrypted: Some(false),
+            invite: vec![other_id.clone()],
+            ..Default::default()
+        })
+        .await?;
+    eventually("the thread room invite", async || {
+        other.accept_invite(&edited).await.ok()
+    })
+    .await?;
+    let root = me
+        .send_event(
+            &edited,
+            "m.room.message",
+            json!({ "msgtype": "m.text", "body": "thread root" }),
+        )
+        .await?;
+    let thread_reply = other
+        .send_event(
+            &edited,
+            "m.room.message",
+            json!({
+                "msgtype": "m.text",
+                "body": "thread reply",
+                "m.relates_to": { "rel_type": "m.thread", "event_id": root },
+            }),
+        )
+        .await?;
+    let edit = other
+        .send_event(
+            &edited,
+            "m.room.message",
+            json!({
+                "msgtype": "m.text",
+                "body": "* thread reply, edited",
+                "m.new_content": { "msgtype": "m.text", "body": "thread reply, edited" },
+                "m.relates_to": { "rel_type": "m.replace", "event_id": thread_reply },
+            }),
+        )
+        .await?;
+    eventually("the edit on my side", async || {
+        me.event_source(&edited, &edit).await.ok()
+    })
+    .await?;
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    let rooms = room_list_until(&me, "the thread room", |rooms| {
+        find(rooms, &edited).is_some()
+    })
+    .await?;
+    let unread = find(&rooms, &edited).unwrap().unread_messages;
+    let marked = me.mark_room_as_read(&edited, false).await;
+    assert!(marked.is_ok(), "marking read failed: {marked:?}");
+    assert_eq!(unread, 0, "the edit counted as an unread message");
+    println!("unread: an edit of a thread reply leaves the room read, and marking it read works");
+
     let secret = me
         .create_room_with(CreateRoomOptions {
             name: "Encrypted unread".into(),
