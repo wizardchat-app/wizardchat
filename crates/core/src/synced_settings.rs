@@ -192,7 +192,7 @@ impl SyncedSettings {
             merge_home_and_dms: bool_of("mergeHomeAndDms"),
             sort_rooms_by_activity: bool_of("sortRoomsByActivity"),
             show_presence_dots: bool_of("showPresenceDots"),
-            role_colors: one_of("roleColors", &["names", "dot", "off"]),
+            role_colors: one_of("roleColors", &["names", "dot", "off", "user"]),
             avatar_placeholder: one_of("avatarPlaceholder", &["hat", "letter"]),
             group_images: bool_of("groupImages"),
             strip_photo_metadata: bool_of("stripPhotoMetadata"),

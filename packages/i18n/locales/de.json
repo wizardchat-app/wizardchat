@@ -1650,6 +1650,7 @@
       "roleColors": "Rollenfarben",
       "roleColorsNames": "Rollenfarben in Namen anzeigen",
       "roleColorsDot": "Rollenfarben neben Namen anzeigen",
+      "roleColorsUser": "Jedem Namen eine eigene Farbe geben",
       "roleColorsOff": "Keine Rollenfarben anzeigen",
       "avatarPlaceholder": "Avatare ohne Bild",
       "avatarPlaceholderHat": "Zauberhut",

@@ -1,11 +1,13 @@
 import { atom } from 'jotai';
 import { vars as tokens } from '@wizardchat/design-tokens';
+import { vars } from './vars.css';
 
 export interface AppliedThemeColors {
   background: string;
   founder: string;
   admin: string;
   moderator: string;
+  avatar: string[];
 }
 
 export const appliedThemeColorsAtom = atom<AppliedThemeColors | null>(null);
@@ -20,5 +22,6 @@ export function readAppliedThemeColors(root: HTMLElement): AppliedThemeColors {
     founder: read(tokens.color.role.founder),
     admin: read(tokens.color.role.admin),
     moderator: read(tokens.color.role.moderator),
+    avatar: vars.avatar.map(read),
   };
 }

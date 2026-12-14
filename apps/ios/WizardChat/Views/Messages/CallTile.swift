@@ -60,7 +60,7 @@ struct CallTile: View {
     }
 
     private var starterStyle: NameStyle {
-        theme.nameStyle(roles.role(of: call.startedBy, in: roomId), mode: prefs.roleColors)
+        theme.nameStyle(roles.role(of: call.startedBy, in: roomId), mode: prefs.roleColors, userId: call.startedBy)
     }
 
     private var text: AttributedString {

@@ -44,6 +44,7 @@ import org.wizardchat.android.LocalPrefs
 import org.wizardchat.android.LocalSession
 import org.wizardchat.android.matrix.RoleColorMode
 import org.wizardchat.android.ui.L10n
+import org.wizardchat.android.ui.avatarColor
 import org.wizardchat.core.DefaultRole
 import org.wizardchat.core.MemberRole
 import org.wizardchat.core.RoleIcon
@@ -137,6 +138,8 @@ fun WizardTheme.readable(color: Color): Color {
 
 fun WizardTheme.roleColor(role: MemberRole): Color? = rawRoleColor(role.color, role.defaultRole)?.let { readable(it) }
 
+fun WizardTheme.userColor(userId: String): Color = readable(avatarColor(userId, userId))
+
 fun WizardTheme.tagColor(tag: RoleTag): Color? = rawRoleColor(tag.color, tag.defaultRole)?.let { readable(it) }
 
 @Immutable
@@ -149,7 +152,8 @@ fun senderStyle(userId: String?, roles: RoomRoles? = LocalRoomRoles.current): Se
     val role = userId?.takeIf { it.isNotEmpty() }?.let { roles?.roleOf(it) }
     val color = role?.let { current.roleColor(it) }
     return when {
-        color == null || mode == RoleColorMode.off -> SenderStyle(current.textPrimary, null, role?.icon)
+        mode == RoleColorMode.user && !userId.isNullOrEmpty() -> SenderStyle(current.userColor(userId), null, role?.icon)
+        color == null || mode == RoleColorMode.off || mode == RoleColorMode.user -> SenderStyle(current.textPrimary, null, role?.icon)
         mode == RoleColorMode.dot -> SenderStyle(current.textPrimary, color, role.icon)
         else -> SenderStyle(color, null, role.icon)
     }

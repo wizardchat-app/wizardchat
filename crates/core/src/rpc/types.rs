@@ -30,7 +30,10 @@ ts_type!(
     "String"
 );
 
-ts_type!(RoleColors(String) = "'names' | 'dot' | 'off'", "String");
+ts_type!(
+    RoleColors(String) = "'names' | 'dot' | 'off' | 'user'",
+    "String"
+);
 
 ts_type!(AvatarPlaceholder(String) = "'hat' | 'letter'", "String");
 

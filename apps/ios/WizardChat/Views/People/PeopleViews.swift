@@ -182,7 +182,7 @@ private struct MemberRow: View {
             AvatarView(name: member.displayName ?? member.userId, url: member.avatarUrl, id: member.userId, size: WZ.SizeAvatar.md,
                        presenceOf: member.isInvite ? nil : member.userId)
             VStack(alignment: .leading, spacing: WZ.Space.space0) {
-                RoleNameLabel(name: member.displayName ?? member.userId, role: member.isInvite ? nil : role,
+                RoleNameLabel(name: member.displayName ?? member.userId, role: member.isInvite ? nil : role, userId: member.isInvite ? nil : member.userId,
                               font: .wizard(WZ.FontSize.lg, .medium), size: WZ.FontSize.lg, showIcon: false)
                 if let status {
                     Text(status).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.textMuted)
@@ -261,7 +261,7 @@ struct UserProfileSheet: View {
                             }
                             Text(name ?? userId)
                                 .font(.wizard(WZ.FontSize.xxl, .bold))
-                                .foregroundStyle(theme.nameColor(role, mode: prefs.roleColors))
+                                .foregroundStyle(theme.nameColor(role, mode: prefs.roleColors, userId: userId))
                                 .multilineTextAlignment(.center)
                             if trust?.verified == true {
                                 Image("ph-shield-check-fill")

@@ -881,7 +881,7 @@ export type RichSpan = {
  */
 export type RingEnd = 'answered' | 'declined' | 'callerLeft' | 'expired';
 
-export type RoleColors = 'names' | 'dot' | 'off';
+export type RoleColors = 'names' | 'dot' | 'off' | 'user';
 
 export type RoleIcon = { key: string; isImage: boolean };
 

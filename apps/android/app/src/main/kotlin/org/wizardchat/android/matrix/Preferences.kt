@@ -33,7 +33,7 @@ enum class MediaVisibility { always, private, never }
 enum class LinkPreviews { off, unencrypted, all }
 enum class PresenceOverride { auto, online, unavailable, offline }
 enum class TimeFormat { automatic, twelveHour, twentyFourHour }
-enum class RoleColorMode { names, dot, off }
+enum class RoleColorMode { names, dot, user, off }
 enum class AvatarPlaceholderStyle { hat, letter }
 
 /** Settings on this device, and the ones synced through account data */

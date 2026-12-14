@@ -1,6 +1,7 @@
 import type { DefaultRole, MemberRole, RoleTag, RoomRoles } from '@wizardchat/core';
 import type { AppliedThemeColors } from '@/theme/appliedColors';
 import { readableOn } from '@/theme/contrast';
+import { avatarColorIndex } from '@/app/components/Avatar/avatarHue';
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 
@@ -53,6 +54,11 @@ export function shownRoleColor(
   const raw = rawRoleColor(role, theme);
   if (!raw) return undefined;
   return theme ? readableOn(raw, theme.background) : raw;
+}
+
+export function userColor(userId: string, theme: AppliedThemeColors | null): string | undefined {
+  const raw = theme?.avatar[avatarColorIndex(userId)];
+  return raw && theme ? readableOn(raw, theme.background) : undefined;
 }
 
 export const tagKey = (level: number | null) => (level === null ? 'founder' : String(level));

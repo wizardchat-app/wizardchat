@@ -554,7 +554,7 @@ struct ReplyQuoteView: View {
             Capsule().fill(theme.accent).frame(width: WZ.Space.space1)
             if quote.mediaKind != nil { mediaTile }
             VStack(alignment: .leading, spacing: WZ.Space.space0) {
-                RoleNameLabel(name: quote.senderName, role: roles.role(of: quote.sender, in: roomId),
+                RoleNameLabel(name: quote.senderName, role: roles.role(of: quote.sender, in: roomId), userId: quote.sender,
                               font: .wizard(WZ.FontSize.sm, .semibold), size: WZ.FontSize.sm)
                 EmojiText(text: text, emotes: quote.emotes, size: WZ.FontSize.sm * 1.2)
                     .font(.wizard(WZ.FontSize.sm))

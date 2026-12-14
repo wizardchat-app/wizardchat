@@ -43,7 +43,7 @@ import * as css from './Appearance.css';
 import * as layoutCss from '../Settings.css';
 import type { AvatarPlaceholder, RoleColors } from '@wizardchat/core';
 import { RoleDot } from '@/app/features/room/RoleBits';
-import { shownRoleColor } from '@/app/features/room/roles';
+import { shownRoleColor, userColor } from '@/app/features/room/roles';
 import { appliedThemeColorsAtom } from '@/theme/appliedColors';
 
 const PREVIEW_OTHER_NAME = 'Merlin';
@@ -79,7 +79,12 @@ function PreviewMessage({
   const roleColor = isOwn
     ? undefined
     : shownRoleColor({ color: null, defaultRole: 'admin' }, theme);
-  const senderColor = roleColors === 'names' ? roleColor : undefined;
+  const senderColor =
+    roleColors === 'names'
+      ? roleColor
+      : roleColors === 'user'
+        ? userColor(senderId ?? senderName, theme)
+        : undefined;
   const senderDot = roleColors === 'dot' ? roleColor : undefined;
   const contentClass =
     layout === 'classic'
@@ -327,6 +332,7 @@ export function Appearance() {
             options={[
               { value: 'names', label: t('settings.appearance.roleColorsNames') },
               { value: 'dot', label: t('settings.appearance.roleColorsDot') },
+              { value: 'user', label: t('settings.appearance.roleColorsUser') },
               { value: 'off', label: t('settings.appearance.roleColorsOff') },
             ]}
             onChange={setRoleColors}

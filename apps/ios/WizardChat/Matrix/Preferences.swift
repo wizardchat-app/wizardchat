@@ -9,7 +9,7 @@ enum ReducedMotion: String, CaseIterable { case system, on, off }
 enum MediaVisibility: String, CaseIterable { case always, `private`, never }
 enum LinkPreviews: String, CaseIterable { case off, unencrypted, all }
 enum PresenceOverride: String, CaseIterable { case auto, online, unavailable, offline }
-enum RoleColorMode: String, CaseIterable { case names, dot, off }
+enum RoleColorMode: String, CaseIterable { case names, dot, user, off }
 
 @MainActor
 final class AppPreferences: ObservableObject {

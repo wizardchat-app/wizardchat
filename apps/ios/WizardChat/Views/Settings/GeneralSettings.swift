@@ -148,7 +148,7 @@ struct AppearanceSettings: View {
                           options: [(.compact, "settings.appearance.densityCompact"), (.default, "settings.appearance.densityDefault"), (.spacious, "settings.appearance.densitySpacious")])
                 SettingsDivider()
                 PickerRow(label: "settings.appearance.roleColors", selection: $prefs.roleColors,
-                          options: [(.names, "settings.appearance.roleColorsNames"), (.dot, "settings.appearance.roleColorsDot"), (.off, "settings.appearance.roleColorsOff")])
+                          options: [(.names, "settings.appearance.roleColorsNames"), (.dot, "settings.appearance.roleColorsDot"), (.user, "settings.appearance.roleColorsUser"), (.off, "settings.appearance.roleColorsOff")])
                 SettingsDivider()
                 PickerRow(label: "settings.appearance.avatarPlaceholder", selection: $prefs.avatarPlaceholder,
                           options: [(.hat, "settings.appearance.avatarPlaceholderHat"), (.letter, "settings.appearance.avatarPlaceholderLetter")])

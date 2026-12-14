@@ -31,8 +31,8 @@ struct NameStyle {
 }
 
 extension WizardTheme {
-    func nameStyle(_ role: MemberRole?, mode: RoleColorMode) -> NameStyle {
-        NameStyle(color: nameColor(role, mode: mode), dot: roleDot(role, mode: mode),
+    func nameStyle(_ role: MemberRole?, mode: RoleColorMode, userId: String? = nil) -> NameStyle {
+        NameStyle(color: nameColor(role, mode: mode, userId: userId), dot: roleDot(role, mode: mode),
                   emoji: role?.icon.flatMap { $0.isImage ? nil : $0.key })
     }
 
@@ -97,6 +97,7 @@ struct RoleIconView: View {
 struct RoleNameLabel: View {
     let name: String
     let role: MemberRole?
+    var userId: String? = nil
     let font: Font
     let size: CGFloat
     var showIcon = true
@@ -110,7 +111,7 @@ struct RoleNameLabel: View {
             }
             Text(name)
                 .font(font)
-                .foregroundStyle(theme.nameColor(role, mode: prefs.roleColors))
+                .foregroundStyle(theme.nameColor(role, mode: prefs.roleColors, userId: userId))
                 .lineLimit(1)
             if showIcon { RoleIconView(icon: role?.icon, size: size) }
         }

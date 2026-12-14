@@ -918,7 +918,7 @@ struct MessageRow: View {
                                 Text(entry.timestamp.timeText(timeFormat))
                                     .font(.wizard(WZ.FontSize.xs * scale))
                                     .foregroundStyle(theme.textMuted)
-                                RoleNameLabel(name: entry.senderName, role: senderRole,
+                                RoleNameLabel(name: entry.senderName, role: senderRole, userId: entry.sender,
                                               font: .wizard(WZ.FontSize.md * scale, .semibold), size: WZ.FontSize.md * scale)
                                     .onTapGesture { actions?.openProfile(entry.sender) }
                             }
@@ -926,7 +926,7 @@ struct MessageRow: View {
                     } else if !entry.isGrouped {
                         HStack(alignment: .firstTextBaseline, spacing: WZ.Space.space4) {
                             if !alignRight {
-                                RoleNameLabel(name: entry.senderName, role: senderRole,
+                                RoleNameLabel(name: entry.senderName, role: senderRole, userId: entry.sender,
                                               font: .wizard(WZ.FontSize.md * scale, .semibold), size: WZ.FontSize.md * scale)
                                     .onTapGesture { actions?.openProfile(entry.sender) }
                             }
@@ -1077,7 +1077,7 @@ struct MessageRow: View {
             .font(.wizard(WZ.FontSize.xs * scale))
             .foregroundColor(theme.textMuted)
             + Text(verbatim: "  ")
-            + theme.nameText(entry.senderName, style: theme.nameStyle(senderRole, mode: prefs.roleColors),
+            + theme.nameText(entry.senderName, style: theme.nameStyle(senderRole, mode: prefs.roleColors, userId: entry.sender),
                              font: .wizard(WZ.FontSize.md * scale, .semibold), size: WZ.FontSize.md * scale)
             + Text(verbatim: "  ")
     }
@@ -1946,7 +1946,7 @@ private struct TypingIndicator: View {
     @Environment(\.theme) private var theme
 
     var body: some View {
-        let styles = ids.map { theme.nameStyle(roles.role(of: $0, in: roomId), mode: prefs.roleColors) }
+        let styles = ids.map { theme.nameStyle(roles.role(of: $0, in: roomId), mode: prefs.roleColors, userId: $0) }
         Text(withNameStyles(AttributedString(text), Array(zip(names, styles)), size: WZ.FontSize.sm))
             .font(.wizard(WZ.FontSize.sm, .medium))
             .foregroundStyle(theme.textMuted)

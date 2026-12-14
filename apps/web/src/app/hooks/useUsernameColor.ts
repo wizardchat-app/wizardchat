@@ -3,7 +3,7 @@ import { useAtomValue } from 'jotai';
 import type { MemberRole, RoomRoles } from '@wizardchat/core';
 import { roleColorsAtom } from '@/app/store/atoms/settings';
 import { useRoomRoles } from '@/app/data';
-import { roleOf, shownRoleColor } from '@/app/features/room/roles';
+import { roleOf, shownRoleColor, userColor } from '@/app/features/room/roles';
 import { appliedThemeColorsAtom } from '@/theme/appliedColors';
 
 export interface RoleColors {
@@ -32,7 +32,11 @@ export function useRoleColors(roomId: string | null | undefined): RoleColors {
       roles,
       roleOf: (userId: string) => roleOf(roles, userId),
       colorOf,
-      nameColor: (userId) => (mode === 'names' ? colorOf(userId) : undefined),
+      nameColor: (userId) => {
+        if (mode === 'names') return colorOf(userId);
+        if (mode === 'user' && userId) return userColor(userId, theme);
+        return undefined;
+      },
       dotColor: (userId) => (mode === 'dot' ? colorOf(userId) : undefined),
     };
   }, [roles, theme, mode]);

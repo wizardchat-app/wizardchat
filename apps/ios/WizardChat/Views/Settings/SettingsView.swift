@@ -498,13 +498,18 @@ struct PickerRow<Value: Hashable>: View {
             HStack(spacing: WZ.Space.space4) {
                 RowLabel(label: label, note: note)
                     .multilineTextAlignment(.leading)
+                    .layoutPriority(1)
                 Spacer(minLength: WZ.Space.space4)
                 HStack(spacing: WZ.Space.space2) {
-                    if let current = options.first(where: { $0.0 == selection }) { Text(current.1) }
+                    if let current = options.first(where: { $0.0 == selection }) {
+                        Text(current.1)
+                            .multilineTextAlignment(.trailing)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     Image("ph-caret-up-down-regular").font(.system(size: WZ.SizeIcon.xs))
+                        .fixedSize()
                 }
                 .foregroundStyle(theme.textMuted)
-                .fixedSize()
             }
             .contentShape(Rectangle())
         }

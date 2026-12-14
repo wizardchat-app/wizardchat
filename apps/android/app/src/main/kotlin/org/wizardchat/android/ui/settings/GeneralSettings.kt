@@ -199,6 +199,7 @@ internal fun AppearanceSettings(onBack: (() -> Unit)?, onDone: (() -> Unit)? = n
                 listOf(
                     RoleColorMode.names to tr("settings.appearance.roleColorsNames"),
                     RoleColorMode.dot to tr("settings.appearance.roleColorsDot"),
+                    RoleColorMode.user to tr("settings.appearance.roleColorsUser"),
                     RoleColorMode.off to tr("settings.appearance.roleColorsOff"),
                 ),
                 { prefs.roleColors = it },

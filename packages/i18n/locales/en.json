@@ -1650,6 +1650,7 @@
       "roleColors": "Role colours",
       "roleColorsNames": "Show role colours in names",
       "roleColorsDot": "Show role colours next to names",
+      "roleColorsUser": "Give every name its own colour",
       "roleColorsOff": "Don't show role colours",
       "avatarPlaceholder": "Avatars without a picture",
       "avatarPlaceholderHat": "Wizard hat",

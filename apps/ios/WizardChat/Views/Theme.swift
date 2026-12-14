@@ -340,9 +340,15 @@ struct WizardTheme {
         }
     }
 
-    func nameColor(_ role: MemberRole?, mode: RoleColorMode) -> Color {
-        mode == .names ? roleColor(role) ?? textPrimary : textPrimary
+    func nameColor(_ role: MemberRole?, mode: RoleColorMode, userId: String? = nil) -> Color {
+        switch mode {
+        case .names: return roleColor(role) ?? textPrimary
+        case .user: return userId.flatMap { $0.isEmpty ? nil : userColor($0) } ?? textPrimary
+        default: return textPrimary
+        }
     }
+
+    func userColor(_ userId: String) -> Color { readable(avatarColor(id: userId, name: userId)) }
 
     func roleDot(_ role: MemberRole?, mode: RoleColorMode) -> Color? {
         mode == .dot ? roleColor(role) : nil
