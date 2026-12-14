@@ -13,6 +13,7 @@ export const SYNCED_PREFERENCE_KEYS = [
   'showRoomAvatars',
   'mergeHomeAndDms',
   'sortRoomsByActivity',
+  'keepSectionsByActivity',
   'showPresenceDots',
   'roleColors',
   'avatarPlaceholder',

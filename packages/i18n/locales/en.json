@@ -227,6 +227,8 @@
     "sortBy": "Sort by",
     "sortCustom": "Custom order",
     "sortActivity": "Recent activity",
+    "keepSections": "Keep sections",
+    "recent": "Recent",
     "viewOptions": "View options",
     "interfaceSettings": "Interface settings",
     "noRooms": "No rooms yet",

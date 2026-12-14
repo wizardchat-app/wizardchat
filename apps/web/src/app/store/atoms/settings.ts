@@ -67,6 +67,7 @@ export interface Preferences {
   showLastMessage: boolean;
   mergeHomeAndDms: boolean;
   sortRoomsByActivity: boolean;
+  keepSectionsByActivity: boolean;
   showPresenceDots: boolean;
   roleColors: RoleColors;
   avatarPlaceholder: AvatarPlaceholder;
@@ -147,6 +148,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   showLastMessage: false,
   mergeHomeAndDms: false,
   sortRoomsByActivity: false,
+  keepSectionsByActivity: false,
   showPresenceDots: true,
   roleColors: 'names',
   avatarPlaceholder: 'hat',
@@ -201,6 +203,7 @@ export const showRoomAvatarsAtom = preferenceFieldAtom('showRoomAvatars');
 export const showLastMessageAtom = preferenceFieldAtom('showLastMessage');
 export const mergeHomeAndDmsAtom = preferenceFieldAtom('mergeHomeAndDms');
 export const sortRoomsByActivityAtom = preferenceFieldAtom('sortRoomsByActivity');
+export const keepSectionsByActivityAtom = preferenceFieldAtom('keepSectionsByActivity');
 export const showPresenceDotsAtom = preferenceFieldAtom('showPresenceDots');
 export const roleColorsAtom = preferenceFieldAtom('roleColors');
 export const avatarPlaceholderAtom = preferenceFieldAtom('avatarPlaceholder');

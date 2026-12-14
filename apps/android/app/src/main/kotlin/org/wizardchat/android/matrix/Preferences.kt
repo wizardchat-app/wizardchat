@@ -72,6 +72,9 @@ class AppPreferences(context: Context) {
     var showLastMessage by pref(defaults.getBoolean("showLastMessage", false), synced = true) { putBoolean("showLastMessage", it) }
     var mergeHomeAndDms by pref(defaults.getBoolean("mergeHomeAndDms", false), synced = true) { putBoolean("mergeHomeAndDms", it) }
     var sortRoomsByActivity by pref(defaults.getBoolean("sortRoomsByActivity", false), synced = true) { putBoolean("sortRoomsByActivity", it) }
+    var keepSectionsByActivity by pref(defaults.getBoolean("keepSectionsByActivity", false), synced = true) {
+        putBoolean("keepSectionsByActivity", it)
+    }
     var navigation by pref(enumPref("navigation", NavigationStyle.tabs), synced = true) { putString("navigation", it.name) }
     var reducedMotion by pref(enumPref("reducedMotion", ReducedMotion.system), synced = true) { putString("reducedMotion", it.name) }
     var autoplayGifs by pref(defaults.getBoolean("autoplayGifs", true), synced = true) { putBoolean("autoplayGifs", it) }
@@ -187,6 +190,7 @@ class AppPreferences(context: Context) {
             avatarPlaceholder = avatarPlaceholder.name,
             mergeHomeAndDms = mergeHomeAndDms,
             sortRoomsByActivity = sortRoomsByActivity,
+            keepSectionsByActivity = keepSectionsByActivity,
             showPresenceDots = showPresenceDots,
             roleColors = roleColors.name,
             groupImages = groupImages,
@@ -235,6 +239,7 @@ class AppPreferences(context: Context) {
             settings.avatarPlaceholder?.let { enumOf<AvatarPlaceholderStyle>(it) }?.let { if (it != avatarPlaceholder) avatarPlaceholder = it }
             settings.mergeHomeAndDms?.let { if (it != mergeHomeAndDms) mergeHomeAndDms = it }
             settings.sortRoomsByActivity?.let { if (it != sortRoomsByActivity) sortRoomsByActivity = it }
+            settings.keepSectionsByActivity?.let { if (it != keepSectionsByActivity) keepSectionsByActivity = it }
             settings.showPresenceDots?.let { if (it != showPresenceDots) showPresenceDots = it }
             settings.roleColors?.let { enumOf<RoleColorMode>(it) }?.let { if (it != roleColors) roleColors = it }
             settings.groupImages?.let { if (it != groupImages) groupImages = it }

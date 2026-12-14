@@ -27,6 +27,7 @@ struct RoomGroup: Identifiable {
         case section(RoomSection)
         case rooms
         case dms
+        case recent
     }
 
     let kind: Kind
@@ -40,6 +41,7 @@ struct RoomGroup: Identifiable {
         case .section(let section): section.tag
         case .rooms: RoomListModel.roomsAnchor
         case .dms: RoomListModel.peopleAnchor
+        case .recent: "recent"
         }
     }
 }
@@ -75,6 +77,7 @@ final class RoomListModel: ObservableObject {
     @Published private(set) var sectionOrder: [String] = []
     private var mergesDms: Bool { prefs?.mergeHomeAndDms ?? false }
     private var sortsByActivity: Bool { prefs?.sortRoomsByActivity ?? false }
+    var showsFlatHome: Bool { sortsByActivity && !(prefs?.keepSectionsByActivity ?? false) }
     @Published private(set) var roomTags: [String: Set<String>] = [:]
     @Published private(set) var favouriteOrder: [String: Double] = [:]
     @Published private(set) var homeOrder: [String] = []
@@ -237,6 +240,12 @@ final class RoomListModel: ObservableObject {
             case (nil, _?): return false
             default: return a.displayName.localizedCompare(b.displayName) == .orderedAscending
             }
+        }
+        if selection == .home, showsFlatHome {
+            var groups: [RoomGroup] = []
+            if !favourites.isEmpty { groups.append(RoomGroup(kind: .favourites, rooms: favourites)) }
+            groups.append(RoomGroup(kind: mergesDms ? .recent : .rooms, rooms: rooms.filter { !$0.isFavourite }))
+            return groups
         }
         var bySection: [String: [RoomSummary]] = [:]
         var rest: [RoomSummary] = []

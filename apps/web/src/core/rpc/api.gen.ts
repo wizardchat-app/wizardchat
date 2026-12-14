@@ -1374,6 +1374,10 @@ export type SyncedSettings = {
   showRoomAvatars?: boolean | null;
   mergeHomeAndDms?: boolean | null;
   sortRoomsByActivity?: boolean | null;
+  /**
+   * Keeps Home's sections while sorting by activity instead of one list
+   */
+  keepSectionsByActivity?: boolean | null;
   showPresenceDots?: boolean | null;
   roleColors?: RoleColors | null;
   /**

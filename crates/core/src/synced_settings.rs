@@ -76,6 +76,10 @@ pub struct SyncedSettings {
     #[cfg_attr(feature = "typegen", specta(optional))]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sort_rooms_by_activity: Option<bool>,
+    /// Keeps Home's sections while sorting by activity instead of one list
+    #[cfg_attr(feature = "typegen", specta(optional))]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub keep_sections_by_activity: Option<bool>,
     #[cfg_attr(feature = "typegen", specta(optional))]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub show_presence_dots: Option<bool>,
@@ -191,6 +195,7 @@ impl SyncedSettings {
             show_room_avatars: bool_of("showRoomAvatars"),
             merge_home_and_dms: bool_of("mergeHomeAndDms"),
             sort_rooms_by_activity: bool_of("sortRoomsByActivity"),
+            keep_sections_by_activity: bool_of("keepSectionsByActivity"),
             show_presence_dots: bool_of("showPresenceDots"),
             role_colors: one_of("roleColors", &["names", "dot", "off", "user"]),
             avatar_placeholder: one_of("avatarPlaceholder", &["hat", "letter"]),

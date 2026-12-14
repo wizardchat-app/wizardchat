@@ -67,6 +67,7 @@ import {
   sendReadReceiptsAtom,
   showRoomAvatarsAtom,
   sortRoomsByActivityAtom,
+  keepSectionsByActivityAtom,
 } from '@/app/store/atoms/settings';
 import {
   buildSpaceMenu,
@@ -132,6 +133,7 @@ const noop = () => {};
 const HOME_FAVOURITES_CATEGORY = 'home-favourites';
 const HOME_ROOMS_CATEGORY = 'home-rooms';
 const HOME_DMS_CATEGORY = 'home-dms';
+const HOME_RECENT_CATEGORY = 'home-recent';
 
 type HomeListItem =
   | {
@@ -345,6 +347,8 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
   const setSettingsHighlight = useSetAtom(settingsHighlightAtom);
   const setSettingsOpen = useSetAtom(settingsOpenAtom);
   const [byActivity, setByActivity] = useAtom(sortRoomsByActivityAtom);
+  const [keepSections, setKeepSections] = useAtom(keepSectionsByActivityAtom);
+  const flatHome = byActivity && !keepSections;
   const [, setCreateRoomOpen] = useAtom(createRoomOpenAtom);
   const [, setNewDmOpen] = useAtom(newDmOpenAtom);
   const callUi = useAtomValue(callUiAtom);
@@ -491,10 +495,24 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
           : {
               sortByActivity: byActivity,
               onSetSortByActivity: setByActivity,
+              keepSections,
+              onSetKeepSections: setKeepSections,
             }),
-        onCreateSection: isDmView ? undefined : () => void handleNewSectionRef.current(),
+        onCreateSection:
+          isDmView || flatHome ? undefined : () => void handleNewSectionRef.current(),
       }),
-    [t, setSettingsPage, setSettingsHighlight, setSettingsOpen, isDmView, byActivity, setByActivity]
+    [
+      t,
+      setSettingsPage,
+      setSettingsHighlight,
+      setSettingsOpen,
+      isDmView,
+      byActivity,
+      setByActivity,
+      keepSections,
+      setKeepSections,
+      flatHome,
+    ]
   );
 
   const openMenu = useAtomValue(contextMenuAtom);
@@ -965,6 +983,15 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
           false
         );
       }
+      if (flatHome) {
+        pushHeader(
+          HOME_RECENT_CATEGORY,
+          t('nav.recent'),
+          all.filter((r) => !favSet.has(r.entry.roomId)),
+          true
+        );
+        return items;
+      }
       const grouped = groupBySection(
         all.filter((r) => !favSet.has(r.entry.roomId)),
         (r) => r.entry.roomId
@@ -1058,6 +1085,13 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
             )
       );
     }
+    if (flatHome) {
+      pushSection(
+        HOME_ROOMS_CATEGORY,
+        homeRooms.filter((entry) => !favSet.has(entry.roomId))
+      );
+      return items;
+    }
     pushSections(true);
     pushSection(HOME_ROOMS_CATEGORY, otherEntries);
     pushSections(false);
@@ -1077,6 +1111,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
     dms,
     sectionOrder,
     byActivity,
+    flatHome,
   ]);
 
   const parentSpaceIds = useMemo(
@@ -1246,8 +1281,12 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
   );
   const reorderRows = useMemo(
     () =>
-      isSpaceView ? spaceReorderRows(spaceItems) : !isDmView ? homeReorderRows(homeItems) : [],
-    [isSpaceView, isDmView, spaceItems, homeItems, spaceReorderRows, homeReorderRows]
+      isSpaceView
+        ? spaceReorderRows(spaceItems)
+        : !isDmView && !flatHome
+          ? homeReorderRows(homeItems)
+          : [],
+    [isSpaceView, isDmView, flatHome, spaceItems, homeItems, spaceReorderRows, homeReorderRows]
   );
   visibleAnchorsRef.current = reorderRows.reduce<string[]>((list, row) => {
     if (row.kind !== 'header') return list;
@@ -1749,7 +1788,8 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
                     <SortableHeaderRow
                       id={`hdr:${item.itemKey}`}
                       draggable={
-                        item.itemKey === HOME_ROOMS_CATEGORY || item.itemKey === HOME_DMS_CATEGORY
+                        !flatHome &&
+                        (item.itemKey === HOME_ROOMS_CATEGORY || item.itemKey === HOME_DMS_CATEGORY)
                       }
                     >
                       <HomeCategoryHeader
@@ -1772,7 +1812,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
                       />
                     </SortableHeaderRow>
                   ) : item.kind === 'dm' ? (
-                    <SortableRoomRow roomId={item.entry.roomId} disabled={false}>
+                    <SortableRoomRow roomId={item.entry.roomId} disabled={flatHome}>
                       <DmListItem
                         entry={item.entry}
                         isActive={currentRoomId === item.entry.roomId}
@@ -1783,7 +1823,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
                       />
                     </SortableRoomRow>
                   ) : (
-                    <SortableRoomRow roomId={item.entry.roomId} disabled={false}>
+                    <SortableRoomRow roomId={item.entry.roomId} disabled={flatHome}>
                       <RoomListItem
                         entry={item.entry}
                         isActive={currentRoomId === item.entry.roomId}

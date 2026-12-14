@@ -1727,6 +1727,8 @@ data class SyncedSettings(
     val showRoomAvatars: Boolean? = null,
     val mergeHomeAndDms: Boolean? = null,
     val sortRoomsByActivity: Boolean? = null,
+    /** Keeps Home's sections while sorting by activity instead of one list */
+    val keepSectionsByActivity: Boolean? = null,
     val showPresenceDots: Boolean? = null,
     val roleColors: RoleColors? = null,
     /** What users and rooms without a picture show: `hat` or `letter` */

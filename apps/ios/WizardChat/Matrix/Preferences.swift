@@ -49,6 +49,7 @@ final class AppPreferences: ObservableObject {
     @Published var showLastMessage: Bool { didSet { save("showLastMessage", showLastMessage); syncIfNeeded() } }
     @Published var mergeHomeAndDms: Bool { didSet { save("mergeHomeAndDms", mergeHomeAndDms); syncIfNeeded() } }
     @Published var sortRoomsByActivity: Bool { didSet { save("sortRoomsByActivity", sortRoomsByActivity); syncIfNeeded() } }
+    @Published var keepSectionsByActivity: Bool { didSet { save("keepSectionsByActivity", keepSectionsByActivity); syncIfNeeded() } }
     @Published var navigation: NavigationStyle { didSet { save("navigation", navigation.rawValue); syncIfNeeded() } }
     @Published var reducedMotion: ReducedMotion { didSet { save("reducedMotion", reducedMotion.rawValue); syncIfNeeded() } }
     @Published var autoplayGifs: Bool { didSet { save("autoplayGifs", autoplayGifs); syncIfNeeded() } }
@@ -100,6 +101,7 @@ final class AppPreferences: ObservableObject {
         showLastMessage = d.bool(forKey: "showLastMessage")
         mergeHomeAndDms = d.bool(forKey: "mergeHomeAndDms")
         sortRoomsByActivity = d.bool(forKey: "sortRoomsByActivity")
+        keepSectionsByActivity = d.bool(forKey: "keepSectionsByActivity")
         navigation = NavigationStyle(rawValue: d.string(forKey: "navigation") ?? "") ?? .tabs
         reducedMotion = ReducedMotion(rawValue: d.string(forKey: "reducedMotion") ?? "") ?? .system
         autoplayGifs = d.object(forKey: "autoplayGifs") as? Bool ?? true
@@ -193,6 +195,7 @@ final class AppPreferences: ObservableObject {
             showRoomAvatars: showRoomAvatars,
             mergeHomeAndDms: mergeHomeAndDms,
             sortRoomsByActivity: sortRoomsByActivity,
+            keepSectionsByActivity: keepSectionsByActivity,
             showPresenceDots: showPresenceDots,
             roleColors: roleColors.rawValue,
             avatarPlaceholder: avatarPlaceholder.rawValue,
@@ -241,6 +244,7 @@ final class AppPreferences: ObservableObject {
         apply(settings.showRoomAvatars, to: \.showRoomAvatars)
         apply(settings.mergeHomeAndDms, to: \.mergeHomeAndDms)
         apply(settings.sortRoomsByActivity, to: \.sortRoomsByActivity)
+        apply(settings.keepSectionsByActivity, to: \.keepSectionsByActivity)
         apply(settings.showPresenceDots, to: \.showPresenceDots)
         apply(settings.roleColors.flatMap(RoleColorMode.init(rawValue:)), to: \.roleColors)
         apply(settings.avatarPlaceholder.flatMap(PlaceholderAvatar.Style.init(rawValue:)), to: \.avatarPlaceholder)

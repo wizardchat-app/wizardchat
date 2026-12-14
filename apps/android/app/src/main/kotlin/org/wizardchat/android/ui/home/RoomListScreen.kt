@@ -205,7 +205,7 @@ fun RoomListScreen(
                     buildList {
                         if (selection != SidebarSelection.Dms) add(MenuItem(tr("nav.sortBy"), "sort-ascending") { sortOpen = true })
                         add(MenuItem(tr("nav.interfaceSettings"), "gear") { showInterfaceSettings = true })
-                        if (selection != SidebarSelection.Dms) {
+                        if (selection != SidebarSelection.Dms && !(selection == SidebarSelection.Home && roomList.showsFlatHome)) {
                             add(MenuItem(tr("room.sections.new"), "list-bullets", divider = true) { newSectionFor = "" })
                             add(MenuItem(tr("nav.reorderRooms"), "caret-up-down") { reordering = true })
                         }
@@ -214,9 +214,12 @@ fun RoomListScreen(
                 WizardMenu(
                     sortOpen,
                     { sortOpen = false },
-                    listOf(
+                    listOfNotNull(
                         MenuItem(tr("nav.sortCustom"), "hand-grabbing", checked = !prefs.sortRoomsByActivity) { prefs.sortRoomsByActivity = false },
                         MenuItem(tr("nav.sortActivity"), "clock-counter-clockwise", checked = prefs.sortRoomsByActivity) { prefs.sortRoomsByActivity = true },
+                        MenuItem(tr("nav.keepSections"), "list-bullets", divider = true, checked = prefs.keepSectionsByActivity) {
+                            prefs.keepSectionsByActivity = !prefs.keepSectionsByActivity
+                        }.takeIf { selection == SidebarSelection.Home && prefs.sortRoomsByActivity },
                     ),
                 )
             }
@@ -303,7 +306,8 @@ fun RoomListScreen(
                             }
                         }
                         val closed = headers && collapseKey(group) in collapsed && !reordering
-                        val builtIn = group.kind == RoomGroup.Kind.Rooms || group.kind == RoomGroup.Kind.Dms
+                        val builtIn = group.kind == RoomGroup.Kind.Rooms || group.kind == RoomGroup.Kind.Dms ||
+                            group.kind == RoomGroup.Kind.Recent
                         if (headers && !closed && builtIn && group.rooms.isEmpty() && search.isBlank()) {
                             item(key = "empty-${group.id}") {
                                 Note(
@@ -641,6 +645,7 @@ private fun GroupHeader(
         is RoomGroup.Kind.Section -> kind.section.name
         RoomGroup.Kind.Rooms -> tr("nav.rooms")
         RoomGroup.Kind.Dms -> tr("room.dm.directMessages")
+        RoomGroup.Kind.Recent -> tr("nav.recent")
     }
     val rotation by androidx.compose.animation.core.animateFloatAsState(if (closed) 0f else 90f, label = "chevron")
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current

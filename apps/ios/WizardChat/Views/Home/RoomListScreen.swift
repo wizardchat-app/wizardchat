@@ -113,7 +113,7 @@ struct RoomListScreen: View {
                 ForEach(groups) { group in
                     Section {
                         if !isCollapsed(group) || reordering {
-                            if case .rooms = group.kind, group.rooms.isEmpty, search.isEmpty {
+                            if group.rooms.isEmpty, search.isEmpty, group.id == RoomListModel.roomsAnchor || group.id == "recent" {
                                 emptyNote(emptyText, padding: WZ.Space.space6)
                             }
                             if case .dms = group.kind, group.rooms.isEmpty, search.isEmpty {
@@ -473,6 +473,7 @@ struct RoomListScreen: View {
         case .section(let section): section.name
         case .rooms: String(localized: "nav.rooms")
         case .dms: String(localized: "room.dm.directMessages")
+        case .recent: String(localized: "nav.recent")
         }
     }
 
@@ -487,6 +488,13 @@ struct RoomListScreen: View {
                     EmptyView()
                 }
                 .pickerStyle(.inline)
+                if selection == .home, prefs.sortRoomsByActivity {
+                    Divider()
+                    Toggle(isOn: $prefs.keepSectionsByActivity) {
+                        Label(menu: String(localized: "nav.keepSections"), icon: "ph-list-bullets-regular")
+                    }
+                    .toggleStyle(.automatic)
+                }
             } label: {
                 Label(menu: String(localized: "nav.sortBy"), icon: "ph-sort-ascending-regular")
             }
@@ -494,7 +502,7 @@ struct RoomListScreen: View {
         Button { showInterfaceSettings = true } label: {
             Label(menu: String(localized: "nav.interfaceSettings"), icon: "ph-gear-regular")
         }
-        if selection != .dms {
+        if selection != .dms, !(selection == .home && roomList.showsFlatHome) {
             Divider()
             Button { startNewSection(for: nil) } label: { Label(menu: String(localized: "room.sections.new"), icon: "ph-list-bullets-regular") }
             Button { reordering = true } label: { Label(menu: String(localized: "nav.reorderRooms"), icon: "ph-caret-up-down-regular") }
@@ -506,7 +514,7 @@ struct RoomListScreen: View {
         switch group.kind {
         case .favourites: return true
         case .rooms: return selection == .home
-        case .section, .dms: return false
+        case .section, .dms, .recent: return false
         }
     }
 

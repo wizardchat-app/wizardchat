@@ -82,6 +82,7 @@ class RoomListModel(val client: WizardClient, private val scope: CoroutineScope)
         private set
     private val mergesDms get() = WizardApplication.instance.prefs.mergeHomeAndDms
     private val sortsByActivity get() = WizardApplication.instance.prefs.sortRoomsByActivity
+    val showsFlatHome get() = sortsByActivity && !WizardApplication.instance.prefs.keepSectionsByActivity
 
     private var rooms = mutableListOf<RoomSummary>()
     private val spaceList = mutableListOf<SpaceSummary>()
@@ -184,6 +185,12 @@ class RoomListModel(val client: WizardClient, private val scope: CoroutineScope)
             else favs.sortedWith(
                 compareBy<RoomSummary, Double?>(nullsLast()) { favouriteOrder[it.id] }.thenBy { it.displayName.lowercase() },
             )
+        }
+        if (selection == SidebarSelection.Home && showsFlatHome) {
+            return buildList {
+                if (favourites.isNotEmpty()) add(RoomGroup(RoomGroup.Kind.Favourites, favourites))
+                add(RoomGroup(if (mergesDms) RoomGroup.Kind.Recent else RoomGroup.Kind.Rooms, rooms.filter { !it.isFavourite }))
+            }
         }
         val bySection = mutableMapOf<String, MutableList<RoomSummary>>()
         var rest = mutableListOf<RoomSummary>()
@@ -319,6 +326,7 @@ data class RoomGroup(val kind: Kind, val rooms: List<RoomSummary>) {
         data class Section(val section: RoomSection) : Kind
         data object Rooms : Kind
         data object Dms : Kind
+        data object Recent : Kind
     }
 
     val id: String
@@ -327,6 +335,7 @@ data class RoomGroup(val kind: Kind, val rooms: List<RoomSummary>) {
             is Kind.Section -> kind.section.tag
             Kind.Rooms -> ROOMS_ANCHOR
             Kind.Dms -> PEOPLE_ANCHOR
+            Kind.Recent -> "recent"
         }
 }
 

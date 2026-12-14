@@ -13,6 +13,7 @@ import {
   ClockCounterClockwiseIcon,
   HandGrabbingIcon,
   SortAscendingIcon,
+  RowsIcon,
   UserCircleIcon,
 } from '@phosphor-icons/react';
 import { SignOutIcon } from '@/app/components/icons/directional';
@@ -119,6 +120,8 @@ export interface ViewOptionsDeps {
   onOpenInterfaceSettings: () => void;
   sortByActivity?: boolean;
   onSetSortByActivity?: (value: boolean) => void;
+  keepSections?: boolean;
+  onSetKeepSections?: (value: boolean) => void;
   onCreateSection?: () => void;
 }
 
@@ -144,6 +147,17 @@ export function buildViewOptionsMenu(deps: ViewOptionsDeps): ContextMenuItem[] {
           checked: !!deps.sortByActivity,
           onClick: () => setSort(true),
         },
+        ...(deps.sortByActivity && deps.onSetKeepSections
+          ? [
+              { divider: true, label: '', onClick: () => {} },
+              {
+                label: t('nav.keepSections'),
+                icon: <RowsIcon size={16} />,
+                checked: !!deps.keepSections,
+                onClick: () => deps.onSetKeepSections?.(!deps.keepSections),
+              },
+            ]
+          : []),
       ],
     });
   }
