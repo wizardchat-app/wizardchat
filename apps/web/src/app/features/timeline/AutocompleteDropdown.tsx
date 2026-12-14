@@ -32,6 +32,7 @@ export function AutocompleteDropdown({
   const keyboardHints = useKeyboardHints();
   const dropdownRef = useRef<HTMLDivElement | null>(null);
   const suggestionsRef = useRef<HTMLDivElement | null>(null);
+  const pointerRef = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
     if (!state.open || state.suggestions.length === 0) return;
@@ -100,7 +101,12 @@ export function AutocompleteDropdown({
               e.preventDefault();
               onSelect(suggestion);
             },
-            onMouseEnter: () => onHover(i),
+            onMouseMove: (e: MouseEvent<HTMLDivElement>) => {
+              const last = pointerRef.current;
+              if (last && last.x === e.screenX && last.y === e.screenY) return;
+              pointerRef.current = { x: e.screenX, y: e.screenY };
+              if (!isSelected) onHover(i);
+            },
           };
 
           if (suggestion.kind === 'emoji') {
