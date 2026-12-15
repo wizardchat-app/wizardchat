@@ -50,6 +50,7 @@ export function openMessageContextMenu(
     canEdit,
     canRedact,
     canPin,
+    canReact,
     canEndPoll,
     canHideMedia,
     isDecrypting,
@@ -66,6 +67,7 @@ export function openMessageContextMenu(
     canEdit: boolean;
     canRedact: boolean;
     canPin: boolean;
+    canReact: boolean;
     canEndPoll: boolean;
     canHideMedia: boolean;
     isDecrypting: boolean;
@@ -95,12 +97,16 @@ export function openMessageContextMenu(
           },
         ]
       : []),
-    {
-      label: t('timeline.react'),
-      icon: createElement(SmileyIcon, { size: 14 }),
-      keepOpen: true,
-      onClick: (menuEl?: HTMLElement | null) => callbacks.onReact(event, menuEl ?? undefined),
-    },
+    ...(canReact
+      ? [
+          {
+            label: t('timeline.react'),
+            icon: createElement(SmileyIcon, { size: 14 }),
+            keepOpen: true,
+            onClick: (menuEl?: HTMLElement | null) => callbacks.onReact(event, menuEl ?? undefined),
+          },
+        ]
+      : []),
     ...(canPin
       ? [
           {

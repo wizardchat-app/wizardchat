@@ -67,6 +67,8 @@ struct RoomView: View {
     @State private var canPin = false
     @State private var canRedactOthers = false
     @State private var canSendMessage = true
+    @State private var canReact = true
+    @State private var canRedactOwn = true
     @State private var replacementRoom: String?
     @State private var reporting: ChatEntry?
     @State private var deleting: ChatEntry?
@@ -350,6 +352,8 @@ struct RoomView: View {
                 canRedactOthers = permissions.redactOthers
             }
             canSendMessage = await session.canSendMessage(in: room.id)
+            canReact = await session.canSendEvent("m.reaction", in: room.id)
+            canRedactOwn = await session.canSendEvent("m.room.redaction", in: room.id)
         }
         .sheet(item: Binding(get: { profileUserId.map(IdentifiedString.init) }, set: { profileUserId = $0?.id })) { item in
             UserProfileSheet(userId: item.id, roomId: room.id)
@@ -385,7 +389,7 @@ struct RoomView: View {
                 ReactionDetailsSheet(
                     reactions: entry.reactions,
                     roomId: room.id,
-                    canReact: canSendMessage,
+                    canReact: canReact,
                     onToggle: { key in Task { await timeline.toggleReaction(key, on: entry) } },
                     onAdd: {
                         addAfterReactionDetails = entry
@@ -435,8 +439,8 @@ struct RoomView: View {
     private var viewerActions: MediaViewerActions {
         MediaViewerActions(
             reply: canSendMessage ? { replyTo = $0; editing = nil } : nil,
-            react: canSendMessage ? { key, entry in Task { await timeline.toggleReaction(key, on: entry) } } : nil,
-            moreReactions: canSendMessage ? { reactingTo = $0 } : nil,
+            react: canReact ? { key, entry in Task { await timeline.toggleReaction(key, on: entry) } } : nil,
+            moreReactions: canReact ? { reactingTo = $0 } : nil,
             forward: { entry in forwarding = entry.eventId.map { ForwardTarget(id: $0, preview: entry.summary) } },
             showInChat: threadRoot == nil ? { entry in entry.eventId.map { notifier.eventToFocus = (room.id, $0) } } : nil,
             openAllMedia: { showMedia = true }
@@ -468,6 +472,8 @@ struct RoomView: View {
             canPin: canPin,
             canRedactOthers: canRedactOthers,
             canSendMessage: canSendMessage,
+            canReact: canReact,
+            canRedactOwn: canRedactOwn,
             togglePin: { entry in Task { await timeline.togglePin(entry) } },
             report: { reporting = $0 },
             viewSource: { entry in Task { sourceText = await timeline.source(of: entry).map(IdentifiedString.init) } },
@@ -1364,6 +1370,8 @@ struct MessageActions {
     var canPin = false
     var canRedactOthers = false
     var canSendMessage = true
+    var canReact = true
+    var canRedactOwn = true
     var togglePin: (ChatEntry) -> Void = { _ in }
     var report: (ChatEntry) -> Void = { _ in }
     var viewSource: (ChatEntry) -> Void = { _ in }

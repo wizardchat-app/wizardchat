@@ -136,6 +136,7 @@ export interface MessageProps {
   canEdit: boolean;
   canRedact: boolean;
   canPin: boolean;
+  canReact: boolean;
   isDecrypting: boolean;
   isUndecryptable: boolean;
   isSending?: boolean;
@@ -180,6 +181,7 @@ export const Message = memo(function Message({
   canEdit,
   canRedact,
   canPin,
+  canReact,
   isDecrypting,
   isUndecryptable,
   isSending = false,
@@ -571,6 +573,7 @@ export const Message = memo(function Message({
 
   const handleReactionDelegate = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
+      if (!canReact) return;
       const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-reaction-key]');
       if (!btn) return;
       const key = btn.dataset.reactionKey;
@@ -578,7 +581,7 @@ export const Message = memo(function Message({
       const reaction = reactionMap.get(key);
       if (reaction) handleReactionClick(reaction);
     },
-    [reactionMap, handleReactionClick]
+    [canReact, reactionMap, handleReactionClick]
   );
 
   // Pinning
@@ -645,6 +648,7 @@ export const Message = memo(function Message({
       canEdit: canEdit && canEditMessageType,
       canRedact,
       canPin,
+      canReact,
       canEndPoll,
       canHideMedia: hasMedia && !isMediaHidden,
       isDecrypting,
@@ -875,6 +879,7 @@ export const Message = memo(function Message({
       event={event}
       canEdit={canEdit && canEditMessageType}
       canPin={canPin}
+      canReact={canReact}
       canEndPoll={canEndPoll}
       isPinned={isPinned}
       canHideMedia={hasMedia && !isMediaHidden}
@@ -939,17 +944,19 @@ export const Message = memo(function Message({
               </Tooltip>
             );
           })}
-        <button
-          type="button"
-          className={css.reactionQuickAdd}
-          onClick={handleQuickReact}
-          aria-label={t('timeline.react')}
-        >
-          <span className={css.reactionQuickAddIconWrap}>
-            <SmileyIcon size={16} />
-            <span className={css.reactionQuickAddPlus}>+</span>
-          </span>
-        </button>
+        {canReact && (
+          <button
+            type="button"
+            className={css.reactionQuickAdd}
+            onClick={handleQuickReact}
+            aria-label={t('timeline.react')}
+          >
+            <span className={css.reactionQuickAddIconWrap}>
+              <SmileyIcon size={16} />
+              <span className={css.reactionQuickAddPlus}>+</span>
+            </span>
+          </button>
+        )}
       </div>
     );
 

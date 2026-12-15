@@ -98,6 +98,7 @@ export interface TimelineItem {
   canEdit: boolean;
   canRedact: boolean;
   canPin: boolean;
+  canReact: boolean;
   isDecrypting: boolean;
   isUndecryptable: boolean;
   isSending: boolean;
@@ -292,6 +293,7 @@ function itemsRenderEq(a: TimelineItem, b: TimelineItem): boolean {
     a.canEdit === b.canEdit &&
     a.canRedact === b.canRedact &&
     a.canPin === b.canPin &&
+    a.canReact === b.canReact &&
     a.senderName === b.senderName &&
     a.senderAvatar === b.senderAvatar &&
     a.isGrouped === b.isGrouped &&

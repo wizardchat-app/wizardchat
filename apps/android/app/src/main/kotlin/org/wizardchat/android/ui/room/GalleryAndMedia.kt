@@ -102,6 +102,7 @@ import org.wizardchat.android.matrix.MediaFailure
 import org.wizardchat.android.matrix.PacksStore
 import org.wizardchat.android.matrix.RecentEmoji
 import org.wizardchat.android.matrix.TimelineModel
+import org.wizardchat.android.matrix.canSendEvent
 import org.wizardchat.android.matrix.canSendMessage
 import org.wizardchat.android.ui.BarButton
 import org.wizardchat.android.ui.CopyToast
@@ -732,10 +733,14 @@ fun RoomMediaScreen(
     val reactionPacks = remember { PacksStore() }
     var reactingTo by remember { mutableStateOf<Pair<TimelineModel, ChatEntry>?>(null) }
     var forwarding by remember { mutableStateOf<ChatEntry?>(null) }
+    var canReply by remember { mutableStateOf(false) }
     var canReact by remember { mutableStateOf(false) }
-    LaunchedEffect(room.id) { canReact = session.canSendMessage(room.id) }
+    LaunchedEffect(room.id) {
+        canReply = session.canSendMessage(room.id)
+        canReact = session.canSendEvent(room.id, "m.reaction")
+    }
     fun actions(model: TimelineModel) = MediaViewerActions(
-        reply = onReply.takeIf { canReact },
+        reply = onReply.takeIf { canReply },
         react = if (canReact) { key, entry -> scope.launch { model.toggleReaction(key, entry) } } else null,
         moreReactions = if (canReact) { entry -> reactingTo = model to entry } else null,
         forward = { entry -> if (entry.eventId != null) forwarding = entry },

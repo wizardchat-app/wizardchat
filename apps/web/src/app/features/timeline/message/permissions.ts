@@ -6,11 +6,14 @@ export interface MessagePermissions {
   canEdit: boolean;
   canRedact: boolean;
   canPin: boolean;
+  canReact: boolean;
 }
 
 export interface RoomPermissions {
   canPin: boolean;
   canSendMessage: boolean;
+  canReact: boolean;
+  canRedactOwn: boolean;
   canRedactOthers: boolean;
 }
 
@@ -20,17 +23,25 @@ export function computeRoomPermissions(
   myId: string
 ): RoomPermissions {
   if (!details) {
-    return { canPin: false, canSendMessage: false, canRedactOthers: false };
+    return {
+      canPin: false,
+      canSendMessage: false,
+      canReact: false,
+      canRedactOwn: false,
+      canRedactOthers: false,
+    };
   }
   return {
     canPin: details.permissions.pin,
     canSendMessage: settings ? canSendEvent(settings, myId, 'm.room.message') : true,
+    canReact: settings ? canSendEvent(settings, myId, 'm.reaction') : true,
+    canRedactOwn: settings ? canSendEvent(settings, myId, 'm.room.redaction') : true,
     canRedactOthers: details.permissions.redactOthers,
   };
 }
 
 function getCanRedact(event: EventEntry, perms: RoomPermissions): boolean {
-  return event.isOwn || perms.canRedactOthers;
+  return (event.isOwn && (perms.canRedactOwn || event.eventId === null)) || perms.canRedactOthers;
 }
 
 export function computeMessagePermissions(
@@ -42,11 +53,13 @@ export function computeMessagePermissions(
       canEdit: false,
       canRedact: getCanRedact(event, perms),
       canPin: false,
+      canReact: perms.canReact,
     };
   }
   return {
     canEdit: event.isOwn && perms.canSendMessage,
     canRedact: getCanRedact(event, perms),
     canPin: perms.canPin && event.eventId !== null,
+    canReact: perms.canReact,
   };
 }

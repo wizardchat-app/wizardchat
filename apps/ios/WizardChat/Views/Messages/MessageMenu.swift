@@ -49,12 +49,13 @@ struct MessageMenuOverlay: View {
 
     private var entry: ChatEntry { target.entry }
     private var canReact: Bool { entry.itemKey != nil }
+    private var showsReactions: Bool { canReact && actions.canReact }
 
     var body: some View {
         GeometryReader { geo in
             let origin = geo.frame(in: .global).origin
             // Keep the message where it was, with the capsule above it, unless that runs off screen
-            let wanted = target.frame.minY - origin.y - (canReact ? capsuleHeight + WZ.Space.space4 : 0)
+            let wanted = target.frame.minY - origin.y - (showsReactions ? capsuleHeight + WZ.Space.space4 : 0)
             let top = min(max(wanted, WZ.Space.space4), max(geo.size.height - contentHeight - WZ.Space.space4, WZ.Space.space4))
             ZStack(alignment: .topLeading) {
                 Rectangle()
@@ -63,7 +64,7 @@ struct MessageMenuOverlay: View {
                     .opacity(shown ? 1 : 0)
                     .onTapGesture { close() }
                 VStack(alignment: .leading, spacing: WZ.Space.space4) {
-                    if canReact {
+                    if showsReactions {
                         reactions
                             .padding(.leading, WZ.Space.space6)
                             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { capsuleHeight = $0 }
@@ -259,7 +260,7 @@ struct MessageMenuOverlay: View {
             if prefs.developerMode {
                 middle.append(.init(title: String(localized: "timeline.viewSource"), icon: "ph-code-regular") { actions.viewSource(entry) })
             }
-            if entry.isOwn || actions.canRedactOthers {
+            if (entry.isOwn && actions.canRedactOwn) || actions.canRedactOthers {
                 danger.append(.init(title: String(localized: "common.delete"), icon: "ph-trash-regular", destructive: true) { actions.delete(entry) })
             }
         }

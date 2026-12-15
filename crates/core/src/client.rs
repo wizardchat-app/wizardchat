@@ -166,6 +166,7 @@ impl WizardClient {
     pub(crate) fn from_sdk(client: Client) -> Self {
         let role_tags = crate::role_tags::RoleTagsCache::default();
         crate::role_tags::watch_role_tags(&client, role_tags.clone());
+        crate::send_recovery::watch_send_errors(client.clone());
         Self {
             client,
             restored: false,
@@ -365,9 +366,6 @@ impl WizardClient {
                 .await?,
         );
         let mut sync = self.sync.lock().unwrap();
-        if sync.is_none() {
-            crate::send_recovery::watch_send_errors(self.client.clone());
-        }
         Ok(sync.get_or_insert(service).clone())
     }
 

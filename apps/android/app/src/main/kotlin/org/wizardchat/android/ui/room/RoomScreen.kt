@@ -134,6 +134,7 @@ import org.wizardchat.android.matrix.PacksStore
 import org.wizardchat.android.matrix.RecentEmoji
 import org.wizardchat.android.matrix.TimelineModel
 import org.wizardchat.android.matrix.displayName
+import org.wizardchat.android.matrix.canSendEvent
 import org.wizardchat.android.matrix.canSendMessage
 import org.wizardchat.android.ui.Avatar
 import org.wizardchat.android.ui.BarButton
@@ -204,6 +205,8 @@ class MessageActions(
     val canPin: Boolean = false,
     val canRedactOthers: Boolean = false,
     val canSendMessage: Boolean = true,
+    val canReact: Boolean = true,
+    val canRedactOwn: Boolean = true,
     val togglePin: (ChatEntry) -> Unit = {},
     val report: (ChatEntry) -> Unit = {},
     val viewSource: (ChatEntry) -> Unit = {},
@@ -251,6 +254,8 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
     var canPin by remember { mutableStateOf(false) }
     var canRedactOthers by remember { mutableStateOf(false) }
     var canSendMessage by remember { mutableStateOf(true) }
+    var canReact by remember { mutableStateOf(true) }
+    var canRedactOwn by remember { mutableStateOf(true) }
     var replacementRoom by remember { mutableStateOf<String?>(null) }
     var reporting by remember { mutableStateOf<ChatEntry?>(null) }
     var deleting by remember { mutableStateOf<ChatEntry?>(null) }
@@ -378,6 +383,8 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
             canRedactOthers = it.redactOthers
         }
         canSendMessage = session.canSendMessage(room.id)
+        canReact = session.canSendEvent(room.id, "m.reaction")
+        canRedactOwn = session.canSendEvent(room.id, "m.room.redaction")
     }
     LaunchedEffect(room.isTombstoned) {
         replacementRoom = if (room.isTombstoned) runCatching { client.roomSettings(room.id) }.getOrNull()?.tombstone?.replacementRoom else null
@@ -459,6 +466,8 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
         canPin = canPin,
         canRedactOthers = canRedactOthers,
         canSendMessage = canSendMessage,
+        canReact = canReact,
+        canRedactOwn = canRedactOwn,
         togglePin = { entry -> scope.launch { timeline.togglePin(entry) } },
         report = { reporting = it },
         viewSource = { entry -> scope.launch { sourceText = timeline.source(entry) } },
@@ -503,8 +512,8 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
     }
     val viewerActions = MediaViewerActions(
         reply = actions.reply.takeIf { canSendMessage },
-        react = actions.react.takeIf { canSendMessage },
-        moreReactions = actions.moreReactions.takeIf { canSendMessage },
+        react = actions.react.takeIf { canReact },
+        moreReactions = actions.moreReactions.takeIf { canReact },
         forward = actions.forward,
         showInChat = if (threadRoot == null) { entry -> entry.eventId?.let { notifier.eventToFocus = room.id to it } } else null,
         openAllMedia = { showMedia = true },
@@ -682,7 +691,7 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
             ReactionDetailsSheet(
                 reactions = entry.reactions,
                 roomId = room.id,
-                canReact = canSendMessage,
+                canReact = canReact,
                 onToggle = { key -> scope.launch { timeline.toggleReaction(key, entry) } },
                 onAdd = {
                     reactionDetailsId = null
@@ -1738,7 +1747,7 @@ private fun MessageMenu(entry: ChatEntry, actions: MessageActions?, onDismiss: (
             )
         }
         if (actions != null && entry.itemKey != null) {
-            Row(
+            if (actions.canReact) Row(
                 Modifier.padding(horizontal = WZ.Space.space3, vertical = WZ.Space.space2),
                 horizontalArrangement = Arrangement.spacedBy(WZ.Space.space1),
             ) {
@@ -1765,11 +1774,11 @@ private fun MessageMenu(entry: ChatEntry, actions: MessageActions?, onDismiss: (
                     }
                 }
             }
-            HorizontalDivider(color = theme.border)
+            if (actions.canReact) HorizontalDivider(color = theme.border)
             if (entry.canBeRepliedTo) item(tr("timeline.reply"), "arrow-bend-up-left") { actions.reply(entry) }
             val openThread = actions.openThread
             if (entry.canBeRepliedTo && openThread != null) item(tr("timeline.replyInThread"), "chat-dots") { openThread(entry) }
-            item(tr("timeline.addReaction"), "smiley") { actions.moreReactions(entry) }
+            if (actions.canReact) item(tr("timeline.addReaction"), "smiley") { actions.moreReactions(entry) }
             if (eventId != null && actions.canPin) {
                 val pinned = eventId in actions.pinnedIds
                 item(if (pinned) tr("timeline.unpin") else tr("timeline.pin"), if (pinned) "push-pin-slash" else "push-pin") {
@@ -1808,7 +1817,7 @@ private fun MessageMenu(entry: ChatEntry, actions: MessageActions?, onDismiss: (
             if (LocalPrefs.current.developerMode) item(tr("timeline.viewSource"), "code") { actions.viewSource(entry) }
             HorizontalDivider(color = theme.border)
             if (!entry.isOwn) item(tr("timeline.report"), "flag", destructive = true) { actions.report(entry) }
-            if (entry.isOwn || actions.canRedactOthers) item(tr("common.delete"), "trash", destructive = true) { actions.delete(entry) }
+            if ((entry.isOwn && (actions.canRedactOwn || entry.eventId == null)) || actions.canRedactOthers) item(tr("common.delete"), "trash", destructive = true) { actions.delete(entry) }
         }
     }
 }

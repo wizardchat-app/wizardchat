@@ -236,10 +236,14 @@ extension MatrixSession {
     }
 
     func canSendMessage(in roomId: String) async -> Bool {
+        await canSendEvent("m.room.message", in: roomId)
+    }
+
+    func canSendEvent(_ eventType: String, in roomId: String) async -> Bool {
         guard let client, let details = try? await client.roomDetails(roomId: roomId) else { return false }
         guard let own = details.ownPowerLevel else { return true }
         let levels = (try? await client.stateEvent(roomId: roomId, eventType: "m.room.power_levels", stateKey: "")) ?? nil
-        let needed = levels?["events"]?["m.room.message"]?.number ?? levels?["events_default"]?.number ?? 0
+        let needed = levels?["events"]?[eventType]?.number ?? levels?["events_default"]?.number ?? 0
         return Double(own) >= needed
     }
 }

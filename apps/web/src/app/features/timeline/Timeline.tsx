@@ -871,6 +871,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
       canEdit: timelineItem.canEdit,
       canRedact: timelineItem.canRedact,
       canPin: timelineItem.canPin,
+      canReact: timelineItem.canReact,
       isDecrypting: timelineItem.isDecrypting,
       isUndecryptable: timelineItem.isUndecryptable,
       isSending: timelineItem.isSending,

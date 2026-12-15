@@ -188,6 +188,7 @@ struct RoomMediaView: View {
     }
 
     @State private var section = Section.media
+    @State private var canReply = false
     @State private var canReact = false
     @State private var reactingTo: ReactionTarget?
     @State private var forwarding: ForwardTarget?
@@ -234,7 +235,10 @@ struct RoomMediaView: View {
         .navigationTitle(String(localized: "timeline.mediaLinksAndDocs"))
         .navigationBarTitleDisplayMode(.inline)
         .task(id: section) { await model.start() }
-        .task { canReact = await session.canSendMessage(in: room.id) }
+        .task {
+            canReply = await session.canSendMessage(in: room.id)
+            canReact = await session.canSendEvent("m.reaction", in: room.id)
+        }
         .sheet(item: $forwarding) { forwarding in ForwardSheet(fromRoomId: room.id, eventId: forwarding.id, preview: forwarding.preview) }
         .sheet(item: $reactingTo) { target in
             MediaPicker(tab: .emoji, store: reactionPacks, onEmoji: { emoji, image in
@@ -246,7 +250,7 @@ struct RoomMediaView: View {
 
     private func actions(_ model: TimelineModel) -> MediaViewerActions {
         MediaViewerActions(
-            reply: canReact ? onReply : nil,
+            reply: canReply ? onReply : nil,
             react: canReact ? { key, entry in Task { await model.toggleReaction(key, on: entry) } } : nil,
             moreReactions: canReact ? { reactingTo = ReactionTarget(model: model, entry: $0) } : nil,
             forward: { entry in forwarding = entry.eventId.map { ForwardTarget(id: $0, preview: entry.summary) } },
