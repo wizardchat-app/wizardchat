@@ -88,7 +88,7 @@ struct MainTabView: View {
         }
         .animation(.spring(duration: WZ.MotionDuration.slow), value: calls.aloneDeadline)
         .fullScreenCover(isPresented: $calls.showCallScreen) {
-            DMCallScreen().navigationTransition(.zoom(sourceID: CallAccessoryModifier.sourceID, in: callTransition))
+            DMCallScreen { show($0, chat: true) }.navigationTransition(.zoom(sourceID: CallAccessoryModifier.sourceID, in: callTransition))
         }
         .alert(calls.alert ?? "", isPresented: Binding(get: { calls.alert != nil && !calls.showCallScreen },
                                                        set: { if !$0 { calls.alert = nil } })) {
@@ -242,7 +242,7 @@ struct MainTabView: View {
                     switch item {
                     case .home: RoomListScreen(roomList: roomList, selection: .home, onOpenInbox: { showInbox = true },
                                                onJoin: openJoin, onExplore: { showExplore = true })
-                    case .dms: RoomListScreen(roomList: roomList, selection: .dms) { showInbox = true }
+                    case .dms: RoomListScreen(roomList: roomList, selection: .dms, onOpenInbox: { showInbox = true })
                     default: SpacesScreen(roomList: roomList, onCreateSpace: openCreateOrJoin,
                                           onExplore: { showExplore = true }, onJoin: openJoin)
                     }

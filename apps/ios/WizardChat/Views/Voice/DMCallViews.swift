@@ -65,23 +65,32 @@ struct IncomingCallBanner: View {
 }
 
 struct DMCallScreen: View {
+    var onOpenChat: ((String) -> Void)?
     @EnvironmentObject private var calls: CallManager
     @EnvironmentObject private var session: MatrixSession
+    @EnvironmentObject private var notifier: MessageNotifier
     @Environment(\.theme) private var theme
-    @State private var otherName: String?
+    @State private var showSettings = false
 
     var body: some View {
-        Group {
+        NavigationStack {
             if let room = calls.room {
-                InCallView(room: room, title: room.isDirect ? otherName ?? room.displayName : room.displayName,
-                           onMinimize: { calls.showCallScreen = false })
+                InCallView(room: room, onMinimize: { calls.showCallScreen = false },
+                           onOpenChat: onOpenChat.map { open in { calls.showCallScreen = false; open(room.id) } },
+                           onShowSettings: session.roomList == nil ? nil : { showSettings = true })
+                    .sheet(isPresented: $showSettings) {
+                        if let client = session.roomList?.client {
+                            RoomSettingsView(room: room, client: client) { eventId in
+                                showSettings = false
+                                calls.showCallScreen = false
+                                notifier.eventToFocus = (room.id, eventId)
+                                onOpenChat?(room.id)
+                            }
+                        }
+                    }
             } else {
                 theme.bgSecondary.ignoresSafeArea()
             }
-        }
-        .task(id: calls.room?.id) {
-            guard let room = calls.room, let other = room.dmUserId else { return }
-            otherName = await session.memberProfile(other, in: room.id).name ?? other
         }
         .onChange(of: calls.isInCall) { _, inCall in if !inCall { calls.showCallScreen = false } }
     }

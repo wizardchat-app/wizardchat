@@ -40,9 +40,9 @@ struct WatchObserving<Content: View>: View {
 /// focus with the rest in a strip; screen shares and Watch Together only once you choose to watch
 struct InCallView: View {
     let room: RoomSummary
-    var title: String?
     var onMinimize: (() -> Void)?
     var onOpenChat: (() -> Void)?
+    var onShowSettings: (() -> Void)?
 
     @EnvironmentObject private var calls: CallManager
     @Environment(\.theme) private var theme
@@ -55,6 +55,7 @@ struct InCallView: View {
     @State private var chromeVisible = true
     @State private var chromeTouches = 0
     @State private var headerHeight: CGFloat = 0
+    @State private var barWidth: CGFloat = 0
     @State private var controlsHeight: CGFloat = 0
     @State private var volumeFor: CallParticipantInfo?
     @State private var streamVolumeFor: CallParticipantInfo?
@@ -153,7 +154,7 @@ struct InCallView: View {
                 .ignoresSafeArea()
 
                 VStack(spacing: WZ.Space.space0) {
-                    header(showToggle: showToggle, layout: layout)
+                    reconnecting
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight = $0 }
                     Spacer(minLength: 0)
                     CallControls(onOpenChat: onOpenChat)
@@ -168,9 +169,14 @@ struct InCallView: View {
                 .allowsHitTesting(chrome)
             }
             .animation(.easeInOut(duration: WZ.MotionDuration.slow), value: chrome)
+            .toolbar(chrome ? .visible : .hidden, for: .navigationBar)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { barWidth = $0 }
         }
         .background(theme.bgSecondary.ignoresSafeArea())
-        .statusBarHidden(onMinimize != nil && canHide && !chromeVisible)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
+        .toolbar { toolbar(showToggle: showToggle, layout: layout) }
+        .statusBarHidden(canHide && !chromeVisible)
         .task(id: "\(chromeVisible)|\(canHide)|\(chromeTouches)") {
             guard canHide, chromeVisible else { return }
             try? await Task.sleep(for: Self.autoHide)
@@ -197,59 +203,61 @@ struct InCallView: View {
         .animation(.spring(duration: WZ.MotionDuration.slow * 1.5), value: focused?.id)
     }
 
-    private func header(showToggle: Bool, layout: StageLayout) -> some View {
-        HStack(spacing: WZ.Space.space4) {
-            if let onMinimize {
-                roundButton("ph-caret-down-regular", label: String(localized: "call.minimize"), action: onMinimize)
+    @ToolbarContentBuilder
+    private func toolbar(showToggle: Bool, layout: StageLayout) -> some ToolbarContent {
+        if let onMinimize {
+            ToolbarItem(placement: .topBarLeading) {
+                Button(action: onMinimize) { Image("ph-caret-down-regular").foregroundStyle(theme.textPrimary) }
+                    .accessibilityLabel(String(localized: "call.minimize"))
             }
-            Spacer(minLength: 0)
+        }
+        ToolbarItem(placement: .topBarLeading) {
+            let buttons = (showToggle ? 1 : 0) + (onOpenChat != nil ? 1 : 0)
+            Button { onShowSettings?() } label: {
+                RoomTitle(room: room, maxWidth: RoomTitle.maxWidth(barWidth: barWidth, buttons: buttons, inPill: false),
+                          avatarSize: WZ.Size.touchTarget)
+                    .fixedSize()
+                    .padding(.trailing, WZ.Space.space2)
+                    .padding(.leading, -WZ.Space.space2)
+                    .frame(minHeight: WZ.Size.touchTarget)
+                    .contentShape(Rectangle())
+                    .shadow(color: .black.opacity(layout == .oneOnOne ? 0.35 : 0), radius: 6)
+            }
+            .buttonStyle(.plain)
+            .disabled(onShowSettings == nil)
+            .accessibilityHint(String(localized: "timeline.showsRoomSettingsMembers"))
+        }
+        .glassBackgroundHidden()
+        ToolbarItemGroup(placement: .topBarTrailing) {
             if showToggle {
                 let spotlight = layout == .spotlight
-                roundButton(spotlight ? "ph-squares-four-regular" : "ph-presentation-regular",
-                            label: String(localized: spotlight ? "call.switchToGrid" : "call.switchToSpotlight")) {
+                Button {
                     if spotlight {
                         pinned = nil
                         preferred = .grid
                     } else {
                         preferred = .spotlight
                     }
+                } label: {
+                    Image(spotlight ? "ph-squares-four-regular" : "ph-presentation-regular").foregroundStyle(theme.textPrimary)
                 }
-            } else if onMinimize != nil {
-                Color.clear.frame(width: WZ.Space.space10, height: WZ.Space.space10)
+                .accessibilityLabel(String(localized: spotlight ? "call.switchToGrid" : "call.switchToSpotlight"))
+            }
+            if let onOpenChat {
+                Button(action: onOpenChat) { Image("ph-chat-text-regular").foregroundStyle(theme.textPrimary) }
+                    .accessibilityLabel(String(localized: "room.openChat"))
             }
         }
-        .overlay {
-            VStack(spacing: WZ.Space.space0) {
-                if let title, layout != .calling {
-                    Text(title)
-                        .font(.wizard(WZ.FontSize.lg, .semibold))
-                        .foregroundStyle(theme.textPrimary)
-                        .lineLimit(1)
-                }
-                if calls.reconnecting {
-                    Label(String(localized: "call.statusReconnecting"), image: "ph-wifi-slash-regular")
-                        .font(.wizard(WZ.FontSize.sm, .semibold))
-                        .foregroundStyle(theme.warningColor)
-                }
-            }
-            .padding(.horizontal, WZ.Space.space11 + WZ.Space.space4)
-            .shadow(color: .black.opacity(layout == .oneOnOne ? 0.35 : 0), radius: 6)
-        }
-        .padding(.horizontal, WZ.Space.space6)
-        .padding(.top, WZ.Space.space4)
-        .padding(.bottom, WZ.Space.space4)
     }
 
-    private func roundButton(_ icon: String, label: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(icon)
-                .font(.system(size: WZ.SizeIcon.sm, weight: .semibold))
-                .foregroundStyle(theme.textPrimary)
-                .frame(width: WZ.Space.space10, height: WZ.Space.space10)
-                .floatingGlass(in: Circle())
+    @ViewBuilder
+    private var reconnecting: some View {
+        if calls.reconnecting {
+            Label(String(localized: "call.statusReconnecting"), image: "ph-wifi-slash-regular")
+                .font(.wizard(WZ.FontSize.sm, .semibold))
+                .foregroundStyle(theme.warningColor)
+                .padding(.vertical, WZ.Space.space2)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
     }
 
     @ViewBuilder

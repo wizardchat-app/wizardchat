@@ -24,7 +24,7 @@ struct VoiceRoomView: View {
     var body: some View {
         VStack(spacing: WZ.Space.space0) {
             if inThisCall, !leftCall {
-                InCallView(room: room, onOpenChat: onOpenChat)
+                InCallView(room: room, onOpenChat: onOpenChat, onShowSettings: { showSettings = true })
             } else {
                 Spacer()
             }
@@ -40,8 +40,7 @@ struct VoiceRoomView: View {
         }
         .background(theme.bgSecondary.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(theme.bgSecondary, for: .navigationBar)
-        .toolbarBackgroundVisibility(.visible, for: .navigationBar)
+        .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
         .toolbar {
             if let railRoom {
                 ToolbarItem(placement: .topBarLeading) {
@@ -49,24 +48,25 @@ struct VoiceRoomView: View {
                         .accessibilityLabel(String(localized: "nav.rooms"))
                 }
             }
-            ToolbarItem(placement: .topBarLeading) {
-                Button { showSettings = true } label: {
-                    RoomTitle(room: room, maxWidth: RoomTitle.maxWidth(barWidth: barWidth, buttons: 1))
-                        .fixedSize()
-                        .padding(.leading, prefs.showRoomAvatars ? WZ.Space.space3 : WZ.Space.space6)
-                        .padding(.trailing, WZ.Space.space6)
-                        .padding(.vertical, WZ.Space.space2)
-                        .frame(minHeight: WZ.Size.touchTarget)
-                        .floatingGlass(in: Capsule())
-                        .contentShape(Capsule())
+            if !inThisCall || leftCall {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { showSettings = true } label: {
+                        RoomTitle(room: room, maxWidth: RoomTitle.maxWidth(barWidth: barWidth, buttons: 1, inPill: false),
+                                  avatarSize: WZ.Size.touchTarget)
+                            .fixedSize()
+                            .padding(.trailing, WZ.Space.space2)
+                            .padding(.leading, -WZ.Space.space2)
+                            .frame(minHeight: WZ.Size.touchTarget)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint(String(localized: "timeline.showsRoomSettingsMembers"))
                 }
-                .buttonStyle(.plain)
-                .accessibilityHint(String(localized: "timeline.showsRoomSettingsMembers"))
-            }
-            .glassBackgroundHidden()
-            ToolbarItem(placement: .topBarTrailing) {
-                Button(action: onOpenChat) { Image("ph-chat-text-regular") }
-                    .accessibilityLabel(String(localized: "room.openChat"))
+                .glassBackgroundHidden()
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(action: onOpenChat) { Image("ph-chat-text-regular") }
+                        .accessibilityLabel(String(localized: "room.openChat"))
+                }
             }
         }
         .sheet(isPresented: $showSettings) {

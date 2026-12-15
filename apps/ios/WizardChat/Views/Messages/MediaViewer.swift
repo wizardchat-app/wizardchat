@@ -149,6 +149,7 @@ private struct MediaViewerContent: View {
             GeometryReader { geo in
                 ZStack(alignment: .bottom) {
                     pager(contentInsets: contentInsets(geo.safeAreaInsets))
+                        .hidingScrollEdgeEffects()
                         .ignoresSafeArea()
                     if showsStrip {
                         ThumbnailStrip(items: items, selection: $selection, revealed: revealed,

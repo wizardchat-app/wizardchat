@@ -26,7 +26,7 @@ struct ComposerTextView: UIViewRepresentable {
         view.backgroundColor = .clear
         view.textContainerInset = .zero
         view.textContainer.lineFragmentPadding = 0
-        view.isScrollEnabled = false
+        view.showsHorizontalScrollIndicator = false
         view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         view.onPasteItems = { providers in context.coordinator.parent.onPaste(providers) }
         view.addSubview(view.placeholderLabel)
@@ -35,9 +35,9 @@ struct ComposerTextView: UIViewRepresentable {
 
     func updateUIView(_ view: PastingTextView, context: Context) {
         context.coordinator.parent = self
-        view.font = font
-        view.textColor = textColor
-        view.tintColor = tintColor
+        if view.font != font { view.font = font }
+        if view.textColor != textColor { view.textColor = textColor }
+        if view.tintColor != tintColor { view.tintColor = tintColor }
         view.placeholderLabel.font = font
         view.placeholderLabel.textColor = placeholderColor
         view.placeholderLabel.text = placeholder
@@ -75,10 +75,6 @@ struct ComposerTextView: UIViewRepresentable {
         let fitting = view.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
         let maxHeight = ceil(font.lineHeight * CGFloat(maxLines))
         let height = min(max(fitting, ceil(font.lineHeight)), maxHeight)
-        let scrolls = fitting > maxHeight
-        if view.isScrollEnabled != scrolls {
-            DispatchQueue.main.async { view.isScrollEnabled = scrolls }
-        }
         return CGSize(width: width, height: height)
     }
 

@@ -111,6 +111,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -794,7 +795,7 @@ private fun ThreadTitle(room: RoomSummary) {
 }
 
 @Composable
-internal fun RoomTitle(room: RoomSummary) {
+internal fun RoomTitle(room: RoomSummary, avatarSize: Dp = WZ.SizeIcon.xl) {
     val prefs = LocalPrefs.current
     Column(horizontalAlignment = Alignment.Start) {
         Row(
@@ -802,7 +803,7 @@ internal fun RoomTitle(room: RoomSummary) {
             horizontalArrangement = Arrangement.spacedBy(if (prefs.showRoomAvatars) WZ.Space.space3 else WZ.Space.space1),
         ) {
             if (prefs.showRoomAvatars) {
-                Avatar(room.displayName, room.avatarUrl, WZ.SizeIcon.xl, initial = !room.isDirect, id = room.avatarId)
+                Avatar(room.displayName, room.avatarUrl, avatarSize, initial = !room.isDirect, id = room.avatarId)
             } else if (!room.isDirect) {
                 PhIcon(if (room.isVoice) "speaker-high" else "hash-straight", size = WZ.SizeIcon.xs, tint = theme.textMuted)
             }

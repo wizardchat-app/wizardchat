@@ -107,19 +107,11 @@ struct RoomView: View {
                     // navigation bar at the visual top.
                     // Measured on screen (the keyboard moves the composer, not the list).
                     .contentMargins(.top, visualBottomMargin + 8, for: .scrollContent)
-                    .contentMargins(.bottom, visualTopMargin(outer) + 8, for: .scrollContent)
                     .contentMargins(.top, visualBottomMargin, for: .scrollIndicators)
-                    .contentMargins(.bottom, visualTopMargin(outer), for: .scrollIndicators)
-                    .hidingScrollEdgeEffects()
+                    .barEdgeEffect(height: visualTopMargin(outer))
                     .flippedVertically()
                     .ignoresSafeArea(.container, edges: .vertical)
                     .ignoresSafeArea(.keyboard)
-                    .overlay(alignment: .top) {
-                        Color.clear
-                            .frame(height: WZ.Space.space0)
-                            .background(theme.bgSecondary.ignoresSafeArea(.container, edges: .top))
-                            .allowsHitTesting(false)
-                    }
 
                     .overlay(alignment: .bottomTrailing) {
                         if userScrolledAway && !isAtBottom && (farFromBottom || newWhileAway > 0) {
@@ -226,8 +218,7 @@ struct RoomView: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { barWidth = $0 }
         .background(theme.bgSecondary.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(theme.bgSecondary, for: .navigationBar)
-        .toolbarBackgroundVisibility(.visible, for: .navigationBar)
+        .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
         .toolbar {
             if threadRoot == nil, let railRoom {
                 ToolbarItem(placement: .topBarLeading) {
@@ -239,20 +230,18 @@ struct RoomView: View {
                 if threadRoot != nil {
                     ThreadTitle(room: room)
                         .fixedSize()
-                        .padding(.horizontal, WZ.Space.space6)
-                        .padding(.vertical, WZ.Space.space2)
+                        .padding(.trailing, WZ.Space.space2)
+                        .padding(.leading, -WZ.Space.space2)
                         .frame(minHeight: WZ.Size.touchTarget)
-                        .floatingGlass(in: Capsule())
                 } else {
                     Button { showSettings = true } label: {
-                        RoomTitle(room: room, maxWidth: RoomTitle.maxWidth(barWidth: barWidth, buttons: 2))
+                        RoomTitle(room: room, maxWidth: RoomTitle.maxWidth(barWidth: barWidth, buttons: 2, inPill: false),
+                                  avatarSize: WZ.Size.touchTarget)
                             .fixedSize()
-                            .padding(.leading, prefs.showRoomAvatars ? WZ.Space.space3 : WZ.Space.space6)
-                            .padding(.trailing, WZ.Space.space6)
-                            .padding(.vertical, WZ.Space.space2)
+                            .padding(.trailing, WZ.Space.space2)
+                            .padding(.leading, -WZ.Space.space2)
                             .frame(minHeight: WZ.Size.touchTarget)
-                            .floatingGlass(in: Capsule())
-                            .contentShape(Capsule())
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityHint(String(localized: "timeline.showsRoomSettingsMembers"))
@@ -752,11 +741,12 @@ private struct ThreadTitle: View {
 struct RoomTitle: View {
     let room: RoomSummary
     var maxWidth: CGFloat = WZ.Size.sidebar
+    var avatarSize: CGFloat = WZ.SizeAvatar.sm
 
     /// Shrinks the title (it truncates) so the bar's buttons never fold into an overflow menu
-    static func maxWidth(barWidth: CGFloat, buttons: Int) -> CGFloat {
+    static func maxWidth(barWidth: CGFloat, buttons: Int, inPill: Bool = true) -> CGFloat {
         guard barWidth > 0 else { return WZ.Size.sidebar }
-        let taken = WZ.Space.space11 * CGFloat(buttons + 1) + WZ.Space.space6 * 7
+        let taken = WZ.Space.space11 * CGFloat(buttons + 1) + WZ.Space.space6 * (inPill ? 7 : 3)
         return min(WZ.Size.sidebar, max(WZ.Space.space11, barWidth - taken))
     }
     @EnvironmentObject private var prefs: AppPreferences
@@ -766,7 +756,7 @@ struct RoomTitle: View {
         VStack(alignment: .leading, spacing: WZ.Space.space0) {
             HStack(spacing: prefs.showRoomAvatars ? WZ.Space.space3 : WZ.Space.space1) {
                 if prefs.showRoomAvatars {
-                    AvatarView(name: room.displayName, url: room.avatarUrl, id: room.avatarId, size: WZ.SizeAvatar.sm, initial: !room.isDirect)
+                    AvatarView(name: room.displayName, url: room.avatarUrl, id: room.avatarId, size: avatarSize, initial: !room.isDirect)
                 } else if !room.isDirect {
                     Image(room.isVoice ? "ph-speaker-high-regular" : "ph-hash-straight-regular")
                         .font(.system(size: WZ.SizeIcon.xs, weight: .semibold))
@@ -1965,6 +1955,99 @@ private struct TypingIndicator: View {
     }
 }
 
+private struct BlurredBar: View {
+    @Environment(\.theme) private var theme
+
+    private static let steps = 8
+    private static let layers: [(radius: CGFloat, solid: CGFloat, end: CGFloat)] = (0..<steps).map { i in
+        let end = 1 - CGFloat(i) / CGFloat(steps)
+        return (1.5 + 2 * CGFloat(i), end - 1 / CGFloat(steps), end)
+    }
+
+    var body: some View {
+        ZStack {
+            ForEach(Self.layers.indices, id: \.self) { i in
+                let layer = Self.layers[i]
+                PlainBlur(radius: layer.radius)
+                    .mask {
+                        LinearGradient(stops: [.init(color: .black, location: 0),
+                                               .init(color: .black, location: layer.solid),
+                                               .init(color: .black.opacity(0), location: layer.end)],
+                                       startPoint: .top, endPoint: .bottom)
+                    }
+            }
+            LinearGradient(stops: [.init(color: theme.bgSecondary.opacity(0.6), location: 0),
+                                   .init(color: theme.bgSecondary.opacity(0), location: 0.45)],
+                           startPoint: .top, endPoint: .bottom)
+        }
+        .padding(.bottom, -WZ.Size.touchTarget)
+    }
+}
+
+private struct PlainBlur: UIViewRepresentable {
+    let radius: CGFloat
+
+    final class BlurView: UIVisualEffectView {
+        var radius: CGFloat = 0
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            strip()
+        }
+
+        override func traitCollectionDidChange(_ previous: UITraitCollection?) {
+            super.traitCollectionDidChange(previous)
+            strip()
+        }
+
+        func strip() {
+            for view in subviews {
+                let name = String(describing: type(of: view))
+                if name.contains("VisualEffectSubview") {
+                    view.isHidden = true
+                } else if name.contains("Backdrop"), let filters = view.layer.filters {
+                    let blur = filters.filter { ($0 as AnyObject).value(forKey: "name") as? String == "gaussianBlur" }
+                    if blur.count != filters.count { view.layer.filters = blur }
+                    view.layer.setValue(radius, forKeyPath: "filters.gaussianBlur.inputRadius")
+                }
+            }
+        }
+    }
+
+    func makeUIView(context: Context) -> BlurView {
+        let view = BlurView(effect: UIBlurEffect(style: .regular))
+        view.radius = radius
+        return view
+    }
+
+    func updateUIView(_ view: BlurView, context: Context) {
+        view.radius = radius
+        view.strip()
+    }
+}
+
+private extension View {
+    @ViewBuilder
+    func barEdgeEffect(height: CGFloat) -> some View {
+        if #available(iOS 26, *) {
+            contentMargins(.bottom, 8, for: .scrollContent)
+                .safeAreaBar(edge: .bottom, spacing: 0) {
+                    Color.white.opacity(0.01).frame(height: height).allowsHitTesting(false)
+                }
+                .scrollEdgeEffectHidden(true, for: .top)
+                .scrollEdgeEffectStyle(.soft, for: .bottom)
+        } else {
+            contentMargins(.bottom, height + 8, for: .scrollContent)
+                .contentMargins(.bottom, height, for: .scrollIndicators)
+                .overlay(alignment: .bottom) {
+                    BlurredBar()
+                        .frame(height: height)
+                        .flippedVertically()
+                        .allowsHitTesting(false)
+                }
+        }
+    }
+}
 
 extension View {
     @ViewBuilder

@@ -421,7 +421,7 @@ fun MainScreen(roomList: RoomListModel) {
             }
         }
 
-        if (calls.showCallScreen) DMCallScreen(onDismiss = { calls.showCallScreen = false })
+        if (calls.showCallScreen) DMCallScreen(onDismiss = { calls.showCallScreen = false }, onOpenChat = { show(it, chat = true) })
         whatsNew?.let { entry ->
             org.wizardchat.android.ui.settings.WhatsNewSheet(entry) {
                 org.wizardchat.android.ui.settings.WhatsNew.markSeen(context, entry)
