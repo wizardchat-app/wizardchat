@@ -355,7 +355,7 @@ private struct RailSidebar: View {
             VStack(spacing: WZ.Space.space4) {
                 fixedItem(.home, icon: "house", label: "nav.home")
                 if !prefs.mergeHomeAndDms {
-                    fixedItem(.dms, icon: "chat-circle", label: "search.switcher.prefixDms")
+                    fixedItem(.dms, icon: "chat-circle", label: "nav.dms")
                 }
                 if !roomList.spaces.isEmpty {
                     Capsule().fill(theme.border).frame(width: WZ.Space.space9, height: WZ.BorderWidth.thick)

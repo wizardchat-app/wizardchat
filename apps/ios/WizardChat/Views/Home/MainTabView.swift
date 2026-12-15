@@ -182,7 +182,7 @@ struct MainTabView: View {
         TabView(selection: Binding(get: { tab }, set: select)) {
             tabItem(.home, title: "nav.home", icon: "house", unread: roomList.unreadState(of: .home))
             if !prefs.mergeHomeAndDms {
-                tabItem(.dms, title: "search.switcher.prefixDms", icon: "chat-circle", unread: roomList.unreadState(of: .dms))
+                tabItem(.dms, title: "nav.dms", icon: "chat-circle", unread: roomList.unreadState(of: .dms))
             }
             tabItem(.spaces, title: "room.settings.permissions.groups.spaces", icon: "stack", unread: spacesUnread)
             SwiftUI.Tab(value: Tab.me) {

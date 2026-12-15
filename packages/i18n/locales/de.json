@@ -222,6 +222,7 @@
     "reorderFailed": "Neue Reihenfolge konnte nicht gespeichert werden: {{error}}",
     "title": "Navigation",
     "home": "Home",
+    "dms": "DMs",
     "rooms": "Räume",
     "favourites": "Favoriten",
     "sortBy": "Sortieren nach",
