@@ -110,9 +110,10 @@ mod file {
         }));
         tracing::info!(
             target: "wizardchat",
-            "started on {} {}",
+            "started on {} {}, version {}",
             std::env::consts::OS,
-            std::env::consts::ARCH
+            std::env::consts::ARCH,
+            env!("WIZARDCHAT_APP_VERSION")
         );
         Ok(())
     }
