@@ -100,6 +100,7 @@ struct RoomView: View {
             ScrollViewReader { proxy in
                 timelineScroll(proxy)
                     .environment(\.mediaViewerActions, viewerActions)
+                    .environment(\.mediaTimeline, timeline)
                     // Flipped (newest first, at the visual bottom), so history and images
                     // loading in above can't move what you're reading. Safe areas are flipped
                     // too, so they're applied by hand: the composer at the visual bottom, the
@@ -1192,7 +1193,7 @@ struct MessageRow: View {
             ImageMessageView(media: media, isSticker: true, isPrivateRoom: isPrivateRoom)
         case .video(let media):
             VStack(alignment: .leading, spacing: WZ.Space.space2) {
-                VideoMessageView(media: media, spoiler: entry.mediaSpoiler)
+                VideoMessageView(media: media, entry: entry, spoiler: entry.mediaSpoiler)
                 if let caption = media.caption { captionText(caption) }
             }
         case .audio(let media, let isVoice, let waveform):
@@ -1217,7 +1218,7 @@ struct MessageRow: View {
                 }
                 ForEach(items.filter { if case .image = $0.kind { false } else { true } }) { item in
                     switch item.kind {
-                    case .video(let media): VideoMessageView(media: media, spoiler: item.mediaSpoiler)
+                    case .video(let media): VideoMessageView(media: media, entry: item, spoiler: item.mediaSpoiler)
                     case .audio(let media, let isVoice, let waveform): AudioMessageView(media: media, isVoice: isVoice, waveform: waveform)
                     case .file(let media): FileMessageView(media: media)
                     default: EmptyView()

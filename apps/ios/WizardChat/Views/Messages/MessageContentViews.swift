@@ -17,6 +17,7 @@ struct ImageMessageView: View {
     @Environment(\.theme) private var theme
     @Environment(\.animatesMedia) private var animatesMedia
     @Environment(\.mediaViewerActions) private var viewerActions
+    @Environment(\.mediaTimeline) private var mediaTimeline
     @State private var image: UIImage?
     @State private var failure: MediaFailure?
     @State private var attempt = 0
@@ -106,8 +107,9 @@ struct ImageMessageView: View {
             }
         }
         .fullScreenCover(isPresented: $showViewer) {
-            MediaViewer(items: [MediaViewerItem(media: media, entry: entry, placeholder: image)], startIndex: 0,
-                        actions: isSticker ? nil : viewerActions)
+            MediaViewer(items: [MediaViewerItem(media: media, entry: entry, placeholder: image, spoiler: spoiler)],
+                        startId: entry?.id ?? "media", actions: isSticker ? nil : viewerActions,
+                        model: isSticker ? nil : mediaTimeline)
         }
         .accessibilityLabel(media.body)
     }
@@ -146,12 +148,16 @@ struct MediaFailedView: View {
 
 struct VideoMessageView: View {
     let media: ChatEntry.MediaContent
+    var entry: ChatEntry?
     var spoiler: String?
     @State private var revealed = false
     @Environment(\.mediaLoader) private var mediaLoader
     @Environment(\.theme) private var theme
+    @Environment(\.mediaViewerActions) private var viewerActions
+    @Environment(\.mediaTimeline) private var mediaTimeline
     @State private var thumbnail: UIImage?
     @State private var loading = false
+    @State private var showViewer = false
 
     var body: some View {
         let width: CGFloat = 260
@@ -187,7 +193,19 @@ struct VideoMessageView: View {
         .frame(width: width, height: min(width * ratio, 340))
         .clipShape(RoundedRectangle(cornerRadius: WZ.Radius.lg, style: .continuous))
         .onTapGesture {
-            if spoiler != nil && !revealed { withAnimation { revealed = true } } else { Task { await play() } }
+            if spoiler != nil && !revealed {
+                withAnimation { revealed = true }
+            } else if entry != nil {
+                showViewer = true
+            } else {
+                Task { await play() }
+            }
+        }
+        .fullScreenCover(isPresented: $showViewer) {
+            if let entry {
+                MediaViewer(items: [MediaViewerItem(media: media, entry: entry, isVideo: true, placeholder: thumbnail, spoiler: spoiler)],
+                            startId: entry.id, actions: viewerActions, model: mediaTimeline)
+            }
         }
         .task {
             guard let source = media.thumbnail, let mediaLoader else { return }
@@ -213,14 +231,18 @@ enum NativeVideoPlayer {
             .compactMap({ $0 as? UIWindowScene }).first(where: { $0.activationState == .foregroundActive }),
               var top = scene.keyWindow?.rootViewController else { return }
         while let presented = top.presentedViewController { top = presented }
-        // Play sound even in silent mode, but don't touch the audio session during a call.
-        let audio = AVAudioSession.sharedInstance()
-        if audio.category != .playAndRecord { try? audio.setCategory(.playback, mode: .moviePlayback) }
+        prepareAudioSession()
         let controller = AVPlayerViewController()
         controller.player = AVPlayer(url: url)
         controller.modalPresentationStyle = .fullScreen
         controller.allowsPictureInPicturePlayback = true
         top.present(controller, animated: true) { controller.player?.play() }
+    }
+
+    static func prepareAudioSession() {
+        // Play sound even in silent mode, but don't touch the audio session during a call.
+        let audio = AVAudioSession.sharedInstance()
+        if audio.category != .playAndRecord { try? audio.setCategory(.playback, mode: .moviePlayback) }
     }
 }
 

@@ -71,6 +71,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -211,21 +212,24 @@ internal fun shareFile(context: Context, file: File, mimetype: String) {
 }
 
 internal suspend fun saveToPhotos(context: Context, file: File, mimetype: String) {
+    val isVideo = mimetype.startsWith("video/")
+    val collection = if (isVideo) MediaStore.Video.Media.EXTERNAL_CONTENT_URI else MediaStore.Images.Media.EXTERNAL_CONTENT_URI
     val saved = withContext(Dispatchers.IO) {
         runCatching {
             val values = ContentValues().apply {
-                put(MediaStore.Images.Media.DISPLAY_NAME, file.name)
-                put(MediaStore.Images.Media.MIME_TYPE, mimetype)
+                put(MediaStore.MediaColumns.DISPLAY_NAME, file.name)
+                put(MediaStore.MediaColumns.MIME_TYPE, mimetype)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/WizardChat")
-                    put(MediaStore.Images.Media.IS_PENDING, 1)
+                    val dir = if (isVideo) Environment.DIRECTORY_MOVIES else Environment.DIRECTORY_PICTURES
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, "$dir/WizardChat")
+                    put(MediaStore.MediaColumns.IS_PENDING, 1)
                 }
             }
             val resolver = context.contentResolver
-            val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: error("insert failed")
+            val uri = resolver.insert(collection, values) ?: error("insert failed")
             resolver.openOutputStream(uri)?.use { out -> file.inputStream().use { it.copyTo(out) } }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                resolver.update(uri, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null)
+                resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
             }
         }.isSuccess
     }
@@ -268,6 +272,7 @@ fun ImageMessageView(
     val loader = LocalMedia.current
     val animatesMedia = LocalAnimatesMedia.current
     val viewerActions = LocalMediaViewerActions.current
+    val mediaTimeline = LocalMediaTimeline.current
     var revealed by remember { mutableStateOf(false) }
     var showViewer by remember { mutableStateOf(false) }
     val interaction = remember { MutableInteractionSource() }
@@ -374,9 +379,9 @@ fun ImageMessageView(
         }
     }
     if (showViewer) {
-        MediaViewer(
-            listOf(MediaViewerItem(media, entry, placeholder = full ?: image, placeholderAnimated = viewerAnimated.takeIf { canAnimate })),
-            0,
+        RoomMediaViewer(
+            mediaTimeline.takeIf { !isSticker && entry != null },
+            MediaViewerItem(media, entry, placeholder = full ?: image, placeholderAnimated = viewerAnimated.takeIf { canAnimate }, spoiler = spoiler),
             viewerActions.takeIf { !isSticker },
         ) {
             showViewer = false
@@ -421,8 +426,10 @@ internal fun ZoomableBox(
     onDismissDrag: ((Offset) -> Unit)? = null,
     onDismissRelease: ((Offset) -> Unit)? = null,
     dismissOffset: () -> Offset = { Offset.Zero },
+    onTap: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    val tapHandler by rememberUpdatedState(onTap)
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
     var size by remember { mutableStateOf(IntSize.Zero) }
@@ -436,7 +443,7 @@ internal fun ZoomableBox(
             .clipToBounds()
             .onSizeChanged { size = it }
             .pointerInput(Unit) {
-                detectTapGestures(onDoubleTap = { tap ->
+                detectTapGestures(onTap = { tapHandler?.invoke() }, onDoubleTap = { tap ->
                     if (scale > 1f) {
                         scale = 1f
                         offset = Offset.Zero
@@ -492,13 +499,13 @@ private fun BlurhashPlaceholder(hash: String?) {
 }
 
 @Composable
-fun VideoMessageView(media: ChatEntry.MediaContent, spoiler: String? = null) {
+fun VideoMessageView(media: ChatEntry.MediaContent, spoiler: String? = null, entry: ChatEntry? = null) {
     val loader = LocalMedia.current
-    val scope = rememberCoroutineScope()
+    val viewerActions = LocalMediaViewerActions.current
+    val mediaTimeline = LocalMediaTimeline.current
     var revealed by remember { mutableStateOf(false) }
     var thumbnail by remember { mutableStateOf<Bitmap?>(null) }
-    var loading by remember { mutableStateOf(false) }
-    var playing by remember { mutableStateOf<File?>(null) }
+    var showViewer by remember { mutableStateOf(false) }
     val width = 260f
     val ratio = (media.height ?: 9f) / maxOf(media.width ?: 16f, 1f)
     LaunchedEffect(media.thumbnail, loader) {
@@ -512,15 +519,7 @@ fun VideoMessageView(media: ChatEntry.MediaContent, spoiler: String? = null) {
             .clip(RoundedCornerShape(WZ.Radius.lg))
             .background(theme.fill)
             .messageTap {
-                if (spoiler != null && !revealed) {
-                    revealed = true
-                } else if (!loading && loader != null) {
-                    scope.launch {
-                        loading = true
-                        playing = runCatching { loader.file(media.source, media.filename) }.getOrNull()
-                        loading = false
-                    }
-                }
+                if (spoiler != null && !revealed) revealed = true else showViewer = true
             }
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
@@ -535,7 +534,6 @@ fun VideoMessageView(media: ChatEntry.MediaContent, spoiler: String? = null) {
                 MaterialCover()
                 SpoilerCover(spoiler ?: "")
             }
-            loading -> Spinner(color = theme.textOnAccent)
             else -> Box(
                 Modifier.size(WZ.Space.space11).background(theme.overlay, CircleShape),
                 contentAlignment = Alignment.Center,
@@ -554,12 +552,18 @@ fun VideoMessageView(media: ChatEntry.MediaContent, spoiler: String? = null) {
             )
         }
     }
-    playing?.let { file -> VideoPlayer(file) { playing = null } }
+    if (showViewer) {
+        RoomMediaViewer(
+            mediaTimeline.takeIf { entry != null },
+            MediaViewerItem(media, entry, isVideo = true, placeholder = thumbnail, spoiler = spoiler),
+            viewerActions,
+            autoplay = true,
+        ) { showViewer = false }
+    }
 }
 
-/** Plays a downloaded video full screen */
 @Composable
-fun VideoPlayer(file: File, onDismiss: () -> Unit) {
+internal fun InlineVideo(file: File, active: Boolean, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val player = remember(file) {
         ExoPlayer.Builder(context).build().apply {
@@ -569,17 +573,11 @@ fun VideoPlayer(file: File, onDismiss: () -> Unit) {
         }
     }
     DisposableEffect(player) { onDispose { player.release() } }
-    FullScreenDialog(onDismiss) {
-        Box(Modifier.fillMaxSize().background(Color.Black)) {
-            AndroidView(
-                factory = { PlayerView(it).apply { this.player = player } },
-                modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
-            )
-            Box(Modifier.statusBarsPadding().padding(WZ.Space.space3)) {
-                BarButton("x", tr("common.close"), onDismiss, tint = Color.White)
-            }
-        }
-    }
+    LaunchedEffect(player, active) { if (!active) player.pause() }
+    AndroidView(
+        factory = { PlayerView(it).apply { this.player = player } },
+        modifier = modifier,
+    )
 }
 
 @Composable

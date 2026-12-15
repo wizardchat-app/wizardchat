@@ -54,6 +54,7 @@ import { fetchMediaBlobUrl } from '@/app/components/Avatar';
 import type { EventEntry } from './entry';
 import type { MediaFailure } from './encryption';
 import { GalleryContent } from './GalleryGrid';
+import { useRoomMediaViewer } from './RoomMediaViewer';
 import { blurhashDataUrl } from '@/util/blurhash';
 
 import * as css from '../Timeline.css';
@@ -521,6 +522,15 @@ export function MessageContent({
     [onMentionClick]
   );
 
+  const mediaViewer = useRoomMediaViewer();
+  const openMedia = useCallback(
+    (src: string, type?: 'image' | 'video', opts?: { currentTime?: number }) => {
+      if (mediaViewer?.open(event.id, { initialTime: opts?.currentTime })) return;
+      onMediaClick?.(src, type, opts);
+    },
+    [mediaViewer, event.id, onMediaClick]
+  );
+
   const videoRef = useRef<HTMLVideoElement>(null);
   const [mediaReadyAtMount] = useState(() => mediaSrc !== null);
   const [playWhenLoaded, setPlayWhenLoaded] = useState(false);
@@ -646,7 +656,7 @@ export function MessageContent({
             .join(' ')}
           wrapperClassName={css.mediaBoxFillWrap}
           isAnimated={getMediaAnimates(media)}
-          onClick={() => onMediaClick?.(src)}
+          onClick={() => openMedia(src)}
           requestFullRes={requestFullRes}
         />
       </div>
@@ -758,7 +768,7 @@ export function MessageContent({
             onClick={(e) => {
               e.stopPropagation();
               videoRef.current?.pause();
-              onMediaClick?.(src, 'video', {
+              openMedia(src, 'video', {
                 currentTime: videoRef.current?.currentTime ?? 0,
               });
             }}

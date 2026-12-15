@@ -686,7 +686,8 @@ class TimelineModel(
         }
         if (onlyTypes != null) {
             entries = entries.filter { entry ->
-                entry.kind is ChatEntry.Kind.DateDivider || entry.contentType?.let { it in onlyTypes } == true
+                entry.kind is ChatEntry.Kind.DateDivider || entry.contentType?.let { it in onlyTypes } == true ||
+                    (entry.kind as? ChatEntry.Kind.Gallery)?.items?.any { it.contentType in onlyTypes } == true
             }.toMutableList()
         }
         val withDividers = entries
@@ -905,11 +906,11 @@ class TimelineModel(
         private fun galleryItems(items: List<GalleryItem>, event: TimelineEntry.Event): List<ChatEntry> =
             items.mapIndexed { index, item ->
                 val media = ChatEntry.MediaContent(item.media)
-                val kind = when (item.kind) {
-                    GalleryItemKind.image -> ChatEntry.Kind.Image(media)
-                    GalleryItemKind.video -> ChatEntry.Kind.Video(media)
-                    GalleryItemKind.audio -> ChatEntry.Kind.Audio(media, item.media.voice, (item.media.waveform ?: emptyList()).map { it / 1024f })
-                    GalleryItemKind.file -> ChatEntry.Kind.File(media)
+                val (kind, contentType) = when (item.kind) {
+                    GalleryItemKind.image -> ChatEntry.Kind.Image(media) to ChatEntry.ContentType.image
+                    GalleryItemKind.video -> ChatEntry.Kind.Video(media) to ChatEntry.ContentType.video
+                    GalleryItemKind.audio -> ChatEntry.Kind.Audio(media, item.media.voice, (item.media.waveform ?: emptyList()).map { it / 1024f }) to ChatEntry.ContentType.audio
+                    GalleryItemKind.file -> ChatEntry.Kind.File(media) to ChatEntry.ContentType.file
                 }
                 ChatEntry(
                     id = "${event.id}#$index",
@@ -923,6 +924,7 @@ class TimelineModel(
                     isEdited = event.edited,
                     itemKey = event.itemKey,
                     eventId = event.eventId,
+                    contentType = contentType,
                     mediaSpoiler = if (item.media.spoiler) item.media.spoilerReason ?: "" else null,
                 )
             }

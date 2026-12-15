@@ -11,6 +11,7 @@ struct Zoomable: ViewModifier {
 
     var dismissOffset: Binding<CGSize>?
     var onDismiss: (() -> Void)?
+    var onTap: (() -> Void)?
 
     func body(content: Content) -> some View {
         GeometryReader { geo in
@@ -27,7 +28,7 @@ struct Zoomable: ViewModifier {
                                              scale: scale, in: geo.size)
                         }
                         .onEnded { _ in baseOffset = offset },
-                    including: scale > 1 ? .all : .subviews
+                    isEnabled: scale > 1
                 )
                 .modifier(DragToDismiss(offset: dismissOffset, onDismiss: onDismiss, isEnabled: scale <= 1))
                 .simultaneousGesture(
@@ -57,6 +58,7 @@ struct Zoomable: ViewModifier {
                         }
                     }
                 }
+                .onTapGesture(count: 1) { onTap?() }
         }
     }
 
@@ -75,8 +77,8 @@ struct Zoomable: ViewModifier {
 }
 
 extension View {
-    func zoomable(dismissOffset: Binding<CGSize>? = nil, onDismiss: (() -> Void)? = nil) -> some View {
-        modifier(Zoomable(dismissOffset: dismissOffset, onDismiss: onDismiss))
+    func zoomable(dismissOffset: Binding<CGSize>? = nil, onDismiss: (() -> Void)? = nil, onTap: (() -> Void)? = nil) -> some View {
+        modifier(Zoomable(dismissOffset: dismissOffset, onDismiss: onDismiss, onTap: onTap))
     }
 }
 
@@ -85,27 +87,57 @@ struct DragToDismiss: ViewModifier {
     var onDismiss: (() -> Void)?
     var isEnabled = true
 
-    @State private var dismissing = false
-
     func body(content: Content) -> some View {
-        content.simultaneousGesture(
-            DragGesture(minimumDistance: 12, coordinateSpace: .global)
-                .onChanged { value in
-                    guard isEnabled else { return }
-                    let down = value.translation.height > 0 && value.translation.height > abs(value.translation.width)
-                    guard dismissing || down else { return }
-                    dismissing = true
-                    offset?.wrappedValue = value.translation
+        content.gesture(DismissPan(
+            isEnabled: isEnabled && offset != nil,
+            onChange: { offset?.wrappedValue = $0 },
+            onEnd: { translation, velocity in
+                if translation.height > 120 || velocity.height > 800 {
+                    onDismiss?()
+                } else {
+                    withAnimation(.snappy) { offset?.wrappedValue = .zero }
                 }
-                .onEnded { value in
-                    guard dismissing else { return }
-                    dismissing = false
-                    if value.translation.height > 120 || value.predictedEndTranslation.height > 400 {
-                        onDismiss?()
-                    } else {
-                        withAnimation(.snappy) { offset?.wrappedValue = .zero }
-                    }
-                }
-        )
+            }
+        ))
+    }
+}
+
+private struct DismissPan: UIGestureRecognizerRepresentable {
+    let isEnabled: Bool
+    let onChange: (CGSize) -> Void
+    let onEnd: (CGSize, CGSize) -> Void
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let pan = UIPanGestureRecognizer()
+        pan.delegate = context.coordinator
+        pan.isEnabled = isEnabled
+        return pan
+    }
+
+    func updateUIGestureRecognizer(_ recognizer: UIPanGestureRecognizer, context: Context) {
+        recognizer.isEnabled = isEnabled
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
+        let translation = recognizer.translation(in: nil)
+        switch recognizer.state {
+        case .changed:
+            onChange(CGSize(width: translation.x, height: translation.y))
+        case .ended, .cancelled:
+            let velocity = recognizer.velocity(in: nil)
+            onEnd(CGSize(width: translation.x, height: translation.y), CGSize(width: velocity.x, height: velocity.y))
+        default:
+            break
+        }
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+            guard let pan = recognizer as? UIPanGestureRecognizer else { return true }
+            let velocity = pan.velocity(in: pan.view)
+            return velocity.y > 0 && velocity.y > abs(velocity.x) * 1.2
+        }
     }
 }

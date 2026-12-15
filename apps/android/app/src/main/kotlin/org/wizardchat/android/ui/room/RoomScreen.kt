@@ -508,7 +508,7 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
         showInChat = if (threadRoot == null) { entry -> entry.eventId?.let { notifier.eventToFocus = room.id to it } } else null,
         openAllMedia = { showMedia = true },
     )
-    CompositionLocalProvider(LocalThreadUnreads provides threadUnreads, LocalMediaViewerActions provides viewerActions) {
+    CompositionLocalProvider(LocalThreadUnreads provides threadUnreads, LocalMediaViewerActions provides viewerActions, LocalMediaTimeline provides timeline) {
     Column(Modifier.fillMaxSize().background(theme.bgSecondary)) {
         RoomTopBar(room, onBack, onShowSettings = { showSettings = true }, onCall = ::startCall,
             inCall = room.inCall || calls.isInCall(room.id),
@@ -1306,7 +1306,7 @@ private fun MessageContent(entry: ChatEntry, actions: MessageActions?, isPrivate
         }
         is ChatEntry.Kind.Sticker -> ImageMessageView(kind.media, isSticker = true, isPrivateRoom = isPrivateRoom)
         is ChatEntry.Kind.Video -> Column(verticalArrangement = Arrangement.spacedBy(WZ.Space.space2)) {
-            VideoMessageView(kind.media, entry.mediaSpoiler)
+            VideoMessageView(kind.media, entry.mediaSpoiler, entry)
             kind.media.caption?.let { CaptionText(it, entry, captionStyle, actions?.openProfile) }
         }
         is ChatEntry.Kind.Audio -> AudioMessageView(kind.media, kind.isVoice, kind.waveform)
@@ -1332,7 +1332,7 @@ private fun MessageContent(entry: ChatEntry, actions: MessageActions?, isPrivate
             }
             kind.items.filter { it.kind !is ChatEntry.Kind.Image }.forEach { item ->
                 when (val itemKind = item.kind) {
-                    is ChatEntry.Kind.Video -> VideoMessageView(itemKind.media, item.mediaSpoiler)
+                    is ChatEntry.Kind.Video -> VideoMessageView(itemKind.media, item.mediaSpoiler, item)
                     is ChatEntry.Kind.Audio -> AudioMessageView(itemKind.media, itemKind.isVoice, itemKind.waveform)
                     is ChatEntry.Kind.File -> FileMessageView(itemKind.media)
                     else -> {}

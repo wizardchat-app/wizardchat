@@ -50,9 +50,10 @@ struct GalleryGridView: View {
     let items: [ChatEntry]
     var isPrivateRoom = true
 
-    @State private var openIndex: Int?
+    @State private var openId: String?
     @Environment(\.galleryTileFrames) private var tileFrames
     @Environment(\.mediaViewerActions) private var viewerActions
+    @Environment(\.mediaTimeline) private var mediaTimeline
     private static let maxVisible = 8
     private let width: CGFloat = 260
     private let spacing: CGFloat = 3
@@ -77,7 +78,7 @@ struct GalleryGridView: View {
                         let item = visible[index]
                         GalleryTile(media: item.media, spoiler: item.entry.mediaSpoiler, isPrivateRoom: isPrivateRoom,
                                     moreCount: index == visible.count - 1 && extra > 0 ? extra : 0) {
-                            openIndex = index
+                            openId = item.entry.id
                         }
                         .frame(width: tile, height: tile)
                         .clipped()
@@ -90,15 +91,13 @@ struct GalleryGridView: View {
         }
         .frame(width: width, alignment: .leading)
         .clipShape(RoundedRectangle(cornerRadius: WZ.Radius.lg, style: .continuous))
-        .fullScreenCover(item: Binding(get: { openIndex.map(IdentifiedInt.init) }, set: { openIndex = $0?.id })) { start in
-            MediaViewer(items: all.map { MediaViewerItem(media: $0.media, entry: $0.entry) }, startIndex: start.id,
-                        actions: viewerActions)
+        .fullScreenCover(item: Binding(get: { openId.map(IdentifiedString.init) }, set: { openId = $0?.id })) { start in
+            MediaViewer(items: all.map { MediaViewerItem(media: $0.media, entry: $0.entry, spoiler: $0.entry.mediaSpoiler) },
+                        startId: start.id, actions: viewerActions, model: mediaTimeline)
         }
         .accessibilityLabel(L10n.format("timeline.photos", all.count))
     }
 }
-
-struct IdentifiedInt: Identifiable { let id: Int }
 
 final class GalleryTileFrames {
     var frames: [String: CGRect] = [:]
@@ -167,254 +166,6 @@ private struct GalleryTile: View {
             } catch {
                 if !Task.isCancelled { failure = MediaFailure(error) }
             }
-        }
-    }
-}
-
-struct MediaViewerItem {
-    let media: ChatEntry.MediaContent
-    var entry: ChatEntry?
-    var isVideo = false
-    var placeholder: UIImage?
-}
-
-struct MediaViewerActions {
-    var reply: ((ChatEntry) -> Void)?
-    var react: ((String, ChatEntry) -> Void)?
-    var moreReactions: ((ChatEntry) -> Void)?
-    var forward: ((ChatEntry) -> Void)?
-    var showInChat: ((ChatEntry) -> Void)?
-    var openAllMedia: (() -> Void)?
-}
-
-extension EnvironmentValues {
-    @Entry var mediaViewerActions: MediaViewerActions?
-}
-
-struct MediaViewer: View {
-    let items: [MediaViewerItem]
-    let startIndex: Int
-    var actions: MediaViewerActions?
-
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.theme) private var theme
-    @Environment(\.timeFormat) private var timeFormat
-    @EnvironmentObject private var recentEmoji: RecentEmoji
-    @State private var index = 0
-    @State private var loaded: [Int: UIImage] = [:]
-    @State private var dragOffset: CGSize = .zero
-    @State private var closing = false
-
-    private var current: MediaViewerItem? { items.indices.contains(index) ? items[index] : nil }
-    private var entry: ChatEntry? { current?.entry }
-
-    private var dragProgress: CGFloat { closing ? 1 : min(1, max(0, dragOffset.height) / 350) }
-
-    var body: some View {
-        NavigationStack {
-            TabView(selection: $index) {
-                ForEach(items.indices, id: \.self) { i in
-                    MediaPage(media: items[i].media, isVideo: items[i].isVideo, placeholder: items[i].placeholder,
-                              dismissOffset: $dragOffset, onDismiss: dismissAnimated) { loaded[i] = $0 }
-                        .tag(i)
-                }
-            }
-            .tabViewStyle(.page(indexDisplayMode: .never))
-            .scaleEffect(1 - 0.3 * dragProgress)
-            .offset(dragOffset)
-            .background(Color.black.opacity(1 - dragProgress).ignoresSafeArea())
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(.visible, for: .navigationBar, .bottomBar)
-            .toolbar(dragProgress > 0 ? .hidden : .visible, for: .navigationBar, .bottomBar)
-            .animation(.easeOut(duration: 0.15), value: dragProgress > 0)
-            .toolbar { toolbar }
-        }
-        .presentationBackground(.clear)
-        .preferredColorScheme(.dark)
-        .onAppear { index = startIndex }
-    }
-
-    private func dismissAnimated() {
-        withAnimation(.easeOut(duration: 0.2)) {
-            closing = true
-            dragOffset.height += 140
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
-            var transaction = Transaction()
-            transaction.disablesAnimations = true
-            withTransaction(transaction) { dismiss() }
-        }
-    }
-
-    @ToolbarContentBuilder
-    private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .cancellationAction) {
-            Button { dismiss() } label: { Image("ph-x-bold") }
-                .accessibilityLabel(String(localized: "common.close"))
-        }
-        ToolbarItem(placement: .principal) { header }
-        if actions?.openAllMedia != nil || (entry?.eventId != nil && (actions?.forward != nil || actions?.showInChat != nil)) {
-            ToolbarItem(placement: .primaryAction) {
-                Menu {
-                    if let entry, entry.eventId != nil {
-                        if let forward = actions?.forward {
-                            Button { close { forward(entry) } } label: {
-                                Label(String(localized: "timeline.forward"), image: "ph-arrow-bend-up-right-regular")
-                            }
-                        }
-                        if let showInChat = actions?.showInChat {
-                            Button { close { showInChat(entry) } } label: {
-                                Label(String(localized: "timeline.showInChat"), image: "ph-chat-circle-regular")
-                            }
-                        }
-                    }
-                    if let openAllMedia = actions?.openAllMedia {
-                        Button { close(then: openAllMedia) } label: {
-                            Label(String(localized: "timeline.allMedia"), image: "ph-images-regular")
-                        }
-                    }
-                } label: {
-                    Image("ph-dots-three-bold")
-                }
-                .accessibilityLabel(String(localized: "common.moreOptions"))
-            }
-        }
-        ToolbarItemGroup(placement: .bottomBar) {
-            if let entry, entry.itemKey != nil, let react = actions?.react {
-                Menu {
-                    ControlGroup {
-                        ForEach(recentEmoji.quickReactions, id: \.self) { emoji in
-                            Button {
-                                recentEmoji.use(emoji, label: Emoji.label(of: emoji))
-                                react(emoji, entry)
-                            } label: {
-                                Text(emoji)
-                            }
-                            .accessibilityLabel(Emoji.label(of: emoji))
-                        }
-                    }
-                    .controlGroupStyle(.palette)
-                    if let moreReactions = actions?.moreReactions {
-                        Button { close { moreReactions(entry) } } label: {
-                            Label(String(localized: "timeline.addReaction"), image: "ph-smiley-regular")
-                        }
-                    }
-                } label: {
-                    Image("ph-smiley-regular")
-                }
-                .accessibilityLabel(String(localized: "timeline.react"))
-            }
-            if let entry, entry.canBeRepliedTo, let reply = actions?.reply {
-                Button { close { reply(entry) } } label: { Image("ph-arrow-bend-up-left-regular") }
-                    .accessibilityLabel(String(localized: "timeline.reply"))
-            }
-            Spacer()
-            if let image = loaded[index] {
-                let title = current?.media.caption ?? current?.media.filename ?? ""
-                ShareLink(item: Image(uiImage: image), preview: SharePreview(title, image: Image(uiImage: image))) {
-                    Image("ph-export-regular")
-                }
-                .accessibilityLabel(String(localized: "desktopPicker.share"))
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var header: some View {
-        let page = items.count > 1 ? L10n.format("timeline.pageIndicator", "\(index + 1)", items.count) : nil
-        VStack(spacing: 0) {
-            if let entry {
-                Text(entry.senderName)
-                    .font(.wizard(WZ.FontSize.md, .semibold))
-                Text([entry.timestamp.dateTimeText(timeFormat), page].compactMap { $0 }.joined(separator: " · "))
-                    .font(.wizard(WZ.FontSize.xs))
-                    .foregroundStyle(.secondary)
-            } else if let page {
-                Text(page).font(.wizard(WZ.FontSize.md, .semibold))
-            }
-        }
-        .lineLimit(1)
-    }
-
-    private func close(then action: @escaping () -> Void) {
-        dismiss()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: action)
-    }
-}
-
-private struct MediaPage: View {
-    let media: ChatEntry.MediaContent
-    let isVideo: Bool
-    var placeholder: UIImage?
-    @Binding var dismissOffset: CGSize
-    var onDismiss: () -> Void
-    var onLoad: (UIImage) -> Void = { _ in }
-    @Environment(\.mediaLoader) private var mediaLoader
-    @Environment(\.theme) private var theme
-    @State private var image: UIImage?
-    @State private var failure: MediaFailure?
-    @State private var attempt = 0
-    @State private var loadingVideo = false
-
-    var body: some View {
-        ZStack {
-            Color.clear
-            if let image = image ?? placeholder {
-                if image.images != nil {
-                    AnimatedImageView(image: image, contentMode: .scaleAspectFit)
-                        .zoomable(dismissOffset: isVideo ? nil : $dismissOffset, onDismiss: isVideo ? nil : onDismiss)
-                } else {
-                    Image(uiImage: image)
-                        .resizable()
-                        .scaledToFit()
-                        .zoomable(dismissOffset: isVideo ? nil : $dismissOffset, onDismiss: isVideo ? nil : onDismiss)
-                }
-            } else if let failure, !isVideo {
-                MediaFailedView(failure: failure) {
-                    self.failure = nil
-                    attempt += 1
-                }
-            } else if failure == nil, !isVideo || media.thumbnail != nil {
-                ProgressView().tint(theme.textOnAccent)
-            }
-            if isVideo {
-                Button { Task { await playVideo() } } label: {
-                    Image(loadingVideo ? "ph-hourglass-regular" : "ph-play-fill")
-                        .font(.system(size: WZ.SizeIcon.lg, weight: .semibold))
-                        .foregroundStyle(theme.textOnAccent)
-                        .frame(width: WZ.SizeAvatar.xl, height: WZ.SizeAvatar.xl)
-                        .background(.ultraThinMaterial, in: Circle())
-                }
-                .accessibilityLabel(String(localized: "timeline.playVideo"))
-            }
-        }
-        .contentShape(Rectangle())
-        .modifier(DragToDismiss(offset: isVideo ? $dismissOffset : nil, onDismiss: onDismiss, isEnabled: isVideo))
-        .task(id: attempt) {
-            if let placeholder, !isVideo { onLoad(placeholder) }
-            guard let mediaLoader else { return }
-            do {
-                if isVideo {
-                    if let thumbnail = media.thumbnail {
-                        image = try await mediaLoader.loadImage(for: thumbnail, thumbnailSize: 800, animated: false)
-                    }
-                } else {
-                    let full = try await mediaLoader.loadImage(for: media.source, thumbnailSize: nil, animated: media.isAnimated)
-                    image = full
-                    onLoad(full)
-                }
-            } catch {
-                if !Task.isCancelled, placeholder == nil { failure = MediaFailure(error) }
-            }
-        }
-    }
-
-    private func playVideo() async {
-        guard let mediaLoader, !loadingVideo else { return }
-        loadingVideo = true
-        defer { loadingVideo = false }
-        if let url = try? await mediaLoader.file(for: media.source, filename: media.filename, mimetype: media.mimetype) {
-            NativeVideoPlayer.present(url: url)
         }
     }
 }
@@ -610,32 +361,23 @@ private struct LoadMoreFooter: View {
 private struct MediaGrid: View {
     @ObservedObject var model: TimelineModel
     let actions: MediaViewerActions
-    @State private var openIndex: Int?
-
-    private var items: [(entry: ChatEntry, media: ChatEntry.MediaContent, isVideo: Bool)] {
-        model.entries.reversed().compactMap { entry in
-            switch entry.kind {
-            case .image(let media): return (entry, media, false)
-            case .video(let media): return (entry, media, true)
-            default: return nil
-            }
-        }
-    }
+    @State private var openId: String?
 
     var body: some View {
-        let items = items
-        let indexed = Array(items.enumerated())
+        let items = Array(MediaViewerItem.roomMedia(model.entries).reversed())
         ScrollView {
             LazyVStack(alignment: .leading, spacing: WZ.Space.space0, pinnedViews: .sectionHeaders) {
-                ForEach(monthSections(indexed, date: { $0.element.entry.timestamp }), id: \.month) { section in
+                ForEach(monthSections(items, date: { $0.entry?.timestamp ?? .distantPast }), id: \.month) { section in
                     Section {
                         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: WZ.Space.space1), count: 3), spacing: WZ.Space.space1) {
-                            ForEach(section.items, id: \.element.entry.id) { index, item in
+                            ForEach(section.items) { item in
                                 MediaThumb(media: item.media, isVideo: item.isVideo)
                                     .aspectRatio(1, contentMode: .fill)
                                     .contentShape(Rectangle())
-                                    .onTapGesture { openIndex = index }
-                                    .contextMenu { EntryMenuItems(entry: item.entry, actions: actions, media: item.media) }
+                                    .onTapGesture { openId = item.id }
+                                    .contextMenu {
+                                        if let entry = item.entry { EntryMenuItems(entry: entry, actions: actions, media: item.media) }
+                                    }
                             }
                         }
                     } header: {
@@ -645,9 +387,8 @@ private struct MediaGrid: View {
                 LoadMoreFooter(model: model, isEmpty: items.isEmpty, emptyText: "timeline.noPhotosOrVideos", emptyIcon: "ph-images-regular")
             }
         }
-        .fullScreenCover(item: Binding(get: { openIndex.map(IdentifiedInt.init) }, set: { openIndex = $0?.id })) { start in
-            MediaViewer(items: items.map { MediaViewerItem(media: $0.media, entry: $0.entry, isVideo: $0.isVideo) },
-                        startIndex: start.id, actions: actions)
+        .fullScreenCover(item: Binding(get: { openId.map(IdentifiedString.init) }, set: { openId = $0?.id })) { start in
+            MediaViewer(items: items.reversed(), startId: start.id, actions: actions, model: model)
         }
     }
 }
@@ -698,11 +439,14 @@ private struct DocsList: View {
     @Environment(\.theme) private var theme
 
     private var items: [(entry: ChatEntry, media: ChatEntry.MediaContent)] {
-        model.entries.reversed().compactMap { entry in
-            switch entry.kind {
-            case .file(let media): return (entry, media)
-            case .audio(let media, let isVoice, _) where !isVoice: return (entry, media)
-            default: return nil
+        model.entries.reversed().flatMap { entry -> [(entry: ChatEntry, media: ChatEntry.MediaContent)] in
+            let parts: [ChatEntry] = if case .gallery(_, let items) = entry.kind { items.reversed() } else { [entry] }
+            return parts.compactMap { part in
+                switch part.kind {
+                case .file(let media): return (part, media)
+                case .audio(let media, let isVoice, _) where !isVoice: return (part, media)
+                default: return nil
+                }
             }
         }
     }

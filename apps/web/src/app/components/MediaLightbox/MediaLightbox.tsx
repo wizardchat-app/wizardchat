@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { WizardClient as MatrixClient } from '@wizardchat/core';
 import {
@@ -16,14 +16,23 @@ import { Spinner } from '@/app/components/Spinner';
 import { MediaSpoiler } from '@/app/features/timeline/message/MediaSpoiler';
 import * as css from './MediaLightbox.css';
 import { isRtl } from '@/i18n/direction';
+import { useTimeFormat } from '@/app/hooks/useTimeFormat';
 
-interface LightboxMedia {
+export interface LightboxMedia {
+  key?: string;
   src: string | null;
+  type?: 'image' | 'video';
+  poster?: string | null;
+  initialTime?: number;
+  loadingFull?: boolean;
   filename?: string;
   isSpoiler?: boolean;
   spoilerReason?: string;
   label?: string;
   revealed?: boolean;
+  senderName?: string;
+  senderAvatar?: string | null;
+  timestamp?: number;
 }
 
 interface View {
@@ -48,6 +57,21 @@ const clampAxis = (pos: number, base: number, size: number, viewport: number) =>
     ? (viewport - size) / 2 - base
     : Math.min(Math.max(pos, viewport - size - base), -base);
 const wheelUnit = (e: WheelEvent) => (e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1);
+const SWIPE_MIN_PX = 50;
+const VIDEO_CONTROLS_PX = 64;
+
+interface Swipe {
+  id: number;
+  x: number;
+  y: number;
+  cancelled: boolean;
+}
+
+function startsInVideoControls(e: React.PointerEvent): boolean {
+  const target = e.target as Element;
+  if (!(target instanceof HTMLVideoElement)) return false;
+  return e.clientY > target.getBoundingClientRect().bottom - VIDEO_CONTROLS_PX;
+}
 
 interface MediaLightboxProps {
   src?: string;
@@ -66,6 +90,7 @@ interface MediaLightboxProps {
   onNext?: () => void;
   onRevealItem?: (index: number) => void;
   loadingFull?: boolean;
+  thumbnails?: ReactNode;
 }
 
 export function MediaLightbox({
@@ -85,6 +110,7 @@ export function MediaLightbox({
   onNext,
   onRevealItem,
   loadingFull = false,
+  thumbnails,
 }: MediaLightboxProps) {
   const [view, setViewState] = useState<View>(IDENTITY);
   const viewRef = useRef<View>(IDENTITY);
@@ -99,8 +125,25 @@ export function MediaLightbox({
     ? Math.max(0, Math.min(itemIndex, (items as LightboxMedia[]).length - 1))
     : 0;
   const current = isCarousel ? (items as LightboxMedia[])[curIndex] : null;
+  const count = isCarousel ? (items as LightboxMedia[]).length : 0;
+  const curKey = current?.key ?? String(curIndex);
   const curSrc = isCarousel ? (current?.src ?? '') : src;
   const curFilename = isCarousel ? (current?.filename ?? '') : (filename ?? '');
+  const curType = current?.type ?? type;
+  const curInitialTime = isCarousel ? (current?.initialTime ?? 0) : initialTime;
+  const curLoadingFull = current?.loadingFull ?? loadingFull;
+  const curName = current?.senderName ?? name;
+  const curAvatar = current?.senderName !== undefined ? (current.senderAvatar ?? null) : avatarMxc;
+  const curTimestamp = current?.timestamp;
+  const hasPrev = !!isCarousel && curIndex > 0;
+  const hasNext = !!isCarousel && curIndex < count - 1;
+  const timeFormat = useTimeFormat();
+  const curMeta = [
+    curTimestamp !== undefined ? timeFormat.dateTime(curTimestamp) : null,
+    curFilename || null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   const setView = useCallback((v: View) => {
     viewRef.current = v;
@@ -109,28 +152,71 @@ export function MediaLightbox({
 
   useEffect(() => {
     pointersRef.current.clear();
+    hasStartedPlayback.current = false;
     setView(IDENTITY);
-  }, [curIndex, src, setView]);
+  }, [curIndex, curKey, src, setView]);
+
+  const goPrev = useCallback(() => {
+    if (hasPrev) onPrev?.();
+  }, [hasPrev, onPrev]);
+  const goNext = useCallback(() => {
+    if (hasNext) onNext?.();
+  }, [hasNext, onNext]);
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
       const prevKey = isRtl() ? 'ArrowRight' : 'ArrowLeft';
       const nextKey = isRtl() ? 'ArrowLeft' : 'ArrowRight';
-      if (isCarousel && e.key === prevKey) onPrev?.();
-      if (isCarousel && e.key === nextKey) onNext?.();
+      if (e.key === prevKey) goPrev();
+      if (e.key === nextKey) goNext();
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [onClose, onPrev, onNext, isCarousel]);
+  }, [onClose, goPrev, goNext]);
 
   const handleContextMenu = useCallback((e: React.MouseEvent) => {
     e.stopPropagation();
   }, []);
 
   const pressedOverlayRef = useRef(false);
-  const handleOverlayPointerDown = useCallback((e: React.PointerEvent) => {
-    pressedOverlayRef.current = e.target === e.currentTarget;
+  const swipeRef = useRef<Swipe | null>(null);
+  const handleOverlayPointerDown = useCallback(
+    (e: React.PointerEvent) => {
+      pressedOverlayRef.current = e.target === e.currentTarget;
+      if (!isCarousel || e.pointerType === 'mouse') return;
+      if (swipeRef.current) {
+        swipeRef.current.cancelled = true;
+        return;
+      }
+      const ignored =
+        (e.target as Element).closest('[data-no-swipe]') !== null || startsInVideoControls(e);
+      swipeRef.current = {
+        id: e.pointerId,
+        x: e.clientX,
+        y: e.clientY,
+        cancelled: ignored || viewRef.current.s > 1,
+      };
+    },
+    [isCarousel]
+  );
+  const handleOverlayPointerUp = useCallback(
+    (e: React.PointerEvent) => {
+      const swipe = swipeRef.current;
+      if (!swipe || swipe.id !== e.pointerId) return;
+      swipeRef.current = null;
+      if (swipe.cancelled || viewRef.current.s > 1) return;
+      const dx = e.clientX - swipe.x;
+      const dy = e.clientY - swipe.y;
+      if (Math.abs(dx) < SWIPE_MIN_PX || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+      const forward = isRtl() ? dx > 0 : dx < 0;
+      if (forward) goNext();
+      else goPrev();
+    },
+    [goNext, goPrev]
+  );
+  const handleOverlayPointerCancel = useCallback((e: React.PointerEvent) => {
+    if (swipeRef.current?.id === e.pointerId) swipeRef.current = null;
   }, []);
   const handleOverlayClick = useCallback(
     (e: React.MouseEvent) => {
@@ -140,7 +226,7 @@ export function MediaLightbox({
     [onClose]
   );
 
-  const canZoom = type === 'image' && !!curSrc && !(current?.isSpoiler && !current.revealed);
+  const canZoom = curType === 'image' && !!curSrc && !(current?.isSpoiler && !current.revealed);
 
   const getBaseRect = useCallback(() => {
     const img = imgRef.current;
@@ -323,13 +409,16 @@ export function MediaLightbox({
   }, [zoomAtCenter]);
 
   const toolbarContent = (
-    <div className={css.toolbar}>
-      {name ? (
+    <div
+      className={thumbnails ? `${css.toolbar} ${css.toolbarAboveStrip}` : css.toolbar}
+      data-no-swipe
+    >
+      {curName ? (
         <>
-          <Avatar name={name} mxcUrl={avatarMxc} client={client} size="xs" placeholder="logo" />
+          <Avatar name={curName} mxcUrl={curAvatar} client={client} size="xs" placeholder="logo" />
           <div className={css.toolbarMeta}>
-            <span className={css.senderName}>{name}</span>
-            {curFilename && <span className={css.imageName}>{curFilename}</span>}
+            <span className={css.senderName}>{curName}</span>
+            {curMeta && <span className={css.metaLine}>{curMeta}</span>}
           </div>
         </>
       ) : (
@@ -341,30 +430,12 @@ export function MediaLightbox({
       )}
 
       {isCarousel && (
-        <>
-          <span className={css.counter}>
-            {curIndex + 1}/{items?.length}
-          </span>
-          <button
-            type="button"
-            className={css.navBtn}
-            onClick={onPrev}
-            aria-label={t('mediaLightbox.previous')}
-          >
-            <CaretLeftIcon size={20} weight="bold" />
-          </button>
-          <button
-            type="button"
-            className={css.navBtn}
-            onClick={onNext}
-            aria-label={t('mediaLightbox.next')}
-          >
-            <CaretRightIcon size={20} weight="bold" />
-          </button>
-        </>
+        <span className={css.counter}>
+          {curIndex + 1}/{count}
+        </span>
       )}
 
-      {type !== 'video' && (
+      {curType !== 'video' && (
         <>
           <button
             type="button"
@@ -419,9 +490,11 @@ export function MediaLightbox({
   return createPortal(
     <div
       ref={overlayRef}
-      className={css.overlay}
+      className={thumbnails ? `${css.overlay} ${css.overlayWithStrip}` : css.overlay}
       role="presentation"
       onPointerDown={handleOverlayPointerDown}
+      onPointerUp={handleOverlayPointerUp}
+      onPointerCancel={handleOverlayPointerCancel}
       onClick={handleOverlayClick}
       onContextMenu={handleContextMenu}
     >
@@ -442,10 +515,12 @@ export function MediaLightbox({
               onReveal={() => onRevealItem?.(curIndex)}
             />
           </div>
-        ) : curSrc && type === 'video' ? (
+        ) : curType === 'video' && (curSrc || current?.poster) ? (
           <video
+            key={curKey}
             ref={videoRef}
-            src={curSrc}
+            src={curSrc || undefined}
+            poster={current?.poster ?? undefined}
             className={css.video}
             controls
             autoPlay
@@ -455,8 +530,8 @@ export function MediaLightbox({
             }}
             onLoadedMetadata={() => {
               const el = videoRef.current;
-              if (el && initialTime > 0 && !hasStartedPlayback.current) {
-                el.currentTime = initialTime;
+              if (el && curInitialTime > 0 && !hasStartedPlayback.current) {
+                el.currentTime = curInitialTime;
               }
             }}
             onContextMenu={(e) => e.stopPropagation()}
@@ -478,13 +553,34 @@ export function MediaLightbox({
         ) : (
           <div className={css.loading} />
         )}
-        {loadingFull && canZoom && (
+        {((curLoadingFull && canZoom) || (curType === 'video' && !curSrc && !!current?.poster)) && (
           <div className={css.fullResLoading} role="status" aria-label={t('common.loading')}>
             <Spinner size="sm" className={css.fullResSpinner} />
           </div>
         )}
       </div>
+      {hasPrev && (
+        <button
+          type="button"
+          className={`${css.navBtn} ${css.navPrev}`}
+          onClick={goPrev}
+          aria-label={t('mediaLightbox.previous')}
+        >
+          <CaretLeftIcon size={22} weight="bold" />
+        </button>
+      )}
+      {hasNext && (
+        <button
+          type="button"
+          className={`${css.navBtn} ${css.navNext}`}
+          onClick={goNext}
+          aria-label={t('mediaLightbox.next')}
+        >
+          <CaretRightIcon size={22} weight="bold" />
+        </button>
+      )}
       {toolbarContent}
+      {thumbnails}
     </div>,
     document.body
   );

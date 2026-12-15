@@ -607,8 +607,11 @@ final class TimelineModel: ObservableObject {
         }
         if let onlyTypes {
             entries = entries.filter { entry in
-                guard case .dateDivider = entry.kind else { return entry.contentType.map(onlyTypes.contains) == true }
-                return true
+                switch entry.kind {
+                case .dateDivider: return true
+                case .gallery(_, let items): return items.contains { $0.contentType.map(onlyTypes.contains) == true }
+                default: return entry.contentType.map(onlyTypes.contains) == true
+                }
             }
         }
         entries = entries.enumerated().filter { index, entry in
@@ -914,11 +917,11 @@ final class TimelineModel: ObservableObject {
     private static func galleryItems(_ items: [GalleryItem], of event: TimelineEntry.Event) -> [ChatEntry] {
         items.enumerated().map { index, item in
             let media = ChatEntry.MediaContent(item.media)
-            let kind: ChatEntry.Kind = switch item.kind {
-            case .image: .image(media)
-            case .video: .video(media)
-            case .audio: .audio(media, isVoice: item.media.voice, waveform: (item.media.waveform ?? []).map { Float($0) / 1024 })
-            case .file: .file(media)
+            let (kind, contentType): (ChatEntry.Kind, ChatEntry.ContentType) = switch item.kind {
+            case .image: (.image(media), .image)
+            case .video: (.video(media), .video)
+            case .audio: (.audio(media, isVoice: item.media.voice, waveform: (item.media.waveform ?? []).map { Float($0) / 1024 }), .audio)
+            case .file: (.file(media), .file)
             }
             var entry = ChatEntry(id: "\(event.id)#\(index)", kind: kind, sender: event.sender,
                                   senderName: event.senderName ?? event.sender, senderAvatarUrl: event.senderAvatar,
@@ -926,6 +929,7 @@ final class TimelineModel: ObservableObject {
                                   isSending: event.sendState == .sending, isEdited: event.edited)
             entry.itemKey = event.itemKey
             entry.eventId = event.eventId
+            entry.contentType = contentType
             entry.mediaSpoiler = item.media.spoiler ? item.media.spoilerReason ?? "" : nil
             return entry
         }

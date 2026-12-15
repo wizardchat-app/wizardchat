@@ -1,8 +1,11 @@
-import { style } from '@vanilla-extract/css';
+import { createVar, style } from '@vanilla-extract/css';
 import { vars } from '@/theme/vars.css';
 import { fadeIn, fast, med } from '@/theme/animations.css';
 
+const mediaMaxHeight = createVar();
+
 export const overlay = style({
+  vars: { [mediaMaxHeight]: '90vh' },
   position: 'fixed',
   inset: 0,
   backgroundColor: 'rgba(0,0,0,0.85)',
@@ -15,12 +18,18 @@ export const overlay = style({
   animation: `${fadeIn} ${fast} ease`,
 });
 
+export const overlayWithStrip = style({
+  vars: { [mediaMaxHeight]: 'calc(100vh - 168px)' },
+  paddingTop: '16px',
+  paddingBottom: '136px',
+});
+
 export const mediaWrap = style({
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
   maxWidth: '90vw',
-  maxHeight: '90vh',
+  maxHeight: mediaMaxHeight,
   position: 'relative',
 });
 
@@ -35,7 +44,7 @@ export const spoilerSlide = style({
 
 export const image = style({
   maxWidth: '90vw',
-  maxHeight: '90vh',
+  maxHeight: mediaMaxHeight,
   objectFit: 'contain',
   borderRadius: vars.radius.sm,
   userSelect: 'none',
@@ -52,7 +61,7 @@ export const imagePannable = style({
 
 export const video = style({
   maxWidth: '90vw',
-  maxHeight: '90vh',
+  maxHeight: mediaMaxHeight,
   borderRadius: vars.radius.sm,
   backgroundColor: '#000',
   outline: 'none',
@@ -211,6 +220,19 @@ export const downloadBtn = style({
 
 export const actionBtn = style([downloadBtn]);
 
+export const toolbarAboveStrip = style({
+  bottom: '84px',
+});
+
+export const metaLine = style({
+  fontSize: vars.font.size.xs,
+  opacity: 0.7,
+  whiteSpace: 'nowrap',
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  maxWidth: '240px',
+});
+
 export const counter = style({
   fontSize: vars.font.size.sm,
   opacity: 0.8,
@@ -220,20 +242,31 @@ export const counter = style({
 });
 
 export const navBtn = style({
-  display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  width: '28px',
-  height: '28px',
+  position: 'fixed',
+  top: '50%',
+  transform: 'translateY(-50%)',
+  width: '44px',
+  height: '44px',
+  borderRadius: '50%',
   border: 'none',
-  borderRadius: vars.radius.md,
-  background: 'rgba(255,255,255,0.15)',
+  backgroundColor: 'rgba(0,0,0,0.5)',
   color: '#fff',
   cursor: 'pointer',
-  marginInlineEnd: '5px',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  zIndex: 8001,
   ':hover': {
-    background: 'rgba(255,255,255,0.25)',
+    backgroundColor: 'rgba(0,0,0,0.7)',
   },
+});
+
+export const navPrev = style({
+  insetInlineStart: '16px',
+});
+
+export const navNext = style({
+  insetInlineEnd: '16px',
 });
 
 export const loading = style({

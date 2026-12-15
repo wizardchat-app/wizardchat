@@ -9,6 +9,7 @@ import { entryEventId, entryMedia, type EventEntry as MatrixEvent } from './entr
 import { MediaSpoiler, type MediaCover } from './MediaSpoiler';
 import { AnimatedImage } from './AnimatedImage';
 import { MediaLightbox } from '@/app/components/MediaLightbox/MediaLightbox';
+import { useRoomMediaViewer } from './RoomMediaViewer';
 import * as css from '../Timeline.css';
 
 const MAX_VISIBLE = 8;
@@ -154,14 +155,16 @@ export function MessageGallery({
     setRevealedIndices((prev) => new Set(prev).add(index));
   }, []);
 
+  const mediaViewer = useRoomMediaViewer();
   const handleRevealTile = useCallback(
     (index: number) => {
       const ev = events[index];
       const id = ev ? entryEventId(ev) : '';
       setRevealedIndices((prev) => (prev.has(index) ? prev : new Set(prev).add(index)));
+      if (ev) mediaViewer?.markRevealed([ev.id]);
       if (id !== '') onRevealTile?.(id);
     },
-    [events, onRevealTile]
+    [events, onRevealTile, mediaViewer]
   );
 
   const isTileCovered = useCallback(
@@ -202,10 +205,15 @@ export function MessageGallery({
   const [lightboxTick, setLightboxTick] = useState(0);
   const [loadingFullIndex, setLoadingFullIndex] = useState<number | null>(null);
 
-  const openLightbox = useCallback((index: number) => {
-    setRevealedIndices((prev) => (prev.has(index) ? prev : new Set(prev).add(index)));
-    setLightboxIndex(index);
-  }, []);
+  const openLightbox = useCallback(
+    (index: number) => {
+      setRevealedIndices((prev) => (prev.has(index) ? prev : new Set(prev).add(index)));
+      const ev = events[index];
+      if (ev && mediaViewer?.open(ev.id)) return;
+      setLightboxIndex(index);
+    },
+    [events, mediaViewer]
+  );
 
   // Mount hidden decrypters for every out-of-view image once the lightbox opens,
   // so each slide resolves to the correct source.
@@ -234,11 +242,11 @@ export function MessageGallery({
   }, [lightboxIndex, lightboxTick, tick]);
 
   const goPrev = useCallback(() => {
-    setLightboxIndex((i) => (i === null ? i : (i - 1 + count) % count));
-  }, [count]);
+    setLightboxIndex((i) => (i === null ? i : Math.max(i - 1, 0)));
+  }, []);
 
   const goNext = useCallback(() => {
-    setLightboxIndex((i) => (i === null ? i : (i + 1) % count));
+    setLightboxIndex((i) => (i === null ? i : Math.min(i + 1, count - 1)));
   }, [count]);
 
   const closeLightbox = useCallback(() => setLightboxIndex(null), []);

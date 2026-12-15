@@ -55,6 +55,7 @@ import { toggleReaction } from './message/reactions';
 import { editStateFor, publishTimelineEntries } from './message/editNavigation';
 import { TimelineEntriesContext, entryBody, entryEventId, type EventEntry } from './message/entry';
 import { useLoadedMembers } from './message/members';
+import { RoomMediaViewerProvider } from './message/RoomMediaViewer';
 import { Composer } from './composer';
 import { RoomHeader } from './RoomHeader';
 import { getErrorMessage } from '@/util/error';
@@ -956,164 +957,176 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
   return (
     <ImagePacksProvider client={client} roomId={roomId}>
       <TimelineEntriesContext.Provider value={entriesById}>
-        <div
-          data-chat-pane="main"
-          style={{ display: 'flex', height: '100%', overflow: 'hidden', position: 'relative' }}
+        <RoomMediaViewerProvider
+          client={client}
+          roomId={roomId}
+          events={events}
+          buildContext={buildContext}
+          redactedIds={optimisticRedactedIds}
+          canPaginateBack={canPaginateBack}
+          canPaginateForward={!liveTimelineLinked}
+          isPaginating={isPaginating}
+          paginate={handlePaginate}
         >
           <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              flex: 1,
-              minWidth: 0,
-              overflow: 'hidden',
-              position: 'relative',
-            }}
-            {...dropProps}
+            data-chat-pane="main"
+            style={{ display: 'flex', height: '100%', overflow: 'hidden', position: 'relative' }}
           >
-            {isDragging && (
-              <div className={css.chatDropZone}>
-                <UploadIcon size={32} />
-                <span>
-                  {isDm
-                    ? t('timeline.dropToSendDm', { name: dmPartnerName ?? room?.name ?? '' })
-                    : t('timeline.dropToUploadRoom', { name: room?.name ?? '' })}
-                </span>
-              </div>
-            )}
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                flex: 1,
+                minWidth: 0,
+                overflow: 'hidden',
+                position: 'relative',
+              }}
+              {...dropProps}
+            >
+              {isDragging && (
+                <div className={css.chatDropZone}>
+                  <UploadIcon size={32} />
+                  <span>
+                    {isDm
+                      ? t('timeline.dropToSendDm', { name: dmPartnerName ?? room?.name ?? '' })
+                      : t('timeline.dropToUploadRoom', { name: room?.name ?? '' })}
+                  </span>
+                </div>
+              )}
 
-            {tombstoneReplacementRoomId && (
-              <div className={css.tombstoneBanner}>
-                <span className={css.tombstoneBannerText}>{t('timeline.roomUpgraded')}</span>
-                {isInReplacement ? (
-                  <button
-                    type="button"
-                    className={css.tombstoneBannerBtn}
-                    onClick={handleOpenReplacement}
-                  >
-                    {t('timeline.viewNewRoom')}
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className={css.tombstoneBannerBtn}
-                    onClick={handleJoinReplacement}
-                    disabled={joiningReplacement}
-                  >
-                    {joiningReplacement ? t('explore.joining') : t('common.join')}
-                  </button>
-                )}
-              </div>
-            )}
+              {tombstoneReplacementRoomId && (
+                <div className={css.tombstoneBanner}>
+                  <span className={css.tombstoneBannerText}>{t('timeline.roomUpgraded')}</span>
+                  {isInReplacement ? (
+                    <button
+                      type="button"
+                      className={css.tombstoneBannerBtn}
+                      onClick={handleOpenReplacement}
+                    >
+                      {t('timeline.viewNewRoom')}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className={css.tombstoneBannerBtn}
+                      onClick={handleJoinReplacement}
+                      disabled={joiningReplacement}
+                    >
+                      {joiningReplacement ? t('explore.joining') : t('common.join')}
+                    </button>
+                  )}
+                </div>
+              )}
 
-            {!hideHeader && (
-              <RoomHeader
-                client={client}
-                roomId={roomId}
-                onJumpToEvent={handleJumpToEvent}
-                onStartCall={handleStartCall}
-                callActive={callActiveInRoom}
-                othersInCall={othersInCall}
-                inCallElsewhere={inCallElsewhere}
-              />
-            )}
+              {!hideHeader && (
+                <RoomHeader
+                  client={client}
+                  roomId={roomId}
+                  onJumpToEvent={handleJumpToEvent}
+                  onStartCall={handleStartCall}
+                  callActive={callActiveInRoom}
+                  othersInCall={othersInCall}
+                  inCallElsewhere={inCallElsewhere}
+                />
+              )}
 
-            {isSearching && filteredItems.length > 0 && (
-              <div className={css.searchBanner} role="status">
-                {t('room.header.searchBanner', {
-                  count: filteredItems.length,
-                  query: search.query,
-                })}
-              </div>
-            )}
+              {isSearching && filteredItems.length > 0 && (
+                <div className={css.searchBanner} role="status">
+                  {t('room.header.searchBanner', {
+                    count: filteredItems.length,
+                    query: search.query,
+                  })}
+                </div>
+              )}
 
-            <div ref={scrollRef} className={css.timelineContainer}>
-              <div ref={bodyRef} className={css.timelineBody}>
-                {!isSearching && !canPaginateBack && rangeAtStart && getItems().length > 0 && (
-                  <div className={css.timelineIntro}>
-                    {predecessorRoomId && (
-                      <div className={css.predecessorNotice}>
-                        <span>{t('timeline.roomUpgradedFrom')}</span>
-                        <button
-                          type="button"
-                          className={css.predecessorNoticeBtn}
-                          onClick={handleOpenPredecessor}
-                        >
-                          {t('timeline.viewOldRoom')}
-                        </button>
+              <div ref={scrollRef} className={css.timelineContainer}>
+                <div ref={bodyRef} className={css.timelineBody}>
+                  {!isSearching && !canPaginateBack && rangeAtStart && getItems().length > 0 && (
+                    <div className={css.timelineIntro}>
+                      {predecessorRoomId && (
+                        <div className={css.predecessorNotice}>
+                          <span>{t('timeline.roomUpgradedFrom')}</span>
+                          <button
+                            type="button"
+                            className={css.predecessorNoticeBtn}
+                            onClick={handleOpenPredecessor}
+                          >
+                            {t('timeline.viewOldRoom')}
+                          </button>
+                        </div>
+                      )}
+                      <div className={css.timelineStart}>
+                        <div className={css.timelineStartIcon}>
+                          <ChatTeardropTextIcon size={20} weight="duotone" />
+                        </div>
+                        <span className={css.timelineStartTitle}>
+                          {isDm && dmPartnerName
+                            ? t('timeline.startOfDm', { name: dmPartnerName })
+                            : t('timeline.startOfConversation')}
+                        </span>
                       </div>
-                    )}
-                    <div className={css.timelineStart}>
-                      <div className={css.timelineStartIcon}>
-                        <ChatTeardropTextIcon size={20} weight="duotone" />
-                      </div>
-                      <span className={css.timelineStartTitle}>
-                        {isDm && dmPartnerName
-                          ? t('timeline.startOfDm', { name: dmPartnerName })
-                          : t('timeline.startOfConversation')}
-                      </span>
                     </div>
-                  </div>
-                )}
+                  )}
 
-                {!isSearching && (canPaginateBack || !rangeAtStart) && (
-                  <div ref={observeBackAnchor} className={css.timelinePlaceholder}>
-                    <SkeletonRow width1="55%" width2="35%" />
-                    <SkeletonRow width1="70%" width2="50%" />
-                    <SkeletonRow width1="45%" width2="60%" />
-                  </div>
-                )}
+                  {!isSearching && (canPaginateBack || !rangeAtStart) && (
+                    <div ref={observeBackAnchor} className={css.timelinePlaceholder}>
+                      <SkeletonRow width1="55%" width2="35%" />
+                      <SkeletonRow width1="70%" width2="50%" />
+                      <SkeletonRow width1="45%" width2="60%" />
+                    </div>
+                  )}
 
-                {isSearching
-                  ? filteredItems.map((timelineItem) => renderMessage(timelineItem))
-                  : getItems().map(eventRenderer)}
+                  {isSearching
+                    ? filteredItems.map((timelineItem) => renderMessage(timelineItem))
+                    : getItems().map(eventRenderer)}
 
-                {!isSearching && (!liveTimelineLinked || !rangeAtEnd) && (
-                  <div ref={observeFrontAnchor} className={css.timelinePlaceholder}>
-                    <SkeletonRow width1="55%" width2="35%" />
-                    <SkeletonRow width1="70%" width2="50%" />
-                    <SkeletonRow width1="45%" width2="60%" />
-                  </div>
-                )}
+                  {!isSearching && (!liveTimelineLinked || !rangeAtEnd) && (
+                    <div ref={observeFrontAnchor} className={css.timelinePlaceholder}>
+                      <SkeletonRow width1="55%" width2="35%" />
+                      <SkeletonRow width1="70%" width2="50%" />
+                      <SkeletonRow width1="45%" width2="60%" />
+                    </div>
+                  )}
 
-                <span ref={atBottomAnchorRef} />
+                  <span ref={atBottomAnchorRef} />
+                </div>
               </div>
-            </div>
 
-            {isSearching && filteredItems.length === 0 && (
-              <div className={css.searchEmpty}>
-                {t('room.header.searchEmpty', { query: search.query })}
+              {isSearching && filteredItems.length === 0 && (
+                <div className={css.searchEmpty}>
+                  {t('room.header.searchEmpty', { query: search.query })}
+                </div>
+              )}
+
+              <div className={css.scrollToBottomAnchor}>
+                {showScrollBtn && (
+                  <Tooltip content={t('timeline.jumpToLatest')} placement="left">
+                    <button
+                      type="button"
+                      className={css.scrollToBottomBtn}
+                      onClick={handleJumpToLatest}
+                      aria-label={t('timeline.jumpToLatest')}
+                    >
+                      <CaretDownIcon size={20} />
+                    </button>
+                  </Tooltip>
+                )}
               </div>
-            )}
 
-            <div className={css.scrollToBottomAnchor}>
-              {showScrollBtn && (
-                <Tooltip content={t('timeline.jumpToLatest')} placement="left">
-                  <button
-                    type="button"
-                    className={css.scrollToBottomBtn}
-                    onClick={handleJumpToLatest}
-                    aria-label={t('timeline.jumpToLatest')}
-                  >
-                    <CaretDownIcon size={20} />
-                  </button>
-                </Tooltip>
+              {!isSearching && (
+                <Composer
+                  client={client}
+                  roomId={roomId}
+                  timeline={sendTimeline}
+                  replyTo={replyTo}
+                  onClearReply={() => setReplyTo(null)}
+                  droppedFile={droppedFile}
+                  onDroppedFileConsumed={clearDroppedFile}
+                />
               )}
             </div>
-
-            {!isSearching && (
-              <Composer
-                client={client}
-                roomId={roomId}
-                timeline={sendTimeline}
-                replyTo={replyTo}
-                onClearReply={() => setReplyTo(null)}
-                droppedFile={droppedFile}
-                onDroppedFileConsumed={clearDroppedFile}
-              />
-            )}
           </div>
-        </div>
+        </RoomMediaViewerProvider>
       </TimelineEntriesContext.Provider>
     </ImagePacksProvider>
   );
