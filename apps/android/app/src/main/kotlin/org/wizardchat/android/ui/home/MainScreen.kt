@@ -572,7 +572,7 @@ private fun TabBar(roomList: RoomListModel, selected: Tab, onSelect: (Tab) -> Un
     NavigationBar(containerColor = theme.bgSecondary, tonalElevation = 0.dp) {
         TabItem(Tab.home, selected, tr("nav.home"), "house", roomList.unreadState(SidebarSelection.Home), onSelect)
         if (Tab.dms in tabs) {
-            TabItem(Tab.dms, selected, tr("search.switcher.prefixDms"), "chat-circle", roomList.unreadState(SidebarSelection.Dms), onSelect)
+            TabItem(Tab.dms, selected, tr("nav.dms"), "chat-circle", roomList.unreadState(SidebarSelection.Dms), onSelect)
         }
         TabItem(Tab.spaces, selected, tr("room.settings.permissions.groups.spaces"), "stack", spacesUnread, onSelect)
         NavigationBarItem(

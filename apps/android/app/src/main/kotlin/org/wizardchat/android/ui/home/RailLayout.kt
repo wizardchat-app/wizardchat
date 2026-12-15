@@ -486,7 +486,7 @@ private fun RailSidebar(
         verticalArrangement = Arrangement.spacedBy(WZ.Space.space4),
     ) {
         FixedItem(nav, roomList, SidebarSelection.Home, "house", tr("nav.home"))
-        if (!prefs.mergeHomeAndDms) FixedItem(nav, roomList, SidebarSelection.Dms, "chat-circle", tr("search.switcher.prefixDms"))
+        if (!prefs.mergeHomeAndDms) FixedItem(nav, roomList, SidebarSelection.Dms, "chat-circle", tr("nav.dms"))
         if (order.isNotEmpty()) {
             Box(Modifier.size(WZ.Space.space9, WZ.BorderWidth.thick).clip(CircleShape).background(theme.border))
         }

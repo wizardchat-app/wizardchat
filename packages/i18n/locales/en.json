@@ -222,6 +222,7 @@
     "reorderFailed": "Couldn't save the new order: {{error}}",
     "title": "Navigation",
     "home": "Home",
+    "dms": "DMs",
     "rooms": "Rooms",
     "favourites": "Favourites",
     "sortBy": "Sort by",
