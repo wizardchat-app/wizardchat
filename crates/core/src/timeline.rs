@@ -1184,7 +1184,7 @@ impl RoomTimeline {
         let typed = AnyMessageLikeEventContent::from_parts(event_type, &raw)
             .map_err(|e| Error::Sdk(e.to_string()))?;
         let extra = match content {
-            serde_json::Value::Object(map) => Some(map),
+            serde_json::Value::Object(map) => unshadowed(&typed, map),
             _ => None,
         };
         self.timeline.send_with_extra_content(typed, extra).await?;
@@ -1544,6 +1544,7 @@ impl RoomTimeline {
             }
             None => typed.with_relation(None),
         };
+        let extra = extra.and_then(|map| unshadowed(&content, map));
         self.timeline
             .send_with_extra_content(content.into(), extra)
             .await?;
@@ -1701,4 +1702,70 @@ pub(crate) fn mentions_of(input: MentionsInput) -> matrix_sdk::ruma::events::Men
     );
     mentions.room = input.room;
     mentions
+}
+
+fn unshadowed(
+    content: &impl serde::Serialize,
+    extra: serde_json::Map<String, serde_json::Value>,
+) -> Option<serde_json::Map<String, serde_json::Value>> {
+    let own = serde_json::to_value(content).ok()?;
+    let rest = without_fields_of(&own, extra);
+    (!rest.is_empty()).then_some(rest)
+}
+
+fn without_fields_of(
+    own: &serde_json::Value,
+    extra: serde_json::Map<String, serde_json::Value>,
+) -> serde_json::Map<String, serde_json::Value> {
+    extra
+        .into_iter()
+        .filter_map(|(key, value)| match (own.get(&key), value) {
+            (None, value) => Some((key, value)),
+            (Some(nested @ serde_json::Value::Object(_)), serde_json::Value::Object(map)) => {
+                let rest = without_fields_of(nested, map);
+                (!rest.is_empty()).then_some((key, serde_json::Value::Object(rest)))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod unshadowed_tests {
+    use super::unshadowed;
+
+    #[test]
+    fn keeps_only_fields_the_content_lacks() {
+        let content = serde_json::json!({
+            "msgtype": "m.image",
+            "body": "a.png",
+            "info": { "mimetype": "image/png", "w": 10 },
+        });
+        let extra = serde_json::json!({
+            "msgtype": "m.image",
+            "body": "a.png",
+            "info": { "mimetype": "image/png", "xyz.amorgan.blurhash": "LEHV6n" },
+            "m.spoiler": true,
+        });
+        let serde_json::Value::Object(extra) = extra else {
+            unreachable!()
+        };
+        let rest = unshadowed(&content, extra).unwrap();
+        assert_eq!(
+            serde_json::Value::Object(rest),
+            serde_json::json!({
+                "info": { "xyz.amorgan.blurhash": "LEHV6n" },
+                "m.spoiler": true,
+            })
+        );
+    }
+
+    #[test]
+    fn nothing_left_is_none() {
+        let content = serde_json::json!({ "body": "hi" });
+        let serde_json::Value::Object(extra) = serde_json::json!({ "body": "hi" }) else {
+            unreachable!()
+        };
+        assert!(unshadowed(&content, extra).is_none());
+    }
 }

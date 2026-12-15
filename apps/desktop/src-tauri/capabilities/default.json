@@ -12,6 +12,7 @@
     "core:window:allow-toggle-maximize",
     "core:window:allow-close",
     "core:window:allow-request-user-attention",
-    "core:app:allow-version"
+    "core:app:allow-version",
+    "notification:allow-is-permission-granted"
   ]
 }

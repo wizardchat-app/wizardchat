@@ -1,5 +1,6 @@
 import WizardChatCore
 import SwiftUI
+import CoreImage.CIFilterBuiltins
 
 struct RoomView: View {
     let room: RoomSummary
@@ -110,8 +111,15 @@ struct RoomView: View {
                     // Measured on screen (the keyboard moves the composer, not the list).
                     .contentMargins(.top, visualBottomMargin + 8, for: .scrollContent)
                     .contentMargins(.top, visualBottomMargin, for: .scrollIndicators)
-                    .barEdgeEffect(height: visualTopMargin(outer))
+                    .contentMargins(.bottom, visualTopMargin(outer) + 8, for: .scrollContent)
+                    .contentMargins(.bottom, visualTopMargin(outer), for: .scrollIndicators)
+                    .hidingScrollEdgeEffects()
                     .flippedVertically()
+                    .overlay(alignment: .top) {
+                        BlurredBar()
+                            .frame(height: visualTopMargin(outer))
+                            .allowsHitTesting(false)
+                    }
                     .ignoresSafeArea(.container, edges: .vertical)
                     .ignoresSafeArea(.keyboard)
 
@@ -238,13 +246,13 @@ struct RoomView: View {
                 } else {
                     Button { showSettings = true } label: {
                         RoomTitle(room: room, maxWidth: RoomTitle.maxWidth(barWidth: barWidth, buttons: 2, inPill: false),
-                                  avatarSize: WZ.Size.touchTarget)
+                                  avatarSize: WZ.SizeControl.md)
                             .fixedSize()
                             .padding(.trailing, WZ.Space.space2)
                             .padding(.leading, -WZ.Space.space2)
                             .frame(minHeight: WZ.Size.touchTarget)
                             .contentShape(Rectangle())
-                    }
+                        }
                     .buttonStyle(.plain)
                     .accessibilityHint(String(localized: "timeline.showsRoomSettingsMembers"))
                 }
@@ -1966,60 +1974,70 @@ private struct TypingIndicator: View {
 private struct BlurredBar: View {
     @Environment(\.theme) private var theme
 
-    private static let steps = 8
-    private static let layers: [(radius: CGFloat, solid: CGFloat, end: CGFloat)] = (0..<steps).map { i in
-        let end = 1 - CGFloat(i) / CGFloat(steps)
-        return (1.5 + 2 * CGFloat(i), end - 1 / CGFloat(steps), end)
-    }
-
     var body: some View {
-        ZStack {
-            ForEach(Self.layers.indices, id: \.self) { i in
-                let layer = Self.layers[i]
-                PlainBlur(radius: layer.radius)
-                    .mask {
-                        LinearGradient(stops: [.init(color: .black, location: 0),
-                                               .init(color: .black, location: layer.solid),
-                                               .init(color: .black.opacity(0), location: layer.end)],
-                                       startPoint: .top, endPoint: .bottom)
-                    }
+        VariableBlur(radius: 2)
+            .mask {
+                LinearGradient(stops: [.init(color: .black, location: 0.7),
+                                       .init(color: .black.opacity(0), location: 0.95)],
+                               startPoint: .top, endPoint: .bottom)
             }
-            LinearGradient(stops: [.init(color: theme.bgSecondary.opacity(0.6), location: 0),
-                                   .init(color: theme.bgSecondary.opacity(0), location: 0.45)],
-                           startPoint: .top, endPoint: .bottom)
-        }
-        .padding(.bottom, -WZ.Size.touchTarget)
+            .overlay {
+                LinearGradient(stops: [.init(color: theme.bgSecondary.opacity(0.35), location: 0),
+                                       .init(color: theme.bgSecondary.opacity(0.15), location: 0.5),
+                                       .init(color: theme.bgSecondary.opacity(0), location: 0.9)],
+                               startPoint: .top, endPoint: .bottom)
+            }
+            .padding(.bottom, -WZ.Size.touchTarget)
     }
 }
 
-private struct PlainBlur: UIViewRepresentable {
+private struct VariableBlur: UIViewRepresentable {
     let radius: CGFloat
 
     final class BlurView: UIVisualEffectView {
         var radius: CGFloat = 0
+        private var filter: NSObject?
 
         override func layoutSubviews() {
             super.layoutSubviews()
-            strip()
+            apply()
         }
 
         override func traitCollectionDidChange(_ previous: UITraitCollection?) {
             super.traitCollectionDidChange(previous)
-            strip()
+            apply()
         }
 
-        func strip() {
-            for view in subviews {
-                let name = String(describing: type(of: view))
-                if name.contains("VisualEffectSubview") {
-                    view.isHidden = true
-                } else if name.contains("Backdrop"), let filters = view.layer.filters {
-                    let blur = filters.filter { ($0 as AnyObject).value(forKey: "name") as? String == "gaussianBlur" }
-                    if blur.count != filters.count { view.layer.filters = blur }
-                    view.layer.setValue(radius, forKeyPath: "filters.gaussianBlur.inputRadius")
-                }
+        func apply() {
+            for view in subviews where String(describing: type(of: view)).contains("VisualEffectSubview") {
+                view.isHidden = true
+            }
+            guard let backdrop = subviews.first(where: { String(describing: type(of: $0)).contains("Backdrop") }) else { return }
+            if filter == nil {
+                guard let type = NSClassFromString("CAFilter") as? NSObject.Type,
+                      let made = type.perform(NSSelectorFromString("filterWithType:"), with: "variableBlur")?
+                          .takeUnretainedValue() as? NSObject else { return }
+                made.setValue(Self.mask, forKey: "inputMaskImage")
+                made.setValue(true, forKey: "inputNormalizeEdges")
+                filter = made
+            }
+            guard let filter else { return }
+            filter.setValue(radius, forKey: "inputRadius")
+            if (backdrop.layer.filters?.first as AnyObject?) !== filter || backdrop.layer.filters?.count != 1 {
+                backdrop.layer.filters = [filter]
             }
         }
+
+        static let mask: CGImage? = {
+            let height: CGFloat = 256
+            let gradient = CIFilter.smoothLinearGradient()
+            gradient.color0 = CIColor.black
+            gradient.color1 = CIColor.clear
+            gradient.point0 = CGPoint(x: 0, y: height * 0.4)
+            gradient.point1 = CGPoint(x: 0, y: height * 0.1)
+            guard let image = gradient.outputImage else { return nil }
+            return CIContext().createCGImage(image, from: CGRect(x: 0, y: 0, width: 16, height: height))
+        }()
     }
 
     func makeUIView(context: Context) -> BlurView {
@@ -2030,30 +2048,7 @@ private struct PlainBlur: UIViewRepresentable {
 
     func updateUIView(_ view: BlurView, context: Context) {
         view.radius = radius
-        view.strip()
-    }
-}
-
-private extension View {
-    @ViewBuilder
-    func barEdgeEffect(height: CGFloat) -> some View {
-        if #available(iOS 26, *) {
-            contentMargins(.bottom, 8, for: .scrollContent)
-                .safeAreaBar(edge: .bottom, spacing: 0) {
-                    Color.white.opacity(0.01).frame(height: height).allowsHitTesting(false)
-                }
-                .scrollEdgeEffectHidden(true, for: .top)
-                .scrollEdgeEffectStyle(.soft, for: .bottom)
-        } else {
-            contentMargins(.bottom, height + 8, for: .scrollContent)
-                .contentMargins(.bottom, height, for: .scrollIndicators)
-                .overlay(alignment: .bottom) {
-                    BlurredBar()
-                        .frame(height: height)
-                        .flippedVertically()
-                        .allowsHitTesting(false)
-                }
-        }
+        view.apply()
     }
 }
 
