@@ -94,6 +94,7 @@ final class RoomListModel: ObservableObject {
     private var graphTask: Task<Void, Never>?
     private var roomsReceived = false
     private var spacesReceived = false
+    private var dataLoaded = false
 
     init(client: WizardClient) {
         self.client = client
@@ -102,6 +103,13 @@ final class RoomListModel: ObservableObject {
 
     func start() {
         subscriptions = [
+            client.watchLoadState { [weak self] state in
+                MainActor.assumeIsolated {
+                    guard let self, state != .loading, !self.dataLoaded else { return }
+                    self.dataLoaded = true
+                    self.refreshGraph()
+                }
+            },
             client.watchRooms(pageSize: 5000) { [weak self] diffs in
                 MainActor.assumeIsolated { self?.apply(diffs) }
             },
@@ -375,7 +383,11 @@ final class RoomListModel: ObservableObject {
         graphTask = Task { [weak self] in
             try? await Task.sleep(for: delay)
             guard let self, !Task.isCancelled else { return }
-            defer { if self.roomsReceived && self.spacesReceived { self.isLoaded = true } }
+            defer {
+                if self.roomsReceived && self.spacesReceived && (self.dataLoaded || !self.rooms.isEmpty) {
+                    self.isLoaded = true
+                }
+            }
             guard let graph = try? await self.client.spaceGraph() else { return }
             let children = Dictionary(graph.map { ($0.spaceId, $0.children.map(\.roomId)) }, uniquingKeysWith: { a, _ in a })
             func descendants(of id: String, seen: inout Set<String>) {

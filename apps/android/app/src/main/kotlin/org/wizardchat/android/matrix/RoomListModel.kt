@@ -14,6 +14,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
 import org.wizardchat.android.WizardApplication
 import org.wizardchat.core.ListDiff
+import org.wizardchat.core.LoadState
 import org.wizardchat.core.NotificationMode
 import org.wizardchat.core.RoomSection
 import org.wizardchat.core.RoomSummary
@@ -88,9 +89,17 @@ class RoomListModel(val client: WizardClient, private val scope: CoroutineScope)
     private val spaceList = mutableListOf<SpaceSummary>()
     private var subscriptions = listOf<Subscription>()
     private var graphJob: Job? = null
+    private var roomsReceived = false
+    private var dataLoaded = false
 
     fun start() {
         subscriptions = listOf(
+            client.watchLoadState { state ->
+                if (state != LoadState.loading) {
+                    dataLoaded = true
+                    if (roomsReceived) isLoaded = true
+                }
+            },
             client.watchRooms(5000) { diffs -> apply(diffs) },
             client.watchRoomSections { sections = it },
             client.watchRoomSectionOrder { sectionOrder = it },
@@ -289,7 +298,8 @@ class RoomListModel(val client: WizardClient, private val scope: CoroutineScope)
         invites = rooms.filter { it.isInvite }
         mentionRooms = joinedRooms.filter { it.mentionCount > 0 }
         threadRooms = joinedRooms.filter { it.unreadThreads > 0 }
-        isLoaded = true
+        roomsReceived = true
+        if (dataLoaded || rooms.isNotEmpty()) isLoaded = true
         refreshGraph()
     }
 

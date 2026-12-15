@@ -55,10 +55,14 @@ export function DataSync({ client }: { client: WizardClient }) {
         150
       );
     };
+    let loaded = false;
+    let roomsReceived = false;
     const subscriptions = [
       client.watchSyncState(setSyncState),
       client.watchLoadState((state) => {
-        if (state !== 'loading') setReady(true);
+        if (state === 'loading') return;
+        loaded = true;
+        if (roomsReceived) setReady(true);
       }),
       client.watchSpaces((diffs) => {
         setSpaces((spaces) => applyDiffs(spaces, diffs));
@@ -66,6 +70,8 @@ export function DataSync({ client }: { client: WizardClient }) {
       }),
       client.watchRooms(5000, (diffs) => {
         setRooms((rooms) => applyDiffs(rooms, diffs));
+        roomsReceived = true;
+        if (loaded) setReady(true);
         refreshGraph();
       }),
       client.watchRoomSections(setSections),

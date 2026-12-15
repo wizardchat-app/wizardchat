@@ -1650,6 +1650,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
       : t('nav.home');
 
   const renderSpaceList = () => {
+    if (homeLoading && !spaceItems.some((it) => it.kind === 'room')) return renderSkeletonList();
     return (
       <div ref={roomListRef} className={css.roomList}>
         <RoomReorderProvider
@@ -1733,24 +1734,24 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
     );
   };
 
-  const renderHomeList = () => {
-    if (homeLoading && homeRooms.length === 0) {
-      return (
-        <div ref={roomListRef} className={css.roomList}>
-          <div className={css.skeletonList}>
-            {Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} className={css.skeletonRow}>
-                <div className={css.skeletonAvatar} />
-                <div className={css.skeletonLines}>
-                  <div className={css.skeletonLine} />
-                  <div className={css.skeletonLineShort} />
-                </div>
-              </div>
-            ))}
+  const renderSkeletonList = () => (
+    <div ref={roomListRef} className={css.roomList}>
+      <div className={css.skeletonList}>
+        {Array.from({ length: 6 }).map((_, i) => (
+          <div key={i} className={css.skeletonRow}>
+            <div className={css.skeletonAvatar} />
+            <div className={css.skeletonLines}>
+              <div className={css.skeletonLine} />
+              <div className={css.skeletonLineShort} />
+            </div>
           </div>
-        </div>
-      );
-    }
+        ))}
+      </div>
+    </div>
+  );
+
+  const renderHomeList = () => {
+    if (homeLoading && homeRooms.length === 0) return renderSkeletonList();
     return (
       <div ref={roomListRef} className={css.roomList}>
         <RoomReorderProvider
@@ -1849,6 +1850,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
   };
 
   const renderDmList = () => {
+    if (homeLoading && dms.length === 0) return renderSkeletonList();
     if (dms.length === 0) {
       return (
         <div ref={roomListRef} className={css.roomList}>

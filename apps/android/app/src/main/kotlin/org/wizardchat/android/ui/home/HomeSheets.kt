@@ -63,6 +63,7 @@ import org.wizardchat.android.ui.Avatar
 import org.wizardchat.android.ui.BarButton
 import org.wizardchat.android.ui.BarTextButton
 import org.wizardchat.android.ui.ConfirmDialog
+import org.wizardchat.android.ui.SkeletonTile
 import org.wizardchat.android.ui.CopyToast
 import org.wizardchat.android.ui.GroupedRow
 import org.wizardchat.android.ui.GroupedSection
@@ -152,6 +153,9 @@ fun SpacesScreen(roomList: RoomListModel, onCreateSpace: () -> Unit, onExplore: 
                 SpaceGridItem(space, roomList.unreadState(SidebarSelection.Space(space.id)), menuItems(space)) {
                     navigator.push(Route.Space(space.id))
                 }
+            }
+            if (!roomList.isLoaded && search.isEmpty()) {
+                items(6) { SkeletonTile() }
             }
         }
         Box(

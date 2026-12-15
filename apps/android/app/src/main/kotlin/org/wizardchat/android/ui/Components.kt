@@ -393,6 +393,20 @@ fun SkeletonRow() {
 }
 
 @Composable
+fun SkeletonTile() {
+    val transition = rememberInfiniteTransition(label = "skeleton")
+    val alpha by transition.animateFloat(0.5f, 1f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "pulse")
+    Column(
+        Modifier.fillMaxWidth().alpha(alpha),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(WZ.Space.space4),
+    ) {
+        Box(Modifier.size(WZ.SizeAvatar.xl).clip(RoundedCornerShape(WZ.Radius.xl)).background(theme.fill))
+        Box(Modifier.size(WZ.SizeAvatar.lg, WZ.Space.space4).clip(CircleShape).background(theme.fill))
+    }
+}
+
+@Composable
 fun Spinner(modifier: Modifier = Modifier, size: Dp = WZ.SizeIcon.lg, color: Color = theme.accent) {
     CircularProgressIndicator(modifier.size(size), color = color, strokeWidth = 2.dp)
 }

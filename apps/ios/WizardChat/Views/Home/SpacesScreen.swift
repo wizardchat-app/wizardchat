@@ -55,6 +55,9 @@ struct SpacesScreen: View {
                     .buttonStyle(.plain)
                     .contextMenu { spaceMenu(space) }
                 }
+                if !roomList.isLoaded && search.isEmpty {
+                    ForEach(0..<6, id: \.self) { _ in SkeletonTile() }
+                }
             }
             .padding(.horizontal, WZ.Space.space6)
             .padding(.top, WZ.Space.space4)
@@ -92,6 +95,22 @@ struct SpacesScreen: View {
         Button(role: .destructive) { leavingSpace = space } label: {
             Label(menu: String(localized: "space.leave"), icon: "ph-sign-out-regular", destructive: true)
         }
+    }
+}
+
+private struct SkeletonTile: View {
+    @Environment(\.theme) private var theme
+    @State private var pulse = false
+
+    var body: some View {
+        VStack(spacing: WZ.Space.space4) {
+            RoundedRectangle(cornerRadius: WZ.Radius.xl).fill(theme.fill).frame(width: WZ.SizeAvatar.xl, height: WZ.SizeAvatar.xl)
+            Capsule().fill(theme.fill).frame(width: WZ.SizeAvatar.lg, height: WZ.Space.space4)
+        }
+        .frame(maxWidth: .infinity)
+        .opacity(pulse ? 1 : 0.5)
+        .animation(.easeInOut(duration: 0.8).repeatForever(), value: pulse)
+        .onAppear { pulse = true }
     }
 }
 
