@@ -378,6 +378,7 @@ private struct RoleTagEditor: View {
     @State private var busy = false
     @State private var choosingEmoji = false
     @State private var photo: PhotosPickerItem?
+    @State private var pickingPhoto = false
     @State private var confirmRemove = false
 
     private static let maxName = 64
@@ -463,7 +464,7 @@ private struct RoleTagEditor: View {
                     Button { choosingEmoji = true } label: {
                         Label(String(localized: "room.settings.roles.chooseEmoji"), image: "ph-smiley-regular")
                     }
-                    PhotosPicker(selection: $photo, matching: .images) {
+                    Button { pickingPhoto = true } label: {
                         Label(String(localized: "room.settings.roles.uploadImage"), image: "ph-image-regular")
                     }
                     if draft.icon != nil {
@@ -523,6 +524,7 @@ private struct RoleTagEditor: View {
             Button(String(localized: "room.settings.roles.removeRole"), role: .destructive) { Task { await remove() } }
             Button(String(localized: "common.cancel"), role: .cancel) {}
         }
+        .photosPicker(isPresented: $pickingPhoto, selection: $photo, matching: .images)
         .onChange(of: photo) { _, item in
             guard let item else { return }
             Task { await upload(item) }

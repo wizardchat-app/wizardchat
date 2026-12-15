@@ -35,6 +35,7 @@ struct RoomSettingsView: View {
     @State private var reportingRoom = false
     @State private var reportReason = ""
     @State private var photo: PhotosPickerItem?
+    @State private var pickingPhoto = false
     @State private var saving = false
     @State private var error: String?
     @State private var loaded = false
@@ -236,6 +237,7 @@ struct RoomSettingsView: View {
                     Task { await resetAvatar() }
                 }
             }
+            .photosPicker(isPresented: $pickingPhoto, selection: $photo, matching: .images)
             .onChange(of: photo) { _, item in
                 guard let item else { return }
                 Task { await setAvatar(item) }
@@ -257,7 +259,7 @@ struct RoomSettingsView: View {
     private var avatar: some View {
         let picture = AvatarView(name: room.displayName, url: avatarUrl, id: room.avatarId, size: WZ.SizeAvatar.xl, initial: !room.isDirect)
         if canEditAvatar {
-            PhotosPicker(selection: $photo, matching: .images) {
+            Button { pickingPhoto = true } label: {
                 picture.overlay(alignment: .bottomTrailing) {
                     Image(saving ? "ph-hourglass-regular" : "ph-camera-regular")
                         .font(.system(size: WZ.SizeIcon.xs, weight: .semibold))

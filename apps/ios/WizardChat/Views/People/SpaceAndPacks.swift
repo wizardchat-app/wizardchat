@@ -21,6 +21,7 @@ struct SpaceSettingsView: View {
     @State private var childIds: [String] = []
     @State private var hierarchy: [String: (name: String, avatar: String?)] = [:]
     @State private var photo: PhotosPickerItem?
+    @State private var pickingPhoto = false
     @State private var showAddRooms = false
     @State private var showCreateRoom = false
     @State private var confirmLeave = false
@@ -33,7 +34,7 @@ struct SpaceSettingsView: View {
             ThemedForm {
                 Section {
                     VStack(spacing: WZ.Space.space4) {
-                        PhotosPicker(selection: $photo, matching: .images) {
+                        Button { pickingPhoto = true } label: {
                             AvatarView(name: space.name, url: avatarUrl, id: space.id, size: WZ.SizeAvatar.xl, cornerRadius: WZ.Radius.xl, initial: true)
                                 .overlay(alignment: .bottomTrailing) {
                                     if canEditAvatar {
@@ -159,6 +160,7 @@ struct SpaceSettingsView: View {
             .sheet(isPresented: $showCreateRoom, onDismiss: { Task { await load() } }) {
                 CreateRoomView(spaceId: space.id)
             }
+            .photosPicker(isPresented: $pickingPhoto, selection: $photo, matching: .images)
             .onChange(of: photo) { _, item in
                 guard let item else { return }
                 Task { await setAvatar(item) }
@@ -388,6 +390,7 @@ private struct PackEditorView: View {
     @Environment(\.theme) private var theme
     @State private var content: [String: Any]
     @State private var photo: PhotosPickerItem?
+    @State private var pickingPhoto = false
     @State private var pending: (url: String, mime: String)?
     @State private var shortcode = ""
     @State private var renaming: String?
@@ -442,7 +445,7 @@ private struct PackEditorView: View {
                         }
                     }
                     if canEdit {
-                        PhotosPicker(selection: $photo, matching: .images) {
+                        Button { pickingPhoto = true } label: {
                             VStack(spacing: WZ.Space.space2) {
                                 Image("ph-plus-regular").font(.system(size: WZ.SizeIcon.md))
                                     .frame(width: WZ.Space.space11, height: WZ.Space.space11)
@@ -472,6 +475,7 @@ private struct PackEditorView: View {
         .tint(theme.control)
         .navigationTitle(RoomPacksView.displayName(content, key: stateKey))
         .navigationBarTitleDisplayMode(.inline)
+        .photosPicker(isPresented: $pickingPhoto, selection: $photo, matching: .images)
         .onChange(of: photo) { _, item in
             guard let item else { return }
             Task { await upload(item) }
