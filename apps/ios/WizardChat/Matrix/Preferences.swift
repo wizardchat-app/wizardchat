@@ -52,7 +52,7 @@ final class AppPreferences: ObservableObject {
     @Published var keepSectionsByActivity: Bool { didSet { save("keepSectionsByActivity", keepSectionsByActivity); syncIfNeeded() } }
     @Published var navigation: NavigationStyle { didSet { save("navigation", navigation.rawValue); syncIfNeeded() } }
     @Published var reducedMotion: ReducedMotion { didSet { save("reducedMotion", reducedMotion.rawValue); syncIfNeeded() } }
-    @Published var autoplayGifs: Bool { didSet { save("autoplayGifs", autoplayGifs); syncIfNeeded() } }
+    @Published var autoplayGifs: Bool { didSet { save("autoplayGifs", autoplayGifs) } }
     @Published var typingIndicators: Bool { didSet { save("typingIndicators", typingIndicators); syncIfNeeded() } }
     @Published var sendReadReceipts: Bool { didSet { save("sendReadReceipts", sendReadReceipts); syncIfNeeded() } }
     @Published var mediaVisibility: MediaVisibility { didSet { save("mediaVisibility", mediaVisibility.rawValue); syncIfNeeded() } }
@@ -214,7 +214,6 @@ final class AppPreferences: ObservableObject {
             uiDensity: uiDensity.rawValue,
             showLastMessage: showLastMessage,
             navigation: navigation.rawValue,
-            autoplayGifs: autoplayGifs,
             reducedMotion: reducedMotion.rawValue
         )
     }
@@ -263,7 +262,6 @@ final class AppPreferences: ObservableObject {
         apply(settings.uiDensity.flatMap(Density.init(rawValue:)), to: \.uiDensity)
         apply(settings.showLastMessage, to: \.showLastMessage)
         apply(settings.navigation.flatMap(NavigationStyle.init(rawValue:)), to: \.navigation)
-        apply(settings.autoplayGifs, to: \.autoplayGifs)
         apply(settings.reducedMotion.flatMap(ReducedMotion.init(rawValue:)), to: \.reducedMotion)
         lastSynced = syncedSettings
     }

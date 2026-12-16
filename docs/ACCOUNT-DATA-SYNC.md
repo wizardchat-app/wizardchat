@@ -16,14 +16,14 @@ The core ([`synced_settings.rs`](../crates/core/src/synced_settings.rs)) picks t
 **Every device:** `language`, `typingIndicators`, `sendReadReceipts`, `mediaVisibility`, `markdown`,
 `emoticonsToEmoji`, `stripPhotoMetadata`, `compressImages`, `timeFormat`, `prettifyLinks`, `roleColors`,
 `largeEmoji`, `showJoinLeave`, `showProfileChanges`, `showRoomAvatars`, `avatarPlaceholder`, `showPresenceDots`,
-`mergeHomeAndDms`, `sortRoomsByActivity`, `customThemes`, `lightTheme`, `darkTheme`, `autoplayGifs`, `reducedMotion`
+`mergeHomeAndDms`, `sortRoomsByActivity`, `customThemes`, `lightTheme`, `darkTheme`, `reducedMotion`
 
 **Per form factor:** `messageLayout`, `groupImages`, `chatDensity`, `chatFontSize`, `alignOwnRight`, `uiDensity`,
 `showLastMessage`, `streamerMode`, `themedAppIcon`
 
 **Device only:** light/dark/system mode, UI zoom, notification sounds and banners, own presence (mobile), audio and
 video devices, volumes, noise filter, push-to-talk, keybinds, developer mode, panel widths, collapsed sections,
-YouTube and GIF consent, drafts.
+YouTube and GIF consent, GIF autoplay, drafts.
 
 Not every app has every setting; an app leaves the keys it doesn't have untouched.
 

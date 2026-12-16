@@ -77,7 +77,7 @@ class AppPreferences(context: Context) {
     }
     var navigation by pref(enumPref("navigation", NavigationStyle.tabs), synced = true) { putString("navigation", it.name) }
     var reducedMotion by pref(enumPref("reducedMotion", ReducedMotion.system), synced = true) { putString("reducedMotion", it.name) }
-    var autoplayGifs by pref(defaults.getBoolean("autoplayGifs", true), synced = true) { putBoolean("autoplayGifs", it) }
+    var autoplayGifs by pref(defaults.getBoolean("autoplayGifs", true)) { putBoolean("autoplayGifs", it) }
     var typingIndicators by pref(defaults.getBoolean("typingIndicators", true), synced = true) { putBoolean("typingIndicators", it) }
     var sendReadReceipts by pref(defaults.getBoolean("sendReadReceipts", true), synced = true) { putBoolean("sendReadReceipts", it) }
     var mediaVisibility by pref(enumPref("mediaVisibility", MediaVisibility.always), synced = true) { putString("mediaVisibility", it.name) }
@@ -208,7 +208,6 @@ class AppPreferences(context: Context) {
             uiDensity = uiDensity.name,
             showLastMessage = showLastMessage,
             navigation = navigation.name,
-            autoplayGifs = autoplayGifs,
             reducedMotion = reducedMotion.name,
         )
 
@@ -258,7 +257,6 @@ class AppPreferences(context: Context) {
             settings.uiDensity?.let { enumOf<Density>(it) }?.let { if (it != uiDensity) uiDensity = it }
             settings.showLastMessage?.let { if (it != showLastMessage) showLastMessage = it }
             settings.navigation?.let { enumOf<NavigationStyle>(it) }?.let { if (it != navigation) navigation = it }
-            settings.autoplayGifs?.let { if (it != autoplayGifs) autoplayGifs = it }
             settings.reducedMotion?.let { enumOf<ReducedMotion>(it) }?.let { if (it != reducedMotion) reducedMotion = it }
         } finally {
             isApplyingRemote = false

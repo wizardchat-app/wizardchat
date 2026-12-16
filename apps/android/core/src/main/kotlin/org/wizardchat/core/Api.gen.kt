@@ -1762,7 +1762,6 @@ data class SyncedSettings(
     val uiDensity: String? = null,
     val showLastMessage: Boolean? = null,
     val navigation: String? = null,
-    val autoplayGifs: Boolean? = null,
     /** `system`, `on` or `off` */
     val reducedMotion: String? = null,
 )

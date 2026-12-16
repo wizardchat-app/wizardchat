@@ -149,9 +149,6 @@ pub struct SyncedSettings {
     #[cfg_attr(feature = "typegen", specta(optional))]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub navigation: Option<String>,
-    #[cfg_attr(feature = "typegen", specta(optional))]
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub autoplay_gifs: Option<bool>,
     /// `system`, `on` or `off`
     #[cfg_attr(feature = "typegen", specta(optional))]
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -220,7 +217,6 @@ impl SyncedSettings {
             ui_density: one_of("uiDensity", &["compact", "default", "spacious"]),
             show_last_message: bool_of("showLastMessage"),
             navigation: one_of("navigation", &["tabs", "sidebar"]),
-            autoplay_gifs: bool_of("autoplayGifs"),
             reduced_motion: one_of("reducedMotion", &["system", "on", "off"]),
         }
     }

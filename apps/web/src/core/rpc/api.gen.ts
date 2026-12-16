@@ -1414,7 +1414,6 @@ export type SyncedSettings = {
   uiDensity?: string | null;
   showLastMessage?: boolean | null;
   navigation?: string | null;
-  autoplayGifs?: boolean | null;
   /**
    * `system`, `on` or `off`
    */

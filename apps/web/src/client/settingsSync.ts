@@ -33,7 +33,6 @@ export const SYNCED_PREFERENCE_KEYS = [
   'alignOwnRight',
   'timeFormat',
   'showLastMessage',
-  'autoplayGifs',
   'reducedMotion',
 ] as const satisfies readonly (keyof Preferences & keyof CoreSyncedSettings)[];
 
