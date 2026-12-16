@@ -12,6 +12,7 @@ struct Zoomable: ViewModifier {
     var dismissOffset: Binding<CGSize>?
     var onDismiss: (() -> Void)?
     var onTap: (() -> Void)?
+    var onTransform: ((CGFloat, CGSize) -> Void)?
 
     func body(content: Content) -> some View {
         GeometryReader { geo in
@@ -59,6 +60,8 @@ struct Zoomable: ViewModifier {
                     }
                 }
                 .onTapGesture(count: 1) { onTap?() }
+                .onChange(of: scale, initial: true) { onTransform?(scale, offset) }
+                .onChange(of: offset) { onTransform?(scale, offset) }
         }
     }
 
@@ -77,8 +80,9 @@ struct Zoomable: ViewModifier {
 }
 
 extension View {
-    func zoomable(dismissOffset: Binding<CGSize>? = nil, onDismiss: (() -> Void)? = nil, onTap: (() -> Void)? = nil) -> some View {
-        modifier(Zoomable(dismissOffset: dismissOffset, onDismiss: onDismiss, onTap: onTap))
+    func zoomable(dismissOffset: Binding<CGSize>? = nil, onDismiss: (() -> Void)? = nil, onTap: (() -> Void)? = nil,
+                  onTransform: ((CGFloat, CGSize) -> Void)? = nil) -> some View {
+        modifier(Zoomable(dismissOffset: dismissOffset, onDismiss: onDismiss, onTap: onTap, onTransform: onTransform))
     }
 }
 

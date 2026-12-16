@@ -33,7 +33,8 @@ final class ShareViewController: UIViewController {
                let url = try? await provider.loadItem(forTypeIdentifier: UTType.url.identifier) as? URL {
                 sharedText.append(url.absoluteString)
             } else if let type = [UTType.image, .movie, .data].first(where: { provider.hasItemConformingToTypeIdentifier($0.identifier) }),
-                      type != .data || !provider.hasItemConformingToTypeIdentifier(UTType.plainText.identifier),
+                      type != .data || provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier)
+                        || !provider.hasItemConformingToTypeIdentifier(UTType.plainText.identifier),
                       let file = await copy(provider, type: type) {
                 let preview: UIImage? = switch type {
                 case .image: UIImage(contentsOfFile: file.path)?.preparingThumbnail(of: CGSize(width: 240, height: 240))

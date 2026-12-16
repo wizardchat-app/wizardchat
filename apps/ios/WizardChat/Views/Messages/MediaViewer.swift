@@ -116,6 +116,8 @@ private struct MediaViewerContent: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.timeFormat) private var timeFormat
     @Environment(\.mediaLoader) private var mediaLoader
+    @Environment(\.colorScheme) private var appScheme
+    @Environment(\.theme) private var theme
     @State private var preparingShare = false
     @EnvironmentObject private var recentEmoji: RecentEmoji
     @State private var selection: String?
@@ -124,6 +126,8 @@ private struct MediaViewerContent: View {
     @State private var chromeHidden = false
     @State private var dragOffset: CGSize = .zero
     @State private var closing = false
+    @State private var zoom: [String: ZoomTransform] = [:]
+    @State private var luma: LumaGrid?
 
     init(items: [MediaViewerItem], startId: String, actions: MediaViewerActions?, canLoadOlder: Bool = false,
          loadOlder: (() async -> Void)? = nil) {
@@ -142,40 +146,90 @@ private struct MediaViewerContent: View {
     private var dragProgress: CGFloat { closing ? 1 : min(1, max(0, dragOffset.height) / 350) }
     private var chromeVisible: Bool { dragProgress == 0 && !chromeHidden }
     private var showsStrip: Bool { items.count > 1 }
+    private var isDark: Bool { appScheme == .dark || chromeHidden }
     private var nearOldest: Bool { canLoadOlder && (index ?? .max) < 3 }
 
     var body: some View {
         NavigationStack {
             GeometryReader { geo in
+                let bars = barRegions(geo)
                 ZStack(alignment: .bottom) {
                     pager(contentInsets: contentInsets(geo.safeAreaInsets))
                         .hidingScrollEdgeEffects()
                         .ignoresSafeArea()
-                    if showsStrip {
-                        ThumbnailStrip(items: items, selection: $selection, revealed: revealed,
-                                       canLoadOlder: canLoadOlder, loadOlder: loadOlder)
-                            .opacity(chromeVisible ? 1 : 0)
-                            .allowsHitTesting(chromeVisible)
+                    VStack(spacing: 0) {
+                        if showsStrip {
+                            ThumbnailStrip(items: items, selection: $selection, revealed: revealed,
+                                           canLoadOlder: canLoadOlder, loadOlder: loadOlder)
+                        }
+                        bottomControls(leading: scheme(behind: bars.bottom.divided(atDistance: bars.bottom.width / 2, from: .minXEdge).slice, in: bars.screen),
+                                       trailing: scheme(behind: bars.bottom.divided(atDistance: bars.bottom.width / 2, from: .minXEdge).remainder, in: bars.screen))
                     }
+                    .opacity(chromeVisible ? 1 : 0)
+                    .allowsHitTesting(chromeVisible)
                 }
+                .toolbarColorScheme(scheme(behind: bars.top, in: bars.screen), for: .navigationBar)
             }
             .scaleEffect(1 - 0.3 * dragProgress)
             .offset(dragOffset)
-            .background(Color.black.opacity(1 - dragProgress).ignoresSafeArea())
+            .background((isDark ? Color.black : theme.bgPrimary).opacity(1 - dragProgress).ignoresSafeArea())
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(.hidden, for: .navigationBar)
-            .toolbarBackground(.visible, for: .bottomBar)
-            .toolbar(chromeVisible ? .visible : .hidden, for: .navigationBar, .bottomBar)
-            .statusBarHidden(chromeHidden)
+            .toolbar(chromeVisible ? .visible : .hidden, for: .navigationBar)
             .animation(.easeOut(duration: 0.15), value: chromeVisible)
             .toolbar { toolbar }
         }
         .presentationBackground(.clear)
-        .preferredColorScheme(.dark)
-        .tint(.white)
+        .statusBarHidden(chromeHidden || (selection.flatMap { zoom[$0]?.scale } ?? 1) > 1)
+        .transformEnvironment(\.colorScheme) { if isDark { $0 = .dark } }
+        .tint(.primary)
+        .task(id: selection.flatMap { loaded[$0] }) {
+            guard let selection, let image = loaded[selection] else { luma = nil; return }
+            luma = LumaGrid(id: selection, image: image)
+        }
         .task(id: nearOldest ? items.first?.id : nil) {
             if nearOldest { await loadOlder?() }
         }
+    }
+
+    private func barRegions(_ geo: GeometryProxy) -> (top: CGRect, bottom: CGRect, screen: CGSize) {
+        let insets = geo.safeAreaInsets
+        let screen = CGSize(width: geo.size.width + insets.leading + insets.trailing,
+                            height: geo.size.height + insets.top + insets.bottom)
+        let controls = WZ.Space.space11 + WZ.Space.space2
+        return (CGRect(x: 0, y: 0, width: screen.width, height: insets.top),
+                CGRect(x: 0, y: screen.height - insets.bottom - controls, width: screen.width, height: controls),
+                screen)
+    }
+
+    private func scheme(behind region: CGRect, in screen: CGSize) -> ColorScheme {
+        isDarkBehind(region, in: screen) ? .dark : .light
+    }
+
+    private func isDarkBehind(_ region: CGRect, in screen: CGSize) -> Bool {
+        let background: CGFloat = isDark ? 0 : UIColor(theme.bgPrimary).luma
+        guard let selection, let luma, luma.id == selection, region.height > 0 else { return background < 0.5 }
+        let transform = zoom[selection] ?? ZoomTransform()
+        let fit = min(screen.width / luma.aspect.width, screen.height / luma.aspect.height)
+        let size = CGSize(width: luma.aspect.width * fit * transform.scale, height: luma.aspect.height * fit * transform.scale)
+        let image = CGRect(x: (screen.width - size.width) / 2 + transform.offset.width,
+                           y: (screen.height - size.height) / 2 + transform.offset.height,
+                           width: size.width, height: size.height)
+        let columns = 8, rows = 3
+        var total: CGFloat = 0
+        for column in 0..<columns {
+            for row in 0..<rows {
+                let point = CGPoint(x: region.minX + region.width * (CGFloat(column) + 0.5) / CGFloat(columns),
+                                    y: region.minY + region.height * (CGFloat(row) + 0.5) / CGFloat(rows))
+                if image.contains(point) {
+                    let sample = luma.sample(x: (point.x - image.minX) / image.width, y: (point.y - image.minY) / image.height)
+                    total += sample.luma + (1 - sample.alpha) * background
+                } else {
+                    total += background
+                }
+            }
+        }
+        return total / CGFloat(columns * rows) < 0.5
     }
 
     private func contentInsets(_ safeArea: EdgeInsets) -> EdgeInsets {
@@ -191,7 +245,8 @@ private struct MediaViewerContent: View {
                     MediaPage(item: item, isCurrent: item.id == selection, isRevealed: revealed.contains(item.id),
                               contentInsets: contentInsets, dismissOffset: $dragOffset, onDismiss: dismissAnimated,
                               onReveal: { revealed.insert(item.id) }, onToggleChrome: { chromeHidden.toggle() },
-                              onLoad: { loaded[item.id] = $0 })
+                              onLoad: { loaded[item.id] = $0 },
+                              onTransform: { zoom[item.id] = ZoomTransform(scale: $0, offset: $1) })
                         .containerRelativeFrame([.horizontal, .vertical])
                 }
             }
@@ -247,42 +302,56 @@ private struct MediaViewerContent: View {
                 .accessibilityLabel(String(localized: "common.moreOptions"))
             }
         }
-        ToolbarItemGroup(placement: .bottomBar) {
-            if let entry, entry.itemKey != nil, let react = actions?.react {
-                Menu {
-                    ControlGroup {
-                        ForEach(recentEmoji.quickReactions, id: \.self) { emoji in
-                            Button {
-                                recentEmoji.use(emoji, label: Emoji.label(of: emoji))
-                                react(emoji, entry)
-                            } label: {
-                                Text(emoji)
+    }
+
+    private func bottomControls(leading: ColorScheme, trailing: ColorScheme) -> some View {
+        HStack {
+            let reactable = entry.flatMap { $0.itemKey != nil ? actions?.react : nil }
+            let repliable = entry.flatMap { $0.canBeRepliedTo ? actions?.reply : nil }
+            if let entry, reactable != nil || repliable != nil {
+                HStack(spacing: 0) {
+                    if let react = reactable {
+                        Menu {
+                            ControlGroup {
+                                ForEach(recentEmoji.quickReactions, id: \.self) { emoji in
+                                    Button {
+                                        recentEmoji.use(emoji, label: Emoji.label(of: emoji))
+                                        react(emoji, entry)
+                                    } label: {
+                                        Text(emoji)
+                                    }
+                                    .accessibilityLabel(Emoji.label(of: emoji))
+                                }
                             }
-                            .accessibilityLabel(Emoji.label(of: emoji))
+                            .controlGroupStyle(.palette)
+                            if let moreReactions = actions?.moreReactions {
+                                Button { close { moreReactions(entry) } } label: {
+                                    Label(String(localized: "timeline.addReaction"), image: "ph-smiley-regular")
+                                }
+                            }
+                        } label: {
+                            controlIcon(Image("ph-smiley-regular"))
                         }
+                        .accessibilityLabel(String(localized: "timeline.react"))
                     }
-                    .controlGroupStyle(.palette)
-                    if let moreReactions = actions?.moreReactions {
-                        Button { close { moreReactions(entry) } } label: {
-                            Label(String(localized: "timeline.addReaction"), image: "ph-smiley-regular")
-                        }
+                    if let reply = repliable {
+                        Button { close { reply(entry) } } label: { controlIcon(Image("ph-arrow-bend-up-left-regular")) }
+                            .accessibilityLabel(String(localized: "timeline.reply"))
                     }
-                } label: {
-                    Image("ph-smiley-regular")
                 }
-                .accessibilityLabel(String(localized: "timeline.react"))
-            }
-            if let entry, entry.canBeRepliedTo, let reply = actions?.reply {
-                Button { close { reply(entry) } } label: { Image("ph-arrow-bend-up-left-regular") }
-                    .accessibilityLabel(String(localized: "timeline.reply"))
+                .padding(.horizontal, WZ.Space.space2)
+                .floatingGlass(in: Capsule())
+                .environment(\.colorScheme, leading)
             }
             Spacer()
             if let selection, let image = loaded[selection] {
                 let title = current?.media.caption ?? current?.media.filename ?? ""
                 ShareLink(item: Image(uiImage: image), preview: SharePreview(title, image: Image(uiImage: image))) {
-                    Image(systemName: "square.and.arrow.up")
+                    controlIcon(Image(systemName: "square.and.arrow.up"))
                 }
                 .accessibilityLabel(String(localized: "desktopPicker.share"))
+                .floatingGlass(in: Circle())
+                .environment(\.colorScheme, trailing)
             } else if let current, current.isVideo, let mediaLoader {
                 Button {
                     guard !preparingShare else { return }
@@ -295,33 +364,104 @@ private struct MediaViewerContent: View {
                         ShareSheet.present(items: [file])
                     }
                 } label: {
-                    preparingShare ? Image("ph-hourglass-regular") : Image(systemName: "square.and.arrow.up")
+                    controlIcon(preparingShare ? Image("ph-hourglass-regular") : Image(systemName: "square.and.arrow.up"))
                 }
                 .accessibilityLabel(String(localized: "desktopPicker.share"))
+                .floatingGlass(in: Circle())
+                .environment(\.colorScheme, trailing)
             }
         }
+        .foregroundStyle(.primary)
+        .padding(.horizontal, WZ.Space.space8)
+        .padding(.top, WZ.Space.space2)
+    }
+
+    private func controlIcon(_ image: Image) -> some View {
+        image
+            .resizable()
+            .scaledToFit()
+            .frame(width: WZ.SizeIcon.md, height: WZ.SizeIcon.md)
+            .frame(width: WZ.Space.space11, height: WZ.Space.space11)
+            .contentShape(Rectangle())
     }
 
     @ViewBuilder
     private var header: some View {
         let page = items.count > 1 ? index.map { L10n.format("timeline.pageIndicator", "\($0 + 1)", items.count) } : nil
-        VStack(spacing: 0) {
-            if let entry {
-                Text(entry.senderName)
-                    .font(.wizard(WZ.FontSize.md, .semibold))
-                Text([entry.timestamp.dateTimeText(timeFormat), page].compactMap { $0 }.joined(separator: " · "))
-                    .font(.wizard(WZ.FontSize.xs))
-                    .foregroundStyle(.secondary)
-            } else if let page {
-                Text(page).font(.wizard(WZ.FontSize.md, .semibold))
+        if entry != nil || page != nil {
+            VStack(spacing: 0) {
+                if let entry {
+                    Text(entry.senderName)
+                        .font(.wizard(WZ.FontSize.md, .semibold))
+                    Text([entry.timestamp.dateTimeText(timeFormat), page].compactMap { $0 }.joined(separator: " · "))
+                        .font(.wizard(WZ.FontSize.xs))
+                        .foregroundStyle(.secondary)
+                } else if let page {
+                    Text(page).font(.wizard(WZ.FontSize.md, .semibold))
+                }
             }
+            .lineLimit(1)
+            .padding(.horizontal, WZ.Space.space5)
+            .padding(.vertical, WZ.Space.space2)
+            .floatingGlass(in: Capsule())
         }
-        .lineLimit(1)
     }
 
     private func close(then action: @escaping () -> Void) {
         dismiss()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: action)
+    }
+}
+
+private struct ZoomTransform {
+    var scale: CGFloat = 1
+    var offset: CGSize = .zero
+}
+
+private struct LumaGrid {
+    private static let size = 16
+
+    let id: String
+    let aspect: CGSize
+    private let values: [(luma: CGFloat, alpha: CGFloat)]
+
+    init?(id: String, image: UIImage) {
+        guard image.size.width > 0, image.size.height > 0 else { return nil }
+        let n = Self.size
+        var pixels = [UInt8](repeating: 0, count: n * n * 4)
+        let drawn: Bool = pixels.withUnsafeMutableBytes { buffer in
+            guard let context = CGContext(data: buffer.baseAddress, width: n, height: n, bitsPerComponent: 8,
+                                          bytesPerRow: n * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            UIGraphicsPushContext(context)
+            context.translateBy(x: 0, y: CGFloat(n))
+            context.scaleBy(x: 1, y: -1)
+            image.draw(in: CGRect(x: 0, y: 0, width: n, height: n))
+            UIGraphicsPopContext()
+            return true
+        }
+        guard drawn else { return nil }
+        self.id = id
+        aspect = image.size
+        values = (0..<n * n).map { i in
+            let r = CGFloat(pixels[i * 4]), g = CGFloat(pixels[i * 4 + 1]), b = CGFloat(pixels[i * 4 + 2])
+            return ((0.299 * r + 0.587 * g + 0.114 * b) / 255, CGFloat(pixels[i * 4 + 3]) / 255)
+        }
+    }
+
+    func sample(x: CGFloat, y: CGFloat) -> (luma: CGFloat, alpha: CGFloat) {
+        let n = Self.size
+        let column = min(n - 1, max(0, Int(x * CGFloat(n))))
+        let row = min(n - 1, max(0, Int(y * CGFloat(n))))
+        return values[row * n + column]
+    }
+}
+
+private extension UIColor {
+    var luma: CGFloat {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        getRed(&r, green: &g, blue: &b, alpha: &a)
+        return 0.299 * r + 0.587 * g + 0.114 * b
     }
 }
 
@@ -422,7 +562,7 @@ private struct StripThumb: View {
             if hidden {
                 Image("ph-eye-slash-regular")
                     .font(.system(size: WZ.SizeIcon.sm, weight: .semibold))
-                    .foregroundStyle(theme.textOnAccent)
+                    .foregroundStyle(theme.textMuted)
             } else {
                 if let image { Image(uiImage: image).resizable().scaledToFill() }
                 if item.isVideo {
@@ -440,7 +580,7 @@ private struct StripThumb: View {
         .overlay {
             if isCurrent {
                 RoundedRectangle(cornerRadius: WZ.Radius.sm, style: .continuous)
-                    .strokeBorder(theme.textOnAccent, lineWidth: WZ.BorderWidth.thick)
+                    .strokeBorder(theme.textPrimary, lineWidth: WZ.BorderWidth.thick)
             }
         }
         .opacity(isCurrent ? 1 : 0.6)
@@ -465,6 +605,7 @@ private struct MediaPage: View {
     var onReveal: () -> Void
     var onToggleChrome: () -> Void
     var onLoad: (UIImage) -> Void
+    var onTransform: (CGFloat, CGSize) -> Void
     @Environment(\.mediaLoader) private var mediaLoader
     @Environment(\.theme) private var theme
     @State private var image: UIImage?
@@ -526,12 +667,12 @@ private struct MediaPage: View {
         if let image = image ?? placeholder {
             if image.images != nil {
                 AnimatedImageView(image: image, contentMode: .scaleAspectFit)
-                    .zoomable(dismissOffset: $dismissOffset, onDismiss: onDismiss, onTap: onToggleChrome)
+                    .zoomable(dismissOffset: $dismissOffset, onDismiss: onDismiss, onTap: onToggleChrome, onTransform: onTransform)
             } else {
                 Image(uiImage: image)
                     .resizable()
                     .scaledToFit()
-                    .zoomable(dismissOffset: $dismissOffset, onDismiss: onDismiss, onTap: onToggleChrome)
+                    .zoomable(dismissOffset: $dismissOffset, onDismiss: onDismiss, onTap: onToggleChrome, onTransform: onTransform)
             }
         } else if let failure {
             MediaFailedView(failure: failure) {

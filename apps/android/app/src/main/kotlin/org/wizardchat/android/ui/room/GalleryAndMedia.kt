@@ -34,10 +34,8 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -88,6 +86,16 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
+import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.unit.sp
@@ -304,6 +312,7 @@ fun RoomMediaViewer(
     MediaViewer(items, start.id, actions, loadOlder, autoplay, onDismiss)
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MediaViewer(
     items: List<MediaViewerItem>,
@@ -360,6 +369,14 @@ fun MediaViewer(
         then()
     }
     FullScreenDialog(onDismiss) {
+        val view = LocalView.current
+        LaunchedEffect(chrome) {
+            val window = (view.parent as? DialogWindowProvider)?.window ?: return@LaunchedEffect
+            WindowCompat.getInsetsController(window, view).apply {
+                systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                if (chrome) show(WindowInsetsCompat.Type.systemBars()) else hide(WindowInsetsCompat.Type.systemBars())
+            }
+        }
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 1f - progress))) {
             val padding = with(density) { PaddingValues(top = topHeight.toDp(), bottom = bottomHeight.toDp()) }
             HorizontalPager(
@@ -396,7 +413,7 @@ fun MediaViewer(
             AnimatedVisibility(chrome, Modifier.align(Alignment.TopCenter), enter = fadeIn(), exit = fadeOut()) {
                 Row(
                     Modifier.fillMaxWidth().onSizeChanged { topHeight = it.height }.graphicsLayer { alpha = chromeAlpha }.background(bar)
-                        .statusBarsPadding().height(WZ.Space.space11).padding(horizontal = WZ.Space.space3),
+                        .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility).height(WZ.Space.space11).padding(horizontal = WZ.Space.space3),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     BarButton("x", tr("common.close"), onDismiss, tint = Color.White)
@@ -441,7 +458,7 @@ fun MediaViewer(
                         }
                     }
                     Box(
-                        Modifier.fillMaxWidth().navigationBarsPadding().height(WZ.Space.space12).padding(horizontal = WZ.Space.space3),
+                        Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility).height(WZ.Space.space12).padding(horizontal = WZ.Space.space3),
                     ) {
                         Row(Modifier.align(Alignment.CenterStart), horizontalArrangement = Arrangement.spacedBy(WZ.Space.space1)) {
                             val react = actions?.react
