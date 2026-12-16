@@ -768,13 +768,9 @@ struct RoomTitle: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: WZ.Space.space0) {
-            HStack(spacing: prefs.showRoomAvatars ? WZ.Space.space3 : WZ.Space.space1) {
-                if prefs.showRoomAvatars {
+            HStack(spacing: WZ.Space.space3) {
+                if prefs.showRoomAvatars || room.isDirect {
                     AvatarView(name: room.displayName, url: room.avatarUrl, id: room.avatarId, size: avatarSize, initial: !room.isDirect)
-                } else if !room.isDirect {
-                    Image(room.isVoice ? "ph-speaker-high-regular" : "ph-hash-straight-regular")
-                        .font(.system(size: WZ.SizeIcon.xs, weight: .semibold))
-                        .foregroundStyle(theme.textMuted)
                 }
                 Text(room.title)
                     .italic(room.isEmpty)

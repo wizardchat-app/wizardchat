@@ -809,12 +809,10 @@ internal fun RoomTitle(room: RoomSummary, avatarSize: Dp = WZ.SizeIcon.xl) {
     Column(horizontalAlignment = Alignment.Start) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(if (prefs.showRoomAvatars) WZ.Space.space3 else WZ.Space.space1),
+            horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3),
         ) {
-            if (prefs.showRoomAvatars) {
+            if (prefs.showRoomAvatars || room.isDirect) {
                 Avatar(room.displayName, room.avatarUrl, avatarSize, initial = !room.isDirect, id = room.avatarId)
-            } else if (!room.isDirect) {
-                PhIcon(if (room.isVoice) "speaker-high" else "hash-straight", size = WZ.SizeIcon.xs, tint = theme.textMuted)
             }
             Text(
                 room.title,
