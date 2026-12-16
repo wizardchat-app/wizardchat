@@ -150,7 +150,7 @@ struct MessageMenuOverlay: View {
                     let row = offset + position
                     Button { close(then: item.action) } label: {
                         HStack(spacing: WZ.Space.space5) {
-                            Image(item.icon)
+                            Image.icon(item.icon)
                                 .font(.system(size: WZ.SizeIcon.md))
                                 .frame(width: WZ.SizeIcon.lg)
                             Text(item.title).font(.wizard(WZ.FontSize.lg))
@@ -234,7 +234,7 @@ struct MessageMenuOverlay: View {
             middle.append(.init(title: String(localized: "timeline.selectText"), icon: "ph-text-aa-regular") { actions.selectText(entry) })
         }
         if let media = entry.attachment, let mediaLoader {
-            middle.append(.init(title: String(localized: "desktopPicker.share"), icon: "ph-export-regular") {
+            middle.append(.init(title: String(localized: "desktopPicker.share"), icon: "square.and.arrow.up") {
                 Task {
                     guard let file = try? await mediaLoader.file(for: media.source, filename: media.filename, mimetype: media.mimetype) else { return }
                     ShareSheet.present(items: [file])

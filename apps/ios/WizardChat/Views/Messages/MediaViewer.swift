@@ -172,6 +172,7 @@ private struct MediaViewerContent: View {
         }
         .presentationBackground(.clear)
         .preferredColorScheme(.dark)
+        .tint(.white)
         .task(id: nearOldest ? items.first?.id : nil) {
             if nearOldest { await loadOlder?() }
         }
@@ -279,7 +280,7 @@ private struct MediaViewerContent: View {
             if let selection, let image = loaded[selection] {
                 let title = current?.media.caption ?? current?.media.filename ?? ""
                 ShareLink(item: Image(uiImage: image), preview: SharePreview(title, image: Image(uiImage: image))) {
-                    Image("ph-export-regular")
+                    Image(systemName: "square.and.arrow.up")
                 }
                 .accessibilityLabel(String(localized: "desktopPicker.share"))
             } else if let current, current.isVideo, let mediaLoader {
@@ -294,7 +295,7 @@ private struct MediaViewerContent: View {
                         ShareSheet.present(items: [file])
                     }
                 } label: {
-                    Image(preparingShare ? "ph-hourglass-regular" : "ph-export-regular")
+                    preparingShare ? Image("ph-hourglass-regular") : Image(systemName: "square.and.arrow.up")
                 }
                 .accessibilityLabel(String(localized: "desktopPicker.share"))
             }

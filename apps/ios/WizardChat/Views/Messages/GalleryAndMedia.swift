@@ -278,7 +278,7 @@ private struct EntryMenuItems: View {
             Button { showInChat(entry) } label: { Label(menu: String(localized: "timeline.showInChat"), icon: "ph-chat-circle-regular") }
         }
         if let url {
-            ShareLink(item: url) { Label(menu: String(localized: "desktopPicker.share"), icon: "ph-export-regular") }
+            ShareLink(item: url) { Label(menu: String(localized: "desktopPicker.share"), icon: "square.and.arrow.up") }
         }
         if let media, let mediaLoader {
             Button {
@@ -287,7 +287,7 @@ private struct EntryMenuItems: View {
                     ShareSheet.present(items: [file])
                 }
             } label: {
-                Label(menu: String(localized: "desktopPicker.share"), icon: "ph-export-regular")
+                Label(menu: String(localized: "desktopPicker.share"), icon: "square.and.arrow.up")
             }
         }
     }
