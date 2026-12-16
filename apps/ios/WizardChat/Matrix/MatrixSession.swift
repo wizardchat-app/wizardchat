@@ -448,7 +448,16 @@ final class MatrixSession: ObservableObject {
             SessionStore.save(stored)
         case .invalid:
             if let stored { Task { await forget(stored) } }
+        case .superseded:
+            Task { await reopen() }
         }
+    }
+
+    private func reopen() async {
+        guard client != nil else { return }
+        await close()
+        state = .restoring
+        await restore()
     }
 
     private func forget(_ stored: StoredSession) async {

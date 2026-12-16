@@ -36,9 +36,14 @@ object SessionClients {
 
     private fun track(userId: String, client: WizardClient) {
         val subscription = client.watchSession { event ->
-            if (event is SessionEvent.Refreshed) {
-                SessionStore.all().firstOrNull { it.session.userId == userId }
+            when (event) {
+                is SessionEvent.Refreshed -> SessionStore.all().firstOrNull { it.session.userId == userId }
                     ?.let { SessionStore.save(it.copy(session = event.session)) }
+                SessionEvent.Superseded -> clients[userId]?.takeIf { it.client === client }?.let { entry ->
+                    clients.remove(userId, entry)
+                    entry.subscription.cancel()
+                }
+                is SessionEvent.Invalid -> {}
             }
         }
         clients[userId] = Entry(client, subscription)

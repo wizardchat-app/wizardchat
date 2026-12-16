@@ -1430,8 +1430,9 @@ data class RoomSummary(
     /** The user is in the room's call on another device, not on this one */
     val inCallElsewhere: Boolean,
     /**
-     * Milliseconds since the Unix epoch of the latest event of any kind, for sorting and
-     * "5 min ago"
+     * Milliseconds since the Unix epoch of the latest conversation activity (messages,
+     * stickers, polls, call starts, undecryptable events; not reactions, edits or state
+     * changes), for sorting and "5 min ago"
      */
     val lastActivity: Long? = null,
     val latestEventTs: Long? = null,
@@ -1529,17 +1530,24 @@ sealed interface SessionEvent {
     data class Invalid(
         val softLogout: Boolean,
     ) : SessionEvent
+    /**
+     * The server rejected tokens another process (the app or its notification extension) already
+     * replaced: restore the session again instead of signing out
+     */
+    data object Superseded : SessionEvent
 
     object Serializer : JsonUnionSerializer<SessionEvent>("SessionEvent") {
         override fun read(json: JsonElement): SessionEvent = when (val tag = json.jsonObject["type"]?.jsonPrimitive?.content) {
             "refreshed" -> CoreJson.decodeFromJsonElement(Refreshed.serializer(), json)
             "invalid" -> CoreJson.decodeFromJsonElement(Invalid.serializer(), json)
+            "superseded" -> Superseded
             else -> throw SerializationException("Unknown SessionEvent $tag")
         }
 
         override fun write(value: SessionEvent): JsonElement = when (value) {
             is Refreshed -> tagged(CoreJson.encodeToJsonElement(Refreshed.serializer(), value), "type", "refreshed")
             is Invalid -> tagged(CoreJson.encodeToJsonElement(Invalid.serializer(), value), "type", "invalid")
+            Superseded -> tagged(JsonObject(emptyMap()), "type", "superseded")
         }
     }
 }

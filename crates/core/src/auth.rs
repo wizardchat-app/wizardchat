@@ -74,6 +74,9 @@ pub enum SessionEvent {
     /// The server no longer accepts the session (signed out elsewhere)
     #[serde(rename_all = "camelCase")]
     Invalid { soft_logout: bool },
+    /// The server rejected tokens another process (the app or its notification extension) already
+    /// replaced: restore the session again instead of signing out
+    Superseded,
 }
 
 fn parse_url(url: &str) -> Result<Url> {
@@ -83,6 +86,7 @@ fn parse_url(url: &str) -> Result<Url> {
 /// A sign-in that continues in the browser (OAuth or SSO) and finishes with the redirect URL
 pub struct PendingLogin {
     client: Client,
+    store: StoreConfig,
     url: String,
     kind: PendingKind,
 }
@@ -297,6 +301,7 @@ impl WizardClient {
         known_clients: HashMap<String, String>,
     ) -> Result<PendingLogin> {
         let client = Self::build_client(server, &store).await?;
+        Self::enable_refresh_lock(&client).await?;
         let redirect = parse_url(redirect_uri)?;
         // Native apps receive the redirect on a loopback port that changes every time; servers
         // match such redirects to the registered URI ignoring the port (RFC 8252)
@@ -342,6 +347,7 @@ impl WizardClient {
             .map_err(|e| Error::Sdk(e.to_string()))?;
         Ok(PendingLogin {
             client,
+            store,
             url: data.url.to_string(),
             kind: PendingKind::OAuth { state: data.state },
         })
@@ -361,6 +367,7 @@ impl WizardClient {
             .await?;
         Ok(PendingLogin {
             client,
+            store,
             url,
             kind: PendingKind::Sso,
         })
@@ -398,6 +405,9 @@ impl WizardClient {
                         on_event(SessionEvent::Refreshed { session });
                     }
                 }
+                Ok(SessionChange::UnknownToken(_)) if self.stored_tokens_differ() => {
+                    on_event(SessionEvent::Superseded)
+                }
                 Ok(SessionChange::UnknownToken(data)) => on_event(SessionEvent::Invalid {
                     soft_logout: data.soft_logout,
                 }),
@@ -432,13 +442,14 @@ impl PendingLogin {
         device_name: &str,
     ) -> Result<(WizardClient, Session)> {
         let callback = parse_url(callback_url)?;
-        match self.kind {
+        let client = match self.kind {
             PendingKind::OAuth { .. } => {
                 self.client
                     .oauth()
                     .finish_login(UrlOrQuery::Url(callback))
                     .await
                     .map_err(|e| Error::Sdk(e.to_string()))?;
+                WizardClient::signed_in(self.client, &self.store)?
             }
             PendingKind::Sso => {
                 let token = callback
@@ -451,9 +462,9 @@ impl PendingLogin {
                     .login_token(&token)
                     .initial_device_display_name(device_name)
                     .await?;
+                WizardClient::from_sdk(self.client)
             }
-        }
-        let client = WizardClient::from_sdk(self.client);
+        };
         let session = client.session()?;
         Ok((client, session))
     }

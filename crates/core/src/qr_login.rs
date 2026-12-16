@@ -165,6 +165,7 @@ impl WizardClient {
         mut on_status: impl FnMut(QrLoginStatus),
     ) -> Result<(Self, Session)> {
         let client = Self::build_client(server, &store).await?;
+        Self::enable_refresh_lock(&client).await?;
         let registration =
             registration_data(&app, ApplicationType::Web, vec![OAuthGrantType::DeviceCode])?;
         let oauth = client.oauth();
@@ -202,7 +203,7 @@ impl WizardClient {
         };
         result.map_err(|e| Error::Sdk(e.to_string()))?;
         on_status(QrLoginStatus::Done);
-        let this = Self::from_sdk(client);
+        let this = Self::signed_in(client, &store)?;
         let session = this.session()?;
         Ok((this, session))
     }

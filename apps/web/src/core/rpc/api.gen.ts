@@ -1076,8 +1076,9 @@ export type RoomSummary = {
    */
   inCallElsewhere: boolean;
   /**
-   * Milliseconds since the Unix epoch of the latest event of any kind, for sorting and
-   * "5 min ago"
+   * Milliseconds since the Unix epoch of the latest conversation activity (messages,
+   * stickers, polls, call starts, undecryptable events; not reactions, edits or state
+   * changes), for sorting and "5 min ago"
    */
   lastActivity: number | null;
   latestEventTs: number | null;
@@ -1178,7 +1179,9 @@ export type Session = {
  * Something that changed about the signed-in session
  */
 export type SessionEvent =
-  { type: 'refreshed'; session: Session } | { type: 'invalid'; softLogout: boolean };
+  | { type: 'refreshed'; session: Session }
+  | { type: 'invalid'; softLogout: boolean }
+  | { type: 'superseded' };
 
 /**
  * What a platform needs to connect to a LiveKit SFU

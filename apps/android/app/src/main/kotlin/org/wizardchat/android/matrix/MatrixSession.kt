@@ -473,7 +473,16 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
                 scope.launch(Dispatchers.IO) { SessionStore.save(updated) }
             }
             is SessionEvent.Invalid -> stored?.let { scope.launch { forget(it) } }
+            SessionEvent.Superseded -> stored?.let { scope.launch { reopen(it) } }
         }
+    }
+
+    private suspend fun reopen(stored: StoredSession) {
+        if (client == null) return
+        close()
+        SessionClients.remove(stored.session.userId)
+        state = State.Restoring
+        restore()
     }
 
     private suspend fun forget(stored: StoredSession) {

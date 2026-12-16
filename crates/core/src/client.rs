@@ -86,6 +86,8 @@ pub struct WizardClient {
     restored: bool,
     /// The newest tokens another instance on the same store refreshed (another browser tab)
     shared_tokens: Arc<Mutex<Option<SessionTokens>>>,
+    #[cfg(not(target_arch = "wasm32"))]
+    token_file: Option<Arc<crate::token_file::TokenFile>>,
     sync: Mutex<Option<Arc<SyncService>>>,
     pub(crate) identity_reset_cancel: Mutex<Option<futures_channel::oneshot::Sender<()>>>,
     pub(crate) spaces: Mutex<Option<Arc<SpaceService>>>,
@@ -171,6 +173,8 @@ impl WizardClient {
             client,
             restored: false,
             shared_tokens: Arc::new(Mutex::new(None)),
+            #[cfg(not(target_arch = "wasm32"))]
+            token_file: None,
             sync: Mutex::new(None),
             identity_reset_cancel: Mutex::new(None),
             spaces: Mutex::new(None),
@@ -238,39 +242,15 @@ impl WizardClient {
             }
             tokens = newer;
         }
-        let shared_tokens = Arc::new(Mutex::new(Some(tokens.clone())));
-        let newest = shared_tokens.clone();
-        #[cfg(not(target_arch = "wasm32"))]
-        let reader = token_file.clone();
-        let reload = Box::new(move |_: Client| {
+        let shared_tokens = Self::share_tokens(
+            &client,
+            &tokens,
             #[cfg(not(target_arch = "wasm32"))]
-            if let Some(tokens) = reader.as_ref().and_then(|file| file.read()) {
-                return Ok(tokens);
-            }
-            newest
-                .lock()
-                .unwrap()
-                .clone()
-                .ok_or_else(|| "no session to reload".into())
-        });
-        #[cfg(not(target_arch = "wasm32"))]
-        let writer = token_file.clone();
-        let save = Box::new(move |_client: Client| {
-            #[cfg(not(target_arch = "wasm32"))]
-            if let (Some(file), Some(tokens)) = (writer.as_ref(), _client.session_tokens()) {
-                file.write(&tokens)?;
-            }
-            Ok(())
-        });
-        client.set_session_callbacks(reload, save)?;
+            token_file.clone(),
+        )?;
         match session.oauth_client_id {
             Some(client_id) => {
-                // Processes and tabs sharing this store take turns refreshing the rotating tokens
-                client
-                    .oauth()
-                    .enable_cross_process_refresh_lock(TransactionId::new().to_string())
-                    .await
-                    .map_err(|e| Error::Sdk(e.to_string()))?;
+                Self::enable_refresh_lock(&client).await?;
                 client
                     .restore_session_with(
                         OAuthSession {
@@ -290,8 +270,108 @@ impl WizardClient {
         Ok(Self {
             restored: true,
             shared_tokens,
+            #[cfg(not(target_arch = "wasm32"))]
+            token_file,
             ..Self::from_sdk(client)
         })
+    }
+
+    /// A fresh OAuth sign-in, sharing its tokens like a restored session so the other processes
+    /// on the store start from them and take turns refreshing
+    pub(crate) fn signed_in(client: Client, store: &StoreConfig) -> Result<Self> {
+        let Some(tokens) = client.session_tokens() else {
+            return Ok(Self::from_sdk(client));
+        };
+        #[cfg(not(target_arch = "wasm32"))]
+        let token_file = crate::token_file::TokenFile::new(store).map(Arc::new);
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(file) = &token_file {
+            file.write(&tokens).map_err(|e| Error::Sdk(e.to_string()))?;
+        }
+        #[cfg(target_arch = "wasm32")]
+        let _ = store;
+        let shared_tokens = Self::share_tokens(
+            &client,
+            &tokens,
+            #[cfg(not(target_arch = "wasm32"))]
+            token_file.clone(),
+        )?;
+        Ok(Self {
+            shared_tokens,
+            #[cfg(not(target_arch = "wasm32"))]
+            token_file,
+            ..Self::from_sdk(client)
+        })
+    }
+
+    /// Processes and tabs sharing a store take turns refreshing the rotating OAuth tokens
+    pub(crate) async fn enable_refresh_lock(client: &Client) -> Result<()> {
+        client
+            .oauth()
+            .enable_cross_process_refresh_lock(TransactionId::new().to_string())
+            .await
+            .map_err(|e| Error::Sdk(e.to_string()))
+    }
+
+    /// Hands refreshed tokens to the other processes (token file) and tabs (`shared_tokens`)
+    /// on the same store, and takes theirs when they refreshed first
+    fn share_tokens(
+        client: &Client,
+        tokens: &SessionTokens,
+        #[cfg(not(target_arch = "wasm32"))] token_file: Option<Arc<crate::token_file::TokenFile>>,
+    ) -> Result<Arc<Mutex<Option<SessionTokens>>>> {
+        let shared_tokens = Arc::new(Mutex::new(Some(tokens.clone())));
+        let newest = shared_tokens.clone();
+        #[cfg(not(target_arch = "wasm32"))]
+        let loaded = Arc::new(Mutex::new(tokens.clone()));
+        #[cfg(not(target_arch = "wasm32"))]
+        let (reader, reloaded) = (token_file.clone(), loaded.clone());
+        let reload = Box::new(move |_: Client| {
+            #[cfg(not(target_arch = "wasm32"))]
+            if let Some(tokens) = reader.as_ref().and_then(|file| file.read()) {
+                *reloaded.lock().unwrap() = tokens.clone();
+                return Ok(tokens);
+            }
+            newest
+                .lock()
+                .unwrap()
+                .clone()
+                .ok_or_else(|| "no session to reload".into())
+        });
+        #[cfg(not(target_arch = "wasm32"))]
+        let writer = token_file.clone();
+        let save = Box::new(move |_client: Client| {
+            #[cfg(not(target_arch = "wasm32"))]
+            if let (Some(file), Some(tokens)) = (writer.as_ref(), _client.session_tokens()) {
+                let mut loaded = loaded.lock().unwrap();
+                // iOS can suspend this process mid-refresh until its lock lapses; if another
+                // process refreshed meanwhile, the server revoked the tokens this one just got
+                if file.read().is_some_and(|current| current != *loaded) {
+                    tracing::warn!(
+                        "another process refreshed during this refresh; keeping its tokens"
+                    );
+                    return Ok(());
+                }
+                file.write(&tokens)?;
+                *loaded = tokens;
+            }
+            Ok(())
+        });
+        client.set_session_callbacks(reload, save)?;
+        Ok(shared_tokens)
+    }
+
+    /// Whether the token file holds other tokens than the ones this client is using, which
+    /// another process stored after refreshing
+    pub(crate) fn stored_tokens_differ(&self) -> bool {
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(stored) = self.token_file.as_ref().and_then(|file| file.read()) {
+            return self
+                .client
+                .session_tokens()
+                .is_some_and(|current| current.access_token != stored.access_token);
+        }
+        false
     }
 
     /// Takes over a session another instance on the same store stored after refreshing its
@@ -312,7 +392,7 @@ impl WizardClient {
         });
         #[cfg(not(target_arch = "wasm32"))]
         if stale
-            && self.restored
+            && (self.restored || self.token_file.is_some())
             && matches!(
                 self.client.auth_api(),
                 Some(matrix_sdk::authentication::AuthApi::OAuth(_))
