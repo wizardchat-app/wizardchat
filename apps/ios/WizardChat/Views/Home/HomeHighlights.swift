@@ -7,13 +7,9 @@ struct JumpBackInSection: View {
 
     static let limit = 10
 
-    private static func activity(_ room: RoomSummary) -> Int? {
-        room.lastMessage?.timestamp
-    }
-
     static func recent(_ rooms: [RoomSummary]) -> [RoomSummary] {
         rooms.filter { !$0.isTombstoned }
-            .compactMap { room in activity(room).map { (room, $0) } }
+            .compactMap { room in room.lastActivity.map { (room, $0) } }
             .sorted { $0.1 > $1.1 }
             .prefix(limit)
             .map(\.0)

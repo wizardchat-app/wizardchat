@@ -71,8 +71,9 @@ pub struct RoomSummary {
     pub in_call: bool,
     /// The user is in the room's call on another device, not on this one
     pub in_call_elsewhere: bool,
-    /// Milliseconds since the Unix epoch of the latest event of any kind, for sorting and
-    /// "5 min ago"
+    /// Milliseconds since the Unix epoch of the latest conversation activity (messages,
+    /// stickers, polls, call starts, undecryptable events; not reactions, edits or state
+    /// changes), for sorting and "5 min ago"
     pub last_activity: Option<u64>,
     pub latest_event_ts: Option<u64>,
     pub is_space: bool,
@@ -180,7 +181,7 @@ impl RoomSummary {
             in_call_elsewhere: extras.is_some_and(|e| e.call.joined_elsewhere),
             last_activity: extras
                 .and_then(|e| e.last_activity)
-                .or_else(|| room.latest_event_timestamp().map(|ts| u64::from(ts.0))),
+                .or_else(|| latest_event_activity(room, is_direct)),
             latest_event_ts: extras.and_then(|e| e.latest_event_ts),
             is_space: room.is_space(),
             is_knocked: room.state() == RoomState::Knocked,
@@ -1473,8 +1474,14 @@ pub(crate) async fn room_extras(room: &Room) -> RoomExtras {
         .count() as u64;
     extras.call = crate::calls::room_call_state(room).await;
     if let Ok((cache, _handles)) = crate::rooms::room_event_cache(room).await {
+        let is_direct = !room.direct_targets().is_empty();
         extras.last_activity = cache
-            .rfind_map_event_in_memory_by(|event| event.timestamp())
+            .rfind_map_event_in_memory_by(|event| {
+                let value = event.raw().deserialize_as_unchecked::<Value>().ok()?;
+                is_activity(&value, is_direct)
+                    .then(|| event.timestamp())
+                    .flatten()
+            })
             .await
             .ok()
             .flatten()
@@ -1553,6 +1560,68 @@ fn with_content(mut event: Value, content: Option<Value>) -> Value {
         object.insert("content".to_owned(), content);
     }
     event
+}
+
+fn is_activity(event: &Value, is_direct: bool) -> bool {
+    if event.get("state_key").is_some() {
+        return false;
+    }
+    let Some(event_type) = str_at(event, "/type") else {
+        return false;
+    };
+    let content = event.get("content").unwrap_or(&Value::Null);
+    if matches!(
+        str_at(content, "/m.relates_to/rel_type"),
+        Some("m.replace" | "m.annotation")
+    ) {
+        return false;
+    }
+    let redacted = event.pointer("/unsigned/redacted_because").is_some();
+    match event_type {
+        "m.room.message" if redacted => true,
+        "m.room.message" => match str_at(content, "/msgtype") {
+            Some("m.key.verification.request") | None => false,
+            Some(
+                "m.text" | "m.emote" | "m.notice" | "m.image" | "m.video" | "m.audio" | "m.file"
+                | "m.location",
+            ) => true,
+            Some(gallery) if crate::content::GALLERY_MSGTYPES.contains(&gallery) => true,
+            Some(_) => str_at(content, "/body").is_some_and(|b| !b.trim().is_empty()),
+        },
+        "m.sticker"
+        | "m.poll.start"
+        | "org.matrix.msc3381.poll.start"
+        | "m.room.encrypted"
+        | "m.rtc.notification"
+        | "org.matrix.msc4075.rtc.notification"
+        | "m.call.notify"
+        | "org.matrix.msc4075.call.notify" => true,
+        "m.call.invite" => is_direct,
+        _ => false,
+    }
+}
+
+fn latest_event_activity(room: &Room, is_direct: bool) -> Option<u64> {
+    use matrix_sdk::latest_events::LatestEventValue;
+    let latest = room.latest_event();
+    let event = match &latest {
+        LatestEventValue::None => return None,
+        LatestEventValue::RemoteInvite { .. } => None,
+        LatestEventValue::Remote(event) => event.raw().deserialize_as_unchecked::<Value>().ok(),
+        LatestEventValue::LocalIsSending(local)
+        | LatestEventValue::LocalCannotBeSent(local)
+        | LatestEventValue::LocalHasBeenSent { value: local, .. } => {
+            let (content, event_type) = local.content.raw();
+            Some(serde_json::json!({
+                "type": event_type,
+                "content": content.deserialize_as_unchecked::<Value>().ok()?,
+            }))
+        }
+    };
+    if event.is_some_and(|event| !is_activity(&event, is_direct)) {
+        return None;
+    }
+    latest.timestamp().map(|ts| u64::from(ts.0))
 }
 
 async fn tracked_last_message(room: &Room) -> Option<Value> {
@@ -1820,6 +1889,100 @@ impl WizardClient {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn activity_counts_conversation_events_only() {
+        let event = |event_type: &str, content: Value| serde_json::json!({ "type": event_type, "sender": "@a:x", "content": content });
+        let message = |content: Value| event("m.room.message", content);
+        let counts = |e: &Value| is_activity(e, false);
+        for msgtype in [
+            "m.text",
+            "m.emote",
+            "m.notice",
+            "m.image",
+            "m.video",
+            "m.audio",
+            "m.file",
+            "m.location",
+            "m.gallery",
+        ] {
+            assert!(counts(&message(
+                serde_json::json!({ "msgtype": msgtype, "body": "" })
+            )));
+        }
+        assert!(counts(&message(
+            serde_json::json!({ "msgtype": "org.example.custom", "body": "hi" })
+        )));
+        assert!(!counts(&message(
+            serde_json::json!({ "msgtype": "org.example.custom", "body": " " })
+        )));
+        assert!(!counts(&message(
+            serde_json::json!({ "msgtype": "m.key.verification.request", "body": "verify" })
+        )));
+        assert!(!counts(&message(serde_json::json!({
+            "msgtype": "m.text",
+            "body": "* fixed",
+            "m.relates_to": { "rel_type": "m.replace", "event_id": "$e" },
+        }))));
+        assert!(counts(&message(serde_json::json!({
+            "msgtype": "m.text",
+            "body": "in a thread",
+            "m.relates_to": { "rel_type": "m.thread", "event_id": "$e" },
+        }))));
+        let mut redacted = message(serde_json::json!({}));
+        redacted["unsigned"] = serde_json::json!({ "redacted_because": {} });
+        assert!(counts(&redacted));
+
+        for counted in [
+            "m.sticker",
+            "m.poll.start",
+            "org.matrix.msc3381.poll.start",
+            "m.room.encrypted",
+            "m.rtc.notification",
+            "org.matrix.msc4075.rtc.notification",
+            "m.call.notify",
+            "org.matrix.msc4075.call.notify",
+        ] {
+            assert!(counts(&event(counted, serde_json::json!({}))), "{counted}");
+        }
+        assert!(!counts(&event(
+            "m.room.encrypted",
+            serde_json::json!({ "m.relates_to": { "rel_type": "m.replace", "event_id": "$e" } }),
+        )));
+
+        for ignored in [
+            "m.reaction",
+            "m.room.redaction",
+            "m.poll.response",
+            "org.matrix.msc3381.poll.response",
+            "m.poll.end",
+            "org.matrix.msc3381.poll.end",
+            "m.call.hangup",
+            "org.example.unknown",
+        ] {
+            assert!(!counts(&event(ignored, serde_json::json!({}))), "{ignored}");
+        }
+        for state in [
+            "m.room.member",
+            "m.room.name",
+            "m.room.topic",
+            "m.call.member",
+            "org.matrix.msc3401.call.member",
+            "im.vector.modular.widgets",
+            "m.space.child",
+        ] {
+            let mut e = event(
+                state,
+                serde_json::json!({ "membership": "join", "displayname": "New" }),
+            );
+            e["state_key"] = Value::String("@a:x".into());
+            assert!(!counts(&e), "{state}");
+        }
+
+        let invite = event("m.call.invite", serde_json::json!({ "call_id": "c" }));
+        assert!(is_activity(&invite, true));
+        assert!(!is_activity(&invite, false));
+    }
 
     #[test]
     fn last_message_shows_formatted_text() {

@@ -39,12 +39,9 @@ import org.wizardchat.android.matrix.isUnread
 
 private const val RECENT_LIMIT = 10
 
-private fun activity(room: RoomSummary): Long? =
-    room.lastMessage?.timestamp
-
 fun recentRooms(rooms: List<RoomSummary>): List<RoomSummary> =
     rooms.filter { !it.isTombstoned }
-        .mapNotNull { room -> activity(room)?.let { room to it } }
+        .mapNotNull { room -> room.lastActivity?.let { room to it } }
         .sortedByDescending { it.second }
         .take(RECENT_LIMIT)
         .map { it.first }
