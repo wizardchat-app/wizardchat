@@ -99,6 +99,7 @@ fun VoiceRoomSheet(roomId: String, onDismiss: () -> Unit, onOpenCall: () -> Unit
                 .fillMaxWidth()
                 .then(if (tall) Modifier.fillMaxHeight() else Modifier)
                 .onGloballyPositioned { coordinates ->
+                    if (!tall) return@onGloballyPositioned
                     val root = coordinates.findRootCoordinates()
                     val bottom = root.localBoundingBoxOf(coordinates, clipBounds = false).bottom
                     hidden = (bottom - root.size.height + navBar).roundToInt().coerceAtLeast(0)
