@@ -77,12 +77,12 @@ fun YouTubeConsentDialog(onPlay: () -> Unit, onDismiss: () -> Unit) {
         text = { Text(tr("call.watchTogether.consentBody"), style = wizardFont(WZ.FontSize.md), color = theme.textMuted) },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(tr("common.cancel"), color = theme.control, style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold))
+                Text(tr("common.cancel"), color = theme.accent, style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold))
             }
         },
         confirmButton = {
             TextButton(onClick = onPlay) {
-                Text(tr("timeline.playVideo"), color = theme.control, style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold))
+                Text(tr("timeline.playVideo"), color = theme.accent, style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold))
             }
         },
     )

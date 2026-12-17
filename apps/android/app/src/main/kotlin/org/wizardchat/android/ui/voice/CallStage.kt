@@ -1,5 +1,7 @@
 package org.wizardchat.android.ui.voice
 
+import org.wizardchat.android.ui.ActionSheetHeader
+import org.wizardchat.android.ui.WizardActionSheet
 import org.wizardchat.android.ui.WizardSwitch
 import android.os.Handler
 import android.os.Looper
@@ -885,8 +887,7 @@ private fun PersonTile(
                 PhIcon("camera-rotate", size = if (pip) WZ.SizeIcon.xs else WZ.SizeIcon.md, tint = Color.White)
             }
         }
-        WizardMenu(
-            showMenu,
+        if (showMenu) WizardActionSheet(
             { showMenu = false },
             listOf(
                 if (participant.locallyMuted) {
@@ -896,7 +897,7 @@ private fun PersonTile(
                 },
                 MenuItem(tr("call.volume"), "sliders") { onVolume() },
             ),
-        )
+        ) { ActionSheetHeader(label) }
     }
 }
 

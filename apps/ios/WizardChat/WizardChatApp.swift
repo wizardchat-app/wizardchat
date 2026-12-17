@@ -110,6 +110,7 @@ struct WizardChatApp: App {
     }
 
     private func onLoginChanged() async {
+        prefs.loadChatBackground(for: session.state == .loggedIn ? session.userId : nil)
         notifier.stop()
         calls.stopWatchingIncoming()
         calls.leave()

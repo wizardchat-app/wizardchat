@@ -27,6 +27,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import org.wizardchat.android.ui.settings.ChatBackground
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -52,6 +53,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import org.wizardchat.android.ui.ActionSheetRow
+import org.wizardchat.android.ui.WizardSheet
+import org.wizardchat.android.ui.ActionSheetDivider
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.InlineTextContent
@@ -522,7 +527,9 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
     )
     CompositionLocalProvider(LocalThreadUnreads provides threadUnreads, LocalMediaViewerActions provides viewerActions, LocalMediaTimeline provides timeline) {
     val composerOverlay = remember { ComposerOverlay() }
-    Column(Modifier.fillMaxSize().background(theme.bgSecondary)) {
+    Box(Modifier.fillMaxSize()) {
+    ChatBackground(Modifier.matchParentSize())
+    Column(Modifier.fillMaxSize()) {
         RoomTopBar(room, onBack, onShowSettings = { showSettings = true }, onCall = ::startCall,
             inCall = room.inCall || calls.isInCall(room.id),
             inThread = threadRoot != null, onShowThreads = { showThreads = true },
@@ -625,6 +632,7 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
                 )
             }
         }
+    }
     }
     }
 
@@ -1764,93 +1772,103 @@ private fun DeletedLabel(icon: String, text: String, scale: Float) {
 @Composable
 private fun MessageMenu(entry: ChatEntry, actions: MessageActions?, onDismiss: () -> Unit) {
     val eventId = entry.eventId
-    DropdownMenu(expanded = true, onDismissRequest = onDismiss, containerColor = theme.bgTertiary) {
-        fun run(action: () -> Unit) {
-            onDismiss()
-            action()
-        }
+    WizardSheet(onDismiss, containerColor = theme.bgSecondary) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = WZ.Space.space6)) {
+            fun run(action: () -> Unit) {
+                onDismiss()
+                action()
+            }
 
-        @Composable
-        fun item(label: String, icon: String, destructive: Boolean = false, action: () -> Unit) {
-            val color = if (destructive) theme.danger else theme.textPrimary
-            DropdownMenuItem(
-                text = { Text(label, style = wizardFont(WZ.FontSize.lg), color = color) },
-                leadingIcon = { PhIcon(icon, tint = color) },
-                onClick = { run(action) },
-            )
-        }
-        if (actions != null && entry.itemKey != null) {
-            if (actions.canReact) Row(
-                Modifier.padding(horizontal = WZ.Space.space3, vertical = WZ.Space.space2),
-                horizontalArrangement = Arrangement.spacedBy(WZ.Space.space1),
-            ) {
-                val recentEmoji = RecentEmoji.shared
-                val mine = entry.reactions.filter { it.reactedByMe }.map { it.key }.toSet()
-                recentEmoji.quickReactions.forEach { emoji ->
-                    val reacted = emoji in mine
+            @Composable
+            fun item(label: String, icon: String, destructive: Boolean = false, action: () -> Unit) =
+                ActionSheetRow(label, icon, destructive) { run(action) }
+
+            @Composable
+            fun divider() = ActionSheetDivider()
+
+            if (actions != null && entry.itemKey != null) {
+                if (actions.canReact) Row(
+                    Modifier.fillMaxWidth().padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space3),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    val recentEmoji = RecentEmoji.shared
+                    val mine = entry.reactions.filter { it.reactedByMe }.map { it.key }.toSet()
+                    recentEmoji.quickReactions.forEach { emoji ->
+                        val reacted = emoji in mine
+                        Box(
+                            Modifier
+                                .size(WZ.Space.space10)
+                                .clip(CircleShape)
+                                .background(if (reacted) theme.accent.copy(alpha = 0.18f) else Color.Transparent)
+                                .border(WZ.BorderWidth.thin, if (reacted) theme.accent else Color.Transparent, CircleShape)
+                                .semantics { selected = reacted }
+                                .clickable {
+                                    run {
+                                        recentEmoji.use(emoji, Emoji.labelOf(emoji))
+                                        actions.react(emoji, entry)
+                                    }
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(emoji, fontSize = WZ.SizeIcon.xl.value.sp)
+                        }
+                    }
                     Box(
                         Modifier
                             .size(WZ.Space.space10)
                             .clip(CircleShape)
-                            .background(if (reacted) theme.accent.copy(alpha = 0.18f) else Color.Transparent)
-                            .border(WZ.BorderWidth.thin, if (reacted) theme.accent else Color.Transparent, CircleShape)
-                            .semantics { selected = reacted }
-                            .clickable {
-                                run {
-                                    recentEmoji.use(emoji, Emoji.labelOf(emoji))
-                                    actions.react(emoji, entry)
-                                }
-                            },
+                            .background(theme.fill)
+                            .clickable { run { actions.moreReactions(entry) } }
+                            .semantics { contentDescription = L10n.format("timeline.addReaction") },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(emoji, fontSize = WZ.SizeIcon.xl.value.sp)
+                        PhIcon("smiley", size = WZ.SizeIcon.lg, tint = theme.textSecondary)
+                    }
+                }
+                if (actions.canReact) divider()
+                if (entry.canBeRepliedTo) item(tr("timeline.reply"), "arrow-bend-up-left") { actions.reply(entry) }
+                val openThread = actions.openThread
+                if (entry.canBeRepliedTo && openThread != null) item(tr("timeline.replyInThread"), "chat-dots") { openThread(entry) }
+                if (eventId != null && actions.canPin) {
+                    val pinned = eventId in actions.pinnedIds
+                    item(if (pinned) tr("timeline.unpin") else tr("timeline.pin"), if (pinned) "push-pin-slash" else "push-pin") {
+                        actions.togglePin(entry)
+                    }
+                }
+                if (actions.canSendMessage && entry.isOwn && entry.isEditable && entry.editableText != null) {
+                    item(tr("common.edit"), "pencil-simple") { actions.edit(entry) }
+                }
+                divider()
+            }
+            val copyableText = entry.copyableText
+            if (copyableText != null) {
+                item(tr("timeline.copyText"), "copy") { copyToClipboard(copyableText) }
+                if (actions != null) item(tr("timeline.selectText"), "text-aa") { actions.selectText(copyableText) }
+            }
+            val attachment = entry.attachment
+            val loader = LocalMedia.current
+            if (attachment != null && loader != null && (canSaveToDownloads || entry.kind is ChatEntry.Kind.Image)) {
+                val context = LocalContext.current
+                val scope = rememberCoroutineScope()
+                item(tr("common.download"), "download-simple") {
+                    scope.launch {
+                        val file = runCatching { loader.file(attachment.source, attachment.filename) }.getOrNull()
+                        if (file == null) CopyToast.show(L10n.format("common.somethingWentWrong")) else downloadMedia(context, attachment, file)
                     }
                 }
             }
-            if (actions.canReact) HorizontalDivider(color = theme.border)
-            if (entry.canBeRepliedTo) item(tr("timeline.reply"), "arrow-bend-up-left") { actions.reply(entry) }
-            val openThread = actions.openThread
-            if (entry.canBeRepliedTo && openThread != null) item(tr("timeline.replyInThread"), "chat-dots") { openThread(entry) }
-            if (actions.canReact) item(tr("timeline.addReaction"), "smiley") { actions.moreReactions(entry) }
-            if (eventId != null && actions.canPin) {
-                val pinned = eventId in actions.pinnedIds
-                item(if (pinned) tr("timeline.unpin") else tr("timeline.pin"), if (pinned) "push-pin-slash" else "push-pin") {
-                    actions.togglePin(entry)
+            if (actions != null && eventId != null) {
+                item(tr("common.copyLink"), "link-simple") {
+                    copyToClipboard(RoomLinks.eventLink(actions.roomId, eventId, entry.sender), L10n.format("timeline.linkCopied"))
                 }
+                val forward = actions.forward
+                if (forward != null && entry.isForwardable) item(tr("timeline.forward"), "arrow-bend-up-right") { forward(entry) }
+                if (entry.isEdited) item(tr("timeline.editHistory"), "clock-counter-clockwise") { actions.editHistory(entry) }
+                if (LocalPrefs.current.developerMode) item(tr("timeline.viewSource"), "code") { actions.viewSource(entry) }
+                divider()
+                if (!entry.isOwn) item(tr("timeline.report"), "flag", destructive = true) { actions.report(entry) }
+                if ((entry.isOwn && (actions.canRedactOwn || entry.eventId == null)) || actions.canRedactOthers) item(tr("common.delete"), "trash", destructive = true) { actions.delete(entry) }
             }
-            if (actions.canSendMessage && entry.isOwn && entry.isEditable && entry.editableText != null) {
-                item(tr("common.edit"), "pencil-simple") { actions.edit(entry) }
-            }
-            HorizontalDivider(color = theme.border)
-        }
-        val copyableText = entry.copyableText
-        if (copyableText != null) {
-            item(tr("timeline.copyText"), "copy") { copyToClipboard(copyableText) }
-            if (actions != null) item(tr("timeline.selectText"), "text-aa") { actions.selectText(copyableText) }
-        }
-        val attachment = entry.attachment
-        val loader = LocalMedia.current
-        if (attachment != null && loader != null && (canSaveToDownloads || entry.kind is ChatEntry.Kind.Image)) {
-            val context = LocalContext.current
-            val scope = rememberCoroutineScope()
-            item(tr("common.download"), "download-simple") {
-                scope.launch {
-                    val file = runCatching { loader.file(attachment.source, attachment.filename) }.getOrNull()
-                    if (file == null) CopyToast.show(L10n.format("common.somethingWentWrong")) else downloadMedia(context, attachment, file)
-                }
-            }
-        }
-        if (actions != null && eventId != null) {
-            item(tr("common.copyLink"), "link-simple") {
-                copyToClipboard(RoomLinks.eventLink(actions.roomId, eventId, entry.sender), L10n.format("timeline.linkCopied"))
-            }
-            val forward = actions.forward
-            if (forward != null && entry.isForwardable) item(tr("timeline.forward"), "arrow-bend-up-right") { forward(entry) }
-            if (entry.isEdited) item(tr("timeline.editHistory"), "clock-counter-clockwise") { actions.editHistory(entry) }
-            if (LocalPrefs.current.developerMode) item(tr("timeline.viewSource"), "code") { actions.viewSource(entry) }
-            HorizontalDivider(color = theme.border)
-            if (!entry.isOwn) item(tr("timeline.report"), "flag", destructive = true) { actions.report(entry) }
-            if ((entry.isOwn && (actions.canRedactOwn || entry.eventId == null)) || actions.canRedactOthers) item(tr("common.delete"), "trash", destructive = true) { actions.delete(entry) }
         }
     }
 }
@@ -1869,7 +1887,7 @@ private fun MenuDialog(title: String, onDismiss: () -> Unit, options: List<Pair<
                         onDismiss()
                         action()
                     }, Modifier.fillMaxWidth()) {
-                        Text(label, style = wizardFont(WZ.FontSize.lg), color = theme.control)
+                        Text(label, style = wizardFont(WZ.FontSize.lg), color = theme.accent)
                     }
                 }
                 destructive?.let { (label, action) ->
@@ -1884,7 +1902,7 @@ private fun MenuDialog(title: String, onDismiss: () -> Unit, options: List<Pair<
         },
         confirmButton = {},
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(tr("common.cancel"), style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold), color = theme.control) }
+            TextButton(onClick = onDismiss) { Text(tr("common.cancel"), style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold), color = theme.accent) }
         },
     )
 }
@@ -1917,7 +1935,7 @@ internal fun ReportDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(tr("common.cancel"), style = wizardFont(WZ.FontSize.lg), color = theme.control) }
+            TextButton(onClick = onDismiss) { Text(tr("common.cancel"), style = wizardFont(WZ.FontSize.lg), color = theme.accent) }
         },
     )
 }

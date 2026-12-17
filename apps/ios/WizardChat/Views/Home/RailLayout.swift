@@ -137,7 +137,7 @@ struct RailLayout<RoomContent: View>: View {
             }
         }
         .background(theme.bgSecondary.ignoresSafeArea())
-        .fullScreenCover(isPresented: $showSettings) { SettingsView() }
+        .fullScreenCover(isPresented: $showSettings) { SettingsView().preferredColorScheme(theme.colorScheme) }
         .fullScreenCover(isPresented: $showSearch) { RailSearchView(roomList: roomList, onRoute: onRoute) }
         .sheet(isPresented: $showProfile, onDismiss: {
             guard settingsAfterProfile else { return }

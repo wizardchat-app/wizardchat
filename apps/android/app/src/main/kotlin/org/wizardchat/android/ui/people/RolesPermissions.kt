@@ -316,7 +316,7 @@ internal fun RolesPermissionsScreen(roomId: String, onBack: () -> Unit) {
             },
             dismissButton = {
                 TextButton(onClick = { customRow = null }) {
-                    Text(tr("common.cancel"), color = theme.control, style = wizardFont(WZ.FontSize.lg))
+                    Text(tr("common.cancel"), color = theme.accent, style = wizardFont(WZ.FontSize.lg))
                 }
             },
         )

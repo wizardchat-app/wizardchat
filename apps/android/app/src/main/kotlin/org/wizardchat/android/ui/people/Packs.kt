@@ -1,5 +1,7 @@
 package org.wizardchat.android.ui.people
 
+import org.wizardchat.android.ui.ActionSheetHeader
+import org.wizardchat.android.ui.WizardActionSheet
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -55,6 +57,7 @@ import org.wizardchat.android.ui.BarTextButton
 import org.wizardchat.android.ui.GroupedSection
 import org.wizardchat.android.ui.L10n
 import org.wizardchat.android.ui.MenuItem
+import org.wizardchat.android.ui.ConfirmDialog
 import org.wizardchat.android.ui.PhIcon
 import org.wizardchat.android.ui.RowDivider
 import org.wizardchat.android.ui.WizardMenu
@@ -65,6 +68,9 @@ import org.wizardchat.android.ui.tr
 import org.wizardchat.tokens.WZ
 
 internal const val PACK_TYPE = "im.ponies.room_emotes"
+
+private fun JsonObject.hasPack() =
+    (this["pack"] as? JsonObject)?.isNotEmpty() == true || (this["images"] as? JsonObject)?.isNotEmpty() == true
 
 internal fun packDisplayName(content: JsonObject, key: String): String =
     (content["pack"] as? JsonObject)?.get("display_name").string ?: key.ifEmpty { L10n.format("room.settings.emojis.roomPack") }
@@ -82,7 +88,7 @@ internal fun RoomPacksScreen(roomId: String, onBack: () -> Unit, onOpenPack: (ke
 
     suspend fun load() {
         packs = session.stateEvents(PACK_TYPE, roomId)
-            .filter { it.second.isNotEmpty() }
+            .filter { it.second.hasPack() }
             .sortedBy { packDisplayName(it.second, it.first) }
         canEdit = session.canSendState(PACK_TYPE, roomId)
         loaded = true
@@ -161,6 +167,7 @@ internal fun PackEditorScreen(roomId: String, stateKey: String, initial: JsonObj
     var newCode by remember { mutableStateOf("") }
     var menuFor by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    var confirmDelete by remember { mutableStateOf(false) }
 
     val pack = content["pack"] as? JsonObject ?: JsonObject(emptyMap())
     val allImages = content["images"] as? JsonObject ?: JsonObject(emptyMap())
@@ -232,15 +239,28 @@ internal fun PackEditorScreen(roomId: String, stateKey: String, initial: JsonObj
         if (code.isEmpty() || code == old) return
         val image = allImages[old] as? JsonObject ?: return
         withImages {
-            remove(old)
+            this.remove(old)
             this[code] = JsonObject(image + ("body" to JsonPrimitive(code)))
         }
         save()
     }
 
     fun remove(code: String) {
-        withImages { remove(code) }
+        withImages { this.remove(code) }
         save()
+    }
+
+    fun deletePack() {
+        scope.launch {
+            try {
+                val empty = buildJsonObject { put("images", JsonObject(emptyMap())) }
+                for (type in listOf(PACK_TYPE, "m.room.image_pack")) session.setStateEvent(type, stateKey, empty, roomId)
+                ImagePacks.forget()
+                onBack()
+            } catch (e: Exception) {
+                error = L10n.format("common.saveFailed", errorText(e))
+            }
+        }
     }
 
     SheetPage {
@@ -290,8 +310,7 @@ internal fun PackEditorScreen(roomId: String, stateKey: String, initial: JsonObj
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                 }
-                                WizardMenu(
-                                    menuFor == code,
+                                if (menuFor == code) WizardActionSheet(
                                     { menuFor = null },
                                     listOf(
                                         MenuItem(tr("common.rename"), "pencil-simple") {
@@ -300,7 +319,7 @@ internal fun PackEditorScreen(roomId: String, stateKey: String, initial: JsonObj
                                         },
                                         MenuItem(tr("common.remove"), "trash", destructive = true) { remove(code) },
                                     ),
-                                )
+                                ) { ActionSheetHeader(":$code:") }
                             }
                         }
                         if (canEdit) {
@@ -332,7 +351,24 @@ internal fun PackEditorScreen(roomId: String, stateKey: String, initial: JsonObj
                 }
             }
             item { ErrorText(error) }
+            if (canEdit) {
+                item {
+                    GroupedSection {
+                        ActionRow(tr("room.settings.emojis.deletePack"), "trash", { confirmDelete = true }, color = theme.danger)
+                    }
+                }
+            }
         }
+    }
+
+    if (confirmDelete) {
+        ConfirmDialog(
+            tr("room.settings.emojis.deletePack"),
+            tr("room.settings.emojis.deletePack"),
+            onConfirm = ::deletePack,
+            onDismiss = { confirmDelete = false },
+            message = L10n.format("room.settings.emojis.deletePackConfirm", packDisplayName(content, stateKey)),
+        )
     }
 
     renaming?.let { old ->

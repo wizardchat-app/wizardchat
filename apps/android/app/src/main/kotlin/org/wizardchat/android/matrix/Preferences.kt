@@ -1,13 +1,18 @@
 package org.wizardchat.android.matrix
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.os.LocaleListCompat
+import java.io.File
 import org.wizardchat.android.R
 import org.wizardchat.android.ui.theme.ThemeMode
 import kotlinx.coroutines.MainScope
@@ -35,10 +40,13 @@ enum class PresenceOverride { auto, online, unavailable, offline }
 enum class TimeFormat { automatic, twelveHour, twentyFourHour }
 enum class RoleColorMode { names, dot, user, off }
 enum class AvatarPlaceholderStyle { hat, letter }
+enum class ChatBackgroundStyle { default, hats, photo }
 
 /** Settings on this device, and the ones synced through account data */
 class AppPreferences(context: Context) {
     private val defaults = context.getSharedPreferences("preferences", Context.MODE_PRIVATE)
+    private val filesDir = context.filesDir
+    private var chatBackgroundAccount: String? = null
     val languages: List<String> = context.resources.getStringArray(R.array.app_languages).toList()
 
     // Per device like the system's light and dark mode
@@ -93,6 +101,49 @@ class AppPreferences(context: Context) {
     var mirrorRtl by pref(defaults.getBoolean("mirrorRtl", true)) { putBoolean("mirrorRtl", it) }
     var developerMode by pref(defaults.getBoolean("developerMode", false)) { putBoolean("developerMode", it) }
     var pushToTalk by pref(defaults.getBoolean("pushToTalk", false)) { putBoolean("pushToTalk", it) }
+    var chatBackground by pref(ChatBackgroundStyle.default) { style ->
+        chatBackgroundAccount?.let { putString("chatBackground.$it", style.name) }
+    }
+    var chatBackgroundDim by pref(0.4f) { dim -> chatBackgroundAccount?.let { putFloat("chatBackgroundDim.$it", dim) } }
+    var chatBackgroundPattern by pref(0.12f) { alpha -> chatBackgroundAccount?.let { putFloat("chatBackgroundPattern.$it", alpha) } }
+    var chatBackgroundImage by mutableStateOf<ImageBitmap?>(null)
+        private set
+
+    fun loadChatBackground(userId: String?) {
+        if (userId == chatBackgroundAccount) return
+        chatBackgroundAccount = null
+        chatBackground = userId?.let { id ->
+            ChatBackgroundStyle.entries.firstOrNull { it.name == defaults.getString("chatBackground.$id", null) }
+        } ?: ChatBackgroundStyle.default
+        chatBackgroundDim = userId?.let { defaults.getFloat("chatBackgroundDim.$it", 0.4f) } ?: 0.4f
+        chatBackgroundPattern = userId?.let { defaults.getFloat("chatBackgroundPattern.$it", 0.12f) } ?: 0.12f
+        chatBackgroundImage = userId?.let { chatBackgroundFile(it) }?.takeIf { it.exists() }
+            ?.let { runCatching { BitmapFactory.decodeFile(it.path)?.asImageBitmap() }.getOrNull() }
+        chatBackgroundAccount = userId
+    }
+
+    fun forgetChatBackground(userId: String) {
+        defaults.edit().remove("chatBackground.$userId").remove("chatBackgroundDim.$userId").remove("chatBackgroundPattern.$userId").apply()
+        chatBackgroundFile(userId).delete()
+    }
+
+    private fun chatBackgroundFile(userId: String) =
+        File(filesDir, "chat-background-${userId.map { if (it.isLetterOrDigit()) it else '_' }.joinToString("")}.jpg")
+
+    fun setChatBackgroundPhoto(image: Bitmap) {
+        val file = chatBackgroundFile(chatBackgroundAccount ?: throw IllegalStateException("No account"))
+        val temp = File(filesDir, "chat-background.tmp")
+        temp.outputStream().use { image.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+        if (!temp.renameTo(file)) throw java.io.IOException("Couldn't move ${temp.name}")
+        chatBackgroundImage = image.asImageBitmap()
+        chatBackground = ChatBackgroundStyle.photo
+    }
+
+    fun removeChatBackgroundPhoto() {
+        chatBackgroundAccount?.let { chatBackgroundFile(it).delete() }
+        chatBackgroundImage = null
+        chatBackground = ChatBackgroundStyle.default
+    }
     var verifySkippedDevice by pref(defaults.getString("verifySkippedDevice", "") ?: "") {
         putString("verifySkippedDevice", it)
     }

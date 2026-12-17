@@ -1,5 +1,6 @@
 package org.wizardchat.android.ui.room
 
+import org.wizardchat.android.ui.WizardActionSheet
 import android.graphics.Bitmap
 import android.graphics.drawable.Drawable
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -905,7 +906,7 @@ private fun MediaGrid(model: TimelineModel, actions: MediaViewerActions) {
                 var menu by remember { mutableStateOf(false) }
                 Box(Modifier.aspectRatio(1f).combinedClickable(onLongClick = { menu = true }) { openId = item.id }) {
                     MediaThumb(item.media, item.isVideo)
-                    WizardMenu(menu, { menu = false }, entryMenuItems(entry, actions, item.media))
+                    if (menu) WizardActionSheet({ menu = false }, entryMenuItems(entry, actions, item.media))
                 }
             }
         }
@@ -1030,7 +1031,7 @@ private fun DocRow(entry: ChatEntry, media: ChatEntry.MediaContent, actions: Med
                 )
             }
         }
-        WizardMenu(menu, { menu = false }, entryMenuItems(entry, actions, media))
+        if (menu) WizardActionSheet({ menu = false }, entryMenuItems(entry, actions, media))
     }
 }
 
@@ -1082,11 +1083,7 @@ private fun LinksList(model: TimelineModel, actions: MediaViewerActions) {
                         )
                     }
                 }
-                WizardMenu(
-                    menu,
-                    { menu = false },
-                    entryMenuItems(entry, actions, url = url),
-                )
+                if (menu) WizardActionSheet({ menu = false }, entryMenuItems(entry, actions, url = url))
             }
         }
         item { LoadMoreFooter(model, items.isEmpty(), "timeline.noLinks", "link-simple") }

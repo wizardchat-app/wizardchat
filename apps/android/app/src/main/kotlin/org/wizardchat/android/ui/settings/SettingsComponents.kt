@@ -25,6 +25,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.runtime.Composable
@@ -50,13 +56,11 @@ import androidx.compose.ui.unit.dp
 import org.wizardchat.android.ui.BarTextButton
 import org.wizardchat.android.ui.GroupedSection
 import org.wizardchat.android.ui.LocalBottomBarInset
-import org.wizardchat.android.ui.MenuItem
 import org.wizardchat.android.ui.PhIcon
 import org.wizardchat.android.ui.PhWeight
 import org.wizardchat.android.ui.RowDivider
 import org.wizardchat.android.ui.SheetTopBar
 import org.wizardchat.android.ui.CloseButton
-import org.wizardchat.android.ui.WizardMenu
 import org.wizardchat.android.ui.WizardTopBar
 import org.wizardchat.android.ui.copyToClipboard
 import org.wizardchat.android.ui.theme.theme
@@ -73,6 +77,7 @@ internal fun SettingsPage(
     title: String,
     onBack: (() -> Unit)?,
     onDone: (() -> Unit)? = null,
+    pinned: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(Modifier.fillMaxSize().background(theme.groupedBackground)) {
@@ -82,6 +87,7 @@ internal fun SettingsPage(
         } else {
             WizardTopBar(title, onBack = onBack, background = theme.groupedBackground)
         }
+        pinned?.invoke()
         Column(
             Modifier
                 .weight(1f)
@@ -227,7 +233,6 @@ internal fun CheckRow(label: String, checked: Boolean, onCheckedChange: (Boolean
     }
 }
 
-/** A menu picker with its current choice at the end */
 @Composable
 internal fun <T> PickerRow(
     label: String,
@@ -239,25 +244,63 @@ internal fun <T> PickerRow(
 ) {
     var open by remember { mutableStateOf(false) }
     RowFrame(onClick = { open = true }, enabled = enabled) {
-        Box(Modifier.weight(1f)) {
-            Column(verticalArrangement = Arrangement.spacedBy(WZ.Space.space1)) {
-                Text(label, style = wizardFont(WZ.FontSize.lg), color = theme.textPrimary)
-                Text(
-                    options.firstOrNull { it.first == selection }?.second ?: "",
-                    style = wizardFont(WZ.FontSize.sm),
-                    color = theme.textSecondary,
-                    maxLines = 1,
-                )
-                if (note != null) Text(note, style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
-            }
-            WizardMenu(
-                open,
-                { open = false },
-                options.map { (value, title) ->
-                    MenuItem(title, checked = value == selection) { onSelect(value) }
-                },
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(WZ.Space.space1)) {
+            Text(label, style = wizardFont(WZ.FontSize.lg), color = theme.textPrimary)
+            Text(
+                options.firstOrNull { it.first == selection }?.second ?: "",
+                style = wizardFont(WZ.FontSize.md),
+                color = theme.textMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
+    }
+    if (open) {
+        AlertDialog(
+            onDismissRequest = { open = false },
+            containerColor = theme.bgTertiary,
+            title = { Text(label, style = wizardFont(WZ.FontSize.xl, FontWeight.SemiBold), color = theme.textPrimary) },
+            text = {
+                Column(Modifier.selectableGroup()) {
+                    if (note != null) {
+                        Text(
+                            note,
+                            Modifier.padding(bottom = WZ.Space.space4),
+                            style = wizardFont(WZ.FontSize.md),
+                            color = theme.textMuted,
+                        )
+                    }
+                    options.forEach { (value, title) ->
+                        val checked = value == selection
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = WZ.Space.space11)
+                                .clip(RoundedCornerShape(WZ.Radius.md))
+                                .selectable(checked, role = Role.RadioButton) {
+                                    open = false
+                                    if (!checked) onSelect(value)
+                                },
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4),
+                        ) {
+                            RadioButton(
+                                checked,
+                                onClick = null,
+                                colors = RadioButtonDefaults.colors(selectedColor = theme.accent, unselectedColor = theme.textMuted),
+                            )
+                            Text(title, style = wizardFont(WZ.FontSize.lg), color = theme.textPrimary)
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { open = false }) {
+                    Text(tr("common.cancel"), color = theme.accent, style = wizardFont(WZ.FontSize.lg))
+                }
+            },
+        )
     }
 }
 

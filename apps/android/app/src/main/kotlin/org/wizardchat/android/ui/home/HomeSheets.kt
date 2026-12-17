@@ -1,5 +1,7 @@
 package org.wizardchat.android.ui.home
 
+import org.wizardchat.android.ui.ActionSheetHeader
+import org.wizardchat.android.ui.WizardActionSheet
 import kotlin.math.roundToInt
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.platform.LocalDensity
@@ -206,7 +208,13 @@ private fun SpaceGridItem(space: SpaceSummary, unread: UnreadState, menuItems: L
         SpaceTile(space.name, unread, Modifier.combinedClickable(onClick = onOpen, onLongClick = { menuOpen = true })) {
             Avatar(space.name, space.avatarUrl, WZ.SizeAvatar.xl, cornerRadius = WZ.Radius.xl, initial = true, id = space.id)
         }
-        WizardMenu(menuOpen, { menuOpen = false }, menuItems)
+        if (menuOpen) {
+            WizardActionSheet({ menuOpen = false }, menuItems) {
+                ActionSheetHeader(space.name) {
+                    Avatar(space.name, space.avatarUrl, WZ.SizeAvatar.md, cornerRadius = WZ.Radius.lg, initial = true, id = space.id)
+                }
+            }
+        }
     }
 }
 

@@ -71,6 +71,8 @@ internal enum class SettingsPageId(val titleKey: String, val icon: String) {
     developer("developer.title", "wrench"),
     about("settings.about.title", "info"),
     accounts("settings.accounts.switch", "users"),
+    chatAppearance("settings.appearance.chat", "chat-text"),
+    appLayout("settings.appearance.appLayout", "squares-four"),
 }
 
 private val stackSaver = Saver<List<SettingsPageId>, ArrayList<String>>(
@@ -86,6 +88,7 @@ private val stackSaver = Saver<List<SettingsPageId>, ArrayList<String>>(
 internal fun SettingsScreen(isTab: Boolean, onDismiss: (() -> Unit)? = null, start: SettingsPageId? = null) {
     // Saveable so a language switch (which recreates the activity) stays on its page
     var stack by rememberSaveable(stateSaver = stackSaver) { mutableStateOf(listOfNotNull(start)) }
+    HoldsLayout()
     val pop = { stack = stack.dropLast(1) }
 
     PredictiveBackStack(stack, pop, "settings") { path ->
@@ -98,7 +101,7 @@ internal fun SettingsScreen(isTab: Boolean, onDismiss: (() -> Unit)? = null, sta
             SettingsPageId.soundboard -> org.wizardchat.android.ui.voice.SoundboardSettings(pop)
             SettingsPageId.notifications -> NotificationSettingsPage(pop)
             SettingsPageId.voiceVideo -> VoiceVideoSettings(pop)
-            SettingsPageId.appearance -> AppearanceSettings(pop)
+            SettingsPageId.appearance -> AppearanceSettings(pop) { stack = stack + it }
             SettingsPageId.accessibility -> AccessibilitySettings(pop)
             SettingsPageId.language -> LanguageSettings(pop)
             SettingsPageId.sessions -> SessionsSettings(pop)
@@ -106,6 +109,8 @@ internal fun SettingsScreen(isTab: Boolean, onDismiss: (() -> Unit)? = null, sta
             SettingsPageId.developer -> DeveloperSettings(pop)
             SettingsPageId.about -> AboutSettings(pop)
             SettingsPageId.accounts -> AccountsPage(pop)
+            SettingsPageId.chatAppearance -> ChatAppearanceSettings(pop)
+            SettingsPageId.appLayout -> AppLayoutSettings(pop)
         }
     }
 }
@@ -213,7 +218,8 @@ fun InterfaceSettingsSheet(onDismiss: () -> Unit) {
     WizardSheet(onDismiss) {
         Box(Modifier.fillMaxWidth().fillMaxHeight(0.92f)) {
             CompositionLocalProvider(LocalBottomBarInset provides WZ.Space.space0) {
-                AppearanceSettings(onBack = null, onDone = onDismiss, jumpToInterface = true)
+                HoldsLayout()
+                AppLayoutSettings(onBack = null, onDone = onDismiss)
             }
         }
     }
