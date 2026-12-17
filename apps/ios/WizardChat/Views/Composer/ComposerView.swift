@@ -39,6 +39,7 @@ struct ComposerView: View {
     @State private var showFiles = false
     @State private var showPoll = false
     @State private var showLocation = false
+    @State private var confirmingLeave = false
     @StateObject private var recorder = VoiceRecorder()
     @State private var sent = 0
     @State private var focused = false
@@ -182,6 +183,17 @@ struct ComposerView: View {
                 await timeline.sendLocation(latitude: lat, longitude: lon, description: note,
                                             replyTo: replyTo?.eventId)
                 replyTo = nil
+            }
+        }
+        .confirmationDialog(L10n.format("room.info.leaveConfirm", "\(room.displayName)"), isPresented: $confirmingLeave, titleVisibility: .visible) {
+            Button(String(localized: "common.leave"), role: .destructive) {
+                Task {
+                    do {
+                        try await timeline.client.leave(roomId: room.id)
+                    } catch {
+                        timeline.sendError = readableError(error)
+                    }
+                }
             }
         }
     }
@@ -782,7 +794,11 @@ struct ComposerView: View {
         replyTo = nil
         if text.hasPrefix("/"), !text.hasPrefix("//"),
            let result = await SlashCommand.run(Self.withoutEmoteMarks(text), timeline: timeline, session: session, replyTo: reply) {
-            if case .unknown = result { await send(text, replyTo: reply) }
+            switch result {
+            case .unknown: await send(text, replyTo: reply)
+            case .confirmLeave: confirmingLeave = true
+            case .handled: break
+            }
             return
         }
         await send(text.hasPrefix("//") ? String(text.dropFirst()) : text, replyTo: reply)

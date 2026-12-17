@@ -122,8 +122,10 @@ import org.wizardchat.android.matrix.PacksStore
 import org.wizardchat.android.matrix.TimelineModel
 import org.wizardchat.android.matrix.displayName
 import org.wizardchat.android.matrix.emoticons
+import org.wizardchat.android.matrix.readableError
 import org.wizardchat.android.matrix.text
 import org.wizardchat.android.ui.Avatar
+import org.wizardchat.android.ui.ConfirmDialog
 import org.wizardchat.android.ui.L10n
 import org.wizardchat.android.ui.MenuItem
 import org.wizardchat.android.ui.PhIcon
@@ -203,6 +205,7 @@ fun ComposerView(
     var clipboardHasImages by remember { mutableStateOf(false) }
     var showPoll by remember { mutableStateOf(false) }
     var showLocation by remember { mutableStateOf(false) }
+    var confirmingLeave by remember { mutableStateOf(false) }
     val recorder = remember { VoiceRecorder(context.applicationContext, scope) }
     var focused by remember { mutableStateOf(false) }
     // The formatting bar stays open, picked from the + menu (it also shows while text is selected)
@@ -450,7 +453,11 @@ fun ComposerView(
         if (message.startsWith("/") && !message.startsWith("//")) {
             val result = SlashCommand.run(message.withoutEmoteMarks(), timeline, session, reply)
             if (result != null) {
-                if (result == SlashCommand.Result.unknown) send(message, reply)
+                when (result) {
+                    SlashCommand.Result.unknown -> send(message, reply)
+                    SlashCommand.Result.confirmLeave -> confirmingLeave = true
+                    SlashCommand.Result.handled -> {}
+                }
                 return
             }
         }
@@ -704,6 +711,20 @@ fun ComposerView(
                 onReplyToChange(null)
             },
             onDismiss = { showLocation = false },
+        )
+    }
+    if (confirmingLeave) {
+        ConfirmDialog(
+            title = L10n.format("room.info.leaveConfirm", room.displayName),
+            confirmLabel = tr("common.leave"),
+            onConfirm = {
+                confirmingLeave = false
+                scope.launch {
+                    runCatching { timeline.client.leave(room.id) }
+                        .onFailure { timeline.sendError = readableError(it) }
+                }
+            },
+            onDismiss = { confirmingLeave = false },
         )
     }
 }

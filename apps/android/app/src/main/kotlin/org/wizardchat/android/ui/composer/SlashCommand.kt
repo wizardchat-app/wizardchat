@@ -7,7 +7,7 @@ import org.wizardchat.android.ui.L10n
 
 /** A `/command` the composer understands */
 data class SlashCommand(val name: String, val description: String) {
-    enum class Result { handled, unknown }
+    enum class Result { handled, unknown, confirmLeave }
 
     companion object {
         val all: List<SlashCommand>
@@ -60,7 +60,7 @@ data class SlashCommand(val name: String, val description: String) {
                         timeline.send(message, html = span, replyTo = replyTo)
                     }
                     "join" -> joinTarget(args).let { (target, via) -> client.join(target, via) }
-                    "part" -> client.leave(roomId)
+                    "part" -> return Result.confirmLeave
                     "invite" -> client.invite(roomId, firstWord().first)
                     "kick" -> firstWord().let { (user, reason) -> client.kick(roomId, user, reason) }
                     "ban" -> firstWord().let { (user, reason) -> client.ban(roomId, user, reason) }
