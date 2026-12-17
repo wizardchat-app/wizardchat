@@ -1297,7 +1297,7 @@ private fun MessageContent(entry: ChatEntry, actions: MessageActions?, isPrivate
             ) {
                 TextContent(
                     entry,
-                    linkOnAccent = isClassic && entry.isOwn && (theme.isDark || theme.ownLinksMatchText),
+                    linkOnAccent = isClassic && entry.isOwn && (theme.isDark || theme.hasSolidOwnBubble),
                     onMention = actions?.openProfile,
                     onRoomLink = actions?.openRoomLink,
                     onEditHistory = actions?.let { { it.editHistory(entry) } },
@@ -1307,64 +1307,95 @@ private fun MessageContent(entry: ChatEntry, actions: MessageActions?, isPrivate
         return
     }
     val captionStyle = wizardFont(WZ.FontSize.lg * scale)
-    when (val kind = entry.kind) {
-        is ChatEntry.Kind.Image -> Column(verticalArrangement = Arrangement.spacedBy(WZ.Space.space2)) {
-            if (entry.galleryItems.size >= 2) {
-                GalleryGridView(entry.galleryItems, isPrivateRoom)
-            } else {
-                ImageMessageView(kind.media, entry, isPrivateRoom = isPrivateRoom, spoiler = entry.mediaSpoiler)
+    val caption = when (val kind = entry.kind) {
+        is ChatEntry.Kind.Image -> kind.media.caption
+        is ChatEntry.Kind.Video -> kind.media.caption
+        is ChatEntry.Kind.File -> kind.media.caption
+        is ChatEntry.Kind.Gallery -> kind.caption
+        else -> null
+    }
+    // Media with a caption is one message, so in Classic it gets a bubble, as on web
+    val framed = prefs.messageLayout == MessageLayout.classic && caption != null
+    // Only the caption and cards take the bubble's colours: overlays on pictures keep the theme's
+    val bubbleTheme = if (framed && entry.isOwn) theme.ownBubble else theme
+    val linkOnAccent = framed && entry.isOwn && (theme.isDark || theme.hasSolidOwnBubble)
+    val inBubble: @Composable (@Composable () -> Unit) -> Unit = { content ->
+        CompositionLocalProvider(LocalTheme provides bubbleTheme, content = content)
+    }
+    val media: @Composable () -> Unit = {
+        when (val kind = entry.kind) {
+            is ChatEntry.Kind.Image -> Column(verticalArrangement = Arrangement.spacedBy(WZ.Space.space2)) {
+                if (entry.galleryItems.size >= 2) {
+                    GalleryGridView(entry.galleryItems, isPrivateRoom)
+                } else {
+                    ImageMessageView(kind.media, entry, isPrivateRoom = isPrivateRoom, spoiler = entry.mediaSpoiler)
+                }
+                kind.media.caption?.let { inBubble { CaptionText(it, entry, captionStyle, linkOnAccent, actions?.openProfile) } }
             }
-            kind.media.caption?.let { CaptionText(it, entry, captionStyle, actions?.openProfile) }
-        }
-        is ChatEntry.Kind.Sticker -> ImageMessageView(kind.media, isSticker = true, isPrivateRoom = isPrivateRoom)
-        is ChatEntry.Kind.Video -> Column(verticalArrangement = Arrangement.spacedBy(WZ.Space.space2)) {
-            VideoMessageView(kind.media, entry.mediaSpoiler, entry)
-            kind.media.caption?.let { CaptionText(it, entry, captionStyle, actions?.openProfile) }
-        }
-        is ChatEntry.Kind.Audio -> AudioMessageView(kind.media, kind.isVoice, kind.waveform)
-        is ChatEntry.Kind.File -> Column(verticalArrangement = Arrangement.spacedBy(WZ.Space.space2)) {
-            FileMessageView(kind.media)
-            kind.media.caption?.let { CaptionText(it, entry, captionStyle, actions?.openProfile) }
-        }
-        is ChatEntry.Kind.Location -> LocationMessageView(kind.geoUri, kind.description)
-        is ChatEntry.Kind.Poll -> PollMessageView(
-            kind.poll,
-            entry.isOwn,
-            onVote = { actions?.vote?.invoke(it, entry) },
-            onEnd = { actions?.endPoll?.invoke(entry) },
-        )
-        is ChatEntry.Kind.Gallery -> Column(verticalArrangement = Arrangement.spacedBy(WZ.Space.space2)) {
-            val images = kind.items.filter { it.kind is ChatEntry.Kind.Image }
-            if (images.size >= 2) {
-                GalleryGridView(images, isPrivateRoom)
-            } else {
-                images.firstOrNull()?.let { image ->
-                    ImageMessageView((image.kind as ChatEntry.Kind.Image).media, image, isPrivateRoom = isPrivateRoom, spoiler = image.mediaSpoiler)
+            is ChatEntry.Kind.Sticker -> ImageMessageView(kind.media, isSticker = true, isPrivateRoom = isPrivateRoom)
+            is ChatEntry.Kind.Video -> Column(verticalArrangement = Arrangement.spacedBy(WZ.Space.space2)) {
+                VideoMessageView(kind.media, entry.mediaSpoiler, entry)
+                kind.media.caption?.let { inBubble { CaptionText(it, entry, captionStyle, linkOnAccent, actions?.openProfile) } }
+            }
+            is ChatEntry.Kind.Audio -> AudioMessageView(kind.media, kind.isVoice, kind.waveform)
+            is ChatEntry.Kind.File -> Column(verticalArrangement = Arrangement.spacedBy(WZ.Space.space2)) {
+                inBubble { FileMessageView(kind.media) }
+                kind.media.caption?.let { inBubble { CaptionText(it, entry, captionStyle, linkOnAccent, actions?.openProfile) } }
+            }
+            is ChatEntry.Kind.Location -> LocationMessageView(kind.geoUri, kind.description)
+            is ChatEntry.Kind.Poll -> PollMessageView(
+                kind.poll,
+                entry.isOwn,
+                onVote = { actions?.vote?.invoke(it, entry) },
+                onEnd = { actions?.endPoll?.invoke(entry) },
+            )
+            is ChatEntry.Kind.Gallery -> Column(verticalArrangement = Arrangement.spacedBy(WZ.Space.space2)) {
+                val images = kind.items.filter { it.kind is ChatEntry.Kind.Image }
+                if (images.size >= 2) {
+                    GalleryGridView(images, isPrivateRoom)
+                } else {
+                    images.firstOrNull()?.let { image ->
+                        ImageMessageView((image.kind as ChatEntry.Kind.Image).media, image, isPrivateRoom = isPrivateRoom, spoiler = image.mediaSpoiler)
+                    }
+                }
+                kind.items.filter { it.kind !is ChatEntry.Kind.Image }.forEach { item ->
+                    when (val itemKind = item.kind) {
+                        is ChatEntry.Kind.Video -> VideoMessageView(itemKind.media, item.mediaSpoiler, item)
+                        is ChatEntry.Kind.Audio -> inBubble { AudioMessageView(itemKind.media, itemKind.isVoice, itemKind.waveform) }
+                        is ChatEntry.Kind.File -> inBubble { FileMessageView(itemKind.media) }
+                        else -> {}
+                    }
+                }
+                kind.caption?.let {
+                    inBubble {
+                        TextContent(
+                            entry.copy(kind = ChatEntry.Kind.Message(it, isEmote = false, isNotice = false), isEdited = false),
+                            linkOnAccent = linkOnAccent,
+                            onMention = actions?.openProfile,
+                            onRoomLink = actions?.openRoomLink,
+                        )
+                    }
                 }
             }
-            kind.items.filter { it.kind !is ChatEntry.Kind.Image }.forEach { item ->
-                when (val itemKind = item.kind) {
-                    is ChatEntry.Kind.Video -> VideoMessageView(itemKind.media, item.mediaSpoiler, item)
-                    is ChatEntry.Kind.Audio -> AudioMessageView(itemKind.media, itemKind.isVoice, itemKind.waveform)
-                    is ChatEntry.Kind.File -> FileMessageView(itemKind.media)
-                    else -> {}
-                }
-            }
-            kind.caption?.let {
-                TextContent(
-                    entry.copy(kind = ChatEntry.Kind.Message(it, isEmote = false, isNotice = false), isEdited = false),
-                    linkOnAccent = false,
-                    onMention = actions?.openProfile,
-                    onRoomLink = actions?.openRoomLink,
-                )
-            }
+            else -> {}
         }
-        else -> {}
+    }
+    if (framed) {
+        val bubble = if (entry.isOwn) theme.msgMineBg else theme.msgOtherBg
+        Box(Modifier.background(bubble, RoundedCornerShape(WZ.Radius.xl)).padding(WZ.Space.space4)) { media() }
+    } else {
+        media()
     }
 }
 
 @Composable
-private fun CaptionText(caption: String, entry: ChatEntry, style: TextStyle, onMention: ((String) -> Unit)?) {
+private fun CaptionText(
+    caption: String,
+    entry: ChatEntry,
+    style: TextStyle,
+    linkOnAccent: Boolean,
+    onMention: ((String) -> Unit)?,
+) {
     val prefs = LocalPrefs.current
     Text(
         MessageText.attributed(
@@ -1372,8 +1403,9 @@ private fun CaptionText(caption: String, entry: ChatEntry, style: TextStyle, onM
             prefs.prettifyLinks,
             theme.linkColor,
             mentions = entry.mentions,
-            mentionColors = MentionColors(theme.danger, theme.accent),
+            mentionColors = MentionColors(theme.danger, if (linkOnAccent) theme.onBubblePill else theme.accent),
             onMention = onMention,
+            underlineLinks = linkOnAccent,
         ),
         style = style,
         color = theme.textPrimary,
@@ -1432,7 +1464,7 @@ private fun TextContent(
                     text = style,
                     color = if (kind.isNotice) theme.textMuted else theme.textPrimary,
                     linkColor = theme.linkColor,
-                    mentionColors = MentionColors(theme.danger, if (linkOnAccent) theme.textOnAccent else theme.accent),
+                    mentionColors = MentionColors(theme.danger, if (linkOnAccent) theme.onBubblePill else theme.accent),
                     mentions = entry.mentions,
                     revealSpoilers = spoilersRevealed || entry.spoilers.isEmpty(),
                     prettifyLinks = prefs.prettifyLinks,
@@ -1467,7 +1499,7 @@ private fun TextContent(
                 if (spoilersRevealed) emptyList() else entry.spoilers,
                 theme.textMuted,
                 entry.mentions,
-                MentionColors(theme.danger, if (linkOnAccent) theme.textOnAccent else theme.accent),
+                MentionColors(theme.danger, if (linkOnAccent) theme.onBubblePill else theme.accent),
                 onMention,
                 underlineLinks = linkOnAccent,
                 onRoomLink = onRoomLink,

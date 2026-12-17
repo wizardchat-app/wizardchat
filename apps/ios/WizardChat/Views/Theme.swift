@@ -17,7 +17,7 @@ enum ThemeMode: String, CaseIterable {
 
 extension WZ.Theme {
     static let ordered: [WZ.Theme] = [
-        .carbon, .pewter, .umbra, .eclipse, .cobalt, .prism, .parrot, .hallow, .garnet, .ethereal, .blossom, .opaline, .lapis,
+        .carbon, .pewter, .umbra, .cobalt, .eclipse, .prism, .parrot, .hallow, .garnet, .ethereal, .blossom, .opaline, .lapis,
     ]
 
     static func options(for scheme: ColorScheme) -> [WZ.Theme] { ordered.filter { $0.colorScheme == scheme } }
@@ -307,8 +307,10 @@ struct WizardTheme {
         copy.isOwnBubble = true
         return copy
     }
-    /// Solid bubbles draw links in the text colour, so they need an underline
-    var ownLinksMatchText: Bool { colors.messageMineLink == colors.messageMineText }
+    /// Your own bubble is a solid accent colour. Custom themes tint theirs instead
+    var hasSolidOwnBubble: Bool { custom == nil && id.solidBubbles }
+    /// Mentions and room links on your own bubble. A solid one needs its own accent to stand out
+    var onBubblePill: Color { hasSolidOwnBubble ? accent : textOnAccent }
 
     var bgPrimary: Color { colors.bgApp }
     var bgSecondary: Color { isOwnBubble ? colors.messageMineSurface : colors.bgSurface }
@@ -323,7 +325,7 @@ struct WizardTheme {
     var textSecondary: Color { isOwnBubble ? colors.messageMineSecondary : colors.textSecondary }
     var textMuted: Color { isOwnBubble ? colors.messageMineMuted : colors.textMuted }
     var textDisabled: Color { isOwnBubble ? colors.messageMineFaint : colors.textDisabled }
-    var textOnAccent: Color { colors.textOnAccent }
+    var textOnAccent: Color { isOwnBubble ? colors.messageMineOnAccent : colors.textOnAccent }
     var control: Color { colors.textPrimary }
     var border: Color { isOwnBubble ? colors.messageMineBorder : colors.borderDefault }
     var msgMineBg: Color { colors.messageMine }

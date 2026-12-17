@@ -1854,7 +1854,7 @@ globalStyle(bubbleSelector('a'), {
   textDecoration: 'underline',
 });
 globalStyle(bubbleSelector('a.prettified-link'), {
-  border: `1px solid rgba(${vars.color.accentRgb}, 0.25)`,
+  border: `1px solid color-mix(in srgb, ${vars.color.accent} 25%, transparent)`,
   color: vars.color.link,
   textDecoration: 'none',
 });

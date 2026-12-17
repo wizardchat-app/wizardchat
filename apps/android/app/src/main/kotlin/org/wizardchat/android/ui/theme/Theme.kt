@@ -40,7 +40,7 @@ enum class ThemeMode {
 }
 
 val themeOrder = listOf(
-    WZ.Theme.CARBON, WZ.Theme.PEWTER, WZ.Theme.UMBRA, WZ.Theme.ECLIPSE, WZ.Theme.COBALT, WZ.Theme.PRISM, WZ.Theme.PARROT,
+    WZ.Theme.CARBON, WZ.Theme.PEWTER, WZ.Theme.UMBRA, WZ.Theme.COBALT, WZ.Theme.ECLIPSE, WZ.Theme.PRISM, WZ.Theme.PARROT,
     WZ.Theme.HALLOW, WZ.Theme.GARNET, WZ.Theme.ETHEREAL, WZ.Theme.BLOSSOM, WZ.Theme.OPALINE, WZ.Theme.LAPIS,
 )
 
@@ -243,8 +243,11 @@ class WizardTheme(val id: WZ.Theme, val custom: CustomTheme? = null, private val
     /** The theme as seen from inside your own message bubble */
     val ownBubble: WizardTheme by lazy { WizardTheme(id, custom, isOwnBubble = true) }
 
-    /** Solid bubbles draw links in the text colour, so they need an underline */
-    val ownLinksMatchText get() = colors.messageMineLink == colors.messageMineText
+    /** Your own bubble is a solid accent colour. Custom themes tint theirs instead */
+    val hasSolidOwnBubble get() = custom == null && id.solidBubbles
+
+    /** Mentions on your own bubble. A solid one needs its own accent to stand out */
+    val onBubblePill get() = if (hasSolidOwnBubble) accent else textOnAccent
 
     val bgPrimary get() = colors.bgApp
     val bgSecondary get() = if (isOwnBubble) colors.messageMineSurface else colors.bgSurface
@@ -259,7 +262,7 @@ class WizardTheme(val id: WZ.Theme, val custom: CustomTheme? = null, private val
     val textSecondary get() = if (isOwnBubble) colors.messageMineSecondary else colors.textSecondary
     val textMuted get() = if (isOwnBubble) colors.messageMineMuted else colors.textMuted
     val textDisabled get() = if (isOwnBubble) colors.messageMineFaint else colors.textDisabled
-    val textOnAccent get() = colors.textOnAccent
+    val textOnAccent get() = if (isOwnBubble) colors.messageMineOnAccent else colors.textOnAccent
     val control get() = colors.textPrimary
     val border get() = if (isOwnBubble) colors.messageMineBorder else colors.borderDefault
     val msgMineBg get() = colors.messageMine

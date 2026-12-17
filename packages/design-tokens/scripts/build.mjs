@@ -231,6 +231,12 @@ ${themes.map((t) => `            case .${t.id}: return .${t.scheme}`).join('\n')
             }
         }
 
+        public var solidBubbles: Bool {
+            switch self {
+${themes.map((t) => `            case .${t.id}: return ${Boolean(t.solidBubbles)}`).join('\n')}
+            }
+        }
+
         public var colors: ThemeColors {
             switch self {
 ${themes
@@ -303,11 +309,11 @@ ${kotlinBase}
 ${colorProps.map((p) => `        val ${p}: Color,`).join('\n')}
     )
 
-    enum class Theme(val label: String, val isDark: Boolean, val colors: ThemeColors) {
+    enum class Theme(val label: String, val isDark: Boolean, val solidBubbles: Boolean, val colors: ThemeColors) {
 ${themes
   .map(
     (t) =>
-      `        ${t.id.toUpperCase()}(\n            ${JSON.stringify(t.name)},\n            ${t.scheme === 'dark'},\n            ThemeColors(\n${t.tokens
+      `        ${t.id.toUpperCase()}(\n            ${JSON.stringify(t.name)},\n            ${t.scheme === 'dark'},\n            ${Boolean(t.solidBubbles)},\n            ThemeColors(\n${t.tokens
         .map((tok) => `                ${camel(tok.path.slice(1))} = ${kotlinHex(tok.value)},`)
         .join('\n')}\n            )\n        )`
   )

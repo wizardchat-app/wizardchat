@@ -3,6 +3,7 @@
   "$extensions": {
     "org.wizardchat.theme": {
       "id": "lapis",
+      "solidBubbles": true,
       "name": "Lapis",
       "scheme": "light"
     }
