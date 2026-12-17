@@ -60,9 +60,6 @@ struct WizardChatApp: App {
                             .id(session.userId)
                             .background(CallPictureInPictureSource())
                             .sheet(item: $verificationRequests.presented) { VerificationSheet(model: $0) }
-                            .sheet(isPresented: $session.isAddingAccount, onDismiss: {
-                                Task { await session.cancelBrowserLogin() }
-                            }) { AddAccountSheet() }
                     }
                 }
             }

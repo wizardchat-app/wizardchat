@@ -1587,7 +1587,8 @@
     "accounts": {
       "logoutOf": "Log out of {{name}}",
       "switch": "Switch accounts",
-      "add": "Add account"
+      "add": "Add account",
+      "manageTitle": "Manage accounts"
     },
     "profile": {
       "title": "Profile",

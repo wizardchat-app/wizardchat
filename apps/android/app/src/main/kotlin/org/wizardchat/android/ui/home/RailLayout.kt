@@ -120,6 +120,8 @@ import org.wizardchat.android.ui.presenceLabel
 import org.wizardchat.android.ui.room.FullScreenDialog
 import org.wizardchat.android.ui.search.GlobalSearchResults
 import org.wizardchat.android.ui.settings.CustomStatusSheet
+import org.wizardchat.android.ui.settings.AccountsEditToggle
+import org.wizardchat.android.ui.settings.AccountsEditor
 import org.wizardchat.android.ui.settings.SettingsPageId
 import org.wizardchat.android.ui.settings.SettingsScreen
 import org.wizardchat.android.ui.theme.theme
@@ -737,10 +739,11 @@ private fun RailProfileSheet(onDismiss: () -> Unit, onSettings: (SettingsPageId?
     val prefs = LocalPrefs.current
     val scope = rememberCoroutineScope()
     var editingStatus by remember { mutableStateOf(false) }
+    var editingAccounts by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { session.refreshAccountProfiles() }
     WizardSheet(onDismiss, containerColor = theme.groupedBackground) {
         SheetTopBar(tr("settings.account.title"), leading = { CloseButton(onDismiss) }, color = theme.groupedBackground)
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
             val name = session.displayName ?: session.userId ?: ""
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = WZ.Space.space7, vertical = WZ.Space.space4),
@@ -780,48 +783,22 @@ private fun RailProfileSheet(onDismiss: () -> Unit, onSettings: (SettingsPageId?
                     }
                 }
             }
-            GroupedSection(header = tr("settings.accounts.switch")) {
-                session.accounts.forEach { account ->
-                    val current = account.userId == session.userId
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                if (!current) {
-                                    onDismiss()
-                                    scope.launch { session.switchAccount(account.userId) }
-                                }
-                            }
-                            .padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space4),
-                        horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        val saved = remember(account.userId) { SessionStore.savedAvatar(account.userId) }
-                        Avatar(account.displayName ?: account.userId, if (current) session.avatarUrl else account.avatarUrl, WZ.SizeAvatar.sm, fallback = saved, id = account.userId)
-                        Column(Modifier.weight(1f)) {
-                            Text(account.displayName ?: account.userId, style = wizardFont(WZ.FontSize.lg), color = theme.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(account.userId, style = wizardFont(WZ.FontSize.sm), color = theme.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        if (current) PhIcon("check", PhWeight.bold, tint = theme.accent)
-                    }
-                    RowDivider()
-                }
-                GroupedRow(tr("settings.accounts.add"), icon = "plus", onClick = {
+            AccountsEditor(
+                editingAccounts,
+                onSwitch = { userId ->
                     onDismiss()
-                    session.isAddingAccount = true
-                })
-                RowDivider()
-                GroupedRow(
-                    L10n.format("settings.accounts.logoutOf", session.displayName ?: session.userId ?: ""),
-                    icon = "sign-out",
-                    iconTint = theme.danger,
-                    titleColor = theme.danger,
-                    onClick = {
-                        onDismiss()
-                        scope.launch { session.logout() }
-                    },
-                )
-            }
+                    scope.launch { session.switchAccount(userId) }
+                },
+                headerContent = {
+                    Text(
+                        tr(if (editingAccounts) "settings.accounts.manageTitle" else "settings.accounts.switch"),
+                        Modifier.weight(1f),
+                        style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold),
+                        color = theme.accent,
+                    )
+                    AccountsEditToggle(editingAccounts) { editingAccounts = it }
+                },
+            )
             GroupedSection {
                 GroupedRow(tr("settings.title"), icon = "gear", onClick = { onSettings(null) })
             }

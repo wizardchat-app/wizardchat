@@ -322,6 +322,17 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
         stored?.let { forget(it) }
     }
 
+    suspend fun logout(userId: String) {
+        if (userId == this.userId) return logout()
+        val other = SessionStore.all().firstOrNull { it.session.userId == userId } ?: return
+        SessionClients.remove(userId)
+        runCatching { WizardClient.logoutSession(other.session) }
+        Push.forget(userId)
+        SessionStore.remove(userId)
+        MessageNotifier.shared.removeDelivered(userId)
+        reloadAccounts()
+    }
+
     private var settingsSave: Job? = null
 
     suspend fun loadSyncedSettings(): SyncedSettings? {

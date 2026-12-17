@@ -477,7 +477,7 @@ private fun StatusBubble(text: String?, onClick: () -> Unit, modifier: Modifier 
 }
 
 @Composable
-internal fun AccountSettings(onBack: () -> Unit) {
+internal fun AccountSettings(onBack: () -> Unit, onManageAccounts: () -> Unit) {
     val session = LocalSession.current
     val uriHandler = LocalUriHandler.current
     val scope = rememberCoroutineScope()
@@ -494,6 +494,9 @@ internal fun AccountSettings(onBack: () -> Unit) {
     }
 
     SettingsPage(tr("settings.account.title"), onBack) {
+        SettingsSection {
+            ActionRow(tr("settings.accounts.switch"), onClick = onManageAccounts)
+        }
         if (session.isOAuthAccount) {
             SettingsSection(note = tr("settings.account.externalManagement")) {
                 ActionRow(tr("settings.account.manageAccount"), "arrow-square-out") { open() }

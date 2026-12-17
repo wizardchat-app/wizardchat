@@ -29,7 +29,6 @@ final class MatrixSession: ObservableObject {
     @Published private(set) var needsEncryptionSetup = false
     @Published private(set) var needsVerification = false
     @Published private(set) var accounts: [Account] = []
-    @Published var isAddingAccount = false
 
     struct Account: Identifiable, Equatable {
         let userId: String
@@ -311,6 +310,16 @@ final class MatrixSession: ObservableObject {
         if let stored { await forget(stored) }
     }
 
+    func logout(_ userId: String) async {
+        guard userId != self.userId else { return await logout() }
+        guard let other = SessionStore.all().first(where: { $0.session.userId == userId }) else { return }
+        try? await WizardClient.logoutSession(session: other.session)
+        SessionStore.remove(userId)
+        Push.forget(userId)
+        MessageNotifier.removeDelivered(userId: userId)
+        reloadAccounts()
+    }
+
     func loadSyncedSettings() async -> SyncedSettings? {
         try? await client?.syncedSettings()
     }
@@ -369,7 +378,6 @@ final class MatrixSession: ObservableObject {
         SessionStore.save(stored)
         SessionStore.setActive(stored.session.userId)
         reloadAccounts()
-        isAddingAccount = false
         start(client, stored: stored)
     }
 

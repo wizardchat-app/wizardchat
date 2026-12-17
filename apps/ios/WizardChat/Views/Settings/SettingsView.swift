@@ -11,7 +11,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
 
     enum Page: Hashable, CaseIterable {
-        case profile, account, privacy, emojis, soundboard, notifications, voiceVideo, appearance, accessibility, language, sessions, encryption, developer, about
+        case profile, account, privacy, emojis, soundboard, notifications, voiceVideo, appearance, accessibility, language, sessions, encryption, developer, about, accounts
 
         var title: LocalizedStringKey { LocalizedStringKey(titleKey) }
         var name: String { NSLocalizedString(titleKey, comment: "") }
@@ -32,6 +32,7 @@ struct SettingsView: View {
             case .encryption: return "settings.encryption.title"
             case .developer: return "developer.title"
             case .about: return "settings.about.title"
+            case .accounts: return "settings.accounts.switch"
             }
         }
 
@@ -51,6 +52,7 @@ struct SettingsView: View {
             case .encryption: return "ph-lock-key-regular"
             case .developer: return "ph-wrench-regular"
             case .about: return "ph-info-regular"
+            case .accounts: return "ph-users-regular"
             }
         }
     }
@@ -87,7 +89,6 @@ struct SettingsView: View {
                         }
                         .padding(.vertical, WZ.Space.space2)
                     }
-                    AccountSwitcher(onLogout: { if !isTab { dismiss() } })
                 }
                 .listRowBackground(theme.groupedRow)
 
@@ -134,6 +135,7 @@ struct SettingsView: View {
                 case .encryption: EncryptionSettings()
                 case .developer: DeveloperSettings()
                 case .about: AboutSettings()
+                case .accounts: AccountsPage()
                 }
             }
             .tint(theme.control)
@@ -157,104 +159,8 @@ struct SettingsView: View {
     }
 }
 
-private struct AccountSwitcher: View {
-    let onLogout: () -> Void
-    @EnvironmentObject private var session: MatrixSession
-    @Environment(\.theme) private var theme
-    @Environment(\.avatarPlaceholder) private var avatarPlaceholder
-    @State private var avatars: [String: UIImage] = [:]
-
-    var body: some View {
-        Menu {
-            Section {
-                ForEach(session.accounts) { account in
-                    Button {
-                        Task { await session.switchAccount(to: account.userId) }
-                    } label: {
-                        Text(account.displayName ?? account.userId)
-                        Text(account.userId)
-                        if let avatar = avatars[account.userId] { Image(uiImage: avatar) }
-                    }
-                }
-            }
-            Button { session.isAddingAccount = true } label: {
-                Label(menu: String(localized: "settings.accounts.add"), icon: "ph-plus-regular")
-            }
-            Divider()
-            Button(role: .destructive) {
-                onLogout()
-                Task { await session.logout() }
-            } label: {
-                Label(menu: L10n.format("settings.accounts.logoutOf", session.displayName ?? session.userId ?? ""), icon: "ph-sign-out-regular", destructive: true)
-            }
-        } label: {
-            HStack(spacing: WZ.Space.space5) {
-                Image("ph-user-regular")
-                    .font(.system(size: WZ.SizeIcon.md))
-                    .foregroundStyle(theme.textMuted)
-                Text(String(localized: "settings.accounts.switch"))
-                    .font(.wizard(WZ.FontSize.lg))
-                    .foregroundStyle(theme.textPrimary)
-                Spacer()
-                Image("ph-caret-up-down-regular")
-                    .font(.system(size: WZ.SizeIcon.sm))
-                    .foregroundStyle(theme.textMuted)
-            }
-            .contentShape(Rectangle())
-        }
-        .listRowBackground(theme.groupedRow)
-        .task { await session.refreshAccountProfiles() }
-        .task(id: "\(session.userId ?? "")|\(session.accounts.map { "\($0.userId)\($0.avatarUrl ?? "")" })|\(avatarPlaceholder)") { await loadAvatars() }
-    }
-
-    private func loadAvatars() async {
-        var first: [String: UIImage] = [:]
-        for account in session.accounts {
-            if let image = await AvatarImage.circular(nil, name: account.displayName ?? account.userId, id: account.userId,
-                                                      media: nil, theme: theme, placeholder: avatarPlaceholder,
-                                                      side: WZ.SizeAvatar.sm,
-                                                      fallback: SessionStore.savedAvatar(account.userId)) {
-                first[account.userId] = mark(image, for: account.userId)
-            }
-        }
-        avatars = first
-        // Another account's server isn't always reachable from this one, so its saved copy stays
-        // unless a fresh picture arrives
-        await withTaskGroup(of: Void.self) { group in
-            for account in session.accounts {
-                guard let url = account.avatarUrl else { continue }
-                group.addTask { @MainActor in
-                    guard let picture = await session.media?.thumbnail(url), !Task.isCancelled else { return }
-                    if account.userId == session.userId { SessionStore.saveAvatar(picture, for: account.userId) }
-                    avatars[account.userId] = mark(AvatarImage.circle(picture, side: WZ.SizeAvatar.sm), for: account.userId)
-                }
-            }
-        }
-    }
-
-    private func mark(_ image: UIImage, for userId: String) -> UIImage {
-        userId == session.userId ? checked(image) : image
-    }
-
-    private func checked(_ avatar: UIImage) -> UIImage {
-        let side = avatar.size.width
-        let badge = side * 0.5
-        let rect = CGRect(x: side - badge, y: side - badge, width: badge, height: badge)
-        return UIGraphicsImageRenderer(size: avatar.size).image { _ in
-            avatar.draw(at: .zero)
-            UIColor(theme.accent).setFill()
-            UIBezierPath(ovalIn: rect).fill()
-            let config = UIImage.SymbolConfiguration(pointSize: badge * 0.55, weight: .bold)
-            if let mark = UIImage(systemName: "checkmark", withConfiguration: config)?
-                .withTintColor(UIColor(theme.textOnAccent), renderingMode: .alwaysOriginal) {
-                mark.draw(at: CGPoint(x: rect.midX - mark.size.width / 2, y: rect.midY - mark.size.height / 2))
-            }
-        }.withRenderingMode(.alwaysOriginal)
-    }
-}
-
 struct AddAccountSheet: View {
-    @EnvironmentObject private var session: MatrixSession
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
@@ -263,7 +169,7 @@ struct AddAccountSheet: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button(String(localized: "common.cancel")) { session.isAddingAccount = false }
+                        Button(String(localized: "common.cancel")) { dismiss() }
                     }
                 }
         }

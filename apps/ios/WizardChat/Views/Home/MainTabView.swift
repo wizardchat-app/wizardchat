@@ -25,6 +25,7 @@ struct MainTabView: View {
     @State private var showInbox = false
     @State private var inboxInvite: String?
     @State private var showExplore = false
+    @State private var showAccounts = false
     @State private var whatsNew: WhatsNew.Entry?
     @State private var preview: RoomPreviewRequest?
     @State private var pendingPreview: RoomPreviewRequest?
@@ -195,6 +196,8 @@ struct MainTabView: View {
             }
         }
         .tint(theme.control)
+        .background(LastTabLongPress { showAccounts = true })
+        .sheet(isPresented: $showAccounts) { AccountSwitchSheet() }
         .modifier(MinimizeTabBarOnScroll())
         .modifier(CallAccessoryModifier(show: showsCallBar(in: tab), namespace: callTransition, onOpen: openCall))
     }

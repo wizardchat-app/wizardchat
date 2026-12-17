@@ -70,6 +70,7 @@ internal enum class SettingsPageId(val titleKey: String, val icon: String) {
     encryption("settings.encryption.title", "lock-key"),
     developer("developer.title", "wrench"),
     about("settings.about.title", "info"),
+    accounts("settings.accounts.switch", "users"),
 }
 
 private val stackSaver = Saver<List<SettingsPageId>, ArrayList<String>>(
@@ -91,7 +92,7 @@ internal fun SettingsScreen(isTab: Boolean, onDismiss: (() -> Unit)? = null, sta
         when (path.lastOrNull()) {
             null -> SettingsRoot(isTab, onDismiss) { if (stack.lastOrNull() != it) stack = stack + it }
             SettingsPageId.profile -> ProfileSettings(pop)
-            SettingsPageId.account -> AccountSettings(pop)
+            SettingsPageId.account -> AccountSettings(pop) { stack = stack + SettingsPageId.accounts }
             SettingsPageId.privacy -> PrivacySettings(pop)
             SettingsPageId.emojis -> EmojisSettings(pop)
             SettingsPageId.soundboard -> org.wizardchat.android.ui.voice.SoundboardSettings(pop)
@@ -104,6 +105,7 @@ internal fun SettingsScreen(isTab: Boolean, onDismiss: (() -> Unit)? = null, sta
             SettingsPageId.encryption -> EncryptionSettings(pop)
             SettingsPageId.developer -> DeveloperSettings(pop)
             SettingsPageId.about -> AboutSettings(pop)
+            SettingsPageId.accounts -> AccountsPage(pop)
         }
     }
 }
@@ -157,86 +159,12 @@ private fun SettingsRoot(isTab: Boolean, onDismiss: (() -> Unit)?, open: (Settin
                         }
                     }
                 }
-                SettingsDivider()
-                AccountSwitcher(onLogout = { if (!isTab) onDismiss?.invoke() })
             }
             PageRows(listOf(SettingsPageId.account, SettingsPageId.privacy, SettingsPageId.notifications, SettingsPageId.emojis, SettingsPageId.soundboard), open)
             PageRows(listOf(SettingsPageId.voiceVideo, SettingsPageId.appearance, SettingsPageId.accessibility, SettingsPageId.language), open)
             PageRows(listOf(SettingsPageId.sessions, SettingsPageId.encryption, SettingsPageId.developer, SettingsPageId.about), open)
             }
             Spacer(Modifier.height(LocalBottomBarInset.current + WZ.Space.space8))
-        }
-    }
-}
-
-@Composable
-private fun AccountSwitcher(onLogout: () -> Unit) {
-    val session = LocalSession.current
-    val scope = rememberCoroutineScope()
-    var open by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { session.refreshAccountProfiles() }
-    Box {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = WZ.Space.space11)
-                .clickable { open = true }
-                .padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space4),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
-        ) {
-            PhIcon("user", size = WZ.SizeIcon.md, tint = theme.textMuted)
-            Text(tr("settings.accounts.switch"), Modifier.weight(1f), style = wizardFont(WZ.FontSize.lg), color = theme.textPrimary)
-        }
-        DropdownMenu(open, { open = false }, containerColor = theme.bgTertiary) {
-            session.accounts.forEach { account ->
-                val isOpen = account.userId == session.userId
-                DropdownMenuItem(
-                    text = {
-                        Column {
-                            Text(account.displayName ?: account.userId, style = wizardFont(WZ.FontSize.lg), color = theme.textPrimary)
-                            Text(account.userId, style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
-                        }
-                    },
-                    leadingIcon = {
-                        val saved = remember(account.userId) { SessionStore.savedAvatar(account.userId) }
-                        Avatar(account.displayName ?: account.userId, account.avatarUrl, size = WZ.SizeAvatar.sm, fallback = saved, id = account.userId)
-                    },
-                    trailingIcon = if (isOpen) {
-                        { PhIcon("check", tint = theme.control) }
-                    } else {
-                        null
-                    },
-                    onClick = {
-                        open = false
-                        if (!isOpen) scope.launch { session.switchAccount(account.userId) }
-                    },
-                )
-            }
-            DropdownMenuItem(
-                text = { Text(tr("settings.accounts.add"), style = wizardFont(WZ.FontSize.lg), color = theme.textPrimary) },
-                leadingIcon = { PhIcon("plus", tint = theme.textPrimary) },
-                onClick = {
-                    open = false
-                    session.isAddingAccount = true
-                },
-            )
-            HorizontalDivider(color = theme.border)
-            DropdownMenuItem(
-                text = {
-                    Text(
-                        tr("settings.accounts.logoutOf", session.displayName ?: session.userId ?: ""),
-                        style = wizardFont(WZ.FontSize.lg),
-                        color = theme.danger,
-                    )
-                },
-                leadingIcon = { PhIcon("sign-out", tint = theme.danger) },
-                onClick = {
-                    open = false
-                    onLogout()
-                    scope.launch { session.logout() }
-                },
-            )
         }
     }
 }

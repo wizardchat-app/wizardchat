@@ -64,6 +64,14 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Job
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.semantics.onLongClick
+import org.wizardchat.android.ui.settings.AccountSwitchSheet
 import kotlinx.coroutines.launch
 import org.wizardchat.android.LocalPrefs
 import org.wizardchat.android.LocalSession
@@ -575,13 +583,41 @@ private fun TabBar(roomList: RoomListModel, selected: Tab, onSelect: (Tab) -> Un
             TabItem(Tab.dms, selected, tr("nav.dms"), "chat-circle", roomList.unreadState(SidebarSelection.Dms), onSelect)
         }
         TabItem(Tab.spaces, selected, tr("room.settings.permissions.groups.spaces"), "stack", spacesUnread, onSelect)
+        val youInteractions = remember { MutableInteractionSource() }
+        var longPressed by remember { mutableStateOf(false) }
+        var accountSheet by remember { mutableStateOf(false) }
+        val haptics = LocalHapticFeedback.current
+        val longPressTimeout = LocalViewConfiguration.current.longPressTimeoutMillis
+        val switchLabel = tr("settings.accounts.switch")
+        LaunchedEffect(youInteractions) {
+            var hold: Job? = null
+            youInteractions.interactions.collect { interaction ->
+                hold?.cancel()
+                if (interaction is PressInteraction.Press) {
+                    hold = launch {
+                        delay(longPressTimeout)
+                        longPressed = true
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        accountSheet = true
+                    }
+                }
+            }
+        }
         NavigationBarItem(
             selected = selected == Tab.me,
-            onClick = { onSelect(Tab.me) },
+            onClick = { if (longPressed) longPressed = false else onSelect(Tab.me) },
             icon = { Avatar(session.displayName ?: session.userId ?: "", session.avatarUrl, WZ.SizeIcon.lg, id = session.userId) },
             label = { Text(tr("nav.you"), style = wizardFont(WZ.FontSize.xs, FontWeight.SemiBold)) },
             colors = tabColors(),
+            interactionSource = youInteractions,
+            modifier = Modifier.semantics {
+                onLongClick(switchLabel) {
+                    accountSheet = true
+                    true
+                }
+            },
         )
+        if (accountSheet) AccountSwitchSheet(onDismiss = { accountSheet = false })
     }
 }
 

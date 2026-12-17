@@ -10,6 +10,7 @@ struct RailProfileSheet: View {
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
     @State private var editingStatus = false
+    @State private var editingAccounts = false
 
     var body: some View {
         NavigationStack {
@@ -51,35 +52,18 @@ struct RailProfileSheet: View {
                 }
                 .listRowBackground(theme.groupedRow)
 
-                Section {
-                    ForEach(session.accounts) { account in
-                        Button {
-                            guard account.userId != session.userId else { return }
-                            dismiss()
-                            Task { await session.switchAccount(to: account.userId) }
-                        } label: {
-                            AccountRow(account: account, current: account.userId == session.userId)
-                        }
-                        .buttonStyle(.plain)
+                AccountsEditor(editing: editingAccounts, onSwitch: { userId in
+                    dismiss()
+                    Task { await session.switchAccount(to: userId) }
+                }) {
+                    HStack {
+                        Text(String(localized: editingAccounts ? "settings.accounts.manageTitle" : "settings.accounts.switch"))
+                        Spacer()
+                        AccountsEditToggle(editing: $editingAccounts)
+                            .font(.system(size: WZ.SizeIcon.md))
+                            .foregroundStyle(theme.control)
                     }
-                    Button {
-                        dismiss()
-                        session.isAddingAccount = true
-                    } label: {
-                        row(icon: "ph-plus-regular", title: String(localized: "settings.accounts.add"))
-                    }
-                    Button(role: .destructive) {
-                        dismiss()
-                        Task { await session.logout() }
-                    } label: {
-                        row(icon: "ph-sign-out-regular",
-                            title: L10n.format("settings.accounts.logoutOf", session.displayName ?? session.userId ?? ""),
-                            destructive: true)
-                    }
-                } header: {
-                    Text(String(localized: "settings.accounts.switch"))
                 }
-                .listRowBackground(theme.groupedRow)
 
                 Section {
                     Button(action: onSettings) {
@@ -100,7 +84,7 @@ struct RailProfileSheet: View {
             }
             .tint(theme.control)
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
         .sheet(isPresented: $editingStatus) { CustomStatusSheet() }
         .task { await session.refreshAccountProfiles() }
     }
@@ -122,57 +106,18 @@ struct RailProfileSheet: View {
         .padding(.vertical, WZ.Space.space2)
     }
 
-    private func row(icon: String, title: String, muted: Bool = false, destructive: Bool = false) -> some View {
+    private func row(icon: String, title: String, muted: Bool = false) -> some View {
         HStack(spacing: WZ.Space.space5) {
             Image(icon)
                 .font(.system(size: WZ.SizeIcon.md))
-                .foregroundStyle(destructive ? theme.danger : theme.textMuted)
+                .foregroundStyle(theme.textMuted)
                 .frame(width: WZ.SizeIcon.md)
             Text(title)
                 .font(.wizard(WZ.FontSize.lg))
-                .foregroundStyle(destructive ? theme.danger : muted ? theme.textMuted : theme.textPrimary)
+                .foregroundStyle(muted ? theme.textMuted : theme.textPrimary)
                 .lineLimit(1)
             Spacer(minLength: 0)
         }
         .contentShape(Rectangle())
-    }
-}
-
-private struct AccountRow: View {
-    let account: MatrixSession.Account
-    let current: Bool
-
-    @EnvironmentObject private var session: MatrixSession
-    @Environment(\.theme) private var theme
-    @State private var saved: UIImage?
-
-    var body: some View {
-        HStack(spacing: WZ.Space.space5) {
-            Group {
-                if current || saved == nil {
-                    AvatarView(name: account.displayName ?? account.userId, url: current ? session.avatarUrl : nil,
-                               id: account.userId, size: WZ.SizeAvatar.sm)
-                } else if let saved {
-                    Image(uiImage: saved).resizable().scaledToFill()
-                        .frame(width: WZ.SizeAvatar.sm, height: WZ.SizeAvatar.sm)
-                        .clipShape(Circle())
-                }
-            }
-            VStack(alignment: .leading, spacing: 0) {
-                Text(account.displayName ?? account.userId)
-                    .font(.wizard(WZ.FontSize.lg))
-                    .foregroundStyle(theme.textPrimary)
-                Text(account.userId)
-                    .font(.wizard(WZ.FontSize.sm))
-                    .foregroundStyle(theme.textSecondary)
-            }
-            .lineLimit(1)
-            Spacer(minLength: 0)
-            if current {
-                Image("ph-check-bold").foregroundStyle(theme.accent)
-            }
-        }
-        .contentShape(Rectangle())
-        .task(id: account.userId) { saved = SessionStore.savedAvatar(account.userId) }
     }
 }
