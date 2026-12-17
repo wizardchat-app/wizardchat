@@ -2346,6 +2346,14 @@ class WizardClient(handle: Long, props: JsonObject) : Remote(handle, props) {
     suspend fun roomDetails(roomId: String): RoomDetails =
         Runtime.call("WizardClient.roomDetails", handle, listOf(Arg.value<String>(roomId)))
 
+    /** Whether the user may send a state event of `event_type` in the room. */
+    suspend fun canSendState(roomId: String, eventType: String): Boolean =
+        Runtime.call("WizardClient.canSendState", handle, listOf(Arg.value<String>(roomId), Arg.value<String>(eventType)))
+
+    /** Whether the user may send a message-like event of `event_type` in the room. */
+    suspend fun canSendEvent(roomId: String, eventType: String): Boolean =
+        Runtime.call("WizardClient.canSendEvent", handle, listOf(Arg.value<String>(roomId), Arg.value<String>(eventType)))
+
     /** Calls `listener` with the room's details now and on every change. */
     fun watchRoomDetails(roomId: String, listener: (RoomDetails) -> Unit): Subscription =
         Runtime.watch("WizardClient.watchRoomDetails", handle, listOf(Arg.value<String>(roomId), Arg.listener<RoomDetails>(listener)), ::Subscription)
@@ -2866,6 +2874,13 @@ class WizardClient(handle: Long, props: JsonObject) : Remote(handle, props) {
         Runtime.callUnit("WizardClient.moveSpace", handle, listOf(Arg.value<String>(spaceId), Arg.value<Long>(index)))
     }
 
+    /**
+     * Saves the `space_order` values that put `ordered` (top-level spaces) in that order
+     * after `moved` changed place, and returns the `(spaceId, order)` pairs it wrote.
+     */
+    suspend fun reorderSpaces(ordered: List<String>, moved: String): List<List<String>> =
+        Runtime.call("WizardClient.reorderSpaces", handle, listOf(Arg.value<List<String>>(ordered), Arg.value<String>(moved)))
+
     suspend fun syncedSettings(): SyncedSettings =
         Runtime.call("WizardClient.syncedSettings", handle, listOf())
 
@@ -3135,6 +3150,14 @@ class WizardClient(handle: Long, props: JsonObject) : Remote(handle, props) {
     /** Sets a child's `suggested` flag and/or `order` (pass `clearOrder` to remove it). */
     suspend fun updateSpaceChild(spaceId: String, childId: String, suggested: Boolean?, order: String?, clearOrder: Boolean) {
         Runtime.callUnit("WizardClient.updateSpaceChild", handle, listOf(Arg.value<String>(spaceId), Arg.value<String>(childId), Arg.value<Boolean?>(suggested), Arg.value<String?>(order), Arg.value<Boolean>(clearOrder)))
+    }
+
+    /**
+     * Saves the `order` fields that put `ordered` (some of the space's children) in that
+     * order after `moved` changed place.
+     */
+    suspend fun reorderSpaceChildren(spaceId: String, ordered: List<String>, moved: String) {
+        Runtime.callUnit("WizardClient.reorderSpaceChildren", handle, listOf(Arg.value<String>(spaceId), Arg.value<List<String>>(ordered), Arg.value<String>(moved)))
     }
 
     /** A page of a server's room directory; `kind` narrows to `spaces` or `rooms`. */

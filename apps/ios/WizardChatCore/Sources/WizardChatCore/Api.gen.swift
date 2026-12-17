@@ -3543,6 +3543,16 @@ public final class WizardClient: Remote, @unchecked Sendable {
         try await call("WizardClient.roomDetails", [.value(roomId)])
     }
 
+    /// Whether the user may send a state event of `event_type` in the room.
+    public func canSendState(roomId: String, eventType: String) async throws -> Bool {
+        try await call("WizardClient.canSendState", [.value(roomId), .value(eventType)])
+    }
+
+    /// Whether the user may send a message-like event of `event_type` in the room.
+    public func canSendEvent(roomId: String, eventType: String) async throws -> Bool {
+        try await call("WizardClient.canSendEvent", [.value(roomId), .value(eventType)])
+    }
+
     /// Calls `listener` with the room's details now and on every change.
     @discardableResult
     public func watchRoomDetails(roomId: String, listener: @escaping @Sendable (RoomDetails) -> Void) -> Subscription {
@@ -4145,6 +4155,12 @@ public final class WizardClient: Remote, @unchecked Sendable {
         _ = try await call("WizardClient.moveSpace", [.value(spaceId), .value(index)]) as Empty
     }
 
+    /// Saves the `space_order` values that put `ordered` (top-level spaces) in that order
+    /// after `moved` changed place, and returns the `(spaceId, order)` pairs it wrote.
+    public func reorderSpaces(ordered: [String], moved: String) async throws -> [[String]] {
+        try await call("WizardClient.reorderSpaces", [.value(ordered), .value(moved)])
+    }
+
     public func syncedSettings() async throws -> SyncedSettings {
         try await call("WizardClient.syncedSettings", [])
     }
@@ -4460,6 +4476,12 @@ public final class WizardClient: Remote, @unchecked Sendable {
     /// Sets a child's `suggested` flag and/or `order` (pass `clearOrder` to remove it).
     public func updateSpaceChild(spaceId: String, childId: String, suggested: Bool?, order: String?, clearOrder: Bool) async throws {
         _ = try await call("WizardClient.updateSpaceChild", [.value(spaceId), .value(childId), .value(suggested), .value(order), .value(clearOrder)]) as Empty
+    }
+
+    /// Saves the `order` fields that put `ordered` (some of the space's children) in that
+    /// order after `moved` changed place.
+    public func reorderSpaceChildren(spaceId: String, ordered: [String], moved: String) async throws {
+        _ = try await call("WizardClient.reorderSpaceChildren", [.value(spaceId), .value(ordered), .value(moved)]) as Empty
     }
 
     /// A page of a server's room directory; `kind` narrows to `spaces` or `rooms`.

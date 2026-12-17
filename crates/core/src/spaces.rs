@@ -191,19 +191,28 @@ impl WizardClient {
         };
         let moved = ids.remove(from);
         ids.insert(index.min(ids.len()), moved);
+        self.reorder_spaces(&ids, space_id).await.map(|_| ())
+    }
+
+    pub async fn reorder_spaces(
+        &self,
+        ordered: &[String],
+        moved: &str,
+    ) -> Result<Vec<(String, String)>> {
         let mut current = HashMap::new();
-        for id in &ids {
+        for id in ordered {
             current.insert(id.clone(), space_order(&self.room(id)?).await);
         }
-        for (id, order) in plan_space_reorder(&ids, &current, space_id) {
+        let updates = plan_space_reorder(ordered, &current, moved);
+        for (id, order) in &updates {
             self.set_room_account_data(
-                &id,
+                id,
                 SPACE_ORDER_EVENT,
                 serde_json::json!({ "order": order }),
             )
             .await?;
         }
-        Ok(())
+        Ok(updates)
     }
 
     /// Streams the top-level joined spaces (those no other joined space lists as a child) as
@@ -397,6 +406,33 @@ impl WizardClient {
         }
         self.set_state_event(space_id, "m.space.child", child_id, content)
             .await
+    }
+
+    /// Saves the `order` fields that put `ordered` (some of the space's children, in their new
+    /// order) in that order after `moved` changed place.
+    pub async fn reorder_space_children(
+        &self,
+        space_id: &str,
+        ordered: &[String],
+        moved: &str,
+    ) -> Result<()> {
+        let mut current = HashMap::new();
+        for id in ordered {
+            let order = self
+                .state_event(space_id, "m.space.child", id)
+                .await?
+                .and_then(|content| content.get("order")?.as_str().map(str::to_owned))
+                .filter(|order| {
+                    (1..=ORDER_MAX_LENGTH).contains(&order.len())
+                        && order.bytes().all(|b| (0x20..=0x7e).contains(&b))
+                });
+            current.insert(id.clone(), order);
+        }
+        for (id, order) in plan_space_reorder(ordered, &current, moved) {
+            self.update_space_child(space_id, &id, None, Some(Some(order)))
+                .await?;
+        }
+        Ok(())
     }
 }
 

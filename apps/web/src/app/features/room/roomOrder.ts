@@ -4,7 +4,6 @@ import { useClient } from '@/app/data';
 
 const ORDER_MIN = 0x20;
 const ORDER_MAX = 0x7e;
-const ORDER_BASE = ORDER_MAX - ORDER_MIN + 1;
 const ORDER_MAX_LENGTH = 50;
 
 export function isValidSpaceOrder(order: unknown): order is string {
@@ -32,72 +31,6 @@ export function compareSpaceChildren(a: SpaceChildSortKey, b: SpaceChildSortKey)
   if (ao === undefined && bo !== undefined) return 1;
   if (a.ts !== b.ts) return a.ts - b.ts;
   return a.roomId < b.roomId ? -1 : a.roomId > b.roomId ? 1 : 0;
-}
-
-const toDigits = (s: string): number[] => [...s].map((c) => c.charCodeAt(0) - ORDER_MIN);
-const fromDigits = (d: number[]): string => String.fromCharCode(...d.map((x) => x + ORDER_MIN));
-
-export function orderBetween(a: string | undefined, b: string | undefined): string | null {
-  const da = a ? toDigits(a) : [];
-  let db: number[] | null = b ? toDigits(b) : null;
-  const result: number[] = [];
-  for (let i = 0; i < ORDER_MAX_LENGTH; i++) {
-    const lo = i < da.length ? da[i] : 0;
-    const hi = db ? (i < db.length ? db[i] : 0) : ORDER_BASE;
-    if (hi - lo > 1) {
-      result.push(Math.floor((lo + hi) / 2));
-      return fromDigits(result);
-    }
-    result.push(lo);
-    if (hi > lo) db = null;
-  }
-  return null;
-}
-
-function spreadOrders(count: number): string[] {
-  const orders: string[] = [];
-  let prev: string | undefined;
-  for (let i = 0; i < count; i++) {
-    // Leave room after each key for later insertions
-    const next = orderBetween(prev, undefined) ?? `${prev ?? ''}~`;
-    orders.push(next);
-    prev = next;
-  }
-  return orders;
-}
-
-export function planSpaceReorder(
-  orderedIds: string[],
-  currentOrders: ReadonlyMap<string, string | undefined>,
-  movedId: string
-): Map<string, string> {
-  const index = orderedIds.indexOf(movedId);
-  const prevOrder = index > 0 ? currentOrders.get(orderedIds[index - 1]) : undefined;
-  const nextOrder =
-    index < orderedIds.length - 1 ? currentOrders.get(orderedIds[index + 1]) : undefined;
-  const neighboursOrdered =
-    (index === 0 || isValidSpaceOrder(prevOrder)) &&
-    (index === orderedIds.length - 1 || isValidSpaceOrder(nextOrder));
-  if (neighboursOrdered) {
-    const between = orderBetween(prevOrder, nextOrder);
-    if (between) return new Map([[movedId, between]]);
-  }
-  const fresh = spreadOrders(orderedIds.length);
-  const updates = new Map<string, string>();
-  orderedIds.forEach((id, i) => {
-    if (currentOrders.get(id) !== fresh[i]) updates.set(id, fresh[i]);
-  });
-  return updates;
-}
-
-export async function saveSpaceChildOrders(
-  client: WizardClient,
-  spaceId: string,
-  updates: ReadonlyMap<string, string>
-): Promise<void> {
-  for (const [childId, order] of updates) {
-    await client.updateSpaceChild(spaceId, childId, undefined, order, false);
-  }
 }
 
 export function useHomeOrder(): string[] {
@@ -306,14 +239,13 @@ export function sortSpaceBar<T>(items: T[], roomIdOf: (item: T) => string | null
     .map(({ item }) => item);
 }
 
-export async function saveSpaceBarOrders(
+export async function saveSpaceBarOrder(
   client: WizardClient,
-  updates: ReadonlyMap<string, string>
+  orderedIds: string[],
+  movedId: string
 ): Promise<void> {
-  for (const [spaceId, order] of updates) {
-    await client.setRoomAccountData(spaceId, SPACE_ORDER_EVENT, { order });
-    spaceBarOrders.setOptimistic(client, spaceId, order);
-  }
+  const updates = await client.reorderSpaces(orderedIds, movedId);
+  for (const [spaceId, order] of updates) spaceBarOrders.setOptimistic(client, spaceId, order);
 }
 
 export function applyPendingOrder<T>(

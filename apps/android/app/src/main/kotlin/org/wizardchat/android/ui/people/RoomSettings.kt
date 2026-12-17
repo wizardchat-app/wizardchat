@@ -93,6 +93,7 @@ internal sealed interface PeoplePage {
     data class Security(val roomId: String, val space: Boolean, val direct: Boolean = false) : PeoplePage
     data class Addresses(val roomId: String) : PeoplePage
     data class Audit(val roomId: String) : PeoplePage
+    data class SpaceOverview(val spaceId: String) : PeoplePage
 }
 
 /** The pages shared by room and space settings; false for pages the caller shows itself */

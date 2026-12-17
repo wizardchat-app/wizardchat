@@ -892,6 +892,8 @@
     "pinToSidebar": "Pin to sidebar",
     "unpinFromSidebar": "Unpin from sidebar",
     "overview": "Space overview",
+    "manageRooms": "Manage rooms",
+    "browseRooms": "Browse rooms",
     "setSuggested": "Set suggested",
     "unsetSuggested": "Unset suggested",
     "chooseCreateJoin": "Create or join",

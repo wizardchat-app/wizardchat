@@ -228,11 +228,7 @@ extension MatrixSession {
     }
 
     func canSendState(_ eventType: String, in roomId: String) async -> Bool {
-        guard let client, let details = try? await client.roomDetails(roomId: roomId) else { return false }
-        guard let own = details.ownPowerLevel else { return true }
-        let levels = (try? await client.stateEvent(roomId: roomId, eventType: "m.room.power_levels", stateKey: "")) ?? nil
-        let needed = levels?["events"]?[eventType]?.number ?? levels?["state_default"]?.number ?? 50
-        return Double(own) >= needed
+        (try? await client?.canSendState(roomId: roomId, eventType: eventType)) ?? false
     }
 
     func canSendMessage(in roomId: String) async -> Bool {
@@ -240,11 +236,7 @@ extension MatrixSession {
     }
 
     func canSendEvent(_ eventType: String, in roomId: String) async -> Bool {
-        guard let client, let details = try? await client.roomDetails(roomId: roomId) else { return false }
-        guard let own = details.ownPowerLevel else { return true }
-        let levels = (try? await client.stateEvent(roomId: roomId, eventType: "m.room.power_levels", stateKey: "")) ?? nil
-        let needed = levels?["events"]?[eventType]?.number ?? levels?["events_default"]?.number ?? 0
-        return Double(own) >= needed
+        (try? await client?.canSendEvent(roomId: roomId, eventType: eventType)) ?? false
     }
 }
 

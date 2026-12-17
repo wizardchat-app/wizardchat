@@ -84,6 +84,7 @@ import org.wizardchat.android.ui.avatarId
 import org.wizardchat.android.ui.copyToClipboard
 import org.wizardchat.android.ui.people.CreateRoomSheet
 import org.wizardchat.android.ui.people.RoomSettingsSheet
+import org.wizardchat.android.ui.people.SpaceOverviewSheet
 import org.wizardchat.android.ui.people.SpaceSettingsSheet
 import org.wizardchat.android.ui.people.UserPickerMode
 import org.wizardchat.android.ui.people.UserPickerSheet
@@ -125,6 +126,7 @@ fun RoomListScreen(
     var showNewRoom by remember { mutableStateOf(false) }
     var showNewMessage by remember { mutableStateOf(false) }
     var showSpaceSettings by remember { mutableStateOf(false) }
+    var showBrowseRooms by remember { mutableStateOf(false) }
     var showVerify by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
     var optionsOpen by remember { mutableStateOf(false) }
@@ -180,6 +182,7 @@ fun RoomListScreen(
     val newItems = buildList {
         if (spaceId == null) add(MenuItem(tr("common.newDm"), "chat-circle") { showNewMessage = true })
         if (selection != SidebarSelection.Dms) add(MenuItem(tr("nav.newRoom"), "hash-straight") { showNewRoom = true })
+        if (spaceId != null) add(MenuItem(tr("space.browseRooms"), "stack") { showBrowseRooms = true })
         if (selection != SidebarSelection.Dms && spaceId == null && onJoin != null) add(MenuItem(tr("space.join.title"), "link-simple", onClick = onJoin))
     }
     val listState = rememberLazyListState()
@@ -409,6 +412,7 @@ fun RoomListScreen(
     if (showNewRoom) CreateRoomSheet(spaceId, onDismiss = { showNewRoom = false })
     if (showVerify) SessionsSheet(onDismiss = { showVerify = false })
     if (showInterfaceSettings) InterfaceSettingsSheet(onDismiss = { showInterfaceSettings = false })
+    if (showBrowseRooms && spaceId != null) SpaceOverviewSheet(spaceId, roomList, onDismiss = { showBrowseRooms = false })
     if (showSpaceSettings && spaceId != null) {
         roomList.space(spaceId)?.let { space -> SpaceSettingsSheet(space, roomList, onDismiss = { showSpaceSettings = false }) }
     }

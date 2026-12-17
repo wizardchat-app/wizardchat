@@ -5,7 +5,6 @@ import java.security.SecureRandom
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.doubleOrNull
 import org.wizardchat.android.ui.L10n
 import org.wizardchat.core.CreateRoomOptions
 import org.wizardchat.core.QrLoginControl
@@ -200,31 +199,13 @@ suspend fun MatrixSession.setStateEvent(eventType: String, key: String, content:
     requireClient.setStateEvent(roomId, eventType, key, content)
 }
 
-suspend fun MatrixSession.canSendState(eventType: String, roomId: String): Boolean {
-    val client = client ?: return false
-    val details = runCatching { client.roomDetails(roomId) }.getOrNull() ?: return false
-    val own = details.ownPowerLevel ?: return true
-    val levels = runCatching { client.stateEvent(roomId, "m.room.power_levels", "") }.getOrNull() as? JsonObject
-    val events = levels?.get("events") as? JsonObject
-    val needed = (events?.get(eventType) as? JsonPrimitive)?.doubleOrNull
-        ?: (levels?.get("state_default") as? JsonPrimitive)?.doubleOrNull
-        ?: 50.0
-    return own.toDouble() >= needed
-}
+suspend fun MatrixSession.canSendState(eventType: String, roomId: String): Boolean =
+    runCatching { client?.canSendState(roomId, eventType) }.getOrNull() ?: false
 
 suspend fun MatrixSession.canSendMessage(roomId: String): Boolean = canSendEvent(roomId, "m.room.message")
 
-suspend fun MatrixSession.canSendEvent(roomId: String, eventType: String): Boolean {
-    val client = client ?: return false
-    val details = runCatching { client.roomDetails(roomId) }.getOrNull() ?: return false
-    val own = details.ownPowerLevel ?: return true
-    val levels = runCatching { client.stateEvent(roomId, "m.room.power_levels", "") }.getOrNull() as? JsonObject
-    val events = levels?.get("events") as? JsonObject
-    val needed = (events?.get(eventType) as? JsonPrimitive)?.doubleOrNull
-        ?: (levels?.get("events_default") as? JsonPrimitive)?.doubleOrNull
-        ?: 0.0
-    return own.toDouble() >= needed
-}
+suspend fun MatrixSession.canSendEvent(roomId: String, eventType: String): Boolean =
+    runCatching { client?.canSendEvent(roomId, eventType) }.getOrNull() ?: false
 
 suspend fun MatrixSession.accountDataJSON(eventType: String): JsonObject? =
     runCatching { client?.accountData(eventType) }.getOrNull() as? JsonObject

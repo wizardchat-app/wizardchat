@@ -1,5 +1,5 @@
 use matrix_sdk::{
-    ruma::events::{room::power_levels::UserPowerLevel, StateEventType},
+    ruma::events::{room::power_levels::UserPowerLevel, MessageLikeEventType, StateEventType},
     EncryptionState, Room, RoomMemberships,
 };
 use serde::Serialize;
@@ -118,6 +118,20 @@ async fn details_of(room: &Room) -> RoomDetails {
 impl WizardClient {
     pub async fn room_details(&self, room_id: &str) -> Result<RoomDetails> {
         Ok(details_of(&self.room(room_id)?).await)
+    }
+
+    pub async fn can_send_state(&self, room_id: &str, event_type: &str) -> Result<bool> {
+        let room = self.room(room_id)?;
+        Ok(room.power_levels().await.ok().is_some_and(|pl| {
+            pl.user_can_send_state(room.own_user_id(), StateEventType::from(event_type))
+        }))
+    }
+
+    pub async fn can_send_event(&self, room_id: &str, event_type: &str) -> Result<bool> {
+        let room = self.room(room_id)?;
+        Ok(room.power_levels().await.ok().is_some_and(|pl| {
+            pl.user_can_send_message(room.own_user_id(), MessageLikeEventType::from(event_type))
+        }))
     }
 
     /// Reports the room's details now and whenever its state changes.

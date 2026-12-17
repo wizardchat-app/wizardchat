@@ -83,17 +83,14 @@ import { PanelResizer } from '@/app/components/PanelResizer/PanelResizer';
 import * as css from './RoomListPanel.css';
 import * as itemCss from './ChatListItem.css';
 import {
-  planSpaceReorder,
   saveFavouriteOrder,
   saveHomeOrder,
-  saveSpaceChildOrders,
   sortByActivity,
   sortRunsByActivity,
   sortFavourites,
   applyPendingOrder,
   useFavouriteOrders,
 } from '@/app/features/room/roomOrder';
-import { isValidSpaceOrder } from '@/app/features/room/roomOrder';
 import {
   canSendState,
   childrenOf,
@@ -1318,13 +1315,8 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
         save = saveHomeOrder(client, orderedIds);
       } else {
         const spaceId = section.slice('space:'.length);
-        const children = childrenOf(spaceGraph, spaceId);
-        if (children.length === 0) return;
-        const orders = new Map(
-          children.map((c) => [c.roomId, isValidSpaceOrder(c.order) ? c.order : undefined])
-        );
-        const updates = planSpaceReorder(orderedIds, orders, movedId);
-        save = saveSpaceChildOrders(client, spaceId, updates);
+        if (childrenOf(spaceGraph, spaceId).length === 0) return;
+        save = client.reorderSpaceChildren(spaceId, orderedIds, movedId);
       }
       save.catch((err: unknown) => {
         setPendingOrder(null);

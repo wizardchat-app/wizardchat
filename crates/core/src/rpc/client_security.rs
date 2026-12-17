@@ -129,6 +129,12 @@ rpc_methods! {
             this.update_space_child(&space_id, &child_id, suggested, order).await
         }
 
+        /// Saves the `order` fields that put `ordered` (some of the space's children) in that
+        /// order after `moved` changed place.
+        call fn reorderSpaceChildren(space_id: String, ordered: Vec<String>, moved: String) -> () {
+            this.reorder_space_children(&space_id, &ordered, &moved).await
+        }
+
         /// A page of a server's room directory; `kind` narrows to `spaces` or `rooms`.
         call fn publicRoomsPage(
             query: String,

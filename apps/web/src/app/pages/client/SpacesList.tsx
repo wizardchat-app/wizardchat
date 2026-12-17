@@ -51,9 +51,7 @@ import { mergeHomeAndDmsAtom, sendReadReceiptsAtom } from '@/app/store/atoms/set
 import { buildSpaceMenu, markSpaceAsRead, buildHomeMenu, buildDmsMenu } from './spaceContextMenu';
 import {
   applyPendingOrder,
-  getSpaceBarOrder,
-  planSpaceReorder,
-  saveSpaceBarOrders,
+  saveSpaceBarOrder,
   sortSpaceBar,
   useSpaceBarOrders,
 } from '@/app/features/room/roomOrder';
@@ -348,12 +346,8 @@ export function SpacesList({ sidebarView, currentSpaceId, onSelectView }: Spaces
 
       const reorderedIds = arrayMove(orderedSpaces, oldIndex, newIndex).map((s) => s.roomId);
       if (!client) return;
-      const currentOrders = new Map(
-        orderedSpaces.map((s) => [s.roomId, getSpaceBarOrder(s.roomId)])
-      );
       setPendingOrder(reorderedIds);
-      const updates = planSpaceReorder(reorderedIds, currentOrders, String(active.id));
-      saveSpaceBarOrders(client, updates).catch((err: unknown) => {
+      saveSpaceBarOrder(client, reorderedIds, String(active.id)).catch((err: unknown) => {
         setPendingOrder(null);
         toast.error(t('nav.reorderFailed', { error: getErrorMessage(err) }));
       });

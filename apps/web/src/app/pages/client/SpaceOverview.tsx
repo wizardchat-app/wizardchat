@@ -60,7 +60,6 @@ import { Tooltip } from '@/app/components/Tooltip';
 import type { ContextMenuItem } from '@/app/features/contextMenu/contextMenuAtom';
 import type { SpaceRoomEntry } from '@/app/features/room/useSpaceRoomsGrouped';
 import { getErrorMessage } from '@/util/error';
-import { planSpaceReorder, saveSpaceChildOrders } from '@/app/features/room/roomOrder';
 import { useCanSendState } from '@/app/hooks/useCanSendState';
 import { RoomReorderProvider, SortableRoomRow } from './RoomReorder';
 import * as css from './SpaceOverview.css';
@@ -365,17 +364,13 @@ function SpaceSectionView({
   const handleReorder = useCallback(
     (_section: string, orderedIds: string[], movedId: string) => {
       if (!client) return;
-      const orders = new Map<string, string | undefined>(
-        childrenOf(graph, reorderSpaceId).map((c) => [c.roomId, c.order ?? undefined])
-      );
       setPendingIds(orderedIds);
-      const updates = planSpaceReorder(orderedIds, orders, movedId);
-      saveSpaceChildOrders(client, reorderSpaceId, updates).catch((err: unknown) => {
+      client.reorderSpaceChildren(reorderSpaceId, orderedIds, movedId).catch((err: unknown) => {
         setPendingIds(null);
         toast.error(t('nav.reorderFailed', { error: getErrorMessage(err) }));
       });
     },
-    [client, graph, reorderSpaceId, toast, t]
+    [client, reorderSpaceId, toast, t]
   );
   const reorderRows = useMemo(
     () =>

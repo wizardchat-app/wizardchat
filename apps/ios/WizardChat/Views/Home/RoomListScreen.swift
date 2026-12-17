@@ -29,6 +29,7 @@ struct RoomListScreen: View {
     @State private var showNewRoom = false
     @State private var showNewMessage = false
     @State private var showSpaceSettings = false
+    @State private var showBrowseRooms = false
     @State private var reordering = false
     @State private var barWidth: CGFloat = 0
     @State private var showInterfaceSettings = false
@@ -165,6 +166,9 @@ struct RoomListScreen: View {
                     }
                     if selection != .dms {
                         Button { showNewRoom = true } label: { Label(menu: String(localized: "nav.newRoom"), icon: "ph-hash-straight-regular") }
+                        if spaceId != nil {
+                            Button { showBrowseRooms = true } label: { Label(menu: String(localized: "space.browseRooms"), icon: "ph-stack-regular") }
+                        }
                         if spaceId == nil, let onJoin {
                             Button(action: onJoin) { Label(menu: String(localized: "space.join.title"), icon: "ph-link-simple-regular") }
                         }
@@ -223,6 +227,19 @@ struct RoomListScreen: View {
         }
         .sheet(item: $invitingRoom) { room in UserPickerView(mode: .invite(room.id)) }
         .sheet(isPresented: $showNewRoom) { CreateRoomView(spaceId: spaceId) }
+        .sheet(isPresented: $showBrowseRooms) {
+            if let spaceId {
+                NavigationStack {
+                    SpaceOverviewView(spaceId: spaceId, roomList: roomList) { roomId in
+                        showBrowseRooms = false
+                        openRoom(roomId, notifier: notifier)
+                    }
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) { Button(String(localized: "common.done")) { showBrowseRooms = false } }
+                    }
+                }
+            }
+        }
         .sheet(isPresented: $showSpaceSettings) {
             if let spaceId, let space = roomList.space(id: spaceId) {
                 SpaceSettingsView(space: space, roomList: roomList)

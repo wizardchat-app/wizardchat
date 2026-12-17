@@ -1855,6 +1855,16 @@ export class WizardClient extends Remote {
     return runtime.call('WizardClient.roomDetails', this, [roomId]) as Promise<RoomDetails>;
   }
 
+  /** Whether the user may send a state event of `event_type` in the room. */
+  canSendState(roomId: string, eventType: string): Promise<boolean> {
+    return runtime.call('WizardClient.canSendState', this, [roomId, eventType]) as Promise<boolean>;
+  }
+
+  /** Whether the user may send a message-like event of `event_type` in the room. */
+  canSendEvent(roomId: string, eventType: string): Promise<boolean> {
+    return runtime.call('WizardClient.canSendEvent', this, [roomId, eventType]) as Promise<boolean>;
+  }
+
   /** Calls `listener` with the room's details now and on every change. */
   watchRoomDetails(roomId: string, listener: (value: RoomDetails) => void): Subscription {
     return runtime.watch('WizardClient.watchRoomDetails', this, [roomId, listener], Subscription);
@@ -2672,6 +2682,16 @@ export class WizardClient extends Remote {
     return runtime.call('WizardClient.moveSpace', this, [spaceId, index]) as Promise<void>;
   }
 
+  /**
+   * Saves the `space_order` values that put `ordered` (top-level spaces) in that order
+   * after `moved` changed place, and returns the `(spaceId, order)` pairs it wrote.
+   */
+  reorderSpaces(ordered: Array<string>, moved: string): Promise<Array<[string, string]>> {
+    return runtime.call('WizardClient.reorderSpaces', this, [ordered, moved]) as Promise<
+      Array<[string, string]>
+    >;
+  }
+
   syncedSettings(): Promise<SyncedSettings> {
     return runtime.call('WizardClient.syncedSettings', this, []) as Promise<SyncedSettings>;
   }
@@ -3072,6 +3092,18 @@ export class WizardClient extends Remote {
       suggested,
       order,
       clearOrder,
+    ]) as Promise<void>;
+  }
+
+  /**
+   * Saves the `order` fields that put `ordered` (some of the space's children) in that
+   * order after `moved` changed place.
+   */
+  reorderSpaceChildren(spaceId: string, ordered: Array<string>, moved: string): Promise<void> {
+    return runtime.call('WizardClient.reorderSpaceChildren', this, [
+      spaceId,
+      ordered,
+      moved,
     ]) as Promise<void>;
   }
 

@@ -17,18 +17,10 @@ struct SpaceSettingsView: View {
     @State private var canEditName = false
     @State private var canEditTopic = false
     @State private var canEditAvatar = false
-    @State private var canManageRooms = false
     @State private var canAudit = false
-    @State private var childIds: [String] = []
-    @State private var hierarchy: [String: (name: String, avatar: String?)] = [:]
-    @State private var children: [String: SpaceChild] = [:]
-    @State private var preview: RoomPreviewRequest?
     @State private var photo: PhotosPickerItem?
     @State private var pickingPhoto = false
-    @State private var showAddRooms = false
-    @State private var showCreateRoom = false
     @State private var confirmLeave = false
-    @State private var removing: String?
     @State private var saving = false
     @State private var error: String?
 
@@ -79,31 +71,11 @@ struct SpaceSettingsView: View {
                 }
 
                 Section {
-                    ForEach(childIds, id: \.self) { roomId in
-                        Group {
-                            if children[roomId].map({ $0.isSpace && $0.joined }) == true {
-                                childRow(roomId)
-                            } else {
-                                Button { openChild(roomId) } label: { childRow(roomId) }.buttonStyle(.plain)
-                            }
-                        }
-                            .swipeActions {
-                                if canManageRooms {
-                                    Button(role: .destructive) { removing = roomId } label: {
-                                        Label(String(localized: "common.remove"), image: "ph-trash-regular")
-                                    }
-                                    .tint(theme.danger)
-                                }
-                            }
+                    NavigationLink {
+                        SpaceOverviewView(spaceId: space.id, roomList: roomList, onOpenRoom: open)
+                    } label: {
+                        Label(String(localized: "space.overview"), image: "ph-stack-regular")
                     }
-                    if canManageRooms {
-                        Button { showCreateRoom = true } label: { Label(String(localized: "room.create.title"), image: "ph-plus-regular") }
-                        Button { showAddRooms = true } label: { Label(String(localized: "space.addExistingRooms"), image: "ph-stack-plus-regular") }
-                    }
-                } header: {
-                    Text(String(localized: "nav.rooms"))
-                } footer: {
-                    if canManageRooms { Text(String(localized: "space.swipeToRemoveHint")) }
                 }
 
                 Section {
@@ -154,24 +126,6 @@ struct SpaceSettingsView: View {
                     }
                 }
             }
-            .confirmationDialog(
-                L10n.format("room.members.removeConfirm", removing.map { roomName($0) } ?? ""),
-                isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
-                titleVisibility: .visible
-            ) {
-                Button(String(localized: "space.removeRoom"), role: .destructive) {
-                    if let roomId = removing { Task { await remove(roomId) } }
-                }
-            }
-            .sheet(isPresented: $showAddRooms, onDismiss: { Task { await load() } }) {
-                AddRoomsToSpaceSheet(space: space, roomList: roomList, existing: Set(childIds))
-            }
-            .sheet(isPresented: $showCreateRoom, onDismiss: { Task { await load() } }) {
-                CreateRoomView(spaceId: space.id)
-            }
-            .roomPreviewHost($preview, roomList: roomList) { id, isSpace in
-                if isSpace { Task { await load() } } else { open(id) }
-            }
             .photosPicker(isPresented: $pickingPhoto, selection: $photo, matching: .images)
             .onChange(of: photo) { _, item in
                 guard let item else { return }
@@ -181,36 +135,9 @@ struct SpaceSettingsView: View {
         .task { await load() }
     }
 
-    private func roomName(_ roomId: String) -> String {
-        roomList.room(id: roomId)?.displayName ?? hierarchy[roomId]?.name ?? roomId
-    }
-
-    private func openChild(_ roomId: String) {
-        let child = children[roomId]
-        if child?.joined ?? (roomList.room(id: roomId) != nil) {
-            open(roomId)
-        } else {
-            preview = RoomPreviewRequest(roomId, via: child?.via ?? [])
-        }
-    }
-
     private func open(_ roomId: String) {
         dismiss()
         openRoom(roomId, notifier: notifier)
-    }
-
-    private func childRow(_ roomId: String) -> some View {
-        let room = roomList.room(id: roomId)
-        let name = roomName(roomId)
-        return HStack(spacing: WZ.Space.space5) {
-            AvatarView(name: name, url: room?.avatarUrl ?? hierarchy[roomId]?.avatar, id: room?.avatarId ?? roomId, size: WZ.SizeAvatar.sm, initial: room?.isDirect != true)
-            Text(name).lineLimit(1).foregroundStyle(theme.textPrimary)
-            Spacer()
-            if !(children[roomId]?.joined ?? (room != nil)) {
-                Text(String(localized: "space.notJoined")).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.textMuted)
-            }
-        }
-        .contentShape(Rectangle())
     }
 
     private func load() async {
@@ -226,14 +153,6 @@ struct SpaceSettingsView: View {
         canEditTopic = info?.permissions.changeTopic ?? false
         canEditAvatar = info?.permissions.changeAvatar ?? false
         canAudit = info.map { $0.permissions.kick || $0.permissions.ban || $0.permissions.redactOthers } ?? false
-        canManageRooms = await session.canSendState("m.space.child", in: space.id)
-        let children = (try? await client.spaceChildren(spaceId: space.id)) ?? []
-        for child in children {
-            hierarchy[child.id] = (child.name, child.avatarUrl)
-            self.children[child.id] = child
-        }
-        childIds = children.map(\.id)
-            .sorted { (roomList.room(id: $0)?.displayName ?? $0).localizedCaseInsensitiveCompare(roomList.room(id: $1)?.displayName ?? $1) == .orderedAscending }
     }
 
     private func labeledField<Field: View>(_ label: String, @ViewBuilder field: () -> Field) -> some View {
@@ -255,13 +174,6 @@ struct SpaceSettingsView: View {
         } catch { self.error = error.localizedDescription }
     }
 
-    private func remove(_ roomId: String) async {
-        do {
-            try await session.requireClient.removeFromSpace(spaceId: space.id, childId: roomId)
-            childIds.removeAll { $0 == roomId }
-        } catch { self.error = error.localizedDescription }
-    }
-
     private func setAvatar(_ item: PhotosPickerItem) async {
         saving = true
         defer { saving = false; photo = nil }
@@ -272,66 +184,6 @@ struct SpaceSettingsView: View {
             try await session.requireClient.setRoomAvatar(roomId: space.id, data: jpeg, mimetype: "image/jpeg")
             try? await Task.sleep(for: .milliseconds(500))
             avatarUrl = (try? await session.client?.roomDetails(roomId: space.id))?.avatarUrl
-        } catch { self.error = error.localizedDescription }
-    }
-}
-
-private struct AddRoomsToSpaceSheet: View {
-    let space: SpaceSummary
-    @ObservedObject var roomList: RoomListModel
-    let existing: Set<String>
-
-    @EnvironmentObject private var session: MatrixSession
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.theme) private var theme
-    @State private var selected: Set<String> = []
-    @State private var busy = false
-    @State private var error: String?
-
-    private var candidates: [RoomSummary] {
-        roomList.allJoinedRooms.filter { !$0.isDirect && !existing.contains($0.id) }
-            .sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
-    }
-
-    var body: some View {
-        NavigationStack {
-            ThemedList {
-                ForEach(candidates) { room in
-                    Button {
-                        if selected.contains(room.id) { selected.remove(room.id) } else { selected.insert(room.id) }
-                    } label: {
-                        HStack(spacing: WZ.Space.space5) {
-                            AvatarView(name: room.displayName, url: room.avatarUrl, id: room.avatarId, size: WZ.SizeAvatar.sm, initial: !room.isDirect)
-                            Text(room.displayName).foregroundStyle(theme.textPrimary).lineLimit(1)
-                            Spacer()
-                            Image(selected.contains(room.id) ? "ph-check-circle-fill" : "ph-circle-regular")
-                                .foregroundStyle(theme.accent)
-                        }
-                    }
-                }
-            }
-            .overlay { if candidates.isEmpty { ContentUnavailableView(String(localized: "space.noOtherRooms"), image: "ph-hash-straight-regular") } }
-            .navigationTitle(String(localized: "space.addRooms"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(String(localized: "common.cancel")) { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(String(localized: "common.add")) { Task { await add() } }.disabled(selected.isEmpty || busy)
-                }
-            }
-            .safeAreaInset(edge: .bottom) {
-                if let error { Text(error).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.error).padding() }
-            }
-            .tint(theme.control)
-        }
-    }
-
-    private func add() async {
-        busy = true
-        defer { busy = false }
-        do {
-            for roomId in selected { try await session.addChild(roomId, to: space.id) }
-            dismiss()
         } catch { self.error = error.localizedDescription }
     }
 }

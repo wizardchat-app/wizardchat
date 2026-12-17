@@ -78,6 +78,12 @@ rpc_methods! {
             this.move_space(&space_id, index as usize).await
         }
 
+        /// Saves the `space_order` values that put `ordered` (top-level spaces) in that order
+        /// after `moved` changed place, and returns the `(spaceId, order)` pairs it wrote.
+        call fn reorderSpaces(ordered: Vec<String>, moved: String) -> Vec<(String, String)> {
+            this.reorder_spaces(&ordered, &moved).await
+        }
+
         call fn syncedSettings() -> SyncedSettings {
             this.synced_settings().await
         }

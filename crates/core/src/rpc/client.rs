@@ -166,6 +166,16 @@ rpc_methods! {
             this.room_details(&room_id).await
         }
 
+        /// Whether the user may send a state event of `event_type` in the room.
+        call fn canSendState(room_id: String, event_type: String) -> bool {
+            this.can_send_state(&room_id, &event_type).await
+        }
+
+        /// Whether the user may send a message-like event of `event_type` in the room.
+        call fn canSendEvent(room_id: String, event_type: String) -> bool {
+            this.can_send_event(&room_id, &event_type).await
+        }
+
         /// Calls `listener` with the room's details now and on every change.
         watch fn watchRoomDetails(room_id: String, listener: Listener<RoomDetails>) -> Subscription {
             let client = this.clone();
