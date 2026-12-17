@@ -388,7 +388,7 @@ final class TimelineModel: ObservableObject {
         if let result {
             reachedStart = result
             loadFailed = false
-        } else {
+        } else if !Task.isCancelled {
             loadFailed = true
         }
     }

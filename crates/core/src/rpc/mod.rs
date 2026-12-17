@@ -45,6 +45,12 @@ pub use objects::{PendingLoginCell, RoomList};
 
 use crate::Error;
 
+const SLOW_CALL_MS: u64 = 10_000;
+
+fn now_ms() -> u64 {
+    u64::from(matrix_sdk::ruma::MilliSecondsSinceUnixEpoch::now().0)
+}
+
 /// Shared between threads on native targets; wasm is single-threaded
 #[cfg(not(target_arch = "wasm32"))]
 pub trait Shared: std::any::Any + Send + Sync {}
@@ -207,9 +213,23 @@ impl Rpc {
             args,
             blobs: blobs.into_iter().map(Some).collect(),
         };
-        route(&mut call, class, name)
+        let started = now_ms();
+        let result = route(&mut call, class, name)
             .await
-            .unwrap_or_else(|| Err(RpcError::invalid(format!("unknown method {method}"))))
+            .unwrap_or_else(|| Err(RpcError::invalid(format!("unknown method {method}"))));
+        let elapsed_ms = now_ms().saturating_sub(started);
+        match &result {
+            Err(error) => tracing::warn!(
+                "{method} failed after {elapsed_ms} ms: {} {}",
+                error.code,
+                error.message
+            ),
+            Ok(_) if elapsed_ms >= SLOW_CALL_MS => {
+                tracing::warn!("{method} took {elapsed_ms} ms")
+            }
+            Ok(_) => {}
+        }
+        result
     }
 
     /// The app dropped its handle to an object
