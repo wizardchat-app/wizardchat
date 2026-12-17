@@ -94,6 +94,15 @@ struct Emoji: Identifiable, Decodable {
         return (group.id, icon, (group.name[language] ?? group.name["en"] ?? group.key).capitalized)
     }
 
+    private static let searchKeys: [String: [String]] = Dictionary(all.map { emoji in
+        let keys = emoji.s + (emoji.k["en"] ?? []) + (emoji.k[language] ?? []) + [emoji.n["en"] ?? "", emoji.l]
+        return (emoji.e, Array(Set(keys.map { $0.lowercased() }.filter { !$0.isEmpty })))
+    }, uniquingKeysWith: { first, _ in first })
+
+    func hasKey(startingWith query: String) -> Bool {
+        (Self.searchKeys[e] ?? s).contains { $0.hasPrefix(query) }
+    }
+
     func matches(_ query: String) -> Bool {
         l.localizedCaseInsensitiveContains(query)
             || s.contains { $0.localizedCaseInsensitiveContains(query) }

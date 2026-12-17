@@ -59,6 +59,8 @@ data class Emoji(
     val id get() = e
     val label: String get() = n[language] ?: n["en"] ?: ""
 
+    fun hasKey(startingWith: String): Boolean = (searchKeys[e] ?: s).any { it.startsWith(startingWith) }
+
     fun matches(query: String): Boolean =
         label.contains(query, ignoreCase = true) ||
             s.any { it.contains(query, ignoreCase = true) } ||
@@ -84,6 +86,12 @@ data class Emoji(
 
         val all: List<Emoji> get() = file?.emoji.orEmpty()
         private val byCharacter by lazy { all.associateBy { it.e } }
+        private val searchKeys by lazy {
+            all.associate { emoji ->
+                val keys = emoji.s + emoji.k["en"].orEmpty() + emoji.k[language].orEmpty() + listOfNotNull(emoji.n["en"], emoji.label)
+                emoji.e to keys.map { it.lowercase() }.filter { it.isNotEmpty() }.distinct()
+            }
+        }
 
         /** The English name, which the web stores with recent emoji */
         fun labelOf(emoji: String): String = byCharacter[emoji]?.n?.get("en") ?: emoji
