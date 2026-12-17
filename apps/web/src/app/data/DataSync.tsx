@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useSetAtom } from 'jotai';
 import { useQueryClient } from '@tanstack/react-query';
-import type { WizardClient } from '@wizardchat/core';
+import type { SyncState, WizardClient } from '@wizardchat/core';
 import { applyDiffs } from '@/core/listDiff';
 import { invalidateImagePacks } from '@/app/hooks/useUserPacks';
 import {
@@ -14,6 +14,10 @@ import {
   syncReadyAtom,
   syncStateAtom,
 } from './atoms';
+
+const SYNC_RESTART_DELAY_MS = 3000;
+
+const STOPPED_STATES = new Set<SyncState>(['error', 'offline']);
 
 /** Which cached queries a state event type makes stale */
 function staleQueries(roomId: string, eventType: string): unknown[][] {
@@ -55,10 +59,22 @@ export function DataSync({ client }: { client: WizardClient }) {
         150
       );
     };
+    let syncState: SyncState | null = null;
+    let restartTimer: ReturnType<typeof setTimeout> | undefined;
+    const restartSync = () => {
+      if (syncState && STOPPED_STATES.has(syncState)) void client.startSync().catch(() => {});
+    };
+    const onSyncState = (state: SyncState) => {
+      syncState = state;
+      setSyncState(state);
+      clearTimeout(restartTimer);
+      if (STOPPED_STATES.has(state)) restartTimer = setTimeout(restartSync, SYNC_RESTART_DELAY_MS);
+    };
+    window.addEventListener('online', restartSync);
     let loaded = false;
     let roomsReceived = false;
     const subscriptions = [
-      client.watchSyncState(setSyncState),
+      client.watchSyncState(onSyncState),
       client.watchLoadState((state) => {
         if (state === 'loading') return;
         loaded = true;
@@ -98,6 +114,8 @@ export function DataSync({ client }: { client: WizardClient }) {
     ];
     return () => {
       clearTimeout(graphTimer);
+      clearTimeout(restartTimer);
+      window.removeEventListener('online', restartSync);
       subscriptions.forEach((s) => s.cancel());
     };
   }, [
