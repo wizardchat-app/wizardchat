@@ -421,6 +421,7 @@ sealed interface EntryContent {
     data class Membership(
         val userId: String,
         val displayName: String? = null,
+        val avatarUrl: String? = null,
         val change: String? = null,
         val reason: String? = null,
     ) : EntryContent
@@ -431,6 +432,8 @@ sealed interface EntryContent {
         val oldName: String? = null,
         val newName: String? = null,
         val avatarChanged: Boolean,
+        val displayName: String? = null,
+        val avatarUrl: String? = null,
     ) : EntryContent
     /** Any other state change, with its content as sent */
     @Serializable

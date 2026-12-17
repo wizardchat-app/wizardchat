@@ -90,6 +90,7 @@ pub enum EntryContent {
     Membership {
         user_id: String,
         display_name: Option<String>,
+        avatar_url: Option<String>,
         change: Option<String>,
         reason: Option<String>,
     },
@@ -100,6 +101,8 @@ pub enum EntryContent {
         old_name: Option<String>,
         new_name: Option<String>,
         avatar_changed: bool,
+        display_name: Option<String>,
+        avatar_url: Option<String>,
     },
     /// Any other state change, with its content as sent
     #[serde(rename_all = "camelCase")]
@@ -621,6 +624,7 @@ pub(crate) fn content_of(
         TimelineItemContent::MembershipChange(change) => EntryContent::Membership {
             user_id: change.user_id().to_string(),
             display_name: change.display_name(),
+            avatar_url: change.avatar_url().map(|u| u.to_string()),
             change: change.change().map(|c| format!("{c:?}")),
             reason: raw_content
                 .and_then(|c| c.get("reason"))
@@ -635,6 +639,14 @@ pub(crate) fn content_of(
                 old_name: name.and_then(|c| c.old.clone()),
                 new_name: name.and_then(|c| c.new.clone()),
                 avatar_changed: change.avatar_url_change().is_some(),
+                display_name: raw_content
+                    .and_then(|c| c.get("displayname"))
+                    .and_then(Value::as_str)
+                    .map(ToOwned::to_owned),
+                avatar_url: raw_content
+                    .and_then(|c| c.get("avatar_url"))
+                    .and_then(Value::as_str)
+                    .map(ToOwned::to_owned),
             }
         }
         content

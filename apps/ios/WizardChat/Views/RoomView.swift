@@ -811,8 +811,17 @@ private struct TimelineRow: View {
     let entry: ChatEntry
     let actions: MessageActions
     let isPrivateRoom: Bool
+    private static let profileScheme = "wizardchat-profile:"
     @Environment(\.theme) private var theme
     @EnvironmentObject private var prefs: AppPreferences
+
+    private func systemText(_ subject: ChatEntry.SystemSubject) -> AttributedString {
+        subject.spans.enumerated().reduce(into: AttributedString()) { text, item in
+            var part = AttributedString(item.element.text)
+            if item.element.userId != nil { part.link = URL(string: Self.profileScheme + String(item.offset)) }
+            text += part
+        }
+    }
 
     var body: some View {
         switch entry.kind {
@@ -828,12 +837,26 @@ private struct TimelineRow: View {
             .padding(.horizontal, WZ.Space.space6)
             .padding(.top, WZ.Space.space6)
             .padding(.bottom, WZ.Space.space3)
-        case .system(let text, _, _):
-            Text(text)
-                .font(.wizard(WZ.FontSize.sm))
-                .foregroundStyle(theme.textMuted)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
+        case .system(let text, _, _, let subject):
+            HStack(spacing: WZ.Space.space3) {
+                if let subject {
+                    AvatarView(name: subject.name, url: subject.avatarUrl, id: subject.userId, size: WZ.SizeAvatar.xs)
+                        .onTapGesture { actions.openProfile(subject.userId) }
+                        .accessibilityAddTraits(.isButton)
+                }
+                Text(subject.map(systemText) ?? AttributedString(text))
+                    .font(.wizard(WZ.FontSize.sm))
+                    .foregroundStyle(theme.textMuted)
+                    .tint(theme.textMuted)
+                    .multilineTextAlignment(.center)
+                    .environment(\.openURL, OpenURLAction { url in
+                        guard let spans = subject?.spans, let index = Int(url.absoluteString.dropFirst(Self.profileScheme.count)),
+                              spans.indices.contains(index), let userId = spans[index].userId else { return .discarded }
+                        actions.openProfile(userId)
+                        return .handled
+                    })
+            }
+            .frame(maxWidth: .infinity)
                 .padding(.horizontal, WZ.Space.space9)
                 .padding(.vertical, WZ.Space.space1)
                 .contentShape(Rectangle())

@@ -10,6 +10,18 @@ struct MessageMention: Hashable {
 }
 
 struct ChatEntry: Identifiable {
+    struct SystemSpan {
+        let text: String
+        let userId: String?
+    }
+
+    struct SystemSubject {
+        let userId: String
+        let name: String
+        let avatarUrl: String?
+        let spans: [SystemSpan]
+    }
+
     enum Kind {
         case message(body: String, isEmote: Bool, isNotice: Bool)
         case image(MediaContent)
@@ -22,7 +34,7 @@ struct ChatEntry: Identifiable {
         case gallery(caption: String?, items: [ChatEntry])
         case redacted
         case undecryptable(String)
-        case system(String, isProfileChange: Bool = false, isState: Bool = false)
+        case system(String, isProfileChange: Bool = false, isState: Bool = false, subject: SystemSubject? = nil)
         case call(CallHistoryView)
         case dateDivider(Date)
     }
@@ -589,7 +601,7 @@ final class TimelineModel: ObservableObject {
     }
 
     private func isHidden(_ entry: ChatEntry) -> Bool {
-        guard case .system(_, let isProfileChange, let isState) = entry.kind else { return false }
+        guard case .system(_, let isProfileChange, let isState, _) = entry.kind else { return false }
         if isState { return !showStateEvents }
         return isProfileChange ? !showProfileChanges : !showJoinLeave
     }
@@ -751,14 +763,22 @@ final class TimelineModel: ObservableObject {
         case .unableToDecrypt(let utd):
             kind = .undecryptable(Self.decryptionMessage(utd.reason))
         case .membership(let membership):
-            guard let text = describe(membership, sender: event.senderName ?? event.sender) else { return nil }
-            kind = .system(text)
+            guard let spans = describe(membership, sender: event.senderName ?? event.sender, senderId: event.sender) else { return nil }
+            let avatar = membership.avatarUrl ?? (event.sender == membership.userId ? event.senderAvatar : nil)
+            let subject = ChatEntry.SystemSubject(userId: membership.userId, name: membership.displayName ?? membership.userId, avatarUrl: avatar, spans: spans)
+            kind = .system(spans.map(\.text).joined(), subject: subject)
         case .profileChange(let change):
-            guard let text = describe(change, name: event.senderName ?? change.userId) else { return nil }
-            kind = .system(text, isProfileChange: true)
+            let name = change.displayName ?? event.senderName ?? change.userId
+            guard let spans = describe(change, name: name) else { return nil }
+            let avatar = change.avatarUrl ?? (event.sender == change.userId && !change.avatarChanged ? event.senderAvatar : nil)
+            let subject = ChatEntry.SystemSubject(userId: change.userId, name: name, avatarUrl: avatar, spans: spans)
+            kind = .system(spans.map(\.text).joined(), isProfileChange: true, subject: subject)
         case .state(let state):
             let type = state.stateKey.isEmpty ? state.eventType : "\(state.eventType) \(state.stateKey)"
-            kind = .system(L10n.plain("timeline.stateEventChanged", event.senderName ?? event.sender, type), isState: true)
+            let name = event.senderName ?? event.sender
+            let spans = Self.linked("timeline.stateEventChanged", ["name": event.sender], name, type)
+            let subject = ChatEntry.SystemSubject(userId: event.sender, name: name, avatarUrl: event.senderAvatar, spans: spans)
+            kind = .system(spans.map(\.text).joined(), isState: true, subject: subject)
         case .call(let call):
             kind = .call(call.call)
         default:
@@ -996,26 +1016,41 @@ final class TimelineModel: ObservableObject {
         }
     }
 
-    private static func describe(_ change: EntryContent.ProfileChange, name: String) -> String? {
+    private static func describe(_ change: EntryContent.ProfileChange, name: String) -> [ChatEntry.SystemSpan]? {
+        let subject = ["name": change.userId]
         if change.nameChanged, let newName = change.newName, let oldName = change.oldName {
-            return L10n.plain("timeline.userChangedName", oldName, newName)
+            return linked("timeline.userChangedName", subject, oldName, newName)
         }
-        if change.nameChanged, let newName = change.newName { return L10n.plain("timeline.userSetName", change.userId, newName) }
-        if change.nameChanged { return L10n.plain("timeline.userRemovedName", change.oldName ?? change.userId) }
-        if change.avatarChanged { return L10n.plain("timeline.userChangedAvatar", name) }
+        if change.nameChanged, let newName = change.newName { return linked("timeline.userSetName", subject, change.userId, newName) }
+        if change.nameChanged { return linked("timeline.userRemovedName", subject, change.oldName ?? change.userId) }
+        if change.avatarChanged { return linked("timeline.userChangedAvatar", subject, name) }
         return nil
     }
 
-    private static func describe(_ membership: EntryContent.Membership, sender: String) -> String? {
+    private static func describe(_ membership: EntryContent.Membership, sender: String, senderId: String) -> [ChatEntry.SystemSpan]? {
         let name = membership.displayName ?? membership.userId
+        let subject = ["name": membership.userId]
         // The core passes the SDK's change names through
         switch membership.change {
-        case "Joined", "InvitationAccepted": return L10n.plain("timeline.userJoined", name)
-        case "Left": return L10n.plain("timeline.userLeft", name)
-        case "KickedAndBanned": return L10n.plain("timeline.userBanned", name)
-        case "Kicked": return L10n.plain("timeline.userKicked", name, sender)
+        case "Joined", "InvitationAccepted": return linked("timeline.userJoined", subject, name)
+        case "Left": return linked("timeline.userLeft", subject, name)
+        case "KickedAndBanned": return linked("timeline.userBanned", subject, name)
+        case "Kicked": return linked("timeline.userKicked", ["user": membership.userId, "kicker": senderId], name, sender)
         default: return nil
         }
+    }
+
+    private static func linked(_ key: String, _ users: [String: String], _ args: CVarArg...) -> [ChatEntry.SystemSpan] {
+        let raw = String(format: NSLocalizedString(key, comment: ""), locale: .current, arguments: args)
+        var spans: [ChatEntry.SystemSpan] = []
+        var last = raw.startIndex
+        for match in raw.matches(of: /<(name|user|kicker)>(.*?)<\/\1>/) {
+            if last < match.range.lowerBound { spans.append(.init(text: String(raw[last..<match.range.lowerBound]), userId: nil)) }
+            spans.append(.init(text: String(match.output.2), userId: users[String(match.output.1)]))
+            last = match.range.upperBound
+        }
+        if last < raw.endIndex { spans.append(.init(text: String(raw[last...]), userId: nil)) }
+        return spans
     }
 }
 

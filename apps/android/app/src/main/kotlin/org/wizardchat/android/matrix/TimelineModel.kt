@@ -86,6 +86,8 @@ data class ChatEntry(
     val thread: ThreadSummaryView? = null,
     val linkPreviews: List<UrlPreview>? = null,
 ) {
+    data class SystemLink(val start: Int, val end: Int, val userId: String)
+
     sealed interface Kind {
         data class Message(val body: String, val isEmote: Boolean, val isNotice: Boolean) : Kind
         data class Image(val media: MediaContent) : Kind
@@ -98,7 +100,15 @@ data class ChatEntry(
         data class Gallery(val caption: String?, val items: List<ChatEntry>) : Kind
         data object Redacted : Kind
         data class Undecryptable(val text: String) : Kind
-        data class System(val text: String, val isProfileChange: Boolean = false, val isState: Boolean = false) : Kind
+        data class System(
+            val text: String,
+            val isProfileChange: Boolean = false,
+            val isState: Boolean = false,
+            val userId: String? = null,
+            val name: String? = null,
+            val avatarUrl: String? = null,
+            val links: List<SystemLink> = emptyList(),
+        ) : Kind
         data class Call(val call: CallHistoryView) : Kind
         data class DateDivider(val date: Instant) : Kind
     }
@@ -859,16 +869,28 @@ class TimelineModel(
                 is EntryContent.Redacted -> ChatEntry.Kind.Redacted
                 is EntryContent.UnableToDecrypt -> ChatEntry.Kind.Undecryptable(decryptionMessage(content.reason))
                 is EntryContent.Membership -> {
-                    val text = describe(content, event.senderName ?: event.sender) ?: return null
-                    ChatEntry.Kind.System(text)
+                    val (text, links) = describe(content, event.senderName ?: event.sender, event.sender) ?: return null
+                    val avatar = content.avatarUrl ?: event.senderAvatar.takeIf { event.sender == content.userId }
+                    ChatEntry.Kind.System(text, userId = content.userId, name = content.displayName ?: content.userId, avatarUrl = avatar, links = links)
                 }
                 is EntryContent.ProfileChange -> {
-                    val text = describe(content, event.senderName ?: content.userId) ?: return null
-                    ChatEntry.Kind.System(text, isProfileChange = true)
+                    val name = content.displayName ?: event.senderName ?: content.userId
+                    val (text, links) = describe(content, name) ?: return null
+                    val avatar = content.avatarUrl ?: event.senderAvatar.takeIf { event.sender == content.userId && !content.avatarChanged }
+                    ChatEntry.Kind.System(
+                        text,
+                        isProfileChange = true,
+                        userId = content.userId,
+                        name = name,
+                        avatarUrl = avatar,
+                        links = links,
+                    )
                 }
                 is EntryContent.State -> {
                     val type = if (content.stateKey.isEmpty()) content.eventType else "${content.eventType} ${content.stateKey}"
-                    ChatEntry.Kind.System(plain("timeline.stateEventChanged", event.senderName ?: event.sender, type), isState = true)
+                    val name = event.senderName ?: event.sender
+                    val (text, links) = linked("timeline.stateEventChanged", mapOf("name" to event.sender), name, type)
+                    ChatEntry.Kind.System(text, isState = true, userId = event.sender, name = name, avatarUrl = event.senderAvatar, links = links)
                 }
                 is EntryContent.Call -> ChatEntry.Kind.Call(content.call)
                 EntryContent.CallPart -> return null
@@ -1072,33 +1094,47 @@ class TimelineModel(
             else -> L10n.format("timeline.couldNotDecrypt")
         }
 
-        private fun describe(membership: EntryContent.Membership, sender: String): String? {
+        private fun describe(membership: EntryContent.Membership, sender: String, senderId: String): Pair<String, List<ChatEntry.SystemLink>>? {
             val name = membership.displayName ?: membership.userId
+            val subject = mapOf("name" to membership.userId)
             // The core passes the SDK's membership change names through
             return when (membership.change) {
-                "Joined", "InvitationAccepted" -> plain("timeline.userJoined", name)
-                "Left" -> plain("timeline.userLeft", name)
-                "KickedAndBanned" -> plain("timeline.userBanned", name)
-                "Kicked" -> plain("timeline.userKicked", name, sender)
+                "Joined", "InvitationAccepted" -> linked("timeline.userJoined", subject, name)
+                "Left" -> linked("timeline.userLeft", subject, name)
+                "KickedAndBanned" -> linked("timeline.userBanned", subject, name)
+                "Kicked" -> linked("timeline.userKicked", mapOf("user" to membership.userId, "kicker" to senderId), name, sender)
                 else -> null
             }
         }
 
-        private fun describe(change: EntryContent.ProfileChange, name: String): String? {
+        private fun describe(change: EntryContent.ProfileChange, name: String): Pair<String, List<ChatEntry.SystemLink>>? {
             val oldName = change.oldName
             val newName = change.newName
+            val subject = mapOf("name" to change.userId)
             return when {
-                change.nameChanged && newName != null && oldName != null -> plain("timeline.userChangedName", oldName, newName)
-                change.nameChanged && newName != null -> plain("timeline.userSetName", change.userId, newName)
-                change.nameChanged -> plain("timeline.userRemovedName", oldName ?: change.userId)
-                change.avatarChanged -> plain("timeline.userChangedAvatar", name)
+                change.nameChanged && newName != null && oldName != null -> linked("timeline.userChangedName", subject, oldName, newName)
+                change.nameChanged && newName != null -> linked("timeline.userSetName", subject, change.userId, newName)
+                change.nameChanged -> linked("timeline.userRemovedName", subject, oldName ?: change.userId)
+                change.avatarChanged -> linked("timeline.userChangedAvatar", subject, name)
                 else -> null
             }
         }
 
-        /** The text without its rich-text tags (`<name>...</name>`) */
-        private fun plain(key: String, vararg args: Any): String =
-            L10n.format(key, *args).replace(Regex("</?(name|user|kicker)>"), "")
+        private fun linked(key: String, users: Map<String, String>, vararg args: Any): Pair<String, List<ChatEntry.SystemLink>> {
+            val raw = L10n.format(key, *args)
+            val text = StringBuilder()
+            val links = mutableListOf<ChatEntry.SystemLink>()
+            var last = 0
+            for (match in Regex("<(name|user|kicker)>(.*?)</\\1>").findAll(raw)) {
+                text.append(raw, last, match.range.first)
+                val start = text.length
+                text.append(match.groupValues[2])
+                users[match.groupValues[1]]?.let { links += ChatEntry.SystemLink(start, text.length, it) }
+                last = match.range.last + 1
+            }
+            text.append(raw, last, raw.length)
+            return text.toString() to links
+        }
     }
 }
 

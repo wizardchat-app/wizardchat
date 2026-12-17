@@ -621,12 +621,14 @@ public enum EntryContent: Codable, Hashable, Sendable {
     public struct Membership: Codable, Hashable, Sendable {
         public var userId: String
         public var displayName: String?
+        public var avatarUrl: String?
         public var change: String?
         public var reason: String?
 
-        public init(userId: String, displayName: String? = nil, change: String? = nil, reason: String? = nil) {
+        public init(userId: String, displayName: String? = nil, avatarUrl: String? = nil, change: String? = nil, reason: String? = nil) {
             self.userId = userId
             self.displayName = displayName
+            self.avatarUrl = avatarUrl
             self.change = change
             self.reason = reason
         }
@@ -637,13 +639,17 @@ public enum EntryContent: Codable, Hashable, Sendable {
         public var oldName: String?
         public var newName: String?
         public var avatarChanged: Bool
+        public var displayName: String?
+        public var avatarUrl: String?
 
-        public init(userId: String, nameChanged: Bool, oldName: String? = nil, newName: String? = nil, avatarChanged: Bool) {
+        public init(userId: String, nameChanged: Bool, oldName: String? = nil, newName: String? = nil, avatarChanged: Bool, displayName: String? = nil, avatarUrl: String? = nil) {
             self.userId = userId
             self.nameChanged = nameChanged
             self.oldName = oldName
             self.newName = newName
             self.avatarChanged = avatarChanged
+            self.displayName = displayName
+            self.avatarUrl = avatarUrl
         }
     }
     public struct State: Codable, Hashable, Sendable {

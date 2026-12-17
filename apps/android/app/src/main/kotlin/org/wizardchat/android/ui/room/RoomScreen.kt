@@ -970,8 +970,7 @@ private fun TimelineRow(entry: ChatEntry, actions: MessageActions, isPrivateRoom
             )
             HorizontalDivider(Modifier.weight(1f), thickness = 1.dp, color = theme.border)
         }
-        is ChatEntry.Kind.System -> Text(
-            kind.text,
+        is ChatEntry.Kind.System -> Row(
             Modifier
                 .fillMaxWidth()
                 .then(
@@ -982,10 +981,37 @@ private fun TimelineRow(entry: ChatEntry, actions: MessageActions, isPrivateRoom
                     },
                 )
                 .padding(horizontal = WZ.Space.space9, vertical = WZ.Space.space1),
-            style = wizardFont(WZ.FontSize.sm),
-            color = theme.textMuted,
-            textAlign = TextAlign.Center,
-        )
+            horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            kind.userId?.let { userId ->
+                Avatar(
+                    kind.name ?: userId,
+                    kind.avatarUrl,
+                    WZ.SizeAvatar.xs,
+                    modifier = Modifier.clickable { actions.openProfile(userId) },
+                    id = userId,
+                )
+            }
+            Text(
+                buildAnnotatedString {
+                    append(kind.text)
+                    kind.links.forEach { link ->
+                        addLink(
+                            LinkAnnotation.Clickable("profile", TextLinkStyles(SpanStyle(color = theme.textMuted, textDecoration = TextDecoration.None))) {
+                                actions.openProfile(link.userId)
+                            },
+                            link.start,
+                            link.end,
+                        )
+                    }
+                },
+                Modifier.weight(1f, fill = false),
+                style = wizardFont(WZ.FontSize.sm),
+                color = theme.textMuted,
+                textAlign = TextAlign.Center,
+            )
+        }
         is ChatEntry.Kind.Call -> CallRow(kind.call, actions.roomId, joinCall, actions.openProfile)
         else -> MessageRow(entry, actions, isPrivateRoom)
     }

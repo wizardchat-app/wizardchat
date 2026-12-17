@@ -347,6 +347,7 @@ export type EntryContent =
       type: 'membership';
       userId: string;
       displayName: string | null;
+      avatarUrl: string | null;
       change: string | null;
       reason: string | null;
     }
@@ -357,6 +358,8 @@ export type EntryContent =
       oldName: string | null;
       newName: string | null;
       avatarChanged: boolean;
+      displayName: string | null;
+      avatarUrl: string | null;
     }
   | {
       type: 'state';
