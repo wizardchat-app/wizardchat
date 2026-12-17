@@ -7,6 +7,7 @@ struct SpaceSettingsView: View {
     @ObservedObject var roomList: RoomListModel
 
     @EnvironmentObject private var session: MatrixSession
+    @EnvironmentObject private var notifier: MessageNotifier
     @Environment(\.dismiss) private var dismiss
     @Environment(\.theme) private var theme
     @State private var name = ""
@@ -20,6 +21,8 @@ struct SpaceSettingsView: View {
     @State private var canAudit = false
     @State private var childIds: [String] = []
     @State private var hierarchy: [String: (name: String, avatar: String?)] = [:]
+    @State private var children: [String: SpaceChild] = [:]
+    @State private var preview: RoomPreviewRequest?
     @State private var photo: PhotosPickerItem?
     @State private var pickingPhoto = false
     @State private var showAddRooms = false
@@ -77,7 +80,13 @@ struct SpaceSettingsView: View {
 
                 Section {
                     ForEach(childIds, id: \.self) { roomId in
-                        childRow(roomId)
+                        Group {
+                            if children[roomId].map({ $0.isSpace && $0.joined }) == true {
+                                childRow(roomId)
+                            } else {
+                                Button { openChild(roomId) } label: { childRow(roomId) }.buttonStyle(.plain)
+                            }
+                        }
                             .swipeActions {
                                 if canManageRooms {
                                     Button(role: .destructive) { removing = roomId } label: {
@@ -160,6 +169,9 @@ struct SpaceSettingsView: View {
             .sheet(isPresented: $showCreateRoom, onDismiss: { Task { await load() } }) {
                 CreateRoomView(spaceId: space.id)
             }
+            .roomPreviewHost($preview, roomList: roomList) { id, isSpace in
+                if isSpace { Task { await load() } } else { open(id) }
+            }
             .photosPicker(isPresented: $pickingPhoto, selection: $photo, matching: .images)
             .onChange(of: photo) { _, item in
                 guard let item else { return }
@@ -173,6 +185,20 @@ struct SpaceSettingsView: View {
         roomList.room(id: roomId)?.displayName ?? hierarchy[roomId]?.name ?? roomId
     }
 
+    private func openChild(_ roomId: String) {
+        let child = children[roomId]
+        if child?.joined ?? (roomList.room(id: roomId) != nil) {
+            open(roomId)
+        } else {
+            preview = RoomPreviewRequest(roomId, via: child?.via ?? [])
+        }
+    }
+
+    private func open(_ roomId: String) {
+        dismiss()
+        openRoom(roomId, notifier: notifier)
+    }
+
     private func childRow(_ roomId: String) -> some View {
         let room = roomList.room(id: roomId)
         let name = roomName(roomId)
@@ -180,10 +206,11 @@ struct SpaceSettingsView: View {
             AvatarView(name: name, url: room?.avatarUrl ?? hierarchy[roomId]?.avatar, id: room?.avatarId ?? roomId, size: WZ.SizeAvatar.sm, initial: room?.isDirect != true)
             Text(name).lineLimit(1).foregroundStyle(theme.textPrimary)
             Spacer()
-            if room == nil {
+            if !(children[roomId]?.joined ?? (room != nil)) {
                 Text(String(localized: "space.notJoined")).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.textMuted)
             }
         }
+        .contentShape(Rectangle())
     }
 
     private func load() async {
@@ -203,6 +230,7 @@ struct SpaceSettingsView: View {
         let children = (try? await client.spaceChildren(spaceId: space.id)) ?? []
         for child in children {
             hierarchy[child.id] = (child.name, child.avatarUrl)
+            self.children[child.id] = child
         }
         childIds = children.map(\.id)
             .sorted { (roomList.room(id: $0)?.displayName ?? $0).localizedCaseInsensitiveCompare(roomList.room(id: $1)?.displayName ?? $1) == .orderedAscending }

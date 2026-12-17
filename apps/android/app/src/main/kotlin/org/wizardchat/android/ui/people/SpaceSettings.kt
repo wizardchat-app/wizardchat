@@ -48,9 +48,13 @@ import org.wizardchat.android.ui.PhWeight
 import org.wizardchat.android.ui.RowDivider
 import org.wizardchat.android.ui.WizardSheet
 import org.wizardchat.android.ui.avatarId
+import org.wizardchat.android.ui.home.LocalNavigator
+import org.wizardchat.android.ui.home.RoomPreviewRequest
+import org.wizardchat.android.ui.home.RoomPreviewSheet
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
 import org.wizardchat.android.ui.tr
+import org.wizardchat.core.SpaceChild
 import org.wizardchat.core.SpaceSummary
 import org.wizardchat.tokens.WZ
 
@@ -72,6 +76,9 @@ fun SpaceSettingsSheet(space: SpaceSummary, roomList: RoomListModel, onDismiss: 
     var canAudit by remember { mutableStateOf(false) }
     var childIds by remember { mutableStateOf(listOf<String>()) }
     var hierarchy by remember { mutableStateOf(mapOf<String, Pair<String, String?>>()) }
+    var children by remember { mutableStateOf(mapOf<String, SpaceChild>()) }
+    var preview by remember { mutableStateOf<RoomPreviewRequest?>(null) }
+    val navigator = LocalNavigator.current
     var showAddRooms by remember { mutableStateOf(false) }
     var showCreateRoom by remember { mutableStateOf(false) }
     var confirmLeave by remember { mutableStateOf(false) }
@@ -94,9 +101,10 @@ fun SpaceSettingsSheet(space: SpaceSummary, roomList: RoomListModel, onDismiss: 
         canEditAvatar = info?.permissions?.changeAvatar ?: false
         canAudit = info?.permissions?.let { it.kick || it.ban || it.redactOthers } ?: false
         canManageRooms = session.canSendState("m.space.child", space.id)
-        val children = runCatching { client.spaceChildren(space.id) }.getOrDefault(emptyList())
-        hierarchy = hierarchy + children.associate { it.id to (it.name to it.avatarUrl) }
-        childIds = children.map { it.id }
+        val loaded = runCatching { client.spaceChildren(space.id) }.getOrDefault(emptyList())
+        hierarchy = hierarchy + loaded.associate { it.id to (it.name to it.avatarUrl) }
+        children = loaded.associateBy { it.id }
+        childIds = loaded.map { it.id }
             .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { roomList.room(it)?.displayName ?: it })
     }
 
@@ -115,6 +123,23 @@ fun SpaceSettingsSheet(space: SpaceSummary, roomList: RoomListModel, onDismiss: 
             }
         }
     }
+
+    fun open(roomId: String) {
+        onDismiss()
+        navigator.openRoom(roomId)
+    }
+
+    fun openChild(roomId: String) {
+        val child = children[roomId]
+        if (child?.joined ?: (roomList.room(roomId) != null)) {
+            open(roomId)
+        } else {
+            preview = RoomPreviewRequest(roomId, child?.via ?: emptyList())
+        }
+    }
+
+    fun onClick(roomId: String): (() -> Unit)? =
+        if (children[roomId]?.let { it.isSpace && it.joined } == true) null else ({ openChild(roomId) })
 
     fun remove(roomId: String) {
         scope.launch {
@@ -201,9 +226,9 @@ fun SpaceSettingsSheet(space: SpaceSummary, roomList: RoomListModel, onDismiss: 
                                 childIds.forEachIndexed { index, roomId ->
                                     if (index > 0) RowDivider()
                                     if (canManageRooms) {
-                                        RemovableRow(onRemove = { removing = roomId }) { ChildRow(roomId, roomList, hierarchy) }
+                                        RemovableRow(onRemove = { removing = roomId }) { ChildRow(roomId, roomList, hierarchy, children[roomId]?.joined, onClick(roomId)) }
                                     } else {
-                                        ChildRow(roomId, roomList, hierarchy)
+                                        ChildRow(roomId, roomList, hierarchy, children[roomId]?.joined, onClick(roomId))
                                     }
                                 }
                                 if (canManageRooms) {
@@ -286,19 +311,26 @@ fun SpaceSettingsSheet(space: SpaceSummary, roomList: RoomListModel, onDismiss: 
                         reloads++
                     })
                 }
+                preview?.let { request ->
+                    RoomPreviewSheet(request, roomList, onDismiss = { preview = null }) { id, isSpace ->
+                        preview = null
+                        if (isSpace) reloads++ else open(id)
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun ChildRow(roomId: String, roomList: RoomListModel, hierarchy: Map<String, Pair<String, String?>>) {
+private fun ChildRow(roomId: String, roomList: RoomListModel, hierarchy: Map<String, Pair<String, String?>>, joined: Boolean?, onClick: (() -> Unit)?) {
     val room = roomList.room(roomId)
     val name = room?.displayName ?: hierarchy[roomId]?.first ?: roomId
     Row(
         Modifier
             .fillMaxWidth()
             .background(theme.groupedRow)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .heightIn(min = WZ.Space.space11)
             .padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space4),
         verticalAlignment = Alignment.CenterVertically,
@@ -306,7 +338,7 @@ private fun ChildRow(roomId: String, roomList: RoomListModel, hierarchy: Map<Str
     ) {
         Avatar(name, room?.avatarUrl ?: hierarchy[roomId]?.second, WZ.SizeAvatar.sm, initial = room?.isDirect != true, id = roomId)
         Text(name, Modifier.weight(1f), style = wizardFont(WZ.FontSize.lg), color = theme.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (room == null) Text(tr("space.notJoined"), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
+        if (!(joined ?: (room != null))) Text(tr("space.notJoined"), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
     }
 }
 
