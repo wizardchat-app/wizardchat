@@ -15,6 +15,7 @@ struct ComposerView: View {
     @EnvironmentObject private var session: MatrixSession
     @EnvironmentObject private var prefs: AppPreferences
     @EnvironmentObject private var roles: RoleStore
+    @EnvironmentObject private var recentEmoji: RecentEmoji
     @Environment(\.theme) private var theme
     @Environment(\.mediaLoader) private var mediaLoader
     @Environment(\.displayScale) private var displayScale
@@ -57,7 +58,6 @@ struct ComposerView: View {
 
     var body: some View {
         VStack(spacing: WZ.Space.space3) {
-            if !suggestions.isEmpty { suggestionList }
             if timeline.loadFailed {
                 notice(String(localized: "timeline.loadFailed"), action: String(localized: "common.retry")) {
                     Task { await timeline.paginateBackwards() }
@@ -108,6 +108,14 @@ struct ComposerView: View {
                         stickerBubble
                     }
                 }
+            }
+        }
+        .overlay(alignment: .top) {
+            if !suggestions.isEmpty {
+                suggestionList
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.bottom, WZ.Space.space3)
+                    .frame(height: 0, alignment: .bottom)
             }
         }
         .padding(.horizontal, WZ.Space.space4)
@@ -574,6 +582,7 @@ struct ComposerView: View {
 
     private enum Suggestion: Identifiable {
         case member(Member)
+        case roomMention(String)
         case emoji(Emoji)
         case custom(PackImage)
         case command(String, String)
@@ -582,6 +591,7 @@ struct ComposerView: View {
         var id: String {
             switch self {
             case .member(let member): return "m\(member.userId)"
+            case .roomMention(let label): return "a\(label)"
             case .emoji(let emoji): return "e\(emoji.u)"
             case .custom(let image): return "c\(image.id)"
             case .command(let name, _): return "/\(name)"
@@ -593,7 +603,27 @@ struct ComposerView: View {
     private var currentToken: String? {
         guard let last = draft.split(separator: " ", omittingEmptySubsequences: false).last,
               !last.isEmpty, !last.contains("\n") else { return nil }
-        return String(last)
+        return last.hasPrefix("(@") ? String(last.dropFirst()) : String(last)
+    }
+
+    static func shortcode(_ code: String, matches query: String) -> Bool {
+        let spaced = code.replacing(/([a-z0-9])([A-Z])/) { "\($0.1) \($0.2)" }
+        let parts = spaced.split { $0 == "_" || $0 == "-" || $0 == " " }.map { $0.lowercased() }
+        return code.lowercased().hasPrefix(query) || parts.contains { $0.hasPrefix(query) }
+    }
+
+    private static func ranked<T>(_ items: [T], query: String, code: (T) -> String, uses: (T) -> Int) -> [T] {
+        items.enumerated().map { (index: $0.offset, item: $0.element, code: code($0.element).lowercased(),
+                                  part: shortcode(code($0.element), matches: query), uses: uses($0.element)) }
+            .sorted { a, b in
+                if (a.code == query) != (b.code == query) { return a.code == query }
+                if a.code.hasPrefix(query) != b.code.hasPrefix(query) { return a.code.hasPrefix(query) }
+                if a.part != b.part { return a.part }
+                if a.code.count != b.code.count { return a.code.count < b.code.count }
+                if a.uses != b.uses { return a.uses > b.uses }
+                return a.index < b.index
+            }
+            .map(\.item)
     }
 
     private var suggestions: [Suggestion] {
@@ -602,11 +632,16 @@ struct ComposerView: View {
             return SlashCommand.all.filter { $0.name.hasPrefix(query) }.map { .command($0.name, $0.description) }
         }
         guard let token = currentToken else { return [] }
-        if token.hasPrefix("@"), token.count >= 2 {
-            let query = token.dropFirst()
-            return members.filter {
-                ($0.displayName ?? "").localizedCaseInsensitiveContains(query) || $0.userId.localizedCaseInsensitiveContains(query)
+        if token.hasPrefix("@") {
+            let query = token.dropFirst().lowercased()
+            let roomMentions: [Suggestion] = room.isDirect || room.isInvite ? [] : RoomMention.options
+                .filter { query.isEmpty || $0.dropFirst().hasPrefix(query) }
+                .prefix(query.isEmpty ? 1 : 3)
+                .map { .roomMention($0) }
+            let matched: [Suggestion] = members.filter {
+                query.isEmpty || ($0.displayName ?? "").localizedCaseInsensitiveContains(query) || $0.userId.localizedCaseInsensitiveContains(query)
             }.prefix(6).map { .member($0) }
+            return roomMentions + matched
         }
         if token.hasPrefix("#"), !token.dropFirst().contains("#") {
             let query = String(token.dropFirst())
@@ -629,11 +664,15 @@ struct ComposerView: View {
             let rest = matches.filter { item in !starting.contains { $0.id == item.id } }
             return Array((starting + rest).prefix(6))
         }
-        if token.hasPrefix(":"), token.count >= 3, !token.dropFirst().contains(":") {
-            let query = String(token.dropFirst())
-            let custom = packs.flatMap { $0.images.filter { $0.isEmoticon && $0.shortcode.localizedCaseInsensitiveContains(query) } }
+        if token.hasPrefix(":"), token.count >= 2, !token.dropFirst().contains(":") {
+            let query = token.dropFirst().lowercased()
+            let uses = Dictionary(recentEmoji.entries.map { ($0.url ?? $0.emoji, $0.total ?? 0) }, uniquingKeysWith: max)
+            let customMatches = packs.flatMap { $0.images.filter { $0.isEmoticon && Self.shortcode($0.shortcode, matches: query) } }
+            let custom = Self.ranked(customMatches, query: query, code: \.shortcode, uses: { uses[$0.url] ?? 0 })
                 .prefix(4).map { Suggestion.custom($0) }
-            let emoji = Emoji.all.filter { $0.s.contains { $0.hasPrefix(query.lowercased()) } }.prefix(6).map { Suggestion.emoji($0) }
+            let emoji = Self.ranked(Emoji.all.filter { $0.hasKey(startingWith: query) }, query: query,
+                                    code: { $0.s.first ?? $0.l }, uses: { uses[$0.e] ?? 0 })
+                .prefix(6).map { Suggestion.emoji($0) }
             return Array(custom) + Array(emoji)
         }
         return []
@@ -672,6 +711,10 @@ struct ComposerView: View {
                             AvatarView(name: member.displayName ?? member.userId, url: member.avatarUrl, id: member.userId, size: WZ.SizeAvatar.sm)
                             Text(member.displayName ?? member.userId).font(.wizard(WZ.FontSize.md, .medium))
                             Text(member.userId).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.textMuted)
+                        case .roomMention(let label):
+                            AvatarView(name: String(label.dropFirst()), url: room.avatarUrl, id: room.id, size: WZ.SizeAvatar.sm)
+                            Text(String(label.dropFirst())).font(.wizard(WZ.FontSize.md, .medium))
+                            Text(String(localized: "timeline.roomMentionNotify")).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.textMuted)
                         case .emoji(let emoji):
                             Text(emoji.u).font(.system(size: WZ.SizeIcon.lg)).frame(width: WZ.Space.space8)
                             Text(":\(emoji.s.first ?? emoji.l):").font(.wizard(WZ.FontSize.md))
@@ -716,13 +759,17 @@ struct ComposerView: View {
             let name = member.displayName.map { "@" + $0 } ?? member.userId
             mentions[name] = member.userId
             draft += name + " "
+        case .roomMention(let label):
+            draft += label + " "
         case .room(_, let name, _, _, let link):
             let label = "#" + name
             roomLinks[label] = link
             draft += label + " "
         case .emoji(let emoji):
+            recentEmoji.use(emoji.u, label: Emoji.label(of: emoji.u))
             draft += emoji.u + " "
         case .custom(let image):
+            recentEmoji.use(":\(image.shortcode):", label: image.shortcode, url: image.url)
             usedEmotes[image.shortcode] = image
             draft += Self.markedEmote(image.shortcode) + " "
         case .command: break

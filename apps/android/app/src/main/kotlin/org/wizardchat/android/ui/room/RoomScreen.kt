@@ -151,6 +151,8 @@ import org.wizardchat.android.ui.PhWeight
 import org.wizardchat.android.ui.Spinner
 import org.wizardchat.android.ui.WizardMenu
 import org.wizardchat.android.ui.WizardTextField
+import org.wizardchat.android.ui.composer.ComposerOverlay
+import org.wizardchat.android.ui.composer.ComposerSuggestions
 import org.wizardchat.android.ui.composer.ComposerView
 import org.wizardchat.android.ui.composer.MediaPicker
 import org.wizardchat.android.ui.composer.MediaPickerTab
@@ -519,6 +521,7 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
         openAllMedia = { showMedia = true },
     )
     CompositionLocalProvider(LocalThreadUnreads provides threadUnreads, LocalMediaViewerActions provides viewerActions, LocalMediaTimeline provides timeline) {
+    val composerOverlay = remember { ComposerOverlay() }
     Column(Modifier.fillMaxSize().background(theme.bgSecondary)) {
         RoomTopBar(room, onBack, onShowSettings = { showSettings = true }, onCall = ::startCall,
             inCall = room.inCall || calls.isInCall(room.id),
@@ -571,6 +574,11 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
                     scope.launch { scrollToNewest() }
                 }
             }
+            ComposerSuggestions(
+                composerOverlay,
+                room,
+                Modifier.align(Alignment.BottomCenter).padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space2),
+            )
         }
         Column(
             Modifier.fillMaxWidth().padding(bottom = LocalBottomBarInset.current).navigationBarsPadding().imePadding(),
@@ -613,6 +621,7 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
                     onEditingChange = { editing = it },
                     onTyping = { typing -> if (prefs.typingIndicators) timeline.setTyping(typing) },
                     threadRoot = threadRoot,
+                    overlay = composerOverlay,
                 )
             }
         }

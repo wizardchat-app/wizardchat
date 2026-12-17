@@ -47,17 +47,26 @@ struct ComposerTextView: UIViewRepresentable {
         if shown != text || emotesChanged {
             // Text set from outside: keep a cursor the parent set with it (formatting), otherwise
             // (a picked suggestion, an emoji) keep typing at the end, not where the cursor was
-            let cursorMoved = selection != Self.plainRange(view.selectedRange, in: view.attributedText)
+            let cursorMoved = (context.coordinator.pendingSelection ?? selection) != Self.plainRange(view.selectedRange, in: view.attributedText)
             let keep = shown == text || cursorMoved
             view.attributedText = Self.attributed(text, emotes: emotes, font: font, color: textColor)
             view.typingAttributes = [.font: font, .foregroundColor: textColor]
             context.coordinator.shownEmotes = Set(emotes.keys)
             view.setNeedsLayout()
-            let range = keep && selection.location + selection.length <= length
-                ? selection : NSRange(location: length, length: 0)
+            let wanted = context.coordinator.pendingSelection ?? selection
+            let range = keep && wanted.location + wanted.length <= length
+                ? wanted : NSRange(location: length, length: 0)
             view.selectedRange = Self.displayRange(range, in: view.attributedText)
-            if range != selection { DispatchQueue.main.async { context.coordinator.parent.selection = range } }
-        } else if Self.plainRange(view.selectedRange, in: view.attributedText) != selection,
+            if range != selection {
+                context.coordinator.pendingSelection = range
+                DispatchQueue.main.async {
+                    guard context.coordinator.pendingSelection == range else { return }
+                    context.coordinator.pendingSelection = nil
+                    context.coordinator.parent.selection = range
+                }
+            }
+        } else if context.coordinator.pendingSelection == nil,
+                  Self.plainRange(view.selectedRange, in: view.attributedText) != selection,
                   selection.location + selection.length <= length {
             view.selectedRange = Self.displayRange(selection, in: view.attributedText)
         }
@@ -81,6 +90,7 @@ struct ComposerTextView: UIViewRepresentable {
     final class Coordinator: NSObject, UITextViewDelegate {
         var parent: ComposerTextView
         var shownEmotes: Set<String> = []
+        var pendingSelection: NSRange?
         init(_ parent: ComposerTextView) { self.parent = parent }
 
         func textViewDidChange(_ view: UITextView) {
@@ -91,6 +101,7 @@ struct ComposerTextView: UIViewRepresentable {
 
         func textViewDidChangeSelection(_ view: UITextView) {
             let range = ComposerTextView.plainRange(view.selectedRange, in: view.attributedText)
+            if pendingSelection != nil, pendingSelection != range { pendingSelection = nil }
             if parent.selection != range { parent.selection = range }
         }
 

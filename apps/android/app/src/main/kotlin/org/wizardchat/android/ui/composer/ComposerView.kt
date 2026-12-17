@@ -70,6 +70,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -115,6 +117,7 @@ import org.wizardchat.android.LocalPrefs
 import org.wizardchat.android.LocalSession
 import org.wizardchat.android.WizardApplication
 import org.wizardchat.android.matrix.RoomMention
+import org.wizardchat.android.matrix.RecentEmoji
 import org.wizardchat.android.matrix.ChatEntry
 import org.wizardchat.android.matrix.Emoji
 import org.wizardchat.android.matrix.MediaMetadata
@@ -162,8 +165,9 @@ data class PendingAttachment(val file: File, val thumbnail: Bitmap?, val isVideo
     }
 }
 
-private sealed interface Suggestion {
+internal sealed interface Suggestion {
     data class MemberItem(val member: Member) : Suggestion
+    data class RoomMentionItem(val label: String) : Suggestion
     data class RoomItem(val id: String, val name: String, val avatarUrl: String?, val detail: String?, val link: String) : Suggestion
     data class EmojiItem(val emoji: Emoji) : Suggestion
     data class Custom(val image: PackImage) : Suggestion
@@ -185,6 +189,7 @@ fun ComposerView(
     onEditingChange: (ChatEntry?) -> Unit,
     onTyping: (Boolean) -> Unit,
     threadRoot: String? = null,
+    overlay: ComposerOverlay? = null,
 ) {
     val session = LocalSession.current
     val context = LocalContext.current
@@ -301,16 +306,22 @@ fun ComposerView(
         for (index in 0 until clip.itemCount) clip.getItemAt(index).uri?.let { addUri(it, keepName = false) }
     }
 
-    val currentToken = text.split(" ").lastOrNull()?.takeIf { it.isNotEmpty() && !it.contains("\n") }
+    fun tokenOf(value: String) = value.split(" ").lastOrNull()?.takeIf { it.isNotEmpty() && !it.contains("\n") }
+        ?.let { if (it.startsWith("(@")) it.drop(1) else it }
+    val currentToken = tokenOf(text)
     val suggestions: List<Suggestion> = when {
         text.startsWith("/") && !text.contains(" ") -> {
             val query = text.drop(1).lowercase()
             SlashCommand.all.filter { it.name.startsWith(query) }.map { Suggestion.Command(it.name, it.description) }
         }
         currentToken == null -> emptyList()
-        currentToken.startsWith("@") && currentToken.length >= 2 -> {
-            val query = currentToken.drop(1)
-            members.filter {
+        currentToken.startsWith("@") -> {
+            val query = currentToken.drop(1).lowercase()
+            val roomMentions = if (room.isDirect || room.isInvite) emptyList() else RoomMention.options
+                .filter { query.isEmpty() || it.drop(1).startsWith(query) }
+                .take(if (query.isEmpty()) 1 else 3)
+                .map { Suggestion.RoomMentionItem(it) }
+            roomMentions + members.filter {
                 (it.displayName ?: "").contains(query, ignoreCase = true) || it.userId.contains(query, ignoreCase = true)
             }.take(6).map { Suggestion.MemberItem(it) }
         }
@@ -328,11 +339,15 @@ fun ComposerView(
                 .sortedByDescending { it.name.startsWith(query, ignoreCase = true) }
                 .take(6)
         }
-        currentToken.startsWith(":") && currentToken.length >= 3 && !currentToken.drop(1).contains(":") -> {
-            val query = currentToken.drop(1)
-            val custom = packStore.packs.flatMap { pack -> pack.images.filter { it.emoticon && it.shortcode.contains(query, ignoreCase = true) } }
+        currentToken.startsWith(":") && currentToken.length >= 2 && !currentToken.drop(1).contains(":") -> {
+            val query = currentToken.drop(1).lowercase()
+            val uses = RecentEmoji.shared.entries.groupBy { it.url ?: it.emoji }.mapValues { (_, list) -> list.maxOf { it.total ?: 0L } }
+            val custom = packStore.packs.flatMap { pack -> pack.images.filter { it.emoticon && shortcodeMatches(it.shortcode, query) } }
+                .rankedFor(query, { it.shortcode }, { uses[it.url] ?: 0L })
                 .take(4).map { Suggestion.Custom(it) }
-            val emoji = Emoji.all.filter { emoji -> emoji.s.any { it.startsWith(query.lowercase()) } }.take(6).map { Suggestion.EmojiItem(it) }
+            val emoji = Emoji.all.filter { it.hasKey(query) }
+                .rankedFor(query, { it.s.firstOrNull() ?: it.label }, { uses[it.e] ?: 0L })
+                .take(6).map { Suggestion.EmojiItem(it) }
             custom + emoji
         }
         else -> emptyList()
@@ -343,26 +358,40 @@ fun ComposerView(
             setDraft("/${suggestion.name} ")
             return
         }
-        val token = currentToken ?: return
-        val base = text.dropLast(token.length)
+        val current = draft.text.toString()
+        val token = tokenOf(current) ?: return
+        val base = current.dropLast(token.length)
         when (suggestion) {
             is Suggestion.MemberItem -> {
-                val name = suggestion.member.displayName ?: suggestion.member.userId
+                val name = suggestion.member.displayName?.let { "@$it" } ?: suggestion.member.userId
                 mentions[name] = suggestion.member.userId
                 setDraft("$base$name ")
             }
+            is Suggestion.RoomMentionItem -> setDraft("$base${suggestion.label} ")
             is Suggestion.RoomItem -> {
                 val label = "#${suggestion.name}"
                 roomLinks[label] = suggestion.link
                 setDraft("$base$label ")
             }
-            is Suggestion.EmojiItem -> setDraft("$base${suggestion.emoji.e} ")
+            is Suggestion.EmojiItem -> {
+                RecentEmoji.shared.use(suggestion.emoji.e, Emoji.labelOf(suggestion.emoji.e))
+                setDraft("$base${suggestion.emoji.e} ")
+            }
             is Suggestion.Custom -> {
+                RecentEmoji.shared.use(":${suggestion.image.shortcode}:", suggestion.image.shortcode, suggestion.image.url)
                 usedEmotes[suggestion.image.shortcode] = suggestion.image
                 setDraft("$base${markedEmote(suggestion.image.shortcode)} ")
             }
             is Suggestion.Command -> Unit
         }
+    }
+
+    if (overlay != null) {
+        SideEffect {
+            overlay.suggestions = suggestions
+            overlay.onPick = ::apply
+        }
+        DisposableEffect(overlay) { onDispose { overlay.suggestions = emptyList() } }
     }
 
     fun wrap(open: String, close: String, block: Boolean) {
@@ -541,10 +570,10 @@ fun ComposerView(
             .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
             .padding(horizontal = WZ.Space.space5)
             .padding(top = WZ.Space.space2, bottom = WZ.Space.space4)
-            .animateContentSize(tween(WZ.MotionDuration.slow)),
+            .animateContentSize(tween(WZ.MotionDuration.slow), alignment = Alignment.BottomStart),
         verticalArrangement = Arrangement.spacedBy(WZ.Space.space3),
     ) {
-        if (suggestions.isNotEmpty()) SuggestionList(suggestions, ::apply)
+        if (overlay == null && suggestions.isNotEmpty()) SuggestionList(suggestions, room, ::apply)
         if (timeline.loadFailed) {
             Notice(tr("timeline.loadFailed"), tr("common.retry")) { scope.launch { timeline.paginateBackwards() } }
         }
@@ -1037,8 +1066,33 @@ private fun Notice(text: String, action: String? = null, modifier: Modifier = Mo
     }
 }
 
+internal fun shortcodeMatches(code: String, query: String): Boolean {
+    val parts = code.replace(Regex("([a-z0-9])([A-Z])"), "$1 $2").split('_', '-', ' ').map { it.lowercase() }
+    return code.lowercase().startsWith(query) || parts.any { it.startsWith(query) }
+}
+
+private fun <T> List<T>.rankedFor(query: String, code: (T) -> String, uses: (T) -> Long): List<T> =
+    sortedWith(
+        compareByDescending<T> { code(it).lowercase() == query }
+            .thenByDescending { code(it).lowercase().startsWith(query) }
+            .thenByDescending { shortcodeMatches(code(it), query) }
+            .thenBy { code(it).length }
+            .thenByDescending { uses(it) },
+    )
+
+class ComposerOverlay {
+    internal var suggestions by mutableStateOf<List<Suggestion>>(emptyList())
+    internal var onPick: (Suggestion) -> Unit = {}
+}
+
 @Composable
-private fun SuggestionList(suggestions: List<Suggestion>, onPick: (Suggestion) -> Unit) {
+fun ComposerSuggestions(overlay: ComposerOverlay, room: RoomSummary, modifier: Modifier = Modifier) {
+    if (overlay.suggestions.isEmpty()) return
+    Box(modifier) { SuggestionList(overlay.suggestions, room) { overlay.onPick(it) } }
+}
+
+@Composable
+private fun SuggestionList(suggestions: List<Suggestion>, room: RoomSummary, onPick: (Suggestion) -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -1068,6 +1122,25 @@ private fun SuggestionList(suggestions: List<Suggestion>, onPick: (Suggestion) -
                         )
                         Text(
                             member.userId,
+                            Modifier.weight(1f, fill = false),
+                            style = wizardFont(WZ.FontSize.sm),
+                            color = theme.textMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    is Suggestion.RoomMentionItem -> {
+                        val name = suggestion.label.drop(1)
+                        Avatar(name, room.avatarUrl, WZ.SizeAvatar.sm, id = room.id)
+                        Text(
+                            name,
+                            style = wizardFont(WZ.FontSize.md, FontWeight.Medium),
+                            color = theme.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            tr("timeline.roomMentionNotify"),
                             Modifier.weight(1f, fill = false),
                             style = wizardFont(WZ.FontSize.sm),
                             color = theme.textMuted,
