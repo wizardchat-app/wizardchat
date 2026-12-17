@@ -10,6 +10,7 @@ enum MediaVisibility: String, CaseIterable { case always, `private`, never }
 enum LinkPreviews: String, CaseIterable { case off, unencrypted, all }
 enum PresenceOverride: String, CaseIterable { case auto, online, unavailable, offline }
 enum RoleColorMode: String, CaseIterable { case names, dot, user, off }
+enum ChatBackgroundStyle: String, CaseIterable { case `default`, hats, photo }
 
 @MainActor
 final class AppPreferences: ObservableObject {
@@ -65,6 +66,15 @@ final class AppPreferences: ObservableObject {
     @Published var developerMode: Bool { didSet { save("developerMode", developerMode) } }
     @Published var mirrorRtl: Bool { didSet { save("mirrorRtl", mirrorRtl) } }
     @Published var pushToTalk: Bool { didSet { save("pushToTalk", pushToTalk) } }
+    @Published var chatBackground: ChatBackgroundStyle = .default {
+        didSet { saveChatBackground("chatBackground", chatBackground.rawValue) }
+    }
+    @Published var chatBackgroundDim: Double = 0.4 { didSet { saveChatBackground("chatBackgroundDim", chatBackgroundDim) } }
+    @Published var chatBackgroundPattern: Double = 0.12 {
+        didSet { saveChatBackground("chatBackgroundPattern", chatBackgroundPattern) }
+    }
+    @Published private(set) var chatBackgroundImage: UIImage?
+    private var chatBackgroundAccount: String?
 
     var onSyncedSettingsChange: ((SyncedSettings) -> Void)?
     private var isApplyingRemote = false
@@ -122,6 +132,52 @@ final class AppPreferences: ObservableObject {
             save("theme.light", lightTheme.rawValue)
             save("theme.dark", darkTheme.rawValue)
         }
+    }
+
+    func loadChatBackground(for userId: String?) {
+        guard userId != chatBackgroundAccount else { return }
+        chatBackgroundAccount = nil
+        chatBackground = userId.flatMap { ChatBackgroundStyle(rawValue: defaults.string(forKey: "chatBackground.\($0)") ?? "") } ?? .default
+        chatBackgroundDim = userId.flatMap { defaults.object(forKey: "chatBackgroundDim.\($0)") as? Double } ?? 0.4
+        chatBackgroundPattern = userId.flatMap { defaults.object(forKey: "chatBackgroundPattern.\($0)") as? Double } ?? 0.12
+        chatBackgroundImage = userId.flatMap(Self.chatBackgroundURL).flatMap { UIImage(contentsOfFile: $0.path) }
+        chatBackgroundAccount = userId
+    }
+
+    static func forgetChatBackground(_ userId: String) {
+        UserDefaults.standard.removeObject(forKey: "chatBackground.\(userId)")
+        UserDefaults.standard.removeObject(forKey: "chatBackgroundDim.\(userId)")
+        UserDefaults.standard.removeObject(forKey: "chatBackgroundPattern.\(userId)")
+        if let url = chatBackgroundURL(userId) { try? FileManager.default.removeItem(at: url) }
+    }
+
+    private func saveChatBackground(_ key: String, _ value: Any) {
+        guard let account = chatBackgroundAccount else { return }
+        save("\(key).\(account)", value)
+    }
+
+    private static func chatBackgroundURL(_ userId: String) -> URL? {
+        let directory = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: AppGroup.id)
+            ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+        let name = String(userId.map { $0.isLetter || $0.isNumber ? $0 : "_" })
+        return directory?.appendingPathComponent("chat-background-\(name).jpg")
+    }
+
+    func setChatBackgroundPhoto(_ image: UIImage) throws {
+        guard let url = chatBackgroundAccount.flatMap(Self.chatBackgroundURL),
+              let data = image.jpegData(compressionQuality: 0.85) else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try data.write(to: url, options: .atomic)
+        chatBackgroundImage = image
+        chatBackground = .photo
+    }
+
+    func removeChatBackgroundPhoto() {
+        if let url = chatBackgroundAccount.flatMap(Self.chatBackgroundURL) { try? FileManager.default.removeItem(at: url) }
+        chatBackgroundImage = nil
+        chatBackground = .default
     }
 
     func choice(for scheme: ColorScheme) -> ThemeChoice { scheme == .light ? lightTheme : darkTheme }

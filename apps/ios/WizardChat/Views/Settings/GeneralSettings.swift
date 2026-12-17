@@ -7,7 +7,6 @@ struct AppearanceSettings: View {
     @EnvironmentObject private var session: MatrixSession
     @Environment(\.theme) private var theme
     @State private var iconError: String?
-    var jumpToInterface = false
 
     private var themeHasIcon: Bool { theme.custom == nil && theme.id.appIcon != nil }
 
@@ -81,23 +80,29 @@ struct AppearanceSettings: View {
         .opacity(inUse ? 1 : 0.55)
     }
 
-    var body: some View {
-        ScrollViewReader { proxy in
-            page.task {
-                guard jumpToInterface else { return }
-                try? await Task.sleep(for: .milliseconds(300))
-                withAnimation { proxy.scrollTo(Self.interfaceSection, anchor: .top) }
+    private func pageLink(_ title: String.LocalizationValue,
+                          @ViewBuilder thumbnail: () -> some View,
+                          @ViewBuilder destination: @escaping () -> some View) -> some View {
+        NavigationLink(destination: destination) {
+            HStack(spacing: WZ.Space.space5) {
+                thumbnail()
+                    .frame(width: 44, height: 64)
+                    .clipShape(RoundedRectangle(cornerRadius: WZ.Radius.md, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: WZ.Radius.md, style: .continuous)
+                            .strokeBorder(theme.border, lineWidth: 1)
+                    }
+                    .accessibilityHidden(true)
+                Text(String(localized: title))
+                    .font(.wizard(WZ.FontSize.lg))
+                    .foregroundStyle(theme.textPrimary)
             }
+            .padding(.vertical, WZ.Space.space2)
         }
     }
 
-    private static let interfaceSection = "interface"
-
-    private var page: some View {
+    var body: some View {
         SettingsPage(title: "settings.appearance.title") {
-            ChatPreview()
-                .settingsCard()
-
             SettingsSection {
                 modeControl
                 SettingsDivider()
@@ -112,99 +117,32 @@ struct AppearanceSettings: View {
             }
             if let iconError { StatusText(text: iconError) }
 
-            SettingsSection(title: "settings.appearance.chat") {
-                PickerRow(label: "settings.appearance.messageLayout", selection: $prefs.messageLayout,
-                          options: [(.modern, "settings.appearance.modern"), (.classic, "settings.appearance.classic"),
-                                    (.compact, "settings.appearance.compact")])
-                SettingsDivider()
-                if prefs.messageLayout == .classic {
-                    ToggleRow(label: "settings.appearance.alignOwnRight", isOn: $prefs.alignOwnRight)
-                    SettingsDivider()
-                }
-                VStack(alignment: .leading, spacing: WZ.Space.space4) {
-                    HStack {
-                        Text(String(localized: "settings.appearance.textSize"))
-                            .font(.wizard(WZ.FontSize.md))
-                            .foregroundStyle(theme.textPrimary)
-                        Spacer()
-                        Text(L10n.format("settings.appearance.textSizePx", "\(Int(prefs.chatFontSize))"))
-                            .font(.wizard(WZ.FontSize.sm, .medium))
-                            .foregroundStyle(theme.textMuted)
-                    }
-                    Slider(
-                        value: Binding(
-                            get: { Double(AppPreferences.chatFontSizes.firstIndex(of: prefs.chatFontSize) ?? 2) },
-                            set: { prefs.chatFontSize = AppPreferences.chatFontSizes[Int($0.rounded())] }
-                        ),
-                        in: 0...Double(AppPreferences.chatFontSizes.count - 1),
-                        step: 1
-                    )
-                    .tint(theme.accent)
-                    .onTapGesture(count: 2) { prefs.chatFontSize = AppPreferences.defaultChatFontSize }
-                }
-                .padding(.vertical, WZ.Space.space4)
-                SettingsDivider()
-                PickerRow(label: "settings.appearance.density", selection: $prefs.chatDensity,
-                          options: [(.compact, "settings.appearance.densityCompact"), (.default, "settings.appearance.densityDefault"), (.spacious, "settings.appearance.densitySpacious")])
-                SettingsDivider()
-                PickerRow(label: "settings.appearance.roleColors", selection: $prefs.roleColors,
-                          options: [(.names, "settings.appearance.roleColorsNames"), (.dot, "settings.appearance.roleColorsDot"), (.user, "settings.appearance.roleColorsUser"), (.off, "settings.appearance.roleColorsOff")])
-                SettingsDivider()
-                PickerRow(label: "settings.appearance.avatarPlaceholder", selection: $prefs.avatarPlaceholder,
-                          options: [(.hat, "settings.appearance.avatarPlaceholderHat"), (.letter, "settings.appearance.avatarPlaceholderLetter")])
-                SettingsDivider()
-                ToggleRow(label: "settings.appearance.showJoinLeave", isOn: $prefs.showJoinLeave)
-                SettingsDivider()
-                ToggleRow(label: "settings.appearance.showProfileChanges", isOn: $prefs.showProfileChanges)
-            }
-
-            SettingsSection(note: "settings.appearance.groupImagesNote") {
-                ToggleRow(label: "settings.appearance.groupImages", isOn: $prefs.groupImages)
-            }
-
-            SettingsSection(note: "settings.appearance.largeEmojiNote") {
-                ToggleRow(label: "settings.appearance.largeEmoji", isOn: $prefs.largeEmoji)
-            }
-
-            SettingsSection(note: "settings.appearance.emoticonsToEmojiNote") {
-                ToggleRow(label: "settings.appearance.emoticonsToEmoji", isOn: $prefs.emoticonsToEmoji)
-            }
-
-            SettingsSection(note: "settings.appearance.prettifyLinksNote") {
-                ToggleRow(label: "settings.appearance.prettifyLinks", isOn: $prefs.prettifyLinks)
-            }
-
-            SettingsSection(note: "settings.appearance.uiDensityNote") {
-                PickerRow(label: "settings.appearance.uiDensity",
-                          selection: $prefs.uiDensity,
-                          options: [(.compact, "settings.appearance.densityCompact"), (.default, "settings.appearance.densityDefault"), (.spacious, "settings.appearance.densitySpacious")])
-            }
-            .id(Self.interfaceSection)
-
             SettingsSection {
-                ToggleRow(label: "settings.appearance.showRoomAvatars", isOn: $prefs.showRoomAvatars)
-                SettingsDivider()
-                ToggleRow(label: "settings.appearance.showLastMessage", isOn: $prefs.showLastMessage)
-                SettingsDivider()
-                ToggleRow(label: "settings.appearance.mergeHomeAndDms", isOn: $prefs.mergeHomeAndDms)
-                SettingsDivider()
-                PickerRow(label: "settings.appearance.navigation",
-                          selection: $prefs.navigation,
-                          options: [(.tabs, "settings.appearance.navigationTabs"), (.sidebar, "settings.appearance.navigationSidebar")])
-            }
-
-            SettingsSection(note: "settings.appearance.showPresenceDotsNote") {
-                ToggleRow(label: "settings.appearance.showPresenceDots", isOn: $prefs.showPresenceDots)
+                pageLink("settings.appearance.chat") {
+                    ChatBackgroundThumbnail()
+                } destination: {
+                    ChatAppearanceSettings()
+                }
+                pageLink("settings.appearance.appLayout") {
+                    AppLayoutThumbnail()
+                } destination: {
+                    AppLayoutSettings()
+                }
             }
         }
     }
 }
 
-private struct ChatPreview: View {
+struct ChatPreview: View {
+    var showcase = false
     @EnvironmentObject private var session: MatrixSession
+    @EnvironmentObject private var prefs: AppPreferences
+    @Environment(\.theme) private var theme
 
     private static let otherId = "@merlin:wizardchat.org"
     private static let otherName = "Merlin"
+    private static let adminRole = MemberRole(level: 100, defaultRole: .admin, exact: true, color: "#D99A1E")
+    private static let moderatorRole = MemberRole(level: 50, defaultRole: .moderator, exact: true, color: "#2A9D8F")
 
     var body: some View {
         let now = Date()
@@ -215,16 +153,45 @@ private struct ChatPreview: View {
                 id: "preview-1", text: "settings.appearance.previewOtherMessage",
                 mention: MessageMention(label: Self.label(myName), userId: myId, isOwn: true),
                 sender: Self.otherId, senderName: Self.otherName, avatarUrl: nil, isOwn: false,
-                timestamp: now.addingTimeInterval(-120)))
+                timestamp: now.addingTimeInterval(-120)), sampleRole: showcase ? Self.adminRole : nil)
+            if showcase && prefs.showJoinLeave {
+                systemRow("settings.appearance.previewJoined")
+            }
+            if showcase && prefs.showProfileChanges {
+                systemRow("settings.appearance.previewNameChanged")
+            }
             MessageRow(entry: entry(
                 id: "preview-2", text: "settings.appearance.previewOwnMessage",
                 mention: MessageMention(label: Self.label(Self.otherName), userId: Self.otherId, isOwn: false),
                 sender: myId, senderName: myName, avatarUrl: session.avatarUrl, isOwn: true,
-                timestamp: now.addingTimeInterval(-60)))
+                timestamp: now.addingTimeInterval(-60)), sampleRole: showcase ? Self.moderatorRole : nil)
+            if showcase {
+                MessageRow(entry: emojiEntry(sender: myId, senderName: myName, timestamp: now.addingTimeInterval(-30)),
+                           sampleRole: Self.moderatorRole)
+            }
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding(.vertical, WZ.Space.space4)
         .allowsHitTesting(false)
+    }
+
+    private func systemRow(_ text: String.LocalizationValue) -> some View {
+        Text(String(localized: text))
+            .font(.wizard(WZ.FontSize.sm))
+            .foregroundStyle(theme.textMuted)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, WZ.Space.space9)
+            .padding(.vertical, WZ.Space.space1)
+    }
+
+    private func emojiEntry(sender: String, senderName: String, timestamp: Date) -> ChatEntry {
+        var entry = ChatEntry(
+            id: "preview-3", kind: .message(body: "🧙‍♂️✨", isEmote: false, isNotice: false),
+            sender: sender, senderName: senderName, senderAvatarUrl: session.avatarUrl, isOwn: true,
+            timestamp: timestamp, isSending: false, isEdited: false)
+        entry.isGrouped = true
+        return entry
     }
 
     private static func label(_ name: String) -> String {

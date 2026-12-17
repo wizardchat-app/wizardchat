@@ -141,6 +141,7 @@ struct SettingsView: View {
             .tint(theme.control)
         }
         .onChange(of: popToRoot) { _, _ in path = [] }
+        .holdsLayout()
     }
 
     private func pageRow(_ page: Page) -> some View {
@@ -316,10 +317,6 @@ struct InlineActionStyle: ButtonStyle {
             .foregroundStyle(!isEnabled ? theme.textMuted : configuration.role == .destructive ? theme.danger : theme.control)
             .opacity(configuration.isPressed ? 0.5 : 1)
     }
-}
-
-extension View {
-    func settingsCard() -> some View { self }
 }
 
 struct SettingsDivider: View {

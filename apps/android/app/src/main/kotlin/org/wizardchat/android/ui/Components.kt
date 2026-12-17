@@ -45,6 +45,8 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.TextField
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.RadioButton
@@ -443,7 +445,7 @@ object CopyToast {
 fun copyToClipboard(text: String, message: String = L10n.format("common.copied")) {
     val clipboard = WizardApplication.instance.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     clipboard.setPrimaryClip(ClipData.newPlainText(null, text))
-    CopyToast.show(message)
+    if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) CopyToast.show(message)
 }
 
 @Composable
@@ -654,7 +656,6 @@ fun <T> SegmentedPicker(
                     activeBorderColor = theme.accent,
                     inactiveBorderColor = theme.border,
                 ),
-                icon = {},
             ) {
                 Text(
                     label,
@@ -666,17 +667,26 @@ fun <T> SegmentedPicker(
     }
 }
 
-/** Plain bordered chip, e.g. filters and tags */
 @Composable
 fun Chip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Box(
-        modifier
-            .clip(CircleShape)
-            .background(if (selected) theme.accent.copy(alpha = 0.14f) else Color.Transparent)
-            .border(1.dp, if (selected) theme.accent else theme.border, CircleShape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space3),
-    ) {
-        Text(text, style = wizardFont(WZ.FontSize.sm, FontWeight.Medium), color = if (selected) theme.accent else theme.textPrimary)
-    }
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(text, style = wizardFont(WZ.FontSize.sm, FontWeight.Medium)) },
+        modifier = modifier,
+        leadingIcon = if (selected) ({ PhIcon("check", PhWeight.bold, FilterChipDefaults.IconSize, tint = theme.accent) }) else null,
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = Color.Transparent,
+            labelColor = theme.textPrimary,
+            selectedContainerColor = theme.accent.copy(alpha = 0.14f),
+            selectedLabelColor = theme.accent,
+        ),
+        border = FilterChipDefaults.filterChipBorder(
+            enabled = true,
+            selected = selected,
+            borderColor = theme.border,
+            selectedBorderColor = theme.accent,
+            selectedBorderWidth = 1.dp,
+        ),
+    )
 }

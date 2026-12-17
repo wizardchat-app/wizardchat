@@ -1,5 +1,6 @@
 package org.wizardchat.android.ui.home
 
+import org.wizardchat.android.ui.ActionSheetHeader
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -77,6 +78,8 @@ import org.wizardchat.android.ui.UnreadIndicator
 import org.wizardchat.android.ui.UnreadDot
 import org.wizardchat.android.ui.VerificationBanner
 import org.wizardchat.android.ui.WizardMenu
+import org.wizardchat.android.ui.WizardActionSheet
+import org.wizardchat.android.ui.ActionSheetDivider
 import org.wizardchat.android.ui.WizardTextField
 import org.wizardchat.android.ui.WizardSearchField
 import org.wizardchat.android.ui.WizardTopBar
@@ -515,8 +518,7 @@ private fun SwipeableRoomRow(
                     BarButton("caret-left", tr("room.sections.moveDown"), { reorder(1) }, modifier = Modifier.rotate(-90f), weight = PhWeight.bold, tint = theme.textPrimary)
                 }
             }
-            WizardMenu(
-                menuOpen,
+            if (menuOpen) WizardActionSheet(
                 { menuOpen = false },
                 listOfNotNull(
                     if (room.isVoice) MenuItem(tr("room.openChat"), "chat-text", onClick = onOpenChat) else null,
@@ -535,9 +537,9 @@ private fun SwipeableRoomRow(
                     },
                     MenuItem(tr(if (room.isDirect) "room.dm.leaveDm" else "room.leaveRoom"), "sign-out", destructive = true, divider = true, onClick = onLeave),
                 ),
+                header = { RoomSheetHeader(room) },
             )
-            WizardMenu(
-                notificationsOpen,
+            if (notificationsOpen) WizardActionSheet(
                 { notificationsOpen = false },
                 listOf(
                     Triple(null, "room.notifications.default", "bell"),
@@ -547,8 +549,16 @@ private fun SwipeableRoomRow(
                 ).map { (mode, label, icon) ->
                     MenuItem(tr(label), icon, checked = mode == notificationMode) { onSetNotificationMode(mode) }
                 },
+                header = { RoomSheetHeader(room, tr("room.notifications.title")) },
             )
         }
+    }
+}
+
+@Composable
+private fun RoomSheetHeader(room: RoomSummary, subtitle: String? = null) {
+    ActionSheetHeader(room.title, subtitle) {
+        Avatar(room.displayName, room.avatarUrl, WZ.SizeAvatar.md, initial = !room.isDirect, id = room.avatarId)
     }
 }
 

@@ -174,7 +174,7 @@ internal fun PresenceStatusMenu(dotRing: Color? = null, modifier: Modifier = Mod
             text = { Text(tr("presence.unsupportedMessage", server), style = wizardFont(WZ.FontSize.md), color = theme.textMuted) },
             confirmButton = {
                 TextButton(onClick = { explainUnsupported = false }) {
-                    Text(tr("common.ok"), color = theme.control, style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold))
+                    Text(tr("common.ok"), color = theme.accent, style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold))
                 }
             },
         )

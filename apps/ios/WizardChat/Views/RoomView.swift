@@ -226,7 +226,7 @@ struct RoomView: View {
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { composerTop = $0 }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { barWidth = $0 }
-        .background(theme.bgSecondary.ignoresSafeArea())
+        .background(ChatBackgroundView().ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
         .toolbar {
@@ -886,6 +886,7 @@ struct MessageRow: View {
     var actions: MessageActions?
     var isPrivateRoom = true
     var roomId: String?
+    var sampleRole: MemberRole?
     @EnvironmentObject private var prefs: AppPreferences
     @EnvironmentObject private var notifier: MessageNotifier
     @EnvironmentObject private var roles: RoleStore
@@ -908,7 +909,7 @@ struct MessageRow: View {
         text.foregroundColor = theme.textMuted
         return text
     }
-    private var senderRole: MemberRole? { roles.role(of: entry.sender, in: actions?.roomId ?? roomId) }
+    private var senderRole: MemberRole? { sampleRole ?? roles.role(of: entry.sender, in: actions?.roomId ?? roomId) }
 
     private var isMessageText: Bool {
         if case .message = entry.kind { true } else { false }

@@ -242,10 +242,14 @@ struct RoomPacksView: View {
         ((content["pack"] as? [String: Any])?["display_name"] as? String) ?? (key.isEmpty ? String(localized: "room.settings.emojis.roomPack") : key)
     }
 
+    static func hasPack(_ content: [String: Any]) -> Bool {
+        !((content["pack"] as? [String: Any]) ?? [:]).isEmpty || !((content["images"] as? [String: Any]) ?? [:]).isEmpty
+    }
+
     private func load() async {
         defer { loaded = true }
         packs = await session.stateEvents(Self.packType, in: roomId)
-            .filter { !$0.content.isEmpty }
+            .filter { Self.hasPack($0.content) }
             .sorted { Self.displayName($0.content, key: $0.key) < Self.displayName($1.content, key: $1.key) }
         canEdit = await session.canSendState(Self.packType, in: roomId)
     }
@@ -268,7 +272,9 @@ private struct PackEditorView: View {
 
     @EnvironmentObject private var session: MatrixSession
     @Environment(\.theme) private var theme
+    @Environment(\.dismiss) private var dismiss
     @State private var content: [String: Any]
+    @State private var confirmDelete = false
     @State private var photo: PhotosPickerItem?
     @State private var pickingPhoto = false
     @State private var pending: (url: String, mime: String)?
@@ -351,9 +357,20 @@ private struct PackEditorView: View {
                 if canEdit { Text(String(localized: "room.settings.emojis.imageActionsHint")) }
             }
             if let error { Text(error).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.error) }
+            if canEdit {
+                Section {
+                    Button(role: .destructive) { confirmDelete = true } label: {
+                        Label(String(localized: "room.settings.emojis.deletePack"), image: "ph-trash-regular").foregroundStyle(theme.danger)
+                    }
+                }
+            }
         }
         .tint(theme.control)
         .navigationTitle(RoomPacksView.displayName(content, key: stateKey))
+        .confirmationDialog(L10n.format("room.settings.emojis.deletePackConfirm", RoomPacksView.displayName(content, key: stateKey)),
+                            isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button(String(localized: "room.settings.emojis.deletePack"), role: .destructive) { Task { await deletePack() } }
+        }
         .navigationBarTitleDisplayMode(.inline)
         .photosPicker(isPresented: $pickingPhoto, selection: $photo, matching: .images)
         .onChange(of: photo) { _, item in
@@ -421,6 +438,16 @@ private struct PackEditorView: View {
         all.removeValue(forKey: code)
         content["images"] = all
         await save()
+    }
+
+    private func deletePack() async {
+        do {
+            for type in [RoomPacksView.packType, "m.room.image_pack"] {
+                try await session.setStateEvent(type, key: stateKey, content: ["images": [String: Any]()], in: roomId)
+            }
+            ImagePacks.forget(roomId: roomId)
+            dismiss()
+        } catch { self.error = L10n.format("common.saveFailed", "\(error.localizedDescription)") }
     }
 
     private func save() async {

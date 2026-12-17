@@ -414,12 +414,12 @@ internal fun TextFieldDialog(
                 onDismiss()
                 onConfirm()
             }) {
-                Text(confirmLabel, Modifier.alpha(if (confirmEnabled) 1f else 0.4f), color = if (destructive) theme.danger else theme.control, style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold))
+                Text(confirmLabel, Modifier.alpha(if (confirmEnabled) 1f else 0.4f), color = if (destructive) theme.danger else theme.accent, style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(tr("common.cancel"), color = theme.control, style = wizardFont(WZ.FontSize.lg))
+                Text(tr("common.cancel"), color = theme.accent, style = wizardFont(WZ.FontSize.lg))
             }
         },
     )

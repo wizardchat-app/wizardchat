@@ -164,7 +164,7 @@ fun MainScreen(roomList: RoomListModel) {
     val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val rail = remember { RailNavigator(context) }
     var voiceSheet by remember { mutableStateOf<String?>(null) }
-    val railMode = prefs.navigation == org.wizardchat.android.matrix.NavigationStyle.sidebar
+    val railMode = (org.wizardchat.android.ui.settings.LayoutHold.held ?: prefs.navigation) == org.wizardchat.android.matrix.NavigationStyle.sidebar
 
     fun opensVoiceSheet(roomId: String): Boolean {
         if (roomList.room(roomId)?.isVoice != true || calls.isInCall(roomId)) return false

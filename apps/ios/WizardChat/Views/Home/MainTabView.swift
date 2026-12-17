@@ -34,12 +34,15 @@ struct MainTabView: View {
     @AppStorage(EncryptionSetupScreen.skippedKey) private var skippedVerificationDevice = ""
 
     @State private var rail = RailNavigator()
+    @ObservedObject private var layoutHold = LayoutHold.shared
+
+    private var navigation: NavigationStyle { layoutHold.held ?? prefs.navigation }
     @State private var voiceSheet: IdentifiedString?
     @State private var routeAfterVoiceSheet: Route?
 
     var body: some View {
         Group {
-            if prefs.navigation == .sidebar {
+            if navigation == .sidebar {
                 railLayout
             } else {
                 tabs
@@ -71,7 +74,7 @@ struct MainTabView: View {
             CopyToastView().padding(.top, WZ.Space.space2)
         }
         .overlay(alignment: .top) {
-            if prefs.navigation == .sidebar ? railShowsConnectionBanner : showsConnectionBanner(in: tab) {
+            if navigation == .sidebar ? railShowsConnectionBanner : showsConnectionBanner(in: tab) {
                 ConnectionBanner()
             }
         }
@@ -105,6 +108,9 @@ struct MainTabView: View {
         .onChange(of: prefs.mergeHomeAndDms, initial: true) { _, merged in
             if merged, tab == .dms { tab = .home }
         }
+        .onChange(of: layoutHold.held) { old, new in
+            if old == .sidebar, new == nil, tab == .me { tab = .home }
+        }
         .fullScreenCover(isPresented: Binding(get: {
             session.needsEncryptionSetup || encryptionSetup.recoveryKey != nil
                 || (session.needsVerification && skippedVerificationDevice != (session.deviceId ?? ""))
@@ -115,7 +121,7 @@ struct MainTabView: View {
         .environment(\.roomOpener, RoomOpener(
             open: { id, isSpace in if isSpace { showSpace(id) } else { show(id) } },
             openChat: { id in
-                if prefs.navigation == .sidebar { rail.path.append(.chat(id)) } else { paths[tab, default: []].append(.chat(id)) }
+                if navigation == .sidebar { rail.path.append(.chat(id)) } else { paths[tab, default: []].append(.chat(id)) }
             }
         ))
         .roomPreviewHost($preview, roomList: roomList, onOpen: open(_:isSpace:))
@@ -409,7 +415,7 @@ struct MainTabView: View {
     }
 
     private func openVoiceRoute(_ route: Route) {
-        if prefs.navigation == .sidebar {
+        if navigation == .sidebar {
             rail.open(route)
         } else if tab == .me, case .chat(let id) = route {
             show(id, chat: true)
@@ -427,7 +433,7 @@ struct MainTabView: View {
             return
         }
         let route: Route = chat ? .chat(roomId) : .room(roomId)
-        if prefs.navigation == .sidebar {
+        if navigation == .sidebar {
             if !roomList.rooms(for: rail.selection).contains(where: { $0.id == roomId }) {
                 if room?.isDirect == true {
                     rail.selection = prefs.mergeHomeAndDms ? .home : .dms
@@ -466,7 +472,7 @@ struct MainTabView: View {
 
     private func showThread(_ roomId: String, root: String) {
         show(roomId)
-        if prefs.navigation == .sidebar {
+        if navigation == .sidebar {
             rail.path.append(.thread(roomId, root))
         } else {
             paths[tab, default: []].append(.thread(roomId, root))
@@ -484,7 +490,7 @@ struct MainTabView: View {
     }
 
     private func showSpace(_ spaceId: String) {
-        if prefs.navigation == .sidebar {
+        if navigation == .sidebar {
             rail.selection = .space(spaceId)
             rail.show(.list)
             return

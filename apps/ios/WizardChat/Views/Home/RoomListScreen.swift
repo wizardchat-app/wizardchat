@@ -217,13 +217,14 @@ struct RoomListScreen: View {
         .sheet(isPresented: $showNewMessage) { UserPickerView(mode: .directMessage) }
         .sheet(isPresented: $showInterfaceSettings) {
             NavigationStack {
-                AppearanceSettings(jumpToInterface: true)
+                AppLayoutSettings()
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
                             Button(String(localized: "common.done")) { showInterfaceSettings = false }.fontWeight(.semibold)
                         }
                     }
             }
+            .holdsLayout()
         }
         .sheet(item: $invitingRoom) { room in UserPickerView(mode: .invite(room.id)) }
         .sheet(isPresented: $showNewRoom) { CreateRoomView(spaceId: spaceId) }

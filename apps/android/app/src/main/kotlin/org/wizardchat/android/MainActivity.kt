@@ -255,13 +255,14 @@ private fun Root() {
         }
         MatrixSession.State.LoggedIn -> {
             val roomList = session.roomList
+            val prefs = LocalPrefs.current
+            LaunchedEffect(session.userId) { prefs.loadChatBackground(session.userId) }
             if (roomList != null) {
                 CompositionLocalProvider(LocalMedia provides session.media) {
                     key(session.userId) { MainScreen(roomList) }
                 }
             }
             val encryptionSetup = remember(session.userId) { EncryptionSetupState() }
-            val prefs = LocalPrefs.current
             val verifyPending = session.needsVerification && prefs.verifySkippedDevice != session.deviceId
             if (session.needsEncryptionSetup || encryptionSetup.recoveryKey != null || verifyPending) {
                 EncryptionSetupScreen(encryptionSetup)

@@ -37,6 +37,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -251,6 +253,59 @@ data class MenuItem(
 )
 
 @Composable
+fun WizardActionSheet(onDismiss: () -> Unit, items: List<MenuItem>, header: (@Composable () -> Unit)? = null) {
+    WizardSheet(onDismiss, containerColor = theme.bgSecondary) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = WZ.Space.space6)) {
+            header?.invoke()
+            items.forEach { item ->
+                if (item.divider) ActionSheetDivider()
+                ActionSheetRow(item.label, item.icon, item.destructive, item.checked) {
+                    onDismiss()
+                    item.onClick()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ActionSheetRow(label: String, icon: String?, destructive: Boolean = false, checked: Boolean = false, onClick: () -> Unit) {
+    val color = if (destructive) theme.danger else theme.textPrimary
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = WZ.Space.space11 + WZ.Space.space2)
+            .clickable(onClick = onClick)
+            .padding(horizontal = WZ.Space.space7),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(WZ.Space.space6),
+    ) {
+        if (icon != null) PhIcon(icon, size = WZ.SizeIcon.lg, tint = if (destructive) theme.danger else theme.textSecondary)
+        Text(label, Modifier.weight(1f), style = wizardFont(WZ.FontSize.lg), color = color)
+        if (checked) PhIcon("check", PhWeight.bold, tint = theme.accent)
+    }
+}
+
+@Composable
+fun ActionSheetHeader(title: String, subtitle: String? = null, leading: (@Composable () -> Unit)? = null) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = WZ.Space.space7, vertical = WZ.Space.space3),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
+    ) {
+        leading?.invoke()
+        Column(Modifier.weight(1f)) {
+            Text(title, style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold), color = theme.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (subtitle != null) Text(subtitle, style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
+        }
+    }
+    ActionSheetDivider()
+}
+
+@Composable
+fun ActionSheetDivider() = HorizontalDivider(Modifier.padding(vertical = WZ.Space.space3), color = theme.border)
+
+@Composable
 fun WizardMenu(expanded: Boolean, onDismiss: () -> Unit, items: List<MenuItem>, above: Boolean = false) {
     if (above) {
         if (!expanded) return
@@ -327,12 +382,12 @@ fun ConfirmDialog(
                 onDismiss()
                 onConfirm()
             }) {
-                Text(confirmLabel, color = if (destructive) theme.danger else theme.control, style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold))
+                Text(confirmLabel, color = if (destructive) theme.danger else theme.accent, style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(tr("common.cancel"), color = theme.control, style = wizardFont(WZ.FontSize.lg))
+                Text(tr("common.cancel"), color = theme.accent, style = wizardFont(WZ.FontSize.lg))
             }
         },
     )

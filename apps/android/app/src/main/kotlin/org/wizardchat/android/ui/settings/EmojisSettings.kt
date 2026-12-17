@@ -1,5 +1,7 @@
 package org.wizardchat.android.ui.settings
 
+import org.wizardchat.android.ui.ActionSheetHeader
+import org.wizardchat.android.ui.WizardActionSheet
 import android.graphics.Bitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -322,11 +324,12 @@ private fun ImageGrid(images: List<Pair<String, String>>, onRemove: (String) -> 
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                 }
-                                WizardMenu(
-                                    menuOpen,
-                                    { menuOpen = false },
-                                    listOf(MenuItem(tr("common.remove"), "trash", destructive = true) { onRemove(cell.first) }),
-                                )
+                                if (menuOpen) {
+                                    WizardActionSheet(
+                                        { menuOpen = false },
+                                        listOf(MenuItem(tr("common.remove"), "trash", destructive = true) { onRemove(cell.first) }),
+                                    ) { ActionSheetHeader(":${cell.first}:") }
+                                }
                             }
                         }
                     }

@@ -315,6 +315,7 @@ final class MatrixSession: ObservableObject {
         guard let other = SessionStore.all().first(where: { $0.session.userId == userId }) else { return }
         try? await WizardClient.logoutSession(session: other.session)
         SessionStore.remove(userId)
+        AppPreferences.forgetChatBackground(userId)
         Push.forget(userId)
         MessageNotifier.removeDelivered(userId: userId)
         reloadAccounts()
@@ -471,6 +472,7 @@ final class MatrixSession: ObservableObject {
     private func forget(_ stored: StoredSession) async {
         await close()
         SessionStore.remove(stored.session.userId)
+        AppPreferences.forgetChatBackground(stored.session.userId)
         Push.forget(stored.session.userId)
         MessageNotifier.removeDelivered(userId: stored.session.userId)
         reloadAccounts()

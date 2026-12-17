@@ -58,6 +58,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
@@ -68,6 +69,7 @@ import java.util.Locale
 import org.wizardchat.android.LocalPrefs
 import org.wizardchat.android.LocalSession
 import org.wizardchat.android.matrix.AppPreferences
+import org.wizardchat.android.matrix.ChatBackgroundStyle
 import org.wizardchat.android.matrix.AvatarPlaceholderStyle
 import org.wizardchat.android.matrix.Density
 import org.wizardchat.android.matrix.NavigationStyle
@@ -117,19 +119,11 @@ import org.wizardchat.tokens.WZ
 import org.wizardchat.core.SoundCredit
 
 @Composable
-internal fun AppearanceSettings(onBack: (() -> Unit)?, onDone: (() -> Unit)? = null, jumpToInterface: Boolean = false) {
+internal fun AppearanceSettings(onBack: () -> Unit, open: (SettingsPageId) -> Unit) {
     val prefs = LocalPrefs.current
     val themeHasIcon = theme.custom == null && theme.id != WZ.Theme.CARBON
-    val interfaceSection = remember { BringIntoViewRequester() }
-    LaunchedEffect(jumpToInterface) {
-        if (!jumpToInterface) return@LaunchedEffect
-        delay(300)
-        interfaceSection.bringIntoView()
-    }
 
-    SettingsPage(tr("settings.appearance.title"), onBack, onDone) {
-        SettingsSection { ChatPreview() }
-
+    SettingsPage(tr("settings.appearance.title"), onBack) {
         SettingsSection {
             ThemeModeControl()
             SettingsDivider()
@@ -145,144 +139,36 @@ internal fun AppearanceSettings(onBack: (() -> Unit)?, onDone: (() -> Unit)? = n
             )
         }
 
-        SettingsSection(tr("settings.appearance.chat")) {
-            PickerRow(
-                tr("settings.appearance.messageLayout"),
-                prefs.messageLayout,
-                listOf(
-                    MessageLayout.modern to tr("settings.appearance.modern"),
-                    MessageLayout.classic to tr("settings.appearance.classic"),
-                    MessageLayout.compact to tr("settings.appearance.compact"),
-                ),
-                { prefs.messageLayout = it },
-            )
-            SettingsDivider()
-            if (prefs.messageLayout == MessageLayout.classic) {
-                ToggleRow(tr("settings.appearance.alignOwnRight"), prefs.alignOwnRight, { prefs.alignOwnRight = it })
-                SettingsDivider()
-            }
-            SettingsItem {
-                Row(
-                    Modifier.pointerInput(Unit) {
-                        detectTapGestures(onDoubleTap = { prefs.chatFontSize = AppPreferences.DEFAULT_CHAT_FONT_SIZE })
-                    },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(tr("settings.appearance.textSize"), Modifier.weight(1f), style = wizardFont(WZ.FontSize.md), color = theme.textPrimary)
-                    Text(
-                        tr("settings.appearance.textSizePx", "${prefs.chatFontSize.toInt()}"),
-                        style = wizardFont(WZ.FontSize.sm, FontWeight.Medium),
-                        color = theme.textMuted,
-                    )
-                }
-                val sizes = AppPreferences.CHAT_FONT_SIZES
-                Slider(
-                    value = sizes.indexOf(prefs.chatFontSize).takeIf { it >= 0 }?.toFloat() ?: 2f,
-                    onValueChange = { prefs.chatFontSize = sizes[Math.round(it).coerceIn(0, sizes.lastIndex)] },
-                    valueRange = 0f..sizes.lastIndex.toFloat(),
-                    steps = sizes.size - 2,
-                    colors = SliderDefaults.colors(
-                        thumbColor = theme.accent,
-                        activeTrackColor = theme.accent,
-                        inactiveTrackColor = theme.fill,
-                        activeTickColor = theme.textOnAccent.copy(alpha = 0.5f),
-                        inactiveTickColor = theme.textMuted.copy(alpha = 0.5f),
-                    ),
-                )
+        SettingsSection {
+            AppearancePageRow(tr("settings.appearance.chat"), { open(SettingsPageId.chatAppearance) }) {
+                ChatBackgroundThumbnail(it)
             }
             SettingsDivider()
-            PickerRow(tr("settings.appearance.density"), prefs.chatDensity, densityOptions(), { prefs.chatDensity = it })
-            SettingsDivider()
-            PickerRow(
-                tr("settings.appearance.roleColors"),
-                prefs.roleColors,
-                listOf(
-                    RoleColorMode.names to tr("settings.appearance.roleColorsNames"),
-                    RoleColorMode.dot to tr("settings.appearance.roleColorsDot"),
-                    RoleColorMode.user to tr("settings.appearance.roleColorsUser"),
-                    RoleColorMode.off to tr("settings.appearance.roleColorsOff"),
-                ),
-                { prefs.roleColors = it },
-            )
-            SettingsDivider()
-            PickerRow(
-                tr("settings.appearance.avatarPlaceholder"),
-                prefs.avatarPlaceholder,
-                listOf(
-                    AvatarPlaceholderStyle.hat to tr("settings.appearance.avatarPlaceholderHat"),
-                    AvatarPlaceholderStyle.letter to tr("settings.appearance.avatarPlaceholderLetter"),
-                ),
-                { prefs.avatarPlaceholder = it },
-            )
-            SettingsDivider()
-            ToggleRow(
-                tr("settings.appearance.groupImages"),
-                prefs.groupImages,
-                { prefs.groupImages = it },
-                note = tr("settings.appearance.groupImagesNote"),
-            )
-            SettingsDivider()
-            ToggleRow(
-                tr("settings.appearance.largeEmoji"),
-                prefs.largeEmoji,
-                { prefs.largeEmoji = it },
-                note = tr("settings.appearance.largeEmojiNote"),
-            )
-            SettingsDivider()
-            ToggleRow(tr("settings.appearance.showJoinLeave"), prefs.showJoinLeave, { prefs.showJoinLeave = it })
-            SettingsDivider()
-            ToggleRow(tr("settings.appearance.showProfileChanges"), prefs.showProfileChanges, { prefs.showProfileChanges = it })
-            SettingsDivider()
-            ToggleRow(
-                tr("settings.appearance.emoticonsToEmoji"),
-                prefs.emoticonsToEmoji,
-                { prefs.emoticonsToEmoji = it },
-                note = tr("settings.appearance.emoticonsToEmojiNote"),
-            )
-            SettingsDivider()
-            ToggleRow(
-                tr("settings.appearance.prettifyLinks"),
-                prefs.prettifyLinks,
-                { prefs.prettifyLinks = it },
-                note = tr("settings.appearance.prettifyLinksNote"),
-            )
-        }
-
-        Column(Modifier.bringIntoViewRequester(interfaceSection)) {
-            SettingsSection {
-                PickerRow(
-                    tr("settings.appearance.uiDensity"),
-                    prefs.uiDensity,
-                    densityOptions(),
-                    { prefs.uiDensity = it },
-                    note = tr("settings.appearance.uiDensityNote"),
-                )
-                SettingsDivider()
-                ToggleRow(tr("settings.appearance.showRoomAvatars"), prefs.showRoomAvatars, { prefs.showRoomAvatars = it })
-                SettingsDivider()
-                ToggleRow(tr("settings.appearance.showLastMessage"), prefs.showLastMessage, { prefs.showLastMessage = it })
-                SettingsDivider()
-                ToggleRow(tr("settings.appearance.mergeHomeAndDms"), prefs.mergeHomeAndDms, { prefs.mergeHomeAndDms = it })
-                SettingsDivider()
-                PickerRow(
-                    tr("settings.appearance.navigation"),
-                    prefs.navigation,
-                    listOf(
-                        NavigationStyle.tabs to tr("settings.appearance.navigationTabs"),
-                        NavigationStyle.sidebar to tr("settings.appearance.navigationSidebar"),
-                    ),
-                    { prefs.navigation = it },
-                )
-            }
-            SettingsSection(note = tr("settings.appearance.showPresenceDotsNote")) {
-                ToggleRow(tr("settings.appearance.showPresenceDots"), prefs.showPresenceDots, { prefs.showPresenceDots = it })
+            AppearancePageRow(tr("settings.appearance.appLayout"), { open(SettingsPageId.appLayout) }) {
+                AppLayoutThumbnail(it)
             }
         }
     }
 }
 
 @Composable
-private fun densityOptions() = listOf(
+private fun AppearancePageRow(title: String, onClick: () -> Unit, thumbnail: @Composable (Modifier) -> Unit) {
+    val shape = RoundedCornerShape(WZ.Radius.md)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space4),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
+    ) {
+        thumbnail(Modifier.size(44.dp, 64.dp).clip(shape).border(1.dp, theme.border, shape))
+        Text(title, Modifier.weight(1f), style = wizardFont(WZ.FontSize.lg), color = theme.textPrimary)
+    }
+}
+
+@Composable
+internal fun densityOptions() = listOf(
     Density.compact to tr("settings.appearance.densityCompact"),
     Density.default to tr("settings.appearance.densityDefault"),
     Density.spacious to tr("settings.appearance.densitySpacious"),
@@ -368,17 +254,27 @@ private fun ThemeSwatch(fill: Brush, label: String, selected: Boolean, onClick: 
 
 /** Two sample messages in the current theme, text size, density and layout */
 @Composable
-private fun ChatPreview() {
+internal fun ChatPreview(showcase: Boolean = false) {
     val session = LocalSession.current
+    val prefs = LocalPrefs.current
     val now = remember { System.currentTimeMillis() }
     val ownName = session.displayName ?: session.userId ?: tr("nav.you")
-    val sampleRoles = remember {
+    val ownId = session.userId ?: "@you:wizardchat.org"
+    val sampleRoles = remember(showcase, ownId) {
+        val users = if (showcase) {
+            listOf(
+                UserRole(PREVIEW_SENDER, MemberRole(level = 100, defaultRole = DefaultRole.admin, exact = true, color = "#D99A1E")),
+                UserRole(ownId, MemberRole(level = 50, defaultRole = DefaultRole.moderator, exact = true, color = "#2A9D8F")),
+            )
+        } else {
+            listOf(UserRole(PREVIEW_SENDER, MemberRole(level = 100, defaultRole = DefaultRole.admin, exact = true)))
+        }
         RoomRoles(
             tags = emptyList(),
             hasEvent = false,
             canEdit = false,
             hasCreators = false,
-            users = listOf(UserRole(PREVIEW_SENDER, MemberRole(level = 100, defaultRole = DefaultRole.admin, exact = true))),
+            users = users,
             defaultRole = MemberRole(level = 0, defaultRole = DefaultRole.member, exact = true),
         )
     }
@@ -394,17 +290,52 @@ private fun ChatPreview() {
                 senderId = PREVIEW_SENDER,
                 timestamp = now - 120_000,
             )
+            if (showcase && prefs.showJoinLeave) PreviewSystemRow(tr("settings.appearance.previewJoined"))
+            if (showcase && prefs.showProfileChanges) PreviewSystemRow(tr("settings.appearance.previewNameChanged"))
             PreviewMessage(
                 ownName,
                 session.avatarUrl,
                 "settings.appearance.previewOwnMessage",
                 mention = mentionLabel("Merlin"),
                 mentionsMe = false,
-                senderId = session.userId ?: "@you:wizardchat.org",
+                senderId = ownId,
                 isOwn = true,
                 timestamp = now - 60_000,
             )
+            if (showcase) PreviewEmoji()
         }
+    }
+}
+
+@Composable
+private fun PreviewSystemRow(text: String) {
+    Text(
+        text,
+        Modifier.fillMaxWidth().padding(horizontal = WZ.Space.space9, vertical = WZ.Space.space1),
+        style = wizardFont(WZ.FontSize.sm),
+        color = theme.textMuted,
+        textAlign = TextAlign.Center,
+    )
+}
+
+@Composable
+private fun PreviewEmoji() {
+    val prefs = LocalPrefs.current
+    val alignRight = prefs.messageLayout == MessageLayout.classic && prefs.alignOwnRight
+    val size = WZ.FontSize.lg * prefs.chatScale * (if (prefs.largeEmoji) 2.5f else 1f)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = WZ.Space.space6)
+            .padding(top = (2 * prefs.chatSpacing).dp),
+        horizontalArrangement = if (alignRight) Arrangement.End else Arrangement.spacedBy(WZ.Space.space5),
+    ) {
+        if (!alignRight) Spacer(Modifier.width(WZ.SizeAvatar.md))
+        Text(
+            "🧙‍♂️✨",
+            Modifier.padding(end = WZ.Space.space5),
+            style = wizardFont(size).copy(lineHeight = size * 1.2f),
+        )
     }
 }
 
