@@ -485,7 +485,11 @@ private fun PreviewMessage(
                         },
                     ),
                 style = wizardFont(WZ.FontSize.lg * scale).copy(lineHeight = WZ.FontSize.lg * scale * 1.25f),
-                color = if (isClassic && isOwn && theme.isDark) theme.textOnAccent else theme.textPrimary,
+                color = when {
+                    isClassic && isOwn && theme.isDark -> theme.textOnAccent
+                    isClassic && isOwn -> theme.ownBubble.textPrimary
+                    else -> theme.textPrimary
+                },
             )
         }
     }

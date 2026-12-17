@@ -5,6 +5,7 @@ import { chatSize, chatSpace } from './chatDisplay';
 import { TOUCH_FIRST_QUERY } from '@/theme/uiDensity';
 import { fast, fadeInUp, scaleIn } from '@/theme/animations.css';
 import { TYPING_INDICATOR_BAND_HEIGHT } from './composer/TypingIndicator.css';
+import { vars as tokens } from '@wizardchat/design-tokens';
 
 export const timelineContainer = style({
   flex: 1,
@@ -287,10 +288,28 @@ export const msgContentClassic = style([
   },
 ]);
 
-export const msgContentClassicOwn = style([
-  msgContentClassic,
-  { backgroundColor: vars.color.msgMineBg },
-]);
+// Everything inside your own bubble (text, links, cards, polls) takes the bubble's colours, so it
+// reads on solid bubbles too
+const { text, accent, status, bg, border, message } = tokens.color;
+const ownBubble = {
+  backgroundColor: vars.color.msgMineBg,
+  vars: {
+    [text.primary]: message.mineText,
+    [text.secondary]: message.mineSecondary,
+    [text.muted]: message.mineMuted,
+    [text.disabled]: message.mineFaint,
+    [text.link]: message.mineLink,
+    [text.onAccent]: message.mineOnAccent,
+    [accent.default]: message.mineAccent,
+    [status.danger]: message.mineDanger,
+    [bg.surface]: message.mineSurface,
+    [bg.raised]: message.mineRaised,
+    [bg.hover]: message.mineHover,
+    [border.default]: message.mineBorder,
+  },
+};
+
+export const msgContentClassicOwn = style([msgContentClassic, ownBubble]);
 
 export const msgContentClassicGrouped = style([
   msgContentGrouped,
@@ -301,10 +320,7 @@ export const msgContentClassicGrouped = style([
   },
 ]);
 
-export const msgContentClassicGroupedOwn = style([
-  msgContentClassicGrouped,
-  { backgroundColor: vars.color.msgMineBg },
-]);
+export const msgContentClassicGroupedOwn = style([msgContentClassicGrouped, ownBubble]);
 
 export const mediaBox = style({
   position: 'relative',

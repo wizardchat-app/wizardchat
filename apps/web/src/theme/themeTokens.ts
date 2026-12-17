@@ -162,6 +162,28 @@ const PRISM_LOGO: ThemeLogoTokens['logo'] = {
   hoverGlow: '#FF5A5A99',
 };
 
+const COBALT_LOGO: ThemeLogoTokens['logo'] = {
+  p0: '#2456C4',
+  p1: '#2C6BED',
+  p2: '#2456C4',
+  p3: '#2C6BED',
+  p4: '#173A8A',
+  p5: '#5A8DF5',
+  hover: '#8CB0F8',
+  hoverGlow: '#8CB0F899',
+};
+
+const LAPIS_LOGO: ThemeLogoTokens['logo'] = {
+  p0: '#1B72E8',
+  p1: '#3A95FF',
+  p2: '#1B72E8',
+  p3: '#3A95FF',
+  p4: '#104FA8',
+  p5: '#6CB4FF',
+  hover: '#99CCFF',
+  hoverGlow: '#99CCFF99',
+};
+
 export const THEME_TOKENS: Record<string, ThemeColorTokens> = {
   Carbon: {
     logo: BASE_LOGO,
@@ -493,6 +515,71 @@ export const THEME_TOKENS: Record<string, ThemeColorTokens> = {
     radius: { sm: '4px', md: '8px', lg: '18px' },
     font: { body: "'Roboto', sans-serif" },
   },
+  Cobalt: {
+    logo: COBALT_LOGO,
+    color: {
+      bgPrimary: '#1f1f1f',
+      bgSecondary: '#232323',
+      bgTertiary: '#2e2e2e',
+      bgInput: '#353535',
+      bgHover: 'rgba(255, 255, 255, 0.039)',
+      bgActive: 'rgba(255, 255, 255, 0.082)',
+      accent: '#2c6bed',
+      accentRgb: '44, 107, 237',
+      accentHover: '#1f5bd8',
+      link: '#82aaff',
+      textPrimary: '#e9e9e9',
+      textMuted: '#a0a0a0',
+      textSecondary: '#767676',
+      border: '#333333',
+      msgMineBg: '#1256ef',
+      msgOtherBg: '#353535',
+      mention: '#f06428',
+      error: '#ff6b6b',
+      danger: '#ff453a',
+      success: '#23a55a',
+      warning: '#f0b232',
+      bgAccentGlow1: 'rgba(0, 0, 0, 0)',
+      bgAccentGlow2: 'rgba(0, 0, 0, 0)',
+    },
+    radius: { sm: '4px', md: '8px', lg: '18px' },
+    font: { body: "'Roboto', sans-serif" },
+  },
+  Lapis: {
+    logo: LAPIS_LOGO,
+    color: {
+      bgPrimary: '#fafafa',
+      bgSecondary: '#f5f5f5',
+      bgTertiary: '#ececec',
+      bgInput: '#eaeaea',
+      bgHover: 'rgba(0, 0, 0, 0.039)',
+      bgActive: 'rgba(0, 0, 0, 0.063)',
+      accent: '#2c6bed',
+      accentRgb: '44, 107, 237',
+      accentHover: '#1f5bd8',
+      link: '#1256ef',
+      textPrimary: '#1b1b1b',
+      textMuted: '#5e5e5e',
+      textSecondary: '#8a8a8a',
+      border: '#e4e4e4',
+      msgMineBg: '#1256ef',
+      msgOtherBg: '#eaeaea',
+      mention: '#f06428',
+      error: '#dc2626',
+      danger: '#ff3b30',
+      success: '#16a34a',
+      warning: '#d97706',
+      bgAccentGlow1: 'rgba(0, 0, 0, 0)',
+      bgAccentGlow2: 'rgba(0, 0, 0, 0)',
+    },
+    radius: { sm: '4px', md: '8px', lg: '18px' },
+    font: { body: "'Roboto', sans-serif" },
+  },
 };
 
-export const LIGHT_THEMES: ReadonlySet<string> = new Set(['Ethereal', 'Blossom', 'Opaline']);
+export const LIGHT_THEMES: ReadonlySet<string> = new Set([
+  'Ethereal',
+  'Blossom',
+  'Opaline',
+  'Lapis',
+]);

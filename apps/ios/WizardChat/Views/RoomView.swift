@@ -1016,7 +1016,11 @@ struct MessageRow: View {
         }
     }
 
-    private var onAccent: Bool { isClassic && entry.isOwn && theme.colorScheme == .dark }
+    private var onAccent: Bool {
+        isClassic && entry.isOwn && (theme.colorScheme == .dark || theme.ownLinksMatchText)
+    }
+
+    private var textTheme: WizardTheme { isClassic && entry.isOwn ? theme.ownBubble : theme }
 
     @ViewBuilder
     private var forwardedFrame: some View {
@@ -1048,7 +1052,7 @@ struct MessageRow: View {
                 .environment(\.fillsMessageWidth, !isClassic)
                 .font(.wizard(WZ.FontSize.lg * (isEmojiOnly ? 2.5 : 1) * scale))
                 .lineSpacing(3 * scale)
-                .tint(theme.linkColor)
+                .tint(textTheme.linkColor)
                 .padding(.horizontal, isClassic ? WZ.Space.space5 : 0)
                 .padding(.vertical, isClassic ? WZ.Space.space4 : 0)
                 .background {
@@ -1091,17 +1095,17 @@ struct MessageRow: View {
                 if isCompact { compactPrefix }
                 RichBlocksView(blocks: entry.rich ?? [], style: RichStyle(
                     mentions: entry.mentions, revealSpoilers: spoilersRevealed || entry.spoilers.isEmpty,
-                    prettifyLinks: prefs.prettifyLinks, scale: scale, theme: theme,
+                    prettifyLinks: prefs.prettifyLinks, scale: scale, theme: textTheme,
                     roomName: actions?.roomName ?? { _, _ in nil },
                     emojiSize: WZ.FontSize.lg * (isEmojiOnly ? 2.5 : 1) * scale * 1.2, onAccent: onAccent))
                 if entry.isEdited {
                     Text(String(localized: "timeline.edited"))
                         .font(.wizard(WZ.FontSize.xs * scale))
-                        .foregroundStyle(theme.textMuted)
+                        .foregroundStyle(textTheme.textMuted)
                         .onTapGesture { actions?.editHistory(entry) }
                 }
             }
-            .foregroundStyle(isNotice ? theme.textMuted : theme.textPrimary)
+            .foregroundStyle(isNotice ? textTheme.textMuted : textTheme.textPrimary)
             .environment(\.openURL, OpenURLAction { url in
                 if RoomLinks.permalink(url.absoluteString) != nil, let actions {
                     actions.openRoomLink(url.absoluteString)
@@ -1118,14 +1122,14 @@ struct MessageRow: View {
                 MessageText.withRoomPills(MessageText.withMentions(
                     MessageText.attributed(isEmote ? "* \(entry.senderName) \(body)" : body,
                                            prettifyLinks: prefs.prettifyLinks),
-                    entry.mentions, theme: theme, onAccent: onAccent),
-                    theme: theme, onAccent: onAccent, roomName: actions?.roomName ?? { _, _ in nil }),
-                spoilers: spoilersRevealed ? [] : entry.spoilers, cover: theme.textMuted))
-                .foregroundColor(isNotice ? theme.textMuted : theme.textPrimary)
+                    entry.mentions, theme: textTheme, onAccent: onAccent),
+                    theme: textTheme, onAccent: onAccent, roomName: actions?.roomName ?? { _, _ in nil }),
+                spoilers: spoilersRevealed ? [] : entry.spoilers, cover: textTheme.textMuted))
+                .foregroundColor(isNotice ? textTheme.textMuted : textTheme.textPrimary)
                 .italic(isEmote)
              + Text(entry.isEdited ? editedLink : "")
                 .font(.wizard(WZ.FontSize.xs * scale))
-                .foregroundColor(theme.textMuted))
+                .foregroundColor(textTheme.textMuted))
                 .contentDirection(of: isEmote ? entry.senderName + body : body)
                 .environment(\.openURL, OpenURLAction { url in
                     if url == Self.editedURL {
@@ -1156,7 +1160,7 @@ struct MessageRow: View {
             .font(.wizard(WZ.FontSize.sm * scale))
             .lineSpacing(3 * scale)
             .frame(minHeight: (WZ.FontSize.lg * 1.2 + 3) * scale)
-            .foregroundStyle(theme.textMuted)
+            .foregroundStyle(textTheme.textMuted)
     }
 
     private func captionText(_ caption: String) -> some View {

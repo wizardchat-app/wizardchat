@@ -40,8 +40,8 @@ enum class ThemeMode {
 }
 
 val themeOrder = listOf(
-    WZ.Theme.CARBON, WZ.Theme.PEWTER, WZ.Theme.UMBRA, WZ.Theme.ECLIPSE, WZ.Theme.PRISM, WZ.Theme.PARROT,
-    WZ.Theme.HALLOW, WZ.Theme.GARNET, WZ.Theme.ETHEREAL, WZ.Theme.BLOSSOM, WZ.Theme.OPALINE,
+    WZ.Theme.CARBON, WZ.Theme.PEWTER, WZ.Theme.UMBRA, WZ.Theme.ECLIPSE, WZ.Theme.COBALT, WZ.Theme.PRISM, WZ.Theme.PARROT,
+    WZ.Theme.HALLOW, WZ.Theme.GARNET, WZ.Theme.ETHEREAL, WZ.Theme.BLOSSOM, WZ.Theme.OPALINE, WZ.Theme.LAPIS,
 )
 
 fun themeOptions(dark: Boolean) = themeOrder.filter { it.isDark == dark }
@@ -151,6 +151,18 @@ data class CustomTheme(
                 borderFocus = if (light) accent.color() else accent.mix(Rgb.WHITE, 0.35).color(),
                 messageMine = accent.mix(surface, if (light) 0.78 else 0.5).color(),
                 messageOther = raised.color(),
+                messageMineText = text(0.0),
+                messageMineSecondary = text(0.2),
+                messageMineMuted = text(0.38),
+                messageMineFaint = text(0.52),
+                messageMineLink = base.textLink,
+                messageMineAccent = accent.color(),
+                messageMineOnAccent = if (accent.luminance > 0.5) Rgb(0x11, 0x11, 0x18).color() else Rgb.WHITE.color(),
+                messageMineDanger = base.statusDanger,
+                messageMineSurface = surface.color(),
+                messageMineRaised = raised.color(),
+                messageMineBorder = surface.mix(toward, 0.1).color(),
+                messageMineHover = (if (light) Rgb.BLACK else Rgb.WHITE).color(if (light) 0.05 else 0.06),
                 logoP0 = defaultLogo.logoP0,
                 logoP1 = defaultLogo.logoP1,
                 logoP2 = defaultLogo.logoP2,
@@ -223,36 +235,42 @@ private class Rgb(r: Double, g: Double, b: Double) {
 }
 
 @Immutable
-class WizardTheme(val id: WZ.Theme, val custom: CustomTheme? = null) {
+class WizardTheme(val id: WZ.Theme, val custom: CustomTheme? = null, private val isOwnBubble: Boolean = false) {
     constructor(custom: CustomTheme) : this(if (custom.isDark) WZ.Theme.CARBON else WZ.Theme.ETHEREAL, custom)
 
     private val colors = custom?.palette ?: id.colors
 
+    /** The theme as seen from inside your own message bubble */
+    val ownBubble: WizardTheme by lazy { WizardTheme(id, custom, isOwnBubble = true) }
+
+    /** Solid bubbles draw links in the text colour, so they need an underline */
+    val ownLinksMatchText get() = colors.messageMineLink == colors.messageMineText
+
     val bgPrimary get() = colors.bgApp
-    val bgSecondary get() = colors.bgSurface
-    val bgTertiary get() = colors.bgRaised
+    val bgSecondary get() = if (isOwnBubble) colors.messageMineSurface else colors.bgSurface
+    val bgTertiary get() = if (isOwnBubble) colors.messageMineRaised else colors.bgRaised
     val bgInput get() = colors.bgInput
-    val bgHover get() = colors.bgHover
+    val bgHover get() = if (isOwnBubble) colors.messageMineHover else colors.bgHover
     val bgActive get() = colors.bgActive
     val overlay get() = colors.bgOverlay
-    val accent get() = colors.accentDefault
+    val accent get() = if (isOwnBubble) colors.messageMineAccent else colors.accentDefault
     val accentHover get() = colors.accentHover
-    val textPrimary get() = colors.textPrimary
-    val textSecondary get() = colors.textSecondary
-    val textMuted get() = colors.textMuted
-    val textDisabled get() = colors.textDisabled
+    val textPrimary get() = if (isOwnBubble) colors.messageMineText else colors.textPrimary
+    val textSecondary get() = if (isOwnBubble) colors.messageMineSecondary else colors.textSecondary
+    val textMuted get() = if (isOwnBubble) colors.messageMineMuted else colors.textMuted
+    val textDisabled get() = if (isOwnBubble) colors.messageMineFaint else colors.textDisabled
     val textOnAccent get() = colors.textOnAccent
     val control get() = colors.textPrimary
-    val border get() = colors.borderDefault
+    val border get() = if (isOwnBubble) colors.messageMineBorder else colors.borderDefault
     val msgMineBg get() = colors.messageMine
     val msgOtherBg get() = colors.messageOther
     val mention get() = colors.statusMention
     val error get() = colors.statusDanger
-    val danger get() = colors.statusDanger
+    val danger get() = if (isOwnBubble) colors.messageMineDanger else colors.statusDanger
     val success get() = colors.statusSuccess
     val info get() = colors.statusInfo
     val warningColor get() = colors.statusWarning
-    val linkColor get() = colors.textLink
+    val linkColor get() = if (isOwnBubble) colors.messageMineLink else colors.textLink
     val presenceOnline get() = colors.presenceOnline
     val presenceAway get() = colors.presenceAway
     val presenceBusy get() = colors.presenceBusy

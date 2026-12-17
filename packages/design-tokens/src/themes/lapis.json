@@ -1,0 +1,238 @@
+{
+  "$description": "Lapis (solid blue bubbles on neutral white)",
+  "$extensions": {
+    "org.wizardchat.theme": {
+      "id": "lapis",
+      "name": "Lapis",
+      "scheme": "light"
+    }
+  },
+  "color": {
+    "$type": "color",
+    "bg": {
+      "app": {
+        "$value": "#fafafa",
+        "$description": "Chat and main background"
+      },
+      "surface": {
+        "$value": "#f5f5f5",
+        "$description": "Room list, space rail, panels"
+      },
+      "raised": {
+        "$value": "#ececec",
+        "$description": "Cards, menus, popovers"
+      },
+      "input": {
+        "$value": "#eaeaea"
+      },
+      "hover": {
+        "$value": "#0000000a"
+      },
+      "active": {
+        "$value": "#00000010"
+      },
+      "overlay": {
+        "$value": "#00000066",
+        "$description": "Dialog backdrop"
+      }
+    },
+    "text": {
+      "primary": {
+        "$value": "#1b1b1b"
+      },
+      "secondary": {
+        "$value": "#3d3d3d"
+      },
+      "muted": {
+        "$value": "#5e5e5e"
+      },
+      "disabled": {
+        "$value": "#8a8a8a"
+      },
+      "onAccent": {
+        "$value": "#ffffff"
+      },
+      "link": {
+        "$value": "#1256ef"
+      }
+    },
+    "accent": {
+      "default": {
+        "$value": "#2c6bed"
+      },
+      "hover": {
+        "$value": "#1f5bd8"
+      },
+      "soft": {
+        "$value": "#2c6bed1f",
+        "$description": "Tinted backgrounds, selected rows"
+      },
+      "glow1": {
+        "$value": "#00000000",
+        "$description": "Background glow behind the app"
+      },
+      "glow2": {
+        "$value": "#00000000"
+      }
+    },
+    "border": {
+      "default": {
+        "$value": "#e4e4e4"
+      },
+      "strong": {
+        "$value": "#c4c4c4"
+      },
+      "focus": {
+        "$value": "#306bec"
+      }
+    },
+    "status": {
+      "danger": {
+        "$value": "#ff3b30"
+      },
+      "error": {
+        "$value": "#dc2626"
+      },
+      "success": {
+        "$value": "#16a34a"
+      },
+      "warning": {
+        "$value": "#d97706"
+      },
+      "info": {
+        "$value": "#2563eb"
+      },
+      "mention": {
+        "$value": "#f06428"
+      }
+    },
+    "presence": {
+      "online": {
+        "$value": "#22c55e"
+      },
+      "away": {
+        "$value": "#eab308"
+      },
+      "busy": {
+        "$value": "#dc2626"
+      },
+      "offline": {
+        "$value": "#9ca3af"
+      }
+    },
+    "role": {
+      "founder": {
+        "$value": "#a855f7"
+      },
+      "admin": {
+        "$value": "#ef4444"
+      },
+      "moderator": {
+        "$value": "#eab308"
+      },
+      "member": {
+        "$value": "#3b82f6"
+      }
+    },
+    "avatar": {
+      "c0": {
+        "$value": "#d1495b"
+      },
+      "c1": {
+        "$value": "#c8621f"
+      },
+      "c2": {
+        "$value": "#9a7400"
+      },
+      "c3": {
+        "$value": "#2b8f50"
+      },
+      "c4": {
+        "$value": "#138888"
+      },
+      "c5": {
+        "$value": "#3d70db"
+      },
+      "c6": {
+        "$value": "#6a5ae0"
+      },
+      "c7": {
+        "$value": "#bc4895"
+      }
+    },
+    "logo": {
+      "p0": {
+        "$value": "#1b72e8"
+      },
+      "p1": {
+        "$value": "#3a95ff"
+      },
+      "p2": {
+        "$value": "#1b72e8"
+      },
+      "p3": {
+        "$value": "#3a95ff"
+      },
+      "p4": {
+        "$value": "#104fa8"
+      },
+      "p5": {
+        "$value": "#6cb4ff"
+      },
+      "hover": {
+        "$value": "#99ccff"
+      },
+      "hoverGlow": {
+        "$value": "#99ccff99"
+      }
+    },
+    "message": {
+      "mine": {
+        "$value": "#1256ef"
+      },
+      "other": {
+        "$value": "#eaeaea"
+      },
+      "highlight": {
+        "$value": "#f064281f",
+        "$description": "Messages that mention you"
+      },
+      "mineText": {
+        "$value": "#ffffff"
+      },
+      "mineSecondary": {
+        "$value": "#ffffffe6"
+      },
+      "mineMuted": {
+        "$value": "#ffffffcc"
+      },
+      "mineFaint": {
+        "$value": "#ffffffb8"
+      },
+      "mineLink": {
+        "$value": "#ffffff"
+      },
+      "mineAccent": {
+        "$value": "#ffffff"
+      },
+      "mineOnAccent": {
+        "$value": "#1256ef"
+      },
+      "mineDanger": {
+        "$value": "#ffd9d6"
+      },
+      "mineSurface": {
+        "$value": "#00000029"
+      },
+      "mineRaised": {
+        "$value": "#00000040"
+      },
+      "mineBorder": {
+        "$value": "#ffffff52"
+      },
+      "mineHover": {
+        "$value": "#ffffff1f"
+      }
+    }
+  }
+}

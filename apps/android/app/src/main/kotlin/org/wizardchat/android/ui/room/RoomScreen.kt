@@ -162,6 +162,7 @@ import org.wizardchat.android.ui.home.Route
 import org.wizardchat.android.ui.people.RoomSettingsSheet
 import org.wizardchat.android.ui.people.UserProfileSheet
 import org.wizardchat.android.ui.theme.LocalRoomRoles
+import org.wizardchat.android.ui.theme.LocalTheme
 import org.wizardchat.android.ui.theme.SenderName
 import org.wizardchat.android.ui.theme.appendRoleDot
 import org.wizardchat.android.ui.theme.appendSender
@@ -1283,22 +1284,25 @@ private fun MessageContent(entry: ChatEntry, actions: MessageActions?, isPrivate
     val scale = prefs.chatScale
     if (isText) {
         val isClassic = prefs.messageLayout == MessageLayout.classic
-        Box(
-            if (isClassic) {
-                Modifier
-                    .background(if (entry.isOwn) theme.msgMineBg else theme.msgOtherBg, RoundedCornerShape(WZ.Radius.xl))
-                    .padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space4)
-            } else {
-                Modifier
-            },
-        ) {
-            TextContent(
-                entry,
-                linkOnAccent = isClassic && entry.isOwn && theme.isDark,
-                onMention = actions?.openProfile,
-                onRoomLink = actions?.openRoomLink,
-                onEditHistory = actions?.let { { it.editHistory(entry) } },
-            )
+        val contentTheme = if (isClassic && entry.isOwn) theme.ownBubble else theme
+        CompositionLocalProvider(LocalTheme provides contentTheme) {
+            Box(
+                if (isClassic) {
+                    Modifier
+                        .background(if (entry.isOwn) theme.msgMineBg else theme.msgOtherBg, RoundedCornerShape(WZ.Radius.xl))
+                        .padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space4)
+                } else {
+                    Modifier
+                },
+            ) {
+                TextContent(
+                    entry,
+                    linkOnAccent = isClassic && entry.isOwn && (theme.isDark || theme.ownLinksMatchText),
+                    onMention = actions?.openProfile,
+                    onRoomLink = actions?.openRoomLink,
+                    onEditHistory = actions?.let { { it.editHistory(entry) } },
+                )
+            }
         }
         return
     }
