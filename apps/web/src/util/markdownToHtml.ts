@@ -14,18 +14,8 @@ const EMPTY_ORIGINS: ReadonlySet<string> = new Set();
 function prettifyUrl(href: string): string | null {
   try {
     const url = new URL(href);
-    let hostname = url.hostname;
-    if (hostname.startsWith('www.')) {
-      hostname = hostname.slice(4);
-    }
-    const parts = hostname.split('.');
-    if (parts.length > 2) {
-      const tld = parts[parts.length - 1];
-      const isCcTld = tld.length <= 2;
-      const keep = isCcTld && parts.length > 3 ? 3 : 2;
-      hostname = parts.slice(-keep).join('.');
-    }
-    return hostname;
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+    return url.hostname.replace(/^www\./, '') || null;
   } catch {
     return null;
   }

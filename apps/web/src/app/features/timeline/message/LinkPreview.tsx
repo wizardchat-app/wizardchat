@@ -58,10 +58,9 @@ function usePreviewImage(client: WizardClient, preview: UrlPreview | null | unde
   return { hasImage: !!(source?.url ?? preview?.imageUrl), ...plain };
 }
 
-function siteNameOf(url: string): string | null {
+function hostOf(url: string): string | null {
   try {
-    const parts = new URL(url).hostname.replace(/^www\./, '').split('.');
-    return parts.length >= 2 ? parts[parts.length - 2] : parts[0];
+    return new URL(url).hostname.replace(/^www\./, '') || null;
   } catch {
     return null;
   }
@@ -88,7 +87,7 @@ export function LinkPreview({ client, url, preview, onRemove }: LinkPreviewProps
 
   if (!data?.title) return null;
   const { title, description } = data;
-  const siteName = siteNameOf(data.url || url);
+  const siteName = data.siteName?.trim() || hostOf(data.url || url);
   const showImage = image.hasImage && !image.failed;
 
   if (onRemove) {
