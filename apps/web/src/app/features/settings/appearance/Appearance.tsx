@@ -423,6 +423,7 @@ export function Appearance() {
         />
         <ToggleRow
           label={t('settings.appearance.showLastMessage')}
+          description={t('settings.appearance.showLastMessageNote')}
           checked={showLastMessage}
           onChange={setShowLastMessage}
         />

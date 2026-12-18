@@ -251,7 +251,12 @@ internal fun AppLayoutSettings(onBack: (() -> Unit)?, onDone: (() -> Unit)? = nu
         SettingsSection(tr("settings.appearance.roomList"), note = tr("settings.appearance.uiDensityNote")) {
             ToggleRow(tr("settings.appearance.showRoomAvatars"), prefs.showRoomAvatars, { prefs.showRoomAvatars = it })
             SettingsDivider()
-            ToggleRow(tr("settings.appearance.showLastMessage"), prefs.showLastMessage, { prefs.showLastMessage = it })
+            ToggleRow(
+                tr("settings.appearance.showLastMessage"),
+                prefs.showLastMessage,
+                { prefs.showLastMessage = it },
+                note = tr("settings.appearance.showLastMessageNote"),
+            )
             SettingsDivider()
             ToggleRow(
                 tr("settings.appearance.showPresenceDots"),

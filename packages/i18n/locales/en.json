@@ -1707,6 +1707,7 @@
       "chat": "Chat",
       "interface": "Interface",
       "showLastMessage": "Show message previews",
+      "showLastMessageNote": "Shows the latest message under each room's name.",
       "mergeHomeAndDms": "Show direct messages in Home",
       "navigation": "Navigation",
       "navigationTabs": "Tab bar",
