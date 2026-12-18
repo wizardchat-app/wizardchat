@@ -258,7 +258,9 @@ fun MainScreen(roomList: RoomListModel) {
                     }
                 },
                 pop = { if (rail.path.isNotEmpty()) rail.path = rail.path.dropLast(1) else rail.show(RailPanel.list) },
-                preview = { preview = it },
+                preview = {
+                    if (it.idOrAlias == rail.restoredId && it.idOrAlias == rail.roomId) rail.room = null else preview = it
+                },
             )
         } else {
             Navigator(

@@ -310,22 +310,7 @@ struct RoomListScreen: View {
         .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
         .listRowBackground(theme.bgPrimary)
         .listRowSeparator(.hidden)
-        .swipeActions(edge: .leading) {
-            let unread = room.canMarkRead
-            Button {
-                Task { await roomList.setRead(room, read: unread) }
-            } label: {
-                Label(unread ? String(localized: "common.markRead") : String(localized: "nav.markAsUnread"),
-                      image: unread ? "ph-envelope-simple-open-regular" : "ph-envelope-simple-regular")
-            }
-            .tint(theme.accent)
-        }
-        .swipeActions(edge: .trailing) {
-            Button(role: .destructive) { leaving = room } label: {
-                Label(room.isDirect ? String(localized: "room.dm.leaveDm") : String(localized: "room.leaveRoom"), image: "ph-sign-out-regular")
-            }
-            .tint(theme.danger)
-        }
+        .modifier(RoomSwipeActions(enabled: !embedded, room: room, roomList: roomList, leaving: $leaving))
         .contextMenu {
             let unread = room.canMarkRead
             if room.isVoice {
@@ -590,6 +575,39 @@ struct RoomListScreen: View {
         switch selection {
         case .dms: return "nav.noDirectMessagesYet"
         default: return "nav.noRoomsHereYet"
+        }
+    }
+}
+
+/// The sidebar layout keeps sideways swipes for moving between the room list and the open room
+private struct RoomSwipeActions: ViewModifier {
+    let enabled: Bool
+    let room: RoomSummary
+    let roomList: RoomListModel
+    @Binding var leaving: RoomSummary?
+    @Environment(\.theme) private var theme
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content
+                .swipeActions(edge: .leading) {
+                    let unread = room.canMarkRead
+                    Button {
+                        Task { await roomList.setRead(room, read: unread) }
+                    } label: {
+                        Label(unread ? String(localized: "common.markRead") : String(localized: "nav.markAsUnread"),
+                              image: unread ? "ph-envelope-simple-open-regular" : "ph-envelope-simple-regular")
+                    }
+                    .tint(theme.accent)
+                }
+                .swipeActions(edge: .trailing) {
+                    Button(role: .destructive) { leaving = room } label: {
+                        Label(room.isDirect ? String(localized: "room.dm.leaveDm") : String(localized: "room.leaveRoom"), image: "ph-sign-out-regular")
+                    }
+                    .tint(theme.danger)
+                }
+        } else {
+            content
         }
     }
 }

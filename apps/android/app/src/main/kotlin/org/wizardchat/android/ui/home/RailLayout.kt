@@ -17,6 +17,8 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -41,6 +43,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -138,7 +141,7 @@ import kotlin.math.roundToInt
 enum class RailPanel { list, chat, members }
 
 val LocalRoomHidden = compositionLocalOf { false }
-val LocalRailRoot = compositionLocalOf { false }
+val LocalReplySwipesLeft = compositionLocalOf { false }
 
 class RailNavigator(context: Context) {
     private val store = context.getSharedPreferences("rail", Context.MODE_PRIVATE)
@@ -150,19 +153,23 @@ class RailNavigator(context: Context) {
             selected = value
             store.edit().putString("selection", key(value)).apply()
         }
-    var room by mutableStateOf<Route?>(null)
+    var restoredId: String? = store.getString("room", null)
+        private set
+    private var current by mutableStateOf<Route?>(restoredId?.let { Route.Chat(it) })
+    var room: Route?
+        get() = current
+        set(value) {
+            current = value
+            store.edit().putString("room", roomOf(value)).apply()
+        }
     var path by mutableStateOf(listOf<Route>())
-    var panel by mutableStateOf(RailPanel.list)
+    var panel by mutableStateOf(if (restoredId == null) RailPanel.list else RailPanel.chat)
 
     val roomId: String?
-        get() = when (val route = room) {
-            is Route.Room -> route.id
-            is Route.Chat -> route.id
-            is Route.Thread -> route.roomId
-            else -> null
-        }
+        get() = roomOf(room)
 
     fun open(route: Route) {
+        restoredId = null
         room = route
         path = emptyList()
         panel = RailPanel.chat
@@ -170,6 +177,13 @@ class RailNavigator(context: Context) {
 
     fun show(target: RailPanel) {
         panel = if (room == null) RailPanel.list else target
+    }
+
+    private fun roomOf(route: Route?) = when (route) {
+        is Route.Room -> route.id
+        is Route.Chat -> route.id
+        is Route.Thread -> route.roomId
+        else -> null
     }
 
     private fun key(selection: SidebarSelection) = when (selection) {
@@ -186,7 +200,7 @@ class RailNavigator(context: Context) {
 }
 
 private val panelHeight = 60.dp
-private val railWidth = WZ.SizeAvatar.md + WZ.Space.space5 * 2 + WZ.Space.space2
+private val railWidth = WZ.Size.railItem + WZ.Space.space5 * 2 + WZ.Space.space2
 
 @Composable
 fun RailLayout(
@@ -267,9 +281,7 @@ fun RailLayout(
                 CompositionLocalProvider(LocalRoomHidden provides hidden) {
                     PredictiveBackStack(nav.path, { nav.path = nav.path.dropLast(1) }, "rail", enabled = !hidden) { stack ->
                         val route = stack.lastOrNull() ?: room
-                        CompositionLocalProvider(LocalRailRoot provides stack.isEmpty()) {
-                            holder.SaveableStateProvider("${stack.size}:$route") { roomContent(route) }
-                        }
+                        holder.SaveableStateProvider("${stack.size}:$route") { roomContent(route) }
                     }
                 }
             }
@@ -350,20 +362,21 @@ private fun CompactRail(
                 canBegin = { dx ->
                     hasRoom && when (panel) {
                         RailPanel.list -> dx < 0
-                        RailPanel.chat -> dx < 0
+                        RailPanel.chat -> dx > 0 && nav.path.isEmpty()
                         RailPanel.members -> dx > 0
                     }
                 },
                 onStart = { dragging = true },
                 onDrag = { dx ->
-                    scope.launch { offset.snapTo((offset.value + dx).coerceIn(-widthPx, widthPx)) }
+                    val min = if (panel == RailPanel.members) -widthPx else 0f
+                    scope.launch { offset.snapTo((offset.value + dx).coerceIn(min, widthPx)) }
                 },
                 onEnd = { velocity ->
                     dragging = false
                     val projected = offset.value + velocity * 0.15f
                     val base = target(panel)
                     val next = listOf(RailPanel.list, RailPanel.chat, RailPanel.members)
-                        .filter { abs(target(it) - base) <= widthPx }
+                        .filter { abs(target(it) - base) <= widthPx && (it != RailPanel.members || panel == RailPanel.members) }
                         .minBy { abs(target(it) - projected) }
                     nav.show(next)
                     scope.launch { offset.animateTo(target(nav.panel), motion) }
@@ -390,7 +403,9 @@ private fun CompactRail(
                     }
                     .background(theme.bgPrimary),
             ) {
-                roomPane(nav.panel != RailPanel.chat)
+                CompositionLocalProvider(LocalReplySwipesLeft provides true) {
+                    roomPane(nav.panel != RailPanel.chat)
+                }
             }
         }
     }
@@ -472,7 +487,7 @@ private fun RailSidebar(
     var dragDelta by remember { mutableFloatStateOf(0f) }
     val currentOrder by rememberUpdatedState(order)
     val haptics = LocalHapticFeedback.current
-    val pitch = with(LocalDensity.current) { (WZ.SizeAvatar.md + WZ.Space.space4).toPx() }
+    val pitch = with(LocalDensity.current) { (WZ.Size.railItem + WZ.Space.space4).toPx() }
     val dragTarget = if (dragging == null) dragFrom else (dragFrom + (dragDelta / pitch).roundToInt()).coerceIn(0, order.lastIndex)
     var addOpen by remember { mutableStateOf(false) }
 
@@ -565,7 +580,7 @@ private fun RailSidebar(
                                 clip = true
                             },
                         ) {
-                            Avatar(space.name, space.avatarUrl, WZ.SizeAvatar.md, cornerRadius = WZ.Radius.lg, initial = true, id = space.id)
+                            Avatar(space.name, space.avatarUrl, WZ.Size.railItem, cornerRadius = WZ.Radius.lg, initial = true, id = space.id)
                         }
                     }
                 }
@@ -605,7 +620,7 @@ private fun FixedItem(nav: RailNavigator, roomList: RoomListModel, selection: Si
 private fun RailGlyph(icon: String, selected: Boolean) {
     Box(
         Modifier
-            .size(WZ.SizeAvatar.md)
+            .size(WZ.Size.railItem)
             .clip(RoundedCornerShape(WZ.Radius.lg))
             .background(if (selected) theme.accent else theme.bgTertiary),
         contentAlignment = Alignment.Center,
@@ -636,7 +651,15 @@ private fun RailItem(
         },
         label = "railIndicator",
     )
-    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+    val interaction = remember { MutableInteractionSource() }
+    Box(
+        modifier
+            .fillMaxWidth()
+            .semantics { this.selected = selected }
+            .clickable(interaction, indication = null, onClickLabel = label, onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
         Box(
             Modifier
                 .align(Alignment.CenterStart)
@@ -647,9 +670,7 @@ private fun RailItem(
         Box(
             Modifier
                 .clip(RoundedCornerShape(WZ.Radius.lg))
-                .semantics { this.selected = selected }
-                .clickable(onClickLabel = label, onClick = onClick)
-                .semantics { contentDescription = label },
+                .indication(interaction, ripple()),
         ) {
             icon()
         }
@@ -658,7 +679,7 @@ private fun RailItem(
                 unread.mentions,
                 Modifier
                     .align(Alignment.Center)
-                    .offset(x = WZ.SizeAvatar.md / 2, y = -WZ.SizeAvatar.md / 2 + WZ.Space.space2)
+                    .offset(x = WZ.Size.railItem / 2, y = -WZ.Size.railItem / 2 + WZ.Space.space2)
                     .border(WZ.BorderWidth.thick, theme.bgSecondary, CircleShape),
             )
         }

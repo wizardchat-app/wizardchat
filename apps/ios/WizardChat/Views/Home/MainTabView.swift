@@ -392,7 +392,7 @@ struct MainTabView: View {
         rail.room = nil
         rail.path = []
         rail.show(.list)
-        preview = RoomPreviewRequest(id)
+        if rail.restoredId != id { preview = RoomPreviewRequest(id) }
     }
 
     private func binding(for item: Tab) -> Binding<[Route]> {

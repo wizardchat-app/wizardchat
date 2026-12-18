@@ -300,30 +300,60 @@ private struct AppLayoutPreview: View {
     }
 }
 
-struct AppLayoutThumbnail: View {
-    @EnvironmentObject private var prefs: AppPreferences
+struct ChatThumbnail: View {
     @Environment(\.theme) private var theme
 
     var body: some View {
-        HStack(spacing: WZ.Space.space0) {
-            if prefs.navigation == .sidebar {
-                theme.bgSecondary.frame(width: 10)
-            }
-            VStack(alignment: .leading, spacing: 5) {
-                ForEach(0..<3, id: \.self) { index in
-                    HStack(spacing: 3) {
-                        Circle().fill(theme.avatarColor(id: "\(index)", name: "\(index)")).frame(width: 7, height: 7)
-                        Capsule().fill(theme.border).frame(height: 3)
-                    }
-                }
-                Spacer(minLength: 0)
-                if prefs.navigation == .tabs {
-                    Capsule().fill(theme.bgTertiary).frame(height: 7)
-                }
-            }
-            .padding(5)
+        VStack(alignment: .leading, spacing: 4) {
+            bubble(width: 22, color: theme.msgOtherBg)
+            bubble(width: 18, color: theme.accent).frame(maxWidth: .infinity, alignment: .trailing)
+            bubble(width: 26, color: theme.msgOtherBg)
         }
+        .padding(6)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(theme.bgPrimary)
+    }
+
+    private func bubble(width: CGFloat, color: Color) -> some View {
+        Capsule().fill(color).frame(width: width, height: 7)
+    }
+}
+
+struct AppLayoutThumbnail: View {
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        VStack(spacing: WZ.Space.space0) {
+            VStack(alignment: .leading, spacing: WZ.Space.space3) {
+                ForEach(0..<4, id: \.self) { index in
+                    line(width: index.isMultiple(of: 2) ? 24 : 18)
+                }
+            }
+            .padding(WZ.Space.space3)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            HStack {
+                Spacer()
+                dot(theme.accent)
+                Spacer()
+                dot(theme.border)
+                Spacer()
+                dot(theme.border)
+                Spacer()
+            }
+            .frame(height: 11)
+            .background(theme.bgSecondary)
+        }
+        .background(theme.bgPrimary)
+    }
+
+    private func line(width: CGFloat) -> some View {
+        HStack(spacing: WZ.Space.space2) {
+            Circle().fill(theme.border).frame(width: 6, height: 6)
+            Capsule().fill(theme.border).frame(width: width - 6, height: 4)
+        }
+    }
+
+    private func dot(_ color: Color) -> some View {
+        Circle().fill(color).frame(width: 5, height: 5)
     }
 }

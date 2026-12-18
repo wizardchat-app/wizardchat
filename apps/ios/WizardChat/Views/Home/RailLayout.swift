@@ -8,9 +8,12 @@ final class RailNavigator {
     var selection: SidebarSelection = RailNavigator.savedSelection {
         didSet { UserDefaults.standard.set(Self.key(selection), forKey: "rail.selection") }
     }
-    var room: Route?
+    var room: Route? = RailNavigator.savedRoom {
+        didSet { UserDefaults.standard.set(roomId, forKey: "rail.room") }
+    }
     var path: [Route] = []
-    var panel: RailPanel = .list
+    var panel: RailPanel = RailNavigator.savedRoom == nil ? .list : .chat
+    private(set) var restoredId = UserDefaults.standard.string(forKey: "rail.room")
 
     var roomId: String? {
         switch room {
@@ -20,6 +23,7 @@ final class RailNavigator {
     }
 
     func open(_ route: Route) {
+        restoredId = nil
         if route != room {
             room = route
             path = []
@@ -37,6 +41,10 @@ final class RailNavigator {
         case .dms: "dms"
         case .space(let id): id
         }
+    }
+
+    private static var savedRoom: Route? {
+        UserDefaults.standard.string(forKey: "rail.room").map { .chat($0) }
     }
 
     private static var savedSelection: SidebarSelection {
@@ -101,6 +109,7 @@ private struct RailRoomActionsKey: EnvironmentKey {
 
 extension EnvironmentValues {
     @Entry var roomHidden = false
+    @Entry var replySwipesLeft = false
 
     var railRoom: RailRoomActions? {
         get { self[RailRoomActionsKey.self] }
@@ -166,7 +175,7 @@ struct RailLayout<RoomContent: View>: View {
         case .chat: 0
         case .members: -width
         }
-        let offset = nav.roomId == nil ? width : min(max(base + drag, -width), width)
+        let offset = nav.roomId == nil ? width : min(max(base + drag, nav.panel == .members ? -width : 0), width)
         return ZStack(alignment: .leading) {
             navigationPane
                 .opacity(offset < 0 ? 0 : 1)
@@ -179,10 +188,11 @@ struct RailLayout<RoomContent: View>: View {
                     .offset(x: offset)
                     .allowsHitTesting(nav.panel == .chat)
                     .environment(\.roomHidden, nav.panel != .chat)
+                    .environment(\.replySwipesLeft, true)
             }
         }
         .gesture(RailPanGesture(
-            canBegin: { location, velocity in canPan(location: location, velocity: velocity, width: width) },
+            canBegin: { _, velocity in canPan(velocity: velocity) },
             onChange: { drag = $0 },
             onEnd: { translation, velocity in settle(translation: translation, velocity: velocity, travel: width) }
         ))
@@ -265,12 +275,12 @@ struct RailLayout<RoomContent: View>: View {
             .background(theme.bgPrimary.ignoresSafeArea())
     }
 
-    private func canPan(location: CGPoint, velocity: CGPoint, width: CGFloat) -> Bool {
+    private func canPan(velocity: CGPoint) -> Bool {
         guard nav.roomId != nil else { return false }
         return switch nav.panel {
-        case .list: velocity.x < 0 && location.x > width - WZ.Space.space9
+        case .list: velocity.x < 0
         case .members: velocity.x > 0
-        case .chat: velocity.x < 0 || (nav.path.isEmpty && location.x < WZ.Space.space9)
+        case .chat: velocity.x > 0 && nav.path.isEmpty
         }
     }
 
@@ -281,7 +291,7 @@ struct RailLayout<RoomContent: View>: View {
         case .members: -travel
         }
         let projected = base + translation + velocity * 0.15
-        let target: RailPanel = projected > travel / 2 ? .list : projected < -travel / 2 ? .members : .chat
+        let target: RailPanel = projected > travel / 2 ? .list : projected < -travel / 2 && nav.panel == .members ? .members : .chat
         withAnimation(.snappy(duration: WZ.MotionDuration.slow)) {
             drag = 0
             nav.panel = target
@@ -348,7 +358,7 @@ private struct RailSidebar: View {
     @State private var dragTranslation: CGFloat = 0
     @State private var suppressTap = false
     @GestureState private var gestureActive = false
-    private let pitch = WZ.SizeAvatar.md + WZ.Space.space4
+    private let pitch = WZ.Size.railItem + WZ.Space.space4
 
     private var spaces: [SpaceSummary] {
         guard let order else { return roomList.spaces }
@@ -377,7 +387,7 @@ private struct RailSidebar: View {
             .padding(.bottom, WZ.Space.space2 + WZ.Space.space12 + WZ.Space.space8)
         }
         .scrollDisabled(dragging != nil)
-        .frame(width: WZ.SizeAvatar.md + 2 * WZ.Space.space5 + WZ.Space.space2)
+        .frame(width: WZ.Size.railItem + 2 * WZ.Space.space5 + WZ.Space.space2)
         .background {
             UnevenRoundedRectangle(topTrailingRadius: WZ.Radius.xl)
                 .fill(theme.bgSecondary)
@@ -404,7 +414,7 @@ private struct RailSidebar: View {
                 Image.ph(icon, selected ? .fill : .regular)
                     .font(.system(size: WZ.SizeIcon.md))
                     .foregroundStyle(selected ? theme.textOnAccent : theme.textPrimary)
-                    .frame(width: WZ.SizeAvatar.md, height: WZ.SizeAvatar.md)
+                    .frame(width: WZ.Size.railItem, height: WZ.Size.railItem)
                     .background(selected ? theme.accent : theme.bgTertiary, in: RoundedRectangle(cornerRadius: WZ.Radius.lg))
             }
         }
@@ -420,7 +430,7 @@ private struct RailSidebar: View {
             if !suppressTap { select(.space(space.id)) }
         } label: {
             RailItem(unread: roomList.unreadState(of: .space(space.id)), selected: selected && !lifted) {
-                AvatarView(name: space.name, url: space.avatarUrl, id: space.id, size: WZ.SizeAvatar.md, cornerRadius: WZ.Radius.lg, initial: true)
+                AvatarView(name: space.name, url: space.avatarUrl, id: space.id, size: WZ.Size.railItem, cornerRadius: WZ.Radius.lg, initial: true)
             }
         }
         .buttonStyle(.plain)
@@ -449,7 +459,7 @@ private struct RailSidebar: View {
             Image("ph-plus-regular")
                 .font(.system(size: WZ.SizeIcon.md))
                 .foregroundStyle(theme.textPrimary)
-                .frame(width: WZ.SizeAvatar.md, height: WZ.SizeAvatar.md)
+                .frame(width: WZ.Size.railItem, height: WZ.Size.railItem)
                 .background(theme.bgTertiary, in: RoundedRectangle(cornerRadius: WZ.Radius.lg))
         }
         .accessibilityLabel(String(localized: "space.chooseCreateJoin"))

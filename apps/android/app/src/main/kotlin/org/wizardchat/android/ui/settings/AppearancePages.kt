@@ -423,37 +423,17 @@ private fun PreviewRailGlyph(icon: String, selected: Boolean) {
 
 @Composable
 internal fun AppLayoutThumbnail(modifier: Modifier = Modifier) {
-    val sidebar = LocalPrefs.current.navigation == NavigationStyle.sidebar
-    val lines: @Composable (Modifier) -> Unit = { m ->
-        Column(m.padding(WZ.Space.space3), verticalArrangement = Arrangement.spacedBy(WZ.Space.space3)) {
+    Column(modifier.background(theme.bgPrimary)) {
+        Column(Modifier.weight(1f).padding(WZ.Space.space3), verticalArrangement = Arrangement.spacedBy(WZ.Space.space3)) {
             repeat(4) { ThumbnailLine(if (it % 2 == 0) 24.dp else 18.dp) }
         }
-    }
-    Box(modifier.background(theme.bgPrimary)) {
-        if (sidebar) {
-            Row(Modifier.fillMaxSize()) {
-                Column(
-                    Modifier.fillMaxHeight().width(12.dp).background(theme.bgSecondary).padding(vertical = WZ.Space.space3),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(WZ.Space.space2),
-                ) {
-                    Box(Modifier.size(7.dp).clip(RoundedCornerShape(2.dp)).background(theme.accent))
-                    repeat(2) { Box(Modifier.size(7.dp).clip(RoundedCornerShape(2.dp)).background(theme.border)) }
-                }
-                lines(Modifier.weight(1f))
-            }
-        } else {
-            Column(Modifier.fillMaxSize()) {
-                lines(Modifier.weight(1f))
-                Row(
-                    Modifier.fillMaxWidth().height(11.dp).background(theme.bgSecondary),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(Modifier.size(5.dp).clip(CircleShape).background(theme.accent))
-                    repeat(2) { Box(Modifier.size(5.dp).clip(CircleShape).background(theme.border)) }
-                }
-            }
+        Row(
+            Modifier.fillMaxWidth().height(11.dp).background(theme.bgSecondary),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(5.dp).clip(CircleShape).background(theme.accent))
+            repeat(2) { Box(Modifier.size(5.dp).clip(CircleShape).background(theme.border)) }
         }
     }
 }

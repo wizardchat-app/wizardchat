@@ -44,8 +44,8 @@ struct VoiceRoomView: View {
         .toolbar {
             if let railRoom {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button(action: railRoom.showList) { Image("ph-list-regular").foregroundStyle(theme.textPrimary) }
-                        .accessibilityLabel(String(localized: "nav.rooms"))
+                    Button(action: railRoom.showList) { Image("ph-caret-left-bold").foregroundStyle(theme.textPrimary) }
+                        .accessibilityLabel(String(localized: "common.back"))
                 }
             }
             if !inThisCall || leftCall {

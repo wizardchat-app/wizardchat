@@ -493,11 +493,7 @@ private fun StageHeader(
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3)) {
             when {
                 onMinimize != null -> HeaderButton("caret-down", tr("call.minimize"), onMinimize)
-                onBack != null -> HeaderButton(
-                    if (org.wizardchat.android.ui.home.LocalRailRoot.current) "list" else "arrow-left",
-                    tr("common.back"),
-                    onBack,
-                )
+                onBack != null -> HeaderButton("arrow-left", tr("common.back"), onBack)
             }
             Box(
                 Modifier

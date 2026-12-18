@@ -119,7 +119,7 @@ struct AppearanceSettings: View {
 
             SettingsSection {
                 pageLink("settings.appearance.chat") {
-                    ChatBackgroundThumbnail()
+                    ChatThumbnail()
                 } destination: {
                     ChatAppearanceSettings()
                 }

@@ -234,8 +234,8 @@ struct RoomView: View {
         .toolbar {
             if threadRoot == nil, let railRoom {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button(action: railRoom.showList) { Image("ph-list-regular").foregroundStyle(theme.textPrimary) }
-                        .accessibilityLabel(String(localized: "nav.rooms"))
+                    Button(action: railRoom.showList) { Image("ph-caret-left-bold").foregroundStyle(theme.textPrimary) }
+                        .accessibilityLabel(String(localized: "common.back"))
                 }
             }
             ToolbarItem(placement: .topBarLeading) {
@@ -247,14 +247,16 @@ struct RoomView: View {
                         .frame(minHeight: WZ.Size.touchTarget)
                 } else {
                     Button { showSettings = true } label: {
-                        RoomTitle(room: room, maxWidth: RoomTitle.maxWidth(barWidth: barWidth, buttons: 2, inPill: false),
+                        RoomTitle(room: room, maxWidth: RoomTitle.maxWidth(barWidth: barWidth, buttons: 2) + WZ.Space.space2,
                                   avatarSize: WZ.SizeControl.md)
                             .fixedSize()
-                            .padding(.trailing, WZ.Space.space2)
-                            .padding(.leading, -WZ.Space.space2)
+                            .padding(.leading, prefs.showRoomAvatars || room.isDirect ? WZ.Space.space2 : WZ.Space.space6)
+                            .padding(.trailing, WZ.Space.space6)
+                            .padding(.vertical, WZ.Space.space2)
                             .frame(minHeight: WZ.Size.touchTarget)
-                            .contentShape(Rectangle())
-                        }
+                            .floatingGlass(in: Capsule())
+                            .contentShape(Capsule())
+                    }
                     .buttonStyle(.plain)
                     .accessibilityHint(String(localized: "timeline.showsRoomSettingsMembers"))
                 }
@@ -762,7 +764,7 @@ struct RoomTitle: View {
     /// Shrinks the title (it truncates) so the bar's buttons never fold into an overflow menu
     static func maxWidth(barWidth: CGFloat, buttons: Int, inPill: Bool = true) -> CGFloat {
         guard barWidth > 0 else { return WZ.Size.sidebar }
-        let taken = WZ.Space.space11 * CGFloat(buttons + 1) + WZ.Space.space6 * (inPill ? 7 : 3)
+        let taken = WZ.Space.space11 * CGFloat(buttons + 1) + WZ.Space.space6 * (inPill ? 5 : 3)
         return min(WZ.Size.sidebar, max(WZ.Space.space11, barWidth - taken))
     }
     @EnvironmentObject private var prefs: AppPreferences
@@ -897,6 +899,7 @@ struct MessageRow: View {
     @State private var spoilersRevealed = false
     @State private var showFailed = false
     @State private var swipe: CGFloat = 0
+    @Environment(\.replySwipesLeft) private var replySwipesLeft
     private static let replyThreshold: CGFloat = 64
 
     private var scale: CGFloat { prefs.chatScale }
@@ -1016,8 +1019,8 @@ struct MessageRow: View {
         .padding(.horizontal, WZ.Space.space6)
         .padding(.top, (entry.isGrouped || isCompact ? 1 : 6) * spacing)
         .padding(.bottom, (entry.isGrouped || isCompact ? 1 : 2) * spacing)
-        .offset(x: swipe)
-        .background(alignment: .leading) {
+        .offset(x: replySwipesLeft ? -swipe : swipe)
+        .background(alignment: replySwipesLeft ? .trailing : .leading) {
             if swipe > 8 {
                 Image("ph-arrow-bend-up-left-regular")
                     .font(.system(size: WZ.SizeIcon.sm, weight: .semibold))
@@ -1025,7 +1028,7 @@ struct MessageRow: View {
                     .frame(width: WZ.Space.space9, height: WZ.Space.space9)
                     .background(theme.fill, in: Circle())
                     .scaleEffect(min(swipe / Self.replyThreshold, 1))
-                    .padding(.leading, WZ.Space.space5)
+                    .padding(replySwipesLeft ? .trailing : .leading, WZ.Space.space5)
             }
         }
         .gesture(swipeToReply)
@@ -1114,7 +1117,7 @@ struct MessageRow: View {
     private var cardTheme: WizardTheme { framesMedia ? textTheme : theme }
 
     private var swipeToReply: SwipeToReplyGesture {
-        SwipeToReplyGesture { dx in
+        SwipeToReplyGesture(trailing: replySwipesLeft) { dx in
             guard actions != nil, entry.canBeRepliedTo, entry.allowsActions, entry.itemKey != nil else { return }
             swipe = min(max(dx, 0) * 0.6, Self.replyThreshold + 20)
         } onEnd: {
@@ -1382,8 +1385,9 @@ private struct MenuPressGesture: UIGestureRecognizerRepresentable {
     }
 }
 
-/// Starts only on a clearly sideways drag to the right, so vertical drags always scroll
+/// Starts only on a clearly sideways drag towards the trailing or leading edge, so vertical drags always scroll
 struct SwipeToReplyGesture: UIGestureRecognizerRepresentable {
+    var trailing = false
     let onChange: (CGFloat) -> Void
     let onEnd: () -> Void
 
@@ -1392,22 +1396,31 @@ struct SwipeToReplyGesture: UIGestureRecognizerRepresentable {
     func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
         let pan = UIPanGestureRecognizer()
         pan.delegate = context.coordinator
+        context.coordinator.trailing = trailing
         return pan
     }
 
+    func updateUIGestureRecognizer(_ recognizer: UIPanGestureRecognizer, context: Context) {
+        context.coordinator.trailing = trailing
+    }
+
     func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
+        let sign = Self.leadingSign(recognizer.view) * (trailing ? -1 : 1)
         switch recognizer.state {
-        case .changed: onChange(recognizer.translation(in: recognizer.view).x * Self.leadingSign(recognizer.view))
+        case .changed: onChange(recognizer.translation(in: recognizer.view).x * sign)
         case .ended, .cancelled, .failed: onEnd()
         default: break
         }
     }
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var trailing = false
+
         func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
             guard let pan = recognizer as? UIPanGestureRecognizer else { return true }
             let velocity = pan.velocity(in: pan.view)
-            return velocity.x * SwipeToReplyGesture.leadingSign(pan.view) > 0 && abs(velocity.x) > abs(velocity.y) * 1.6
+            let sign = SwipeToReplyGesture.leadingSign(pan.view) * (trailing ? -1 : 1)
+            return velocity.x * sign > 0 && abs(velocity.x) > abs(velocity.y) * 1.6
         }
     }
 

@@ -141,7 +141,7 @@ internal fun AppearanceSettings(onBack: () -> Unit, open: (SettingsPageId) -> Un
 
         SettingsSection {
             AppearancePageRow(tr("settings.appearance.chat"), { open(SettingsPageId.chatAppearance) }) {
-                ChatBackgroundThumbnail(it)
+                ChatThumbnail(it)
             }
             SettingsDivider()
             AppearancePageRow(tr("settings.appearance.appLayout"), { open(SettingsPageId.appLayout) }) {

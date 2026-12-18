@@ -88,9 +88,8 @@ fun ChatBackground(modifier: Modifier = Modifier) {
 }
 
 @Composable
-internal fun ChatBackgroundThumbnail(modifier: Modifier = Modifier) {
-    Box(modifier) {
-        ChatBackground(Modifier.matchParentSize())
+internal fun ChatThumbnail(modifier: Modifier = Modifier) {
+    Box(modifier.background(theme.bgPrimary)) {
         Column(
             Modifier.fillMaxSize().padding(WZ.Space.space3),
             verticalArrangement = Arrangement.spacedBy(WZ.Space.space2, Alignment.CenterVertically),

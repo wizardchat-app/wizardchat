@@ -75,15 +75,6 @@ private struct HatMark: Shape {
     func path(in rect: CGRect) -> Path { Path(PlaceholderAvatar.markPath(in: rect)) }
 }
 
-struct ChatBackgroundThumbnail: View {
-    @EnvironmentObject private var prefs: AppPreferences
-
-    var body: some View {
-        ChatBackgroundFill(style: prefs.chatBackground, image: prefs.chatBackgroundImage, dim: prefs.chatBackgroundDim,
-                           pattern: prefs.chatBackgroundPattern, hatScale: 0.35)
-    }
-}
-
 struct ChatBackgroundSection: View {
     @EnvironmentObject private var prefs: AppPreferences
     @Environment(\.theme) private var theme

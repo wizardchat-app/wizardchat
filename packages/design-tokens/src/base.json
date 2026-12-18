@@ -118,6 +118,10 @@
       "$value": "44px",
       "$description": "Minimum hit area on touch devices"
     },
+    "railItem": {
+      "$value": "48px",
+      "$description": "Space icons in the mobile sidebar"
+    },
     "tabBar": {
       "$value": "56px"
     },

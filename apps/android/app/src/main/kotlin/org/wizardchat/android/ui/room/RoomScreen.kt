@@ -789,11 +789,7 @@ internal fun RoomHeader(
         Modifier.fillMaxWidth().background(theme.bgSecondary).statusBarsPadding().height(WZ.Space.space12).padding(horizontal = WZ.Space.space2),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (org.wizardchat.android.ui.home.LocalRailRoot.current) {
-            BarButton("list", tr("nav.rooms"), onBack, tint = theme.textPrimary)
-        } else {
-            BarButton("arrow-left", tr("common.back"), onBack, tint = theme.textPrimary)
-        }
+        BarButton("arrow-left", tr("common.back"), onBack, tint = theme.textPrimary)
         Box(
             Modifier
                 .weight(1f)
@@ -1147,6 +1143,7 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
         }
     }
     val canSwipe = actions != null && entry.canBeRepliedTo && entry.itemKey != null
+    val swipesLeft = org.wizardchat.android.ui.home.LocalReplySwipesLeft.current
     var crossed by remember { mutableStateOf(false) }
 
     CompositionLocalProvider(LocalMessageLongPress provides longPress, LocalGalleryLongPress provides galleryLongPress) {
@@ -1154,8 +1151,8 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
             if (animatedSwipe > 8f) {
                 Box(
                     Modifier
-                        .align(Alignment.CenterStart)
-                        .padding(start = WZ.Space.space5)
+                        .align(if (swipesLeft) Alignment.CenterEnd else Alignment.CenterStart)
+                        .padding(horizontal = WZ.Space.space5)
                         .size(WZ.Space.space9)
                         .scale(minOf(animatedSwipe / replyThreshold, 1f))
                         .background(theme.fill, CircleShape),
@@ -1171,7 +1168,7 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .offset { IntOffset((animatedSwipe * density.density).roundToInt(), 0) }
+                    .offset { IntOffset((animatedSwipe * density.density * if (swipesLeft) -1 else 1).roundToInt(), 0) }
                     .then(
                         if (canSwipe) {
                             Modifier.draggable(
@@ -1183,7 +1180,7 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
                                     crossed = over
                                 },
                                 Orientation.Horizontal,
-                                reverseDirection = LocalLayoutDirection.current == LayoutDirection.Rtl,
+                                reverseDirection = (LocalLayoutDirection.current == LayoutDirection.Rtl) != swipesLeft,
                                 onDragStopped = {
                                     if (swipe >= replyThreshold) actions?.reply?.invoke(entry)
                                     swipe = 0f

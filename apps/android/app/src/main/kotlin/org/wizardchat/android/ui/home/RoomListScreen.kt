@@ -327,6 +327,7 @@ fun RoomListScreen(
                             SwipeableRoomRow(
                                 room,
                                 showsHashIcon = !prefs.showRoomAvatars && !room.isDirect,
+                                swipeable = !embedded,
                                 onOpen = { navigator.push(Route.Room(room.id)) },
                                 onOpenChat = { navigator.push(Route.Chat(room.id)) },
                                 onInvite = { invitingRoom = room },
@@ -456,6 +457,7 @@ private fun InboxButton(roomList: RoomListModel, onClick: () -> Unit) {
 private fun SwipeableRoomRow(
     room: RoomSummary,
     showsHashIcon: Boolean,
+    swipeable: Boolean,
     onOpen: () -> Unit,
     onOpenChat: () -> Unit,
     onInvite: () -> Unit,
@@ -486,6 +488,8 @@ private fun SwipeableRoomRow(
     )
     SwipeToDismissBox(
         state,
+        enableDismissFromStartToEnd = swipeable,
+        enableDismissFromEndToStart = swipeable,
         backgroundContent = {
             val leading = state.dismissDirection == SwipeToDismissBoxValue.StartToEnd
             Row(
