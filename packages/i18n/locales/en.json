@@ -1923,6 +1923,7 @@
       "createJoinSpace": "Create or join a space or room",
       "navigateRooms": "Navigate between rooms",
       "navigateSpaces": "Navigate between spaces",
+      "navigateHistory": "Navigate forward and backward in page history",
       "editMessage": "Navigate between messages to edit",
       "pushToTalk": "Push to talk",
       "resetDefault": "Reset to default",

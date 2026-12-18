@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ThemeEditorPanel } from '@/app/features/themeEditor/ThemeEditorPanel';
-import { Routes, Route, Navigate, useParams, useLocation } from 'react-router-dom';
+import { Routes, Route, Navigate, useParams, useLocation, useNavigate } from 'react-router-dom';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import {
   currentSpaceIdAtom,
@@ -37,6 +37,7 @@ import { useVerification } from '@/app/hooks/useVerification';
 import { useSessionVerification } from '@/app/hooks/useSessionVerification';
 import { isEditableTarget, isModOnly } from '@/app/features/keyboardShortcuts/keyEvents';
 import { useGlobalKeysPermissionWatch, useVoiceKeybinds } from '@/app/hooks/useKeybinds';
+import { IS_MAC } from '@/app/util/platform';
 import { getMatrixClientOrNull, logout, onSessionInvalid } from '@/client/initMatrix';
 import { roomsByIdAtom, useRoom, useSpaceGraph } from '@/app/data';
 import { isChildOfSpace, findParentSpaceId, isVoiceRoom } from '@/util/matrix';
@@ -238,6 +239,34 @@ export function ClientLayout() {
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
   }, [openGlobalSearch]);
+
+  const navigate = useNavigate();
+  useEffect(() => {
+    const keyStep = (e: KeyboardEvent): -1 | 1 | null => {
+      if (e.shiftKey) return null;
+      if (IS_MAC && isModOnly(e) && !e.altKey) {
+        if (e.code === 'BracketLeft') return -1;
+        if (e.code === 'BracketRight') return 1;
+        return null;
+      }
+      if (!e.altKey || e.ctrlKey || e.metaKey) return null;
+      if (IS_MAC && isEditableTarget(e)) return null;
+      if (e.key === 'ArrowLeft') return -1;
+      if (e.key === 'ArrowRight') return 1;
+      return null;
+    };
+    const handler = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
+      const step = keyStep(e);
+      if (!step) return;
+      e.preventDefault();
+      const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
+      if (step === -1 && idx <= 0) return;
+      navigate(step);
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [navigate]);
 
   // Keyboard shortcuts settings
   const openSettings = useSetAtom(settingsOpenAtom);

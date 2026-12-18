@@ -1,5 +1,5 @@
 import type { Keybinds } from '@/app/store/atoms/settings';
-import { ALT_KEY, MODIFIER_KEY, SHIFT_KEY } from '@/app/util/platform';
+import { ALT_KEY, IS_MAC, MODIFIER_KEY, SHIFT_KEY } from '@/app/util/platform';
 
 export type KeybindAction = keyof Keybinds;
 
@@ -75,6 +75,13 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
         id: 'navigateSpaces',
         labelKey: 'settings.keybinds.navigateSpaces',
         keys: [`${MODIFIER_KEY} + ${ALT_KEY} + ↑`, `${MODIFIER_KEY} + ${ALT_KEY} + ↓`],
+      },
+      {
+        id: 'navigateHistory',
+        labelKey: 'settings.keybinds.navigateHistory',
+        keys: IS_MAC
+          ? [`${MODIFIER_KEY} + [`, `${MODIFIER_KEY} + ]`]
+          : [`${ALT_KEY} + ←`, `${ALT_KEY} + →`],
       },
     ],
   },
