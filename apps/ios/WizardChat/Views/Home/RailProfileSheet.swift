@@ -11,6 +11,7 @@ struct RailProfileSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var editingStatus = false
     @State private var editingAccounts = false
+    @State private var addingAccount = false
 
     var body: some View {
         NavigationStack {
@@ -52,7 +53,7 @@ struct RailProfileSheet: View {
                 }
                 .listRowBackground(theme.groupedRow)
 
-                AccountsEditor(editing: editingAccounts, onSwitch: { userId in
+                AccountsEditor(editing: editingAccounts, adding: $addingAccount, onSwitch: { userId in
                     dismiss()
                     Task { await session.switchAccount(to: userId) }
                 }) {
@@ -86,6 +87,7 @@ struct RailProfileSheet: View {
         }
         .presentationDetents([.large])
         .sheet(isPresented: $editingStatus) { CustomStatusSheet() }
+        .addAccountSheet(isPresented: $addingAccount)
         .task { await session.refreshAccountProfiles() }
     }
 

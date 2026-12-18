@@ -7,11 +7,12 @@ struct AccountSwitchSheet: View {
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
     @State private var editing = false
+    @State private var adding = false
 
     var body: some View {
         NavigationStack {
             List {
-                AccountsEditor(editing: editing) { userId in
+                AccountsEditor(editing: editing, adding: $adding) { userId in
                     dismiss()
                     Task { await session.switchAccount(to: userId) }
                 }
@@ -29,6 +30,7 @@ struct AccountSwitchSheet: View {
                 ToolbarItem(placement: .topBarTrailing) { AccountsEditToggle(editing: $editing) }
             }
             .tint(theme.control)
+            .addAccountSheet(isPresented: $adding)
         }
         .presentationDetents([.medium, .large])
         .task { await session.refreshAccountProfiles() }
@@ -38,13 +40,15 @@ struct AccountSwitchSheet: View {
 struct AccountsPage: View {
     @EnvironmentObject private var session: MatrixSession
     @State private var editing = false
+    @State private var adding = false
 
     var body: some View {
         SettingsPage(title: editing ? "settings.accounts.manageTitle" : "settings.accounts.switch") {
-            AccountsEditor(editing: editing) { userId in
+            AccountsEditor(editing: editing, adding: $adding) { userId in
                 Task { await session.switchAccount(to: userId) }
             }
         }
+        .addAccountSheet(isPresented: $adding)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) { AccountsEditToggle(editing: $editing) }
         }
@@ -65,12 +69,12 @@ struct AccountsEditToggle: View {
 
 struct AccountsEditor<Header: View>: View {
     let editing: Bool
+    @Binding var adding: Bool
     let onSwitch: (String) -> Void
     @ViewBuilder var header: () -> Header
 
     @EnvironmentObject private var session: MatrixSession
     @Environment(\.theme) private var theme
-    @State private var adding = false
     @State private var loggingOut: MatrixSession.Account?
 
     var body: some View {
@@ -123,15 +127,29 @@ struct AccountsEditor<Header: View>: View {
                 Task { await session.logout(account.userId) }
             }
         }
-        .sheet(isPresented: $adding, onDismiss: { Task { await session.cancelBrowserLogin() } }) {
+    }
+}
+
+extension AccountsEditor where Header == EmptyView {
+    init(editing: Bool, adding: Binding<Bool>, onSwitch: @escaping (String) -> Void) {
+        self.init(editing: editing, adding: adding, onSwitch: onSwitch) { EmptyView() }
+    }
+}
+
+private struct AddAccountSheetModifier: ViewModifier {
+    @Binding var isPresented: Bool
+    @EnvironmentObject private var session: MatrixSession
+
+    func body(content: Content) -> some View {
+        content.sheet(isPresented: $isPresented, onDismiss: { Task { await session.cancelBrowserLogin() } }) {
             AddAccountSheet()
         }
     }
 }
 
-extension AccountsEditor where Header == EmptyView {
-    init(editing: Bool, onSwitch: @escaping (String) -> Void) {
-        self.init(editing: editing, onSwitch: onSwitch) { EmptyView() }
+extension View {
+    func addAccountSheet(isPresented: Binding<Bool>) -> some View {
+        modifier(AddAccountSheetModifier(isPresented: isPresented))
     }
 }
 
