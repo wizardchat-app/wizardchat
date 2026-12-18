@@ -240,10 +240,8 @@ class WizardTheme(val id: WZ.Theme, val custom: CustomTheme? = null, private val
 
     private val colors = custom?.palette ?: id.colors
 
-    /** The theme as seen from inside your own message bubble */
     val ownBubble: WizardTheme by lazy { WizardTheme(id, custom, isOwnBubble = true) }
 
-    /** Your own bubble is a solid accent colour. Custom themes tint theirs instead */
     val hasSolidOwnBubble get() = custom == null && id.solidBubbles
 
     /** Mentions on your own bubble. A solid one needs its own accent to stand out */

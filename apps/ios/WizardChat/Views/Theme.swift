@@ -301,13 +301,11 @@ struct WizardTheme {
     }
 
     private var isOwnBubble = false
-    /// The theme as seen from inside your own message bubble
     var ownBubble: WizardTheme {
         var copy = self
         copy.isOwnBubble = true
         return copy
     }
-    /// Your own bubble is a solid accent colour. Custom themes tint theirs instead
     var hasSolidOwnBubble: Bool { custom == nil && id.solidBubbles }
     /// Mentions and room links on your own bubble. A solid one needs its own accent to stand out
     var onBubblePill: Color { hasSolidOwnBubble ? accent : textOnAccent }

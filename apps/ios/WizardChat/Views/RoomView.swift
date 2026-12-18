@@ -1230,7 +1230,7 @@ struct MessageRow: View {
     private var mediaContent: some View {
         switch entry.kind {
         case .image(let media):
-            VStack(alignment: .leading, spacing: WZ.Space.space2) {
+            mediaStack(fitsMedia: framesMedia) {
                 if entry.galleryItems.count >= 2 {
                     GalleryGridView(items: entry.galleryItems, isPrivateRoom: isPrivateRoom)
                 } else {
@@ -1241,7 +1241,7 @@ struct MessageRow: View {
         case .sticker(let media):
             ImageMessageView(media: media, isSticker: true, isPrivateRoom: isPrivateRoom)
         case .video(let media):
-            VStack(alignment: .leading, spacing: WZ.Space.space2) {
+            mediaStack(fitsMedia: framesMedia) {
                 VideoMessageView(media: media, entry: entry, spoiler: entry.mediaSpoiler)
                 if let caption = media.caption { captionText(caption) }
             }
@@ -1258,8 +1258,8 @@ struct MessageRow: View {
             PollMessageView(poll: poll, isOwn: entry.isOwn,
                             onVote: { actions?.vote($0, entry) }, onEnd: { actions?.endPoll(entry) })
         case .gallery(let caption, let items):
-            VStack(alignment: .leading, spacing: WZ.Space.space2) {
-                let images = items.filter { if case .image = $0.kind { true } else { false } }
+            let images = items.filter { if case .image = $0.kind { true } else { false } }
+            mediaStack(fitsMedia: framesMedia && !images.isEmpty) {
                 if images.count >= 2 {
                     GalleryGridView(items: images, isPrivateRoom: isPrivateRoom)
                 } else if let image = images.first, case .image(let media) = image.kind {
@@ -1288,6 +1288,41 @@ struct MessageRow: View {
             }
         default:
             EmptyView()
+        }
+    }
+
+    private func mediaStack(fitsMedia: Bool, @ViewBuilder content: () -> some View) -> some View {
+        let layout = fitsMedia
+            ? AnyLayout(MediaWidthStack(spacing: WZ.Space.space2))
+            : AnyLayout(VStackLayout(alignment: .leading, spacing: WZ.Space.space2))
+        return layout(content)
+    }
+}
+
+private struct MediaWidthStack: Layout {
+    let spacing: CGFloat
+    private let minCaptionWidth: CGFloat = 200
+
+    private func width(_ proposal: ProposedViewSize, _ subviews: Subviews) -> CGFloat {
+        guard let first = subviews.first else { return 0 }
+        let media = first.sizeThatFits(proposal).width
+        let caption = subviews.dropFirst().map { $0.sizeThatFits(.unspecified).width }.max() ?? 0
+        return min(max(media, min(caption, minCaptionWidth)), proposal.width ?? .infinity)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGSize {
+        guard !subviews.isEmpty else { return .zero }
+        let width = width(proposal, subviews)
+        let heights = subviews.map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)).height }
+        return CGSize(width: width, height: heights.reduce(0, +) + spacing * CGFloat(subviews.count - 1))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) {
+        var y = bounds.minY
+        for subview in subviews {
+            let size = ProposedViewSize(width: bounds.width, height: nil)
+            subview.place(at: CGPoint(x: bounds.minX, y: y), proposal: size)
+            y += subview.sizeThatFits(size).height + spacing
         }
     }
 }

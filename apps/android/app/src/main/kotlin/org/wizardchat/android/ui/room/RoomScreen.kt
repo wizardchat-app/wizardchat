@@ -107,6 +107,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.style.TextAlign
@@ -115,6 +116,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -1367,7 +1369,7 @@ private fun MessageContent(entry: ChatEntry, actions: MessageActions?, isPrivate
     }
     val media: @Composable () -> Unit = {
         when (val kind = entry.kind) {
-            is ChatEntry.Kind.Image -> Column(verticalArrangement = Arrangement.spacedBy(WZ.Space.space2)) {
+            is ChatEntry.Kind.Image -> MediaStack(framed) {
                 if (entry.galleryItems.size >= 2) {
                     GalleryGridView(entry.galleryItems, isPrivateRoom)
                 } else {
@@ -1376,7 +1378,7 @@ private fun MessageContent(entry: ChatEntry, actions: MessageActions?, isPrivate
                 kind.media.caption?.let { inBubble { CaptionText(it, entry, captionStyle, linkOnAccent, actions?.openProfile) } }
             }
             is ChatEntry.Kind.Sticker -> ImageMessageView(kind.media, isSticker = true, isPrivateRoom = isPrivateRoom)
-            is ChatEntry.Kind.Video -> Column(verticalArrangement = Arrangement.spacedBy(WZ.Space.space2)) {
+            is ChatEntry.Kind.Video -> MediaStack(framed) {
                 VideoMessageView(kind.media, entry.mediaSpoiler, entry)
                 kind.media.caption?.let { inBubble { CaptionText(it, entry, captionStyle, linkOnAccent, actions?.openProfile) } }
             }
@@ -1392,31 +1394,33 @@ private fun MessageContent(entry: ChatEntry, actions: MessageActions?, isPrivate
                 onVote = { actions?.vote?.invoke(it, entry) },
                 onEnd = { actions?.endPoll?.invoke(entry) },
             )
-            is ChatEntry.Kind.Gallery -> Column(verticalArrangement = Arrangement.spacedBy(WZ.Space.space2)) {
+            is ChatEntry.Kind.Gallery -> {
                 val images = kind.items.filter { it.kind is ChatEntry.Kind.Image }
-                if (images.size >= 2) {
-                    GalleryGridView(images, isPrivateRoom)
-                } else {
-                    images.firstOrNull()?.let { image ->
-                        ImageMessageView((image.kind as ChatEntry.Kind.Image).media, image, isPrivateRoom = isPrivateRoom, spoiler = image.mediaSpoiler)
+                MediaStack(framed && images.isNotEmpty()) {
+                    if (images.size >= 2) {
+                        GalleryGridView(images, isPrivateRoom)
+                    } else {
+                        images.firstOrNull()?.let { image ->
+                            ImageMessageView((image.kind as ChatEntry.Kind.Image).media, image, isPrivateRoom = isPrivateRoom, spoiler = image.mediaSpoiler)
+                        }
                     }
-                }
-                kind.items.filter { it.kind !is ChatEntry.Kind.Image }.forEach { item ->
-                    when (val itemKind = item.kind) {
-                        is ChatEntry.Kind.Video -> VideoMessageView(itemKind.media, item.mediaSpoiler, item)
-                        is ChatEntry.Kind.Audio -> inBubble { AudioMessageView(itemKind.media, itemKind.isVoice, itemKind.waveform) }
-                        is ChatEntry.Kind.File -> inBubble { FileMessageView(itemKind.media) }
-                        else -> {}
+                    kind.items.filter { it.kind !is ChatEntry.Kind.Image }.forEach { item ->
+                        when (val itemKind = item.kind) {
+                            is ChatEntry.Kind.Video -> VideoMessageView(itemKind.media, item.mediaSpoiler, item)
+                            is ChatEntry.Kind.Audio -> inBubble { AudioMessageView(itemKind.media, itemKind.isVoice, itemKind.waveform) }
+                            is ChatEntry.Kind.File -> inBubble { FileMessageView(itemKind.media) }
+                            else -> {}
+                        }
                     }
-                }
-                kind.caption?.let {
-                    inBubble {
-                        TextContent(
-                            entry.copy(kind = ChatEntry.Kind.Message(it, isEmote = false, isNotice = false), isEdited = false),
-                            linkOnAccent = linkOnAccent,
-                            onMention = actions?.openProfile,
-                            onRoomLink = actions?.openRoomLink,
-                        )
+                    kind.caption?.let {
+                        inBubble {
+                            TextContent(
+                                entry.copy(kind = ChatEntry.Kind.Message(it, isEmote = false, isNotice = false), isEdited = false),
+                                linkOnAccent = linkOnAccent,
+                                onMention = actions?.openProfile,
+                                onRoomLink = actions?.openRoomLink,
+                            )
+                        }
                     }
                 }
             }
@@ -1430,6 +1434,33 @@ private fun MessageContent(entry: ChatEntry, actions: MessageActions?, isPrivate
         media()
     }
 }
+
+@Composable
+private fun MediaStack(fitsMedia: Boolean, content: @Composable () -> Unit) {
+    if (!fitsMedia) {
+        Column(verticalArrangement = Arrangement.spacedBy(WZ.Space.space2)) { content() }
+        return
+    }
+    Layout(content) { measurables, constraints ->
+        if (measurables.isEmpty()) return@Layout layout(0, 0) {}
+        val gap = WZ.Space.space2.roundToPx()
+        val media = measurables.first().measure(constraints.copy(minWidth = 0))
+        val below = measurables.drop(1)
+        val captionWidth = below.maxOfOrNull { it.maxIntrinsicWidth(Constraints.Infinity) } ?: 0
+        val width = maxOf(media.width, minOf(captionWidth, MIN_CAPTION_WIDTH.roundToPx())).coerceAtMost(constraints.maxWidth)
+        val placeables = listOf(media) + below.map { it.measure(Constraints(maxWidth = width)) }
+        val height = placeables.sumOf { it.height } + gap * (placeables.size - 1)
+        layout(width, height) {
+            var y = 0
+            placeables.forEach {
+                it.place(0, y)
+                y += it.height + gap
+            }
+        }
+    }
+}
+
+private val MIN_CAPTION_WIDTH = 200.dp
 
 @Composable
 private fun CaptionText(
