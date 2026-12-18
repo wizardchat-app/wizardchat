@@ -36,6 +36,8 @@ export const THEMES: Record<string, string> = {
   Blossom: themeClass('blossom'),
   Opaline: themeClass('opaline'),
   Prism: themeClass('prism'),
+  Cobalt: themeClass('cobalt'),
+  Lapis: themeClass('lapis'),
   Custom: style({}),
 };
 

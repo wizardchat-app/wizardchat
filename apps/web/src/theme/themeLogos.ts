@@ -55,6 +55,14 @@ export const THEME_LOGO_ASSETS: Record<ThemeName, ThemeLogoAssets> = {
     logo: '/assets/images/logo_prism.svg',
     notification: '/assets/images/logo-notification_prism.svg',
   },
+  Cobalt: {
+    logo: '/assets/images/logo_cobalt.svg',
+    notification: '/assets/images/logo-notification_cobalt.svg',
+  },
+  Lapis: {
+    logo: '/assets/images/logo_lapis.svg',
+    notification: '/assets/images/logo-notification_lapis.svg',
+  },
 };
 
 export function hasThemedLogo(theme: ThemeName): boolean {

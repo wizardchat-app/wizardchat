@@ -8,6 +8,7 @@ export const BUILTIN_THEMES = [
   'Carbon',
   'Pewter',
   'Umbra',
+  'Cobalt',
   'Eclipse',
   'Prism',
   'Parrot',
@@ -16,6 +17,7 @@ export const BUILTIN_THEMES = [
   'Ethereal',
   'Blossom',
   'Opaline',
+  'Lapis',
 ] as const;
 export type BuiltinTheme = (typeof BUILTIN_THEMES)[number];
 

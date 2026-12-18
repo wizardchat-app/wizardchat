@@ -30,6 +30,8 @@ export type ThemeName =
   | 'Blossom'
   | 'Opaline'
   | 'Prism'
+  | 'Cobalt'
+  | 'Lapis'
   | 'Custom';
 export type MediaVisibility = 'always' | 'private' | 'never';
 export type LinkPreviews = 'off' | 'unencrypted' | 'all';

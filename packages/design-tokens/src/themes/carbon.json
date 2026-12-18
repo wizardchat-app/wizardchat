@@ -197,6 +197,42 @@
       "highlight": {
         "$value": "#f0642826",
         "$description": "Messages that mention you"
+      },
+      "mineText": {
+        "$value": "#e8e8f0"
+      },
+      "mineSecondary": {
+        "$value": "#bbbbcc"
+      },
+      "mineMuted": {
+        "$value": "#8e8ea8"
+      },
+      "mineFaint": {
+        "$value": "#6d6e82"
+      },
+      "mineLink": {
+        "$value": "#4ea8ff"
+      },
+      "mineAccent": {
+        "$value": "#5865f2"
+      },
+      "mineOnAccent": {
+        "$value": "#ffffff"
+      },
+      "mineDanger": {
+        "$value": "#ff453a"
+      },
+      "mineSurface": {
+        "$value": "#1c1c30"
+      },
+      "mineRaised": {
+        "$value": "#252540"
+      },
+      "mineBorder": {
+        "$value": "#2e2e50"
+      },
+      "mineHover": {
+        "$value": "#ffffff0d"
       }
     }
   }

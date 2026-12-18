@@ -361,15 +361,17 @@ private fun PreviewMessage(
     val spacing = prefs.chatSpacing
     val isClassic = prefs.messageLayout == MessageLayout.classic
     val alignRight = isClassic && isOwn && prefs.alignOwnRight
-    val linkColor = theme.linkColor
+    val bubble = if (isClassic && isOwn) theme.ownBubble else theme
+    val onAccent = isClassic && isOwn && (theme.isDark || theme.hasSolidOwnBubble)
+    val linkColor = bubble.linkColor
     val text = MessageText.attributed(
         body,
         prefs.prettifyLinks,
         linkColor,
         mentions = listOf(MessageMention(mention, "", isOwn = mentionsMe)),
-        mentionColors = MentionColors(theme.danger, if (isClassic && isOwn && theme.isDark) theme.textOnAccent else theme.accent),
+        mentionColors = MentionColors(bubble.danger, if (onAccent) bubble.onBubblePill else bubble.accent),
         onMention = {},
-        underlineLinks = isClassic && isOwn && theme.isDark,
+        underlineLinks = onAccent,
     )
     Row(
         Modifier
@@ -416,7 +418,11 @@ private fun PreviewMessage(
                         },
                     ),
                 style = wizardFont(WZ.FontSize.lg * scale).copy(lineHeight = WZ.FontSize.lg * scale * 1.25f),
-                color = if (isClassic && isOwn && theme.isDark) theme.textOnAccent else theme.textPrimary,
+                color = when {
+                    isClassic && isOwn && theme.isDark -> theme.textOnAccent
+                    isClassic && isOwn -> theme.ownBubble.textPrimary
+                    else -> theme.textPrimary
+                },
             )
         }
     }

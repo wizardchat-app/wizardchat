@@ -17,7 +17,7 @@ enum ThemeMode: String, CaseIterable {
 
 extension WZ.Theme {
     static let ordered: [WZ.Theme] = [
-        .carbon, .pewter, .umbra, .eclipse, .prism, .parrot, .hallow, .garnet, .ethereal, .blossom, .opaline,
+        .carbon, .pewter, .umbra, .cobalt, .eclipse, .prism, .parrot, .hallow, .garnet, .ethereal, .blossom, .opaline, .lapis,
     ]
 
     static func options(for scheme: ColorScheme) -> [WZ.Theme] { ordered.filter { $0.colorScheme == scheme } }
@@ -172,7 +172,19 @@ struct CustomTheme: Hashable, Identifiable, Codable {
             logoHoverGlow: defaultLogo.logoHoverGlow,
             messageMine: accent.mix(surface, light ? 0.78 : 0.5).color(),
             messageOther: raised.color(),
-            messageHighlight: base.messageHighlight
+            messageHighlight: base.messageHighlight,
+            messageMineText: text(0),
+            messageMineSecondary: text(0.2),
+            messageMineMuted: text(0.38),
+            messageMineFaint: text(0.52),
+            messageMineLink: base.textLink,
+            messageMineAccent: accent.color(),
+            messageMineOnAccent: accent.luminance > 0.5 ? RGB(0x11, 0x11, 0x18).color() : RGB.white.color(),
+            messageMineDanger: base.statusDanger,
+            messageMineSurface: surface.color(),
+            messageMineRaised: raised.color(),
+            messageMineBorder: surface.mix(toward, 0.1).color(),
+            messageMineHover: (light ? RGB.black : RGB.white).color(alpha: light ? 0.05 : 0.06)
         )
     }
 }
@@ -288,31 +300,43 @@ struct WizardTheme {
         colors = theme.palette
     }
 
+    private var isOwnBubble = false
+    /// The theme as seen from inside your own message bubble
+    var ownBubble: WizardTheme {
+        var copy = self
+        copy.isOwnBubble = true
+        return copy
+    }
+    /// Your own bubble is a solid accent colour. Custom themes tint theirs instead
+    var hasSolidOwnBubble: Bool { custom == nil && id.solidBubbles }
+    /// Mentions and room links on your own bubble. A solid one needs its own accent to stand out
+    var onBubblePill: Color { hasSolidOwnBubble ? accent : textOnAccent }
+
     var bgPrimary: Color { colors.bgApp }
-    var bgSecondary: Color { colors.bgSurface }
-    var bgTertiary: Color { colors.bgRaised }
+    var bgSecondary: Color { isOwnBubble ? colors.messageMineSurface : colors.bgSurface }
+    var bgTertiary: Color { isOwnBubble ? colors.messageMineRaised : colors.bgRaised }
     var bgInput: Color { colors.bgInput }
-    var bgHover: Color { colors.bgHover }
+    var bgHover: Color { isOwnBubble ? colors.messageMineHover : colors.bgHover }
     var bgActive: Color { colors.bgActive }
     var overlay: Color { colors.bgOverlay }
-    var accent: Color { colors.accentDefault }
+    var accent: Color { isOwnBubble ? colors.messageMineAccent : colors.accentDefault }
     var accentHover: Color { colors.accentHover }
-    var textPrimary: Color { colors.textPrimary }
-    var textSecondary: Color { colors.textSecondary }
-    var textMuted: Color { colors.textMuted }
-    var textDisabled: Color { colors.textDisabled }
-    var textOnAccent: Color { colors.textOnAccent }
+    var textPrimary: Color { isOwnBubble ? colors.messageMineText : colors.textPrimary }
+    var textSecondary: Color { isOwnBubble ? colors.messageMineSecondary : colors.textSecondary }
+    var textMuted: Color { isOwnBubble ? colors.messageMineMuted : colors.textMuted }
+    var textDisabled: Color { isOwnBubble ? colors.messageMineFaint : colors.textDisabled }
+    var textOnAccent: Color { isOwnBubble ? colors.messageMineOnAccent : colors.textOnAccent }
     var control: Color { colors.textPrimary }
-    var border: Color { colors.borderDefault }
+    var border: Color { isOwnBubble ? colors.messageMineBorder : colors.borderDefault }
     var msgMineBg: Color { colors.messageMine }
     var msgOtherBg: Color { colors.messageOther }
     var mention: Color { colors.statusMention }
     var error: Color { colors.statusDanger }
-    var danger: Color { colors.statusDanger }
+    var danger: Color { isOwnBubble ? colors.messageMineDanger : colors.statusDanger }
     var success: Color { colors.statusSuccess }
     var info: Color { colors.statusInfo }
     var warningColor: Color { colors.statusWarning }
-    var linkColor: Color { colors.textLink }
+    var linkColor: Color { isOwnBubble ? colors.messageMineLink : colors.textLink }
     var logo: [Color] { [colors.logoP0, colors.logoP1, colors.logoP2, colors.logoP3, colors.logoP4, colors.logoP5] }
     static var baseLogo: [Color] { WizardTheme(.default).logo }
     func avatarColor(id: String?, name: String) -> Color { colors.avatarColor(id: id, name: name) }

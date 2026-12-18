@@ -1040,7 +1040,11 @@ struct MessageRow: View {
         }
     }
 
-    private var onAccent: Bool { isClassic && entry.isOwn && theme.colorScheme == .dark }
+    private var onAccent: Bool {
+        isClassic && entry.isOwn && (theme.colorScheme == .dark || theme.hasSolidOwnBubble)
+    }
+
+    private var textTheme: WizardTheme { isClassic && entry.isOwn ? theme.ownBubble : theme }
 
     @ViewBuilder
     private var forwardedFrame: some View {
@@ -1072,7 +1076,7 @@ struct MessageRow: View {
                 .environment(\.fillsMessageWidth, !isClassic)
                 .font(.wizard(WZ.FontSize.lg * (isEmojiOnly ? 2.5 : 1) * scale))
                 .lineSpacing(3 * scale)
-                .tint(theme.linkColor)
+                .tint(textTheme.linkColor)
                 .padding(.horizontal, isClassic ? WZ.Space.space5 : 0)
                 .padding(.vertical, isClassic ? WZ.Space.space4 : 0)
                 .background {
@@ -1081,10 +1085,31 @@ struct MessageRow: View {
                             .fill(entry.isOwn ? theme.msgMineBg : theme.msgOtherBg)
                     }
                 }
+        } else if framesMedia {
+            mediaContent
+                .tint(textTheme.linkColor)
+                .padding(WZ.Space.space4)
+                .background {
+                    RoundedRectangle(cornerRadius: WZ.Radius.xl, style: .continuous)
+                        .fill(entry.isOwn ? theme.msgMineBg : theme.msgOtherBg)
+                }
         } else {
             mediaContent
         }
     }
+
+    /// Media with a caption is one message, so in Classic it gets a bubble, as on web
+    private var framesMedia: Bool {
+        guard isClassic else { return false }
+        return switch entry.kind {
+        case .image(let media), .video(let media), .file(let media): media.caption != nil
+        case .gallery(let caption, _): caption != nil
+        default: false
+        }
+    }
+
+    /// Only cards and captions take the bubble's colours: overlays on pictures keep the theme's
+    private var cardTheme: WizardTheme { framesMedia ? textTheme : theme }
 
     private var swipeToReply: SwipeToReplyGesture {
         SwipeToReplyGesture { dx in
@@ -1115,17 +1140,17 @@ struct MessageRow: View {
                 if isCompact { compactPrefix }
                 RichBlocksView(blocks: entry.rich ?? [], style: RichStyle(
                     mentions: entry.mentions, revealSpoilers: spoilersRevealed || entry.spoilers.isEmpty,
-                    prettifyLinks: prefs.prettifyLinks, scale: scale, theme: theme,
+                    prettifyLinks: prefs.prettifyLinks, scale: scale, theme: textTheme,
                     roomName: actions?.roomName ?? { _, _ in nil },
                     emojiSize: WZ.FontSize.lg * (isEmojiOnly ? 2.5 : 1) * scale * 1.2, onAccent: onAccent))
                 if entry.isEdited {
                     Text(String(localized: "timeline.edited"))
                         .font(.wizard(WZ.FontSize.xs * scale))
-                        .foregroundStyle(theme.textMuted)
+                        .foregroundStyle(textTheme.textMuted)
                         .onTapGesture { actions?.editHistory(entry) }
                 }
             }
-            .foregroundStyle(isNotice ? theme.textMuted : theme.textPrimary)
+            .foregroundStyle(isNotice ? textTheme.textMuted : textTheme.textPrimary)
             .environment(\.openURL, OpenURLAction { url in
                 if RoomLinks.permalink(url.absoluteString) != nil, let actions {
                     actions.openRoomLink(url.absoluteString)
@@ -1142,14 +1167,14 @@ struct MessageRow: View {
                 MessageText.withRoomPills(MessageText.withMentions(
                     MessageText.attributed(isEmote ? "* \(entry.senderName) \(body)" : body,
                                            prettifyLinks: prefs.prettifyLinks),
-                    entry.mentions, theme: theme, onAccent: onAccent),
-                    theme: theme, onAccent: onAccent, roomName: actions?.roomName ?? { _, _ in nil }),
-                spoilers: spoilersRevealed ? [] : entry.spoilers, cover: theme.textMuted))
-                .foregroundColor(isNotice ? theme.textMuted : theme.textPrimary)
+                    entry.mentions, theme: textTheme, onAccent: onAccent),
+                    theme: textTheme, onAccent: onAccent, roomName: actions?.roomName ?? { _, _ in nil }),
+                spoilers: spoilersRevealed ? [] : entry.spoilers, cover: textTheme.textMuted))
+                .foregroundColor(isNotice ? textTheme.textMuted : textTheme.textPrimary)
                 .italic(isEmote)
              + Text(entry.isEdited ? editedLink : "")
                 .font(.wizard(WZ.FontSize.xs * scale))
-                .foregroundColor(theme.textMuted))
+                .foregroundColor(textTheme.textMuted))
                 .contentDirection(of: isEmote ? entry.senderName + body : body)
                 .environment(\.openURL, OpenURLAction { url in
                     if url == Self.editedURL {
@@ -1180,15 +1205,15 @@ struct MessageRow: View {
             .font(.wizard(WZ.FontSize.sm * scale))
             .lineSpacing(3 * scale)
             .frame(minHeight: (WZ.FontSize.lg * 1.2 + 3) * scale)
-            .foregroundStyle(theme.textMuted)
+            .foregroundStyle(textTheme.textMuted)
     }
 
     private func captionText(_ caption: String) -> some View {
         Text(MessageText.withRoomPills(MessageText.withMentions(MessageText.attributed(caption, prettifyLinks: prefs.prettifyLinks),
-                                                                entry.mentions, theme: theme),
-                                       theme: theme, roomName: actions?.roomName ?? { _, _ in nil }))
+                                                                entry.mentions, theme: textTheme, onAccent: onAccent),
+                                       theme: textTheme, onAccent: onAccent, roomName: actions?.roomName ?? { _, _ in nil }))
             .font(.wizard(WZ.FontSize.lg * scale))
-            .foregroundStyle(theme.textPrimary)
+            .foregroundStyle(textTheme.textPrimary)
             .environment(\.openURL, OpenURLAction { url in
                 if RoomLinks.permalink(url.absoluteString) != nil, let actions {
                     actions.openRoomLink(url.absoluteString)
@@ -1224,7 +1249,7 @@ struct MessageRow: View {
             AudioMessageView(media: media, isVoice: isVoice, waveform: waveform)
         case .file(let media):
             VStack(alignment: .leading, spacing: WZ.Space.space2) {
-                FileMessageView(media: media)
+                FileMessageView(media: media).environment(\.theme, cardTheme)
                 if let caption = media.caption { captionText(caption) }
             }
         case .location(_, let geoUri, let description):
@@ -1243,19 +1268,19 @@ struct MessageRow: View {
                 ForEach(items.filter { if case .image = $0.kind { false } else { true } }) { item in
                     switch item.kind {
                     case .video(let media): VideoMessageView(media: media, entry: item, spoiler: item.mediaSpoiler)
-                    case .audio(let media, let isVoice, let waveform): AudioMessageView(media: media, isVoice: isVoice, waveform: waveform)
-                    case .file(let media): FileMessageView(media: media)
+                    case .audio(let media, let isVoice, let waveform): AudioMessageView(media: media, isVoice: isVoice, waveform: waveform).environment(\.theme, cardTheme)
+                    case .file(let media): FileMessageView(media: media).environment(\.theme, cardTheme)
                     default: EmptyView()
                     }
                 }
                 if let rich = entry.rich {
                     RichBlocksView(blocks: rich, style: RichStyle(
                         mentions: entry.mentions, revealSpoilers: spoilersRevealed || entry.spoilers.isEmpty,
-                        prettifyLinks: prefs.prettifyLinks, scale: scale, theme: theme,
+                        prettifyLinks: prefs.prettifyLinks, scale: scale, theme: textTheme,
                         roomName: actions?.roomName ?? { _, _ in nil },
                         emojiSize: WZ.FontSize.lg * scale * 1.2, onAccent: onAccent))
                         .font(.wizard(WZ.FontSize.lg * scale))
-                        .foregroundStyle(theme.textPrimary)
+                        .foregroundStyle(textTheme.textPrimary)
                         .onTapGesture { if !entry.spoilers.isEmpty { withAnimation { spoilersRevealed.toggle() } } }
                 } else if let caption {
                     captionText(caption)
@@ -1526,7 +1551,7 @@ enum MessageText {
 
     static func roomPill(_ label: String, link: String, theme: WizardTheme, onAccent: Bool) -> AttributedString {
         var pill = AttributedString(label.replacingOccurrences(of: " ", with: "\u{00A0}"))
-        let color = onAccent ? theme.textOnAccent : theme.accent
+        let color = onAccent ? theme.onBubblePill : theme.accent
         pill.foregroundColor = color
         pill.backgroundColor = color.opacity(0.18)
         pill.inlinePresentationIntent = .stronglyEmphasized
@@ -1564,7 +1589,7 @@ enum MessageText {
         var cursor = text.startIndex
         for mention in mentions {
             guard let range = text[cursor...].range(of: mention.label) else { continue }
-            let color = mention.isOwn ? theme.danger : onAccent ? theme.textOnAccent : theme.accent
+            let color = mention.isOwn ? theme.danger : onAccent ? theme.onBubblePill : theme.accent
             text[range].foregroundColor = color
             text[range].backgroundColor = color.opacity(0.18)
             text[range].inlinePresentationIntent = .stronglyEmphasized
@@ -1876,7 +1901,7 @@ extension MessageText {
             }
             if let userId = span.mention {
                 let isOwn = style.mentions.contains { $0.userId == userId && $0.isOwn }
-                let color = isOwn ? theme.danger : style.onAccent ? theme.textOnAccent : theme.accent
+                let color = isOwn ? theme.danger : style.onAccent ? theme.onBubblePill : theme.accent
                 part = AttributedString(span.text.replacingOccurrences(of: " ", with: "\u{00A0}"))
                 part.foregroundColor = color
                 part.backgroundColor = color.opacity(0.18)
