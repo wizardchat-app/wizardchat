@@ -205,9 +205,11 @@ struct RoomView: View {
                         .foregroundStyle(theme.textMuted)
                         .frame(maxWidth: .infinity)
                 }
-                if threadRoot == nil, calls.isInCall, calls.room?.id != room.id || room.isDirect {
-                    CallBar { calls.showCallScreen = true }
-                        .padding(.horizontal, WZ.Space.space4)
+                if threadRoot == nil, calls.isInCall {
+                    CallBar {
+                        if let callRoom = calls.room, callRoom.isVoice { roomOpener.open(callRoom.id, false) } else { calls.showCallScreen = true }
+                    }
+                    .padding(.horizontal, WZ.Space.space4)
                 }
                 IdentityWarning(roomId: room.id, client: timeline.client, encrypted: room.isEncrypted)
                 if session.connectionLost {

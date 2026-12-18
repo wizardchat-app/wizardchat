@@ -295,8 +295,7 @@ struct MainTabView: View {
     }
 
     private func openCall() {
-        if calls.room?.isDirect == true { calls.showCallScreen = true }
-        else if let id = calls.room?.id { show(id) }
+        if let room = calls.room, room.isVoice { show(room.id) } else { calls.showCallScreen = true }
     }
 
     @ViewBuilder

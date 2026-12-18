@@ -277,7 +277,7 @@ fun MainScreen(roomList: RoomListModel) {
 
     fun openCall() {
         val room = calls.room
-        if (room?.isDirect == true) calls.showCallScreen = true else room?.let { show(it.id) }
+        if (room?.isVoice == true) show(room.id) else calls.showCallScreen = true
     }
 
     fun railShowsConnectionBanner(): Boolean {

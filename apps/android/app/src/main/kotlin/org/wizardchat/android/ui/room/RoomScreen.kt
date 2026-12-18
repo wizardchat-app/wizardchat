@@ -603,11 +603,11 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
                     textAlign = TextAlign.Center,
                 )
             }
-            if (threadRoot == null && calls.isInCall && (calls.room?.id != room.id || room.isDirect)) {
+            if (threadRoot == null && calls.isInCall) {
                 CallBar(
                     onClick = {
                         val callRoom = calls.room
-                        if (callRoom?.isDirect == true) calls.showCallScreen = true else callRoom?.let { navigator.openRoom(it.id) }
+                        if (callRoom?.isVoice == true) navigator.openRoom(callRoom.id) else calls.showCallScreen = true
                     },
                     modifier = Modifier.padding(horizontal = WZ.Space.space5),
                 )
