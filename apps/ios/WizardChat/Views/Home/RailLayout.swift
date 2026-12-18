@@ -127,6 +127,8 @@ struct RailLayout<RoomContent: View>: View {
     @State private var showProfile = false
     @State private var settingsAfterProfile = false
     @State private var showSearch = false
+    @State private var panelInset: CGFloat = 0
+    @State private var safeBottom: CGFloat = 0
 
     var body: some View {
         GeometryReader { geo in
@@ -136,6 +138,7 @@ struct RailLayout<RoomContent: View>: View {
                 compact(width: geo.size.width)
             }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { safeBottom = $0 }
         .background(theme.bgSecondary.ignoresSafeArea())
         .fullScreenCover(isPresented: $showSettings) { SettingsView().preferredColorScheme(theme.colorScheme) }
         .fullScreenCover(isPresented: $showSearch) { RailSearchView(roomList: roomList, onRoute: onRoute) }
@@ -219,6 +222,7 @@ struct RailLayout<RoomContent: View>: View {
                 RoomListScreen(roomList: roomList, selection: nav.selection, onJoin: onJoin, onExplore: onExplore, embedded: true,
                                onSearch: nav.selection == .home ? { showSearch = true } : nil)
                     .id(nav.selection)
+                    .contentMargins(.bottom, max(panelInset - safeBottom, 0), for: .scrollContent)
                     .environment(\.routeHandler, onRoute)
                     .clipShape(Rectangle())
                     .containerBackground(theme.bgPrimary, for: .navigation)
@@ -227,11 +231,12 @@ struct RailLayout<RoomContent: View>: View {
             .ignoresSafeArea(edges: .bottom)
         }
         .background(theme.bgPrimary.ignoresSafeArea())
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        .overlay(alignment: .bottom) {
             RailUserPanel(roomList: roomList, onSettings: { showSettings = true },
                           onProfile: { showProfile = true }, onInbox: onInbox, onOpenCall: onOpenCall)
-            .padding(.horizontal, WZ.Space.space4)
-            .padding(.bottom, WZ.Space.space2)
+            .padding([.horizontal, .bottom], WZ.Space.space7)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { panelInset = $0 }
+            .ignoresSafeArea(edges: .bottom)
         }
     }
 

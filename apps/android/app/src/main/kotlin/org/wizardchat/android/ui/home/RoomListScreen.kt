@@ -248,7 +248,7 @@ fun RoomListScreen(
                 LazyColumn(
                     Modifier.fillMaxSize(),
                     state = listState,
-                    contentPadding = PaddingValues(bottom = LocalBottomBarInset.current + WZ.Space.space6),
+                    contentPadding = PaddingValues(bottom = LocalBottomBarInset.current + WZ.Space.space2),
                 ) {
                     if (onOpenInbox != null) {
                         item(key = "verify") {
@@ -347,7 +347,7 @@ fun RoomListScreen(
                 } else if (!reordering && !embedded) {
                     Box(
                         Modifier.align(Alignment.BottomEnd)
-                            .padding(end = WZ.Space.space6, bottom = LocalBottomBarInset.current + WZ.Space.space6),
+                            .padding(end = WZ.Space.space6, bottom = LocalBottomBarInset.current + WZ.Space.space4),
                     ) {
                         NewFab(tr("nav.new")) { menuOpen = true }
                         WizardMenu(menuOpen, { menuOpen = false }, newItems)

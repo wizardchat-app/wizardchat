@@ -219,7 +219,7 @@ fun RailLayout(
     BackHandler(enabled = nav.panel == RailPanel.chat && nav.path.isEmpty()) { nav.show(RailPanel.list) }
 
     val navBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val listInset = panelHeight + navBar + WZ.Space.space2 + WZ.Space.space4
+    val listInset = panelHeight + navBar + WZ.Space.space2
 
     val navigationPane: @Composable (Modifier) -> Unit = { modifier ->
         Box(modifier.fillMaxSize().background(theme.bgPrimary)) {
