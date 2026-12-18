@@ -1016,6 +1016,8 @@
   "timeline": {
     "copyText": "Copy text",
     "copyImage": "Copy image",
+    "copyLinkAddress": "Copy link address",
+    "copyMessageLink": "Copy message link",
     "mediaSaved": "Saved {{name}}",
     "showInFolder": "Show in folder",
     "imageCopied": "Image copied",

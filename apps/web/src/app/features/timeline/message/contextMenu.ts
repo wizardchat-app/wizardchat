@@ -41,6 +41,13 @@ export interface ContextMenuCallbacks {
   onCopyImage?: () => void;
 }
 
+export function clickedLinkHref(target: EventTarget | null, container: Node | null): string | null {
+  if (!(target instanceof Element)) return null;
+  const link = target.closest('a[href]');
+  if (!(link instanceof HTMLAnchorElement) || !container?.contains(link)) return null;
+  return link.href || null;
+}
+
 export function openMessageContextMenu(
   e: MenuOpenEvent,
   event: MatrixEvent,
@@ -58,6 +65,7 @@ export function openMessageContextMenu(
     isRedacted,
     isPinned,
     devModeEnabled,
+    linkHref,
     t,
     openContextMenu,
     callbacks,
@@ -75,6 +83,7 @@ export function openMessageContextMenu(
     isRedacted: boolean;
     isPinned: boolean;
     devModeEnabled: boolean;
+    linkHref?: string | null;
     t: TFunction;
     openContextMenu: ContextMenuController['openContextMenu'];
     callbacks: ContextMenuCallbacks;
@@ -152,6 +161,17 @@ export function openMessageContextMenu(
   const eventId = event.eventId;
 
   const middleItems = [
+    ...(linkHref
+      ? [
+          {
+            label: t('timeline.copyLinkAddress'),
+            icon: createElement(LinkSimpleIcon, { size: 14 }),
+            onClick: () => {
+              navigator.clipboard.writeText(linkHref).catch(() => {});
+            },
+          },
+        ]
+      : []),
     ...(copyableText
       ? [
           {
@@ -184,7 +204,7 @@ export function openMessageContextMenu(
     ...(roomId && eventId
       ? [
           {
-            label: t('common.copyLink'),
+            label: t('timeline.copyMessageLink'),
             icon: createElement(LinkSimpleIcon, { size: 14 }),
             onClick: () => {
               navigator.clipboard

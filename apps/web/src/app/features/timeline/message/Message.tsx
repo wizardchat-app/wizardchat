@@ -33,7 +33,7 @@ import { ReactionDetails, type Reactor } from './ReactionDetails';
 import { useImagePacksContext } from '@/app/hooks/useImagePacks';
 import { emojiToShortcode } from '@/app/features/timeline/emojiData';
 import { togglePin } from './pinning';
-import { openMessageContextMenu } from './contextMenu';
+import { clickedLinkHref, openMessageContextMenu } from './contextMenu';
 import { copyMediaImage, saveMedia } from './mediaActions';
 import type { ImagePackImage } from '@/app/hooks/useImagePacks';
 import { MessageContent } from './content';
@@ -642,6 +642,7 @@ export const Message = memo(function Message({
         ? e.target.closest('[data-gallery-event]')?.getAttribute('data-gallery-event')
         : null;
     const target = galleryEvents?.find((ev) => tileId && entryEventId(ev) === tileId) ?? event;
+    const linkHref = clickedLinkHref(e.target, e.currentTarget);
     openMessageContextMenu(e, target, {
       roomId,
       isOwn,
@@ -656,6 +657,7 @@ export const Message = memo(function Message({
       isRedacted,
       isPinned,
       devModeEnabled,
+      linkHref,
       t,
       openContextMenu,
       callbacks: {

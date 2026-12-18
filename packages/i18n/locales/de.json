@@ -1016,6 +1016,8 @@
   "timeline": {
     "copyText": "Text kopieren",
     "copyImage": "Bild kopieren",
+    "copyLinkAddress": "Linkadresse kopieren",
+    "copyMessageLink": "Nachrichtenlink kopieren",
     "mediaSaved": "{{name}} gespeichert",
     "showInFolder": "Im Ordner zeigen",
     "imageCopied": "Bild kopiert",
