@@ -161,9 +161,19 @@ export function MembersList({ roomId: propRoomId }: MembersListProps = {}) {
 
   const { roleHeader: roleHeaderSize, memberRow: memberRowSize } = useUiDensitySizes();
 
+  // A new getItemKey makes the virtualizer recompute row offsets when sections change at the same count
+  const getItemKey = useCallback(
+    (index: number) => {
+      const item = roleSections[index];
+      return isRoleHeader(item) ? `role-${item.roleKey}` : item.member.userId;
+    },
+    [roleSections]
+  );
+
   const virtualizer = useVirtualizer({
     count: roleSections.length,
     getScrollElement: () => scrollRef.current,
+    getItemKey,
     estimateSize: (index) => (isRoleHeader(roleSections[index]) ? roleHeaderSize : memberRowSize),
     overscan: 5,
   });
