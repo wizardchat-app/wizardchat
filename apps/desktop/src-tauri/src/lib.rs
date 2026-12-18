@@ -281,8 +281,15 @@ pub fn run() {
         })
         .setup(|app| {
             logs::setup(app.handle());
+            // GTK on Wayland next to CEF on XWayland crashes on monitor and scale changes
             #[cfg(target_os = "linux")]
-            gtk::init()?;
+            {
+                if !wayland_window() {
+                    gtk::gdk::set_allowed_backends("x11");
+                }
+                gtk::init()?;
+                tauri_runtime_cef::install_x_error_handlers();
+            }
             #[cfg(target_os = "linux")]
             tauri::async_runtime::spawn(register_with_portals());
             // Account stores (`StoreConfig.location`) are relative paths: keep them in app data
