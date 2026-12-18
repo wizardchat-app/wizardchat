@@ -20,6 +20,7 @@ export const card = style({
 
 export const image = style({
   width: '100%',
+  aspectRatio: '1.91 / 1',
   maxHeight: '180px',
   objectFit: 'cover',
   display: 'block',
@@ -29,7 +30,6 @@ export const image = style({
 export const imagePlaceholder = style([
   image,
   {
-    aspectRatio: '1.91 / 1',
     animation: `${pulse} 1.5s ease-in-out infinite`,
   },
 ]);

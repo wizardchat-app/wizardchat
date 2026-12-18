@@ -293,6 +293,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const stickToBottomRef = useRef(false);
+  const pinnedEventIdRef = useRef<string | null>(null);
   const atBottomAnchorRef = useRef<HTMLElement>(null);
   const [atBottom, setAtBottom] = useState(true);
   atBottomRef.current = atBottom;
@@ -418,6 +419,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
   const handleJumpToEvent = useCallback(
     async (eventId: string, flash: boolean = true) => {
       stickToBottomRef.current = false;
+      pinnedEventIdRef.current = eventId;
       const absIndex = getEventIndex(eventId);
       if (typeof absIndex === 'number') {
         scrollToItem(absIndex, {
@@ -473,6 +475,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
 
   const handleJumpToLatest = useCallback(() => {
     setInitialTimeline();
+    pinnedEventIdRef.current = null;
     stickToBottomRef.current = true;
     forceScrollToBottomRef.current.count += 1;
     forceScrollToBottomRef.current.smooth = false;
@@ -615,23 +618,45 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
     const body = bodyRef.current;
     if (!scrollEl || !body || typeof ResizeObserver === 'undefined') return;
     let lastTop = scrollEl.scrollTop;
+    const pinnedElement = () => {
+      const id = pinnedEventIdRef.current;
+      return id ? body.querySelector<HTMLElement>(`[data-event-id="${CSS.escape(id)}"]`) : null;
+    };
+    const updateAnchoring = () => {
+      scrollEl.style.overflowAnchor =
+        stickToBottomRef.current && atLiveEndRef.current ? 'none' : 'auto';
+    };
     const onScroll = () => {
       const distance = scrollEl.scrollHeight - scrollEl.scrollTop - scrollEl.clientHeight;
       if (distance <= STICK_TO_BOTTOM_PX) stickToBottomRef.current = atLiveEndRef.current;
       else if (scrollEl.scrollTop < lastTop) stickToBottomRef.current = false;
       lastTop = scrollEl.scrollTop;
+      updateAnchoring();
     };
     const observer = new ResizeObserver(() => {
-      if (!stickToBottomRef.current || !atLiveEndRef.current) return;
-      scrollToBottom(scrollEl, 'instant');
+      if (stickToBottomRef.current && atLiveEndRef.current) {
+        scrollToBottom(scrollEl, 'instant');
+      } else {
+        const pinned = pinnedElement();
+        if (pinned && pinned.offsetHeight <= scrollEl.clientHeight) {
+          pinned.scrollIntoView({ block: 'center', behavior: 'instant' });
+        }
+      }
       lastTop = scrollEl.scrollTop;
     });
     observer.observe(body);
     observer.observe(scrollEl);
+    const unpin = () => {
+      pinnedEventIdRef.current = null;
+    };
+    const userScrollEvents = ['wheel', 'touchstart', 'mousedown', 'keydown'] as const;
+
     scrollEl.addEventListener('scroll', onScroll, { passive: true });
+    userScrollEvents.forEach((type) => scrollEl.addEventListener(type, unpin, { passive: true }));
     return () => {
       observer.disconnect();
       scrollEl.removeEventListener('scroll', onScroll);
+      userScrollEvents.forEach((type) => scrollEl.removeEventListener(type, unpin));
     };
   }, [isInvite]);
 
