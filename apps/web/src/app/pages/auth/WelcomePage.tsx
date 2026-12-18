@@ -20,7 +20,7 @@ import { isDesktop } from '@/bridge/desktop';
 import { loadCredentials, loadCore, normalizeUrl } from '@/client/initMatrix';
 import { displayVersion } from '@/util/versionCheck';
 import { languageAtom } from '@/app/store/atoms';
-import { SUPPORTED_LANGUAGES, languageLabel } from '@/i18n/languages';
+import { SUPPORTED_LANGUAGES, languageFlag, languageHint, languageLabel } from '@/i18n/languages';
 import { GITLAB_URL, PRIVACY_POLICY_URL } from '@/const/links';
 import * as css from './WelcomePage.css';
 
@@ -181,6 +181,8 @@ function WelcomeContent({ canGoBack }: { canGoBack: boolean }) {
           options={SUPPORTED_LANGUAGES.map((code) => ({
             value: code,
             label: languageLabel(code),
+            icon: languageFlag(code) || undefined,
+            hint: languageHint(code, i18n.language),
           }))}
           onChange={handleLanguageChange}
         />

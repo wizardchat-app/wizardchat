@@ -27,7 +27,7 @@ macOS and Linux, and as a native app for iOS and Android. All apps share one Rus
 - Sign in with SSO, OAuth or a QR code
 - Multiple accounts
 - A range of dark and light themes to choose from
-- English, German, Ukrainian and Persian
+- English, German, Ukrainian, Persian and Russian
 
 ## Get WizardChat
 
