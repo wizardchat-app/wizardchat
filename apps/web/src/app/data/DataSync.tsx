@@ -5,6 +5,7 @@ import type { SyncState, WizardClient } from '@wizardchat/core';
 import { applyDiffs } from '@/core/listDiff';
 import { invalidateImagePacks } from '@/app/hooks/useUserPacks';
 import {
+  recentEmojiAtom,
   roomSectionOrderAtom,
   roomSectionsAtom,
   roomsAtom,
@@ -43,6 +44,7 @@ export function DataSync({ client }: { client: WizardClient }) {
   const setSections = useSetAtom(roomSectionsAtom);
   const setSectionOrder = useSetAtom(roomSectionOrderAtom);
   const setTagNames = useSetAtom(roomTagNamesAtom);
+  const setRecentEmoji = useSetAtom(recentEmojiAtom);
   const queryClient = useQueryClient();
 
   useEffect(() => {
@@ -92,6 +94,7 @@ export function DataSync({ client }: { client: WizardClient }) {
       }),
       client.watchRoomSections(setSections),
       client.watchRoomSectionOrder(setSectionOrder),
+      client.watchRecentEmoji(setRecentEmoji),
       client.watchRoomAccountData('m.tag', (pairs) =>
         setTagNames(
           new Map(
@@ -117,6 +120,7 @@ export function DataSync({ client }: { client: WizardClient }) {
       clearTimeout(restartTimer);
       window.removeEventListener('online', restartSync);
       subscriptions.forEach((s) => s.cancel());
+      setRecentEmoji([]);
     };
   }, [
     client,
@@ -128,6 +132,7 @@ export function DataSync({ client }: { client: WizardClient }) {
     setSections,
     setSectionOrder,
     setTagNames,
+    setRecentEmoji,
     queryClient,
   ]);
 

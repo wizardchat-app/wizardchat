@@ -1,5 +1,6 @@
 import { atom, type Getter, type PrimitiveAtom, type SetStateAction, type Setter } from 'jotai';
 import type {
+  RecentEmoji,
   RoomSection,
   RoomSummary,
   SpaceNode,
@@ -76,6 +77,7 @@ export const roomSectionsAtom = atom<RoomSection[]>([]);
 export const roomSectionOrderAtom = atom<string[]>([]);
 /** Each room's tag names (`m.tag`) */
 export const roomTagNamesAtom = atom<ReadonlyMap<string, string[]>>(new Map());
+export const recentEmojiAtom = atom<RecentEmoji[]>([]);
 /** Set once the first sync finished */
 export const syncReadyAtom = atom(false);
 

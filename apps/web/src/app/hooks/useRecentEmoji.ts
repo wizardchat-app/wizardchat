@@ -1,5 +1,7 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useCallback, useMemo } from 'react';
+import { useAtomValue } from 'jotai';
 import type { WizardClient as MatrixClient } from '@wizardchat/core';
+import { recentEmojiAtom } from '@/app/data/atoms';
 
 export interface RecentEmojiEntry {
   emoji: string;
@@ -12,23 +14,20 @@ export function useRecentEmoji(client: MatrixClient | null | undefined): {
   recent: RecentEmojiEntry[];
   saveRecent: (emoji: string, label: string, url?: string) => void;
 } {
-  const [recent, setRecent] = useState<RecentEmojiEntry[]>([]);
+  const list = useAtomValue(recentEmojiAtom);
 
-  useEffect(() => {
-    setRecent([]);
-    if (!client) return undefined;
-    const subscription = client.watchRecentEmoji((list) =>
-      setRecent(
-        list.map(({ emoji, label, url, total }) => ({
-          emoji,
-          label: label ?? emoji,
-          ...(url ? { url } : {}),
-          ...(total ? { total } : {}),
-        }))
-      )
-    );
-    return () => subscription.cancel();
-  }, [client]);
+  const recent = useMemo<RecentEmojiEntry[]>(
+    () =>
+      client
+        ? list.map(({ emoji, label, url, total }) => ({
+            emoji,
+            label: label ?? emoji,
+            ...(url ? { url } : {}),
+            ...(total ? { total } : {}),
+          }))
+        : [],
+    [client, list]
+  );
 
   const saveRecent = useCallback(
     (emoji: string, label: string, url?: string) => {

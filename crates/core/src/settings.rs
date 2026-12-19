@@ -574,6 +574,9 @@ impl WizardClient {
             });
         let _guard = self.sdk().event_handler_drop_guard(handle);
         let initial = async {
+            if let Ok(Some(content)) = self.cached_account_data(event_type).await {
+                return Some(content);
+            }
             let mut delay = 1;
             loop {
                 match self.account_data(event_type).await {
