@@ -16,7 +16,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -45,6 +44,7 @@ import org.wizardchat.android.matrix.displayName
 import org.wizardchat.android.ui.BarButton
 import org.wizardchat.android.ui.CloseButton
 import org.wizardchat.android.ui.SheetTopBar
+import org.wizardchat.android.ui.WizardSheet
 import org.wizardchat.android.ui.people.RoomSettingsSheet
 import org.wizardchat.android.ui.people.UserPickerMode
 import org.wizardchat.android.ui.people.UserPickerSheet
@@ -93,7 +93,7 @@ fun VoiceRoomSheet(roomId: String, onDismiss: () -> Unit, onOpenCall: () -> Unit
         onOpenChat()
     }
 
-    ModalBottomSheet(onDismiss, sheetState = state, containerColor = theme.bgSecondary, contentColor = theme.textPrimary) {
+    WizardSheet(onDismiss, state) {
         Column(
             Modifier
                 .fillMaxWidth()
@@ -116,7 +116,6 @@ fun VoiceRoomSheet(roomId: String, onDismiss: () -> Unit, onOpenCall: () -> Unit
                             .semantics { contentDescription = "${room.displayName}. $settingsHint" },
                     ) { RoomTitle(room) }
                 },
-                color = theme.bgSecondary,
             )
             Column(
                 Modifier

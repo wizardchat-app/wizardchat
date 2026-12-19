@@ -9,6 +9,12 @@ import android.os.Build
 import android.util.LruCache
 import android.widget.ImageView
 import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -96,12 +102,14 @@ internal suspend fun download(url: String): ByteArray? = withContext(Dispatchers
 
 /** Trending and searched GIFs from Giphy (after consent), with favourites */
 @Composable
-fun GifPicker(onPick: suspend (GiphyGif) -> Unit) {
+fun GifPicker(search: String? = null, onPick: suspend (GiphyGif) -> Unit) {
     var consented by remember { mutableStateOf(composerDefaults.getBoolean("gifConsent", false)) }
     val client = LocalSession.current.client
     var knownRaw by remember { mutableStateOf(composerDefaults.getString("gifFavourites", null)) }
     var favouriteUrls by remember { mutableStateOf(listOf<String>()) }
-    var search by remember { mutableStateOf("") }
+    var ownSearch by remember { mutableStateOf("") }
+    val panel = search != null
+    val query = search ?: ownSearch
     var showFavourites by remember { mutableStateOf(false) }
     var results by remember { mutableStateOf(listOf<GiphyGif>()) }
     var loading by remember { mutableStateOf(false) }
@@ -131,12 +139,17 @@ fun GifPicker(onPick: suspend (GiphyGif) -> Unit) {
 
     if (!consented) {
         Column(
-            Modifier.fillMaxSize().padding(WZ.Space.space8),
-            verticalArrangement = Arrangement.spacedBy(WZ.Space.space5, Alignment.CenterVertically),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = WZ.Space.space8, vertical = WZ.Space.space6),
+            verticalArrangement = Arrangement.spacedBy(WZ.Space.space4, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            PhIcon("images", size = WZ.SizeIcon.xxl, tint = theme.accent)
-            Text(tr("composer.gifConsentTitle"), style = wizardFont(WZ.FontSize.xl, FontWeight.Bold), color = theme.textPrimary)
+            PhIcon("images", size = if (panel) WZ.SizeIcon.xl else WZ.SizeIcon.xxl, tint = theme.accent)
+            Text(
+                tr("composer.gifConsentTitle"),
+                style = wizardFont(if (panel) WZ.FontSize.lg else WZ.FontSize.xl, FontWeight.Bold),
+                color = theme.textPrimary,
+                textAlign = TextAlign.Center,
+            )
             Text(
                 tr("composer.gifConsentBody"),
                 style = wizardFont(WZ.FontSize.md),
@@ -151,16 +164,19 @@ fun GifPicker(onPick: suspend (GiphyGif) -> Unit) {
         return
     }
 
-    LaunchedEffect(search) {
-        if (search.isNotEmpty()) delay(350)
+    LaunchedEffect(query) {
+        if (query.isNotEmpty()) {
+            showFavourites = false
+            delay(350)
+        }
         loading = true
-        loadGifs(search.trim())?.let { results = it }
+        loadGifs(query.trim())?.let { results = it }
         loading = false
     }
 
     Column(Modifier.fillMaxSize()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            SearchBar(search, { search = it }, tr("composer.searchGifs"), Modifier.weight(1f))
+        if (!panel) Row(verticalAlignment = Alignment.CenterVertically) {
+            SearchBar(ownSearch, { ownSearch = it }, tr("composer.searchGifs"), Modifier.weight(1f))
             Box(
                 Modifier
                     .padding(end = WZ.Space.space3)
@@ -208,20 +224,23 @@ fun GifPicker(onPick: suspend (GiphyGif) -> Unit) {
                         Box(
                             Modifier
                                 .align(Alignment.TopEnd)
-                                .padding(WZ.Space.space2)
-                                .size(WZ.Space.space9)
-                                .clip(CircleShape)
-                                .background(theme.overlay)
-                                .clickable { toggleFavourite(gif) },
-                            contentAlignment = Alignment.Center,
+                                .size(WZ.Space.space12)
+                                .clickable(interactionSource = null, indication = null) { toggleFavourite(gif) }
+                                .padding(WZ.Space.space2),
+                            contentAlignment = Alignment.TopEnd,
                         ) {
+                            Box(
+                                Modifier.size(WZ.Space.space10).clip(CircleShape).background(theme.overlay),
+                                contentAlignment = Alignment.Center,
+                            ) {
                             PhIcon(
                                 "star",
                                 if (isFavourite) PhWeight.fill else PhWeight.regular,
-                                size = WZ.SizeIcon.xs,
+                                size = WZ.SizeIcon.sm,
                                 tint = if (isFavourite) theme.warningColor else theme.textOnAccent,
                                 contentDescription = if (isFavourite) tr("room.removeFavourite") else tr("room.addFavourite"),
                             )
+                            }
                         }
                     }
                 }
@@ -251,12 +270,29 @@ fun GifPicker(onPick: suspend (GiphyGif) -> Unit) {
                 }
             }
         }
-        Text(
-            tr("composer.poweredByGiphy"),
-            Modifier.align(Alignment.CenterHorizontally).padding(vertical = WZ.Space.space3),
-            style = wizardFont(WZ.FontSize.xs, FontWeight.SemiBold),
-            color = theme.textMuted,
-        )
+        if (panel) {
+            PickerBar(scrollable = false) {
+                GifBarButton(tr("composer.trending"), "trend-up", !showFavourites, Modifier.weight(1f)) { showFavourites = false }
+                GifBarButton(tr("nav.favourites"), "star", showFavourites, Modifier.weight(1f)) { showFavourites = true }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GifBarButton(label: String, icon: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val tint = if (selected) theme.textPrimary else theme.textMuted
+    Row(
+        modifier
+            .height(WZ.Space.space10)
+            .clip(CircleShape)
+            .background(if (selected) theme.bgActive else Color.Transparent)
+            .selectable(selected, role = Role.Tab, onClick = onClick),
+        horizontalArrangement = Arrangement.spacedBy(WZ.Space.space2, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        PhIcon(icon, if (selected && icon == "star") PhWeight.fill else PhWeight.regular, size = WZ.SizeIcon.md, tint = tint)
+        Text(label, style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold), color = tint)
     }
 }
 

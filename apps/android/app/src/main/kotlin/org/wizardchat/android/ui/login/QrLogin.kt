@@ -147,9 +147,9 @@ fun LinkDeviceSheet(onDismiss: () -> Unit) {
 
 @Composable
 private fun QrSheet(title: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
-    WizardSheet(onDismiss, theme.bgSecondary) {
+    WizardSheet(onDismiss) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f)) {
-            SheetTopBar(title, leading = { CloseButton(onDismiss) }, color = theme.bgSecondary)
+            SheetTopBar(title, leading = { CloseButton(onDismiss) })
             Box(Modifier.weight(1f).fillMaxWidth()) { content() }
         }
     }

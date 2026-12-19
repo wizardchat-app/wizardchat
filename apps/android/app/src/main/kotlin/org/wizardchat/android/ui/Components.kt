@@ -313,6 +313,7 @@ fun WizardSearchField(
     modifier: Modifier = Modifier,
     keyboardType: KeyboardType = KeyboardType.Text,
     onSearch: (() -> Unit)? = null,
+    clearable: Boolean = true,
 ) {
     TextField(
         value = value,
@@ -320,7 +321,7 @@ fun WizardSearchField(
         modifier = modifier.fillMaxWidth().heightIn(min = 56.dp),
         placeholder = { Text(placeholder, color = theme.textMuted, style = wizardFont(WZ.FontSize.lg), maxLines = 1) },
         leadingIcon = { PhIcon("magnifying-glass", tint = theme.textSecondary) },
-        trailingIcon = if (value.isNotEmpty()) ({
+        trailingIcon = if (clearable && value.isNotEmpty()) ({
             Box(Modifier.clip(CircleShape).clickable { onValueChange("") }.padding(WZ.Space.space3)) {
                 PhIcon("x", tint = theme.textSecondary, contentDescription = tr("common.clear"))
             }

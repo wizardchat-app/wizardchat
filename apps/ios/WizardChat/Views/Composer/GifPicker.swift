@@ -10,6 +10,7 @@ struct GiphyGif: Identifiable, Codable, Hashable {
 }
 
 struct GifPicker: View {
+    var search: String? = nil
     let onPick: (GiphyGif) async -> Void
 
     private static let api = "https://gifs.wizardchat.org/v1/gifs"
@@ -19,7 +20,7 @@ struct GifPicker: View {
     @AppStorage("gifConsent") private var consented = false
     @AppStorage("gifFavourites") private var knownData = Data()
     @State private var favouriteUrls: [String] = []
-    @State private var search = ""
+    @State private var ownSearch = ""
     @State private var showFavourites = false
     @State private var results: [GiphyGif] = []
     @State private var loading = false
@@ -37,13 +38,18 @@ struct GifPicker: View {
         }
     }
 
+    private var inPanel: Bool { search != nil }
+    private var query: String { search ?? ownSearch }
+
     var body: some View {
         if !consented {
+            ScrollView {
             VStack(spacing: WZ.Space.space5) {
-                Image("ph-images-regular").font(.system(size: WZ.SizeIcon.xxl)).foregroundStyle(theme.accent)
+                Image("ph-images-regular").font(.system(size: inPanel ? WZ.SizeIcon.xl : WZ.SizeIcon.xxl)).foregroundStyle(theme.accent)
                 Text(String(localized: "composer.gifConsentTitle"))
-                    .font(.wizard(WZ.FontSize.xl, .bold))
+                    .font(.wizard(inPanel ? WZ.FontSize.lg : WZ.FontSize.xl, .bold))
                     .foregroundStyle(theme.textPrimary)
+                    .multilineTextAlignment(.center)
                 Text(String(localized: "composer.gifConsentBody"))
                     .font(.wizard(WZ.FontSize.md))
                     .foregroundStyle(theme.textMuted)
@@ -52,12 +58,15 @@ struct GifPicker: View {
                     .buttonStyle(PrimaryButtonStyle())
                     .frame(maxWidth: WZ.Size.sidebar)
             }
-            .padding(WZ.Space.space8)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(inPanel ? WZ.Space.space6 : WZ.Space.space8)
+            .frame(maxWidth: .infinity)
+            }
+            .scrollBounceBehavior(.basedOnSize)
         } else {
             VStack(spacing: WZ.Space.space0) {
+                if !inPanel {
                 HStack(spacing: WZ.Space.space0) {
-                    SearchBar(text: $search, prompt: "composer.searchGifs")
+                    SearchBar(text: $ownSearch, prompt: "composer.searchGifs")
                     Button {
                         showFavourites.toggle()
                     } label: {
@@ -69,8 +78,23 @@ struct GifPicker: View {
                     .padding(.trailing, WZ.Space.space3)
                     .accessibilityLabel(String(localized: "nav.favourites"))
                 }
+                }
                 ZStack {
                     grid(showFavourites ? favourites : results)
+                        .legibleBottomBar {
+                            if inPanel {
+                                PickerBar(fill: true) {
+                                    PickerBarButton(label: String(localized: "composer.trending"), selected: !showFavourites, action: { showFavourites = false }) {
+                                        barLabel("trend-up", "composer.trending")
+                                    }
+                                    PickerBarButton(label: String(localized: "nav.favourites"), selected: showFavourites, action: { showFavourites = true }) {
+                                        barLabel("star", "nav.favourites")
+                                    }
+                                }
+                                .padding(.horizontal, WZ.Space.space4)
+                                .padding(.bottom, WZ.Space.space3)
+                            }
+                        }
                     if showFavourites && favourites.isEmpty {
                         Text(String(localized: "composer.noFavourites"))
                             .font(.wizard(WZ.FontSize.md))
@@ -86,17 +110,21 @@ struct GifPicker: View {
                             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: WZ.Radius.xl, style: .continuous))
                     }
                 }
-                Text(String(localized: "composer.poweredByGiphy"))
-                    .font(.wizard(WZ.FontSize.xs, .semibold))
-                    .foregroundStyle(theme.textMuted)
-                    .padding(.vertical, WZ.Space.space3)
             }
             .task { await watchFavourites() }
-            .task(id: search) {
-                if !search.isEmpty { try? await Task.sleep(for: .milliseconds(350)) }
+            .onChange(of: query) { _, text in if inPanel && !text.isEmpty { showFavourites = false } }
+            .task(id: query) {
+                if !query.isEmpty { try? await Task.sleep(for: .milliseconds(350)) }
                 guard !Task.isCancelled else { return }
                 await load()
             }
+        }
+    }
+
+    private func barLabel(_ icon: String, _ title: String.LocalizationValue) -> some View {
+        HStack(spacing: WZ.Space.space2) {
+            Icon(icon, size: WZ.SizeIcon.md)
+            Text(String(localized: title)).font(.wizard(WZ.FontSize.sm, .semibold))
         }
     }
 
@@ -126,12 +154,15 @@ struct GifPicker: View {
                                 toggleFavourite(gif)
                             } label: {
                                 Image(isFavourite ? "ph-star-fill" : "ph-star-regular")
-                                    .font(.system(size: WZ.SizeIcon.xs, weight: .semibold))
+                                    .font(.system(size: WZ.SizeIcon.sm, weight: .semibold))
                                     .foregroundStyle(isFavourite ? theme.warningColor : theme.textOnAccent)
-                                    .frame(width: WZ.Space.space9, height: WZ.Space.space9)
+                                    .frame(width: WZ.Space.space10, height: WZ.Space.space10)
                                     .background(theme.overlay, in: Circle())
+                                    .padding(WZ.Space.space2)
+                                    .frame(width: WZ.Space.space12, height: WZ.Space.space12, alignment: .topTrailing)
+                                    .contentShape(Rectangle())
                             }
-                            .padding(WZ.Space.space2)
+                            .buttonStyle(.plain)
                             .accessibilityLabel(isFavourite ? String(localized: "room.removeFavourite") : String(localized: "room.addFavourite"))
                         }
                         .accessibilityLabel(gif.title)
@@ -144,7 +175,7 @@ struct GifPicker: View {
     private func load() async {
         loading = true
         defer { loading = false }
-        let query = search.trimmingCharacters(in: .whitespaces)
+        let query = query.trimmingCharacters(in: .whitespaces)
         let endpoint = query.isEmpty
             ? "\(Self.api)/trending?limit=30"
             : "\(Self.api)/search?q=\(query.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "")&limit=30"

@@ -178,8 +178,8 @@ fun RoomPreviewSheet(
         onDismiss()
     }
 
-    WizardSheet(onDismiss, theme.bgSecondary) {
-        SheetTopBar("", leading = { CloseButton(onDismiss) }, color = theme.bgSecondary)
+    WizardSheet(onDismiss) {
+        SheetTopBar("", leading = { CloseButton(onDismiss) })
         Column(Modifier.fillMaxWidth()) {
             Column(
                 Modifier

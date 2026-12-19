@@ -151,7 +151,6 @@ fun ExploreSheet(roomList: RoomListModel, onDismiss: () -> Unit, onPreview: (Roo
         Column(
             Modifier
                 .fillMaxHeight()
-                .background(theme.bgSecondary)
                 .imePadding()
                 .padding(horizontal = WZ.Space.space6)
                 .padding(top = WZ.Space.space4),
@@ -161,7 +160,7 @@ fun ExploreSheet(roomList: RoomListModel, onDismiss: () -> Unit, onPreview: (Roo
                 Modifier
                     .fillMaxWidth()
                     .clip(CircleShape)
-                    .background(theme.bgPrimary)
+                    .background(theme.groupedRow)
                     .border(1.dp, theme.border, CircleShape)
                     .padding(WZ.Space.space1),
                 horizontalArrangement = Arrangement.spacedBy(WZ.Space.space2),
@@ -174,7 +173,7 @@ fun ExploreSheet(roomList: RoomListModel, onDismiss: () -> Unit, onPreview: (Roo
                         .weight(1f)
                         .height(WZ.Space.space9)
                         .clip(CircleShape)
-                        .background(if (tab == ExploreTab.other) theme.bgSecondary else Color.Transparent)
+                        .background(if (tab == ExploreTab.other) theme.groupedBackground else Color.Transparent)
                         .padding(horizontal = WZ.Space.space4),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(WZ.Space.space2),
@@ -220,7 +219,7 @@ private fun Pill(title: String, selected: Boolean, modifier: Modifier = Modifier
         modifier
             .height(WZ.Space.space9)
             .clip(CircleShape)
-            .background(if (selected) theme.bgSecondary else Color.Transparent)
+            .background(if (selected) theme.groupedBackground else Color.Transparent)
             .clickable(onClick = onClick)
             .padding(horizontal = WZ.Space.space5),
         contentAlignment = Alignment.Center,
@@ -333,7 +332,7 @@ private fun RoomCard(room: PublicRoom, isJoined: Boolean, isKnocked: Boolean, is
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(WZ.Radius.md))
-            .background(theme.bgPrimary)
+            .background(theme.groupedRow)
             .border(1.dp, theme.border, RoundedCornerShape(WZ.Radius.md))
             .clickable(onClick = onClick)
             .padding(WZ.Space.space5),

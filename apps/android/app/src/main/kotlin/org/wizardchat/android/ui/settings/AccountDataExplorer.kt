@@ -55,7 +55,7 @@ internal fun AccountDataSheet(onDismiss: () -> Unit) {
     }
     LaunchedEffect(Unit) { load() }
 
-    WizardSheet(onDismiss, theme.bgSecondary) {
+    WizardSheet(onDismiss) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f)) {
             val type = editing
             if (type != null) {

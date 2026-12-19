@@ -297,7 +297,6 @@ fun CreateSpaceSheet(
         Column(
             Modifier
                 .fillMaxWidth()
-                .background(theme.bgSecondary)
                 .verticalScroll(rememberScrollState())
                 .imePadding()
                 .navigationBarsPadding()

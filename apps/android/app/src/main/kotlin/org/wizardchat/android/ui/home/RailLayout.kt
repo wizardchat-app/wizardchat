@@ -360,7 +360,7 @@ private fun CompactRail(
             .fillMaxSize()
             .railPan(
                 canBegin = { dx ->
-                    hasRoom && when (panel) {
+                    hasRoom && !RoomSwipe.touchClaimed && when (panel) {
                         RailPanel.list -> dx < 0
                         RailPanel.chat -> dx > 0 && nav.path.isEmpty()
                         RailPanel.members -> dx > 0
@@ -407,6 +407,25 @@ private fun CompactRail(
                     roomPane(nav.panel != RailPanel.chat)
                 }
             }
+        }
+    }
+}
+
+object RoomSwipe {
+    var paused by mutableStateOf(false)
+    internal var touchClaimed = false
+}
+
+fun Modifier.claimsHorizontalSwipe(): Modifier = pointerInput(Unit) {
+    awaitEachGesture {
+        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        RoomSwipe.touchClaimed = true
+        try {
+            do {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+            } while (event.changes.any { it.pressed })
+        } finally {
+            RoomSwipe.touchClaimed = false
         }
     }
 }
@@ -762,8 +781,8 @@ private fun RailProfileSheet(onDismiss: () -> Unit, onSettings: (SettingsPageId?
     var editingStatus by remember { mutableStateOf(false) }
     var editingAccounts by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { session.refreshAccountProfiles() }
-    WizardSheet(onDismiss, containerColor = theme.groupedBackground) {
-        SheetTopBar(tr("settings.account.title"), leading = { CloseButton(onDismiss) }, color = theme.groupedBackground)
+    WizardSheet(onDismiss) {
+        SheetTopBar(tr("settings.account.title"), leading = { CloseButton(onDismiss) })
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
             val name = session.displayName ?: session.userId ?: ""
             Row(

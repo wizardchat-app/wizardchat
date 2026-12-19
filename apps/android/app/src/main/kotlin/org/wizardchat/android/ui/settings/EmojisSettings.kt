@@ -400,8 +400,8 @@ private fun SelectPacksSheet(
         }
     }
 
-    WizardSheet(onDismiss, theme.bgSecondary) {
-        SheetTopBar(tr("settings.emojisStickers.selectPacks"), leading = { CloseButton(onDismiss) }, color = theme.bgSecondary)
+    WizardSheet(onDismiss) {
+        SheetTopBar(tr("settings.emojisStickers.selectPacks"), leading = { CloseButton(onDismiss) })
         LazyColumn(Modifier.fillMaxWidth().fillMaxHeight(0.85f).navigationBarsPadding()) {
             if (loading) {
                 item { Box(Modifier.fillMaxWidth().padding(WZ.Space.space6), contentAlignment = Alignment.Center) { Spinner() } }
@@ -420,7 +420,7 @@ private fun SelectPacksSheet(
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .background(theme.bgPrimary)
+                        .background(theme.groupedRow)
                         .clickable {
                             val on = !isSelected
                             selected = if (on) selected + pack.id else selected - pack.id

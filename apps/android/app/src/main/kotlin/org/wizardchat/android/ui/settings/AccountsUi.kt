@@ -58,7 +58,7 @@ fun AccountSwitchSheet(onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     var editing by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { session.refreshAccountProfiles() }
-    WizardSheet(onDismiss, containerColor = theme.groupedBackground) {
+    WizardSheet(onDismiss) {
         SheetTopBar(
             tr(if (editing) "settings.accounts.manageTitle" else "settings.accounts.switch"),
             leading = { CloseButton(onDismiss) },

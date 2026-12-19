@@ -138,7 +138,7 @@ fun PollCreatorSheet(onSend: suspend (String, List<String>, Boolean) -> Unit, on
     val canSend = question.isNotBlank() && options.count { it.isNotBlank() } >= 2
 
     WizardSheet(onDismiss) {
-        Column(Modifier.fillMaxWidth().background(theme.groupedBackground).imePadding()) {
+        Column(Modifier.fillMaxWidth().imePadding()) {
             SheetBar(tr("composer.poll.create"), onDismiss, tr("composer.poll.send"), canSend && !sending) {
                 scope.launch {
                     sending = true
@@ -280,7 +280,7 @@ fun LocationShareSheet(onSend: suspend (Double, Double, String?) -> Unit, onDism
     }
 
     WizardSheet(onDismiss) {
-        Column(Modifier.fillMaxWidth().background(theme.groupedBackground).imePadding()) {
+        Column(Modifier.fillMaxWidth().imePadding()) {
             SheetBar(tr("composer.location.share"), onDismiss, tr("composer.location.send"), hasCoordinate) {
                 if (lat == null || lon == null) return@SheetBar
                 scope.launch {
