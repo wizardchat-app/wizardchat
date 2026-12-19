@@ -162,7 +162,7 @@ impl WizardClient {
         if event.get("event_id").is_none() {
             event["event_id"] = json!(event_id.as_str());
         }
-        let call = incoming_call(&event, room, &self.own_device()).await?;
+        let call = incoming_call(&event, room, &self.own_device(), true).await?;
         Some(PushedEvent::Call { call })
     }
 
@@ -182,7 +182,11 @@ impl WizardClient {
         request.filter = Some(sync_events::v3::Filter::FilterDefinition(filter));
         request.set_presence = PresenceState::Offline;
         request.timeout = Some(std::time::Duration::ZERO);
-        let response = self.sdk().send(request).await?;
+        // Only tidies up notifications, so it mustn't hold back the one being shown
+        let config = matrix_sdk::config::RequestConfig::new()
+            .disable_retry()
+            .timeout(std::time::Duration::from_secs(4));
+        let response = self.sdk().send(request).with_request_config(config).await?;
         Ok(response
             .rooms
             .join

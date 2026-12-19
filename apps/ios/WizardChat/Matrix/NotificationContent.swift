@@ -5,6 +5,20 @@ import UIKit
 import UserNotifications
 import WizardChatCore
 
+enum EmptyNotifications {
+    // Dropped pushes should never show, but if iOS shows one anyway it has no title or text
+    static func remove() async {
+        let center = UNUserNotificationCenter.current()
+        let ids = await center.deliveredNotifications()
+            .filter { $0.request.content.title.isEmpty && $0.request.content.subtitle.isEmpty
+                && $0.request.content.body.isEmpty }
+            .map(\.request.identifier)
+        guard !ids.isEmpty else { return }
+        center.removeDeliveredNotifications(withIdentifiers: ids)
+        Runtime.log("notifications", "removed \(ids.count) empty notifications", warning: true)
+    }
+}
+
 enum Badge {
     private static let key = "badges"
     // Rooms marked unread without notifying messages, which the server's push count leaves out

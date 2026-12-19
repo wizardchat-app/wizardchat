@@ -1072,7 +1072,7 @@ impl WizardClient {
                 seen.pop_front();
             }
             let room_id = room.room_id().to_string();
-            if let Some(call) = incoming_call(&event, &room, &own).await {
+            if let Some(call) = incoming_call(&event, &room, &own, true).await {
                 ringing.insert(room_id, call.clone());
                 on_event(IncomingCallEvent::Ringing { call });
                 continue;
@@ -1098,7 +1098,9 @@ impl WizardClient {
         if value.get("event_id").is_none() {
             value["event_id"] = json!(event_id.as_str());
         }
-        let call = incoming_call(&value, &room, &self.own_device()).await;
+        // Right after the app wakes its room state may be from before this call: the push was
+        // checked against the server, and the ring ends on the next real signal instead
+        let call = incoming_call(&value, &room, &self.own_device(), false).await;
         if let Some(call) = &call {
             self.expected_rings.lock().unwrap().add(call.clone());
         }
@@ -1126,11 +1128,14 @@ async fn ring_end(
         // earlier ring of the same call
         DECLINE_EVENT => (event.get("sender").and_then(Value::as_str) == Some(own.0.as_str()))
             .then_some(RingEnd::Declined),
+        // Only the changed member counts: the rest of the state may still be catching up
         CALL_MEMBER_EVENT => {
+            let sender = event.get("sender").and_then(Value::as_str)?;
             let members = call_members_of(room, own.clone(), false).await.ok()?;
-            if members.iter().any(|m| m.user_id == own.0) {
+            let present = |user: &str| members.iter().any(|m| m.user_id == user);
+            if sender == own.0 && present(&own.0) {
                 Some(RingEnd::Answered)
-            } else if !members.iter().any(|m| m.user_id == call.sender) {
+            } else if sender == call.sender && !present(&call.sender) {
                 Some(RingEnd::CallerLeft)
             } else {
                 None
@@ -1146,6 +1151,7 @@ pub(crate) async fn incoming_call(
     event: &Value,
     room: &Room,
     own: &(String, String),
+    check_members: bool,
 ) -> Option<IncomingCall> {
     let kind = event.get("type")?.as_str()?;
     if !is_call_notification(kind) || is_voice_room(room) {
@@ -1173,10 +1179,12 @@ pub(crate) async fn incoming_call(
     // Rings from large rooms are only shown as a notification
     let ring =
         content.get("notification_type").and_then(Value::as_str) == Some("ring") && rings(room);
-    let members = call_members_of(room, own.clone(), false).await.ok()?;
-    let already_in = members.iter().any(|m| m.user_id == own.0);
-    if already_in || !members.iter().any(|m| m.user_id == from) {
-        return None;
+    if check_members {
+        let members = call_members_of(room, own.clone(), false).await.ok()?;
+        let already_in = members.iter().any(|m| m.user_id == own.0);
+        if already_in || !members.iter().any(|m| m.user_id == from) {
+            return None;
+        }
     }
     let user = <&matrix_sdk::ruma::UserId>::try_from(from).ok()?;
     let sender_name = match room.get_member_no_sync(user).await {

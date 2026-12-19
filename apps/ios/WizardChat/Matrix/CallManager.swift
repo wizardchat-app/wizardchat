@@ -975,7 +975,8 @@ extension CallManager {
         case .ringing(let ringing):
             ringIn(ringing.call)
         case .ended(let ended):
-            if incoming?.roomId == ended.call.roomId { dismissIncoming() }
+            if ended.call.ring { ringLog("ring \(ended.call.eventId) ended: \(ended.reason)") }
+            if incoming?.roomId == ended.call.roomId, incoming?.eventId == ended.call.eventId { dismissIncoming() }
             if ended.call.ring, ended.reason == .callerLeft || ended.reason == .expired {
                 onMissedCall?(ended.call)
             }
@@ -991,6 +992,7 @@ extension CallManager {
             guard incomingCallId == nil, ringtone == nil else { return }
             let id = UUID()
             incomingCallId = id
+            ringLog("ring \(call.eventId) from sync")
             let caller = call.senderName ?? call.sender
             Task {
                 guard await !callKit.reportIncoming(id, caller: caller, video: call.intent == "video"),
@@ -1160,6 +1162,7 @@ extension CallManager {
             incomingCallId = nil
             let userId = ringAccount
             guard let call = incoming else { return }
+            ringLog("ring \(call.eventId) declined on this device")
             dismissIncoming()
             if call.ring { Task { await decline(call, userId: userId) } }
         } else if id == callId {

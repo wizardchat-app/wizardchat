@@ -56,6 +56,7 @@ final class NotificationService: UNNotificationServiceExtension {
         }
         task = Task { [weak self] in
             await Self.removeQuiet()
+            await EmptyNotifications.remove()
             switch await Self.message(userId: userId, roomId: roomId, eventId: eventId, unread: unread) {
             case .show(let content): self?.finish(content)
             case .ring(let call):
@@ -179,10 +180,12 @@ final class NotificationService: UNNotificationServiceExtension {
             let others = Set(mine.compactMap { $0.request.content.userInfo["roomId"] as? String }).subtracting([roomId])
             // One request for both: APNs holds low-priority pushes, so this room may have been read by the time
             // this one arrives, and the other delivered rooms may have been read since
-            async let read = try? client.readRooms(roomIds: [roomId] + Array(others))
+            // Not async let: leaving the scope would wait for it, and a ring mustn't
+            let read = Task { try? await client.readRooms(roomIds: [roomId] + Array(others)) }
             let notification: WizardChatCore.Notification?
             switch try await client.pushedEvent(roomId: roomId, eventId: eventId) {
             case .call(let pushed):
+                read.cancel()
                 return pushed.call.ring
                     ? .ring(PushedCall(userId: ownUserId, call: pushed.call))
                     : .show(callContent(pushed.call, userId: ownUserId, ringing: false, unread: unread))
@@ -191,7 +194,7 @@ final class NotificationService: UNNotificationServiceExtension {
             }
             var content: UNNotificationContent?
             if let notification { content = await build(notification, client: client, userId: ownUserId, unread: unread) }
-            let readRooms = Set(await read ?? [])
+            let readRooms = Set(await read.value ?? [])
             let stale = mine
                 .filter { readRooms.contains($0.request.content.userInfo["roomId"] as? String ?? "") }
                 .map(\.request.identifier)

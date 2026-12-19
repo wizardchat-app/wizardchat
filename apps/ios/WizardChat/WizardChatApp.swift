@@ -99,6 +99,7 @@ struct WizardChatApp: App {
             case .active:
                 BackgroundSync.returnToApp()
                 Task {
+                    await EmptyNotifications.remove()
                     await session.resumeSync()
                     await session.applyPresence(prefs.ownPresence(active: true))
                 }
