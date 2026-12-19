@@ -328,12 +328,12 @@ internal fun RoleBadge(role: MemberRole) {
 
 /** A circle badge in an avatar's corner showing it can be changed */
 @Composable
-internal fun CameraBadge(saving: Boolean, size: Dp, modifier: Modifier = Modifier) {
+internal fun CameraBadge(saving: Boolean, size: Dp, modifier: Modifier = Modifier, tint: Color = theme.accent) {
     Box(
         modifier.size(size).clip(CircleShape).background(theme.bgTertiary),
         contentAlignment = Alignment.Center,
     ) {
-        PhIcon(if (saving) "hourglass" else "camera", size = WZ.SizeIcon.xs, tint = theme.accent)
+        PhIcon(if (saving) "hourglass" else "camera", size = WZ.SizeIcon.xs, tint = tint)
     }
 }
 

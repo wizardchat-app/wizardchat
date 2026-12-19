@@ -60,10 +60,7 @@ struct AccountsEditToggle: View {
     @Binding var editing: Bool
 
     var body: some View {
-        Button { withAnimation { editing.toggle() } } label: {
-            Image(editing ? "ph-check-bold" : "ph-pencil-simple-regular")
-        }
-        .accessibilityLabel(String(localized: editing ? "common.done" : "settings.accounts.manageTitle"))
+        Button(String(localized: editing ? "common.done" : "common.edit")) { withAnimation { editing.toggle() } }
     }
 }
 

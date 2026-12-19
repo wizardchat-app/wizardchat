@@ -51,10 +51,7 @@ struct SpaceOverviewView: View {
         .toolbar {
             if canManage {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { withAnimation { editing.toggle() } } label: {
-                        Image(editing ? "ph-check-bold" : "ph-pencil-simple-regular")
-                    }
-                    .accessibilityLabel(String(localized: editing ? "common.done" : "common.edit"))
+                    Button(String(localized: editing ? "common.done" : "common.edit")) { withAnimation { editing.toggle() } }
                 }
             }
         }

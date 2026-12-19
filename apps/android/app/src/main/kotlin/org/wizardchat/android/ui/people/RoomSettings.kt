@@ -52,11 +52,13 @@ import org.wizardchat.android.matrix.canSendState
 import org.wizardchat.android.matrix.displayName
 import org.wizardchat.android.matrix.memberProfile
 import org.wizardchat.android.ui.Avatar
-import org.wizardchat.android.ui.BarTextButton
+import org.wizardchat.android.ui.BarButton
 import org.wizardchat.android.ui.ConfirmDialog
 import org.wizardchat.android.ui.GroupedSection
 import org.wizardchat.android.ui.settings.CopyRow as SettingsCopyRow
 import org.wizardchat.android.ui.L10n
+import org.wizardchat.android.ui.MenuItem
+import org.wizardchat.android.ui.WizardActionSheet
 import org.wizardchat.android.ui.PhIcon
 import org.wizardchat.android.ui.PrimaryButton
 import org.wizardchat.android.ui.RowDivider
@@ -70,6 +72,7 @@ import org.wizardchat.android.ui.search.RoomSearchScreen
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
 import org.wizardchat.android.ui.tr
+import org.wizardchat.core.NotificationMode
 import org.wizardchat.core.RoomSummary
 import org.wizardchat.core.SoundPack
 import org.wizardchat.android.ui.voice.SoundPackEditorScreen
@@ -94,6 +97,7 @@ internal sealed interface PeoplePage {
     data class Addresses(val roomId: String) : PeoplePage
     data class Audit(val roomId: String) : PeoplePage
     data class SpaceOverview(val spaceId: String) : PeoplePage
+    data object Edit : PeoplePage
 }
 
 /** The pages shared by room and space settings; false for pages the caller shows itself */
@@ -141,11 +145,8 @@ fun RoomSettingsSheet(
     var stack by remember { mutableStateOf(listOf<PeoplePage>()) }
     var name by remember { mutableStateOf("") }
     var topic by remember { mutableStateOf("") }
-    var originalName by remember { mutableStateOf("") }
-    var originalTopic by remember { mutableStateOf("") }
     var avatarUrl by remember { mutableStateOf<String?>(null) }
     var hasCustomAvatar by remember { mutableStateOf(false) }
-    var confirmResetAvatar by remember { mutableStateOf(false) }
     var memberCount by remember { mutableStateOf(0L) }
     var alias by remember { mutableStateOf<String?>(null) }
     var canEditName by remember { mutableStateOf(false) }
@@ -159,25 +160,19 @@ fun RoomSettingsSheet(
     var bridges by remember { mutableStateOf<List<RoomBridge>>(emptyList()) }
     var pinnedCount by remember { mutableStateOf(0) }
     var showJumpToDate by remember { mutableStateOf(false) }
+    var showNotifications by remember { mutableStateOf(false) }
+    var notificationMode by remember { mutableStateOf(session.roomList?.notificationMode(room) ?: room.notificationMode) }
     var confirmLeave by remember { mutableStateOf(false) }
     var reportingRoom by remember { mutableStateOf(false) }
-    var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    var loaded by remember { mutableStateOf(false) }
     var reloads by remember { mutableIntStateOf(0) }
-    val hasChanges = name != originalName || topic != originalTopic
 
     // Coming back from a page refreshes the counts
     LaunchedEffect(reloads, stack.isEmpty()) {
         if (stack.isNotEmpty()) return@LaunchedEffect
         val info = runCatching { client.roomDetails(room.id) }.getOrNull()
-        if (!loaded) {
-            name = info?.name ?: room.name ?: ""
-            topic = info?.topic ?: ""
-            originalName = name
-            originalTopic = topic
-            loaded = true
-        }
+        name = info?.name ?: room.name ?: ""
+        topic = info?.topic ?: ""
         val custom = info?.avatarUrl
         hasCustomAvatar = custom != null
         val partner = room.dmUserId
@@ -232,36 +227,15 @@ fun RoomSettingsSheet(
         }
     }
 
-    fun save() {
+    fun setNotificationMode(mode: NotificationMode?) {
+        notificationMode = mode
         scope.launch {
-            saving = true
-            try {
-                if (name != originalName) client.setRoomName(room.id, name)
-                if (topic != originalTopic) client.setRoomTopic(room.id, topic)
-                originalName = name
-                originalTopic = topic
-                error = null
-            } catch (e: Exception) {
-                error = errorText(e)
-            } finally {
-                saving = false
-            }
-        }
-    }
-
-    val pickAvatar = rememberImagePicker { uri ->
-        scope.launch {
-            saving = true
-            try {
-                val jpeg = avatarJpeg(context, uri) ?: return@launch
-                client.setRoomAvatar(room.id, jpeg, "image/jpeg")
-                delay(500)
-                avatarUrl = runCatching { client.roomDetails(room.id) }.getOrNull()?.avatarUrl
-                hasCustomAvatar = avatarUrl != null
-            } catch (e: Exception) {
-                error = errorText(e)
-            } finally {
-                saving = false
+            val roomList = session.roomList
+            if (roomList != null) {
+                roomList.setNotificationMode(room, mode)
+                notificationMode = roomList.notificationMode(room)
+            } else {
+                runCatching { client.setRoomNotificationMode(room.id, mode) }.onFailure { notificationMode = room.notificationMode }
             }
         }
     }
@@ -273,7 +247,16 @@ fun RoomSettingsSheet(
         CompositionLocalProvider(LocalCloseParents provides onDismiss) {
             BackHandler(enabled = stack.isNotEmpty()) { pop() }
             val page = stack.lastOrNull()
-            if (page != null) {
+            if (page == PeoplePage.Edit) {
+                RoomEditScreen(
+                    room.id, room.displayName, room.id, avatarUrl, name, topic,
+                    canEditName, canEditTopic, canEditAvatar,
+                    onSaved = { reloads++ },
+                    pop = pop,
+                    initial = !room.isDirect,
+                    resetAvatarConfirm = if (room.isDirect && hasCustomAvatar) tr("room.dm.resetAvatarConfirm", room.dmUserName ?: room.displayName) else null,
+                )
+            } else if (page != null) {
                 if (!SharedPage(page, push, pop)) {
                     SheetPage {
                         when (page) {
@@ -293,59 +276,37 @@ fun RoomSettingsSheet(
                 SheetBar(
                     tr(if (room.isDirect) "room.info.conversation" else "room.settingsTitle"),
                     leading = { CloseButton(onDismiss) },
+                    trailing = {
+                        if (canEditName || canEditTopic || canEditAvatar) {
+                            BarButton("pencil-simple", tr("common.edit"), { push(PeoplePage.Edit) })
+                        }
+                    },
                 )
                 FormList(Modifier.weight(1f)) {
                     item {
-                        Column(
-                            Modifier.fillMaxWidth().padding(top = WZ.Space.space6, start = WZ.Space.space6, end = WZ.Space.space6),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(WZ.Space.space4),
-                        ) {
-                            AvatarWithBadge(room.displayName, avatarUrl, canEditAvatar, saving, pickAvatar, initial = !room.isDirect, id = room.id)
-                            if (room.isDirect && canEditAvatar && hasCustomAvatar) {
-                                BarTextButton(tr("room.settings.general.resetAvatar"), { confirmResetAvatar = true }, enabled = !saving)
-                            }
-                            Text(
-                                name.ifEmpty { room.displayName },
-                                style = wizardFont(WZ.FontSize.xxl, FontWeight.Bold),
-                                color = theme.textPrimary,
-                                textAlign = TextAlign.Center,
-                            )
-                            alias?.let { Text(it, style = wizardFont(WZ.FontSize.md), color = theme.textMuted) }
+                        RoomInfoHeader(
+                            { Avatar(room.displayName, avatarUrl, WZ.SizeAvatar.xl, initial = !room.isDirect, id = room.id) },
+                            name.ifEmpty { room.displayName },
+                            alias,
+                            topic,
+                        )
+                    }
+
+                    item {
+                        RoomQuickActions {
+                            RoomQuickAction(tr("common.search"), "magnifying-glass") { push(PeoplePage.Search) }
+                            RoomQuickAction(tr("room.header.jumpToDate"), "clock-counter-clockwise") { showJumpToDate = true }
+                            RoomQuickAction(tr(notificationLabel(notificationMode)), notificationIcon(notificationMode)) { showNotifications = true }
                         }
                     }
 
-                    if (canEditName || canEditTopic || prefs.developerMode) {
-                        item {
-                            GroupedSection(header = tr("room.settings.general.title")) {
-                                if (canEditName) {
-                                    FormField(name, { name = it }, tr("common.name"))
-                                }
-                                if (canEditName && canEditTopic) RowDivider()
-                                if (canEditTopic) {
-                                    FormField(topic, { topic = it }, tr("room.topic"), maxLines = 4, hint = tr("room.topicPlaceholder"))
-                                }
-                                if (prefs.developerMode) {
-                                    if (canEditName || canEditTopic) RowDivider()
-                                    SettingsCopyRow(tr("room.settings.general.id"), room.id)
-                                }
-                                if (hasChanges) {
-                                    RowDivider()
-                                    ActionRow(tr("common.save"), null, ::save, enabled = !saving)
-                                }
-                            }
-                        }
-                    }
-                    if (!canEditName && !canEditTopic && topic.isNotEmpty()) {
-                        item {
-                            GroupedSection(header = tr("room.topic")) {
-                                Text(
-                                    topic,
-                                    Modifier.padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space5),
-                                    style = wizardFont(WZ.FontSize.lg),
-                                    color = theme.textPrimary,
-                                )
-                            }
+                    item {
+                        GroupedSection {
+                            NavRow(tr("timeline.mediaLinksAndDocs"), "images", { push(PeoplePage.Media) })
+                            RowDivider()
+                            NavRow(tr("room.header.pinnedMessages"), "push-pin", { push(PeoplePage.Pinned(canPin)) }, value = "$pinnedCount")
+                            RowDivider()
+                            NavRow(tr("common.members"), "users", { push(PeoplePage.Members(room.id)) }, value = "$memberCount")
                         }
                     }
 
@@ -353,42 +314,43 @@ fun RoomSettingsSheet(
                         GroupedSection {
                             NicknameRow(room.id, space = false, push)
                             RowDivider()
-                            NavRow(tr("common.members"), "users", { push(PeoplePage.Members(room.id)) }, value = "$memberCount")
-                            RowDivider()
-                            NavRow(tr("search.title"), "magnifying-glass", { push(PeoplePage.Search) })
-                            RowDivider()
-                            NavRow(tr("timeline.mediaLinksAndDocs"), "images", { push(PeoplePage.Media) })
-                            RowDivider()
-                            NavRow(tr("room.header.pinnedMessages"), "push-pin", { push(PeoplePage.Pinned(canPin)) }, value = "$pinnedCount")
-                            RowDivider()
-                            ActionRow(tr("room.header.jumpToDate"), "clock-counter-clockwise", { showJumpToDate = true })
-                            RowDivider()
                             NavRow(tr("room.settings.security.title"), "lock", { push(PeoplePage.Security(room.id, space = false, direct = room.isDirect)) })
                             if (!room.isDirect) {
-                                RowDivider()
-                                NavRow(tr("room.settings.addresses.title"), "link-simple", { push(PeoplePage.Addresses(room.id)) })
-                                RowDivider()
-                                NavRow(tr("room.settings.permissions.title"), "shield-check", { push(PeoplePage.Roles(room.id)) })
-                                if (canAudit) {
-                                    RowDivider()
-                                    NavRow(tr("room.settings.audit.title"), "scroll", { push(PeoplePage.Audit(room.id)) })
-                                }
                                 RowDivider()
                                 NavRow(tr("room.settings.emojis.title"), "smiley", { push(PeoplePage.Packs(room.id)) })
                                 RowDivider()
                                 NavRow(tr("room.settings.sounds.title"), "vinyl-record", { push(PeoplePage.SoundPacks(room.id)) })
-                                if (bridges.isNotEmpty()) {
-                                    RowDivider()
-                                    NavRow(tr("room.settings.bridges.title"), "plugs-connected", { push(PeoplePage.Bridges) }, value = "${bridges.size}")
-                                }
                             }
                         }
                     }
 
-                    roomVersion?.let { version ->
+                    if (!room.isDirect || roomVersion != null || prefs.developerMode) {
                         item {
-                            GroupedSection(footer = L10n.format("room.upgrade.currentVersion", version)) {
-                                ActionRow(tr("room.upgrade.title"), "arrow-up", { confirmUpgrade = true }, enabled = !upgrading)
+                            GroupedSection {
+                                var first = true
+                                val divider = @Composable { if (first) first = false else RowDivider() }
+                                if (!room.isDirect) {
+                                    divider()
+                                    NavRow(tr("room.settings.addresses.title"), "link-simple", { push(PeoplePage.Addresses(room.id)) })
+                                    divider()
+                                    NavRow(tr("room.settings.permissions.title"), "shield-check", { push(PeoplePage.Roles(room.id)) })
+                                    if (canAudit) {
+                                        divider()
+                                        NavRow(tr("room.settings.audit.title"), "scroll", { push(PeoplePage.Audit(room.id)) })
+                                    }
+                                    if (bridges.isNotEmpty()) {
+                                        divider()
+                                        NavRow(tr("room.settings.bridges.title"), "plugs-connected", { push(PeoplePage.Bridges) }, value = "${bridges.size}")
+                                    }
+                                }
+                                roomVersion?.let { version ->
+                                    divider()
+                                    NavRow(tr("room.upgrade.title"), "arrow-up", { if (!upgrading) confirmUpgrade = true }, value = version)
+                                }
+                                if (prefs.developerMode) {
+                                    divider()
+                                    SettingsCopyRow(tr("room.settings.general.id"), room.id)
+                                }
                             }
                         }
                     }
@@ -409,28 +371,12 @@ fun RoomSettingsSheet(
                 }
             }
 
-            if (confirmResetAvatar) {
-                ConfirmDialog(
-                    title = tr("room.dm.resetAvatarConfirm", room.dmUserName ?: room.displayName),
-                    confirmLabel = tr("room.settings.general.resetAvatar"),
-                    onConfirm = {
-                        scope.launch {
-                            saving = true
-                            try {
-                                client.removeRoomAvatar(room.id)
-                                hasCustomAvatar = false
-                                val partner = room.dmUserId
-                                avatarUrl = if (partner != null) session.memberProfile(partner, room.id).avatarUrl ?: room.dmUserAvatar else null
-                            } catch (e: Exception) {
-                                error = errorText(e)
-                            } finally {
-                                saving = false
-                            }
-                        }
-                    },
-                    onDismiss = { confirmResetAvatar = false },
-                )
-            }
+            if (showNotifications) WizardActionSheet(
+                { showNotifications = false },
+                listOf<NotificationMode?>(null, NotificationMode.all, NotificationMode.mentions, NotificationMode.mute).map { mode ->
+                    MenuItem(tr(notificationLabel(mode)), notificationIcon(mode), checked = mode == notificationMode) { setNotificationMode(mode) }
+                },
+            )
             if (confirmUpgrade) {
                 ConfirmDialog(
                     title = tr("room.upgrade.title"),
@@ -481,47 +427,16 @@ fun RoomSettingsSheet(
     }
 }
 
-@Composable
-private fun RoomAvatar(name: String, url: String?, canEdit: Boolean, onPick: () -> Unit, cornerRadius: Dp?, initial: Boolean, id: String?) {
-    if (!canEdit) {
-        Avatar(name, url, WZ.SizeAvatar.xl, cornerRadius, initial = initial, id = id)
-        return
-    }
-    val label = tr("room.info.changePicture")
-    Box(
-        Modifier
-            .clip(if (cornerRadius == null) CircleShape else RoundedCornerShape(cornerRadius))
-            .clickable(onClick = onPick)
-            .semantics { contentDescription = label },
-    ) {
-        Avatar(name, url, WZ.SizeAvatar.xl, cornerRadius, initial = initial, id = id)
-    }
+private fun notificationLabel(mode: NotificationMode?) = when (mode) {
+    null -> "room.notifications.default"
+    NotificationMode.all -> "room.notifications.all"
+    NotificationMode.mentions -> "room.notifications.mentions"
+    NotificationMode.mute -> "room.notifications.mute"
 }
 
-/** A room or space picture with a camera badge when it can be changed */
-@Composable
-internal fun AvatarWithBadge(
-    name: String,
-    url: String?,
-    canEdit: Boolean,
-    saving: Boolean,
-    onPick: () -> Unit,
-    cornerRadius: Dp? = null,
-    badgeSize: Dp = WZ.Space.space9,
-    bordered: Boolean = true,
-    initial: Boolean = false,
-    id: String? = null,
-) {
-    Box {
-        RoomAvatar(name, url, canEdit, onPick, cornerRadius, initial, id)
-        if (canEdit) {
-            CameraBadge(
-                saving,
-                badgeSize,
-                Modifier
-                    .align(Alignment.BottomEnd)
-                    .then(if (bordered) Modifier.border(WZ.BorderWidth.thick, theme.bgSecondary, CircleShape) else Modifier),
-            )
-        }
-    }
+private fun notificationIcon(mode: NotificationMode?) = when (mode) {
+    null -> "bell"
+    NotificationMode.all -> "bell-ringing"
+    NotificationMode.mentions -> "bell-simple"
+    NotificationMode.mute -> "bell-slash"
 }

@@ -17,7 +17,6 @@ struct RoomSettingsView: View {
     @State private var topic = ""
     @State private var avatarUrl: String?
     @State private var hasCustomAvatar = false
-    @State private var confirmResetAvatar = false
     @State private var memberCount = 0
     @State private var alias: String?
     @State private var canEditName = false
@@ -34,74 +33,74 @@ struct RoomSettingsView: View {
     @State private var confirmLeave = false
     @State private var reportingRoom = false
     @State private var reportReason = ""
-    @State private var photo: PhotosPickerItem?
-    @State private var pickingPhoto = false
-    @State private var saving = false
     @State private var error: String?
-    @State private var loaded = false
+    @State private var editing = false
+    @State private var showSearch = false
+    @State private var showJumpToDate = false
+    @State private var notificationMode: NotificationMode?
+
+    private var canEdit: Bool { canEditName || canEditTopic || canEditAvatar }
+
+    private var showsAdminSection: Bool {
+        !room.isDirect || canUpgrade || prefs.developerMode
+    }
 
     var body: some View {
         NavigationStack {
             ThemedForm {
                 Section {
-                    VStack(spacing: WZ.Space.space4) {
-                        avatar
-                        if room.isDirect && canEditAvatar && hasCustomAvatar {
-                            Button(String(localized: "room.settings.general.resetAvatar")) { confirmResetAvatar = true }
-                                .font(.wizard(WZ.FontSize.sm, .semibold))
-                                .buttonStyle(.plain)
-                                .foregroundStyle(theme.control)
-                                .disabled(saving)
-                        }
+                    VStack(spacing: WZ.Space.space1) {
+                        AvatarView(name: room.displayName, url: avatarUrl, id: room.avatarId, size: WZ.SizeAvatar.xl, initial: !room.isDirect)
+                            .padding(.bottom, WZ.Space.space3)
                         Text(name.isEmpty ? room.displayName : name)
                             .font(.wizard(WZ.FontSize.xxl, .bold))
                             .foregroundStyle(theme.textPrimary)
                             .multilineTextAlignment(.center)
                         if let alias { Text(alias).font(.wizard(WZ.FontSize.md)).foregroundStyle(theme.textMuted) }
+                        if !topic.isEmpty {
+                            Text(topic)
+                                .font(.wizard(WZ.FontSize.md))
+                                .foregroundStyle(theme.textPrimary)
+                                .multilineTextAlignment(.center)
+                                .padding(.top, WZ.Space.space2)
+                        }
                     }
                     .frame(maxWidth: .infinity)
                     .listRowBackground(Color.clear)
                 }
 
-                if canEditName || canEditTopic || prefs.developerMode {
-                    Section(String(localized: "room.settings.general.title")) {
-                        if canEditName {
-                            labeledField(String(localized: "common.name")) {
-                                TextField(String(localized: "common.name"), text: $name)
+                Section {
+                    HStack(spacing: WZ.Space.space3) {
+                        if onJump != nil {
+                            Button { showSearch = true } label: {
+                                RoomQuickActionLabel(title: String(localized: "common.search"), icon: "ph-magnifying-glass-regular")
+                            }
+                            Button { showJumpToDate = true } label: {
+                                RoomQuickActionLabel(title: String(localized: "room.header.jumpToDate"), icon: "ph-clock-counter-clockwise-regular")
                             }
                         }
-                        if canEditTopic {
-                            labeledField(String(localized: "room.topic")) {
-                                TextField(String(localized: "room.topicPlaceholder"), text: $topic, axis: .vertical).lineLimit(1...4)
+                        Menu {
+                            Picker(selection: Binding(get: { notificationMode }, set: { mode in Task { await setNotificationMode(mode) } })) {
+                                Label(menu: String(localized: "room.notifications.default"), icon: "ph-bell-regular").tag(NotificationMode?.none)
+                                Label(menu: String(localized: "room.notifications.all"), icon: "ph-bell-ringing-regular").tag(NotificationMode?.some(.all))
+                                Label(menu: String(localized: "room.notifications.mentions"), icon: "ph-bell-simple-regular").tag(NotificationMode?.some(.mentions))
+                                Label(menu: String(localized: "room.notifications.mute"), icon: "ph-bell-slash-regular").tag(NotificationMode?.some(.mute))
+                            } label: {
+                                EmptyView()
                             }
+                            .pickerStyle(.inline)
+                        } label: {
+                            RoomQuickActionLabel(title: notificationTitle, icon: notificationIcon)
                         }
-                        if prefs.developerMode {
-                            CopyRow(label: "room.settings.general.id", value: room.id)
-                        }
-                        if hasChanges {
-                            ActionRow(label: String(localized: "common.save"), busy: saving) { Task { await save() } }
-                                .disabled(saving)
-                        }
+                        .accessibilityLabel(String(localized: "room.notifications.title"))
+                        .accessibilityValue(notificationTitle)
                     }
-                }
-                if !canEditName && !canEditTopic && !topic.isEmpty {
-                    Section(String(localized: "room.topic")) { Text(topic).foregroundStyle(theme.textPrimary) }
+                    .buttonStyle(.plain)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
                 }
 
                 Section {
-                    NicknameRow(roomId: room.id)
-                    NavigationLink {
-                        MembersView(roomId: room.id)
-                    } label: {
-                        LabeledContent { Text("\(memberCount)") } label: { Label(String(localized: "common.members"), image: "ph-users-regular") }
-                    }
-                    if let onJump {
-                        NavigationLink {
-                            RoomSearchView(room: room, client: client, onJump: onJump)
-                        } label: {
-                            Label(String(localized: "search.title"), image: "ph-magnifying-glass-regular")
-                        }
-                    }
                     NavigationLink {
                         RoomMediaView(room: room, client: client, onReply: onMediaReply,
                                       onShowInChat: onJump.map { jump in { entry in entry.eventId.map(jump) } })
@@ -113,36 +112,21 @@ struct RoomSettingsView: View {
                     } label: {
                         LabeledContent { Text("\(pinnedCount)") } label: { Label(String(localized: "room.header.pinnedMessages"), image: "ph-push-pin-regular") }
                     }
-                    if let onJump {
-                        NavigationLink {
-                            JumpToDateView(room: room, client: client, onJump: onJump)
-                        } label: {
-                            Label(String(localized: "room.header.jumpToDate"), image: "ph-clock-counter-clockwise-regular")
-                        }
+                    NavigationLink {
+                        MembersView(roomId: room.id)
+                    } label: {
+                        LabeledContent { Text("\(memberCount)") } label: { Label(String(localized: "common.members"), image: "ph-users-regular") }
                     }
+                }
+
+                Section {
+                    NicknameRow(roomId: room.id)
                     NavigationLink {
                         RoomSecurityView(roomId: room.id, direct: room.isDirect)
                     } label: {
                         Label(String(localized: "room.settings.security.title"), image: "ph-lock-regular")
                     }
                     if !room.isDirect {
-                        NavigationLink {
-                            RoomAddressesView(roomId: room.id)
-                        } label: {
-                            Label(String(localized: "room.settings.addresses.title"), image: "ph-link-simple-regular")
-                        }
-                        NavigationLink {
-                            RolesPermissionsView(roomId: room.id)
-                        } label: {
-                            Label(String(localized: "room.settings.permissions.title"), image: "ph-shield-check-regular")
-                        }
-                        if canAudit {
-                            NavigationLink {
-                                AuditLogView(roomId: room.id)
-                            } label: {
-                                Label(String(localized: "room.settings.audit.title"), image: "ph-scroll-regular")
-                            }
-                        }
                         NavigationLink {
                             RoomPacksView(roomId: room.id)
                         } label: {
@@ -153,30 +137,52 @@ struct RoomSettingsView: View {
                         } label: {
                             Label(String(localized: "room.settings.sounds.title"), image: "ph-vinyl-record-regular")
                         }
-                        if !bridges.isEmpty {
-                            NavigationLink {
-                                RoomBridgesView(roomId: room.id, bridges: bridges)
-                            } label: {
-                                LabeledContent { Text("\(bridges.count)") } label: {
-                                    Label(String(localized: "room.settings.bridges.title"), image: "ph-plugs-connected-regular")
-                                }
-                            }
-                        }
                     }
                 }
 
-                if canUpgrade, let roomVersion {
+                if showsAdminSection {
                     Section {
-                        Button { confirmUpgrade = true } label: {
-                            HStack {
-                                Label(String(localized: "room.upgrade.title"), image: "ph-arrow-up-regular")
-                                Spacer(minLength: WZ.Space.space4)
-                                if upgrading { ProgressView().tint(theme.textMuted) }
+                        if !room.isDirect {
+                            NavigationLink {
+                                RoomAddressesView(roomId: room.id)
+                            } label: {
+                                Label(String(localized: "room.settings.addresses.title"), image: "ph-link-simple-regular")
+                            }
+                            NavigationLink {
+                                RolesPermissionsView(roomId: room.id)
+                            } label: {
+                                Label(String(localized: "room.settings.permissions.title"), image: "ph-shield-check-regular")
+                            }
+                            if canAudit {
+                                NavigationLink {
+                                    AuditLogView(roomId: room.id)
+                                } label: {
+                                    Label(String(localized: "room.settings.audit.title"), image: "ph-scroll-regular")
+                                }
+                            }
+                            if !bridges.isEmpty {
+                                NavigationLink {
+                                    RoomBridgesView(roomId: room.id, bridges: bridges)
+                                } label: {
+                                    LabeledContent { Text("\(bridges.count)") } label: {
+                                        Label(String(localized: "room.settings.bridges.title"), image: "ph-plugs-connected-regular")
+                                    }
+                                }
                             }
                         }
-                        .disabled(upgrading)
-                    } footer: {
-                        Text(L10n.format("room.upgrade.currentVersion", roomVersion))
+                        if canUpgrade, let roomVersion {
+                            Button { confirmUpgrade = true } label: {
+                                LabeledContent {
+                                    if upgrading { ProgressView().tint(theme.textMuted) } else { Text(roomVersion) }
+                                } label: {
+                                    Label(String(localized: "room.upgrade.title"), image: "ph-arrow-up-regular")
+                                }
+                            }
+                            .disabled(upgrading)
+                        }
+                        if prefs.developerMode {
+                            CopyRow(label: "room.settings.general.id", value: room.id)
+                        }
                     }
                 }
 
@@ -200,7 +206,30 @@ struct RoomSettingsView: View {
             .navigationTitle(room.isDirect ? String(localized: "room.info.conversation") : String(localized: "room.settingsTitle"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button(String(localized: "common.done")) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button { dismiss() } label: { Image("ph-x-regular") }
+                        .accessibilityLabel(String(localized: "common.close"))
+                }
+                if canEdit {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button(String(localized: "common.edit")) { editing = true }
+                    }
+                }
+            }
+            .navigationDestination(isPresented: $showSearch) {
+                if let onJump { RoomSearchView(room: room, client: client, onJump: onJump) }
+            }
+            .navigationDestination(isPresented: $showJumpToDate) {
+                if let onJump { JumpToDateView(room: room, client: client, onJump: onJump) }
+            }
+            .sheet(isPresented: $editing) {
+                RoomEditView(roomId: room.id, displayName: room.displayName, avatarId: room.avatarId,
+                             avatarUrl: avatarUrl, initial: !room.isDirect,
+                             originalName: name, originalTopic: topic,
+                             canEditName: canEditName, canEditTopic: canEditTopic, canEditAvatar: canEditAvatar,
+                             resetAvatarConfirm: room.isDirect && hasCustomAvatar
+                                 ? L10n.format("room.dm.resetAvatarConfirm", room.dmUserName ?? room.displayName) : nil,
+                             onSaved: load)
             }
             .confirmationDialog(L10n.format("room.info.leaveConfirm", "\(room.displayName)"), isPresented: $confirmLeave, titleVisibility: .visible) {
                 Button(String(localized: "common.leave"), role: .destructive) {
@@ -231,17 +260,6 @@ struct RoomSettingsView: View {
             } message: {
                 Text(String(localized: "room.reportRoomDesc"))
             }
-            .confirmationDialog(L10n.format("room.dm.resetAvatarConfirm", room.dmUserName ?? room.displayName),
-                                isPresented: $confirmResetAvatar, titleVisibility: .visible) {
-                Button(String(localized: "room.settings.general.resetAvatar"), role: .destructive) {
-                    Task { await resetAvatar() }
-                }
-            }
-            .photosPicker(isPresented: $pickingPhoto, selection: $photo, matching: .images)
-            .onChange(of: photo) { _, item in
-                guard let item else { return }
-                Task { await setAvatar(item) }
-            }
         }
         .task { await load() }
     }
@@ -255,40 +273,11 @@ struct RoomSettingsView: View {
         }
     }
 
-    @ViewBuilder
-    private var avatar: some View {
-        let picture = AvatarView(name: room.displayName, url: avatarUrl, id: room.avatarId, size: WZ.SizeAvatar.xl, initial: !room.isDirect)
-        if canEditAvatar {
-            Button { pickingPhoto = true } label: {
-                picture.overlay(alignment: .bottomTrailing) {
-                    Image(saving ? "ph-hourglass-regular" : "ph-camera-regular")
-                        .font(.system(size: WZ.SizeIcon.xs, weight: .semibold))
-                        .foregroundStyle(theme.accent)
-                        .frame(width: WZ.Space.space9, height: WZ.Space.space9)
-                        .background(theme.bgTertiary, in: Circle())
-                        .overlay(Circle().stroke(theme.bgSecondary, lineWidth: WZ.BorderWidth.thick))
-                }
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(String(localized: "room.info.changePicture"))
-        } else {
-            picture
-        }
-    }
-
-    @State private var originalName = ""
-    @State private var originalTopic = ""
-    private var hasChanges: Bool { name != originalName || topic != originalTopic }
-
     private func load() async {
         let info = try? await client.roomDetails(roomId: room.id)
-        if !loaded {
-            name = info?.name ?? room.name ?? ""
-            topic = info?.topic ?? ""
-            originalName = name
-            originalTopic = topic
-            loaded = true
-        }
+        name = info?.name ?? room.name ?? ""
+        topic = info?.topic ?? ""
+        notificationMode = session.roomList?.notificationMode(of: room) ?? room.notificationMode
         hasCustomAvatar = info?.avatarUrl != nil
         if let custom = info?.avatarUrl {
             avatarUrl = custom
@@ -342,58 +331,35 @@ struct RoomSettingsView: View {
         }
     }
 
-    private func save() async {
-        saving = true
-        defer { saving = false }
-        do {
-            if name != originalName { try await client.setRoomName(roomId: room.id, name: name) }
-            if topic != originalTopic { try await client.setRoomTopic(roomId: room.id, topic: topic) }
-            originalName = name
-            originalTopic = topic
-            error = nil
-        } catch {
-            self.error = error.localizedDescription
+    private var notificationTitle: String {
+        switch notificationMode {
+        case .none: String(localized: "room.notifications.default")
+        case .some(.all): String(localized: "room.notifications.all")
+        case .some(.mentions): String(localized: "room.notifications.mentions")
+        case .some(.mute): String(localized: "room.notifications.mute")
         }
     }
 
-    private func setAvatar(_ item: PhotosPickerItem) async {
-        saving = true
-        defer { saving = false; photo = nil }
-        guard let data = try? await item.loadTransferable(type: Data.self),
-              let image = UIImage(data: data),
-              let jpeg = image.preparingThumbnail(of: CGSize(width: WZ.SizeDialog.md, height: WZ.SizeDialog.md * image.size.height / max(image.size.width, 1)))?
-                .jpegData(compressionQuality: 0.85) else { return }
-        do {
-            try await client.setRoomAvatar(roomId: room.id, data: jpeg, mimetype: "image/jpeg")
-            try? await Task.sleep(for: .milliseconds(500))
-            avatarUrl = (try? await client.roomDetails(roomId: room.id))?.avatarUrl
-            hasCustomAvatar = avatarUrl != nil
-        } catch {
-            self.error = error.localizedDescription
+    private var notificationIcon: String {
+        switch notificationMode {
+        case .none: "ph-bell-regular"
+        case .some(.all): "ph-bell-ringing-regular"
+        case .some(.mentions): "ph-bell-simple-regular"
+        case .some(.mute): "ph-bell-slash-regular"
         }
     }
 
-    private func labeledField<Field: View>(_ label: String, @ViewBuilder field: () -> Field) -> some View {
-        VStack(alignment: .leading, spacing: WZ.Space.space1) {
-            Text(label).font(.wizard(WZ.FontSize.sm, .medium)).foregroundStyle(theme.textMuted)
-            field().foregroundStyle(theme.textPrimary)
-        }
-        .padding(.vertical, WZ.Space.space1)
-    }
-
-    private func resetAvatar() async {
-        saving = true
-        defer { saving = false }
-        do {
-            try await client.removeRoomAvatar(roomId: room.id)
-            hasCustomAvatar = false
-            if let partner = room.dmUserId {
-                avatarUrl = await session.memberProfile(partner, in: room.id).avatarUrl ?? room.dmUserAvatar
-            } else {
-                avatarUrl = nil
+    private func setNotificationMode(_ mode: NotificationMode?) async {
+        notificationMode = mode
+        if let roomList = session.roomList {
+            await roomList.setNotificationMode(room, mode)
+            notificationMode = roomList.notificationMode(of: room)
+        } else {
+            do {
+                try await client.setRoomNotificationMode(roomId: room.id, mode: mode)
+            } catch {
+                notificationMode = room.notificationMode
             }
-        } catch {
-            self.error = error.localizedDescription
         }
     }
 }

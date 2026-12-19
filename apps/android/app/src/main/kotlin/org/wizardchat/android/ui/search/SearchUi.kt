@@ -29,6 +29,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -379,6 +381,8 @@ fun RoomSearchScreen(room: RoomSummary, client: WizardClient, onJump: (String) -
         onDispose { model.stop() }
     }
     BackHandler(onBack = onBack)
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
 
     Column(Modifier.fillMaxSize().background(theme.bgSecondary)) {
         WizardTopBar(tr("common.search"), onBack = onBack)
@@ -386,7 +390,7 @@ fun RoomSearchScreen(room: RoomSummary, client: WizardClient, onJump: (String) -
             query,
             { query = it },
             tr("search.thisRoom"),
-            Modifier.background(theme.bgPrimary).padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space2),
+            Modifier.background(theme.bgPrimary).padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space2).focusRequester(focus),
         )
         Box(Modifier.weight(1f).imePadding()) {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = WZ.Space.space6)) {

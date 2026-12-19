@@ -48,6 +48,7 @@ struct RoomSearchView: View {
     @StateObject private var model: TimelineModel
     @Environment(\.theme) private var theme
     @State private var query = ""
+    @FocusState private var searchFocused: Bool
 
     init(room: RoomSummary, client: WizardClient, onJump: @escaping (String) -> Void) {
         self.room = room
@@ -91,10 +92,15 @@ struct RoomSearchView: View {
             }
         }
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: String(localized: "search.thisRoom"))
+        .searchFocused($searchFocused)
         .autocorrectionDisabled()
         .navigationTitle(String(localized: "common.search"))
         .navigationBarTitleDisplayMode(.inline)
         .task { await model.start() }
+        .task {
+            try? await Task.sleep(for: .milliseconds(400))
+            searchFocused = true
+        }
     }
 
     private func row(_ entry: ChatEntry) -> some View {
