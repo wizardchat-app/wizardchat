@@ -3,3 +3,5 @@
 WZ_TEAM = ABCDE12345
 // A prefix only you use, e.g. a reversed domain: the app becomes <prefix>.ios
 WZ_BUNDLE_PREFIX = com.example.wizardchat
+// Only if your team has Apple's notification filtering entitlement for the extension
+// WZ_NSE_FILTERING = YES

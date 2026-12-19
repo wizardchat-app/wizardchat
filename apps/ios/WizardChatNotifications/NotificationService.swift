@@ -1,10 +1,9 @@
+import CallKit
 import Foundation
-import OSLog
 import UserNotifications
 import WizardChatCore
 
 final class NotificationService: UNNotificationServiceExtension {
-    private static let log = Logger(subsystem: "org.wizardchat.ios", category: "Notifications")
     private let lock = NSLock()
     private var contentHandler: ((UNNotificationContent) -> Void)?
     private var fallback: UNNotificationContent?
@@ -34,13 +33,24 @@ final class NotificationService: UNNotificationServiceExtension {
             self.contentHandler = contentHandler
             self.fallback = fallback
         }
+        // An empty list may only mean the keychain is locked, so only drop when other accounts are readable
+        let accounts = AppGroup.isShared ? SessionStore.all() : []
+        if Self.canDrop, let userId, !accounts.isEmpty, !accounts.contains(where: { $0.session.userId == userId }) {
+            Self.log("push dropped: its account isn't signed in here")
+            finish(UNMutableNotificationContent())
+            return
+        }
         guard let roomId, let eventId else {
             task = Task { [weak self] in
                 _ = await Self.withClient(userId: userId, roomId: nil) { client, ownUserId -> Bool? in
                     await Self.clearRead(client: client, userId: ownUserId)
                     return nil
                 }
-                self?.finish(fallback)
+                if Self.canDrop {
+                    await self?.drop(reason: "count only", unread: unread, userId: userId)
+                } else {
+                    self?.finish(fallback)
+                }
             }
             return
         }
@@ -48,23 +58,86 @@ final class NotificationService: UNNotificationServiceExtension {
             await Self.removeQuiet()
             switch await Self.message(userId: userId, roomId: roomId, eventId: eventId, unread: unread) {
             case .show(let content): self?.finish(content)
-            case .skip: self?.finish(Self.quiet(fallback))
-            case nil: self?.finish(fallback)
+            case .ring(let call):
+                if Self.handsOffCalls {
+                    do {
+                        try await CXProvider.reportNewIncomingVoIPPushPayload(call.payload)
+                        Self.log("ring \(eventId) handed to CallKit")
+                        if Self.canDrop {
+                            await self?.drop(reason: "ringing", unread: unread, userId: call.userId)
+                        } else {
+                            self?.finish(Self.quiet(fallback))
+                        }
+                        return
+                    } catch {
+                        Self.log("couldn't hand ring \(eventId) to CallKit, showing a notification: \(error)",
+                                 warning: true)
+                    }
+                }
+                self?.finish(Self.callContent(call.call, userId: call.userId, ringing: true, unread: unread))
+            case .skip(let reason):
+                if Self.canDrop {
+                    await self?.drop(reason: reason, unread: unread, userId: userId)
+                } else {
+                    Self.log("push \(eventId) shown quietly, filtering isn't in effect: \(reason)")
+                    self?.finish(Self.quiet(fallback))
+                }
+            case nil:
+                Self.log("push \(eventId) failed, showing the fallback", warning: true)
+                self?.finish(fallback)
             }
         }
     }
 
+    private static func log(_ message: String, warning: Bool = false) {
+        Runtime.log("notifications", message, warning: warning)
+    }
+
     // Without Apple's notification filtering entitlement every push is shown: iOS replaces empty content with
-    // the push's own alert and sound. Skipped events go silently to Notification Center and are removed on the
-    // next push instead.
+    // the push's own alert and sound. Skipped events then go silently to Notification Center instead.
+    private static let handsOffCalls =
+        Bundle.main.object(forInfoDictionaryKey: "WZNotificationFiltering") as? String == "YES"
+    // Device builds can't install with the entitlement unless their profile grants it; the simulator ignores it
+    #if targetEnvironment(simulator)
+    private static let canDrop = false
+    #else
+    private static let canDrop = handsOffCalls
+    #endif
+
     private enum Outcome {
         case show(UNNotificationContent)
-        case skip
+        case ring(PushedCall)
+        case skip(String)
+    }
+
+    private func drop(reason: String, unread: Int?, userId: String?) async {
+        Self.log("push dropped: \(reason)")
+        if let unread {
+            try? await UNUserNotificationCenter.current()
+                .setBadgeCount(userId.map { Badge.set(unread, for: $0) } ?? unread)
+        }
+        finish(UNMutableNotificationContent())
+    }
+
+    private static func callContent(_ call: IncomingCall, userId: String, ringing: Bool,
+                                    unread: Int?) -> UNNotificationContent {
+        let content = UNMutableNotificationContent()
+        let name = call.senderName ?? call.sender
+        content.title = call.roomName ?? name
+        content.body = ringing ? L10n.format("call.isCalling", name) : L10n.plain("call.event.started", name)
+        content.threadIdentifier = call.roomId
+        content.userInfo = ["roomId": call.roomId, "eventId": call.eventId, "userId": userId]
+        content.sound = .default
+        content.interruptionLevel = .timeSensitive
+        if let unread { content.badge = NSNumber(value: Badge.set(unread, for: userId)) }
+        return content
     }
 
     override func serviceExtensionTimeWillExpire() {
         task?.cancel()
-        if let fallback = lock.withLock({ fallback }) { finish(fallback) }
+        guard let fallback = lock.withLock({ contentHandler == nil ? nil : fallback }) else { return }
+        Self.log("ran out of time, showing the fallback", warning: true)
+        finish(fallback)
     }
 
     private static let quietKey = "quiet"
@@ -100,30 +173,36 @@ final class NotificationService: UNNotificationServiceExtension {
             // The app may have notified it already while it was going to the background
             let delivered = await center.deliveredNotifications()
             if delivered.contains(where: { $0.request.content.userInfo["eventId"] as? String == eventId }) {
-                return .skip
+                return .skip("already shown")
             }
             let mine = delivered.filter { $0.request.content.userInfo["userId"] as? String == ownUserId }
             let others = Set(mine.compactMap { $0.request.content.userInfo["roomId"] as? String }).subtracting([roomId])
             // One request for both: APNs holds low-priority pushes, so this room may have been read by the time
             // this one arrives, and the other delivered rooms may have been read since
             async let read = try? client.readRooms(roomIds: [roomId] + Array(others))
-            let content = try await build(client: client, userId: ownUserId, roomId: roomId, eventId: eventId,
-                                          unread: unread)
+            let notification: WizardChatCore.Notification?
+            switch try await client.pushedEvent(roomId: roomId, eventId: eventId) {
+            case .call(let pushed):
+                return pushed.call.ring
+                    ? .ring(PushedCall(userId: ownUserId, call: pushed.call))
+                    : .show(callContent(pushed.call, userId: ownUserId, ringing: false, unread: unread))
+            case .message(let message): notification = message.notification
+            case nil: notification = nil
+            }
+            var content: UNNotificationContent?
+            if let notification { content = await build(notification, client: client, userId: ownUserId, unread: unread) }
             let readRooms = Set(await read ?? [])
             let stale = mine
                 .filter { readRooms.contains($0.request.content.userInfo["roomId"] as? String ?? "") }
                 .map(\.request.identifier)
             if !stale.isEmpty { center.removeDeliveredNotifications(withIdentifiers: stale) }
-            if readRooms.contains(roomId) { return .skip }
-            return content.map(Outcome.show) ?? .skip
+            if readRooms.contains(roomId) { return .skip("room already read") }
+            return content.map(Outcome.show) ?? .skip("no notification needed")
         }
     }
 
-    private static func build(client: WizardClient, userId: String, roomId: String, eventId: String,
-                              unread: Int?) async throws -> UNNotificationContent? {
-        guard let notification = try await client.pushedNotification(roomId: roomId, eventId: eventId) else {
-            return nil
-        }
+    private static func build(_ notification: WizardChatCore.Notification, client: WizardClient, userId: String,
+                              unread: Int?) async -> UNNotificationContent {
         let content = UNMutableNotificationContent()
         NotificationContent.fill(content, with: notification, userId: userId)
         if notification.sound { content.sound = .default }
@@ -157,7 +236,7 @@ final class NotificationService: UNNotificationServiceExtension {
             defer { saving?.cancel() }
             return try await body(client, stored.session.userId)
         } catch {
-            log.error("couldn't handle the push: \(error)")
+            log("couldn't handle the push: \(error)", warning: true)
             return nil
         }
     }

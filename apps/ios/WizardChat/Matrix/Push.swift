@@ -1,5 +1,6 @@
 import Foundation
 import OSLog
+import PushKit
 import UIKit
 import WizardChatCore
 
@@ -7,6 +8,7 @@ import WizardChatCore
 enum Push {
     private static let gateway = "https://push.wizardchat.org/_matrix/push/v1/notify"
     private static let registered = UserDefaults(suiteName: "push") ?? .standard
+    private static let rulesVersion = 2
     private static var token: String?
     private static var registering = false
     private static var again = false
@@ -51,7 +53,7 @@ enum Push {
 
     private static func register(_ stored: StoredSession, pushkey: String) async {
         let userId = stored.session.userId
-        let current = "\(pushkey)|\(gateway)|\(appId)"
+        let current = "\(pushkey)|\(gateway)|\(appId)|\(rulesVersion)"
         let previous = registered.string(forKey: userId)
         let active = activeClient.flatMap { $0.userId == userId ? $0 : nil }
         guard previous != current || active != nil else { return }
@@ -97,7 +99,10 @@ enum Push {
 final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
-        MainActor.assumeIsolated { BackgroundSync.register() }
+        MainActor.assumeIsolated {
+            BackgroundSync.register()
+            CallPush.shared.start()
+        }
         return true
     }
 
@@ -107,5 +112,35 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
 
     func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
         Push.log.error("couldn't register for push notifications: \(error)")
+    }
+}
+
+// Only rings handed over by the notification extension arrive here, so no VoIP pusher is registered
+@MainActor
+final class CallPush: NSObject, PKPushRegistryDelegate {
+    static let shared = CallPush()
+    private let registry = PKPushRegistry(queue: .main)
+
+    func start() {
+        registry.delegate = self
+        registry.desiredPushTypes = [.voIP]
+    }
+
+    nonisolated func pushRegistry(_ registry: PKPushRegistry, didUpdate pushCredentials: PKPushCredentials,
+                                  for type: PKPushType) {}
+
+    nonisolated func pushRegistry(_ registry: PKPushRegistry, didReceiveIncomingPushWith payload: PKPushPayload,
+                                  for type: PKPushType, completion: @escaping () -> Void) {
+        let dictionary = payload.dictionaryPayload
+        MainActor.assumeIsolated {
+            guard let pushed = PushedCall(payload: dictionary) else {
+                Task {
+                    await AppServices.calls.reportUnknownRing()
+                    completion()
+                }
+                return
+            }
+            AppServices.calls.ringPushed(pushed, completion: completion)
+        }
     }
 }

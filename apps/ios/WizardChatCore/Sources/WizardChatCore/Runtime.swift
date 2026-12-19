@@ -21,6 +21,11 @@ public final class Runtime: @unchecked Sendable {
         return base.appendingPathComponent("logs", isDirectory: true)
     }
 
+    public static func log(_ category: String, _ message: String, warning: Bool = false) {
+        _ = shared.core
+        logLine(category: category, warning: warning, message: message)
+    }
+
     public static func logFiles() -> [URL] {
         let files = (try? FileManager.default.contentsOfDirectory(
             at: logDirectory, includingPropertiesForKeys: nil)) ?? []

@@ -53,8 +53,9 @@ targets:
         # The theme's background, so launching doesn't flash white before the first frame
         UILaunchScreen:
           UIColorName: LaunchBackground
-        # Keep voice room audio running with the screen off or the app in the background
-        UIBackgroundModes: [audio, fetch]
+        # Keep voice room audio running with the screen off or the app in the background; voip: calls the
+        # notification extension hands to CallKit
+        UIBackgroundModes: [audio, fetch, voip]
         # Syncs now and then in the background so keys and tokens are current when a push arrives
         BGTaskSchedulerPermittedIdentifiers: [org.wizardchat.ios.refresh]
         # Opened by the share extension to send what you shared
@@ -143,6 +144,7 @@ targets:
       - WizardChatNotifications
       - path: WizardChat/Matrix/SessionStore.swift
       - path: WizardChat/Matrix/NotificationContent.swift
+      - path: WizardChat/Matrix/PushedCall.swift
       - path: Shared/L10n.swift
       - path: Shared/PlaceholderAvatar.swift
       - ../../packages/design-tokens/dist/swift/WizardChatTokens.swift
@@ -156,6 +158,7 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         WZAppGroup: $(WZ_APP_GROUP)
+        WZNotificationFiltering: $(WZ_NSE_FILTERING)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.usernotifications.service
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).NotificationService
@@ -169,7 +172,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(WZ_BUNDLE_PREFIX).ios.notifications
         TARGETED_DEVICE_FAMILY: '1'
-        CODE_SIGN_ENTITLEMENTS: WizardChatNotifications/WizardChatNotifications.entitlements
+        CODE_SIGN_ENTITLEMENTS: $(WZ_NSE_ENTITLEMENTS_$(WZ_NSE_FILTERING))
         SKIP_INSTALL: YES
         ENABLE_USER_SCRIPT_SANDBOXING: NO
 

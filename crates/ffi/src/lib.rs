@@ -27,6 +27,11 @@ pub fn start_logging(dir: String, name: String) {
     }
 }
 
+#[uniffi::export]
+pub fn log_line(category: String, warning: bool, message: String) {
+    wizardchat_core::logging::app_line(&category, warning, &message);
+}
+
 #[uniffi::export(with_foreign)]
 pub trait EventSink: Send + Sync {
     fn event(&self, listener: u64, json: String);

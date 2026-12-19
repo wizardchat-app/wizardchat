@@ -74,6 +74,8 @@ final class CallManager: NSObject, ObservableObject {
     @Published private(set) var ring: RingState? { didSet { updateAlone() } }
     @Published private(set) var incoming: RingingCall?
     @Published private(set) var incomingCallId: UUID?
+    private var ringAccount: String?
+    private var handledRings: [String] = []
     private let callKit = CallKitController()
     private var callId: UUID?
     private var callIsOutgoing = false
@@ -981,7 +983,7 @@ extension CallManager {
     }
 
     private func ringIn(_ call: IncomingCall) {
-        guard !isInCall(roomId: call.roomId) else { return }
+        guard !isInCall(roomId: call.roomId), !handledRings.contains(call.eventId) else { return }
         if let incoming, incoming.roomId != call.roomId { return }
         incoming = RingingCall(roomId: call.roomId, eventId: call.eventId, callerId: call.sender,
                                callerName: call.senderName, voiceOnly: call.intent != "video", ring: call.ring)
@@ -1002,23 +1004,164 @@ extension CallManager {
         }
     }
 
+    // iOS ends the app unless every handed-over ring is reported to CallKit
+    func ringPushed(_ pushed: PushedCall, completion: @escaping () -> Void) {
+        let received = Date()
+        let call = pushed.call
+        let caller = call.senderName ?? call.sender
+        let video = call.intent == "video"
+        if let id = incomingCallId, incoming?.roomId == call.roomId {
+            ringLog("ring \(call.eventId) pushed while already ringing for its room")
+            Task {
+                _ = await callKit.reportIncoming(id, caller: caller, video: video)
+                completion()
+            }
+            return
+        }
+        let expired = call.expiresAt <= Int(Date().timeIntervalSince1970 * 1000)
+        let handled = handledRings.contains(call.eventId)
+        if expired || handled || isInCall || incomingCallId != nil || callId != nil {
+            ringLog("ring \(call.eventId) ended right away: \(expired ? "expired" : handled ? "already handled" : "busy")")
+            Task {
+                await callKit.reportEndedRing(caller: caller, video: video,
+                                              reason: isInCall(roomId: call.roomId) ? .answeredElsewhere : .unanswered)
+                completion()
+            }
+            return
+        }
+        ringtone?.stop()
+        ringtone = nil
+        incoming = RingingCall(roomId: call.roomId, eventId: call.eventId, callerId: call.sender,
+                               callerName: call.senderName, voiceOnly: !video, ring: true)
+        ringAccount = pushed.userId
+        let id = UUID()
+        incomingCallId = id
+        ringLog("ring \(call.eventId) pushed, \(pushed.userId == AppServices.session.userId ? "active" : "other") account")
+        Task {
+            let reported = await callKit.reportIncoming(id, caller: caller, video: video)
+            completion()
+            guard reported else {
+                ringLog("CallKit refused ring \(call.eventId)", warning: true)
+                if incomingCallId == id {
+                    incomingCallId = nil
+                    dismissIncoming()
+                }
+                return
+            }
+            await followPushedRing(pushed, id: id, received: received)
+        }
+    }
+
+    func reportUnknownRing() async {
+        ringLog("a VoIP push without a call", warning: true)
+        await callKit.reportEndedRing(caller: "WizardChat", video: false, reason: .failed)
+    }
+
+    private func followPushedRing(_ pushed: PushedCall, id: UUID, received: Date) async {
+        let call = pushed.call
+        Task { [weak self] in
+            let left = call.expiresAt - Int(Date().timeIntervalSince1970 * 1000)
+            try? await Task.sleep(for: .milliseconds(max(0, left) + 2000))
+            guard let self, incomingCallId == id else { return }
+            ringLog("ring \(call.eventId) unanswered")
+            dismissIncoming()
+            AppServices.notifier.notifyMissedCall(call, userId: pushed.userId)
+        }
+        let work = BackgroundWork("pushed-ring")
+        defer { work.end() }
+        let session = AppServices.session
+        await session.restore()
+        ringLog("session \(session.state) \(Int(Date().timeIntervalSince(received) * 1000)) ms after the push")
+        guard session.userId == pushed.userId, let client = session.client else { return }
+        await AppServices.loginChanged(active: UIApplication.shared.applicationState == .active)
+        await session.resumeSync()
+        guard incomingCallId == id else { return }
+        do {
+            let still = try await client.expectRing(roomId: call.roomId, eventId: call.eventId)
+            ringLog("ring \(call.eventId) \(still == nil ? "already over" : "still ringing")")
+            if still == nil, incomingCallId == id { dismissIncoming() }
+        } catch {
+            ringLog("couldn't check ring \(call.eventId): \(error)", warning: true)
+        }
+    }
+
     private func answerFromSystem(_ id: UUID) {
-        guard id == incomingCallId, let call = incoming, let session = appSession,
-              let room = session.roomList?.room(id: call.roomId) else { return }
+        guard id == incomingCallId, let call = incoming else { return }
+        let userId = ringAccount
         incomingCallId = nil
         dismissIncoming()
+        Task { await answer(call, userId: userId, id: id) }
+    }
+
+    private func answer(_ call: RingingCall, userId: String?, id: UUID) async {
+        let work = BackgroundWork("answer-call")
+        defer { work.end() }
+        let started = Date()
+        ringLog("answering ring \(call.eventId)")
+        let session = AppServices.session
+        await session.restore()
+        if let userId, session.userId != userId {
+            ringLog("switching account to answer")
+            await session.switchAccount(to: userId)
+        }
+        await AppServices.loginChanged(active: UIApplication.shared.applicationState == .active)
+        guard session.userId == userId || userId == nil, let room = await loadedRoom(call.roomId, in: session) else {
+            ringLog("couldn't answer ring \(call.eventId): its room didn't load (session \(session.state))",
+                    warning: true)
+            callKit.reportEnded(id, reason: .failed)
+            return
+        }
+        ringLog("joining after \(Int(Date().timeIntervalSince(started) * 1000)) ms")
         showCallScreen = !room.isVoice
-        Task { await join(room, session: session, intent: call.voiceOnly ? "audio" : "video", answering: id) }
+        await join(room, session: session, intent: call.voiceOnly ? "audio" : "video", answering: id)
+        if callId != id {
+            ringLog("answered ring \(call.eventId) but couldn't join: \(state)", warning: true)
+            callKit.reportEnded(id, reason: .failed)
+        }
+    }
+
+    private func loadedRoom(_ roomId: String, in session: MatrixSession) async -> RoomSummary? {
+        for _ in 0..<60 {
+            if let room = session.roomList?.room(id: roomId) { return room }
+            try? await Task.sleep(for: .milliseconds(250))
+        }
+        return nil
+    }
+
+    private func decline(_ call: RingingCall, userId: String?) async {
+        let work = BackgroundWork("decline-call")
+        defer { work.end() }
+        let session = AppServices.session
+        await session.restore()
+        do {
+            if userId == nil || session.userId == userId {
+                guard let client = session.client else { throw WizardError.notSignedIn }
+                try await client.declineCall(roomId: call.roomId, eventId: call.eventId)
+            } else {
+                guard let stored = SessionStore.all().first(where: { $0.session.userId == userId }) else {
+                    throw WizardError.notSignedIn
+                }
+                let client = try await WizardClient.restore(session: stored.session,
+                                                            store: stored.store(process: SessionStore.pushProcess))
+                try await client.declineCall(roomId: call.roomId, eventId: call.eventId)
+            }
+            ringLog("declined ring \(call.eventId)")
+        } catch {
+            ringLog("couldn't decline ring \(call.eventId): \(error)", warning: true)
+        }
+    }
+
+    private func ringLog(_ message: String, warning: Bool = false) {
+        Runtime.log("calls", message, warning: warning)
     }
 
     private func endFromSystem(_ id: UUID) {
         if id == incomingCallId {
             incomingCallId = nil
+            let userId = ringAccount
             guard let call = incoming else { return }
             dismissIncoming()
-            if call.ring, let client = appSession?.client {
-                Task { try? await client.declineCall(roomId: call.roomId, eventId: call.eventId) }
-            }
+            if call.ring { Task { await decline(call, userId: userId) } }
         } else if id == callId {
             callId = nil
             leave()
@@ -1059,7 +1202,11 @@ extension CallManager {
         }
         ringtone?.stop()
         ringtone = nil
+        if let eventId = incoming?.eventId {
+            handledRings = Array((handledRings + [eventId]).suffix(20))
+        }
         incoming = nil
+        ringAccount = nil
     }
 }
 

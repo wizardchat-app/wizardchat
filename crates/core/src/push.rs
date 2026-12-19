@@ -2,7 +2,7 @@ use matrix_sdk::cross_process_lock::CrossProcessLockConfig;
 use matrix_sdk::ruma::{
     api::client::{
         filter::{FilterDefinition, RoomEventFilter},
-        push::{set_pushrule, PusherIds, PusherInit, PusherKind},
+        push::{delete_pushrule, set_pushrule, PusherIds, PusherInit, PusherKind},
         sync::sync_events,
     },
     events::{
@@ -12,7 +12,7 @@ use matrix_sdk::ruma::{
     presence::PresenceState,
     push::{
         Action, EventMatchConditionData, HttpPusherData, NewConditionalPushRule, NewPushRule,
-        PushCondition, PushFormat, Tweak,
+        PushCondition, PushFormat, RuleKind, Tweak,
     },
     serde::Raw,
     EventId, MilliSecondsSinceUnixEpoch, UserId,
@@ -84,25 +84,25 @@ impl WizardClient {
         if let Err(error) = self.add_ring_push_rule().await {
             tracing::warn!("couldn't add the push rule for calls: {error}");
         }
-        if let Err(error) = self.add_reference_push_rule().await {
-            tracing::warn!("couldn't add the push rule for poll answers: {error}");
+        if let Err(error) = self.remove_reference_push_rule().await {
+            tracing::warn!("couldn't remove the old push rule for references: {error}");
         }
         Ok(())
     }
 
-    async fn add_reference_push_rule(&self) -> Result<()> {
-        let rule = NewConditionalPushRule::new(
-            REFERENCE_PUSH_RULE.to_owned(),
-            vec![PushCondition::EventMatch(EventMatchConditionData::new(
-                "content.m\\.relates_to.rel_type".to_owned(),
-                "m.reference".to_owned(),
-            ))],
-            vec![],
-        );
-        self.sdk()
-            .send(set_pushrule::v3::Request::new(NewPushRule::Override(rule)))
-            .await?;
-        Ok(())
+    async fn remove_reference_push_rule(&self) -> Result<()> {
+        let request =
+            delete_pushrule::v3::Request::new(RuleKind::Override, REFERENCE_PUSH_RULE.to_owned());
+        match self.sdk().send(request).await {
+            Ok(_) => Ok(()),
+            Err(error)
+                if error.client_api_error_kind()
+                    == Some(&matrix_sdk::ruma::api::error::ErrorKind::NotFound) =>
+            {
+                Ok(())
+            }
+            Err(error) => Err(error.into()),
+        }
     }
 
     async fn add_ring_push_rule(&self) -> Result<()> {
@@ -261,7 +261,10 @@ impl WizardClient {
                     .or_else(|| self.sdk().get_room(room_id));
                 return Ok(self.filtered_event(room, &event_id, &own_user).await);
             }
-            _ => return Ok(None),
+            NotificationStatus::EventRedacted => return Ok(None),
+            NotificationStatus::EventNotFound => {
+                return Err(Error::Sdk("the pushed event wasn't found".into()))
+            }
         };
         let raw = match &item.raw_event {
             RawNotificationEvent::Timeline(raw) => raw,
@@ -281,7 +284,7 @@ impl WizardClient {
             .get_room(room_id)
             .or_else(|| client.get_room(room_id))
         else {
-            return Ok(None);
+            return Err(Error::Sdk("the pushed event's room isn't known".into()));
         };
         let kind = raw.get_field::<String>("type").ok().flatten();
         if kind.as_deref().is_some_and(is_call_notification) {
