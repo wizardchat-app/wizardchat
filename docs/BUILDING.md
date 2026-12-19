@@ -45,10 +45,11 @@ with the GitLab release. A next release:
   `tauri.linux.conf.json` installs to `/usr/lib/wizardchat` (the binary finds it through an rpath, so the tarball and
   Flatpak use the same layout)
 - repackages the Linux tarball as a Flatpak bundle on the GNOME runtime (`packaging/flatpak/`, x86_64 only), which
-  installs the runtime from Flathub and doesn't check for updates. The tarball carries the AppStream metainfo with this
-  release in it, and `package-linux.mjs` fills the tarball's url and sha256 into the manifest, which the Flatpak is
-  built from and which is published with the release as the one for Flathub. Its `x-checker-data` follows the stable
-  update feed, so Flathub's bot opens a pull request for every stable release
+  installs the runtime from Flathub and doesn't check for updates. The tarball carries the AppStream metainfo with
+  this release in it and the Flatpak's desktop file in `flatpak/` (outside `usr/`, which the AUR package installs as
+  is), and `package-linux.mjs` fills the tarball's url and sha256 into the manifest, which the Flatpak is built from
+  and which is published with the release as the one for Flathub. Its `x-checker-data` follows the stable update feed,
+  so Flathub's bot opens a pull request for every stable release
 - builds two signed Android APKs (arm64) and lists them with the installers, for people who don't use Google Play: the
   `gplay` flavor (`WizardChat_<version>_arm64.apk`) and the `fdroid` flavor without Google code
   (`WizardChat_<version>_arm64_foss.apk`). Both also go to a fixed link per channel

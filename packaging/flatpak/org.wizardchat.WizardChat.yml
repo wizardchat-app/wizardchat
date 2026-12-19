@@ -29,12 +29,10 @@ modules:
           url: https://gitlab.com/api/v4/projects/wizardchat%2Fwizardchat/packages/generic/wizardchat-desktop/stable/latest.json
           version-query: .version
           url-query: .downloads.tarball
-      - type: file
-        path: org.wizardchat.WizardChat.desktop
     build-commands:
       - install -Dm755 usr/bin/* /app/bin/wizardchat
       - cp -r usr/lib/wizardchat /app/lib/wizardchat
-      - install -Dm644 org.wizardchat.WizardChat.desktop -t /app/share/applications
+      - install -Dm644 flatpak/$FLATPAK_ID.desktop -t /app/share/applications
       - install -Dm644 usr/share/metainfo/$FLATPAK_ID.metainfo.xml -t /app/share/metainfo
       - install -Dm644 usr/share/icons/hicolor/32x32/apps/wizardchat-desktop.png /app/share/icons/hicolor/32x32/apps/$FLATPAK_ID.png
       - install -Dm644 usr/share/icons/hicolor/128x128/apps/wizardchat-desktop.png /app/share/icons/hicolor/128x128/apps/$FLATPAK_ID.png

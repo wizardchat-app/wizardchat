@@ -53,6 +53,11 @@ const metainfo = readFileSync('packaging/flatpak/org.wizardchat.WizardChat.metai
   .replace(/<release [^>]*\/>/, `<release version="${version}" date="${date}"/>`);
 mkdirSync(join(stage, 'usr/share/metainfo'), { recursive: true });
 writeFileSync(join(stage, 'usr/share/metainfo/org.wizardchat.WizardChat.metainfo.xml'), metainfo);
+mkdirSync(join(stage, 'flatpak'));
+cpSync(
+  'packaging/flatpak/org.wizardchat.WizardChat.desktop',
+  join(stage, 'flatpak/org.wizardchat.WizardChat.desktop')
+);
 const bin = join(stage, 'usr/bin');
 for (const name of readdirSync(bin)) {
   const file = join(bin, name);
@@ -62,7 +67,7 @@ for (const name of readdirSync(bin)) {
 }
 
 const tarball = join(out, `wizardchat-${version}-linux-x86_64.tar.gz`);
-execFileSync('tar', ['-czf', tarball, '-C', stage, 'usr', 'LICENSE']);
+execFileSync('tar', ['-czf', tarball, '-C', stage, 'usr', 'flatpak', 'LICENSE']);
 rmSync(stage, { recursive: true });
 
 const sha256 = createHash('sha256').update(readFileSync(tarball)).digest('hex');
