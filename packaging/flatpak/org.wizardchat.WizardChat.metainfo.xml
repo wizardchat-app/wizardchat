@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- CI fills in the release and adds this to the Linux tarball (docs/BUILDING.md) -->
+<component type="desktop-application">
+  <id>org.wizardchat.WizardChat</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>AGPL-3.0-only</project_license>
+  <name>WizardChat</name>
+  <summary>Simple, secure, magical Matrix client</summary>
+  <developer id="org.wizardchat">
+    <name>WizardChat</name>
+  </developer>
+  <description>
+    <p>
+      WizardChat is an end-to-end encrypted, open source Matrix client. Chat with friends and communities on any
+      Matrix server, on your desktop, in your browser and on your phone.
+    </p>
+    <ul>
+      <li>End-to-end encryption, with device verification and key backup</li>
+      <li>Direct messages and Spaces</li>
+      <li>Custom roles with colours and icons, and fine-grained permissions</li>
+      <li>Voice and video calls with screen sharing, push-to-talk and Watch Together</li>
+      <li>Threads, replies, reactions, edits and pinned messages</li>
+      <li>Custom stickers and emojis, GIFs, voice messages, polls and location sharing</li>
+      <li>Link previews and message search</li>
+      <li>Sign in with SSO, OAuth or a QR code, and use multiple accounts</li>
+      <li>A range of dark and light themes</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">org.wizardchat.WizardChat.desktop</launchable>
+  <screenshots>
+    <screenshot type="default">
+      <image>https://gitlab.com/wizardchat/wizardchat-site/-/raw/main/assets/wizardchat-screenshot-light.png</image>
+      <caption>A community space with its rooms and members</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://gitlab.com/wizardchat/wizardchat-site/-/raw/main/assets/wizardchat-screenshot-dark.png</image>
+      <caption>The same space in a dark theme</caption>
+    </screenshot>
+  </screenshots>
+  <url type="homepage">https://wizardchat.org</url>
+  <url type="bugtracker">https://gitlab.com/wizardchat/wizardchat/-/issues</url>
+  <url type="vcs-browser">https://gitlab.com/wizardchat/wizardchat</url>
+  <url type="translate">https://hosted.weblate.org/engage/wizardchat/</url>
+  <url type="contact">https://matrix.to/#/#wizardchat-app:matrix.org</url>
+  <keywords>
+    <keyword>Matrix</keyword>
+    <keyword>Chat</keyword>
+    <keyword>Messenger</keyword>
+  </keywords>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
+  <content_rating type="oars-1.1">
+    <content_attribute id="social-chat">intense</content_attribute>
+    <content_attribute id="social-audio">intense</content_attribute>
+    <content_attribute id="social-contacts">intense</content_attribute>
+    <content_attribute id="social-location">intense</content_attribute>
+  </content_rating>
+  <releases>
+    <release version="0.0.0" date="2026-01-01"/>
+  </releases>
+</component>

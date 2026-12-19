@@ -2,6 +2,7 @@
 //! installed when the user clicks the update button. Releases are ordered by build number. An install
 //! keeps the channel it starts with: stable when it's no newer than the stable release, next otherwise.
 //! The Linux tarball and Arch package can't install updates, so there the button opens the release.
+//! Flatpaks update through Flathub and don't check at all.
 
 use crate::rt::AppHandle;
 use std::{
@@ -156,7 +157,7 @@ async fn first_channel(app: &AppHandle, path: &Path) -> Option<Channel> {
 }
 
 pub fn start(app: AppHandle) {
-    if cfg!(debug_assertions) || !has_pubkey(&app) {
+    if cfg!(debug_assertions) || !has_pubkey(&app) || Path::new("/.flatpak-info").exists() {
         return;
     }
     let path: PathBuf = app

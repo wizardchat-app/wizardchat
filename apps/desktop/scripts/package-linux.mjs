@@ -1,10 +1,18 @@
 // Packages the Linux release after `npm run desktop:release` in CI: signs the deb and rpm for the
-// updater, builds the tarball from the deb's files and writes its PKGBUILD. Tauri marks the binary
+// updater, builds the tarball from the deb's files and writes its PKGBUILD and Flatpak manifest. Tauri marks the binary
 // in each package with its type, which tells the updater how to install; the tarball's binary is
 // unmarked, so the app only points to the new release there. See docs/BUILDING.md.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const { version, buildNumber } = JSON.parse(readFileSync('package.json', 'utf8'));
@@ -36,6 +44,15 @@ const stage = join(out, 'stage');
 rmSync(out, { recursive: true, force: true });
 cpSync(join(deb.replace(/\.deb$/, ''), 'data'), stage, { recursive: true });
 cpSync('LICENSE', join(stage, 'LICENSE'));
+const notes = `whatsnew/${version}.md`;
+const date =
+  (existsSync(notes) && readFileSync(notes, 'utf8').match(/^date:\s*(\d{4}-\d{2}-\d{2})/m)?.[1]) ||
+  new Date().toISOString().slice(0, 10);
+const metainfo = readFileSync('packaging/flatpak/org.wizardchat.WizardChat.metainfo.xml', 'utf8')
+  .replace(/^<!--.*-->\n/m, '')
+  .replace(/<release [^>]*\/>/, `<release version="${version}" date="${date}"/>`);
+mkdirSync(join(stage, 'usr/share/metainfo'), { recursive: true });
+writeFileSync(join(stage, 'usr/share/metainfo/org.wizardchat.WizardChat.metainfo.xml'), metainfo);
 const bin = join(stage, 'usr/bin');
 for (const name of readdirSync(bin)) {
   const file = join(bin, name);
@@ -56,4 +73,12 @@ const pkgbuild = readFileSync('packaging/aur/wizardchat-bin/PKGBUILD', 'utf8')
   .replace(/^pkgver=.*$/m, `pkgver=${version}.${buildNumber % 100}`)
   .replace(/^sha256sums=.*$/m, `sha256sums=('${sha256}')`);
 writeFileSync(join(out, 'PKGBUILD'), pkgbuild);
-console.log(`packaged ${tarball} and its PKGBUILD`);
+const manifest = readFileSync('packaging/flatpak/org.wizardchat.WizardChat.yml', 'utf8')
+  .replace(/^#.*\n/, '')
+  .replace(
+    /^(\s+url: .*\/wizardchat-desktop\/)v0\.0\.0\/wizardchat-0\.0\.0-/m,
+    `$1${tag}/wizardchat-${version}-`
+  )
+  .replace(/^(\s+sha256: ).*$/m, `$1${sha256}`);
+writeFileSync(join(out, 'org.wizardchat.WizardChat.yml'), manifest);
+console.log(`packaged ${tarball}, its PKGBUILD and Flatpak manifest`);

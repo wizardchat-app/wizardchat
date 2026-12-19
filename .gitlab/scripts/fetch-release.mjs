@@ -18,7 +18,7 @@ const places = [
   [/-setup\.exe(\.sig)?$/, 'target/x86_64-pc-windows-msvc/release/bundle/nsis'],
   [/\.deb(\.sig)?$/, `${bundle}/deb`],
   [/\.rpm(\.sig)?$/, `${bundle}/rpm`],
-  [/-linux-x86_64\.tar\.gz$|^PKGBUILD$/, `${bundle}/tarball`],
+  [/-linux-x86_64\.tar\.gz$|^PKGBUILD$|^org\.wizardchat\.WizardChat\.yml$/, `${bundle}/tarball`],
   [/\.pkg\.tar\.zst$/, `${bundle}/arch`],
   [/\.flatpak$/, `${bundle}/flatpak`],
   [/\.apk$/, 'target/android'],
