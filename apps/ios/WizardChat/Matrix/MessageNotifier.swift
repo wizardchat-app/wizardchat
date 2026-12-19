@@ -81,7 +81,7 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
         try? await UNUserNotificationCenter.current().add(request)
     }
 
-    func notifyMissedCall(_ call: IncomingCall) {
+    func notifyMissedCall(_ call: IncomingCall, userId: String? = nil) {
         guard let prefs, prefs.notificationBanners || prefs.notificationSounds,
               call.roomId != activeRoomId else { return }
         if let room = roomList?.room(id: call.roomId), roomList?.notificationMode(of: room) == .mute { return }
@@ -90,7 +90,7 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
         content.body = L10n.format("call.missedFrom", call.senderName ?? call.sender)
         content.threadIdentifier = call.roomId
         var info = ["roomId": call.roomId]
-        if let userId = roomList?.client.userId { info["userId"] = userId }
+        if let userId = userId ?? roomList?.client.userId { info["userId"] = userId }
         content.userInfo = info
         if prefs.notificationSounds { content.sound = .default }
         let request = UNNotificationRequest(identifier: "\(info["userId"] ?? "")|missed|\(call.eventId)",

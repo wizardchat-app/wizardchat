@@ -52,11 +52,26 @@ if [ -n "$IOS_DISTRIBUTION_P12" ]; then
     /usr/libexec/PlistBuddy -c "Add :provisioningProfiles:$(basename "$profile" .mobileprovision) string $name" "$options"
   done
 
+  NSE_ENTITLEMENTS=WizardChatNotifications/WizardChatNotifications.entitlements
+  security cms -D -i "$apple/profiles/$PREFIX.ios.notifications.mobileprovision" > "$apple/profile.plist"
+  if /usr/libexec/PlistBuddy -c "Print :Entitlements:com.apple.developer.usernotifications.filtering" \
+    "$apple/profile.plist" > /dev/null 2>&1; then
+    NSE_ENTITLEMENTS="WizardChatNotifications/WizardChatNotifications+Filtering.entitlements"
+    echo "$PREFIX.ios.notifications: notification filtering on"
+  else
+    echo "WARNING: the $PREFIX.ios.notifications profile lacks com.apple.developer.usernotifications.filtering." \
+      "Building without it: skipped pushes show as quiet notifications and calls don't ring on the lock screen." \
+      "Turn on Notification (NSE) Filtering for that App ID in the developer portal."
+  fi
+
   # Archive unsigned and sign ad hoc with the entitlements; the export signs for the App Store with the profiles
   xcodebuild -project WizardChat.xcodeproj -scheme WizardChat -configuration Release \
     -destination generic/platform=iOS -derivedDataPath build -archivePath build/WizardChat.xcarchive \
     CODE_SIGNING_ALLOWED=NO -quiet archive
   APP=build/WizardChat.xcarchive/Products/Applications/WizardChat.app
+  if [ "$NSE_ENTITLEMENTS" = WizardChatNotifications/WizardChatNotifications.entitlements ]; then
+    /usr/libexec/PlistBuddy -c "Set :WZNotificationFiltering NO" "$APP/PlugIns/WizardChatNotifications.appex/Info.plist"
+  fi
   sign() {
     if [ -n "$2" ]; then
       sed "s/\$(WZ_APP_GROUP)/$APP_GROUP/" "$2" > "$apple/signing.entitlements"
@@ -69,7 +84,7 @@ if [ -n "$IOS_DISTRIBUTION_P12" ]; then
     if [ -e "$framework" ]; then sign "$framework"; fi
   done
   sign "$APP/PlugIns/WizardChatWidgets.appex"
-  sign "$APP/PlugIns/WizardChatNotifications.appex" WizardChatNotifications/WizardChatNotifications.entitlements
+  sign "$APP/PlugIns/WizardChatNotifications.appex" "$NSE_ENTITLEMENTS"
   sign "$APP/PlugIns/WizardChatShare.appex" WizardChatShare/WizardChatShare.entitlements
   sign "$APP" WizardChat/WizardChat.entitlements
   codesign -d --entitlements - "$APP" | grep -q "$APP_GROUP"
@@ -87,7 +102,7 @@ if [ -n "$IOS_DISTRIBUTION_P12" ]; then
 else
   xcodebuild -project WizardChat.xcodeproj -scheme WizardChat -configuration Release \
     -destination generic/platform=iOS -derivedDataPath build \
-    CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= -quiet build
+    CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= WZ_NSE_FILTERING=NO -quiet build
   APP=build/Build/Products/Release-iphoneos/WizardChat.app
 fi
 

@@ -1281,8 +1281,12 @@ async fn scan_unread(room: &Room, mention_limit: usize) -> Option<UnreadScan> {
             continue;
         }
         // Thread replies count on their thread (scan_threads), which has its own read state.
-        // Edits aren't new messages, and an edit of a thread reply can't take a main receipt
-        if matches!(rel_type, Some("m.thread" | "m.replace")) {
+        // Edits aren't new messages, and an edit of a thread reply can't take a main receipt.
+        // References and annotations (poll votes, reactions) aren't messages even undecrypted
+        if matches!(
+            rel_type,
+            Some("m.thread" | "m.replace" | "m.reference" | "m.annotation")
+        ) {
             continue;
         }
         let actions = match actions {
@@ -1343,8 +1347,9 @@ fn is_muted(room: &Room) -> bool {
 }
 
 /// Unread counts the way the room list shows them: notifying messages after the read marker
-/// (none for muted rooms) and mentions, whatever the room's notification mode. The server can't read encrypted messages, so its count is only a
-/// floor there; when the marker isn't loaded, the SDK's own count stands in.
+/// (none for muted rooms) and mentions, whatever the room's notification mode. The server can't
+/// read encrypted messages and counts poll votes and other references there, so its count only
+/// stands in when the marker isn't loaded.
 async fn unread_counts(room: &Room, threads: &[ThreadScan]) -> Option<UnreadCounts> {
     if room.state() != RoomState::Joined {
         return None;
@@ -1363,26 +1368,20 @@ async fn unread_counts(room: &Room, threads: &[ThreadScan]) -> Option<UnreadCoun
     };
     let server_counts = room.unread_notification_counts();
     let server = server_counts.notification_count;
-    let encrypted = room.encryption_state().is_encrypted();
     let fallback = server.max(room.num_unread_notifications());
     if room.num_unread_messages() == 0 && room.read_receipts().latest_active.is_some() {
         return Some(UnreadCounts {
-            notifications: match (muted, encrypted) {
-                (true, _) => 0,
-                (false, true) => server.max(thread_notifying),
-                (false, false) => thread_notifying,
-            },
+            notifications: if muted { 0 } else { thread_notifying },
             mentions: thread_mentions,
             messages: 0,
         });
     }
     let scan = scan_unread(room, MAX_SCANNED_EVENTS).await?;
     Some(UnreadCounts {
-        notifications: match (muted, scan.boundary_found, encrypted) {
-            (true, _, _) => 0,
-            (false, true, false) => scan.count + thread_notifying,
-            (false, true, true) => (scan.count + thread_notifying).max(server),
-            (false, false, _) => fallback.max(scan.count + thread_notifying),
+        notifications: match (muted, scan.boundary_found) {
+            (true, _) => 0,
+            (false, true) => scan.count + thread_notifying,
+            (false, false) => fallback.max(scan.count + thread_notifying),
         },
         messages: if scan.boundary_found {
             scan.messages

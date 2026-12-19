@@ -3,5 +3,13 @@
 WZ_TEAM = CF8GA2ZP6S
 WZ_BUNDLE_PREFIX = org.wizardchat
 WZ_APP_GROUP = group.$(WZ_BUNDLE_PREFIX).app
+// Apple's notification filtering entitlement, granted to the official team only: lets the notification extension
+// drop pushes and hand calls to CallKit. Set WZ_NSE_FILTERING = NO in Local.xcconfig if signing fails because
+// the profile lacks it.
+WZ_NSE_FILTERING_CF8GA2ZP6S = YES
+WZ_NSE_FILTERING = $(WZ_NSE_FILTERING_$(WZ_TEAM))
+WZ_NSE_ENTITLEMENTS_YES = WizardChatNotifications/WizardChatNotifications+Filtering.entitlements
+WZ_NSE_ENTITLEMENTS_NO = WizardChatNotifications/WizardChatNotifications.entitlements
+WZ_NSE_ENTITLEMENTS_ = $(WZ_NSE_ENTITLEMENTS_NO)
 
 #include? "Local.xcconfig"

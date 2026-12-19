@@ -4,14 +4,14 @@ import UIKit
 @main
 struct WizardChatApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-    @StateObject private var session = MatrixSession()
-    @StateObject private var prefs = AppPreferences()
-    @StateObject private var notifier = MessageNotifier()
-    @StateObject private var calls = CallManager()
-    @StateObject private var recentEmoji = RecentEmoji()
-    @StateObject private var verificationRequests = VerificationRequests()
-    @StateObject private var presence = PresenceStore()
-    @StateObject private var roles = RoleStore()
+    @StateObject private var session = AppServices.session
+    @StateObject private var prefs = AppServices.prefs
+    @StateObject private var notifier = AppServices.notifier
+    @StateObject private var calls = AppServices.calls
+    @StateObject private var recentEmoji = AppServices.recentEmoji
+    @StateObject private var verificationRequests = AppServices.verificationRequests
+    @StateObject private var presence = AppServices.presence
+    @StateObject private var roles = AppServices.roles
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.scenePhase) private var scenePhase
@@ -81,8 +81,10 @@ struct WizardChatApp: App {
                     transaction.disablesAnimations = true
                 }
             }
-            .task(id: session.state == .loggedIn ? session.userId : nil) { await onLoginChanged() }
-            .onChange(of: notifier.accountToOpen) { _, _ in openNotificationAccount() }
+            .task(id: session.state == .loggedIn ? session.userId : nil) {
+                await AppServices.loginChanged(active: scenePhase == .active)
+            }
+            .onChange(of: notifier.accountToOpen) { _, _ in AppServices.openNotificationAccount() }
         }
         .onChange(of: scenePhase) { _, phase in
             switch phase {
@@ -108,12 +110,32 @@ struct WizardChatApp: App {
             Task { await session.applyPresence(prefs.ownPresence(active: scenePhase == .active)) }
         }
     }
+}
 
-    private func onLoginChanged() async {
+@MainActor
+enum AppServices {
+    static let session = MatrixSession()
+    static let prefs = AppPreferences()
+    static let notifier = MessageNotifier()
+    static let calls = CallManager()
+    static let recentEmoji = RecentEmoji()
+    static let verificationRequests = VerificationRequests()
+    static let presence = PresenceStore()
+    static let roles = RoleStore()
+    private static var startedFor: String?
+
+    static func loginChanged(active: Bool) async {
+        let userId = session.state == .loggedIn ? session.userId : nil
+        // A call woke the app in the background and already started this account
+        if userId != nil, userId == startedFor { return }
+        let started = startedFor != nil
+        startedFor = userId
         prefs.loadChatBackground(for: session.state == .loggedIn ? session.userId : nil)
         notifier.stop()
-        calls.stopWatchingIncoming()
-        calls.leave()
+        if started {
+            calls.stopWatchingIncoming()
+            calls.leave()
+        }
         recentEmoji.stop()
         verificationRequests.stop()
         MemberDirectory.shared.reset()
@@ -136,19 +158,19 @@ struct WizardChatApp: App {
             Task { await session?.saveSyncedSettings(settings) }
         }
         if let client = session.client { prefs.watchSynced(client) }
-        await session.applyPresence(prefs.ownPresence(active: scenePhase == .active))
+        await session.applyPresence(prefs.ownPresence(active: active))
         await presence.start(session.client, userId: session.userId)
-        await session.applyPresence(prefs.ownPresence(active: scenePhase == .active))
+        await session.applyPresence(prefs.ownPresence(active: active))
         if let client = session.client {
             let notifier = notifier
-            calls.watchIncoming(client, session: session) { [weak notifier] call in notifier?.notifyMissedCall(call) }
+            calls.watchIncoming(client, session: session) { call in notifier.notifyMissedCall(call) }
             recentEmoji.start(client: client)
             verificationRequests.start(client: client)
         }
     }
 
     @discardableResult
-    private func openNotificationAccount() -> Bool {
+    static func openNotificationAccount() -> Bool {
         guard let userId = notifier.accountToOpen else { return false }
         guard session.state == .loggedIn, session.userId != userId else {
             if session.userId == userId { notifier.accountToOpen = nil }

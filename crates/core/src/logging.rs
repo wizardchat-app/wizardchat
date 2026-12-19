@@ -6,6 +6,14 @@ pub const LOG_FILTER: &str = "info,matrix_sdk_base::room::display_name=error,mat
 #[cfg(not(target_arch = "wasm32"))]
 pub use file::start_log_file;
 
+pub fn app_line(category: &str, warning: bool, message: &str) {
+    if warning {
+        tracing::warn!(target: "wizardchat::app", "{category}: {message}");
+    } else {
+        tracing::info!(target: "wizardchat::app", "{category}: {message}");
+    }
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 mod file {
     use std::{

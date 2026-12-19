@@ -35,6 +35,7 @@ object Push {
     private const val READ_CHECK_TIMEOUT_MS = 8_000L
     private const val REGISTER_TIMEOUT_MS = 30_000L
     private const val TAG = "Push"
+    private const val RULES_VERSION = 2
 
     private val mutex = Mutex()
     private val registered
@@ -59,7 +60,7 @@ object Push {
 
     private suspend fun register(stored: StoredSession, pushkey: String, gateway: String) {
         val userId = stored.session.userId
-        val current = "$pushkey|$gateway"
+        val current = "$pushkey|$gateway|$RULES_VERSION"
         val previous = registered.getString(userId, null)
         if (previous == current) return
         try {

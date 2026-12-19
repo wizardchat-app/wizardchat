@@ -45,6 +45,11 @@ final class CallKitController: NSObject {
         }
     }
 
+    func reportEndedRing(caller: String, video: Bool, reason: CXCallEndedReason) async {
+        let id = UUID()
+        if await reportIncoming(id, caller: caller, video: video) { reportEnded(id, reason: reason) }
+    }
+
     func start(_ id: UUID, name: String, video: Bool) {
         let action = CXStartCallAction(call: id, handle: CXHandle(type: .generic, value: name))
         action.isVideo = video
