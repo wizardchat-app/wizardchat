@@ -2093,7 +2093,7 @@
       "setupButton": "Verschlüsselung einrichten",
       "skip": "Vorerst überspringen",
       "skipConfirmTitle": "Verifizierung überspringen?",
-      "skipConfirmBody": "Diese Sitzung kann keine neuen verschlüsselten Nachrichten lesen. Du kannst später über das Warnsymbol in der Titelleiste verifizieren.",
+      "skipConfirmBody": "Diese Sitzung kann keine neuen verschlüsselten Nachrichten lesen. Du kannst diese Sitzung später in den Einstellungen verifizieren.",
       "skipConfirm": "Trotzdem überspringen",
       "verified": "Diese Sitzung ist jetzt verifiziert.",
       "invalidKey": "Dieser Wiederherstellungsschlüssel passt nicht zu deinem Konto.",

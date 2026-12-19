@@ -2093,7 +2093,7 @@
       "setupButton": "Set up encryption",
       "skip": "Skip for now",
       "skipConfirmTitle": "Skip verification?",
-      "skipConfirmBody": "This session won't be able to read new encrypted messages. You can verify later from the warning icon in the title bar.",
+      "skipConfirmBody": "This session won't be able to read new encrypted messages. You can verify this session later in Settings.",
       "skipConfirm": "Skip anyway",
       "verified": "This session is now verified.",
       "invalidKey": "That recovery key doesn't match your account.",
