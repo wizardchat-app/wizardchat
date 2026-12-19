@@ -33,7 +33,7 @@ import org.wizardchat.android.WizardApplication
 import org.wizardchat.android.matrix.rtc.WatchTogether
 import org.wizardchat.android.ui.PhIcon
 import org.wizardchat.android.ui.Spinner
-import org.wizardchat.android.ui.WizardSheet
+import org.wizardchat.android.ui.VideoSheet
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
 import org.wizardchat.android.ui.tr
@@ -92,7 +92,7 @@ fun YouTubeConsentDialog(onPlay: () -> Unit, onDismiss: () -> Unit) {
 fun YouTubeEmbedSheet(video: YouTubeVideo, onDismiss: () -> Unit) {
     val uriHandler = LocalUriHandler.current
     var loading by remember { mutableStateOf(true) }
-    WizardSheet(onDismiss, containerColor = Color.Black) {
+    VideoSheet(onDismiss) {
         Row(
             Modifier.fillMaxWidth().padding(start = WZ.Space.space4, end = WZ.Space.space2),
             verticalAlignment = Alignment.CenterVertically,

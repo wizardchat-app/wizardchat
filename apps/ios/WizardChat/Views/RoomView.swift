@@ -40,6 +40,7 @@ struct RoomView: View {
     @State private var stickToBottomForKeyboard = false
     @State private var composerTop: CGFloat = .infinity
     @State private var keyboardTop: CGFloat = .infinity
+    @State private var composerLift: CGFloat = 0
     /// Space under the newest message. The list runs under the composer down to the bottom of
     /// the window, or to the top of the keyboard while it's open, so it's the distance from the
     /// composer's top to there.
@@ -235,6 +236,10 @@ struct RoomView: View {
                 }
             }
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { composerTop = $0 }
+            .offset(y: -composerLift)
+            .onPreferenceChange(ComposerLift.self) { lift in
+                withAnimation(.spring(duration: WZ.MotionDuration.slow)) { composerLift = lift }
+            }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { barWidth = $0 }
         .background(ChatBackgroundView().ignoresSafeArea())

@@ -522,7 +522,7 @@ private fun TabContent(
                     var dragged by remember { mutableFloatStateOf(0f) }
                     Box(
                         Modifier.fillMaxSize().railPan(
-                            canBegin = { it < 0 },
+                            canBegin = { it < 0 && !RoomSwipe.paused && !RoomSwipe.touchClaimed },
                             onStart = { dragged = 0f },
                             onDrag = { dragged += it },
                             onEnd = { velocity -> if (dragged < -threshold || velocity < -1000f) navigator.push(Route.Members(id)) },

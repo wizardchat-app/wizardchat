@@ -59,10 +59,12 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -97,7 +99,7 @@ fun WizardTopBar(
     collapsed: Boolean = false,
     onBack: (() -> Unit)? = null,
     backLabel: String? = null,
-    background: Color = theme.bgPrimary,
+    background: Color = LocalSheetColor.current ?: theme.bgPrimary,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     Column(modifier.fillMaxWidth().background(background).statusBarsPadding()) {
@@ -190,7 +192,7 @@ fun SheetTopBar(
     trailing: @Composable RowScope.() -> Unit = {},
     titleContent: (@Composable () -> Unit)? = null,
     statusBarPadding: Boolean = false,
-    color: Color = theme.bgPrimary,
+    color: Color = LocalSheetColor.current ?: theme.bgPrimary,
 ) {
     Row(
         Modifier
@@ -223,17 +225,36 @@ fun SheetTopBar(
 @Composable
 fun CloseButton(onClick: () -> Unit) = BarButton("x", tr("common.close"), onClick, tint = theme.textPrimary)
 
-/** A page that slides up over the current screen */
+val LocalSheetColor = compositionLocalOf<Color?> { null }
+
+/** A page that slides up over the current screen. Every sheet shares one background; title bars inside pick it up. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun WizardSheet(onDismiss: () -> Unit, containerColor: Color = theme.bgPrimary, content: @Composable ColumnScope.() -> Unit) {
+fun WizardSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) =
+    SheetFrame(onDismiss, theme.groupedBackground, null, content)
+
+@ExperimentalMaterial3Api
+@Composable
+fun WizardSheet(onDismiss: () -> Unit, state: SheetState, content: @Composable ColumnScope.() -> Unit) =
+    SheetFrame(onDismiss, theme.groupedBackground, state, content)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun VideoSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) =
+    SheetFrame(onDismiss, Color.Black, null, content)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SheetFrame(onDismiss: () -> Unit, color: Color, state: SheetState?, content: @Composable ColumnScope.() -> Unit) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = containerColor,
+        sheetState = state ?: rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = color,
         contentColor = theme.textPrimary,
     ) {
-        Column(Modifier.fillMaxWidth().nestedScroll(KeepFlingInSheet), content = content)
+        CompositionLocalProvider(LocalSheetColor provides color) {
+            Column(Modifier.fillMaxWidth().nestedScroll(KeepFlingInSheet), content = content)
+        }
     }
 }
 
@@ -254,7 +275,7 @@ data class MenuItem(
 
 @Composable
 fun WizardActionSheet(onDismiss: () -> Unit, items: List<MenuItem>, header: (@Composable () -> Unit)? = null) {
-    WizardSheet(onDismiss, containerColor = theme.bgSecondary) {
+    WizardSheet(onDismiss) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = WZ.Space.space6)) {
             header?.invoke()
             items.forEach { item ->

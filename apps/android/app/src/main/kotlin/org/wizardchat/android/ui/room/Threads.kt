@@ -79,7 +79,7 @@ fun ThreadListSheet(
 
     LaunchedEffect(mine) { load(more = false) }
 
-    WizardSheet(onDismiss, theme.bgSecondary) {
+    WizardSheet(onDismiss) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f)) {
             Box(Modifier.fillMaxWidth().height(WZ.Space.space11).padding(horizontal = WZ.Space.space3)) {
                 Text(

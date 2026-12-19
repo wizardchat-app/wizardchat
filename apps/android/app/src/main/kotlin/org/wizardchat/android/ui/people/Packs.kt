@@ -2,6 +2,8 @@ package org.wizardchat.android.ui.people
 
 import org.wizardchat.android.ui.ActionSheetHeader
 import org.wizardchat.android.ui.WizardActionSheet
+import org.wizardchat.android.ui.WizardSheet
+import androidx.compose.foundation.layout.fillMaxHeight
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -76,6 +78,21 @@ internal fun packDisplayName(content: JsonObject, key: String): String =
     (content["pack"] as? JsonObject)?.get("display_name").string ?: key.ifEmpty { L10n.format("room.settings.emojis.roomPack") }
 
 /** A room's custom emoji and sticker packs */
+@Composable
+internal fun RoomPacksSheet(roomId: String, onDismiss: () -> Unit) {
+    var editing by remember { mutableStateOf<Triple<String, JsonObject, Boolean>?>(null) }
+    WizardSheet(onDismiss) {
+        Box(Modifier.fillMaxHeight(0.9f)) {
+            val open = editing
+            if (open == null) {
+                RoomPacksScreen(roomId, onDismiss) { key, content, canEdit -> editing = Triple(key, content, canEdit) }
+            } else {
+                PackEditorScreen(roomId, open.first, open.second, open.third, onBack = { editing = null })
+            }
+        }
+    }
+}
+
 @Composable
 internal fun RoomPacksScreen(roomId: String, onBack: () -> Unit, onOpenPack: (key: String, content: JsonObject, canEdit: Boolean) -> Unit) {
     val session = LocalSession.current

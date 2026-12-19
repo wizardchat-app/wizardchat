@@ -4,6 +4,26 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.drawable.Drawable
 import androidx.compose.foundation.Image
+import kotlinx.coroutines.delay
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.Role
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -31,6 +51,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -56,6 +79,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.wizardchat.android.ui.WizardSearchField
+import org.wizardchat.android.ui.home.RoomSwipe
 import org.wizardchat.android.ui.CloseButton
 import org.wizardchat.android.LocalMedia
 import org.wizardchat.android.LocalPrefs
@@ -70,6 +94,7 @@ import org.wizardchat.android.ui.PhIcon
 import org.wizardchat.android.ui.SegmentedPicker
 import org.wizardchat.android.ui.Spinner
 import org.wizardchat.android.ui.WizardSheet
+import org.wizardchat.android.ui.home.claimsHorizontalSwipe
 import org.wizardchat.android.ui.room.AnimatedDrawable
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
@@ -102,7 +127,7 @@ fun MediaPicker(
     emojiOnly: Boolean = false,
 ) {
     var current by remember { mutableStateOf(tab) }
-    WizardSheet(onDismiss, theme.bgSecondary) {
+    WizardSheet(onDismiss) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(0.9f)) {
             Box(Modifier.fillMaxWidth().height(WZ.Space.space11).padding(horizontal = WZ.Space.space3)) {
                 if (!emojiOnly) {
@@ -144,11 +169,121 @@ fun MediaPicker(
 }
 
 @Composable
-internal fun EmojiGrid(packs: List<ImagePack>, unicodeOnly: Boolean = false, onPick: (String, PackImage?) -> Unit) {
-    var search by remember { mutableStateOf("") }
+fun MediaPickerPanel(
+    tab: MediaPickerTab,
+    onTabChange: (MediaPickerTab) -> Unit,
+    store: PacksStore,
+    onEmoji: (String, PackImage?) -> Unit,
+    onSticker: (PackImage) -> Unit,
+    onGif: suspend (GiphyGif) -> Unit,
+    onSearchFocus: (Boolean) -> Unit,
+    onBackspace: () -> Unit,
+    onManage: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var searching by remember { mutableStateOf(false) }
+    var search by remember(tab) { mutableStateOf("") }
+    val searchFocus = remember { FocusRequester() }
+    DisposableEffect(Unit) {
+        RoomSwipe.paused = true
+        onDispose {
+            RoomSwipe.paused = false
+            onSearchFocus(false)
+        }
+    }
+
+    fun stopSearching() {
+        searching = false
+        search = ""
+        onSearchFocus(false)
+    }
+
+    Column(modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().padding(top = WZ.Space.space2).height(56.dp).padding(horizontal = WZ.Space.space3),
+            horizontalArrangement = Arrangement.spacedBy(WZ.Space.space2),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (searching) {
+                WizardSearchField(
+                    search,
+                    { search = it },
+                    when (tab) {
+                        MediaPickerTab.emoji -> tr("composer.searchEmoji")
+                        MediaPickerTab.stickers -> tr("composer.searchStickers")
+                        MediaPickerTab.gif -> tr("composer.searchGifs")
+                    },
+                    Modifier.weight(1f).focusRequester(searchFocus).onFocusChanged { onSearchFocus(it.isFocused) },
+                    clearable = false,
+                )
+                LaunchedEffect(Unit) { runCatching { searchFocus.requestFocus() } }
+                PickerBarButton(tr("common.close"), false, ::stopSearching) { tint -> PhIcon("x", size = WZ.SizeIcon.md, tint = tint) }
+            } else {
+                PickerBarButton(tr("room.settings.emojis.title"), false, onManage) { tint -> PhIcon("pencil-simple", size = WZ.SizeIcon.md, tint = tint) }
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    IconSegmentedPicker(
+                        listOf(
+                            Triple(MediaPickerTab.emoji, "smiley", tr("common.emoji")),
+                            Triple(MediaPickerTab.stickers, "sticker", tr("room.settings.widgets.stickers")),
+                            Triple(MediaPickerTab.gif, "gif", tr("composer.gif")),
+                        ),
+                        tab,
+                        onTabChange,
+                    )
+                }
+                PickerBarButton(tr("common.search"), false, { searching = true }) { tint -> PhIcon("magnifying-glass", size = WZ.SizeIcon.md, tint = tint) }
+            }
+        }
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            when (tab) {
+                MediaPickerTab.emoji -> EmojiGrid(store.packs, search = search, onBackspace = onBackspace, onPick = onEmoji)
+                MediaPickerTab.stickers -> StickerGrid(store.packs, store.isLoading, search, onSticker)
+                MediaPickerTab.gif -> GifPicker(search, onGif)
+            }
+        }
+    }
+}
+
+@Composable
+private fun <T> IconSegmentedPicker(options: List<Triple<T, String, String>>, selected: T, onSelect: (T) -> Unit) {
+    SingleChoiceSegmentedButtonRow {
+        options.forEachIndexed { index, (value, icon, label) ->
+            SegmentedButton(
+                selected = selected == value,
+                onClick = { onSelect(value) },
+                shape = SegmentedButtonDefaults.itemShape(index, options.size),
+                colors = SegmentedButtonDefaults.colors(
+                    activeContainerColor = theme.bgPrimary,
+                    activeContentColor = theme.accent,
+                    inactiveContainerColor = theme.fill,
+                    inactiveContentColor = theme.textPrimary,
+                    activeBorderColor = theme.accent,
+                    inactiveBorderColor = theme.border,
+                ),
+                icon = {},
+                modifier = Modifier.semantics { contentDescription = label },
+            ) {
+                PhIcon(icon, size = WZ.SizeIcon.md, tint = if (selected == value) theme.accent else theme.textPrimary, modifier = Modifier.padding(horizontal = WZ.Space.space4))
+            }
+        }
+    }
+}
+
+@Composable
+internal fun EmojiGrid(
+    packs: List<ImagePack>,
+    unicodeOnly: Boolean = false,
+    search: String? = null,
+    onBackspace: (() -> Unit)? = null,
+    onPick: (String, PackImage?) -> Unit,
+) {
+    var ownSearch by remember { mutableStateOf("") }
+    val panel = search != null
+    val query = search ?: ownSearch
     val recentEmoji = RecentEmoji.shared
     val recent = recentEmoji.entries.filter { !unicodeOnly || it.url == null }
-    val customEmoji = packs.flatMap { pack -> pack.images.filter { it.emoticon } }
+    val emojiPacks = packs.mapNotNull { pack -> pack.images.filter { it.emoticon }.takeIf { it.isNotEmpty() }?.let { pack.name to it } }
+    val customEmoji = emojiPacks.flatMap { it.second }
     val gridState = rememberLazyGridState()
     val scope = rememberCoroutineScope()
     val groups = remember { Emoji.groups }
@@ -157,22 +292,35 @@ internal fun EmojiGrid(packs: List<ImagePack>, unicodeOnly: Boolean = false, onP
     fun rememberRecent(emoji: String) = recentEmoji.use(emoji, Emoji.labelOf(emoji))
     fun rememberRecent(image: PackImage) = recentEmoji.use(":${image.shortcode}:", image.shortcode, image.url)
 
-    // Grid positions of the group headers, for the jump bar
-    val headerIndex = HashMap<Int, Int>()
-    if (search.isEmpty()) {
+    val recentTitle = tr("composer.recentEmoji")
+    val customTitle = tr("composer.customEmoji")
+    val nav = ArrayList<PickerNavItem>()
+    val headerIndex = HashMap<String, Int>()
+    if (query.isEmpty()) {
         var index = 0
-        if (recent.isNotEmpty()) index += 1 + recent.size
-        if (customEmoji.isNotEmpty()) index += 1 + customEmoji.size
+        if (recent.isNotEmpty()) {
+            nav += PickerNavItem("recent", recentTitle, icon = "clock")
+            headerIndex["recent"] = index
+            index += 1 + recent.size
+        }
+        if (panel) {
+            emojiPacks.forEachIndexed { i, (name, images) ->
+                nav += PickerNavItem("p$i", name, thumb = images.first().url)
+                headerIndex["p$i"] = index
+                index += 1 + images.size
+            }
+        } else if (customEmoji.isNotEmpty()) {
+            index += 1 + customEmoji.size
+        }
         groups.forEach { group ->
-            headerIndex[group.index] = index
+            nav += PickerNavItem("g${group.index}", group.name, icon = group.icon)
+            headerIndex["g${group.index}"] = index
             index += 1 + all.count { it.g == group.index }
         }
     }
 
-    val recentTitle = tr("composer.recentEmoji")
-    val customTitle = tr("composer.customEmoji")
     Column(Modifier.fillMaxSize()) {
-        SearchBar(search, { search = it }, tr("composer.searchEmoji"))
+        if (!panel) SearchBar(ownSearch, { ownSearch = it }, tr("composer.searchEmoji"))
         Box(Modifier.weight(1f).fillMaxWidth()) {
             LazyVerticalGrid(
                 GridCells.Adaptive(44.dp),
@@ -181,12 +329,12 @@ internal fun EmojiGrid(packs: List<ImagePack>, unicodeOnly: Boolean = false, onP
                 contentPadding = PaddingValues(
                     start = WZ.Space.space4,
                     end = WZ.Space.space4,
-                    bottom = WZ.Space.space7 + if (search.isEmpty()) WZ.Space.space11 else 0.dp,
+                    bottom = if (panel) WZ.Space.space3 else WZ.Space.space7 + if (query.isEmpty()) WZ.Space.space11 else 0.dp,
                 ),
                 horizontalArrangement = Arrangement.spacedBy(WZ.Space.space2),
                 verticalArrangement = Arrangement.spacedBy(WZ.Space.space2),
             ) {
-                if (search.isEmpty()) {
+                if (query.isEmpty()) {
                     if (recent.isNotEmpty()) {
                         sectionHeader(recentTitle)
                         items(recent, key = { "r${it.emoji}" }) { entry ->
@@ -199,7 +347,12 @@ internal fun EmojiGrid(packs: List<ImagePack>, unicodeOnly: Boolean = false, onP
                             }
                         }
                     }
-                    if (customEmoji.isNotEmpty()) {
+                    if (panel) {
+                        emojiPacks.forEach { (name, images) ->
+                            sectionHeader(name)
+                            items(images) { image -> CustomCell(image) { rememberRecent(image); onPick(":${image.shortcode}:", image) } }
+                        }
+                    } else if (customEmoji.isNotEmpty()) {
                         sectionHeader(customTitle)
                         items(customEmoji) { image -> CustomCell(image) { rememberRecent(image); onPick(":${image.shortcode}:", image) } }
                     }
@@ -210,8 +363,8 @@ internal fun EmojiGrid(packs: List<ImagePack>, unicodeOnly: Boolean = false, onP
                         }
                     }
                 } else {
-                    val custom = customEmoji.filter { it.shortcode.contains(search, ignoreCase = true) }
-                    val results = all.filter { it.matches(search) }
+                    val custom = customEmoji.filter { it.shortcode.contains(query, ignoreCase = true) }
+                    val results = all.filter { it.matches(query) }
                     items(custom) { image -> CustomCell(image) { rememberRecent(image); onPick(":${image.shortcode}:", image) } }
                     items(results, key = { "e${it.e}" }) { emoji -> EmojiCell(emoji.e) { rememberRecent(emoji.e); onPick(emoji.e, null) } }
                     if (custom.isEmpty() && results.isEmpty()) {
@@ -226,7 +379,7 @@ internal fun EmojiGrid(packs: List<ImagePack>, unicodeOnly: Boolean = false, onP
                     }
                 }
             }
-            if (search.isEmpty()) {
+            if (!panel && query.isEmpty()) {
                 Row(
                     Modifier
                         .align(Alignment.BottomCenter)
@@ -242,7 +395,7 @@ internal fun EmojiGrid(packs: List<ImagePack>, unicodeOnly: Boolean = false, onP
                             Modifier
                                 .weight(1f)
                                 .heightIn(min = WZ.Space.space9)
-                                .clickable { headerIndex[group.index]?.let { scope.launch { gridState.animateScrollToItem(it) } } },
+                                .clickable { headerIndex["g${group.index}"]?.let { scope.launch { gridState.jumpTo(it) } } },
                             contentAlignment = Alignment.Center,
                         ) {
                             PhIcon(group.icon, size = WZ.SizeIcon.md, tint = theme.textMuted, contentDescription = group.name)
@@ -251,6 +404,122 @@ internal fun EmojiGrid(packs: List<ImagePack>, unicodeOnly: Boolean = false, onP
                 }
             }
         }
+        if (panel && query.isEmpty()) PickerNavBar(nav, gridState, headerIndex, onBackspace)
+    }
+}
+
+private suspend fun LazyGridState.jumpTo(index: Int) {
+    val near = 40
+    when {
+        index > firstVisibleItemIndex + near -> scrollToItem(index - near)
+        index < firstVisibleItemIndex - near -> scrollToItem(index + near)
+    }
+    animateScrollToItem(index)
+}
+
+internal class PickerNavItem(val id: String, val label: String, val icon: String? = null, val thumb: String? = null)
+
+@Composable
+private fun PickerNavBar(
+    items: List<PickerNavItem>,
+    gridState: LazyGridState,
+    headerIndex: Map<String, Int>,
+    onBackspace: (() -> Unit)? = null,
+) {
+    if (items.isEmpty() && onBackspace == null) return
+    val scope = rememberCoroutineScope()
+    val first by remember { derivedStateOf { gridState.firstVisibleItemIndex } }
+    val active = items.lastOrNull { (headerIndex[it.id] ?: Int.MAX_VALUE) <= first }?.id ?: items.firstOrNull()?.id
+    PickerBar(
+        trailing = onBackspace?.let {
+            {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.padding(end = WZ.Space.space2).width(1.dp).height(WZ.Space.space6).background(theme.border))
+                    BackspaceButton(it)
+                }
+            }
+        },
+    ) {
+        items.forEach { item ->
+            PickerBarButton(item.label, item.id == active, { headerIndex[item.id]?.let { scope.launch { gridState.jumpTo(it) } } }) { tint ->
+                val thumb = item.thumb
+                if (thumb != null) PackThumb(thumb, Modifier.size(WZ.Space.space7)) else PhIcon(item.icon ?: "smiley", size = WZ.SizeIcon.md, tint = tint)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun PickerBar(trailing: (@Composable () -> Unit)? = null, scrollable: Boolean = true, content: @Composable RowScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth().claimsHorizontalSwipe()) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(theme.border))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier
+                    .weight(1f)
+                    .then(if (scrollable) Modifier.horizontalScroll(rememberScrollState()) else Modifier)
+                    .padding(horizontal = WZ.Space.space4, vertical = WZ.Space.space2),
+                horizontalArrangement = Arrangement.spacedBy(WZ.Space.space2),
+                verticalAlignment = Alignment.CenterVertically,
+                content = content,
+            )
+            if (trailing != null) {
+                Box(Modifier.padding(end = WZ.Space.space4)) { trailing() }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BackspaceButton(onBackspace: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val current by rememberUpdatedState(onBackspace)
+    val label = tr("common.delete")
+    Box(
+        Modifier
+            .size(WZ.Space.space10)
+            .clip(CircleShape)
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown()
+                    current()
+                    val repeat = scope.launch {
+                        delay(400)
+                        while (true) {
+                            current()
+                            delay(60)
+                        }
+                    }
+                    waitForUpOrCancellation()
+                    repeat.cancel()
+                }
+            }
+            .semantics {
+                contentDescription = label
+                role = Role.Button
+                onClick { current(); true }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        PhIcon("backspace", size = WZ.SizeIcon.md, tint = theme.textMuted)
+    }
+}
+
+@Composable
+internal fun PickerBarButton(label: String, selected: Boolean, onClick: () -> Unit, content: @Composable (Color) -> Unit) {
+    Box(
+        Modifier
+            .size(WZ.Space.space10)
+            .clip(CircleShape)
+            .background(if (selected) theme.bgActive else Color.Transparent)
+            .clickable(onClick = onClick)
+            .semantics {
+                contentDescription = label
+                this.selected = selected
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        content(if (selected) theme.textPrimary else theme.textMuted)
     }
 }
 
@@ -287,17 +556,28 @@ private fun CustomCell(image: PackImage, onClick: () -> Unit) {
 }
 
 @Composable
-private fun StickerGrid(packs: List<ImagePack>, loading: Boolean, onPick: (PackImage) -> Unit) {
-    var search by remember { mutableStateOf("") }
+private fun StickerGrid(packs: List<ImagePack>, loading: Boolean, search: String? = null, onPick: (PackImage) -> Unit) {
+    var ownSearch by remember { mutableStateOf("") }
+    val panel = search != null
+    val query = search ?: ownSearch
+    val gridState = rememberLazyGridState()
     val stickerPacks = packs.mapNotNull { pack ->
         val images = pack.images.filter {
-            it.sticker && (search.isEmpty() || it.shortcode.contains(search, ignoreCase = true) ||
-                it.text.contains(search, ignoreCase = true))
+            it.sticker && (query.isEmpty() || it.shortcode.contains(query, ignoreCase = true) ||
+                it.text.contains(query, ignoreCase = true))
         }
         if (images.isEmpty()) null else pack.copy(images = images)
     }
+    val nav = ArrayList<PickerNavItem>()
+    val headerIndex = HashMap<String, Int>()
+    var index = 0
+    stickerPacks.forEachIndexed { i, pack ->
+        nav += PickerNavItem("s$i", pack.name, thumb = pack.images.first().url)
+        headerIndex["s$i"] = index
+        index += 1 + pack.images.size
+    }
     Column(Modifier.fillMaxSize()) {
-        SearchBar(search, { search = it }, tr("composer.searchStickers"))
+        if (!panel) SearchBar(ownSearch, { ownSearch = it }, tr("composer.searchStickers"))
         if (stickerPacks.isEmpty() && loading) {
             Column(
                 Modifier.fillMaxSize(),
@@ -325,7 +605,8 @@ private fun StickerGrid(packs: List<ImagePack>, loading: Boolean, onPick: (PackI
         } else {
             LazyVerticalGrid(
                 GridCells.Adaptive(84.dp),
-                Modifier.fillMaxSize(),
+                Modifier.weight(1f).fillMaxWidth(),
+                state = gridState,
                 contentPadding = PaddingValues(horizontal = WZ.Space.space5),
                 horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4),
                 verticalArrangement = Arrangement.spacedBy(WZ.Space.space4),
@@ -345,6 +626,7 @@ private fun StickerGrid(packs: List<ImagePack>, loading: Boolean, onPick: (PackI
                     }
                 }
             }
+            if (panel && query.isEmpty()) PickerNavBar(nav, gridState, headerIndex)
         }
     }
 }

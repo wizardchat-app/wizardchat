@@ -1,5 +1,6 @@
 package org.wizardchat.android.ui.composer
 
+import org.wizardchat.android.ui.people.RoomPacksSheet
 import android.Manifest
 import android.content.ClipboardManager
 import android.content.Context
@@ -9,6 +10,24 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
+import org.wizardchat.android.ui.home.claimsHorizontalSwipe
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.drop
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -59,6 +78,7 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -201,12 +221,15 @@ fun ComposerView(
     val draft = rememberTextFieldState()
     val attachments = remember { mutableStateListOf<PendingAttachment>() }
     val packStore = remember { PacksStore() }
+    var showPacks by remember { mutableStateOf(false) }
     val usedEmotes = remember { mutableStateMapOf<String, PackImage>() }
     val mentions = remember { HashMap<String, String>() }
     val roomLinks = remember { HashMap<String, String>() }
     var members by remember { mutableStateOf(listOf<Member>()) }
     var pickerTab by remember { mutableStateOf<MediaPickerTab?>(null) }
-    var plusMenu by remember { mutableStateOf(false) }
+    var pickerSearchFocused by remember { mutableStateOf(false) }
+    var pickerExtra by remember { mutableStateOf(0.dp) }
+    var attachOpen by remember { mutableStateOf(false) }
     var clipboardHasImages by remember { mutableStateOf(false) }
     var showPoll by remember { mutableStateOf(false) }
     var showLocation by remember { mutableStateOf(false) }
@@ -241,6 +264,50 @@ fun ComposerView(
 
     fun focus(on: Boolean) {
         if (on) runCatching { focusRequester.requestFocus() } else focusManager.clearFocus()
+    }
+
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val density = LocalDensity.current
+    val imeBottom = WindowInsets.ime.getBottom(density)
+    val navBottom = WindowInsets.navigationBars.getBottom(density)
+    var keyboardHeight by remember { mutableIntStateOf(composerDefaults.getInt("keyboardHeight", 0)) }
+    LaunchedEffect(imeBottom, navBottom) {
+        val height = imeBottom - navBottom
+        if (height > keyboardHeight) {
+            keyboardHeight = height
+            composerDefaults.edit().putInt("keyboardHeight", height).apply()
+        }
+    }
+    val keyboardUp by rememberUpdatedState(imeBottom > navBottom)
+    val fieldFocused by rememberUpdatedState(focused)
+    val panelOpen = pickerTab != null || attachOpen
+    LaunchedEffect(panelOpen) {
+        if (!panelOpen) return@LaunchedEffect
+        snapshotFlow { keyboardUp && fieldFocused }.drop(1).first { it }
+        pickerTab = null
+        attachOpen = false
+    }
+    LaunchedEffect(pickerTab == null) { if (pickerTab == null) pickerExtra = 0.dp }
+
+    fun openPicker(tab: MediaPickerTab) {
+        attachOpen = false
+        pickerTab = tab
+        keyboardController?.hide()
+    }
+
+    fun openAttach() {
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboardHasImages = clipboard.primaryClipDescription?.hasMimeType("image/*") == true
+        pickerTab = null
+        attachOpen = true
+        keyboardController?.hide()
+    }
+
+    fun showKeyboard() {
+        pickerTab = null
+        attachOpen = false
+        runCatching { focusRequester.requestFocus() }
+        keyboardController?.show()
     }
 
     fun setDraft(value: String) = draft.setTextAndPlaceCursorAtEnd(value)
@@ -529,12 +596,29 @@ fun ComposerView(
         sentSomething()
     }
 
+    fun deleteBackward() {
+        val current = draft.text.toString()
+        if (current.isEmpty()) return
+        val emote = Regex(Regex.escape(EMOTE_MARK) + ":[^:\\s]+:$").find(current)
+        val cut = emote?.range?.first ?: android.icu.text.BreakIterator.getCharacterInstance().run {
+            setText(current)
+            preceding(current.length).coerceAtLeast(0)
+        }
+        setDraft(current.substring(0, cut))
+    }
+
     fun insertEmoji(emoji: String, image: PackImage?) {
         if (image != null) usedEmotes[image.shortcode] = image
         setDraft(draft.text.toString() + if (image != null) markedEmote(image.shortcode) else emoji)
     }
 
     LaunchedEffect(room.id) { packStore.load(session, room.id) }
+    if (showPacks) {
+        RoomPacksSheet(room.id) {
+            showPacks = false
+            scope.launch { packStore.load(session, room.id) }
+        }
+    }
     LaunchedEffect(room.id) { members = timeline.members() }
     LaunchedEffect(room.id) {
         if (draft.text.isEmpty() && currentEditing == null) composerDefaults.getString(draftKey, null)?.let { setDraft(it) }
@@ -564,132 +648,128 @@ fun ComposerView(
         }
     }
 
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
-            .padding(horizontal = WZ.Space.space5)
-            .padding(top = WZ.Space.space2, bottom = WZ.Space.space4)
-            .animateContentSize(tween(WZ.MotionDuration.slow), alignment = Alignment.BottomStart),
-        verticalArrangement = Arrangement.spacedBy(WZ.Space.space3),
-    ) {
-        if (overlay == null && suggestions.isNotEmpty()) SuggestionList(suggestions, room, ::apply)
-        if (timeline.loadFailed) {
-            Notice(tr("timeline.loadFailed"), tr("common.retry")) { scope.launch { timeline.paginateBackwards() } }
-        }
-        timeline.sendError?.let { error ->
-            Notice(error, modifier = Modifier.clickable { timeline.sendError = null })
-        }
-        if (isRecording) {
-            RecordingBar(
-                recorder,
-                Modifier.floatingGlass(CircleShape, theme.bgTertiary),
-                onSend = {
-                    val result = recorder.finish()
-                    if (result != null) {
-                        val reply = replyTo?.eventId
-                        sentSomething()
-                        scope.launch { timeline.sendVoiceMessage(result.file, result.duration, result.waveform, reply) }
-                    }
-                },
-            )
-        } else {
-            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4)) {
-                if (editing == null) {
-                    Box {
-                        Bubble("plus", tr("composer.attach")) {
-                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            clipboardHasImages = clipboard.primaryClipDescription?.hasMimeType("image/*") == true
-                            plusMenu = true
+    val pickerBase = if (keyboardHeight > 0) with(density) { keyboardHeight.toDp() } else 300.dp
+    val pickerMaxExtra = (LocalConfiguration.current.screenHeightDp.dp * 0.6f - pickerBase).coerceAtLeast(0.dp)
+    Column(Modifier.fillMaxWidth()) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(if (panelOpen) WindowInsets(0) else WindowInsets.navigationBars.union(WindowInsets.ime))
+                .padding(horizontal = WZ.Space.space5)
+                .padding(top = WZ.Space.space2, bottom = WZ.Space.space4)
+                .animateContentSize(tween(WZ.MotionDuration.slow), alignment = Alignment.BottomStart),
+            verticalArrangement = Arrangement.spacedBy(WZ.Space.space3),
+        ) {
+            if (overlay == null && suggestions.isNotEmpty()) SuggestionList(suggestions, room, ::apply)
+            if (timeline.loadFailed) {
+                Notice(tr("timeline.loadFailed"), tr("common.retry")) { scope.launch { timeline.paginateBackwards() } }
+            }
+            timeline.sendError?.let { error ->
+                Notice(error, modifier = Modifier.clickable { timeline.sendError = null })
+            }
+            if (isRecording) {
+                RecordingBar(
+                    recorder,
+                    Modifier.floatingGlass(CircleShape, theme.bgTertiary),
+                    onSend = {
+                        val result = recorder.finish()
+                        if (result != null) {
+                            val reply = replyTo?.eventId
+                            sentSomething()
+                            scope.launch { timeline.sendVoiceMessage(result.file, result.duration, result.waveform, reply) }
                         }
-                        WizardMenu(
-                            plusMenu,
-                            { plusMenu = false },
-                            buildList {
-                                if (context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) {
-                                    add(MenuItem(tr("composer.camera"), "camera") {
-                                        val granted = androidx.core.content.ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
-                                            PackageManager.PERMISSION_GRANTED
-                                        if (granted) launchCamera() else cameraPermission.launch(Manifest.permission.CAMERA)
-                                    })
-                                }
-                                add(MenuItem(tr("composer.photosVideos"), "images") {
-                                    photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
-                                })
-                                add(MenuItem(tr("composer.file"), "file") { filePicker.launch(arrayOf("*/*")) })
-                                if (clipboardHasImages) add(MenuItem(tr("composer.pasteImage"), "clipboard-text") { pasteImages() })
-                                add(MenuItem(tr("composer.voice.record"), "microphone", divider = true) { startRecording() })
-                                add(MenuItem(tr("composer.location.share"), "map-pin") { showLocation = true })
-                                add(MenuItem(tr("composer.poll.create"), "chart-bar-horizontal") { showPoll = true })
-                                add(MenuItem(tr("composer.formatting.toolbar"), "text-aa") {
-                                    formatting = !formatting
-                                    if (formatting) runCatching { focusRequester.requestFocus() }
-                                })
-                            },
-                            above = true,
-                        )
-                    }
-                }
-                Column(Modifier.weight(1f).floatingGlass(RoundedCornerShape(COMPOSER_HEIGHT / 2), theme.bgTertiary)) {
-                    replyTo?.let { entry ->
-                        ContextBar("arrow-bend-up-left", entry.senderName, entry.replySummary, entry.rich?.emoticons().orEmpty(), entry.senderName to senderStyle(entry.sender)) {
-                            onReplyToChange(null)
+                    },
+                )
+            } else {
+                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4)) {
+                    if (editing == null) {
+                        Box {
+                            Bubble(if (attachOpen) "x" else "plus", if (attachOpen) tr("common.close") else tr("composer.attach")) {
+                                if (attachOpen) attachOpen = false else openAttach()
+                            }
                         }
                     }
-                    editing?.let { entry ->
-                        ContextBar("pencil-simple", tr("timeline.editing"), entry.summary, entry.rich?.emoticons().orEmpty()) {
-                            onEditingChange(null)
-                            setDraft("")
+                    Column(Modifier.weight(1f).floatingGlass(RoundedCornerShape(COMPOSER_HEIGHT / 2), theme.bgTertiary)) {
+                        replyTo?.let { entry ->
+                            ContextBar("arrow-bend-up-left", entry.senderName, entry.replySummary, entry.rich?.emoticons().orEmpty(), entry.senderName to senderStyle(entry.sender)) {
+                                onReplyToChange(null)
+                            }
+                        }
+                        editing?.let { entry ->
+                            ContextBar("pencil-simple", tr("timeline.editing"), entry.summary, entry.rich?.emoticons().orEmpty()) {
+                                onEditingChange(null)
+                                setDraft("")
+                            }
+                        }
+                        shownLink?.takeIf { it == typedLink && it != removedLink }?.let { link ->
+                            Box(Modifier.padding(horizontal = WZ.Space.space2).padding(top = WZ.Space.space2)) {
+                                LinkPreviewCard(LinkPreviewPick.Fetch(link), linkPreviewLoader) { removedLink = link }
+                            }
+                        }
+                        if (attachments.isNotEmpty() || preparing > 0) {
+                            AttachmentTray(attachments, preparing) { attachment -> attachments.removeAll { it.id == attachment.id } }
+                        }
+                        if (formatting || (focused && hasSelection)) {
+                            FormatBar(
+                                Modifier.padding(horizontal = WZ.Space.space4).padding(top = WZ.Space.space2),
+                                selectionHasLines = text.substring(draft.selection.min, draft.selection.max).contains('\n'),
+                                onWrap = ::wrap,
+                                onPrefix = ::prefixLines,
+                                onClose = if (formatting) ({ formatting = false }) else null,
+                            )
+                        }
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            InputField(
+                                draft,
+                                emotes = usedEmotes,
+                                placeholder = when {
+                                    editing != null -> tr("composer.editMessage")
+                                    threadRoot != null -> tr("timeline.replyInThread")
+                                    else -> L10n.format("composer.messageRoom", room.displayName)
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .pointerInput(Unit) {
+                                        awaitEachGesture {
+                                            awaitFirstDown(pass = PointerEventPass.Initial)
+                                            if (pickerTab != null || attachOpen) showKeyboard()
+                                        }
+                                    }
+                                    .focusRequester(focusRequester)
+                                    .onFocusChanged { focused = it.isFocused }
+                                    .contentReceiver { content ->
+                                        if (content.hasMediaType(MediaType.Text) && !content.hasMediaType(MediaType.Image)) {
+                                            val clip = content.clipEntry.clipData
+                                            val pasted = clip.takeIf { it.itemCount == 1 }?.getItemAt(0)?.text?.toString()
+                                            return@contentReceiver if (pasted != null && linkSelection(draft, pasted)) null else content
+                                        }
+                                        content.consume { item ->
+                                            val uri = item.uri ?: return@consume false
+                                            addUri(uri, keepName = false)
+                                            true
+                                        }
+                                    },
+                            )
+                            val pickerOpen = pickerTab != null
+                            val toggleLabel = if (pickerOpen) tr("composer.showKeyboard") else tr("room.settings.widgets.stickers")
+                            Box(
+                                Modifier
+                                    .padding(end = WZ.Space.space2)
+                                    .size(COMPOSER_HEIGHT)
+                                    .clip(CircleShape)
+                                    .clickable { if (pickerOpen) showKeyboard() else openPicker(MediaPickerTab.stickers) }
+                                    .semantics { contentDescription = toggleLabel },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                PhIcon(if (pickerOpen) "keyboard" else "sticker", size = WZ.SizeIcon.md, tint = theme.textMuted)
+                            }
                         }
                     }
-                    shownLink?.takeIf { it == typedLink && it != removedLink }?.let { link ->
-                        Box(Modifier.padding(horizontal = WZ.Space.space2).padding(top = WZ.Space.space2)) {
-                            LinkPreviewCard(LinkPreviewPick.Fetch(link), linkPreviewLoader) { removedLink = link }
-                        }
-                    }
-                    if (attachments.isNotEmpty() || preparing > 0) {
-                        AttachmentTray(attachments, preparing) { attachment -> attachments.removeAll { it.id == attachment.id } }
-                    }
-                    if (formatting || (focused && hasSelection)) {
-                        FormatBar(
-                            Modifier.padding(horizontal = WZ.Space.space4).padding(top = WZ.Space.space2),
-                            selectionHasLines = text.substring(draft.selection.min, draft.selection.max).contains('\n'),
-                            onWrap = ::wrap,
-                            onPrefix = ::prefixLines,
-                            onClose = if (formatting) ({ formatting = false }) else null,
-                        )
-                    }
-                    InputField(
-                        draft,
-                        emotes = usedEmotes,
-                        placeholder = when {
-                            editing != null -> tr("composer.editMessage")
-                            threadRoot != null -> tr("timeline.replyInThread")
-                            else -> L10n.format("composer.messageRoom", room.displayName)
-                        },
-                        modifier = Modifier
-                            .focusRequester(focusRequester)
-                            .onFocusChanged { focused = it.isFocused }
-                            .contentReceiver { content ->
-                                if (content.hasMediaType(MediaType.Text) && !content.hasMediaType(MediaType.Image)) {
-                                    val clip = content.clipEntry.clipData
-                                    val pasted = clip.takeIf { it.itemCount == 1 }?.getItemAt(0)?.text?.toString()
-                                    return@contentReceiver if (pasted != null && linkSelection(draft, pasted)) null else content
-                                }
-                                content.consume { item ->
-                                    val uri = item.uri ?: return@consume false
-                                    addUri(uri, keepName = false)
-                                    true
-                                }
-                            },
-                    )
-                }
-                AnimatedContent(
-                    canSend || editing != null,
-                    transitionSpec = { (scaleIn() + fadeIn()) togetherWith (scaleOut() + fadeOut()) },
-                    label = "send",
-                ) { showSend ->
-                    if (showSend) {
+                    AnimatedVisibility(
+                        canSend || editing != null,
+                        enter = expandHorizontally(expandFrom = Alignment.Start) + scaleIn() + fadeIn(),
+                        exit = shrinkHorizontally(shrinkTowards = Alignment.Start) + scaleOut() + fadeOut(),
+                    ) {
                         val label = if (editing == null) tr("composer.send") else tr("composer.saveEdit")
                         Box(
                             Modifier
@@ -707,26 +787,96 @@ fun ComposerView(
                                 PhIcon("check", PhWeight.bold, size = WZ.SizeIcon.md, tint = theme.textOnAccent)
                             }
                         }
-                    } else {
-                        Bubble("sticker", tr("room.settings.widgets.stickers"), iconSize = WZ.Space.space7) {
-                            pickerTab = MediaPickerTab.stickers
-                        }
                     }
                 }
             }
         }
+
+        pickerTab?.let { tab ->
+            Column(
+                Modifier
+                    .background(theme.bgSecondary)
+                    .windowInsetsPadding(if (pickerSearchFocused) WindowInsets.navigationBars.union(WindowInsets.ime) else WindowInsets.navigationBars)
+                    .height(pickerBase + pickerExtra),
+            ) {
+            PanelHandle(
+                Modifier.draggable(
+                    rememberDraggableState { delta ->
+                        pickerExtra = (pickerExtra - with(density) { delta.toDp() }).coerceIn(-pickerBase, pickerMaxExtra)
+                    },
+                    Orientation.Vertical,
+                    onDragStopped = {
+                        when {
+                            pickerExtra < -WZ.Space.space11 -> pickerTab = null
+                            pickerExtra > WZ.Space.space11 -> pickerExtra = pickerMaxExtra
+                            else -> pickerExtra = 0.dp
+                        }
+                    },
+                ),
+            )
+            MediaPickerPanel(
+                tab = tab,
+                onTabChange = { pickerTab = it },
+                store = packStore,
+                onEmoji = ::insertEmoji,
+                onSticker = { sticker -> scope.launch { sendSticker(sticker) } },
+                onGif = { gif -> sendGif(gif) },
+                onSearchFocus = { pickerSearchFocused = it },
+                onBackspace = ::deleteBackward,
+                onManage = { showPacks = true },
+                modifier = Modifier.weight(1f),
+            )
+            }
+        }
+        if (attachOpen) {
+            fun pick(action: () -> Unit) = { attachOpen = false; action() }
+            val items = buildList {
+                if (context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) {
+                    add(MenuItem(tr("composer.camera"), "camera", onClick = pick {
+                        val granted = androidx.core.content.ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+                            PackageManager.PERMISSION_GRANTED
+                        if (granted) launchCamera() else cameraPermission.launch(Manifest.permission.CAMERA)
+                    }))
+                }
+                add(MenuItem(tr("composer.photosVideos"), "images", onClick = pick {
+                    photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
+                }))
+                add(MenuItem(tr("composer.file"), "file", onClick = pick { filePicker.launch(arrayOf("*/*")) }))
+                if (clipboardHasImages) add(MenuItem(tr("composer.pasteImage"), "clipboard-text", onClick = pick { pasteImages() }))
+                add(MenuItem(tr("composer.voice.record"), "microphone", onClick = pick { startRecording() }))
+                add(MenuItem(tr("composer.location.share"), "map-pin", onClick = pick { showLocation = true }))
+                add(MenuItem(tr("composer.poll.create"), "chart-bar-horizontal", onClick = pick { showPoll = true }))
+                add(MenuItem(tr("composer.formatting.toolbar"), "text-aa", onClick = pick {
+                    formatting = !formatting
+                    if (formatting) showKeyboard()
+                }))
+            }
+            var attachDrag by remember { mutableStateOf(0f) }
+            Column(
+                Modifier
+                    .background(theme.bgSecondary)
+                    .windowInsetsPadding(WindowInsets.navigationBars)
+                    .height(pickerBase),
+            ) {
+                PanelHandle(
+                    Modifier.draggable(
+                        rememberDraggableState { delta -> attachDrag += delta },
+                        Orientation.Vertical,
+                        onDragStopped = {
+                            if (with(density) { attachDrag.toDp() } > WZ.Space.space11) attachOpen = false
+                            attachDrag = 0f
+                        },
+                    ),
+                )
+                AttachPanel(items, Modifier.weight(1f))
+            }
+        }
+    }
+    BackHandler(panelOpen) {
+        pickerTab = null
+        attachOpen = false
     }
 
-    pickerTab?.let { tab ->
-        MediaPicker(
-            tab = tab,
-            store = packStore,
-            onEmoji = ::insertEmoji,
-            onSticker = { sticker -> scope.launch { sendSticker(sticker) } },
-            onGif = { gif -> sendGif(gif) },
-            onDismiss = { pickerTab = null },
-        )
-    }
     if (showPoll) {
         PollCreatorSheet(
             onSend = { question, answers, disclosed -> timeline.createPoll(question, answers, disclosed) },
@@ -921,19 +1071,22 @@ private fun FormatBar(
     onClose: (() -> Unit)?,
 ) {
     // The same options as the web's toolbar, written as the Markdown sending turns into formatting
-    Row(modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(WZ.Space.space1)) {
-        FormatButton("text-b", tr("composer.formatting.bold")) { onWrap("**", "**", false) }
-        FormatButton("text-italic", tr("composer.formatting.italic")) { onWrap("_", "_", false) }
-        FormatButton("text-strikethrough", tr("composer.formatting.strikethrough")) { onWrap("~~", "~~", false) }
-        FormatButton("code", tr("composer.formatting.code")) {
-            if (selectionHasLines) onWrap("```\n", "\n```", true) else onWrap("`", "`", false)
+    Column(modifier) {
+        Row(Modifier.claimsHorizontalSwipe().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(WZ.Space.space1)) {
+            FormatButton("text-b", tr("composer.formatting.bold")) { onWrap("**", "**", false) }
+            FormatButton("text-italic", tr("composer.formatting.italic")) { onWrap("_", "_", false) }
+            FormatButton("text-strikethrough", tr("composer.formatting.strikethrough")) { onWrap("~~", "~~", false) }
+            FormatButton("code", tr("composer.formatting.code")) {
+                if (selectionHasLines) onWrap("```\n", "\n```", true) else onWrap("`", "`", false)
+            }
+            FormatButton("text-h", tr("composer.formatting.heading")) { onPrefix { "# " } }
+            FormatButton("list-bullets", tr("composer.formatting.bulletList")) { onPrefix { "- " } }
+            FormatButton("list-numbers", tr("composer.formatting.numberedList")) { onPrefix { "$it. " } }
+            FormatButton("quotes", tr("composer.formatting.quote")) { onPrefix { "> " } }
+            FormatButton("link", tr("composer.formatting.link")) { onWrap("[", "](https://)", false) }
+            if (onClose != null) FormatButton("x", tr("common.close"), tint = theme.textMuted, onClick = onClose)
         }
-        FormatButton("text-h", tr("composer.formatting.heading")) { onPrefix { "# " } }
-        FormatButton("list-bullets", tr("composer.formatting.bulletList")) { onPrefix { "- " } }
-        FormatButton("list-numbers", tr("composer.formatting.numberedList")) { onPrefix { "$it. " } }
-        FormatButton("quotes", tr("composer.formatting.quote")) { onPrefix { "> " } }
-        FormatButton("link", tr("composer.formatting.link")) { onWrap("[", "](https://)", false) }
-        if (onClose != null) FormatButton("x", tr("common.close"), tint = theme.textMuted, onClick = onClose)
+        Box(Modifier.padding(top = WZ.Space.space2).fillMaxWidth().height(1.dp).background(theme.border))
     }
 }
 
@@ -1270,4 +1423,16 @@ private fun contextTitle(title: String, name: Pair<String, SenderStyle>?): Annot
     append(title.substring(0, start))
     appendSender(text, style)
     append(title.substring(start + text.length))
+}
+
+@Composable
+private fun PanelHandle(modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .fillMaxWidth()
+            .padding(top = WZ.Space.space3, bottom = WZ.Space.space1),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.size(width = 32.dp, height = 4.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)))
+    }
 }

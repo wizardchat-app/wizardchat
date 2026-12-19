@@ -135,7 +135,6 @@ internal fun ForwardSheet(fromRoomId: String, eventId: String, preview: String, 
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .background(theme.groupedBackground)
                     .imePadding()
                     .navigationBarsPadding()
                     .padding(WZ.Space.space6),

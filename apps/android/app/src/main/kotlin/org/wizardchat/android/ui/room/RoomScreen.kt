@@ -618,7 +618,7 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
             )
         }
         Column(
-            Modifier.fillMaxWidth().padding(bottom = LocalBottomBarInset.current).navigationBarsPadding().imePadding(),
+            Modifier.fillMaxWidth().background(theme.bgSecondary).padding(bottom = LocalBottomBarInset.current).navigationBarsPadding().imePadding(),
             verticalArrangement = Arrangement.spacedBy(WZ.Space.space2),
         ) {
             if (threadRoot != null && timeline.reachedStart && timeline.entries.count { it.isContent } <= 1) {
@@ -1863,7 +1863,7 @@ private fun DeletedLabel(icon: String, text: String, scale: Float) {
 @Composable
 private fun MessageMenu(entry: ChatEntry, actions: MessageActions?, onDismiss: () -> Unit) {
     val eventId = entry.eventId
-    WizardSheet(onDismiss, containerColor = theme.bgSecondary) {
+    WizardSheet(onDismiss) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = WZ.Space.space6)) {
             fun run(action: () -> Unit) {
                 onDismiss()

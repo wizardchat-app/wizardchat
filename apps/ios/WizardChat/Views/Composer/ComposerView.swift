@@ -34,11 +34,14 @@ struct ComposerView: View {
     @State private var roomLinks: [String: String] = [:]
     @State private var members: [Member] = []
     @State private var pickerTab: MediaPicker.Tab?
+    @AppStorage("composer.keyboardHeight") private var keyboardHeight: Double = 0
+    @State private var keyboardShown = false
     @State private var showPhotos = false
     @State private var photoItems: [PhotosPickerItem] = []
     @State private var showCamera = false
     @State private var showFiles = false
     @State private var showPoll = false
+    @State private var showPacks = false
     @State private var showLocation = false
     @State private var confirmingLeave = false
     @StateObject private var recorder = VoiceRecorder()
@@ -57,6 +60,51 @@ struct ComposerView: View {
     private var isRecording: Bool { [.recording, .paused].contains(recorder.state) }
 
     var body: some View {
+        composer
+            .overlay(alignment: .bottom) {
+                panel.alignmentGuide(.bottom) { $0[.top] }
+            }
+            .preference(key: ComposerLift.self, value: pickerTab != nil ? panelHeight : 0)
+            .animation(.spring(duration: WZ.MotionDuration.slow), value: pickerTab == nil)
+    }
+
+    @ViewBuilder private var panel: some View {
+        let shape = UnevenRoundedRectangle(topLeadingRadius: WZ.Space.space9, topTrailingRadius: WZ.Space.space9, style: .continuous)
+        if let tab = pickerTab {
+            MediaPickerPanel(tab: Binding(get: { tab }, set: { pickerTab = $0 }), store: packStore,
+                             onEmoji: insertEmoji,
+                             onSticker: { sticker in Task { await sendSticker(sticker) } },
+                             onGif: sendGif,
+                             onBackspace: deleteBackward,
+                             onClose: closePanels,
+                             onManage: { showPacks = true })
+                .safeAreaInset(edge: .top, spacing: WZ.Space.space0) { grabber }
+                .safeAreaPadding(.bottom, bottomSafeInset)
+                .frame(height: panelHeight + bottomSafeInset)
+                .clipShape(shape)
+                .background { Rectangle().fill(.clear).floatingGlass(in: shape) }
+                .transition(.move(edge: .bottom))
+        }
+    }
+
+    private var grabber: some View {
+        Capsule()
+            .fill(theme.textMuted.opacity(0.5))
+            .frame(width: WZ.Space.space10, height: WZ.Space.space2)
+            .frame(maxWidth: .infinity)
+            .padding(.top, WZ.Space.space4)
+            .padding(.bottom, WZ.Space.space2)
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: WZ.Space.space4).onEnded { drag in
+                if drag.translation.height > WZ.Space.space9 { closePanels() }
+            })
+            .accessibilityElement()
+            .accessibilityLabel(String(localized: "common.close"))
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { closePanels() }
+    }
+
+    private var composer: some View {
         VStack(spacing: WZ.Space.space3) {
             if timeline.loadFailed {
                 notice(String(localized: "timeline.loadFailed"), action: String(localized: "common.retry")) {
@@ -99,13 +147,14 @@ struct ComposerView: View {
                                 .padding(.top, WZ.Space.space2)
                                 .transition(.opacity)
                         }
-                        inputField
+                        HStack(alignment: .bottom, spacing: WZ.Space.space0) {
+                            inputField
+                            panelToggle
+                        }
                     }
                     .floatingGlass(in: RoundedRectangle(cornerRadius: WZ.Radius.xl, style: .continuous))
                     if canSend || editing != nil {
                         sendBubble
-                    } else {
-                        stickerBubble
                     }
                 }
             }
@@ -124,6 +173,14 @@ struct ComposerView: View {
         .animation(.spring(duration: WZ.MotionDuration.slow), value: canSend)
         .animation(.easeOut(duration: WZ.MotionDuration.fast), value: formatting || (focused && hasSelection))
         .animation(.spring(duration: WZ.MotionDuration.slow), value: isRecording)
+        .onChange(of: focused) { _, isFocused in if isFocused { closePanels() } }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
+            guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect,
+                  frame.height > 200, frame.minY < UIScreen.main.bounds.height else { return }
+            keyboardHeight = frame.height
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardShown = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardShown = false }
         .sensoryFeedback(.impact(weight: .light), trigger: sent)
         .task { await packStore.load(session: session, roomId: room.id) }
         .task(id: typedLink) {
@@ -154,12 +211,6 @@ struct ComposerView: View {
             }
         }
         .onChange(of: replyTo?.id) { _, id in if id != nil { focused = true } }
-        .sheet(item: $pickerTab) { tab in
-            MediaPicker(tab: tab, store: packStore,
-                        onEmoji: insertEmoji,
-                        onSticker: { sticker in Task { await sendSticker(sticker) } },
-                        onGif: sendGif)
-        }
         .fullScreenCover(isPresented: $showCamera) {
             CameraPicker { result in
                 showCamera = false
@@ -180,6 +231,14 @@ struct ComposerView: View {
         }
         .fileImporter(isPresented: $showFiles, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
             if case .success(let urls) = result { addFiles(urls) }
+        }
+        .sheet(isPresented: $showPacks, onDismiss: { Task { await packStore.load(session: session, roomId: room.id) } }) {
+            NavigationStack {
+                RoomPacksView(roomId: room.id)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) { Button(String(localized: "common.done")) { showPacks = false } }
+                    }
+            }
         }
         .sheet(isPresented: $showPoll) {
             PollCreatorSheet { question, answers, disclosed in
@@ -206,18 +265,50 @@ struct ComposerView: View {
         }
     }
 
-    private var stickerBubble: some View {
-        Button { pickerTab = .stickers } label: {
-            Image("Sticker")
-                .resizable()
-                .frame(width: WZ.Space.space7, height: WZ.Space.space7)
-                .foregroundStyle(theme.textPrimary)
-                .frame(width: WZ.Size.composerMin, height: WZ.Size.composerMin)
-                .floatingGlass(in: Circle())
+    private var bottomSafeInset: CGFloat {
+        keyboardShown ? 0 : (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.keyWindow?.safeAreaInsets.bottom ?? 0
+    }
+
+    private var panelHeight: CGFloat {
+        if keyboardShown { return 240 }
+        let bottomInset = (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.keyWindow?.safeAreaInsets.bottom ?? 0
+        return keyboardHeight > 0 ? max(keyboardHeight - bottomInset, 240) : 300
+    }
+
+    private func openPicker(_ tab: MediaPicker.Tab) {
+        focused = false
+        pickerTab = tab
+    }
+
+    private func closePanels() {
+        pickerTab = nil
+    }
+
+    private func deleteBackward() {
+        if let match = draft.firstMatch(of: /\u{2060}:[^:\s]+:$/) {
+            draft.removeSubrange(match.range)
+        } else if !draft.isEmpty {
+            draft.removeLast()
+        }
+    }
+
+    private var panelToggle: some View {
+        Button {
+            if pickerTab != nil { focused = true } else { openPicker(.stickers) }
+        } label: {
+            Group {
+                if pickerTab != nil {
+                    Image("ph-keyboard-regular").font(.system(size: WZ.SizeIcon.md))
+                } else {
+                    Image("Sticker").resizable().frame(width: WZ.SizeIcon.md, height: WZ.SizeIcon.md)
+                }
+            }
+            .foregroundStyle(theme.textMuted)
+            .frame(width: WZ.Space.space10, height: WZ.Size.composerMin)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(String(localized: "room.settings.widgets.stickers"))
-        .transition(.scale.combined(with: .opacity))
+        .accessibilityLabel(pickerTab != nil ? String(localized: "composer.showKeyboard") : String(localized: "room.settings.widgets.stickers"))
     }
 
     private var plusBubble: some View {
@@ -283,7 +374,7 @@ struct ComposerView: View {
             .onChange(of: draft) { _, text in onTyping(!text.isEmpty) }
             .task(id: usedEmotes.keys.sorted()) { await loadEmoteImages() }
             .padding(.vertical, WZ.Space.space5)
-            .padding(.horizontal, WZ.Space.space6)
+            .padding(.leading, WZ.Space.space6)
             .frame(minHeight: WZ.Size.composerMin)
     }
 
@@ -946,15 +1037,16 @@ struct ComposerView: View {
     }
 }
 
+struct ComposerLift: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
 struct PendingAttachment: Identifiable {
     let id = UUID()
     let url: URL
     let thumbnail: UIImage?
     let isVideo: Bool
-}
-
-extension MediaPicker.Tab: Identifiable {
-    var id: Self { self }
 }
 
 struct CameraPicker: UIViewControllerRepresentable {

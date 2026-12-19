@@ -1209,7 +1209,7 @@ internal fun WatchTogetherStartSheet(watch: WatchTogether, onDismiss: () -> Unit
                 }
             }
         }
-        Column(Modifier.fillMaxWidth().background(theme.groupedBackground).imePadding().navigationBarsPadding().padding(bottom = WZ.Space.space8)) {
+        Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding().padding(bottom = WZ.Space.space8)) {
             GroupedSection(header = tr("call.watchTogether.linkLabel")) {
                 TextField(
                     value = link,

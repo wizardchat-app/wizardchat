@@ -137,7 +137,7 @@ fun InboxSheet(
             tr("inbox.title"),
             leading = { CloseButton(onDismiss) },
         )
-        Column(Modifier.fillMaxWidth().background(theme.bgSecondary)) {
+        Column(Modifier.fillMaxWidth()) {
             Tabs(tab, roomList.invites.size, if (visibleMentions.isEmpty()) roomList.mentionRooms.size else visibleMentions.size, threads.size, threads.any { it.second.mentions > 0 }) { tab = it }
             errorMessage?.let {
                 Text(it, Modifier.padding(horizontal = WZ.Space.space8, vertical = WZ.Space.space3), style = wizardFont(WZ.FontSize.sm), color = theme.error)

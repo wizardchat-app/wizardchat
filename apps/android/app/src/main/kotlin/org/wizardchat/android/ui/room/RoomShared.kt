@@ -116,7 +116,7 @@ fun PinnedMessagesScreen(room: RoomSummary, client: WizardClient, canPin: Boolea
 /** An event's JSON */
 @Composable
 fun SourceSheet(json: String, onDismiss: () -> Unit) {
-    WizardSheet(onDismiss, theme.bgSecondary) {
+    WizardSheet(onDismiss) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f)) {
             Box(Modifier.fillMaxWidth().height(WZ.Space.space11).padding(horizontal = WZ.Space.space3)) {
                 Box(Modifier.align(Alignment.CenterEnd)) { BarButton("copy", tr("common.copy"), { copyToClipboard(json) }) }
@@ -151,7 +151,7 @@ fun SourceSheet(json: String, onDismiss: () -> Unit) {
 
 @Composable
 fun SelectTextSheet(text: String, onDismiss: () -> Unit) {
-    WizardSheet(onDismiss, theme.bgSecondary) {
+    WizardSheet(onDismiss) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f)) {
             Box(Modifier.fillMaxWidth().height(WZ.Space.space11).padding(horizontal = WZ.Space.space3)) {
                 Box(Modifier.align(Alignment.CenterEnd)) { BarButton("copy", tr("common.copy"), { copyToClipboard(text) }) }
@@ -185,7 +185,7 @@ fun SelectTextSheet(text: String, onDismiss: () -> Unit) {
 @Composable
 fun EditHistorySheet(versions: List<MessageVersion>, onDismiss: () -> Unit) {
     val newestFirst = versions.reversed()
-    WizardSheet(onDismiss, theme.bgSecondary) {
+    WizardSheet(onDismiss) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f)) {
             Box(Modifier.fillMaxWidth().height(WZ.Space.space11).padding(horizontal = WZ.Space.space3)) {
                 Text(

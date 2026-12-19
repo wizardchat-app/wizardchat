@@ -58,26 +58,225 @@ struct MediaPicker: View {
     }
 }
 
+struct MediaPickerPanel: View {
+    @Binding var tab: MediaPicker.Tab
+    @ObservedObject var store: PacksStore
+    let onEmoji: (String, PackImage?) -> Void
+    let onSticker: (PackImage) -> Void
+    let onGif: (GiphyGif) async -> Void
+    let onBackspace: () -> Void
+    let onClose: () -> Void
+    let onManage: () -> Void
+
+    @Environment(\.theme) private var theme
+    @State private var searching = false
+    @State private var search = ""
+
+    var body: some View {
+        VStack(spacing: WZ.Space.space0) {
+            HStack(spacing: WZ.Space.space3) {
+                if searching {
+                    SearchBar(text: $search, prompt: prompt, inset: false, autoFocus: true)
+                    Button(String(localized: "common.cancel")) {
+                        search = ""
+                        searching = false
+                    }
+                    .foregroundStyle(theme.control)
+                } else {
+                    rowButton("ph-pencil-simple-regular", "room.settings.emojis.title", action: onManage)
+                    Spacer(minLength: 0)
+                    PickerBar {
+                        tabButton(.emoji, "common.emoji") { Icon("smiley", size: WZ.SizeIcon.md) }
+                        tabButton(.stickers, "room.settings.widgets.stickers") {
+                            Image("Sticker").resizable().frame(width: WZ.SizeIcon.md, height: WZ.SizeIcon.md)
+                        }
+                        tabButton(.gif, "composer.gif") { Icon("gif", size: WZ.SizeIcon.md) }
+                    }
+                    Spacer(minLength: 0)
+                    rowButton("ph-magnifying-glass-regular", "common.search") { searching = true }
+                }
+            }
+            .frame(height: WZ.Space.space11)
+            .padding(.horizontal, WZ.Space.space4)
+            .padding(.bottom, WZ.Space.space2)
+            .contentShape(Rectangle())
+            .simultaneousGesture(DragGesture(minimumDistance: WZ.Space.space5).onEnded { drag in
+                if drag.translation.height > WZ.Space.space9 { onClose() }
+            })
+            switch tab {
+            case .emoji:
+                EmojiGrid(packs: store.packs, search: search, onBackspace: onBackspace, onPick: onEmoji)
+            case .stickers:
+                StickerGrid(packs: store.packs, loading: store.isLoading, search: search, onPick: onSticker)
+            case .gif:
+                GifPicker(search: search, onPick: onGif)
+            }
+        }
+        .tint(theme.control)
+        .onChange(of: tab) { _, _ in
+            search = ""
+            searching = false
+        }
+    }
+
+    private func rowButton(_ image: String, _ label: String.LocalizationValue, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(image)
+                .font(.system(size: WZ.SizeIcon.md))
+                .frame(width: WZ.Space.space11, height: WZ.Space.space11)
+                .contentShape(Rectangle())
+        }
+        .foregroundStyle(theme.textPrimary)
+        .accessibilityLabel(String(localized: label))
+    }
+
+    private func tabButton<Content: View>(_ value: MediaPicker.Tab, _ title: String.LocalizationValue,
+                                          @ViewBuilder icon: @escaping () -> Content) -> some View {
+        PickerBarButton(label: String(localized: title), selected: tab == value, action: { tab = value }) {
+            icon().padding(.horizontal, WZ.Space.space6)
+        }
+    }
+
+    private var prompt: LocalizedStringKey {
+        switch tab {
+        case .emoji: "composer.searchEmoji"
+        case .stickers: "composer.searchStickers"
+        case .gif: "composer.searchGifs"
+        }
+    }
+}
+
+struct PickerBar<Items: View, Trailing: View>: View {
+    var fill = false
+    @ViewBuilder let items: () -> Items
+    @ViewBuilder var trailing: () -> Trailing
+
+    var body: some View {
+        HStack(spacing: WZ.Space.space1) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: WZ.Space.space1, content: items)
+                    .environment(\.pickerBarFill, fill)
+                    .padding(.horizontal, WZ.Space.space1)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: WZ.Space.space1, content: items)
+                        .padding(.horizontal, WZ.Space.space1)
+                }
+                .clipShape(Capsule())
+            }
+            trailing()
+        }
+        .frame(height: WZ.Space.space10)
+        .padding(WZ.Space.space1)
+        .floatingGlass(in: Capsule())
+    }
+}
+
+extension PickerBar where Trailing == EmptyView {
+    init(fill: Bool = false, @ViewBuilder items: @escaping () -> Items) {
+        self.fill = fill
+        self.items = items
+        self.trailing = { EmptyView() }
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var pickerBarFill = false
+}
+
+extension View {
+    @ViewBuilder
+    func legibleBottomBar<Content: View>(@ViewBuilder _ content: @escaping () -> Content) -> some View {
+        if #available(iOS 26, *) {
+            safeAreaBar(edge: .bottom, content: content)
+                .scrollEdgeEffectStyle(.hard, for: .bottom)
+        } else {
+            safeAreaInset(edge: .bottom, content: content)
+        }
+    }
+}
+
+struct PickerBarButton<Label: View>: View {
+    let label: String
+    let selected: Bool
+    let action: () -> Void
+    @ViewBuilder let content: () -> Label
+    @Environment(\.theme) private var theme
+    @Environment(\.pickerBarFill) private var fill
+
+    var body: some View {
+        Button(action: action) {
+            content()
+                .frame(minWidth: WZ.Space.space9, maxWidth: fill ? .infinity : nil, minHeight: WZ.Space.space9)
+                .background(selected ? theme.textPrimary.opacity(0.2) : .clear, in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(theme.textPrimary)
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+private struct SectionTops: PreferenceKey {
+    static let defaultValue: [String: CGFloat] = [:]
+    static func reduce(value: inout [String: CGFloat], nextValue: () -> [String: CGFloat]) {
+        value.merge(nextValue()) { $1 }
+    }
+}
+
+private extension View {
+    func sectionTop(_ id: String) -> some View {
+        background(GeometryReader { geometry in
+            Color.clear.preference(key: SectionTops.self, value: [id: geometry.frame(in: .named("pickerGrid")).minY])
+        })
+    }
+
+    func trackingSection(order: [String], active: Binding<String?>) -> some View {
+        coordinateSpace(name: "pickerGrid")
+            .onPreferenceChange(SectionTops.self) { tops in
+                let reached = order.filter { (tops[$0] ?? .infinity) <= WZ.Space.space2 }
+                active.wrappedValue = reached.last ?? order.first
+            }
+    }
+}
+
 struct EmojiGrid: View {
     let packs: [ImagePack]
     var unicodeOnly = false
+    var search: String? = nil
+    var onBackspace: (() -> Void)? = nil
     let onPick: (String, PackImage?) -> Void
 
     @Environment(\.theme) private var theme
     @EnvironmentObject private var recentEmoji: RecentEmoji
-    @State private var search = ""
+    @State private var ownSearch = ""
+    @State private var activeSection: String?
+    @State private var searchResults: [Emoji] = []
 
+    private var inPanel: Bool { search != nil }
+    private var query: String { search ?? ownSearch }
     private var customEmoji: [PackImage] { packs.flatMap { $0.images.filter(\.isEmoticon) } }
+    private var emojiPacks: [ImagePack] {
+        packs.compactMap { pack in
+            let images = pack.images.filter(\.isEmoticon)
+            return images.isEmpty ? nil : ImagePack(id: pack.id, name: pack.name, avatarUrl: pack.avatarUrl, images: images)
+        }
+    }
     private var recentEntries: [RecentEmoji.Entry] { recentEmoji.entries.filter { !unicodeOnly || $0.url == nil } }
     private let columns = [GridItem(.adaptive(minimum: 44), spacing: WZ.Space.space2)]
 
+    private var sectionOrder: [String] {
+        (recentEntries.isEmpty ? [] : ["recent"]) + emojiPacks.map { "p\($0.id)" } + Emoji.groups.map { "g\($0.index)" }
+    }
+
     var body: some View {
         VStack(spacing: WZ.Space.space0) {
-            SearchBar(text: $search, prompt: "composer.searchEmoji")
+            if !inPanel { SearchBar(text: $ownSearch, prompt: "composer.searchEmoji") }
             ScrollViewReader { proxy in
+                VStack(spacing: WZ.Space.space0) {
                 ScrollView {
-                    LazyVGrid(columns: columns, spacing: WZ.Space.space2, pinnedViews: .sectionHeaders) {
-                        if search.isEmpty {
+                    LazyVGrid(columns: columns, spacing: WZ.Space.space2, pinnedViews: inPanel ? [] : .sectionHeaders) {
+                        if query.isEmpty {
                             if !recentEntries.isEmpty {
                                 section("composer.recentEmoji", id: "recent") {
                                     ForEach(recentEntries, id: \.emoji) { entry in
@@ -90,7 +289,13 @@ struct EmojiGrid: View {
                                     }
                                 }
                             }
-                            if !customEmoji.isEmpty {
+                            if inPanel {
+                                ForEach(emojiPacks) { pack in
+                                    section(LocalizedStringKey(pack.name), id: "p\(pack.id)") {
+                                        ForEach(pack.images) { image in customCell(image) }
+                                    }
+                                }
+                            } else if !customEmoji.isEmpty {
                                 section("composer.customEmoji", id: "custom") {
                                     ForEach(customEmoji) { image in customCell(image) }
                                 }
@@ -101,40 +306,95 @@ struct EmojiGrid: View {
                                 }
                             }
                         } else {
-                            let custom = customEmoji.filter { $0.shortcode.localizedCaseInsensitiveContains(search) }
-                            let results = Emoji.all.filter { $0.matches(search) }
+                            let custom = customEmoji.filter { $0.shortcode.localizedCaseInsensitiveContains(query) }
                             ForEach(custom) { image in customCell(image) }
-                            ForEach(results) { emoji in cell(emoji.u) }
-                            if custom.isEmpty && results.isEmpty {
+                            ForEach(searchResults) { emoji in cell(emoji.u) }
+                            if custom.isEmpty && searchResults.isEmpty {
                                 Text(String(localized: "composer.noEmojiFound")).foregroundStyle(theme.textMuted).padding(.top, WZ.Space.space8)
                             }
                         }
                     }
                     .padding(.horizontal, WZ.Space.space4)
-                    .padding(.bottom, WZ.Space.space7)
+                    .padding(.bottom, inPanel ? WZ.Space.space2 : WZ.Space.space7)
                 }
+                .trackingSection(order: sectionOrder, active: $activeSection)
                 .safeAreaInset(edge: .bottom) {
-                    if search.isEmpty {
-                        HStack {
-                            ForEach(Emoji.groups, id: \.index) { group in
-                                Button {
-                                    withAnimation { proxy.scrollTo("g\(group.index)", anchor: .top) }
-                                } label: {
-                                    Icon(group.icon, size: WZ.SizeIcon.md)
-                                        .frame(maxWidth: .infinity, minHeight: WZ.Space.space9)
-                                }
-                                .foregroundStyle(theme.textMuted)
-                                .accessibilityLabel(group.name)
-                            }
-                        }
-                        .padding(.horizontal, WZ.Space.space4)
-                        .floatingGlass(in: Capsule())
-                        .padding(.horizontal, WZ.Space.space5)
-                        .padding(.bottom, WZ.Space.space2)
+                    if inPanel {
+                        if query.isEmpty { navBar(proxy) }
+                    } else if query.isEmpty {
+                        groupBar(proxy)
                     }
+                }
                 }
             }
         }
+        .onChange(of: query, initial: true) { _, text in
+            searchResults = text.isEmpty ? [] : Emoji.search(text)
+        }
+    }
+
+    private func navBar(_ proxy: ScrollViewProxy) -> some View {
+        PickerBar {
+            if !recentEntries.isEmpty {
+                navButton("recent", label: String(localized: "composer.recentEmoji"), proxy) {
+                    Icon("clock", size: WZ.SizeIcon.md)
+                }
+            }
+            ForEach(emojiPacks) { pack in
+                navButton("p\(pack.id)", label: pack.name, proxy) {
+                    PackThumb(url: pack.avatarUrl ?? pack.images[0].url)
+                        .frame(width: WZ.SizeIcon.lg, height: WZ.SizeIcon.lg)
+                }
+            }
+            ForEach(Emoji.groups, id: \.index) { group in
+                navButton("g\(group.index)", label: group.name, proxy) {
+                    Icon(group.icon, size: WZ.SizeIcon.md)
+                }
+            }
+        } trailing: {
+            if let onBackspace {
+                Rectangle()
+                    .fill(theme.border)
+                    .frame(width: 1, height: WZ.Space.space6)
+                Button(action: onBackspace) {
+                    Image("ph-backspace-regular")
+                        .font(.system(size: WZ.SizeIcon.md))
+                        .frame(width: WZ.Space.space10, height: WZ.Space.space10)
+                        .contentShape(Rectangle())
+                }
+                .buttonRepeatBehavior(.enabled)
+                .foregroundStyle(theme.textPrimary)
+                .accessibilityLabel(String(localized: "common.delete"))
+            }
+        }
+        .padding(.horizontal, WZ.Space.space4)
+        .padding(.bottom, WZ.Space.space3)
+    }
+
+    private func navButton<Label: View>(_ id: String, label: String, _ proxy: ScrollViewProxy,
+                                        @ViewBuilder content: @escaping () -> Label) -> some View {
+        PickerBarButton(label: label, selected: activeSection == id, action: {
+            withAnimation { proxy.scrollTo(id, anchor: .top) }
+        }, content: content)
+    }
+
+    private func groupBar(_ proxy: ScrollViewProxy) -> some View {
+        HStack {
+            ForEach(Emoji.groups, id: \.index) { group in
+                Button {
+                    withAnimation { proxy.scrollTo("g\(group.index)", anchor: .top) }
+                } label: {
+                    Icon(group.icon, size: WZ.SizeIcon.md)
+                        .frame(maxWidth: .infinity, minHeight: WZ.Space.space9)
+                }
+                .foregroundStyle(theme.textMuted)
+                .accessibilityLabel(group.name)
+            }
+        }
+        .padding(.horizontal, WZ.Space.space4)
+        .floatingGlass(in: Capsule())
+        .padding(.horizontal, WZ.Space.space5)
+        .padding(.bottom, WZ.Space.space2)
     }
 
     private func section<Content: View>(_ title: LocalizedStringKey, id: String,
@@ -147,8 +407,9 @@ struct EmojiGrid: View {
                 .foregroundStyle(theme.textMuted)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.vertical, WZ.Space.space3)
-                .background(theme.bgSecondary)
+                .background(inPanel ? Color.clear : theme.bgSecondary)
                 .id(id)
+                .sectionTop(id)
         }
     }
 
@@ -177,23 +438,28 @@ struct EmojiGrid: View {
 private struct StickerGrid: View {
     let packs: [ImagePack]
     let loading: Bool
+    var search: String? = nil
     let onPick: (PackImage) -> Void
     @Environment(\.theme) private var theme
-    @State private var search = ""
+    @State private var ownSearch = ""
+    @State private var activeSection: String?
+
+    private var inPanel: Bool { search != nil }
+    private var query: String { search ?? ownSearch }
 
     private var stickerPacks: [ImagePack] {
         packs.compactMap { pack in
             let images = pack.images.filter {
-                $0.isSticker && (search.isEmpty || $0.shortcode.localizedCaseInsensitiveContains(search)
-                                 || $0.text.localizedCaseInsensitiveContains(search))
+                $0.isSticker && (query.isEmpty || $0.shortcode.localizedCaseInsensitiveContains(query)
+                                 || $0.text.localizedCaseInsensitiveContains(query))
             }
-            return images.isEmpty ? nil : ImagePack(id: pack.id, name: pack.name, images: images)
+            return images.isEmpty ? nil : ImagePack(id: pack.id, name: pack.name, avatarUrl: pack.avatarUrl, images: images)
         }
     }
 
     var body: some View {
         VStack(spacing: WZ.Space.space0) {
-            SearchBar(text: $search, prompt: "composer.searchStickers")
+            if !inPanel { SearchBar(text: $ownSearch, prompt: "composer.searchStickers") }
             if stickerPacks.isEmpty && loading {
                 ProgressView(String(localized: "composer.loadingStickers"))
                     .tint(theme.accent)
@@ -202,29 +468,52 @@ private struct StickerGrid: View {
                 ContentUnavailableView(String(localized: "composer.noStickers"), image: "ph-smiley-regular",
                                        description: Text(String(localized: "composer.addImagesToYour")))
             } else {
-                ScrollView {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: WZ.Space.space4)], spacing: WZ.Space.space4,
-                              pinnedViews: .sectionHeaders) {
-                        ForEach(stickerPacks) { pack in
-                            Section {
-                                ForEach(pack.images) { sticker in
-                                    Button { onPick(sticker) } label: {
-                                        PackThumb(url: sticker.url, animated: true).frame(width: WZ.SizeAvatar.xl, height: WZ.SizeAvatar.xl)
+                ScrollViewReader { proxy in
+                    VStack(spacing: WZ.Space.space0) {
+                    ScrollView {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: WZ.Space.space4)], spacing: WZ.Space.space4,
+                                  pinnedViews: inPanel ? [] : .sectionHeaders) {
+                            ForEach(stickerPacks) { pack in
+                                Section {
+                                    ForEach(pack.images) { sticker in
+                                        Button { onPick(sticker) } label: {
+                                            PackThumb(url: sticker.url, animated: true).frame(width: WZ.SizeAvatar.xl, height: WZ.SizeAvatar.xl)
+                                        }
+                                        .buttonStyle(.plain)
+                                        .accessibilityLabel(sticker.text)
                                     }
-                                    .buttonStyle(.plain)
-                                    .accessibilityLabel(sticker.text)
+                                } header: {
+                                    Text(pack.name)
+                                        .font(.wizard(WZ.FontSize.sm, .semibold))
+                                        .foregroundStyle(theme.textMuted)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                        .padding(.vertical, WZ.Space.space3)
+                                        .background(inPanel ? Color.clear : theme.bgSecondary)
+                                        .id(pack.id)
+                                        .sectionTop(pack.id)
                                 }
-                            } header: {
-                                Text(pack.name)
-                                    .font(.wizard(WZ.FontSize.sm, .semibold))
-                                    .foregroundStyle(theme.textMuted)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .padding(.vertical, WZ.Space.space3)
-                                    .background(theme.bgSecondary)
                             }
                         }
+                        .padding(.horizontal, WZ.Space.space5)
                     }
-                    .padding(.horizontal, WZ.Space.space5)
+                    .trackingSection(order: stickerPacks.map(\.id), active: $activeSection)
+                    .safeAreaInset(edge: .bottom) {
+                    if inPanel && !stickerPacks.isEmpty && query.isEmpty {
+                            PickerBar {
+                                ForEach(stickerPacks) { pack in
+                                    PickerBarButton(label: pack.name, selected: activeSection == pack.id, action: {
+                                        withAnimation { proxy.scrollTo(pack.id, anchor: .top) }
+                                    }) {
+                                        PackThumb(url: pack.avatarUrl ?? pack.images[0].url)
+                                            .frame(width: WZ.SizeIcon.lg, height: WZ.SizeIcon.lg)
+                                    }
+                                }
+                            }
+                            .padding(.horizontal, WZ.Space.space4)
+                            .padding(.bottom, WZ.Space.space3)
+                    }
+                    }
+                    }
                 }
             }
         }
@@ -266,7 +555,10 @@ struct PackThumb: View {
 struct SearchBar: View {
     @Binding var text: String
     let prompt: LocalizedStringKey
+    var inset = true
+    var autoFocus = false
     @Environment(\.theme) private var theme
+    @FocusState private var focused: Bool
 
     var body: some View {
         HStack(spacing: WZ.Space.space3) {
@@ -276,6 +568,7 @@ struct SearchBar: View {
                 .foregroundStyle(theme.textPrimary)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
+                .focused($focused)
             if !text.isEmpty {
                 Button { text = "" } label: { Image("ph-x-circle-regular") }
                     .foregroundStyle(theme.textMuted)
@@ -283,9 +576,16 @@ struct SearchBar: View {
             }
         }
         .padding(.horizontal, WZ.Space.space4)
-        .frame(height: WZ.Space.space10)
-        .background(theme.fill, in: RoundedRectangle(cornerRadius: WZ.Radius.lg, style: .continuous))
-        .padding(.horizontal, WZ.Space.space5)
-        .padding(.vertical, WZ.Space.space4)
+        .frame(height: inset ? WZ.Space.space10 : WZ.Space.space11)
+        .background {
+            if inset {
+                RoundedRectangle(cornerRadius: WZ.Radius.lg, style: .continuous).fill(theme.fill)
+            } else {
+                Capsule().fill(.clear).floatingGlass(in: Capsule())
+            }
+        }
+        .padding(.horizontal, inset ? WZ.Space.space5 : 0)
+        .padding(.vertical, inset ? WZ.Space.space4 : 0)
+        .onAppear { if autoFocus { focused = true } }
     }
 }
