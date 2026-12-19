@@ -112,7 +112,7 @@ pub use synced_data::RecentEmoji;
 pub use synced_settings::SyncedSettings;
 pub use timeline::{
     Attachment, MentionsInput, MentionsView, MessageKind, Reaction, ReadReceiptView, RoomTimeline,
-    SendState, ThreadSummaryView, TimelineEntry, TimelineKind, TypingUser,
+    SendState, ShownUpdate, ThreadSummaryView, TimelineEntry, TimelineKind, TypingUser,
 };
 pub use timeline::{UploadProgress, UploadedAttachment};
 pub use trust::{IdentityChange, UserTrust};

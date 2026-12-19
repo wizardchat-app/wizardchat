@@ -264,6 +264,7 @@ class TimelineModel(
     threadRoot: String? = null,
     pinnedOnly: Boolean = false,
     private val onlyTypes: Set<ChatEntry.ContentType>? = null,
+    opensAtUnread: Boolean = false,
 ) {
     var entries by mutableStateOf<List<ChatEntry>>(emptyList())
         private set
@@ -281,9 +282,13 @@ class TimelineModel(
         private set
     var pinnedIds by mutableStateOf<Set<String>>(emptySet())
         private set
+    var isLive by mutableStateOf(true)
+        private set
+    var openAt by mutableStateOf<String?>(null)
+        private set
 
     private val kind: TimelineKind = threadRoot?.let { TimelineKind.Thread(it) }
-        ?: if (pinnedOnly) TimelineKind.Pinned else TimelineKind.Main
+        ?: if (pinnedOnly) TimelineKind.Pinned else if (opensAtUnread) TimelineKind.Unread else TimelineKind.Main
     private val scope = MainScope()
     private var timeline: RoomTimeline? = null
     private val items = mutableListOf<TimelineEntry>()
@@ -307,8 +312,19 @@ class TimelineModel(
         try {
             val timeline = if (kind == TimelineKind.Main) client.timeline(roomId) else client.timelineOf(roomId, kind)
             this.timeline = timeline
-            subscriptions += timeline.watch { diffs -> apply(diffs) }
-            if (kind == TimelineKind.Main) {
+            subscriptions += if (kind == TimelineKind.Unread) {
+                timeline.watchShown { update ->
+                    if (update.live != isLive) {
+                        isLive = update.live
+                        reachedStart = false
+                    }
+                    update.openAt?.let { openAt = it }
+                    apply(update.diffs)
+                }
+            } else {
+                timeline.watch { diffs -> apply(diffs) }
+            }
+            if (kind == TimelineKind.Main || kind == TimelineKind.Unread) {
                 subscriptions += timeline.watchTyping { users ->
                     typingNames = users.map { it.displayName ?: localpart(it.userId) }
                     typingIds = users.map { it.userId }
@@ -320,6 +336,22 @@ class TimelineModel(
             sendError = readableError(e)
         } finally {
             starting = false
+        }
+    }
+
+    suspend fun goLive() {
+        runCatching { timeline?.goLive() }
+    }
+
+    suspend fun paginateForwards(): Boolean {
+        val timeline = timeline ?: return true
+        if (isLive) return true
+        return try {
+            timeline.paginateForward(30)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            false
         }
     }
 
@@ -367,16 +399,6 @@ class TimelineModel(
 
     fun retrySending() {
         for (entry in entries.filter { it.sendFailed }) scope.launch { retry(entry) }
-    }
-
-    suspend fun loadUntilReadMarker(maxPages: Int = 6): String? {
-        repeat(maxPages) {
-            firstUnreadId?.let { return it }
-            if (reachedStart) return null
-            paginateBackwards()
-            delay(50)
-        }
-        return firstUnreadId
     }
 
     suspend fun loadUntil(eventId: String, maxPages: Int = 15): Boolean {

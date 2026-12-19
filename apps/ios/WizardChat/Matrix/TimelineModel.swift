@@ -251,6 +251,8 @@ final class TimelineModel: ObservableObject {
     @Published var loadFailed = false
     @Published private(set) var firstUnreadId: String?
     @Published private(set) var pinnedIds: Set<String> = []
+    @Published private(set) var isLive = true
+    @Published private(set) var openAt: String?
 
     let client: WizardClient
     let roomId: String
@@ -267,10 +269,11 @@ final class TimelineModel: ObservableObject {
     private static let groupingInterval: TimeInterval = 5 * 60
 
     init(client: WizardClient, roomId: String, threadRoot: String? = nil, pinnedOnly: Bool = false,
-         onlyTypes: Set<ChatEntry.ContentType>? = nil) {
+         onlyTypes: Set<ChatEntry.ContentType>? = nil, opensAtUnread: Bool = false) {
         self.client = client
         self.roomId = roomId
-        self.kind = threadRoot.map { .thread(.init(rootEventId: $0)) } ?? (pinnedOnly ? .pinned : .main)
+        self.kind = threadRoot.map { .thread(.init(rootEventId: $0)) }
+            ?? (pinnedOnly ? .pinned : opensAtUnread ? .unread : .main)
         self.onlyTypes = onlyTypes
     }
 
@@ -289,10 +292,24 @@ final class TimelineModel: ObservableObject {
                 ? try await client.timeline(roomId: roomId)
                 : try await client.timelineOf(roomId: roomId, kind: kind)
             self.timeline = timeline
-            subscriptions.append(timeline.watch { [weak self] diffs in
-                MainActor.assumeIsolated { self?.apply(diffs) }
-            })
-            if kind == .main {
+            if kind == .unread {
+                subscriptions.append(timeline.watchShown { [weak self] update in
+                    MainActor.assumeIsolated {
+                        guard let self else { return }
+                        if update.live != isLive {
+                            isLive = update.live
+                            reachedStart = false
+                        }
+                        if let openAt = update.openAt { self.openAt = openAt }
+                        apply(update.diffs)
+                    }
+                })
+            } else {
+                subscriptions.append(timeline.watch { [weak self] diffs in
+                    MainActor.assumeIsolated { self?.apply(diffs) }
+                })
+            }
+            if kind == .main || kind == .unread {
                 subscriptions.append(timeline.watchTyping { [weak self] users in
                     MainActor.assumeIsolated {
                         self?.typingNames = users.map { $0.displayName ?? Self.localpart($0.userId) }
@@ -304,6 +321,15 @@ final class TimelineModel: ObservableObject {
             started = false
             sendError = readableError(error)
         }
+    }
+
+    func goLive() async {
+        try? await timeline?.goLive()
+    }
+
+    func paginateForwards() async -> Bool {
+        guard !isLive, let timeline else { return true }
+        return (try? await timeline.paginateForward(events: 30)) ?? false
     }
 
     func loadPinned() async {
@@ -350,16 +376,6 @@ final class TimelineModel: ObservableObject {
         for entry in entries where entry.sendFailed {
             Task { await retry(entry) }
         }
-    }
-
-    func loadUntilReadMarker(maxPages: Int = 6) async -> String? {
-        for _ in 0..<maxPages {
-            if let firstUnreadId { return firstUnreadId }
-            guard !reachedStart else { return nil }
-            await paginateBackwards()
-            try? await Task.sleep(for: .milliseconds(50))
-        }
-        return firstUnreadId
     }
 
     func loadUntil(eventId: String, maxPages: Int = 15) async -> Bool {

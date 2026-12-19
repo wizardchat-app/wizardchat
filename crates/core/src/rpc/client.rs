@@ -25,6 +25,8 @@ pub enum TimelineKind {
     Event {
         event_id: String,
     },
+    /// The main timeline, opened at the first unread message (see `watchShown`)
+    Unread,
 }
 
 impl From<TimelineKind> for crate::TimelineKind {
@@ -34,6 +36,7 @@ impl From<TimelineKind> for crate::TimelineKind {
             TimelineKind::Thread { root_event_id } => crate::TimelineKind::Thread { root_event_id },
             TimelineKind::Pinned => crate::TimelineKind::Pinned,
             TimelineKind::Event { event_id } => crate::TimelineKind::Event { event_id },
+            TimelineKind::Unread => crate::TimelineKind::Unread,
         }
     }
 }

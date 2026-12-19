@@ -198,16 +198,19 @@ export const useVirtualPaginator = <TScrollElement extends HTMLElement>(
       if (opts?.stopInView && isInScrollView(scrollElement, element)) {
         return false;
       }
-      let scrollTo = element.offsetTop;
+      // offsetTop counts from the nearest positioned ancestor, which is above the scroller
+      const elementTop =
+        element.getBoundingClientRect().top -
+        scrollElement.getBoundingClientRect().top +
+        scrollElement.scrollTop;
+      let scrollTo = elementTop;
       if (opts?.align === 'center' && canFitInScrollView(scrollElement, element)) {
         const scrollInfo = getScrollInfo(scrollElement);
         scrollTo =
-          element.offsetTop -
-          Math.round(scrollInfo.viewHeight / 2) +
-          Math.round(element.clientHeight / 2);
+          elementTop - Math.round(scrollInfo.viewHeight / 2) + Math.round(element.clientHeight / 2);
       } else if (opts?.align === 'end' && canFitInScrollView(scrollElement, element)) {
         const scrollInfo = getScrollInfo(scrollElement);
-        scrollTo = element.offsetTop - Math.round(scrollInfo.viewHeight) + element.clientHeight;
+        scrollTo = elementTop - Math.round(scrollInfo.viewHeight) + element.clientHeight;
       }
 
       scrollElement.scrollTo({

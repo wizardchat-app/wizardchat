@@ -143,6 +143,8 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
     range,
     eventsLength,
     liveTimelineLinked,
+    jumped,
+    openAtIndex,
     canPaginateBack,
     isPaginating,
     rangeAtStart,
@@ -167,13 +169,17 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
     optimisticRedactedIds,
     optimisticEditBodies,
     isAtBottom: () => atBottomRef.current,
+    isAtScrollEnd: () => {
+      const el = scrollRef.current;
+      return !!el && el.scrollHeight - el.scrollTop - el.clientHeight <= STICK_TO_BOTTOM_PX;
+    },
   });
 
   // After a jump the window shows older messages; sending and arrow-up editing stay on the
   // live timeline
   const live = useLiveTimeline(client, roomId, LIVE_KIND, !liveTimelineLinked);
   const liveEntries = liveTimelineLinked ? entries : live.entries;
-  const sendTimeline = liveTimelineLinked ? timeline : live.timeline;
+  const sendTimeline = jumped ? live.timeline : timeline;
   useEffect(() => publishTimelineEntries(roomId, null, liveEntries), [roomId, liveEntries]);
 
   const entriesById = useMemo(() => {
@@ -297,6 +303,8 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
   const atBottomAnchorRef = useRef<HTMLElement>(null);
   const [atBottom, setAtBottom] = useState(true);
   atBottomRef.current = atBottom;
+  const handlePaginateRef = useRef(handlePaginate);
+  handlePaginateRef.current = handlePaginate;
   const atLiveEndRef = useRef(liveTimelineLinked && rangeAtEnd);
   atLiveEndRef.current = liveTimelineLinked && rangeAtEnd;
   const showScrollBtn = !atBottom && !isSearching;
@@ -356,8 +364,8 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
   const sendReadReceiptIfAtBottom = useRoomReadReceipts(
     client,
     roomId,
-    liveTimelineLinked ? timeline : null,
-    latestEventId
+    jumped ? null : timeline,
+    jumped || liveTimelineLinked ? latestEventId : null
   );
 
   useEffect(() => {
@@ -571,9 +579,12 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
     if (!scrollEl) return;
     if (eventsLength === 0) return;
     initialScrollDoneRef.current = true;
-    if (readUpToEventId) {
-      const absIndex = getEventIndex(readUpToEventId);
+    if (openAtIndex !== null) {
+      const readIndex = readUpToEventId ? getEventIndex(readUpToEventId) : undefined;
+      const absIndex = readIndex ?? (openAtIndex === -1 ? undefined : openAtIndex);
       if (typeof absIndex === 'number') {
+        atBottomRef.current = false;
+        setAtBottom(false);
         scrollToItem(absIndex, {
           behavior: 'instant',
           align: 'start',
@@ -584,7 +595,14 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
     }
     stickToBottomRef.current = true;
     scrollToBottom(scrollEl, 'instant');
-  }, [epoch, eventsLength, readUpToEventId, scrollToItem, getEventIndex]);
+  }, [epoch, eventsLength, openAtIndex, readUpToEventId, scrollToItem, getEventIndex]);
+
+  const showsLiveRef = useRef(liveTimelineLinked);
+  useEffect(() => {
+    const wasLive = showsLiveRef.current;
+    showsLiveRef.current = liveTimelineLinked;
+    if (liveTimelineLinked && !wasLive && !jumped) handleJumpToLatest();
+  }, [liveTimelineLinked, jumped, handleJumpToLatest]);
 
   const scrollToBottomCount = scrollToBottomRef.current.count;
   const forceScrollToBottom = forceScrollToBottomRef.current.count > 0;
@@ -628,8 +646,10 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
     };
     const onScroll = () => {
       const distance = scrollEl.scrollHeight - scrollEl.scrollTop - scrollEl.clientHeight;
-      if (distance <= STICK_TO_BOTTOM_PX) stickToBottomRef.current = atLiveEndRef.current;
-      else if (scrollEl.scrollTop < lastTop) stickToBottomRef.current = false;
+      if (distance <= STICK_TO_BOTTOM_PX) {
+        stickToBottomRef.current = atLiveEndRef.current;
+        if (!atLiveEndRef.current) void handlePaginateRef.current(false);
+      } else if (scrollEl.scrollTop < lastTop) stickToBottomRef.current = false;
       lastTop = scrollEl.scrollTop;
       updateAnchoring();
     };

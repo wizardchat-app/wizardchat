@@ -245,7 +245,7 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
     val notifier = MessageNotifier.shared
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
-    val timeline = remember(room.id, threadRoot) { TimelineModel(client, room.id, threadRoot) }
+    val timeline = remember(room.id, threadRoot) { TimelineModel(client, room.id, threadRoot, opensAtUnread = threadRoot == null) }
     LaunchedEffect(timeline, prefs.groupImages) { timeline.groupImages = prefs.groupImages }
     LaunchedEffect(timeline, prefs.showJoinLeave) { timeline.showJoinLeave = prefs.showJoinLeave }
     LaunchedEffect(timeline, prefs.showProfileChanges) { timeline.showProfileChanges = prefs.showProfileChanges }
@@ -283,6 +283,8 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
     var newWhileAway by remember { mutableIntStateOf(0) }
     var farFromBottom by remember { mutableStateOf(false) }
     var loadingOlder by remember { mutableStateOf(false) }
+    var loadingNewer by remember { mutableStateOf(false) }
+    var opening by remember { mutableStateOf(true) }
     val isDragged by listState.interactionSource.collectIsDraggedAsState()
     val nearTopPx = with(density) { 240.dp.toPx() }
 
@@ -338,19 +340,31 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
     }
 
     suspend fun openAtFirstUnread() {
-        val id = timeline.loadUntilReadMarker() ?: return
-        val index = timeline.entries.indexOfFirst { it.id == id }
-        if (index < 0) return
-        unreadDividerId = id
-        // A few new messages are visible from the bottom anyway; only jump for more
-        if (timeline.entries.size - index <= 6) return
-        userScrolledAway = true
-        delay(80)
-        val target = listIndex(id) ?: return
-        listState.scrollToItem(target)
-        // Put it at the top of the screen
-        val item = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == target }
-        if (item != null) listState.scrollBy(-(viewport - item.size - 16 * density.density).coerceAtLeast(0f))
+        try {
+            if (threadRoot != null) return
+            timeline.firstUnreadId?.let { unreadDividerId = it }
+            val id = timeline.openAt ?: return
+            userScrolledAway = true
+            delay(80)
+            val target = listIndex(id) ?: return
+            listState.scrollToItem(target)
+            val item = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == target }
+            if (item != null) listState.scrollBy(-(viewport - item.size - item.offset - 16 * density.density).coerceAtLeast(0f))
+        } finally {
+            opening = false
+        }
+    }
+
+    fun loadNewer() {
+        if (!positioned || opening || loadingNewer) return
+        loadingNewer = true
+        scope.launch {
+            try {
+                timeline.paginateForwards()
+            } finally {
+                loadingNewer = false
+            }
+        }
     }
 
     suspend fun jump(eventId: String) {
@@ -408,7 +422,7 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
     LaunchedEffect(timeline.entries.isEmpty()) {
         if (timeline.entries.isEmpty() || positioned) return@LaunchedEffect
         positioned = true
-        if (threadRoot == null && (room.unreadMessages > 0 || room.markedUnread)) openAtFirstUnread()
+        openAtFirstUnread()
         if (!hiddenNow) timeline.markAsRead(prefs.sendReadReceipts)
     }
     LaunchedEffect(hidden) {
@@ -421,8 +435,16 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
         notifier.clear(room.id)
         if (positioned) timeline.markAsRead(prefs.sendReadReceipts)
     }
+    var previousLastId by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(timeline.entries.lastOrNull()?.id) {
+        val previous = previousLastId
+        previousLastId = timeline.entries.lastOrNull()?.id
         if (timeline.entries.isEmpty() || !positioned) return@LaunchedEffect
+        if (!timeline.isLive) {
+            // Compose keeps the scroll position by key, except when anchored at the bottom spacer
+            if (listState.firstVisibleItemIndex == 0) previous?.let(::listIndex)?.let { listState.scrollToItem(it) }
+            return@LaunchedEffect
+        }
         // Unless you scrolled up to read, follow new messages; your own always bring you back down
         if (!userScrolledAway || timeline.entries.lastOrNull()?.isOwn == true) {
             newWhileAway = 0
@@ -448,6 +470,7 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
             }
             // Load history only while you're scrolling up to it (or the chat is too short to scroll)
             if (positioned && nearTop && (scrolling || !fillsScreen)) loadOlder()
+            if (isAtBottom && !timeline.isLive) loadNewer()
         }
     }
     LaunchedEffect(positioned, fillsScreen, timeline.reachedStart) {
@@ -539,7 +562,7 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
             threadsUnread = threadUnreads.values.fold(UnreadState()) { s, t -> s + UnreadState(t.unread > 0, t.mentions.toInt()) })
         Box(Modifier.weight(1f).fillMaxWidth()) {
             LazyColumn(
-                Modifier.fillMaxSize(),
+                Modifier.fillMaxSize().alpha(if (positioned && opening) 0f else 1f),
                 state = listState,
                 reverseLayout = true,
                 contentPadding = PaddingValues(top = WZ.Space.space4, bottom = WZ.Space.space4),
@@ -574,14 +597,18 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
                 JoinCallBar(room, Modifier.align(Alignment.TopCenter).padding(top = WZ.Space.space3))
             }
             androidx.compose.animation.AnimatedVisibility(
-                userScrolledAway && !isAtBottom && (farFromBottom || newWhileAway > 0),
+                !isAtBottom && (!timeline.isLive || (userScrolledAway && (farFromBottom || newWhileAway > 0))),
                 Modifier.align(Alignment.BottomEnd).padding(end = WZ.Space.space5, bottom = WZ.Space.space4),
                 enter = scaleIn(initialScale = 0.6f) + fadeIn(),
                 exit = scaleOut(targetScale = 0.6f) + fadeOut(),
             ) {
                 JumpToNewestButton(newWhileAway) {
                     newWhileAway = 0
-                    scope.launch { scrollToNewest() }
+                    userScrolledAway = false
+                    scope.launch {
+                        timeline.goLive()
+                        scrollToNewest()
+                    }
                 }
             }
             ComposerSuggestions(

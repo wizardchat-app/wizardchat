@@ -22,6 +22,8 @@ export function useTimeline(
   const [entries, setEntries] = useState<TimelineEntry[]>([]);
   const [atStart, setAtStart] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [live, setLive] = useState(true);
+  const [openAt, setOpenAt] = useState<string | null>(null);
   const timelineRef = useRef<RoomTimeline | null>(null);
   const [timeline, setTimeline] = useState<RoomTimeline | null>(null);
 
@@ -30,12 +32,22 @@ export function useTimeline(
     let subscription: { cancel(): void } | null = null;
     setEntries([]);
     setAtStart(false);
+    setLive(true);
+    setOpenAt(null);
     if (!enabled) return;
-    void client.timelineOf(roomId, JSON.parse(kindKey) as TimelineKind).then(async (timeline) => {
+    const parsed = JSON.parse(kindKey) as TimelineKind;
+    void client.timelineOf(roomId, parsed).then(async (timeline) => {
       if (cancelled) return;
       timelineRef.current = timeline;
       setTimeline(timeline);
-      subscription = timeline.watch((diffs) => setEntries((list) => applyDiffs(list, diffs)));
+      subscription =
+        parsed.type === 'unread'
+          ? timeline.watchShown((update) => {
+              setLive(update.live);
+              if (update.openAt) setOpenAt(update.openAt);
+              setEntries((list) => applyDiffs(list, update.diffs));
+            })
+          : timeline.watch((diffs) => setEntries((list) => applyDiffs(list, diffs)));
       setLoading(true);
       setAtStart(await timeline.paginateBack(PAGE).catch(() => false));
       setLoading(false);
@@ -56,7 +68,7 @@ export function useTimeline(
     setLoading(false);
   }, [loading, atStart]);
 
-  return { entries, atStart, loading, loadOlder, timeline };
+  return { entries, atStart, loading, loadOlder, timeline, live, openAt };
 }
 
 /** Other users typing in the room, while the timeline is open */

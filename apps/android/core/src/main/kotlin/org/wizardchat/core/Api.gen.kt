@@ -1567,6 +1567,15 @@ data class SfuConfig(
 )
 
 @Serializable
+data class ShownUpdate(
+    val diffs: List<ListDiff<TimelineEntry>>,
+    /** False while it shows the messages around the read marker */
+    val live: Boolean,
+    /** In the first update: the first unread entry to open at; without it, open at the bottom */
+    val openAt: String? = null,
+)
+
+@Serializable
 data class SoundCredit(
     val title: String,
     val author: String,
@@ -1904,6 +1913,8 @@ sealed interface TimelineKind {
     data class Event(
         val eventId: String,
     ) : TimelineKind
+    /** The main timeline, opened at the first unread message (see `watchShown`) */
+    data object Unread : TimelineKind
 
     object Serializer : JsonUnionSerializer<TimelineKind>("TimelineKind") {
         override fun read(json: JsonElement): TimelineKind = when (val tag = json.jsonObject["type"]?.jsonPrimitive?.content) {
@@ -1911,6 +1922,7 @@ sealed interface TimelineKind {
             "thread" -> CoreJson.decodeFromJsonElement(Thread.serializer(), json)
             "pinned" -> Pinned
             "event" -> CoreJson.decodeFromJsonElement(Event.serializer(), json)
+            "unread" -> Unread
             else -> throw SerializationException("Unknown TimelineKind $tag")
         }
 
@@ -1919,6 +1931,7 @@ sealed interface TimelineKind {
             is Thread -> tagged(CoreJson.encodeToJsonElement(Thread.serializer(), value), "type", "thread")
             Pinned -> tagged(JsonObject(emptyMap()), "type", "pinned")
             is Event -> tagged(CoreJson.encodeToJsonElement(Event.serializer(), value), "type", "event")
+            Unread -> tagged(JsonObject(emptyMap()), "type", "unread")
         }
     }
 }
@@ -3254,12 +3267,18 @@ class RoomTimeline(handle: Long, props: JsonObject) : Remote(handle, props) {
     fun watch(listener: (List<ListDiff<TimelineEntry>>) -> Unit): Subscription =
         Runtime.watch("RoomTimeline.watch", handle, listOf(Arg.listener<List<ListDiff<TimelineEntry>>>(listener)), ::Subscription)
 
-    /**
-     * Loads older events; resolves `true` once the start of the room is reached.
-     * Loads newer messages in a timeline opened at an event; true once at the latest.
-     */
+    /** Like `watch`, and says which timeline shows and where to open it. */
+    fun watchShown(listener: (ShownUpdate) -> Unit): Subscription =
+        Runtime.watch("RoomTimeline.watchShown", handle, listOf(Arg.listener<ShownUpdate>(listener)), ::Subscription)
+
+    /** Loads newer messages; resolves `true` once it shows the live timeline. */
     suspend fun paginateForward(events: Long): Boolean =
         Runtime.call("RoomTimeline.paginateForward", handle, listOf(Arg.value<Long>(events)))
+
+    /** Shows the live timeline instead of the messages around the read marker. */
+    suspend fun goLive() {
+        Runtime.callUnit("RoomTimeline.goLive", handle, listOf())
+    }
 
     /** Loads older events until a few more items show (or the start); `events` is the page size. */
     suspend fun paginateBack(events: Long): Boolean =

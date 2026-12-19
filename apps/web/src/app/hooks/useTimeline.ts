@@ -37,7 +37,7 @@ const LEAVE_CHANGES = new Set(['Left', 'Kicked', 'KickedAndBanned']);
 
 const EMPTY_REDACTED = new Set<string>();
 const EMPTY_EDITS = new Map<string, string>();
-const MAIN_KIND: TimelineKind = { type: 'main' };
+const MAIN_KIND: TimelineKind = { type: 'unread' };
 
 export interface SystemEventOptions {
   showJoinLeave?: boolean;
@@ -441,6 +441,7 @@ interface WindowState {
   events: EventEntry[];
   range: ItemRange;
   epoch: number;
+  source: string;
 }
 
 function initialRange(length: number): ItemRange {
@@ -452,20 +453,31 @@ function indexById(events: EventEntry[], id: string | undefined): number {
   return events.findIndex((e) => e.id === id);
 }
 
-function adjustWindow(prev: WindowState, events: EventEntry[], atBottom: boolean): WindowState {
-  if (events.length === 0) return { events, range: { start: 0, end: 0 }, epoch: prev.epoch };
-  if (prev.events.length === 0 || prev.range.end <= prev.range.start) {
-    return { events, range: initialRange(events.length), epoch: prev.epoch + 1 };
+function adjustWindow(
+  prev: WindowState,
+  events: EventEntry[],
+  atBottom: boolean,
+  source: string
+): WindowState {
+  if (events.length === 0) {
+    return { events, range: { start: 0, end: 0 }, epoch: prev.epoch, source };
+  }
+  if (prev.events.length === 0 || prev.range.end <= prev.range.start || prev.source !== source) {
+    return { events, range: initialRange(events.length), epoch: prev.epoch + 1, source };
   }
   const startIdx = indexById(events, prev.events[prev.range.start]?.id);
   const endIdx = indexById(events, prev.events[prev.range.end - 1]?.id);
   if (startIdx === -1 || endIdx === -1 || endIdx < startIdx) {
+    if (prev.range.end === prev.events.length) {
+      return { events, range: initialRange(events.length), epoch: prev.epoch, source };
+    }
     const start = Math.min(prev.range.start, events.length);
     const end = Math.min(Math.max(prev.range.end, start), events.length);
     return {
       events,
       range: end > start ? { start, end } : initialRange(events.length),
       epoch: prev.epoch,
+      source,
     };
   }
   let start = startIdx;
@@ -476,7 +488,7 @@ function adjustWindow(prev: WindowState, events: EventEntry[], atBottom: boolean
     end = events.length;
     start = Math.min(start + appended, end - 1);
   }
-  return { events, range: { start, end }, epoch: prev.epoch };
+  return { events, range: { start, end }, epoch: prev.epoch, source };
 }
 
 export interface UseTimelineResult {
@@ -488,6 +500,8 @@ export interface UseTimelineResult {
   range: ItemRange;
   eventsLength: number;
   liveTimelineLinked: boolean;
+  jumped: boolean;
+  openAtIndex: number | null;
   canPaginateBack: boolean;
   rangeAtStart: boolean;
   rangeAtEnd: boolean;
@@ -514,6 +528,7 @@ export interface UseTimelineOptions {
   optimisticRedactedIds?: ReadonlySet<string>;
   optimisticEditBodies?: ReadonlyMap<string, string>;
   isAtBottom?: () => boolean;
+  isAtScrollEnd?: () => boolean;
 }
 
 export function useTimeline(
@@ -542,6 +557,8 @@ export function useTimeline(
 
   const core = useCoreTimeline(client, roomId, kind);
   const { entries, timeline } = core;
+  const liveRef = useRef(core.live);
+  liveRef.current = core.live;
   const events = useMemo(() => entries.filter(isEventEntry), [entries]);
   const decryptingIds = useDecryptingIds(events);
   const baseContext = useBuildContext(client, roomId);
@@ -555,10 +572,17 @@ export function useTimeline(
     events: [],
     range: { start: 0, end: 0 },
     epoch: 0,
+    source: '',
   });
+  const source = `${JSON.stringify(kind)}|${core.live}`;
   let currentWindow = windowState;
   if (windowState.events !== events) {
-    currentWindow = adjustWindow(windowState, events, optionsRef.current.isAtBottom?.() ?? false);
+    currentWindow = adjustWindow(
+      windowState,
+      events,
+      optionsRef.current.isAtBottom?.() ?? false,
+      source
+    );
     setWindowState(currentWindow);
   }
   const { range } = currentWindow;
@@ -662,6 +686,10 @@ export function useTimeline(
       setFocus(null);
       return;
     }
+    if (!liveRef.current) {
+      void timelineRef.current?.goLive();
+      return;
+    }
     setWindowState((prev) => ({
       ...prev,
       range: initialRange(prev.events.length),
@@ -696,15 +724,17 @@ export function useTimeline(
   const handlePaginate = useCallback(
     async (backwards: boolean) => {
       if (!backwards) {
-        // Only a timeline opened at an event has newer messages to load; at the newest one
-        // it hands over to the live timeline again
         const tl = timelineRef.current;
-        if (!focusRef.current || !tl || fetchingRef.current) return;
+        if (!tl || fetchingRef.current) return;
+        const shown = windowRef.current;
+        const atShownEnd =
+          shown.range.end === shown.events.length && !!optionsRef.current.isAtScrollEnd?.();
+        if (!focusRef.current && (liveRef.current || !atShownEnd)) return;
         fetchingRef.current = true;
         setIsPaginating(true);
         try {
           const atLive = await tl.paginateForward(PAGINATION_LIMIT);
-          if (atLive) setFocus(null);
+          if (atLive && focusRef.current) setFocus(null);
         } catch {
           const { onScrollbackError } = optionsRef.current;
           if (onScrollbackError) onScrollbackError(() => void handlePaginate(backwards));
@@ -819,7 +849,9 @@ export function useTimeline(
     buildContext,
     range,
     eventsLength,
-    liveTimelineLinked: focusEventId === null,
+    liveTimelineLinked: focusEventId === null && core.live,
+    jumped: focusEventId !== null,
+    openAtIndex: core.openAt === null ? null : indexById(currentWindow.events, core.openAt),
     canPaginateBack: !atStart,
     rangeAtStart: range.start === 0,
     rangeAtEnd: range.end === eventsLength,

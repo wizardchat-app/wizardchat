@@ -13,7 +13,9 @@ struct RoomView: View {
     init(room: RoomSummary, client: WizardClient, threadRoot: String? = nil) {
         self.room = room
         self.threadRoot = threadRoot
-        _timeline = StateObject(wrappedValue: TimelineModel(client: client, roomId: room.id, threadRoot: threadRoot))
+        _timeline = StateObject(wrappedValue: TimelineModel(
+            client: client, roomId: room.id, threadRoot: threadRoot, opensAtUnread: threadRoot == nil
+        ))
     }
 
     @State private var openThread: IdentifiedString?
@@ -25,6 +27,8 @@ struct RoomView: View {
     @State private var farFromBottom = false
     @State private var newWhileAway = 0
     @State private var userScrolledAway = false
+    @State private var opening = true
+    @State private var loadingNewer = false
     @State private var isUserScrolling = false
     @State private var dragStartGap: CGFloat?
     @State private var keyboardMoving = false
@@ -122,11 +126,14 @@ struct RoomView: View {
                     }
                     .ignoresSafeArea(.container, edges: .vertical)
                     .ignoresSafeArea(.keyboard)
+                    .opacity(positioned && opening ? 0 : 1)
 
                     .overlay(alignment: .bottomTrailing) {
-                        if userScrolledAway && !isAtBottom && (farFromBottom || newWhileAway > 0) {
+                        if !isAtBottom && (!timeline.isLive || (userScrolledAway && (farFromBottom || newWhileAway > 0))) {
                             JumpToNewestButton(newCount: newWhileAway) {
                                 newWhileAway = 0
+                                userScrolledAway = false
+                                Task { await timeline.goLive() }
                                 withAnimation(.easeOut(duration: WZ.MotionDuration.slow)) { scrollToNewest(proxy) }
                             }
                             .padding(.trailing, WZ.Space.space5)
@@ -163,14 +170,16 @@ struct RoomView: View {
                         guard !isEmpty, !positioned else { return }
                         positioned = true
                         Task {
-                            if threadRoot == nil, room.unreadMessages > 0 || room.markedUnread {
-                                await openAtFirstUnread(proxy)
-                            }
+                            await openAtFirstUnread(proxy)
                             if !hiddenNow { await timeline.markAsRead(sendReceipts: prefs.sendReadReceipts) }
                         }
                     }
-                    .onChange(of: timeline.entries.last?.id) { _, lastId in
+                    .onChange(of: timeline.entries.last?.id) { previousId, lastId in
                         guard lastId != nil, positioned else { return }
+                        if !timeline.isLive {
+                            if let previousId { proxy.scrollTo(previousId, anchor: .top) }
+                            return
+                        }
                         // Unless you scrolled up to read, follow new messages (the list can keep
                         // the previous one in place, leaving the new one just below). Your own
                         // always brings you back down.
@@ -564,6 +573,7 @@ struct RoomView: View {
             }
             backAnchorVisible = edges.nearTop
             fillsScreen = edges.fillsScreen
+            if edges.atBottom, !timeline.isLive { loadNewer() }
             // Load history only while you're scrolling up to it (or the chat is too short
             // to scroll), one page at a time, so it never runs away on its own.
             if edges.nearTop && (isUserScrolling || !edges.fillsScreen) { loadOlder() }
@@ -581,14 +591,22 @@ struct RoomView: View {
     }
 
     private func openAtFirstUnread(_ proxy: ScrollViewProxy) async {
-        guard let id = await timeline.loadUntilReadMarker(),
-              let index = timeline.entries.firstIndex(where: { $0.id == id }) else { return }
-        unreadDividerId = id
-        // A few new messages are visible from the bottom anyway; only jump for more.
-        guard timeline.entries.count - index > 6 else { return }
+        defer { opening = false }
+        guard threadRoot == nil else { return }
+        if let id = timeline.firstUnreadId { unreadDividerId = id }
+        guard let id = timeline.openAt, timeline.entries.contains(where: { $0.id == id }) else { return }
         userScrolledAway = true
         try? await Task.sleep(for: .milliseconds(80))
         proxy.scrollTo(id, anchor: .bottom)
+    }
+
+    private func loadNewer() {
+        guard positioned, !opening, !loadingNewer else { return }
+        loadingNewer = true
+        Task {
+            _ = await timeline.paginateForwards()
+            loadingNewer = false
+        }
     }
 
     private func jump(to eventId: String, _ proxy: ScrollViewProxy) async {

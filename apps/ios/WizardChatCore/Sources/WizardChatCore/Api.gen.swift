@@ -2442,6 +2442,20 @@ public struct SfuConfig: Codable, Hashable, Sendable {
     }
 }
 
+public struct ShownUpdate: Codable, Hashable, Sendable {
+    public var diffs: [ListDiff<TimelineEntry>]
+    /// False while it shows the messages around the read marker
+    public var live: Bool
+    /// In the first update: the first unread entry to open at; without it, open at the bottom
+    public var openAt: String?
+
+    public init(diffs: [ListDiff<TimelineEntry>], live: Bool, openAt: String? = nil) {
+        self.diffs = diffs
+        self.live = live
+        self.openAt = openAt
+    }
+}
+
 public struct SoundCredit: Codable, Hashable, Sendable {
     public var title: String
     public var author: String
@@ -2980,6 +2994,8 @@ public enum TimelineKind: Codable, Hashable, Sendable {
     case pinned
     /// Around one event (jump to a message)
     case event(Event)
+    /// The main timeline, opened at the first unread message (see `watchShown`)
+    case unread
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: AnyKey.self)
@@ -2988,6 +3004,7 @@ public enum TimelineKind: Codable, Hashable, Sendable {
         case "thread": self = .thread(try Thread(from: decoder))
         case "pinned": self = .pinned
         case "event": self = .event(try Event(from: decoder))
+        case "unread": self = .unread
         case let other: throw DecodingError.dataCorruptedError(forKey: AnyKey("type"), in: container, debugDescription: "Unknown TimelineKind \(other)")
         }
     }
@@ -3005,6 +3022,8 @@ public enum TimelineKind: Codable, Hashable, Sendable {
         case .event(let value):
             try container.encode("event", forKey: AnyKey("type"))
             try value.encode(to: encoder)
+        case .unread:
+            try container.encode("unread", forKey: AnyKey("type"))
         }
     }
 }
@@ -4641,10 +4660,20 @@ public final class RoomTimeline: Remote, @unchecked Sendable {
         watch("RoomTimeline.watch", [.listener([ListDiff<TimelineEntry>].self, listener)])
     }
 
-    /// Loads older events; resolves `true` once the start of the room is reached.
-    /// Loads newer messages in a timeline opened at an event; true once at the latest.
+    /// Like `watch`, and says which timeline shows and where to open it.
+    @discardableResult
+    public func watchShown(listener: @escaping @Sendable (ShownUpdate) -> Void) -> Subscription {
+        watch("RoomTimeline.watchShown", [.listener(ShownUpdate.self, listener)])
+    }
+
+    /// Loads newer messages; resolves `true` once it shows the live timeline.
     public func paginateForward(events: Int) async throws -> Bool {
         try await call("RoomTimeline.paginateForward", [.value(events)])
+    }
+
+    /// Shows the live timeline instead of the messages around the read marker.
+    public func goLive() async throws {
+        _ = try await call("RoomTimeline.goLive", []) as Empty
     }
 
     /// Loads older events until a few more items show (or the start); `events` is the page size.
