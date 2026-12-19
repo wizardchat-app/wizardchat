@@ -9,6 +9,7 @@ struct ComposerTextView: UIViewRepresentable {
     @Binding var text: String
     @Binding var selection: NSRange
     @Binding var isFocused: Bool
+    var instantFocus = false
     let placeholder: String
     let font: UIFont
     let textColor: UIColor
@@ -73,8 +74,16 @@ struct ComposerTextView: UIViewRepresentable {
         view.placeholderLabel.isHidden = !text.isEmpty
         if isFocused != view.isFirstResponder {
             let wantsFocus = isFocused
+            let instant = instantFocus
             DispatchQueue.main.async {
-                if wantsFocus { view.becomeFirstResponder() } else { view.resignFirstResponder() }
+                guard instant else {
+                    _ = wantsFocus ? view.becomeFirstResponder() : view.resignFirstResponder()
+                    return
+                }
+                // The keyboard animates in on a later pass, so animations stay off until it's up
+                UIView.setAnimationsEnabled(false)
+                _ = wantsFocus ? view.becomeFirstResponder() : view.resignFirstResponder()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { UIView.setAnimationsEnabled(true) }
             }
         }
     }

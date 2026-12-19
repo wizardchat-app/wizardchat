@@ -618,7 +618,11 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
             )
         }
         Column(
-            Modifier.fillMaxWidth().background(theme.bgSecondary).padding(bottom = LocalBottomBarInset.current).navigationBarsPadding().imePadding(),
+            Modifier
+                .fillMaxWidth()
+                .background(theme.bgSecondary)
+                .padding(bottom = LocalBottomBarInset.current)
+                .then(if (replacementRoom != null) Modifier.navigationBarsPadding().imePadding() else Modifier),
             verticalArrangement = Arrangement.spacedBy(WZ.Space.space2),
         ) {
             if (threadRoot != null && timeline.reachedStart && timeline.entries.count { it.isContent } <= 1) {

@@ -237,9 +237,7 @@ struct RoomView: View {
             }
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { composerTop = $0 }
             .offset(y: -composerLift)
-            .onPreferenceChange(ComposerLift.self) { lift in
-                withAnimation(.spring(duration: WZ.MotionDuration.slow)) { composerLift = lift }
-            }
+            .onPreferenceChange(ComposerLift.self) { composerLift = $0 }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { barWidth = $0 }
         .background(ChatBackgroundView().ignoresSafeArea())

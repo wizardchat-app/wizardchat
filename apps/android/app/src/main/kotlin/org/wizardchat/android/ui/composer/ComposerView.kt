@@ -58,7 +58,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -129,6 +131,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -198,7 +201,7 @@ internal sealed interface Suggestion {
  * The message bar under the timeline: draft (saved per room), mention, emoji and command
  * suggestions, reply/edit banners, attachments, formatting, voice messages, stickers and GIFs.
  */
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun ComposerView(
     timeline: TimelineModel,
@@ -270,6 +273,8 @@ fun ComposerView(
     val density = LocalDensity.current
     val imeBottom = WindowInsets.ime.getBottom(density)
     val navBottom = WindowInsets.navigationBars.getBottom(density)
+    val imeTarget = WindowInsets.imeAnimationTarget.getBottom(density)
+    val keyboardSettled by rememberUpdatedState(imeTarget > navBottom && imeBottom == imeTarget)
     var keyboardHeight by remember { mutableIntStateOf(composerDefaults.getInt("keyboardHeight", 0)) }
     LaunchedEffect(imeBottom, navBottom) {
         val height = imeBottom - navBottom
@@ -280,7 +285,17 @@ fun ComposerView(
     }
     val keyboardUp by rememberUpdatedState(imeBottom > navBottom)
     val fieldFocused by rememberUpdatedState(focused)
+    var coveredTab by remember { mutableStateOf<MediaPickerTab?>(null) }
+    var attachCovered by remember { mutableStateOf(false) }
+    LaunchedEffect(coveredTab != null || attachCovered) {
+        if (coveredTab == null && !attachCovered) return@LaunchedEffect
+        // Stays drawn under the keyboard until the keyboard has fully covered it, so nothing moves
+        withTimeoutOrNull(600) { snapshotFlow { keyboardSettled }.first { it } }
+        coveredTab = null
+        attachCovered = false
+    }
     val panelOpen = pickerTab != null || attachOpen
+    val panelShown = panelOpen || coveredTab != null || attachCovered
     LaunchedEffect(panelOpen) {
         if (!panelOpen) return@LaunchedEffect
         snapshotFlow { keyboardUp && fieldFocused }.drop(1).first { it }
@@ -304,6 +319,8 @@ fun ComposerView(
     }
 
     fun showKeyboard() {
+        coveredTab = pickerTab
+        attachCovered = attachOpen
         pickerTab = null
         attachOpen = false
         runCatching { focusRequester.requestFocus() }
@@ -654,7 +671,7 @@ fun ComposerView(
         Column(
             Modifier
                 .fillMaxWidth()
-                .windowInsetsPadding(if (panelOpen) WindowInsets(0) else WindowInsets.navigationBars.union(WindowInsets.ime))
+                .windowInsetsPadding(if (panelShown) WindowInsets(0) else WindowInsets.navigationBars.union(WindowInsets.ime))
                 .padding(horizontal = WZ.Space.space5)
                 .padding(top = WZ.Space.space2, bottom = WZ.Space.space4)
                 .animateContentSize(tween(WZ.MotionDuration.slow), alignment = Alignment.BottomStart),
@@ -792,7 +809,7 @@ fun ComposerView(
             }
         }
 
-        pickerTab?.let { tab ->
+        (pickerTab ?: coveredTab)?.let { tab ->
             Column(
                 Modifier
                     .background(theme.bgSecondary)
@@ -828,7 +845,7 @@ fun ComposerView(
             )
             }
         }
-        if (attachOpen) {
+        if (attachOpen || attachCovered) {
             fun pick(action: () -> Unit) = { attachOpen = false; action() }
             val items = buildList {
                 if (context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) {
