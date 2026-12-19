@@ -339,13 +339,15 @@ struct RoomListScreen: View {
             } label: {
                 Label(menu: String(localized: "room.notifications.title"), icon: "ph-bell-regular")
             }
-            Button {
-                sectionTask { try await roomList.client.setFavourite(roomId: room.id, favourite: !room.isFavourite) }
-            } label: {
-                Label(menu: String(localized: room.isFavourite ? "room.removeFavourite" : "room.addFavourite"),
-                      icon: room.isFavourite ? "ph-star-fill" : "ph-star-regular")
+            if selection != .dms {
+                Button {
+                    sectionTask { try await roomList.client.setFavourite(roomId: room.id, favourite: !room.isFavourite) }
+                } label: {
+                    Label(menu: String(localized: room.isFavourite ? "room.removeFavourite" : "room.addFavourite"),
+                          icon: room.isFavourite ? "ph-star-fill" : "ph-star-regular")
+                }
+                sectionMenu(for: room)
             }
-            if selection != .dms { sectionMenu(for: room) }
             Button { invitingRoom = room } label: {
                 Label(menu: String(localized: "common.invite"), icon: "ph-user-plus-regular")
             }
