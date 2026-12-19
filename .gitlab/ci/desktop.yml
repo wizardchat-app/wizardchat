@@ -105,7 +105,10 @@ build-desktop-flatpak:
   script:
     - tarball=$(ls target/release/bundle/tarball/wizardchat-*-linux-x86_64.tar.gz)
     - bundle="$CI_PROJECT_DIR/target/release/bundle/flatpak/$(basename "$tarball" .tar.gz).flatpak"
-    - cp "$tarball" packaging/flatpak/wizardchat-linux-x86_64.tar.gz
+    - cp target/release/bundle/tarball/org.wizardchat.WizardChat.yml packaging/flatpak/
+    # The release isn't published yet, so flatpak-builder finds the tarball in its download cache
+    - downloads="packaging/flatpak/.flatpak-builder/downloads/$(sha256sum "$tarball" | cut -d' ' -f1)"
+    - mkdir -p "$downloads" && cp "$tarball" "$downloads/"
     - cd packaging/flatpak
     - git clone --quiet https://github.com/flathub/shared-modules.git
     - git -C shared-modules checkout --quiet "$SHARED_MODULES_COMMIT"

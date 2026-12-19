@@ -78,6 +78,14 @@ if (channel === 'stable') {
     .replace(/^pkgver=.*$/m, `pkgver=${version}`);
   writeFileSync(pkgbuildFile, pkgbuild);
 }
+const flatpakManifest = join(bundle, 'tarball/org.wizardchat.WizardChat.yml');
+if (channel === 'stable' && existsSync(flatpakManifest)) {
+  const manifest = readFileSync(flatpakManifest, 'utf8').replace(
+    /\/wizardchat-desktop\/[^/]+\/wizardchat-/,
+    `/wizardchat-desktop/${tag}/wizardchat-`
+  );
+  writeFileSync(flatpakManifest, manifest);
+}
 
 const platforms = {};
 for (const [platform, file] of Object.entries(updates)) {
@@ -152,3 +160,7 @@ for (const [name, source] of Object.entries(sources)) {
 
 await upload(pkgbuildFile);
 await upload(pkgbuildFile, channel, 'PKGBUILD');
+if (existsSync(flatpakManifest)) {
+  await upload(flatpakManifest);
+  await upload(flatpakManifest, channel, 'org.wizardchat.WizardChat.yml');
+}

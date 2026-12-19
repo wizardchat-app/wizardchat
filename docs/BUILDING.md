@@ -45,7 +45,10 @@ with the GitLab release. A next release:
   `tauri.linux.conf.json` installs to `/usr/lib/wizardchat` (the binary finds it through an rpath, so the tarball and
   Flatpak use the same layout)
 - repackages the Linux tarball as a Flatpak bundle on the GNOME runtime (`packaging/flatpak/`, x86_64 only), which
-  installs the runtime from Flathub and, like the tarball, points to the new release
+  installs the runtime from Flathub and doesn't check for updates. The tarball carries the AppStream metainfo with this
+  release in it, and `package-linux.mjs` fills the tarball's url and sha256 into the manifest, which the Flatpak is
+  built from and which is published with the release as the one for Flathub. Its `x-checker-data` follows the stable
+  update feed, so Flathub's bot opens a pull request for every stable release
 - builds two signed Android APKs (arm64) and lists them with the installers, for people who don't use Google Play: the
   `gplay` flavor (`WizardChat_<version>_arm64.apk`) and the `fdroid` flavor without Google code
   (`WizardChat_<version>_arm64_foss.apk`). Both also go to a fixed link per channel
@@ -71,7 +74,7 @@ A stable release builds nothing and ships the next's files:
   <https://app.wizardchat.org> (`promote-docker` in `.gitlab/ci/web.yml`)
 - publishes the next's installers, apps and update bundles again under its own tag
   (`.gitlab/scripts/fetch-release.mjs`), with the stable update feed, the fixed APK links and the stable SideStore
-  source, and the next's `PKGBUILD` as the stable one (`pkgver=26.12.4`, `pkgrel=1`)
+  source, and the next's `PKGBUILD` and Flatpak manifest as the stable ones (`pkgver=26.12.4`, `pkgrel=1`)
 - moves the next's build on Google Play from open testing to production, to everyone, or with `PLAY_USER_FRACTION=0.2`
   (for example) to that share of users first
 - rebuilds our own F-Droid repository (`.gitlab/ci/fdroid.yml`, `.gitlab/scripts/fdroid-repo.sh`) and publishes it on
