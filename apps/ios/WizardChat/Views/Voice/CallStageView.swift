@@ -44,6 +44,7 @@ struct InCallView: View {
     var onOpenChat: (() -> Void)?
     var onShowSettings: (() -> Void)?
 
+    @EnvironmentObject private var prefs: AppPreferences
     @EnvironmentObject private var calls: CallManager
     @Environment(\.theme) private var theme
     @State private var pinned: String?
@@ -214,14 +215,15 @@ struct InCallView: View {
         ToolbarItem(placement: .topBarLeading) {
             let buttons = (showToggle ? 1 : 0) + (onOpenChat != nil ? 1 : 0)
             Button { onShowSettings?() } label: {
-                RoomTitle(room: room, maxWidth: RoomTitle.maxWidth(barWidth: barWidth, buttons: buttons, inPill: false),
-                          avatarSize: WZ.Size.touchTarget)
+                RoomTitle(room: room, maxWidth: RoomTitle.maxWidth(barWidth: barWidth, buttons: buttons) + WZ.Space.space2,
+                          avatarSize: WZ.SizeControl.md)
                     .fixedSize()
-                    .padding(.trailing, WZ.Space.space2)
-                    .padding(.leading, -WZ.Space.space2)
+                    .padding(.leading, prefs.showRoomAvatars || room.isDirect ? WZ.Space.space2 : WZ.Space.space6)
+                    .padding(.trailing, WZ.Space.space6)
+                    .padding(.vertical, WZ.Space.space2)
                     .frame(minHeight: WZ.Size.touchTarget)
-                    .contentShape(Rectangle())
-                    .shadow(color: .black.opacity(layout == .oneOnOne ? 0.35 : 0), radius: 6)
+                    .floatingGlass(in: Capsule())
+                    .contentShape(Capsule())
             }
             .buttonStyle(.plain)
             .disabled(onShowSettings == nil)

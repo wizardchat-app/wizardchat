@@ -16,7 +16,6 @@ struct VoiceRoomView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.voiceOpener) private var voiceOpener
     @State private var showSettings = false
-    @State private var barWidth: CGFloat = 0
     @State private var leftCall = false
 
     private var inThisCall: Bool { calls.isInCall(roomId: room.id) }
@@ -29,7 +28,11 @@ struct VoiceRoomView: View {
                 Spacer()
             }
         }
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { barWidth = $0 }
+        .onAppear {
+            guard !inThisCall else { return }
+            leave()
+            reopenSheet()
+        }
         .onChange(of: inThisCall) { was, now in
             if now {
                 leftCall = false
@@ -46,26 +49,6 @@ struct VoiceRoomView: View {
                 ToolbarItem(placement: .topBarLeading) {
                     Button(action: railRoom.showList) { Image("ph-caret-left-bold").foregroundStyle(theme.textPrimary) }
                         .accessibilityLabel(String(localized: "common.back"))
-                }
-            }
-            if !inThisCall || leftCall {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button { showSettings = true } label: {
-                        RoomTitle(room: room, maxWidth: RoomTitle.maxWidth(barWidth: barWidth, buttons: 1, inPill: false),
-                                  avatarSize: WZ.Size.touchTarget)
-                            .fixedSize()
-                            .padding(.trailing, WZ.Space.space2)
-                            .padding(.leading, -WZ.Space.space2)
-                            .frame(minHeight: WZ.Size.touchTarget)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityHint(String(localized: "timeline.showsRoomSettingsMembers"))
-                }
-                .glassBackgroundHidden()
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(action: onOpenChat) { Image("ph-chat-text-regular") }
-                        .accessibilityLabel(String(localized: "room.openChat"))
                 }
             }
         }
@@ -506,6 +489,7 @@ struct VoiceRoomSheet: View {
     @State private var confirmSwitch = false
     @State private var detent = Self.compact
     @State private var joining = false
+    @State private var headerWidth: CGFloat = 0
 
     private static let compact = PresentationDetent.height(WZ.Space.space12 * 4.5)
 
@@ -584,12 +568,13 @@ struct VoiceRoomSheet: View {
         HStack(spacing: WZ.Space.space3) {
             circleButton("ph-x-regular", label: "common.close") { dismiss() }
             Button { showSettings = true } label: {
-                RoomTitle(room: room, maxWidth: WZ.Size.sidebar * 0.6)
+                RoomTitle(room: room, maxWidth: RoomTitle.maxWidth(barWidth: headerWidth, buttons: 1) + WZ.Space.space2,
+                          avatarSize: WZ.SizeControl.md)
                     .fixedSize()
-                    .padding(.leading, prefs.showRoomAvatars ? WZ.Space.space3 : WZ.Space.space6)
+                    .padding(.leading, prefs.showRoomAvatars || room.isDirect ? WZ.Space.space2 : WZ.Space.space6)
                     .padding(.trailing, WZ.Space.space6)
                     .padding(.vertical, WZ.Space.space2)
-                    .frame(minHeight: WZ.Space.space11)
+                    .frame(minHeight: WZ.Size.touchTarget)
                     .floatingGlass(in: Capsule())
                     .contentShape(Capsule())
             }
@@ -600,6 +585,7 @@ struct VoiceRoomSheet: View {
         }
         .padding(.horizontal, WZ.Space.space6)
         .padding(.top, WZ.Space.space8)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { headerWidth = $0 }
     }
 
     private var empty: some View {

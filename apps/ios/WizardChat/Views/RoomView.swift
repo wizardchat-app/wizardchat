@@ -780,9 +780,9 @@ struct RoomTitle: View {
     var avatarSize: CGFloat = WZ.SizeAvatar.sm
 
     /// Shrinks the title (it truncates) so the bar's buttons never fold into an overflow menu
-    static func maxWidth(barWidth: CGFloat, buttons: Int, inPill: Bool = true) -> CGFloat {
+    static func maxWidth(barWidth: CGFloat, buttons: Int) -> CGFloat {
         guard barWidth > 0 else { return WZ.Size.sidebar }
-        let taken = WZ.Space.space11 * CGFloat(buttons + 1) + WZ.Space.space6 * (inPill ? 5 : 3)
+        let taken = WZ.Space.space11 * CGFloat(buttons + 1) + WZ.Space.space6 * 5
         return min(WZ.Size.sidebar, max(WZ.Space.space11, barWidth - taken))
     }
     @EnvironmentObject private var prefs: AppPreferences

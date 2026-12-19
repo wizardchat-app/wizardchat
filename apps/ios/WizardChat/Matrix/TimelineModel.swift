@@ -296,12 +296,12 @@ final class TimelineModel: ObservableObject {
                 subscriptions.append(timeline.watchShown { [weak self] update in
                     MainActor.assumeIsolated {
                         guard let self else { return }
-                        if update.live != isLive {
-                            isLive = update.live
-                            reachedStart = false
+                        if update.live != self.isLive {
+                            self.isLive = update.live
+                            self.reachedStart = false
                         }
                         if let openAt = update.openAt { self.openAt = openAt }
-                        apply(update.diffs)
+                        self.apply(update.diffs)
                     }
                 })
             } else {

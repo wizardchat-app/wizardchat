@@ -554,7 +554,7 @@ private fun RouteScreen(route: Route, roomList: RoomListModel) {
             }
             when {
                 room == null -> Box(Modifier.fillMaxSize().background(theme.bgPrimary), contentAlignment = Alignment.Center) { Spinner() }
-                room.isVoice && route is Route.Room -> VoiceRoomScreen(room, onBack = navigator.pop, onOpenChat = { navigator.push(Route.Chat(id)) }, onFailed = { navigator.push(Route.Room(id)) })
+                room.isVoice && route is Route.Room -> VoiceRoomScreen(room, onBack = navigator.pop, onOpenChat = { navigator.push(Route.Chat(id)) }, onShowPreview = { navigator.push(Route.Room(id)) })
                 else -> RoomScreen(room, roomList.client, onBack = navigator.pop)
             }
         }

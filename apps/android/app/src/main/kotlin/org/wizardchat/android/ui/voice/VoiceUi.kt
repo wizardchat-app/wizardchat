@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -91,11 +90,9 @@ import org.wizardchat.android.matrix.rtc.WatchTogether
 import org.wizardchat.android.ui.ConfirmDialog
 import org.wizardchat.android.ui.Avatar
 import org.wizardchat.android.ui.expressiveClickable
-import org.wizardchat.android.ui.BarButton
 import org.wizardchat.android.ui.PhIcon
 import org.wizardchat.android.ui.PhWeight
 import org.wizardchat.android.ui.people.RoomSettingsSheet
-import org.wizardchat.android.ui.room.RoomHeader
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
 import org.wizardchat.android.ui.tr
@@ -105,7 +102,7 @@ import org.wizardchat.tokens.WZ
 
 /** A voice room's call stage */
 @Composable
-fun VoiceRoomScreen(room: RoomSummary, onBack: () -> Unit, onOpenChat: () -> Unit, onFailed: () -> Unit) {
+fun VoiceRoomScreen(room: RoomSummary, onBack: () -> Unit, onOpenChat: () -> Unit, onShowPreview: () -> Unit) {
     val calls = CallManager.shared
     val session = LocalSession.current
     val live = session.roomList?.room(room.id) ?: room
@@ -116,10 +113,10 @@ fun VoiceRoomScreen(room: RoomSummary, onBack: () -> Unit, onOpenChat: () -> Uni
     LaunchedEffect(inThisCall) {
         if (inThisCall) {
             leftCall = false
-        } else if (wasInCall && !leftCall) {
+        } else if (!leftCall) {
             leftCall = true
             onBack()
-            if (calls.state is CallManager.State.Failed) onFailed()
+            if (!wasInCall || calls.state is CallManager.State.Failed) onShowPreview()
         }
         wasInCall = inThisCall
     }
@@ -127,11 +124,6 @@ fun VoiceRoomScreen(room: RoomSummary, onBack: () -> Unit, onOpenChat: () -> Uni
     Column(Modifier.fillMaxSize().background(theme.bgSecondary)) {
         if (inThisCall && !leftCall) {
             InCallView(live, Modifier.weight(1f), onBack = onBack, onOpenChat = onOpenChat, onShowSettings = { showSettings = true })
-        } else {
-            RoomHeader(live, onBack, onShowSettings = { showSettings = true }) {
-                BarButton("chat-text", tr("room.openChat"), onOpenChat)
-            }
-            Spacer(Modifier.weight(1f))
         }
     }
     val client = session.client
