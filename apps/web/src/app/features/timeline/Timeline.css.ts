@@ -1234,6 +1234,47 @@ export const msgActions = style({
   },
 });
 
+export const msgBubbleRow = style({
+  display: 'flex',
+  alignItems: 'flex-start',
+  position: 'relative',
+  selectors: { [`${msgBodyOwnRight} &`]: { justifyContent: 'flex-end' } },
+});
+
+globalStyle(`${msgBubbleRow} > :first-child`, { minWidth: 0 });
+
+// When the toolbar doesn't fit past the bubble's end, the auto margin collapses and flex-end
+// overflow keeps it inside the row
+export const msgActionsSlot = style({
+  flex: '1 1 0',
+  minWidth: 0,
+  height: 0,
+  display: 'flex',
+  alignItems: 'flex-start',
+  justifyContent: 'flex-end',
+  selectors: { [`${msgBodyOwnRight} &`]: { flex: '0 0 0' } },
+});
+
+export const msgActionsBeside = style({
+  selectors: {
+    '&&': {
+      position: 'relative',
+      top: 'auto',
+      insetInlineEnd: 'auto',
+      flexShrink: 0,
+      marginInlineStart: '-32px',
+      marginInlineEnd: 'auto',
+      transform: 'translateY(calc(-100% + 6px))',
+    },
+    [`${msgBodyOwnRight} &&`]: {
+      position: 'absolute',
+      top: 0,
+      insetInlineEnd: 0,
+      margin: 0,
+    },
+  },
+});
+
 export const msgActionBtn = style({
   width: '30px',
   height: '30px',

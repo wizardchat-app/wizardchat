@@ -893,6 +893,7 @@ export const Message = memo(function Message({
       onEndPoll={handleEndPoll}
       onPin={handlePin}
       onMore={handleToolbarContextMenu}
+      beside={variant === 'classic'}
     />
   );
 
@@ -1019,6 +1020,23 @@ export const Message = memo(function Message({
       : isGrouped
         ? css.msgContentGrouped
         : css.msgContent;
+
+  const bubble = (
+    <div className={contentClass}>
+      {messageContent}
+      {isGrouped && isEdited && (
+        <button
+          type="button"
+          className={
+            variant === 'classic' ? css.editedMarkerGroupedClassic : css.editedMarkerGrouped
+          }
+          onClick={openEditHistory}
+        >
+          {t('timeline.edited')}
+        </button>
+      )}
+    </div>
+  );
 
   const rowClass = [
     isCompact ? css.msgRowCompact : isGrouped ? css.msgRowGrouped : css.msgRow,
@@ -1235,20 +1253,14 @@ export const Message = memo(function Message({
               </>
             ) : null
           ) : !isEditing ? (
-            <div className={contentClass}>
-              {messageContent}
-              {isGrouped && isEdited && (
-                <button
-                  type="button"
-                  className={
-                    variant === 'classic' ? css.editedMarkerGroupedClassic : css.editedMarkerGrouped
-                  }
-                  onClick={openEditHistory}
-                >
-                  {t('timeline.edited')}
-                </button>
-              )}
-            </div>
+            variant === 'classic' ? (
+              <div className={css.msgBubbleRow}>
+                {bubble}
+                <div className={css.msgActionsSlot}>{actionToolbar}</div>
+              </div>
+            ) : (
+              bubble
+            )
           ) : null}
 
           {failedUI}
@@ -1302,7 +1314,7 @@ export const Message = memo(function Message({
             </Tooltip>
           )}
         </div>
-        {!isEditing && actionToolbar}
+        {!isEditing && variant !== 'classic' && actionToolbar}
       </div>
 
       {readReceiptBar}
