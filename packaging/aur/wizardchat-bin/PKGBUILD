@@ -16,6 +16,7 @@ source=("https://gitlab.com/api/v4/projects/wizardchat%2Fwizardchat/packages/gen
 sha256sums=('SKIP')
 
 package() {
-  cp -a "${srcdir}/usr" "${pkgdir}/"
-  install -Dm644 "${srcdir}/LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+  install -d "${pkgdir}/usr"
+  cp -a "${srcdir}/bin" "${srcdir}/lib" "${srcdir}/share" "${pkgdir}/usr/"
+  mv "${pkgdir}/usr/share/licenses/org.wizardchat.WizardChat" "${pkgdir}/usr/share/licenses/${pkgname}"
 }

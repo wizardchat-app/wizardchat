@@ -1,5 +1,6 @@
 // Packages the Linux release after `npm run desktop:release` in CI: signs the deb and rpm for the
-// updater, builds the tarball from the deb's files, fills its source into the Flatpak manifest and,
+// updater, builds the tarball from the deb's files laid out as a prefix (`bin/`, `lib/`, `share/`, files
+// named after the app ID, so the Flatpak copies it into /app as is), fills its source into the Flatpak manifest and,
 // for x86_64, writes its PKGBUILD. Tauri marks the binary in each package with its type, which tells
 // the updater how to install; the tarball's binary is unmarked, so the app only points to the new
 // release there. See docs/BUILDING.md.
@@ -11,6 +12,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -40,13 +42,15 @@ for (const file of [deb, find('rpm', '.rpm')]) {
   );
 }
 
+const appId = 'org.wizardchat.WizardChat';
 const marker = /__TAURI_BUNDLE_TYPE_VAR_(DEB|RPM|APP)/g;
 const unmarked = '__TAURI_BUNDLE_TYPE_VAR_UNK';
 const out = join(bundle, 'tarball');
 const stage = join(out, 'stage');
 rmSync(out, { recursive: true, force: true });
 cpSync(join(deb.replace(/\.deb$/, ''), 'data'), stage, { recursive: true });
-cpSync('LICENSE', join(stage, 'LICENSE'));
+mkdirSync(join(stage, `usr/share/licenses/${appId}`), { recursive: true });
+cpSync('LICENSE', join(stage, `usr/share/licenses/${appId}/LICENSE`));
 const notes = `whatsnew/${version}.md`;
 const date =
   (existsSync(notes) && readFileSync(notes, 'utf8').match(/^date:\s*(\d{4}-\d{2}-\d{2})/m)?.[1]) ||
@@ -55,12 +59,20 @@ const metainfo = readFileSync('packaging/flatpak/org.wizardchat.WizardChat.metai
   .replace(/^<!--.*-->\n/m, '')
   .replace(/<release [^>]*\/>/, `<release version="${version}" date="${date}"/>`);
 mkdirSync(join(stage, 'usr/share/metainfo'), { recursive: true });
-writeFileSync(join(stage, 'usr/share/metainfo/org.wizardchat.WizardChat.metainfo.xml'), metainfo);
-mkdirSync(join(stage, 'flatpak'));
-cpSync(
-  'packaging/flatpak/org.wizardchat.WizardChat.desktop',
-  join(stage, 'flatpak/org.wizardchat.WizardChat.desktop')
-);
+writeFileSync(join(stage, `usr/share/metainfo/${appId}.metainfo.xml`), metainfo);
+const applications = join(stage, 'usr/share/applications');
+rmSync(applications, { recursive: true, force: true });
+mkdirSync(applications);
+cpSync(`packaging/flatpak/${appId}.desktop`, join(applications, `${appId}.desktop`));
+const icons = join(stage, 'usr/share/icons/hicolor');
+if (existsSync(join(icons, '256x256@2')))
+  renameSync(join(icons, '256x256@2'), join(icons, '256x256'));
+for (const size of readdirSync(icons)) {
+  const apps = join(icons, size, 'apps');
+  for (const name of readdirSync(apps)) {
+    renameSync(join(apps, name), join(apps, name.replace(/^[^.]+/, appId)));
+  }
+}
 const bin = join(stage, 'usr/bin');
 for (const name of readdirSync(bin)) {
   const file = join(bin, name);
@@ -70,7 +82,7 @@ for (const name of readdirSync(bin)) {
 }
 
 const tarball = join(out, `wizardchat-${version}-linux-${arch}.tar.gz`);
-execFileSync('tar', ['-czf', tarball, '-C', stage, 'usr', 'flatpak', 'LICENSE']);
+execFileSync('tar', ['-czf', tarball, '-C', join(stage, 'usr'), 'bin', 'lib', 'share']);
 rmSync(stage, { recursive: true });
 
 const sha256 = createHash('sha256').update(readFileSync(tarball)).digest('hex');

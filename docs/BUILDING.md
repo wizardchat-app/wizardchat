@@ -48,9 +48,10 @@ with the GitLab release. A next release:
   `tauri.linux.conf.json` installs to `/usr/lib/wizardchat` (the binary finds it through an rpath, so the tarball and
   Flatpak use the same layout)
 - repackages each Linux tarball as a Flatpak bundle on the Freedesktop runtime (`packaging/flatpak/`,
-  `build-desktop-flatpak` and `build-desktop-flatpak-arm64`), which installs the runtime from Flathub and doesn't check for updates. The tarball carries the AppStream metainfo with
-  this release in it and the Flatpak's desktop file in `flatpak/` (outside `usr/`, which the AUR package installs as
-  is). The manifest has one source per arch (`only-arches`): `package-linux.mjs` fills in the url and sha256 of the
+  `build-desktop-flatpak` and `build-desktop-flatpak-arm64`), which installs the runtime from Flathub and doesn't check for updates. The tarball is laid out as a prefix (`bin/`,
+  `lib/`, `share/`) with everything named after the app ID: the binary, Chromium in `lib/wizardchat`, the desktop file
+  from `packaging/flatpak/`, the AppStream metainfo with this release in it, the icons and the license. The AUR
+  package copies it into `/usr` and the Flatpak copies it into `/app` as is. The manifest has one source per arch (`only-arches`): `package-linux.mjs` fills in the url and sha256 of the
   tarball it built, which that arch's Flatpak is built from, and `publish-desktop.mjs` fills in the arm64 one before
   publishing the manifest with the release as the one for Flathub. Both sources' `x-checker-data` follow the stable
   update feed, so Flathub's bot opens a pull request for every stable release

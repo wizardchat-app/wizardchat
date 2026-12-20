@@ -2,7 +2,7 @@
 Type=Application
 Name=WizardChat
 Comment=Simple, secure, magical Matrix client
-Exec=wizardchat %u
+Exec=wizardchat-desktop %u
 Icon=org.wizardchat.WizardChat
 Terminal=false
 Categories=Network;InstantMessaging;Chat;
