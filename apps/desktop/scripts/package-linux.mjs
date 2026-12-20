@@ -1,7 +1,8 @@
 // Packages the Linux release after `npm run desktop:release` in CI: signs the deb and rpm for the
-// updater, builds the tarball from the deb's files and writes its PKGBUILD and Flatpak manifest. Tauri marks the binary
-// in each package with its type, which tells the updater how to install; the tarball's binary is
-// unmarked, so the app only points to the new release there. See docs/BUILDING.md.
+// updater, builds the tarball from the deb's files, fills its source into the Flatpak manifest and,
+// for x86_64, writes its PKGBUILD. Tauri marks the binary in each package with its type, which tells
+// the updater how to install; the tarball's binary is unmarked, so the app only points to the new
+// release there. See docs/BUILDING.md.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
@@ -18,7 +19,9 @@ import { join, resolve } from 'node:path';
 const { version, buildNumber } = JSON.parse(readFileSync('package.json', 'utf8'));
 const tag = process.env.RELEASE_TAG;
 if (!tag || !buildNumber) throw new Error('run this in a CI release pipeline, after stamp-version');
-const bundle = 'target/release/bundle';
+const target = process.env.TARGET;
+const arch = target ? target.split('-')[0] : 'x86_64';
+const bundle = target ? `target/${target}/release/bundle` : 'target/release/bundle';
 
 function find(dir, suffix) {
   const path = join(bundle, dir);
@@ -66,11 +69,24 @@ for (const name of readdirSync(bin)) {
   if (cleared !== text) writeFileSync(file, cleared, 'latin1');
 }
 
-const tarball = join(out, `wizardchat-${version}-linux-x86_64.tar.gz`);
+const tarball = join(out, `wizardchat-${version}-linux-${arch}.tar.gz`);
 execFileSync('tar', ['-czf', tarball, '-C', stage, 'usr', 'flatpak', 'LICENSE']);
 rmSync(stage, { recursive: true });
 
 const sha256 = createHash('sha256').update(readFileSync(tarball)).digest('hex');
+const source = new RegExp(
+  `^(\\s+url: .*/wizardchat-desktop/)v0\\.0\\.0/wizardchat-0\\.0\\.0-(linux-${arch}\\.tar\\.gz\\n\\s+sha256: ).*$`,
+  'm'
+);
+const manifest = readFileSync('packaging/flatpak/org.wizardchat.WizardChat.yml', 'utf8')
+  .replace(/^#.*\n/, '')
+  .replace(source, `$1${tag}/wizardchat-${version}-$2'${sha256}'`);
+writeFileSync(join(out, 'org.wizardchat.WizardChat.yml'), manifest);
+if (arch !== 'x86_64') {
+  console.log(`packaged ${tarball} and its Flatpak manifest`);
+  process.exit();
+}
+
 const pkgbuild = readFileSync('packaging/aur/wizardchat-bin/PKGBUILD', 'utf8')
   .replace(/^#.*\n/, '')
   .replace(/^_tag=.*$/m, `_tag=${tag}`)
@@ -78,12 +94,4 @@ const pkgbuild = readFileSync('packaging/aur/wizardchat-bin/PKGBUILD', 'utf8')
   .replace(/^pkgver=.*$/m, `pkgver=${version}.${buildNumber % 100}`)
   .replace(/^sha256sums=.*$/m, `sha256sums=('${sha256}')`);
 writeFileSync(join(out, 'PKGBUILD'), pkgbuild);
-const manifest = readFileSync('packaging/flatpak/org.wizardchat.WizardChat.yml', 'utf8')
-  .replace(/^#.*\n/, '')
-  .replace(
-    /^(\s+url: .*\/wizardchat-desktop\/)v0\.0\.0\/wizardchat-0\.0\.0-/m,
-    `$1${tag}/wizardchat-${version}-`
-  )
-  .replace(/^(\s+sha256: ).*$/m, `$1${sha256}`);
-writeFileSync(join(out, 'org.wizardchat.WizardChat.yml'), manifest);
 console.log(`packaged ${tarball}, its PKGBUILD and Flatpak manifest`);

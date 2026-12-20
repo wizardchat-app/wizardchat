@@ -338,6 +338,19 @@ pub fn setup(app: &AppHandle) -> tauri::Result<bool> {
     {
         tray = tray.icon_as_template(true);
     }
+    #[cfg(target_os = "linux")]
+    if let (Some(id), Some(runtime)) = (
+        std::env::var_os("FLATPAK_ID"),
+        std::env::var_os("XDG_RUNTIME_DIR"),
+    ) {
+        // The panel reads the icon file from outside the sandbox, and Flatpak shares this folder with it
+        tray = tray.temp_dir_path(
+            std::path::Path::new(&runtime)
+                .join("app")
+                .join(id)
+                .join("tray-icon"),
+        );
+    }
     tray.build(app)?;
     let launched_at_login = std::env::args().any(|arg| arg == MINIMIZED_ARG);
     let start_hidden = launched_at_login && prefs.start_minimized;

@@ -13,6 +13,9 @@
       - target/release/bundle/deb/*.deb*
       - target/release/bundle/rpm/*.rpm*
       - target/release/bundle/tarball/
+      - target/aarch64-unknown-linux-gnu/release/bundle/deb/*.deb*
+      - target/aarch64-unknown-linux-gnu/release/bundle/rpm/*.rpm*
+      - target/aarch64-unknown-linux-gnu/release/bundle/tarball/
       - target/x86_64-pc-windows-msvc/release/bundle/nsis/*-setup.exe*
     expire_in: 1 day
 
@@ -73,12 +76,18 @@ build-desktop-linux:
     - node apps/desktop/scripts/release-config.mjs
     - npm run tokens
     - export CEF_PATH="$CI_PROJECT_DIR/.cef"
-    - cargo build --release -p wizardchat-desktop
+    - cargo build --release -p wizardchat-desktop ${TARGET:+--target "$TARGET"}
     - node apps/desktop/scripts/stage-cef.mjs
-    - npm run build:release -w @wizardchat/desktop -- --bundles deb --verbose
-    - npm run tauri -w @wizardchat/desktop -- bundle --bundles rpm --config src-tauri/tauri.release.conf.json
+    - npm run build:release -w @wizardchat/desktop -- --bundles deb --verbose ${TARGET:+--target "$TARGET"}
+    - npm run tauri -w @wizardchat/desktop -- bundle --bundles rpm --config src-tauri/tauri.release.conf.json ${TARGET:+--target "$TARGET"}
     - node apps/desktop/scripts/package-linux.mjs
     - sccache --show-stats
+
+build-desktop-linux-arm64:
+  extends: build-desktop-linux
+  tags: [saas-linux-large-arm64]
+  variables:
+    TARGET: aarch64-unknown-linux-gnu
 
 build-desktop-arch:
   stage: build
@@ -98,14 +107,15 @@ build-desktop-arch:
 build-desktop-flatpak:
   stage: build
   extends: .next-rules
-  image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
+  image: ghcr.io/flathub-infra/flatpak-github-actions:freedesktop-26.08
   needs: [build-desktop-linux]
   variables:
     SHARED_MODULES_COMMIT: c91a81101cf9bcf9fc8132e8c3ebed741ad8bae6
+    BUNDLE_DIR: target/release/bundle
   script:
-    - tarball=$(ls target/release/bundle/tarball/wizardchat-*-linux-x86_64.tar.gz)
-    - bundle="$CI_PROJECT_DIR/target/release/bundle/flatpak/$(basename "$tarball" .tar.gz).flatpak"
-    - cp target/release/bundle/tarball/org.wizardchat.WizardChat.yml packaging/flatpak/
+    - tarball=$(ls "$BUNDLE_DIR"/tarball/wizardchat-*-linux-$(uname -m).tar.gz)
+    - bundle="$CI_PROJECT_DIR/$BUNDLE_DIR/flatpak/$(basename "$tarball" .tar.gz).flatpak"
+    - cp "$BUNDLE_DIR/tarball/org.wizardchat.WizardChat.yml" packaging/flatpak/
     # The release isn't published yet, so flatpak-builder finds the tarball in its download cache
     - downloads="packaging/flatpak/.flatpak-builder/downloads/$(sha256sum "$tarball" | cut -d' ' -f1)"
     - mkdir -p "$downloads" && cp "$tarball" "$downloads/"
@@ -118,7 +128,15 @@ build-desktop-flatpak:
   artifacts:
     paths:
       - target/release/bundle/flatpak/*.flatpak
+      - target/aarch64-unknown-linux-gnu/release/bundle/flatpak/*.flatpak
     expire_in: 1 day
+
+build-desktop-flatpak-arm64:
+  extends: build-desktop-flatpak
+  tags: [saas-linux-large-arm64]
+  needs: [build-desktop-linux-arm64]
+  variables:
+    BUNDLE_DIR: target/aarch64-unknown-linux-gnu/release/bundle
 
 build-desktop-win:
   extends: .desktop-build
@@ -171,11 +189,15 @@ publish-desktop:
       optional: true
     - job: build-desktop-linux
       optional: true
+    - job: build-desktop-linux-arm64
+      optional: true
     - job: build-desktop-win
       optional: true
     - job: build-desktop-arch
       optional: true
     - job: build-desktop-flatpak
+      optional: true
+    - job: build-desktop-flatpak-arm64
       optional: true
     - job: build-android
       optional: true
