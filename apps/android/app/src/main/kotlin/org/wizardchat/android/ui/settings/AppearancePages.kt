@@ -315,7 +315,7 @@ private fun PreviewRoomRow(room: PreviewRoom) {
         horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
     ) {
         if (!prefs.showRoomAvatars && !room.isDirect) {
-            Box(Modifier.size(size).clip(CircleShape).background(theme.fill), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(size), contentAlignment = Alignment.Center) {
                 PhIcon("hash-straight", PhWeight.bold, size = size * 0.45f, tint = theme.textMuted)
             }
         } else {

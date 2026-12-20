@@ -219,7 +219,6 @@ private struct AppLayoutPreview: View {
                 Icon("hash-straight", .bold, size: size * 0.45)
                     .foregroundStyle(theme.textMuted)
                     .frame(width: size, height: size)
-                    .background(theme.fill, in: Circle())
             } else {
                 AvatarView(name: name, url: nil, id: room.id, size: size, initial: !room.isDirect)
                     .overlay(alignment: .bottomTrailing) {

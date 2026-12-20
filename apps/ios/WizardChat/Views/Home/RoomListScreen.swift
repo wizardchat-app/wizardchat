@@ -678,7 +678,6 @@ struct RoomRow: View {
             if showsHashIcon {
                 typeIcon(size: avatarSize * 0.45)
                     .frame(width: avatarSize, height: avatarSize)
-                    .background(theme.fill, in: Circle())
             } else {
                 AvatarView(name: room.displayName, url: room.avatarUrl, id: room.avatarId, size: avatarSize, initial: !room.isDirect,
                            presenceOf: room.isDirect && !inCall ? room.dmUserId : nil, presenceRing: theme.bgPrimary,

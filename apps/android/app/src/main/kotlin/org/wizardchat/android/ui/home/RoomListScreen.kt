@@ -589,7 +589,7 @@ fun RoomRow(room: RoomSummary, showsHashIcon: Boolean, modifier: Modifier = Modi
         horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
     ) {
         if (showsHashIcon) {
-            Box(Modifier.size(avatarSize).clip(CircleShape).background(theme.fill), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(avatarSize), contentAlignment = Alignment.Center) {
                 TypeIcon(avatarSize * 0.45f)
             }
         } else {
