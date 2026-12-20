@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { sidestoreSources } from './sidestore-source.mjs';
@@ -22,6 +23,7 @@ const registry = `${api}/projects/${project}/packages/generic/wizardchat-desktop
 
 const macBundle = (arch) => `target/${arch}-apple-darwin/release/bundle`;
 const windowsBundle = 'target/x86_64-pc-windows-msvc/release/bundle';
+const armBundle = 'target/aarch64-unknown-linux-gnu/release/bundle';
 
 function findAll(dir, suffix, root = bundle) {
   const path = join(root, dir);
@@ -59,14 +61,18 @@ const updates = {
   'darwin-x86_64': find('macos', '.app.tar.gz', macBundle('x86_64')),
   'linux-x86_64-deb': find('deb', '.deb'),
   'linux-x86_64-rpm': find('rpm', '.rpm'),
+  'linux-aarch64-deb': find('deb', '.deb', armBundle),
+  'linux-aarch64-rpm': find('rpm', '.rpm', armBundle),
   'windows-x86_64': find('nsis', '-setup.exe', windowsBundle),
 };
 const installers = [
   find('dmg', '.dmg', macBundle('aarch64')),
   find('dmg', '.dmg', macBundle('x86_64')),
   find('tarball', '.tar.gz'),
+  find('tarball', '.tar.gz', armBundle),
   find('arch', '.pkg.tar.zst'),
   find('flatpak', '.flatpak'),
+  find('flatpak', '.flatpak', armBundle),
   ...findAll('android', '.apk', 'target'),
   find('ios', '.ipa', 'target'),
 ];
@@ -79,11 +85,19 @@ if (channel === 'stable') {
   writeFileSync(pkgbuildFile, pkgbuild);
 }
 const flatpakManifest = join(bundle, 'tarball/org.wizardchat.WizardChat.yml');
-if (channel === 'stable' && existsSync(flatpakManifest)) {
-  const manifest = readFileSync(flatpakManifest, 'utf8').replace(
-    /\/wizardchat-desktop\/[^/]+\/wizardchat-/,
-    `/wizardchat-desktop/${tag}/wizardchat-`
+if (existsSync(flatpakManifest)) {
+  const armTarball = find('tarball', '.tar.gz', armBundle);
+  const armSha = createHash('sha256').update(readFileSync(armTarball)).digest('hex');
+  let manifest = readFileSync(flatpakManifest, 'utf8').replace(
+    /^(\s+url: .*\/wizardchat-desktop\/)v0\.0\.0\/wizardchat-0\.0\.0-(linux-aarch64\.tar\.gz\n\s+sha256: ).*$/m,
+    `$1${tag}/wizardchat-${version}-$2'${armSha}'`
   );
+  if (channel === 'stable') {
+    manifest = manifest.replace(
+      /^(\s+url: .*\/wizardchat-desktop\/)[^/]+\/wizardchat-/gm,
+      `$1${tag}/wizardchat-`
+    );
+  }
   writeFileSync(flatpakManifest, manifest);
 }
 
@@ -104,6 +118,8 @@ const downloads = [
   updates['windows-x86_64'],
   updates['linux-x86_64-deb'],
   updates['linux-x86_64-rpm'],
+  updates['linux-aarch64-deb'],
+  updates['linux-aarch64-rpm'],
 ];
 const assets = downloads.map((file) => ({
   name: basename(file),

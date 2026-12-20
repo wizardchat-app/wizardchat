@@ -41,7 +41,7 @@ macOS and Linux, and as a native app for iOS and Android. All apps share one Rus
 ### Desktop
 
 Download the installer for your system from [wizardchat.org][desktop]: Windows, macOS (Apple Silicon or Intel) and Linux
-(`.deb`, `.rpm` or Flatpak bundle). Arch and Gentoo users can also install a [community package](#community-packages).
+(`.deb`, `.rpm` or Flatpak bundle; `.deb`, `.rpm` and tarball for arm64 are on the [releases page][releases]). Arch and Gentoo users can also install a [community package](#community-packages).
 
 ### Android
 

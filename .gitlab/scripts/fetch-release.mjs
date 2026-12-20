@@ -10,12 +10,17 @@ const {
 if (!api || !project || !token || !tag) throw new Error('run this in a stable release pipeline');
 
 const bundle = 'target/release/bundle';
+const armBundle = 'target/aarch64-unknown-linux-gnu/release/bundle';
 const places = [
   [/_aarch64\.app\.tar\.gz(\.sig)?$/, 'target/aarch64-apple-darwin/release/bundle/macos'],
   [/_x86_64\.app\.tar\.gz(\.sig)?$/, 'target/x86_64-apple-darwin/release/bundle/macos'],
   [/_aarch64\.dmg$/, 'target/aarch64-apple-darwin/release/bundle/dmg'],
   [/_x64\.dmg$/, 'target/x86_64-apple-darwin/release/bundle/dmg'],
   [/-setup\.exe(\.sig)?$/, 'target/x86_64-pc-windows-msvc/release/bundle/nsis'],
+  [/_arm64\.deb(\.sig)?$/, `${armBundle}/deb`],
+  [/\.aarch64\.rpm(\.sig)?$/, `${armBundle}/rpm`],
+  [/-linux-aarch64\.tar\.gz$/, `${armBundle}/tarball`],
+  [/-linux-aarch64\.flatpak$/, `${armBundle}/flatpak`],
   [/\.deb(\.sig)?$/, `${bundle}/deb`],
   [/\.rpm(\.sig)?$/, `${bundle}/rpm`],
   [/-linux-x86_64\.tar\.gz$|^PKGBUILD$|^org\.wizardchat\.WizardChat\.yml$/, `${bundle}/tarball`],

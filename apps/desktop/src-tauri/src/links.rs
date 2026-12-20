@@ -8,6 +8,9 @@ use tauri::{AppHandle, Emitter, Manager, Runtime, State, Url};
 use tauri_plugin_deep_link::DeepLinkExt;
 use tauri_plugin_notification::NotificationExt;
 
+#[cfg(target_os = "linux")]
+mod portal;
+
 const SCHEME: &str = "org.wizardchat.desktop";
 
 #[derive(Default)]
@@ -69,6 +72,11 @@ pub fn setup<R: Runtime>(app: &AppHandle<R>) {
         }
     }
 
+    #[cfg(target_os = "linux")]
+    if portal::enabled() {
+        portal::listen(app.clone());
+        return;
+    }
     let handle = app.clone();
     let _ = app.notification().on_action(move |performed| {
         if performed.action_id() != "tap" {
@@ -86,13 +94,17 @@ pub fn setup<R: Runtime>(app: &AppHandle<R>) {
     });
 }
 
+#[cfg(target_os = "linux")]
+fn icon_name(icon: &str) -> Option<&str> {
+    icon.rsplit('/')
+        .next()
+        .filter(|name| name.ends_with(".svg") || name.ends_with(".png"))
+}
+
 /// The themed notification icon, a file of the web app, as a file the notification server can read
 #[cfg(target_os = "linux")]
 fn icon_file<R: Runtime>(app: &AppHandle<R>, icon: &str) -> Option<String> {
-    let name = icon
-        .rsplit('/')
-        .next()
-        .filter(|name| name.ends_with(".svg") || name.ends_with(".png"))?;
+    let name = icon_name(icon)?;
     let path = app
         .path()
         .app_cache_dir()
@@ -116,6 +128,15 @@ pub fn show_notification<R: Runtime>(
     icon: Option<String>,
     room_url: Option<String>,
 ) -> bool {
+    #[cfg(target_os = "linux")]
+    if portal::enabled() {
+        let icon = icon
+            .filter(|icon| icon_name(icon).is_some())
+            .and_then(|icon| app.asset_resolver().get(icon))
+            .map(|asset| asset.bytes().to_vec());
+        portal::show(title, body, icon, room_url);
+        return true;
+    }
     let mut notification = app.notification().builder().title(title).body(body);
     // macOS and Windows always show the app icon
     #[cfg(target_os = "linux")]

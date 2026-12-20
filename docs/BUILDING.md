@@ -39,17 +39,21 @@ with the GitLab release. A next release:
 - builds the desktop apps for macOS, Windows and Linux and publishes them with the next update feed. Linux gets an
   `.deb` and `.rpm`, which install their updates, and a tarball, its `PKGBUILD` (from
   `packaging/aur/wizardchat-bin/`, `pkgver=26.12.4.3`) and the Arch package built from it, which point to the new
-  release instead (`apps/desktop/scripts/package-linux.mjs`)
+  release instead (`apps/desktop/scripts/package-linux.mjs`). `build-desktop-linux-arm64` builds the same `.deb`,
+  `.rpm` and tarball for arm64 (`TARGET=aarch64-unknown-linux-gnu`, on GitLab's arm64 runner), which are listed
+  with the release and in the update feed as `linux-aarch64-deb` and `linux-aarch64-rpm`, but get no `PKGBUILD` or
+  Arch package
 - bundles Chromium into the Linux packages: `build-desktop-linux` builds with `CEF_PATH=.cef`, then
   `apps/desktop/scripts/stage-cef.mjs` copies the Chromium files to `apps/desktop/src-tauri/cef-dist`, which
   `tauri.linux.conf.json` installs to `/usr/lib/wizardchat` (the binary finds it through an rpath, so the tarball and
   Flatpak use the same layout)
-- repackages the Linux tarball as a Flatpak bundle on the GNOME runtime (`packaging/flatpak/`, x86_64 only), which
-  installs the runtime from Flathub and doesn't check for updates. The tarball carries the AppStream metainfo with
+- repackages each Linux tarball as a Flatpak bundle on the Freedesktop runtime (`packaging/flatpak/`,
+  `build-desktop-flatpak` and `build-desktop-flatpak-arm64`), which installs the runtime from Flathub and doesn't check for updates. The tarball carries the AppStream metainfo with
   this release in it and the Flatpak's desktop file in `flatpak/` (outside `usr/`, which the AUR package installs as
-  is), and `package-linux.mjs` fills the tarball's url and sha256 into the manifest, which the Flatpak is built from
-  and which is published with the release as the one for Flathub. Its `x-checker-data` follows the stable update feed,
-  so Flathub's bot opens a pull request for every stable release
+  is). The manifest has one source per arch (`only-arches`): `package-linux.mjs` fills in the url and sha256 of the
+  tarball it built, which that arch's Flatpak is built from, and `publish-desktop.mjs` fills in the arm64 one before
+  publishing the manifest with the release as the one for Flathub. Both sources' `x-checker-data` follow the stable
+  update feed, so Flathub's bot opens a pull request for every stable release
 - builds two signed Android APKs (arm64) and lists them with the installers, for people who don't use Google Play: the
   `gplay` flavor (`WizardChat_<version>_arm64.apk`) and the `fdroid` flavor without Google code
   (`WizardChat_<version>_arm64_foss.apk`). Both also go to a fixed link per channel

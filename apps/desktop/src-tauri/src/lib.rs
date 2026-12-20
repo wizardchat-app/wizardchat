@@ -240,9 +240,12 @@ pub fn run() {
         return;
     }
     let builder = tauri::Builder::<Rt>::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
-            focus_main(app)
-        }))
+        .plugin(
+            tauri_plugin_single_instance::Builder::new()
+                .callback(|app, _argv, _cwd| focus_main(app))
+                .dbus_id("org.wizardchat.WizardChat")
+                .build(),
+        )
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_opener::init())
