@@ -1,6 +1,7 @@
 import AVFoundation
 import LiveKit
 import UIKit
+import UserNotifications
 import WizardChatCore
 
 struct CallParticipantInfo: Identifiable, Equatable {
@@ -1012,6 +1013,7 @@ extension CallManager {
         let call = pushed.call
         let caller = call.senderName ?? call.sender
         let video = call.intent == "video"
+        removeShownPush(of: call.eventId)
         if let id = incomingCallId, incoming?.roomId == call.roomId {
             ringLog("ring \(call.eventId) pushed while already ringing for its room")
             Task {
@@ -1150,6 +1152,29 @@ extension CallManager {
             ringLog("declined ring \(call.eventId)")
         } catch {
             ringLog("couldn't decline ring \(call.eventId): \(error)", warning: true)
+        }
+    }
+
+    // iOS can still show a ring's push as a placeholder after the extension dropped it
+    private func removeShownPush(of eventId: String) {
+        let work = BackgroundWork("remove-ring-push")
+        Task {
+            defer { work.end() }
+            let center = UNUserNotificationCenter.current()
+            for delay in [1, 3] {
+                try? await Task.sleep(for: .seconds(delay))
+                let ids = await center.deliveredNotifications()
+                    .filter {
+                        let info = $0.request.content.userInfo
+                        return (info["event_id"] ?? info["eventId"]) as? String == eventId
+                    }
+                    .map(\.request.identifier)
+                if !ids.isEmpty {
+                    center.removeDeliveredNotifications(withIdentifiers: ids)
+                    ringLog("removed the shown push of ring \(eventId)", warning: true)
+                }
+                await EmptyNotifications.remove()
+            }
         }
     }
 
