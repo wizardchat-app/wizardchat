@@ -15,6 +15,7 @@ struct RoomSettingsView: View {
     @Environment(\.theme) private var theme
     @State private var name = ""
     @State private var topic = ""
+    @State private var topicBlocks: [RichBlock] = []
     @State private var avatarUrl: String?
     @State private var hasCustomAvatar = false
     @State private var memberCount = 0
@@ -50,19 +51,17 @@ struct RoomSettingsView: View {
             ThemedForm {
                 Section {
                     VStack(spacing: WZ.Space.space1) {
-                        AvatarView(name: room.displayName, url: avatarUrl, id: room.avatarId, size: WZ.SizeAvatar.xl, initial: !room.isDirect)
-                            .padding(.bottom, WZ.Space.space3)
+                        ViewableAvatar(url: avatarUrl, name: room.displayName) {
+                            AvatarView(name: room.displayName, url: avatarUrl, id: room.avatarId, size: WZ.SizeAvatar.xl, initial: !room.isDirect)
+                        }
+                        .padding(.bottom, WZ.Space.space3)
                         Text(name.isEmpty ? room.displayName : name)
                             .font(.wizard(WZ.FontSize.xxl, .bold))
                             .foregroundStyle(theme.textPrimary)
                             .multilineTextAlignment(.center)
                         if let alias { Text(alias).font(.wizard(WZ.FontSize.md)).foregroundStyle(theme.textMuted) }
-                        if !topic.isEmpty {
-                            Text(topic)
-                                .font(.wizard(WZ.FontSize.md))
-                                .foregroundStyle(theme.textPrimary)
-                                .multilineTextAlignment(.center)
-                                .padding(.top, WZ.Space.space2)
+                        if !topicBlocks.isEmpty {
+                            RoomTopicView(blocks: topicBlocks)
                         }
                     }
                     .frame(maxWidth: .infinity)
@@ -277,6 +276,7 @@ struct RoomSettingsView: View {
         let info = try? await client.roomDetails(roomId: room.id)
         name = info?.name ?? room.name ?? ""
         topic = info?.topic ?? ""
+        topicBlocks = info?.topicBlocks ?? []
         notificationMode = session.roomList?.notificationMode(of: room) ?? room.notificationMode
         hasCustomAvatar = info?.avatarUrl != nil
         if let custom = info?.avatarUrl {
@@ -707,6 +707,45 @@ private struct NicknameView: View {
             dismiss()
         } catch {
             self.error = error.localizedDescription
+        }
+    }
+}
+
+struct RoomTopicView: View {
+    let blocks: [RichBlock]
+    var alignment: HorizontalAlignment = .center
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        RichBlocksView(blocks: blocks,
+                       style: RichStyle(mentions: [], revealSpoilers: true, prettifyLinks: false, scale: 1, theme: theme),
+                       alignment: alignment)
+            .font(.wizard(WZ.FontSize.md))
+            .foregroundStyle(theme.textPrimary)
+            .tint(theme.linkColor)
+            .multilineTextAlignment(alignment == .center ? .center : .leading)
+            .padding(.top, alignment == .center ? WZ.Space.space2 : 0)
+    }
+}
+
+struct ViewableAvatar<Content: View>: View {
+    let url: String?
+    let name: String
+    @ViewBuilder let content: Content
+    @State private var viewing = false
+
+    var body: some View {
+        if let url {
+            Button { viewing = true } label: { content }
+                .buttonStyle(.plain)
+                .fullScreenCover(isPresented: $viewing) {
+                    let media = MediaInfo(source: .object(["url": .string(url)]), filename: name,
+                                          spoiler: false, voice: false, isAnimated: false)
+                    MediaViewer(items: [MediaViewerItem(id: "avatar", media: ChatEntry.MediaContent(media, body: name))],
+                                startId: "avatar")
+                }
+        } else {
+            content
         }
     }
 }

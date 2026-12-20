@@ -332,6 +332,7 @@
     "namePlaceholder": "allgemein",
     "topic": "Thema",
     "topicPlaceholder": "Worum geht es hier?",
+    "topicPreview": "Vorschau",
     "leaveRoom": "Raum verlassen",
     "leaveRoomConfirm": "Raum \"{{name}}\" verlassen? Du benötigst eine Einladung, um erneut beizutreten, falls dies ein privater Raum ist.",
     "leaveSuccess": "Raum \"{{name}}\" verlassen.",

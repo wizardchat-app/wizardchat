@@ -3,7 +3,13 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { HistoryVisibility, JoinRule } from '@wizardchat/core';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { CameraIcon, ArrowUpIcon, FlagIcon } from '@phosphor-icons/react';
+import {
+  ArrowUpIcon,
+  FlagIcon,
+  ImageIcon,
+  PencilSimpleIcon,
+  TrashIcon,
+} from '@phosphor-icons/react';
 import { useSetAtom } from 'jotai';
 import { reportMessageAtom } from '@/app/store/atoms';
 import { useConfirm } from '@/app/hooks/useConfirm';
@@ -21,10 +27,13 @@ import {
 } from '@/app/data';
 import { Avatar, fetchMediaBlobUrl } from '@/app/components/Avatar';
 import { Button } from '@/app/components/Button';
-import { Input, Textarea } from '@/app/components/Input';
+import { Input } from '@/app/components/Input';
 import { MediaLightbox } from '@/app/components/MediaLightbox/MediaLightbox';
 import { Select } from '@/app/components/Select';
 import { useToast } from '@/app/hooks/useToast';
+import { anchorFromElement, useContextMenu } from '@/app/hooks/useContextMenu';
+import { FormattedTopic, TopicEditor } from './TopicEditor';
+import * as topicCss from './TopicEditor.css';
 import { useCanSendState } from '@/app/hooks/useCanSendState';
 import { getErrorMessage } from '@/util/error';
 import { joinRuleToAccess } from '@/util/matrix';
@@ -51,6 +60,8 @@ export function GeneralPanel({ roomId, onClose }: GeneralPanelProps) {
   const toast = useToast();
   const setReport = useSetAtom(reportMessageAtom);
   const fileRef = useRef<HTMLInputElement>(null);
+  const avatarRef = useRef<HTMLDivElement>(null);
+  const { openContextMenuAt } = useContextMenu();
 
   const { data: settings } = useRoomSettings(roomId);
   const details = useRoomDetails(roomId);
@@ -100,6 +111,7 @@ export function GeneralPanel({ roomId, onClose }: GeneralPanelProps) {
   const [history, setHistory] = useState<HistoryVisibility>(currentHistory);
   const [historySaving, setHistorySaving] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [accessSaving, setAccessSaving] = useState(false);
   const [upgrading, setUpgrading] = useState(false);
   const [enablingEncryption, setEnablingEncryption] = useState(false);
@@ -114,6 +126,7 @@ export function GeneralPanel({ roomId, onClose }: GeneralPanelProps) {
     setHistory(currentHistory);
     setAvatarFile(null);
     setAvatarPreview(null);
+    setEditing(false);
   }, [roomId, currentName, currentTopic, currentHistory]);
 
   useEffect(() => {
@@ -129,6 +142,36 @@ export function GeneralPanel({ roomId, onClose }: GeneralPanelProps) {
     setAvatarFile(file);
     setAvatarPreview(URL.createObjectURL(file));
   };
+
+  const openAvatarMenu = () =>
+    openContextMenuAt(
+      [
+        {
+          label: t('settings.profile.changeAvatar'),
+          icon: <ImageIcon size={16} />,
+          onClick: () => fileRef.current?.click(),
+        },
+        ...(currentAvatarMxc || avatarPreview
+          ? [
+              {
+                label: isDm ? t('room.settings.general.resetAvatar') : t('common.removeAvatar'),
+                icon: <TrashIcon size={16} />,
+                danger: true,
+                onClick: () => {
+                  if (currentAvatarMxc) {
+                    void handleRemoveAvatar();
+                  } else {
+                    setAvatarFile(null);
+                    setAvatarPreview(null);
+                  }
+                },
+              },
+            ]
+          : []),
+      ],
+      anchorFromElement(avatarRef.current),
+      avatarRef.current
+    );
 
   const handleRemoveAvatar = async () => {
     const ok = await confirmDialog(
@@ -214,6 +257,14 @@ export function GeneralPanel({ roomId, onClose }: GeneralPanelProps) {
     }
   };
 
+  const handleCancelEdit = () => {
+    setName(currentName);
+    setTopic(currentTopic);
+    setAvatarFile(null);
+    setAvatarPreview(null);
+    setEditing(false);
+  };
+
   const handleSave = async () => {
     if (!room) return;
     setSaving(true);
@@ -224,12 +275,13 @@ export function GeneralPanel({ roomId, onClose }: GeneralPanelProps) {
         ops.push(client.setRoomAvatar(roomId, bytes, avatarFile.type || 'image/png'));
       }
       if (name.trim() !== currentName) ops.push(client.setRoomName(roomId, name.trim()));
-      if (topic !== currentTopic) ops.push(client.setRoomTopic(roomId, topic));
+      if (topic !== currentTopic) ops.push(client.setRoomTopicMarkdown(roomId, topic));
 
       await Promise.all(ops);
       void refresh();
       setAvatarFile(null);
       setAvatarPreview(null);
+      setEditing(false);
     } catch (err) {
       toast.error(t('common.saveFailed', { error: getErrorMessage(err) }));
     } finally {
@@ -299,28 +351,57 @@ export function GeneralPanel({ roomId, onClose }: GeneralPanelProps) {
 
       <div className={css.section}>
         <div className={css.avatarRow}>
-          <div className={css.profileFields}>
-            <Input
-              label={t('room.name')}
-              placeholder={t('room.namePlaceholder')}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              disabled={!canSetName}
-              maxLength={255}
-            />
-            <Textarea
-              label={t('room.topic')}
-              placeholder={t('room.topicPlaceholder')}
-              value={topic}
-              onChange={(e) => setTopic(e.target.value)}
-              disabled={!canSetTopic}
-              rows={3}
-            />
-          </div>
+          {editing ? (
+            <div className={css.profileFields}>
+              <Input
+                label={t('room.name')}
+                placeholder={t('room.namePlaceholder')}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                disabled={!canSetName}
+                maxLength={255}
+              />
+              <TopicEditor
+                client={client}
+                value={topic}
+                onChange={setTopic}
+                disabled={!canSetTopic}
+              />
+            </div>
+          ) : (
+            <div className={topicCss.profileInfo}>
+              <h3 className={topicCss.profileName} dir="auto">
+                {roomName || summary?.name}
+              </h3>
+              {currentTopic.trim() && (
+                <FormattedTopic
+                  client={client}
+                  topic={currentTopic}
+                  html={details?.topicHtml}
+                  className={topicCss.profileTopic}
+                />
+              )}
+              {canEditIdentity && (
+                <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>
+                  <PencilSimpleIcon size={14} className={topicCss.editIcon} />
+                  {t('common.edit')}
+                </Button>
+              )}
+            </div>
+          )}
           <div className={css.avatarUploadWrap}>
             <div
-              className={css.avatarClickable}
+              ref={avatarRef}
+              className={
+                (editing && canSetAvatar) || currentAvatarMxc || avatarPreview
+                  ? css.avatarClickable
+                  : css.avatarStatic
+              }
               onClick={async () => {
+                if (editing && canSetAvatar) {
+                  openAvatarMenu();
+                  return;
+                }
                 if (currentAvatarMxc || avatarPreview) {
                   if (avatarPreview) {
                     setLightboxSrc(avatarPreview);
@@ -330,7 +411,6 @@ export function GeneralPanel({ roomId, onClose }: GeneralPanelProps) {
                   }
                   return;
                 }
-                if (canSetAvatar) fileRef.current?.click();
               }}
             >
               {avatarPreview ? (
@@ -344,9 +424,9 @@ export function GeneralPanel({ roomId, onClose }: GeneralPanelProps) {
                   size="xl"
                 />
               )}
-              {canSetAvatar && !currentAvatarMxc && !avatarPreview && (
+              {editing && canSetAvatar && (
                 <div className={css.avatarOverlay}>
-                  <CameraIcon size={20} className={css.whiteIcon} />
+                  <PencilSimpleIcon size={24} weight="fill" className={css.whiteIcon} />
                 </div>
               )}
             </div>
@@ -357,28 +437,7 @@ export function GeneralPanel({ roomId, onClose }: GeneralPanelProps) {
                 client={client}
                 avatarMxc={currentAvatarMxc}
                 onClose={() => setLightboxSrc(null)}
-                onReplace={
-                  canSetAvatar
-                    ? () => {
-                        setLightboxSrc(null);
-                        setTimeout(() => fileRef.current?.click(), 100);
-                      }
-                    : undefined
-                }
-                onRemove={
-                  canSetAvatar
-                    ? () => {
-                        setLightboxSrc(null);
-                        handleRemoveAvatar();
-                      }
-                    : undefined
-                }
               />
-            )}
-            {isDm && canSetAvatar && currentAvatarMxc && !avatarPreview && (
-              <Button variant="secondary" size="sm" onClick={() => void handleRemoveAvatar()}>
-                {t('room.settings.general.resetAvatar')}
-              </Button>
             )}
             <input
               ref={fileRef}
@@ -391,7 +450,7 @@ export function GeneralPanel({ roomId, onClose }: GeneralPanelProps) {
         </div>
       </div>
 
-      {canEditIdentity ? (
+      {editing ? (
         <div className={css.actions}>
           <Button
             variant="primary"
@@ -401,6 +460,9 @@ export function GeneralPanel({ roomId, onClose }: GeneralPanelProps) {
             disabled={!isDirty}
           >
             {t('common.save')}
+          </Button>
+          <Button variant="secondary" onClick={handleCancelEdit} disabled={saving}>
+            {t('common.cancel')}
           </Button>
         </div>
       ) : null}

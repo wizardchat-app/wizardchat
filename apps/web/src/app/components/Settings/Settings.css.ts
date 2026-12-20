@@ -145,17 +145,17 @@ export const avatarClickable = style({
   flexShrink: 0,
 });
 
+export const avatarStatic = style([avatarClickable, { cursor: 'default' }]);
+
 export const avatarOverlay = style({
   position: 'absolute',
   inset: 0,
   borderRadius: '50%',
-  backgroundColor: 'rgba(0,0,0,0.4)',
+  backgroundColor: 'rgba(0,0,0,0.5)',
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
-  opacity: 0,
-  transition: `opacity ${fast}`,
-  ':hover': { opacity: 1 },
+  pointerEvents: 'none',
 });
 
 export const iconBefore = style({

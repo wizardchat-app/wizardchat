@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -24,6 +25,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import org.wizardchat.android.ui.room.MediaViewerItem
+import org.wizardchat.android.ui.room.MediaViewer
+import org.wizardchat.android.matrix.ChatEntry
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.buildJsonObject
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -44,9 +51,18 @@ import org.wizardchat.android.ui.GroupedSection
 import org.wizardchat.android.ui.PhIcon
 import org.wizardchat.android.ui.RowDivider
 import org.wizardchat.android.ui.Spinner
+import org.wizardchat.android.ui.settings.EditBadge
+import org.wizardchat.android.ui.WizardMenu
+import org.wizardchat.android.ui.MenuItem
+import org.wizardchat.android.ui.L10n
+import org.wizardchat.android.ui.SegmentedPicker
+import org.wizardchat.android.ui.room.MentionColors
+import org.wizardchat.android.ui.room.RichBlocks
+import org.wizardchat.android.ui.room.RichStyle
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
 import org.wizardchat.android.ui.tr
+import org.wizardchat.core.RichBlock
 import org.wizardchat.tokens.WZ
 
 /** Edits a room's or space's name, topic and picture; nothing is saved until Save */
@@ -75,8 +91,11 @@ internal fun RoomEditScreen(
     var newAvatar by remember { mutableStateOf<Pair<ByteArray, Bitmap>?>(null) }
     var removeAvatar by remember { mutableStateOf(false) }
     var confirmResetAvatar by remember { mutableStateOf(false) }
+    var avatarMenu by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var previewTopic by remember { mutableStateOf(false) }
+    var topicPreview by remember { mutableStateOf(emptyList<RichBlock>()) }
     val hasChanges = name != originalName || topic != originalTopic || newAvatar != null || removeAvatar
 
     val pickAvatar = rememberImagePicker { uri ->
@@ -94,7 +113,7 @@ internal fun RoomEditScreen(
             saving = true
             try {
                 if (name != originalName) client.setRoomName(roomId, name)
-                if (topic != originalTopic) client.setRoomTopic(roomId, topic)
+                if (topic != originalTopic) client.setRoomTopicMarkdown(roomId, topic)
                 newAvatar?.let { (jpeg, _) -> client.setRoomAvatar(roomId, jpeg, "image/jpeg") }
                     ?: run { if (removeAvatar) client.removeRoomAvatar(roomId) }
                 delay(500)
@@ -106,6 +125,10 @@ internal fun RoomEditScreen(
                 saving = false
             }
         }
+    }
+
+    LaunchedEffect(previewTopic, topic) {
+        if (previewTopic) topicPreview = runCatching { client?.topicPreview(topic) }.getOrNull().orEmpty()
     }
 
     BackHandler(onBack = pop)
@@ -133,36 +156,69 @@ internal fun RoomEditScreen(
                     val shown = if (preview != null || removeAvatar) null else avatarUrl
                     if (canEditAvatar) {
                         val label = tr("room.info.changePicture")
+                        val hasSaved = avatarUrl != null && !removeAvatar
                         Box {
                             Box(
                                 Modifier
                                     .clip(if (cornerRadius == null) CircleShape else RoundedCornerShape(cornerRadius))
-                                    .clickable(enabled = !saving, onClick = pickAvatar)
+                                    .clickable(enabled = !saving) { avatarMenu = true }
                                     .semantics { contentDescription = label },
                             ) {
                                 Avatar(displayName, shown, WZ.SizeAvatar.xl, cornerRadius, fallback = preview, initial = initial, id = avatarId)
                             }
-                            CameraBadge(
-                                false,
-                                WZ.Space.space9,
-                                Modifier.align(Alignment.BottomEnd).border(WZ.BorderWidth.thick, theme.bgSecondary, CircleShape),
-                                tint = theme.control,
+                            EditBadge(Modifier.align(Alignment.TopEnd))
+                            WizardMenu(
+                                avatarMenu,
+                                { avatarMenu = false },
+                                listOfNotNull(
+                                    MenuItem(L10n.format("settings.profile.changeAvatar"), "image", onClick = pickAvatar),
+                                    if (preview != null || hasSaved) {
+                                        MenuItem(
+                                            L10n.format(if (resetAvatarConfirm != null) "room.settings.general.resetAvatar" else "common.removeAvatar"),
+                                            "trash",
+                                            destructive = true,
+                                        ) { if (hasSaved) confirmResetAvatar = true else newAvatar = null }
+                                    } else {
+                                        null
+                                    },
+                                ),
                             )
-                        }
-                        if (resetAvatarConfirm != null && preview == null && !removeAvatar) {
-                            BarTextButton(tr("room.settings.general.resetAvatar"), { confirmResetAvatar = true }, enabled = !saving)
                         }
                     } else {
                         Avatar(displayName, shown, WZ.SizeAvatar.xl, cornerRadius, initial = initial, id = avatarId)
                     }
                 }
             }
-            if (canEditName || canEditTopic) {
+            if (canEditName) {
                 item {
                     GroupedSection {
-                        if (canEditName) FormField(name, { name = it }, tr("common.name"))
-                        if (canEditName && canEditTopic) RowDivider()
-                        if (canEditTopic) FormField(topic, { topic = it }, tr("room.topic"), maxLines = 6, hint = tr("room.topicPlaceholder"))
+                        FormField(name, { name = it }, tr("common.name"))
+                    }
+                }
+            }
+            if (canEditTopic) {
+                item {
+                    GroupedSection(
+                        headerContent = {
+                            Text(tr("room.topic"), Modifier.weight(1f), style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold), color = theme.accent)
+                            SegmentedPicker(
+                                listOf(false to tr("common.edit"), true to tr("room.topicPreview")),
+                                previewTopic,
+                                { previewTopic = it },
+                            )
+                        },
+                    ) {
+                        if (previewTopic) {
+                            Box(Modifier.fillMaxWidth().padding(WZ.Space.space5)) {
+                                if (topic.isBlank()) {
+                                    Text(tr("room.topicPlaceholder"), style = wizardFont(WZ.FontSize.md), color = theme.textMuted)
+                                } else {
+                                    RichBlocks(topicPreview, topicRichStyle())
+                                }
+                            }
+                        } else {
+                            FormField(topic, { topic = it }, tr("room.topic"), maxLines = 6, hint = tr("room.topicPlaceholder"))
+                        }
                     }
                 }
             }
@@ -170,15 +226,56 @@ internal fun RoomEditScreen(
         }
     }
 
-    if (confirmResetAvatar && resetAvatarConfirm != null) {
+    if (confirmResetAvatar) {
         ConfirmDialog(
-            title = resetAvatarConfirm,
-            confirmLabel = tr("room.settings.general.resetAvatar"),
-            onConfirm = { removeAvatar = true },
+            title = resetAvatarConfirm ?: tr("common.removeAvatar"),
+            confirmLabel = tr(if (resetAvatarConfirm != null) "room.settings.general.resetAvatar" else "common.removeAvatar"),
+            onConfirm = {
+                removeAvatar = true
+                newAvatar = null
+            },
             onDismiss = { confirmResetAvatar = false },
+            message = if (resetAvatarConfirm != null) null else tr("common.removeAvatarConfirm"),
         )
     }
 }
+
+@Composable
+internal fun ViewableAvatar(url: String?, name: String, shape: Shape = CircleShape, content: @Composable () -> Unit) {
+    var viewing by remember { mutableStateOf(false) }
+    Box(if (url != null) Modifier.clip(shape).clickable { viewing = true } else Modifier) { content() }
+    if (viewing && url != null) {
+        val media = ChatEntry.MediaContent(
+            source = buildJsonObject { put("url", url) },
+            body = name,
+            caption = null,
+            filename = name,
+            mimetype = null,
+            width = null,
+            height = null,
+            size = null,
+            duration = null,
+            thumbnail = null,
+            isAnimated = false,
+        )
+        MediaViewer(listOf(MediaViewerItem(media)), name) { viewing = false }
+    }
+}
+
+@Composable
+private fun topicRichStyle(align: TextAlign = TextAlign.Start) = RichStyle(
+    text = wizardFont(WZ.FontSize.md).copy(textAlign = align),
+    color = theme.textPrimary,
+    linkColor = theme.linkColor,
+    mentionColors = MentionColors(theme.danger, theme.accent),
+    mentions = emptyList(),
+    revealSpoilers = true,
+    prettifyLinks = false,
+    scale = 1f,
+    onMention = null,
+    codeBackground = theme.fill,
+    cover = theme.textMuted,
+)
 
 /** One of the buttons under a room's header: an icon over a short label */
 @Composable
@@ -207,7 +304,7 @@ internal fun RowScope.RoomQuickAction(title: String, icon: String, onClick: () -
 
 /** The read-only header of room and space settings: picture, name, address and topic */
 @Composable
-internal fun RoomInfoHeader(avatar: @Composable () -> Unit, name: String, alias: String?, topic: String) {
+internal fun RoomInfoHeader(avatar: @Composable () -> Unit, name: String, alias: String?, topic: List<RichBlock>) {
     Column(
         Modifier.fillMaxWidth().padding(top = WZ.Space.space6, start = WZ.Space.space6, end = WZ.Space.space6),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -217,13 +314,9 @@ internal fun RoomInfoHeader(avatar: @Composable () -> Unit, name: String, alias:
         Text(name, style = wizardFont(WZ.FontSize.xxl, FontWeight.Bold), color = theme.textPrimary, textAlign = TextAlign.Center)
         alias?.let { Text(it, style = wizardFont(WZ.FontSize.md), color = theme.textMuted) }
         if (topic.isNotEmpty()) {
-            Text(
-                topic,
-                Modifier.padding(top = WZ.Space.space2),
-                style = wizardFont(WZ.FontSize.md),
-                color = theme.textPrimary,
-                textAlign = TextAlign.Center,
-            )
+            Box(Modifier.padding(top = WZ.Space.space2)) {
+                RichBlocks(topic, topicRichStyle(TextAlign.Center), Alignment.CenterHorizontally)
+            }
         }
     }
 }

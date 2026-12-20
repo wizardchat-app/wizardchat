@@ -906,6 +906,8 @@ export type RoomDetails = {
   id: string;
   name: string | null;
   topic: string | null;
+  topicHtml: string | null;
+  topicBlocks: Array<RichBlock>;
   avatarUrl: string | null;
   canonicalAlias: string | null;
   isEncrypted: boolean;
@@ -1906,6 +1908,13 @@ export class WizardClient extends Remote {
     return runtime.call('WizardClient.setRoomTopic', this, [roomId, topic]) as Promise<void>;
   }
 
+  setRoomTopicMarkdown(roomId: string, topic: string): Promise<void> {
+    return runtime.call('WizardClient.setRoomTopicMarkdown', this, [
+      roomId,
+      topic,
+    ]) as Promise<void>;
+  }
+
   searchPublicRooms(
     query: string,
     server?: string | null,
@@ -2804,6 +2813,10 @@ export class WizardClient extends Remote {
    */
   markdownToHtml(body: string): Promise<string | null> {
     return runtime.call('WizardClient.markdownToHtml', this, [body]) as Promise<string | null>;
+  }
+
+  topicPreview(markdown: string): Promise<Array<RichBlock>> {
+    return runtime.call('WizardClient.topicPreview', this, [markdown]) as Promise<Array<RichBlock>>;
   }
 
   /** The LiveKit service the homeserver offers for calls, if any */

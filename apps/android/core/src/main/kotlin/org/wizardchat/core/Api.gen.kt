@@ -1290,6 +1290,8 @@ data class RoomDetails(
     val id: String,
     val name: String? = null,
     val topic: String? = null,
+    val topicHtml: String? = null,
+    val topicBlocks: List<RichBlock>,
     val avatarUrl: String? = null,
     val canonicalAlias: String? = null,
     val isEncrypted: Boolean,
@@ -2393,6 +2395,10 @@ class WizardClient(handle: Long, props: JsonObject) : Remote(handle, props) {
         Runtime.callUnit("WizardClient.setRoomTopic", handle, listOf(Arg.value<String>(roomId), Arg.value<String>(topic)))
     }
 
+    suspend fun setRoomTopicMarkdown(roomId: String, topic: String) {
+        Runtime.callUnit("WizardClient.setRoomTopicMarkdown", handle, listOf(Arg.value<String>(roomId), Arg.value<String>(topic)))
+    }
+
     suspend fun searchPublicRooms(query: String, server: String? = null, limit: Long? = null): List<PublicRoom> =
         Runtime.call("WizardClient.searchPublicRooms", handle, listOf(Arg.value<String>(query), Arg.value<String?>(server), Arg.value<Long?>(limit)))
 
@@ -2976,6 +2982,9 @@ class WizardClient(handle: Long, props: JsonObject) : Remote(handle, props) {
      */
     suspend fun markdownToHtml(body: String): String? =
         Runtime.call("WizardClient.markdownToHtml", handle, listOf(Arg.value<String>(body)))
+
+    suspend fun topicPreview(markdown: String): List<RichBlock> =
+        Runtime.call("WizardClient.topicPreview", handle, listOf(Arg.value<String>(markdown)))
 
     /** The LiveKit service the homeserver offers for calls, if any */
     suspend fun rtcServiceUrl(): String? =

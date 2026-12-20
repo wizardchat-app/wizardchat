@@ -332,6 +332,7 @@
     "namePlaceholder": "General",
     "topic": "Topic",
     "topicPlaceholder": "What's happening here?",
+    "topicPreview": "Preview",
     "leaveRoom": "Leave room",
     "leaveRoomConfirm": "Leave \"{{name}}\"? You will need an invite to rejoin if this is a private room.",
     "leaveSuccess": "Left \"{{name}}\".",

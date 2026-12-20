@@ -186,6 +186,10 @@ rpc_methods! {
             Ok(crate::content::markdown_to_html(&body))
         }
 
+        call fn topicPreview(markdown: String) -> Vec<crate::rich_text::RichBlock> {
+            Ok(crate::rich_text::topic_preview(&markdown))
+        }
+
         /// The LiveKit service the homeserver offers for calls, if any
         call fn rtcServiceUrl() -> Option<String> {
             Ok(this.rtc_service_url().await)

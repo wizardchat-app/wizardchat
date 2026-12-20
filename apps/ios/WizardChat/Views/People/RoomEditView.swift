@@ -29,6 +29,12 @@ struct RoomEditView: View {
     @State private var confirmResetAvatar = false
     @State private var saving = false
     @State private var error: String?
+    @State private var previewTopic = false
+    @State private var topicPreview: [RichBlock] = []
+
+    private var removeAvatarKey: String {
+        resetAvatarConfirm != nil ? "room.settings.general.resetAvatar" : "common.removeAvatar"
+    }
 
     private var hasChanges: Bool {
         name != originalName || topic != originalTopic || newAvatar != nil || removeAvatar
@@ -40,12 +46,6 @@ struct RoomEditView: View {
                 Section {
                     VStack(spacing: WZ.Space.space4) {
                         avatar
-                        if resetAvatarConfirm != nil && canEditAvatar && !removeAvatar && newAvatar == nil {
-                            Button(String(localized: "room.settings.general.resetAvatar")) { confirmResetAvatar = true }
-                                .font(.wizard(WZ.FontSize.sm, .semibold))
-                                .buttonStyle(.plain)
-                                .foregroundStyle(theme.control)
-                        }
                     }
                     .frame(maxWidth: .infinity)
                     .listRowBackground(Color.clear)
@@ -58,9 +58,30 @@ struct RoomEditView: View {
                 }
                 if canEditTopic {
                     Section(String(localized: "room.topic")) {
-                        TextField(String(localized: "room.topicPlaceholder"), text: $topic, axis: .vertical)
-                            .lineLimit(1...6)
-                            .foregroundStyle(theme.textPrimary)
+                        Picker(String(localized: "room.topic"), selection: $previewTopic) {
+                            Text(String(localized: "common.edit")).tag(false)
+                            Text(String(localized: "room.topicPreview")).tag(true)
+                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                        if previewTopic {
+                            if topic.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                Text(String(localized: "room.topicPlaceholder"))
+                                    .font(.wizard(WZ.FontSize.md))
+                                    .foregroundStyle(theme.textMuted)
+                            } else {
+                                RoomTopicView(blocks: topicPreview, alignment: .leading)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                        } else {
+                            TextField(String(localized: "room.topicPlaceholder"), text: $topic, axis: .vertical)
+                                .lineLimit(1...6)
+                                .foregroundStyle(theme.textPrimary)
+                        }
+                    }
+                    .task(id: previewTopic ? topic : nil) {
+                        guard previewTopic, let client = session.client else { return }
+                        topicPreview = (try? await client.topicPreview(markdown: topic)) ?? []
                     }
                 }
                 if let error {
@@ -84,8 +105,12 @@ struct RoomEditView: View {
                     }
                 }
             }
-            .confirmationDialog(resetAvatarConfirm ?? "", isPresented: $confirmResetAvatar, titleVisibility: .visible) {
-                Button(String(localized: "room.settings.general.resetAvatar"), role: .destructive) { removeAvatar = true }
+            .confirmationDialog(resetAvatarConfirm ?? String(localized: "common.removeAvatarConfirm"),
+                                isPresented: $confirmResetAvatar, titleVisibility: .visible) {
+                Button(String(localized: String.LocalizationValue(removeAvatarKey)), role: .destructive) {
+                    removeAvatar = true
+                    newAvatar = nil
+                }
             }
             .photosPicker(isPresented: $pickingPhoto, selection: $photo, matching: .images)
             .onChange(of: photo) { _, item in
@@ -116,15 +141,20 @@ struct RoomEditView: View {
             }
         }
         if canEditAvatar {
-            Button { pickingPhoto = true } label: {
-                picture.overlay(alignment: .bottomTrailing) {
-                    Image("ph-camera-regular")
-                        .font(.system(size: WZ.SizeIcon.xs, weight: .semibold))
-                        .foregroundStyle(theme.control)
-                        .frame(width: WZ.Space.space9, height: WZ.Space.space9)
-                        .background(theme.bgTertiary, in: Circle())
-                        .overlay(Circle().stroke(theme.bgSecondary, lineWidth: WZ.BorderWidth.thick))
+            let hasSaved = avatarUrl != nil && !removeAvatar
+            Menu {
+                Button { pickingPhoto = true } label: {
+                    Label(menu: String(localized: "settings.profile.changeAvatar"), icon: "ph-image-regular")
                 }
+                if newAvatar != nil || hasSaved {
+                    Button(role: .destructive) {
+                        if hasSaved { confirmResetAvatar = true } else { newAvatar = nil }
+                    } label: {
+                        Label(menu: String(localized: String.LocalizationValue(removeAvatarKey)), icon: "ph-trash-regular", destructive: true)
+                    }
+                }
+            } label: {
+                picture.overlay(alignment: .topTrailing) { AvatarEditBadge() }
             }
             .buttonStyle(.plain)
             .accessibilityLabel(String(localized: "room.info.changePicture"))
@@ -149,7 +179,7 @@ struct RoomEditView: View {
         do {
             let client = try session.requireClient
             if name != originalName { try await client.setRoomName(roomId: roomId, name: name) }
-            if topic != originalTopic { try await client.setRoomTopic(roomId: roomId, topic: topic) }
+            if topic != originalTopic { try await client.setRoomTopicMarkdown(roomId: roomId, topic: topic) }
             if let newAvatar {
                 try await client.setRoomAvatar(roomId: roomId, data: newAvatar.data, mimetype: "image/jpeg")
             } else if removeAvatar {

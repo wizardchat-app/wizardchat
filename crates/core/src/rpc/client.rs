@@ -213,6 +213,10 @@ rpc_methods! {
             this.set_room_topic(&room_id, &topic).await
         }
 
+        call fn setRoomTopicMarkdown(room_id: String, topic: String) -> () {
+            this.set_room_topic_markdown(&room_id, &topic).await
+        }
+
         call fn searchPublicRooms(query: String, server: Option<String>, limit: Option<u32>) -> Vec<PublicRoom> {
             this.search_public_rooms(&query, server.as_deref(), limit.unwrap_or(30)).await
         }

@@ -78,6 +78,7 @@ import org.wizardchat.core.SoundPack
 import org.wizardchat.android.ui.voice.SoundPackEditorScreen
 import org.wizardchat.android.ui.voice.RoomSoundPacksScreen
 import org.wizardchat.core.WizardClient
+import org.wizardchat.core.RichBlock
 import org.wizardchat.tokens.WZ
 
 /** Pages pushed inside room and space settings */
@@ -145,6 +146,7 @@ fun RoomSettingsSheet(
     var stack by remember { mutableStateOf(listOf<PeoplePage>()) }
     var name by remember { mutableStateOf("") }
     var topic by remember { mutableStateOf("") }
+    var topicBlocks by remember { mutableStateOf(emptyList<RichBlock>()) }
     var avatarUrl by remember { mutableStateOf<String?>(null) }
     var hasCustomAvatar by remember { mutableStateOf(false) }
     var memberCount by remember { mutableStateOf(0L) }
@@ -173,6 +175,7 @@ fun RoomSettingsSheet(
         val info = runCatching { client.roomDetails(room.id) }.getOrNull()
         name = info?.name ?: room.name ?: ""
         topic = info?.topic ?: ""
+        topicBlocks = info?.topicBlocks.orEmpty()
         val custom = info?.avatarUrl
         hasCustomAvatar = custom != null
         val partner = room.dmUserId
@@ -285,10 +288,14 @@ fun RoomSettingsSheet(
                 FormList(Modifier.weight(1f)) {
                     item {
                         RoomInfoHeader(
-                            { Avatar(room.displayName, avatarUrl, WZ.SizeAvatar.xl, initial = !room.isDirect, id = room.id) },
+                            {
+                                ViewableAvatar(avatarUrl, room.displayName) {
+                                    Avatar(room.displayName, avatarUrl, WZ.SizeAvatar.xl, initial = !room.isDirect, id = room.id)
+                                }
+                            },
                             name.ifEmpty { room.displayName },
                             alias,
-                            topic,
+                            topicBlocks,
                         )
                     }
 

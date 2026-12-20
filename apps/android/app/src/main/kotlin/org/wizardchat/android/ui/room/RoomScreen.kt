@@ -1647,7 +1647,7 @@ private fun TextContent(
 }
 
 /** What a formatted message's text needs besides its blocks */
-private data class RichStyle(
+internal data class RichStyle(
     val text: androidx.compose.ui.text.TextStyle,
     val color: Color,
     val linkColor: Color,
@@ -1666,8 +1666,8 @@ private data class RichStyle(
 
 /** A formatted message as the web shows it: paragraphs, headings, quotes, lists and code blocks */
 @Composable
-private fun RichBlocks(blocks: List<RichBlock>, style: RichStyle) {
-    Column(verticalArrangement = Arrangement.spacedBy(WZ.Space.space3)) {
+internal fun RichBlocks(blocks: List<RichBlock>, style: RichStyle, horizontalAlignment: Alignment.Horizontal = Alignment.Start) {
+    Column(verticalArrangement = Arrangement.spacedBy(WZ.Space.space3), horizontalAlignment = horizontalAlignment) {
         blocks.forEach { block ->
             if (readsAgainstLayout(block.plainText)) {
                 val opposite = if (LocalLayoutDirection.current == LayoutDirection.Ltr) LayoutDirection.Rtl else LayoutDirection.Ltr
@@ -1721,7 +1721,7 @@ private fun RichBlockView(block: RichBlock, style: RichStyle, modifier: Modifier
             block.items.forEachIndexed { index, item ->
                 Row(horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3)) {
                     Text(if (block.ordered) "${block.start + index}." else "•", style = style.text, color = theme.textMuted)
-                    Box(Modifier.weight(1f)) { RichBlocks(item, style) }
+                    Box(Modifier.weight(1f, fill = false)) { RichBlocks(item, style) }
                 }
             }
         }

@@ -12,6 +12,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.shape.RoundedCornerShape
 import org.wizardchat.android.LocalSession
 import org.wizardchat.android.matrix.RoomListModel
 import org.wizardchat.android.ui.Avatar
@@ -26,6 +27,7 @@ import org.wizardchat.android.ui.home.LocalNavigator
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.tr
 import org.wizardchat.core.SpaceSummary
+import org.wizardchat.core.RichBlock
 import org.wizardchat.tokens.WZ
 
 /** A space's details and settings */
@@ -36,6 +38,7 @@ fun SpaceSettingsSheet(space: SpaceSummary, roomList: RoomListModel, onDismiss: 
     var stack by remember { mutableStateOf(listOf<PeoplePage>()) }
     var name by remember { mutableStateOf("") }
     var topic by remember { mutableStateOf("") }
+    var topicBlocks by remember { mutableStateOf(emptyList<RichBlock>()) }
     var alias by remember { mutableStateOf<String?>(null) }
     var avatarUrl by remember { mutableStateOf<String?>(null) }
     var canEditName by remember { mutableStateOf(false) }
@@ -52,6 +55,7 @@ fun SpaceSettingsSheet(space: SpaceSummary, roomList: RoomListModel, onDismiss: 
         val info = runCatching { client.roomDetails(space.id) }.getOrNull()
         name = info?.name ?: space.name
         topic = info?.topic ?: ""
+        topicBlocks = info?.topicBlocks.orEmpty()
         alias = info?.canonicalAlias
         avatarUrl = info?.avatarUrl ?: space.avatarUrl
         canEditName = info?.permissions?.changeName ?: false
@@ -104,10 +108,14 @@ fun SpaceSettingsSheet(space: SpaceSummary, roomList: RoomListModel, onDismiss: 
                     FormList(Modifier.weight(1f)) {
                         item {
                             RoomInfoHeader(
-                                { Avatar(space.name, avatarUrl, WZ.SizeAvatar.xl, WZ.Radius.xl, initial = true, id = space.id) },
+                                {
+                                    ViewableAvatar(avatarUrl, space.name, RoundedCornerShape(WZ.Radius.xl)) {
+                                        Avatar(space.name, avatarUrl, WZ.SizeAvatar.xl, WZ.Radius.xl, initial = true, id = space.id)
+                                    }
+                                },
                                 name.ifEmpty { space.name },
                                 alias,
-                                topic,
+                                topicBlocks,
                             )
                         }
 

@@ -1,5 +1,9 @@
 use matrix_sdk::{
-    ruma::events::{room::power_levels::UserPowerLevel, MessageLikeEventType, StateEventType},
+    deserialized_responses::RawAnySyncOrStrippedState,
+    ruma::events::{
+        room::{power_levels::UserPowerLevel, topic::RoomTopicEventContent},
+        MessageLikeEventType, StateEventType,
+    },
     EncryptionState, Room, RoomMemberships,
 };
 use serde::Serialize;
@@ -31,6 +35,8 @@ pub struct RoomDetails {
     pub id: String,
     pub name: Option<String>,
     pub topic: Option<String>,
+    pub topic_html: Option<String>,
+    pub topic_blocks: Vec<crate::rich_text::RichBlock>,
     pub avatar_url: Option<String>,
     pub canonical_alias: Option<String>,
     pub is_encrypted: bool,
@@ -90,10 +96,21 @@ async fn details_of(room: &Room) -> RoomDetails {
         room.latest_encryption_state().await,
         Ok(EncryptionState::Encrypted)
     );
+    let topic = room.topic().filter(|t| !t.trim().is_empty());
+    let topic_html = match topic {
+        Some(_) => topic_html(room).await,
+        None => None,
+    };
+    let topic_blocks = topic
+        .as_deref()
+        .map(|plain| crate::rich_text::topic_blocks(plain, topic_html.as_deref()))
+        .unwrap_or_default();
     RoomDetails {
         id: room.room_id().to_string(),
         name: crate::rooms::room_name(room),
-        topic: room.topic(),
+        topic,
+        topic_html,
+        topic_blocks,
         avatar_url: room.avatar_url().map(|u| u.to_string()),
         canonical_alias: room.canonical_alias().map(|a| a.to_string()),
         is_encrypted,
@@ -113,6 +130,28 @@ async fn details_of(room: &Room) -> RoomDetails {
             .and_then(|pl| level(pl.for_user(&own_id))),
         permissions,
     }
+}
+
+async fn topic_html(room: &Room) -> Option<String> {
+    let raw = room
+        .get_state_event(StateEventType::RoomTopic, "")
+        .await
+        .ok()??;
+    let event: serde_json::Value = match raw {
+        RawAnySyncOrStrippedState::Sync(raw) => raw.deserialize_as_unchecked().ok()?,
+        RawAnySyncOrStrippedState::Stripped(raw) => raw.deserialize_as_unchecked().ok()?,
+    };
+    html_of_topic(event.get("content")?.clone())
+}
+
+fn html_of_topic(content: serde_json::Value) -> Option<String> {
+    let content: RoomTopicEventContent = serde_json::from_value(content).ok()?;
+    content
+        .topic_block
+        .text
+        .find_html()
+        .map(crate::content::sanitize)
+        .filter(|html| !html.trim().is_empty())
 }
 
 impl WizardClient {
@@ -210,5 +249,38 @@ impl WizardClient {
     pub async fn set_room_topic(&self, room_id: &str, topic: &str) -> Result<()> {
         self.room(room_id)?.set_room_topic(topic).await?;
         Ok(())
+    }
+
+    pub async fn set_room_topic_markdown(&self, room_id: &str, topic: &str) -> Result<()> {
+        self.room(room_id)?
+            .send_state_event(RoomTopicEventContent::markdown(topic))
+            .await?;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::rich_text::{topic_blocks, RichBlock};
+
+    #[test]
+    fn markdown_topic_reads_back_formatted() {
+        let source = "**Rules**\n\nSee [the wiki](https://example.org)";
+        let content = serde_json::to_value(RoomTopicEventContent::markdown(source)).unwrap();
+        assert_eq!(content["topic"], source);
+        let html = html_of_topic(content).unwrap();
+        let blocks = topic_blocks(source, Some(&html));
+        assert_eq!(blocks.len(), 2);
+        let RichBlock::Paragraph { spans } = &blocks[1] else {
+            panic!("{blocks:?}")
+        };
+        assert_eq!(spans[1].link.as_deref(), Some("https://example.org"));
+    }
+
+    #[test]
+    fn plain_markdown_topic_has_no_html() {
+        let content = serde_json::to_value(RoomTopicEventContent::markdown("just text")).unwrap();
+        assert_eq!(html_of_topic(content), None);
     }
 }

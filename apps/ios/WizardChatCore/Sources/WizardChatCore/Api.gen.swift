@@ -2006,6 +2006,8 @@ public struct RoomDetails: Codable, Hashable, Sendable {
     public var id: String
     public var name: String?
     public var topic: String?
+    public var topicHtml: String?
+    public var topicBlocks: [RichBlock]
     public var avatarUrl: String?
     public var canonicalAlias: String?
     public var isEncrypted: Bool
@@ -2020,10 +2022,12 @@ public struct RoomDetails: Codable, Hashable, Sendable {
     public var ownPowerLevel: Int?
     public var permissions: RoomPermissions
 
-    public init(id: String, name: String? = nil, topic: String? = nil, avatarUrl: String? = nil, canonicalAlias: String? = nil, isEncrypted: Bool, isPublic: Bool, isDirect: Bool, isSpace: Bool, isFavourite: Bool, memberCount: Int, pinnedEventIds: [String], ownPowerLevel: Int? = nil, permissions: RoomPermissions) {
+    public init(id: String, name: String? = nil, topic: String? = nil, topicHtml: String? = nil, topicBlocks: [RichBlock], avatarUrl: String? = nil, canonicalAlias: String? = nil, isEncrypted: Bool, isPublic: Bool, isDirect: Bool, isSpace: Bool, isFavourite: Bool, memberCount: Int, pinnedEventIds: [String], ownPowerLevel: Int? = nil, permissions: RoomPermissions) {
         self.id = id
         self.name = name
         self.topic = topic
+        self.topicHtml = topicHtml
+        self.topicBlocks = topicBlocks
         self.avatarUrl = avatarUrl
         self.canonicalAlias = canonicalAlias
         self.isEncrypted = isEncrypted
@@ -3604,6 +3608,10 @@ public final class WizardClient: Remote, @unchecked Sendable {
         _ = try await call("WizardClient.setRoomTopic", [.value(roomId), .value(topic)]) as Empty
     }
 
+    public func setRoomTopicMarkdown(roomId: String, topic: String) async throws {
+        _ = try await call("WizardClient.setRoomTopicMarkdown", [.value(roomId), .value(topic)]) as Empty
+    }
+
     public func searchPublicRooms(query: String, server: String? = nil, limit: Int? = nil) async throws -> [PublicRoom] {
         try await call("WizardClient.searchPublicRooms", [.value(query), .value(server), .value(limit)])
     }
@@ -4276,6 +4284,10 @@ public final class WizardClient: Remote, @unchecked Sendable {
     /// mentions and custom emoji to it, which plain Markdown sending can't.
     public func markdownToHtml(body: String) async throws -> String? {
         try await call("WizardClient.markdownToHtml", [.value(body)])
+    }
+
+    public func topicPreview(markdown: String) async throws -> [RichBlock] {
+        try await call("WizardClient.topicPreview", [.value(markdown)])
     }
 
     /// The LiveKit service the homeserver offers for calls, if any

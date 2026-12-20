@@ -12,6 +12,7 @@ struct SpaceSettingsView: View {
     @Environment(\.theme) private var theme
     @State private var name = ""
     @State private var topic = ""
+    @State private var topicBlocks: [RichBlock] = []
     @State private var alias: String?
     @State private var avatarUrl: String?
     @State private var canEditName = false
@@ -27,19 +28,17 @@ struct SpaceSettingsView: View {
             ThemedForm {
                 Section {
                     VStack(spacing: WZ.Space.space1) {
-                        AvatarView(name: space.name, url: avatarUrl, id: space.id, size: WZ.SizeAvatar.xl, cornerRadius: WZ.Radius.xl, initial: true)
-                            .padding(.bottom, WZ.Space.space3)
+                        ViewableAvatar(url: avatarUrl, name: space.name) {
+                            AvatarView(name: space.name, url: avatarUrl, id: space.id, size: WZ.SizeAvatar.xl, cornerRadius: WZ.Radius.xl, initial: true)
+                        }
+                        .padding(.bottom, WZ.Space.space3)
                         Text(name.isEmpty ? space.name : name)
                             .font(.wizard(WZ.FontSize.xxl, .bold))
                             .foregroundStyle(theme.textPrimary)
                             .multilineTextAlignment(.center)
                         if let alias { Text(alias).font(.wizard(WZ.FontSize.md)).foregroundStyle(theme.textMuted) }
-                        if !topic.isEmpty {
-                            Text(topic)
-                                .font(.wizard(WZ.FontSize.md))
-                                .foregroundStyle(theme.textPrimary)
-                                .multilineTextAlignment(.center)
-                                .padding(.top, WZ.Space.space2)
+                        if !topicBlocks.isEmpty {
+                            RoomTopicView(blocks: topicBlocks)
                         }
                     }
                     .frame(maxWidth: .infinity)
@@ -135,6 +134,7 @@ struct SpaceSettingsView: View {
         let info = try? await client.roomDetails(roomId: space.id)
         name = info?.name ?? space.name
         topic = info?.topic ?? ""
+        topicBlocks = info?.topicBlocks ?? []
         alias = info?.canonicalAlias
         avatarUrl = info?.avatarUrl ?? space.avatarUrl
         canEditName = info?.permissions.changeName ?? false

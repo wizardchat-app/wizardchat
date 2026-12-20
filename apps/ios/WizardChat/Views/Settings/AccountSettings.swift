@@ -261,13 +261,7 @@ private struct ProfileCard: View {
         }
     }
 
-    private var editBadge: some View {
-        Image("ph-pencil-simple-fill")
-            .font(.system(size: WZ.SizeIcon.xs))
-            .foregroundStyle(.white)
-            .frame(width: WZ.Space.space9, height: WZ.Space.space9)
-            .background(Color.black.opacity(0.55), in: Circle())
-    }
+    private var editBadge: some View { AvatarEditBadge() }
 
     private var statusBubble: some View {
         let text = session.customStatus?.text
@@ -828,5 +822,15 @@ struct CustomStatusSheet: View {
                 self.error = error.localizedDescription
             }
         }
+    }
+}
+
+struct AvatarEditBadge: View {
+    var body: some View {
+        Image("ph-pencil-simple-fill")
+            .font(.system(size: WZ.SizeIcon.xs))
+            .foregroundStyle(.white)
+            .frame(width: WZ.Space.space9, height: WZ.Space.space9)
+            .background(Color.black.opacity(0.55), in: Circle())
     }
 }

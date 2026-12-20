@@ -3,17 +3,20 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { JoinRule } from '@wizardchat/core';
 import { useAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
-import { CameraIcon } from '@phosphor-icons/react';
+import { ImageIcon, PencilSimpleIcon, TrashIcon } from '@phosphor-icons/react';
 import { developerModeAtom } from '@/app/store/atoms';
 import { useConfirm } from '@/app/hooks/useConfirm';
 import { useCropImage } from '@/app/hooks/useCropImage';
 import { refreshRoomSettings, useClient, useRoomDetails, useRoomSettings } from '@/app/data';
 import { Avatar, fetchMediaBlobUrl } from '@/app/components/Avatar';
 import { Button, CopyButton } from '@/app/components/Button';
-import { Input, Textarea } from '@/app/components/Input';
+import { Input } from '@/app/components/Input';
 import { MediaLightbox } from '@/app/components/MediaLightbox/MediaLightbox';
 import { Select } from '@/app/components/Select';
 import { useToast } from '@/app/hooks/useToast';
+import { anchorFromElement, useContextMenu } from '@/app/hooks/useContextMenu';
+import { FormattedTopic, TopicEditor } from '@/app/features/room/roomsettings/TopicEditor';
+import * as topicCss from '@/app/features/room/roomsettings/TopicEditor.css';
 import { useCanSendState } from '@/app/hooks/useCanSendState';
 import { getErrorMessage } from '@/util/error';
 import { joinRuleToAccess } from '@/util/matrix';
@@ -36,6 +39,8 @@ export function GeneralPanel({ spaceId }: GeneralPanelProps) {
   const [devModeEnabled] = useAtom(developerModeAtom);
   const toast = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
+  const avatarRef = useRef<HTMLDivElement>(null);
+  const { openContextMenuAt } = useContextMenu();
 
   const { data: settings } = useRoomSettings(spaceId);
   const details = useRoomDetails(spaceId);
@@ -64,6 +69,7 @@ export function GeneralPanel({ spaceId }: GeneralPanelProps) {
     joinRuleToAccess(currentJoinRule) as AccessOption
   );
   const [saving, setSaving] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [accessSaving, setAccessSaving] = useState(false);
 
   const isDirty = name !== currentName || topic !== currentTopic || avatarFile !== null;
@@ -73,6 +79,7 @@ export function GeneralPanel({ spaceId }: GeneralPanelProps) {
     setTopic(currentTopic);
     setAvatarFile(null);
     setAvatarPreview(null);
+    setEditing(false);
   }, [spaceId, currentName, currentTopic]);
 
   useEffect(() => {
@@ -88,6 +95,36 @@ export function GeneralPanel({ spaceId }: GeneralPanelProps) {
     setAvatarFile(file);
     setAvatarPreview(URL.createObjectURL(file));
   };
+
+  const openAvatarMenu = () =>
+    openContextMenuAt(
+      [
+        {
+          label: t('settings.profile.changeAvatar'),
+          icon: <ImageIcon size={16} />,
+          onClick: () => fileRef.current?.click(),
+        },
+        ...(currentAvatarMxc || avatarPreview
+          ? [
+              {
+                label: t('common.removeAvatar'),
+                icon: <TrashIcon size={16} />,
+                danger: true,
+                onClick: () => {
+                  if (currentAvatarMxc) {
+                    void handleRemoveAvatar();
+                  } else {
+                    setAvatarFile(null);
+                    setAvatarPreview(null);
+                  }
+                },
+              },
+            ]
+          : []),
+      ],
+      anchorFromElement(avatarRef.current),
+      avatarRef.current
+    );
 
   const handleRemoveAvatar = async () => {
     const ok = await confirmDialog({
@@ -121,6 +158,14 @@ export function GeneralPanel({ spaceId }: GeneralPanelProps) {
     }
   };
 
+  const handleCancelEdit = () => {
+    setName(currentName);
+    setTopic(currentTopic);
+    setAvatarFile(null);
+    setAvatarPreview(null);
+    setEditing(false);
+  };
+
   const handleSave = async () => {
     if (!space) return;
     setSaving(true);
@@ -131,12 +176,13 @@ export function GeneralPanel({ spaceId }: GeneralPanelProps) {
         ops.push(client.setRoomAvatar(spaceId, bytes, avatarFile.type || 'image/png'));
       }
       if (name.trim() !== currentName) ops.push(client.setRoomName(spaceId, name.trim()));
-      if (topic !== currentTopic) ops.push(client.setRoomTopic(spaceId, topic));
+      if (topic !== currentTopic) ops.push(client.setRoomTopicMarkdown(spaceId, topic));
 
       await Promise.all(ops);
       void refresh();
       setAvatarFile(null);
       setAvatarPreview(null);
+      setEditing(false);
     } catch (err) {
       toast.error(t('common.saveFailed', { error: getErrorMessage(err) }));
     } finally {
@@ -150,28 +196,57 @@ export function GeneralPanel({ spaceId }: GeneralPanelProps) {
 
       <div className={css.section}>
         <div className={css.avatarRow}>
-          <div className={css.profileFields}>
-            <Input
-              label={t('space.name')}
-              placeholder={t('space.namePlaceholder')}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              disabled={!canSetName}
-              maxLength={255}
-            />
-            <Textarea
-              label={t('room.topic')}
-              placeholder={t('room.topicPlaceholder')}
-              value={topic}
-              onChange={(e) => setTopic(e.target.value)}
-              disabled={!canSetTopic}
-              rows={3}
-            />
-          </div>
+          {editing ? (
+            <div className={css.profileFields}>
+              <Input
+                label={t('space.name')}
+                placeholder={t('space.namePlaceholder')}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                disabled={!canSetName}
+                maxLength={255}
+              />
+              <TopicEditor
+                client={client}
+                value={topic}
+                onChange={setTopic}
+                disabled={!canSetTopic}
+              />
+            </div>
+          ) : (
+            <div className={topicCss.profileInfo}>
+              <h3 className={topicCss.profileName} dir="auto">
+                {spaceName}
+              </h3>
+              {currentTopic.trim() && (
+                <FormattedTopic
+                  client={client}
+                  topic={currentTopic}
+                  html={details?.topicHtml}
+                  className={topicCss.profileTopic}
+                />
+              )}
+              {canEditIdentity && (
+                <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>
+                  <PencilSimpleIcon size={14} className={topicCss.editIcon} />
+                  {t('common.edit')}
+                </Button>
+              )}
+            </div>
+          )}
           <div className={css.avatarUploadWrap}>
             <div
-              className={css.avatarClickable}
+              ref={avatarRef}
+              className={
+                (editing && canSetAvatar) || currentAvatarMxc || avatarPreview
+                  ? css.avatarClickable
+                  : css.avatarStatic
+              }
               onClick={async () => {
+                if (editing && canSetAvatar) {
+                  openAvatarMenu();
+                  return;
+                }
                 if (currentAvatarMxc || avatarPreview) {
                   if (avatarPreview) {
                     setLightboxSrc(avatarPreview);
@@ -181,7 +256,6 @@ export function GeneralPanel({ spaceId }: GeneralPanelProps) {
                   }
                   return;
                 }
-                if (canSetAvatar) fileRef.current?.click();
               }}
             >
               {avatarPreview ? (
@@ -195,9 +269,9 @@ export function GeneralPanel({ spaceId }: GeneralPanelProps) {
                   size="xl"
                 />
               )}
-              {canSetAvatar && !currentAvatarMxc && !avatarPreview && (
+              {editing && canSetAvatar && (
                 <div className={css.avatarOverlay}>
-                  <CameraIcon size={20} className={css.whiteIcon} />
+                  <PencilSimpleIcon size={24} weight="fill" className={css.whiteIcon} />
                 </div>
               )}
             </div>
@@ -208,22 +282,6 @@ export function GeneralPanel({ spaceId }: GeneralPanelProps) {
                 client={client}
                 avatarMxc={currentAvatarMxc}
                 onClose={() => setLightboxSrc(null)}
-                onReplace={
-                  canSetAvatar
-                    ? () => {
-                        setLightboxSrc(null);
-                        setTimeout(() => fileRef.current?.click(), 100);
-                      }
-                    : undefined
-                }
-                onRemove={
-                  canSetAvatar
-                    ? () => {
-                        setLightboxSrc(null);
-                        handleRemoveAvatar();
-                      }
-                    : undefined
-                }
               />
             )}
             <input
@@ -237,7 +295,7 @@ export function GeneralPanel({ spaceId }: GeneralPanelProps) {
         </div>
       </div>
 
-      {canEditIdentity ? (
+      {editing ? (
         <div className={css.actions}>
           <Button
             variant="primary"
@@ -247,6 +305,9 @@ export function GeneralPanel({ spaceId }: GeneralPanelProps) {
             disabled={!isDirty}
           >
             {t('common.save')}
+          </Button>
+          <Button variant="secondary" onClick={handleCancelEdit} disabled={saving}>
+            {t('common.cancel')}
           </Button>
         </div>
       ) : null}

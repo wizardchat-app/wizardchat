@@ -393,7 +393,7 @@ private fun ProfileCard(
 }
 
 @Composable
-private fun EditBadge(modifier: Modifier = Modifier) {
+internal fun EditBadge(modifier: Modifier = Modifier) {
     Box(
         modifier.size(WZ.Space.space9).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)),
         contentAlignment = Alignment.Center,

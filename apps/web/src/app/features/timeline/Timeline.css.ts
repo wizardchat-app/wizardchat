@@ -6,6 +6,7 @@ import { TOUCH_FIRST_QUERY } from '@/theme/uiDensity';
 import { fast, fadeInUp, scaleIn } from '@/theme/animations.css';
 import { TYPING_INDICATOR_BAND_HEIGHT } from './composer/TypingIndicator.css';
 import { vars as tokens } from '@wizardchat/design-tokens';
+import { formattedTopic } from '../room/roomsettings/TopicEditor.css';
 
 export const timelineContainer = style({
   flex: 1,
@@ -780,6 +781,7 @@ const markdownContentClasses = [
   msgContentClassicGroupedOwn,
   emoteMsg,
   noticeMsg,
+  formattedTopic,
 ];
 
 const scopedContentSelectors = (children: string): string =>

@@ -1739,9 +1739,10 @@ extension RichBlock {
 struct RichBlocksView: View {
     let blocks: [RichBlock]
     let style: RichStyle
+    var alignment: HorizontalAlignment = .leading
 
     var body: some View {
-        VStack(alignment: .leading, spacing: WZ.Space.space3 * style.scale) {
+        VStack(alignment: alignment, spacing: WZ.Space.space3 * style.scale) {
             ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
                 RichBlockView(block: block, style: style)
             }

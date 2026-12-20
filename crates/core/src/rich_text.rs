@@ -88,6 +88,43 @@ pub fn rich_blocks(html: &str) -> Option<Vec<RichBlock>> {
     (!blocks.is_empty()).then_some(blocks)
 }
 
+pub fn topic_blocks(plain: &str, sanitized_html: Option<&str>) -> Vec<RichBlock> {
+    if let Some(html) = sanitized_html {
+        let blocks = blocks_of(Html::parse(html).children());
+        if !blocks.is_empty() {
+            return blocks;
+        }
+    }
+    let mut blocks = Vec::new();
+    let mut lines: Vec<&str> = Vec::new();
+    let mut flush = |lines: &mut Vec<&str>| {
+        if !lines.is_empty() {
+            blocks.push(RichBlock::Paragraph {
+                spans: vec![RichSpan {
+                    text: lines.join("\n"),
+                    ..Default::default()
+                }],
+            });
+            lines.clear();
+        }
+    };
+    for line in plain.lines().map(str::trim_end) {
+        if line.trim().is_empty() {
+            flush(&mut lines);
+        } else {
+            lines.push(line);
+        }
+    }
+    flush(&mut lines);
+    blocks
+}
+
+pub fn topic_preview(markdown: &str) -> Vec<RichBlock> {
+    let html =
+        crate::content::markdown_to_html(markdown).map(|html| crate::content::sanitize(&html));
+    topic_blocks(markdown, html.as_deref())
+}
+
 /// The first line of the blocks' text, without formatting, for one-line previews
 pub(crate) fn first_line(blocks: &[RichBlock]) -> Option<String> {
     plain_text(blocks)
@@ -403,6 +440,71 @@ mod tests {
             text: text.into(),
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn plain_topic_keeps_paragraphs_and_line_breaks() {
+        let blocks = topic_blocks(
+            "Welcome!\r\nRules below\n\n\n  \nSee https://example.org ",
+            None,
+        );
+        assert_eq!(
+            blocks,
+            vec![
+                RichBlock::Paragraph {
+                    spans: vec![span("Welcome!\nRules below")]
+                },
+                RichBlock::Paragraph {
+                    spans: vec![span("See https://example.org")]
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn html_topic_wins_over_plain() {
+        let blocks = topic_blocks(
+            "plain",
+            Some("<p>Hi <a href=\"https://example.org\">site</a></p><p>two</p>"),
+        );
+        assert_eq!(
+            blocks,
+            vec![
+                RichBlock::Paragraph {
+                    spans: vec![
+                        span("Hi "),
+                        RichSpan {
+                            text: "site".into(),
+                            link: Some("https://example.org".into()),
+                            ..Default::default()
+                        },
+                    ]
+                },
+                RichBlock::Paragraph {
+                    spans: vec![span("two")]
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn topic_preview_formats_markdown() {
+        let blocks = topic_preview("**Hi**\n\nplain");
+        let RichBlock::Paragraph { spans } = &blocks[0] else {
+            panic!("{blocks:?}")
+        };
+        assert!(spans[0].bold);
+        assert_eq!(blocks.len(), 2);
+    }
+
+    #[test]
+    fn empty_html_topic_falls_back_to_plain() {
+        assert_eq!(
+            topic_blocks("plain", Some("")),
+            vec![RichBlock::Paragraph {
+                spans: vec![span("plain")]
+            }]
+        );
     }
 
     #[test]

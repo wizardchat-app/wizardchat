@@ -278,7 +278,7 @@ pub enum ReplyPreview {
 }
 
 /// Matrix-spec sanitising plus what clients commonly send: `matrix:` links and custom emoji
-fn sanitize(html: &str) -> String {
+pub(crate) fn sanitize(html: &str) -> String {
     let config = SanitizerConfig::compat()
         .remove_reply_fallback()
         .allow_attributes(
