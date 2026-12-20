@@ -7,7 +7,14 @@ import {
   showProfileChangesAtom,
 } from '@/app/store/atoms/settings';
 import { useTranslation } from 'react-i18next';
-import type { RoomTimeline, TimelineEntry, TimelineKind, WizardClient } from '@wizardchat/core';
+import type {
+  RoomTimeline,
+  ImageGroup,
+  TimelineDisplay,
+  TimelineEntry,
+  TimelineKind,
+  WizardClient,
+} from '@wizardchat/core';
 import {
   useMembers,
   useRoomDetails,
@@ -122,7 +129,6 @@ export interface BuildContext {
   ignoredUsers: ReadonlySet<string>;
   lookupMember?: MemberLookup;
   decryptingIds?: ReadonlySet<string>;
-  groupImages?: boolean;
   showJoinLeave?: boolean;
   showProfileChanges?: boolean;
   showStateEvents?: boolean;
@@ -130,12 +136,30 @@ export interface BuildContext {
 
 export type BuildItemsSeed = { prevEvent?: EventEntry | null };
 
-function isGalleryCandidate(e: EventEntry, redacted: ReadonlySet<string>): boolean {
-  if (e.content.type !== 'image') return false;
-  if (redacted.has(entryEventId(e))) return false;
-  if (e.threadRoot) return false;
-  if (e.sendState === 'failed') return false;
-  return e.content.media.mimetype !== 'image/svg+xml';
+const galleryCache = new WeakMap<ImageGroup, EventEntry[]>();
+
+function galleryEntries(host: EventEntry, group: ImageGroup): EventEntry[] {
+  const cached = galleryCache.get(group);
+  if (cached) return cached;
+  const entries = group.images.map((image): EventEntry => ({
+    ...host,
+    id: image.id,
+    itemKey: image.itemKey,
+    eventId: image.eventId,
+    timestamp: image.timestamp,
+    isEditable: image.isEditable,
+    content: { type: 'image', media: image.media },
+    inReplyTo: null,
+    edited: image.edited,
+    reactions: image.reactions,
+    sendState: image.sendState,
+    readBy: image.readBy,
+    sendError: image.sendError,
+    linkPreviews: null,
+    group: null,
+  }));
+  galleryCache.set(group, entries);
+  return entries;
 }
 
 export function buildItems(
@@ -154,7 +178,6 @@ export function buildItems(
     ignoredUsers,
     lookupMember,
     decryptingIds,
-    groupImages = true,
     showJoinLeave = true,
     showProfileChanges = false,
     showStateEvents = false,
@@ -167,8 +190,6 @@ export function buildItems(
   let lastSenderId = seedEvent?.sender ?? '';
   let lastTs = seedEvent?.timestamp ?? 0;
   let lastDate = seedEvent ? formatDateLabel(seedEvent.timestamp, t, locale) : '';
-
-  const GALLERY_GAP_MS = 5 * 60 * 1000;
 
   for (let i = 0; i < events.length; i++) {
     const event = events[i];
@@ -205,24 +226,12 @@ export function buildItems(
     const isOptimisticallyRedacted = optimisticRedactedIds.has(eventId);
     const optimisticBody = optimisticEditBodies.get(eventId) ?? null;
 
-    // Collapse consecutive image-only uploads from the same sender into a gallery.
-    let galleryEvents: EventEntry[] | null = null;
-    if (groupImages && isGalleryCandidate(event, optimisticRedactedIds)) {
-      const group = [event];
-      let prevTs = ts;
-      for (let j = i + 1; j < events.length; j++) {
-        const next = events[j];
-        if (!isTimelineRenderedEntry(next, shown)) continue;
-        if (!isGalleryCandidate(next, optimisticRedactedIds)) break;
-        if (next.sender !== senderId) break;
-        const nextTs = next.timestamp;
-        if (nextTs - prevTs >= GALLERY_GAP_MS) break;
-        if (formatDateLabel(nextTs, t, locale) !== dateLabel) break;
-        group.push(next);
-        prevTs = nextTs;
-      }
-      if (group.length >= 2) galleryEvents = group;
-    }
+    const shownImages = event.group
+      ? galleryEntries(event, event.group).filter(
+          (image) => !optimisticRedactedIds.has(entryEventId(image))
+        )
+      : [];
+    const galleryEvents = shownImages.length >= 2 ? shownImages : null;
 
     items.push({
       event,
@@ -235,10 +244,7 @@ export function buildItems(
       showDateSep,
       dateSepLabel: dateLabel,
       isSystemMessage: isSystemMessage || isCallEvent,
-      reactionVersion: (galleryEvents ?? [event]).reduce(
-        (sum, e) => sum + e.reactions.reduce((n, r) => n + r.count, 0),
-        0
-      ),
+      reactionVersion: (event.group?.reactions ?? event.reactions).reduce((n, r) => n + r.count, 0),
       isEdited: event.edited || optimisticBody !== null,
       isRedacted: event.content.type === 'redacted' || isOptimisticallyRedacted,
       isPinned: isPinnedEvent(pinnedIds, eventId),
@@ -254,11 +260,8 @@ export function buildItems(
 
     if (galleryEvents !== null) {
       const galleryLast = galleryEvents[galleryEvents.length - 1];
-      if (galleryLast) {
-        i = events.indexOf(galleryLast, i);
-        lastSenderId = galleryLast.sender;
-        lastTs = galleryLast.timestamp;
-      }
+      lastSenderId = senderId;
+      lastTs = galleryLast?.timestamp ?? ts;
     } else if (isSystemMessage || isCallEvent) {
       lastSenderId = '';
       lastTs = 0;
@@ -350,13 +353,23 @@ function useDecryptingIds(events: EventEntry[]): ReadonlySet<string> {
   return ids;
 }
 
+function useTimelineDisplay(): TimelineDisplay {
+  const groupImages = useAtomValue(groupImagesAtom);
+  const showJoinLeave = useAtomValue(showJoinLeaveAtom);
+  const showProfileChanges = useAtomValue(showProfileChangesAtom);
+  const showStateEvents = useAtomValue(developerModeAtom);
+  return useMemo(
+    () => ({ groupImages, showJoinLeave, showProfileChanges, showStateEvents }),
+    [groupImages, showJoinLeave, showProfileChanges, showStateEvents]
+  );
+}
+
 export function useBuildContext(client: WizardClient, roomId: string | null): BuildContext {
   const myId = client.userId() ?? '';
   const details = useRoomDetails(roomId);
   const { data: settings } = useRoomSettings(roomId);
   const { data: members } = useMembers(roomId);
   const ignored = useIgnoredUsers();
-  const groupImages = useAtomValue(groupImagesAtom);
   const showJoinLeave = useAtomValue(showJoinLeaveAtom);
   const showProfileChanges = useAtomValue(showProfileChangesAtom);
   const showStateEvents = useAtomValue(developerModeAtom);
@@ -383,7 +396,6 @@ export function useBuildContext(client: WizardClient, roomId: string | null): Bu
       pinnedIds: pinnedIds ?? [],
       ignoredUsers,
       lookupMember,
-      groupImages,
       showJoinLeave,
       showProfileChanges,
       showStateEvents,
@@ -394,7 +406,6 @@ export function useBuildContext(client: WizardClient, roomId: string | null): Bu
       pinnedIds,
       ignoredUsers,
       lookupMember,
-      groupImages,
       showJoinLeave,
       showProfileChanges,
       showStateEvents,
@@ -555,7 +566,8 @@ export function useTimeline(
   const optionsRef = useRef(options);
   optionsRef.current = options;
 
-  const core = useCoreTimeline(client, roomId, kind);
+  const display = useTimelineDisplay();
+  const core = useCoreTimeline(client, roomId, kind, true, display);
   const { entries, timeline } = core;
   const liveRef = useRef(core.live);
   liveRef.current = core.live;

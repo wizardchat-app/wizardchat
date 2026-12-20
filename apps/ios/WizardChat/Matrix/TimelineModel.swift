@@ -292,6 +292,7 @@ final class TimelineModel: ObservableObject {
                 ? try await client.timeline(roomId: roomId)
                 : try await client.timelineOf(roomId: roomId, kind: kind)
             self.timeline = timeline
+            try? await timeline.setDisplay(display: display)
             if kind == .unread {
                 subscriptions.append(timeline.watchShown { [weak self] update in
                     MainActor.assumeIsolated {
@@ -440,9 +441,10 @@ final class TimelineModel: ObservableObject {
 
     func toggleReaction(_ key: String, on entry: ChatEntry) async {
         guard let timeline else { return }
-        let own = entry.galleryItems.filter { $0.reactions.contains { $0.key == key && $0.reactedByMe } }
-        for target in own.isEmpty ? [entry] : own {
-            guard let itemKey = target.itemKey else { continue }
+        if entry.galleryItems.count >= 2, case .image = entry.kind {
+            let itemKeys = entry.galleryItems.compactMap(\.itemKey)
+            await report { try await timeline.toggleGroupReaction(itemKeys: itemKeys, key: key) }
+        } else if let itemKey = entry.itemKey {
             await report { try await timeline.toggleReaction(itemKey: itemKey, key: key) }
         }
     }
@@ -655,30 +657,34 @@ final class TimelineModel: ObservableObject {
             entries[index].isGrouped = previous.sender == current.sender
                 && current.timestamp.timeIntervalSince(previous.timestamp) < Self.groupingInterval
         }
-        ungrouped = entries
-        regroup()
+        self.entries = entries
     }
 
-    private var ungrouped: [ChatEntry] = []
-
     var groupImages = UserDefaults.standard.object(forKey: "groupImages") as? Bool ?? true {
-        didSet { if groupImages != oldValue { regroup() } }
+        didSet { if groupImages != oldValue { updateDisplay() } }
     }
 
     var showJoinLeave = UserDefaults.standard.object(forKey: "showJoinLeave") as? Bool ?? true {
-        didSet { if showJoinLeave != oldValue { rebuild() } }
+        didSet { if showJoinLeave != oldValue { rebuild(); updateDisplay() } }
     }
 
     var showProfileChanges = UserDefaults.standard.object(forKey: "showProfileChanges") as? Bool ?? false {
-        didSet { if showProfileChanges != oldValue { rebuild() } }
+        didSet { if showProfileChanges != oldValue { rebuild(); updateDisplay() } }
     }
 
     var showStateEvents = UserDefaults.standard.bool(forKey: "developerMode") {
-        didSet { if showStateEvents != oldValue { rebuild() } }
+        didSet { if showStateEvents != oldValue { rebuild(); updateDisplay() } }
     }
 
-    private func regroup() {
-        entries = groupImages && kind == .main && onlyTypes == nil ? Self.collapseGalleries(ungrouped) : ungrouped
+    private var display: TimelineDisplay {
+        TimelineDisplay(groupImages: groupImages && onlyTypes == nil, showJoinLeave: showJoinLeave,
+                        showProfileChanges: showProfileChanges, showStateEvents: showStateEvents)
+    }
+
+    private func updateDisplay() {
+        guard let timeline else { return }
+        let display = display
+        Task { try? await timeline.setDisplay(display: display) }
     }
 
     private func loadMissingReplies() {
@@ -825,10 +831,31 @@ final class TimelineModel: ObservableObject {
         entry.replyTo = event.inReplyTo.map(Self.quote)
         entry.isForwarded = event.forwarded
         entry.linkPreviews = event.linkPreviews
-        entry.reactions = event.reactions.map {
-            .init(key: $0.key, count: $0.count, reactedByMe: $0.mine, senders: $0.senders)
+        entry.reactions = Self.reactionGroups(event.group?.reactions ?? event.reactions)
+        entry.addReceipts(event.group?.readBy ?? event.readBy, ownUserId: ownUserId)
+        if let group = event.group {
+            entry.galleryItems = group.images.map { Self.groupedImage($0, of: event, ownUserId: ownUserId) }
         }
-        entry.addReceipts(event.readBy, ownUserId: ownUserId)
+        return entry
+    }
+
+    private static func reactionGroups(_ reactions: [Reaction]) -> [ChatEntry.ReactionGroup] {
+        reactions.map { .init(key: $0.key, count: $0.count, reactedByMe: $0.mine, senders: $0.senders) }
+    }
+
+    private static func groupedImage(_ image: GroupedImage, of event: TimelineEntry.Event, ownUserId: String) -> ChatEntry {
+        var entry = ChatEntry(id: image.id, kind: .image(.init(image.media, caption: nil)), sender: event.sender,
+                              senderName: event.senderName ?? event.sender, senderAvatarUrl: event.senderAvatar,
+                              isOwn: event.isOwn, timestamp: date(image.timestamp),
+                              isSending: image.sendState == .sending, isEdited: image.edited)
+        entry.itemKey = image.itemKey
+        entry.eventId = image.eventId
+        entry.contentType = .image
+        entry.sendFailed = image.sendState == .failed
+        entry.isEditable = image.isEditable
+        entry.mediaSpoiler = image.media.spoiler ? image.media.spoilerReason ?? "" : nil
+        entry.reactions = reactionGroups(image.reactions)
+        entry.addReceipts(image.readBy, ownUserId: ownUserId)
         return entry
     }
 
@@ -895,59 +922,6 @@ final class TimelineModel: ObservableObject {
         text.replacingOccurrences(of: "&lt;", with: "<").replacingOccurrences(of: "&gt;", with: ">")
             .replacingOccurrences(of: "&quot;", with: "\"").replacingOccurrences(of: "&#39;", with: "'")
             .replacingOccurrences(of: "&amp;", with: "&")
-    }
-
-    private static func collapseGalleries(_ entries: [ChatEntry]) -> [ChatEntry] {
-        func isCandidate(_ entry: ChatEntry) -> Bool {
-            guard entry.replyTo == nil, case .image(let media) = entry.kind else { return false }
-            return media.mimetype != "image/svg+xml" && media.caption == nil
-        }
-        var result: [ChatEntry] = []
-        var index = 0
-        while index < entries.count {
-            var entry = entries[index]
-            guard isCandidate(entry) else { result.append(entry); index += 1; continue }
-            var group = [entry]
-            var next = index + 1
-            while next < entries.count, isCandidate(entries[next]),
-                  entries[next].sender == entry.sender,
-                  entries[next].timestamp.timeIntervalSince(group.last!.timestamp) < groupingInterval,
-                  Calendar.current.isDate(entries[next].timestamp, inSameDayAs: entry.timestamp) {
-                group.append(entries[next])
-                next += 1
-            }
-            if group.count >= 2 {
-                entry.galleryItems = group
-                entry.readBy = []
-                entry.readAt = [:]
-                for image in group {
-                    entry.mergeReceipts(readBy: image.readBy, readAt: image.readAt)
-                }
-                entry.reactions = mergedReactions(group)
-            }
-            result.append(entry)
-            index = group.count >= 2 ? next : index + 1
-        }
-        return result
-    }
-
-    private static func mergedReactions(_ group: [ChatEntry]) -> [ChatEntry.ReactionGroup] {
-        var order: [String] = []
-        var senders: [String: [String]] = [:]
-        var mine: Set<String> = []
-        for image in group {
-            for reaction in image.reactions {
-                if senders[reaction.key] == nil { order.append(reaction.key) }
-                var list = senders[reaction.key] ?? []
-                for sender in reaction.senders where !list.contains(sender) { list.append(sender) }
-                senders[reaction.key] = list
-                if reaction.reactedByMe { mine.insert(reaction.key) }
-            }
-        }
-        return order.compactMap { key in
-            let list = senders[key] ?? []
-            return list.isEmpty ? nil : .init(key: key, count: list.count, reactedByMe: mine.contains(key), senders: list)
-        }
     }
 
     private static func galleryItems(_ items: [GalleryItem], of event: TimelineEntry.Event) -> [ChatEntry] {

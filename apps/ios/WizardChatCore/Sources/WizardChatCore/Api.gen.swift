@@ -829,6 +829,34 @@ public enum GalleryItemKind: String, Codable, Hashable, Sendable, CaseIterable {
     case file = "file"
 }
 
+public struct GroupedImage: Codable, Hashable, Sendable {
+    public var id: String
+    public var itemKey: String
+    public var eventId: String?
+    public var timestamp: Int
+    public var media: MediaInfo
+    public var sendState: SendState?
+    public var sendError: String?
+    public var edited: Bool
+    public var isEditable: Bool
+    public var reactions: [Reaction]
+    public var readBy: [ReadReceiptView]
+
+    public init(id: String, itemKey: String, eventId: String? = nil, timestamp: Int, media: MediaInfo, sendState: SendState? = nil, sendError: String? = nil, edited: Bool, isEditable: Bool, reactions: [Reaction], readBy: [ReadReceiptView]) {
+        self.id = id
+        self.itemKey = itemKey
+        self.eventId = eventId
+        self.timestamp = timestamp
+        self.media = media
+        self.sendState = sendState
+        self.sendError = sendError
+        self.edited = edited
+        self.isEditable = isEditable
+        self.reactions = reactions
+        self.readBy = readBy
+    }
+}
+
 /// Who may read a room's history
 public typealias HistoryVisibility = String
 
@@ -854,6 +882,22 @@ public struct IdentityProvider: Codable, Hashable, Sendable {
         self.id = id
         self.name = name
         self.icon = icon
+    }
+}
+
+/// Consecutive images from one sender, shown as one grid. The entry carrying it is the first
+/// image.
+public struct ImageGroup: Codable, Hashable, Sendable {
+    public var images: [GroupedImage]
+    /// Every image's reactions together
+    public var reactions: [Reaction]
+    /// Every image's read receipts together
+    public var readBy: [ReadReceiptView]
+
+    public init(images: [GroupedImage], reactions: [Reaction], readBy: [ReadReceiptView]) {
+        self.images = images
+        self.reactions = reactions
+        self.readBy = readBy
     }
 }
 
@@ -2860,6 +2904,22 @@ public struct ThreadUnread: Codable, Hashable, Sendable {
     }
 }
 
+/// What the app shows in a room's timeline, so the core can group images the same way on every
+/// platform: hidden events don't split a group.
+public struct TimelineDisplay: Codable, Hashable, Sendable {
+    public var groupImages: Bool?
+    public var showJoinLeave: Bool?
+    public var showProfileChanges: Bool?
+    public var showStateEvents: Bool?
+
+    public init(groupImages: Bool? = nil, showJoinLeave: Bool? = nil, showProfileChanges: Bool? = nil, showStateEvents: Bool? = nil) {
+        self.groupImages = groupImages
+        self.showJoinLeave = showJoinLeave
+        self.showProfileChanges = showProfileChanges
+        self.showStateEvents = showStateEvents
+    }
+}
+
 /// One row of a room's timeline.
 public enum TimelineEntry: Codable, Hashable, Sendable {
     public struct Event: Codable, Hashable, Sendable {
@@ -2894,8 +2954,10 @@ public enum TimelineEntry: Codable, Hashable, Sendable {
         /// Previews the sender attached (MSC4095); empty when the sender hid them, missing when
         /// the message has none
         public var linkPreviews: [UrlPreview]?
+        /// Set when this image starts a group of images shown as one grid
+        public var group: ImageGroup?
 
-        public init(id: String, itemKey: String, eventId: String? = nil, sender: String, senderName: String? = nil, senderAvatar: String? = nil, timestamp: Int, isOwn: Bool, isEditable: Bool, content: EntryContent, inReplyTo: ReplyPreview? = nil, threadRoot: String? = nil, thread: ThreadSummaryView? = nil, edited: Bool, forwarded: Bool, reactions: [Reaction], sendState: SendState? = nil, readBy: [ReadReceiptView], mentions: MentionsView? = nil, sendError: String? = nil, linkPreviews: [UrlPreview]? = nil) {
+        public init(id: String, itemKey: String, eventId: String? = nil, sender: String, senderName: String? = nil, senderAvatar: String? = nil, timestamp: Int, isOwn: Bool, isEditable: Bool, content: EntryContent, inReplyTo: ReplyPreview? = nil, threadRoot: String? = nil, thread: ThreadSummaryView? = nil, edited: Bool, forwarded: Bool, reactions: [Reaction], sendState: SendState? = nil, readBy: [ReadReceiptView], mentions: MentionsView? = nil, sendError: String? = nil, linkPreviews: [UrlPreview]? = nil, group: ImageGroup? = nil) {
             self.id = id
             self.itemKey = itemKey
             self.eventId = eventId
@@ -2917,6 +2979,7 @@ public enum TimelineEntry: Codable, Hashable, Sendable {
             self.mentions = mentions
             self.sendError = sendError
             self.linkPreviews = linkPreviews
+            self.group = group
         }
     }
     public struct DateDivider: Codable, Hashable, Sendable {
@@ -4678,6 +4741,12 @@ public final class RoomTimeline: Remote, @unchecked Sendable {
         watch("RoomTimeline.watchShown", [.listener(ShownUpdate.self, listener)])
     }
 
+    /// Tells the core what the app shows, so it groups images to match. Call it before
+    /// watching and whenever one of these settings changes.
+    public func setDisplay(display: TimelineDisplay) async throws {
+        _ = try await call("RoomTimeline.setDisplay", [.value(display)]) as Empty
+    }
+
     /// Loads newer messages; resolves `true` once it shows the live timeline.
     public func paginateForward(events: Int) async throws -> Bool {
         try await call("RoomTimeline.paginateForward", [.value(events)])
@@ -4696,6 +4765,12 @@ public final class RoomTimeline: Remote, @unchecked Sendable {
     /// Sends a text message (Markdown), as a reply when `replyTo` is an event ID.
     public func sendText(body: String, replyTo: String? = nil) async throws {
         _ = try await call("RoomTimeline.sendText", [.value(body), .value(replyTo)]) as Empty
+    }
+
+    /// Toggles a reaction on an image group: removes the user's own reactions with `key`, or
+    /// else adds it to the first image.
+    public func toggleGroupReaction(itemKeys: [String], key: String) async throws {
+        _ = try await call("RoomTimeline.toggleGroupReaction", [.value(itemKeys), .value(key)]) as Empty
     }
 
     /// Sends ready-made HTML (custom emoji), as a reply when `replyTo` is set.

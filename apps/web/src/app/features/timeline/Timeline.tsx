@@ -884,17 +884,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
     const isLive = liveIdsRef.current.has(timelineItem.event.id);
     const isFlashing = flashEventId === eventId;
 
-    let receiptUsers = receiptMap.get(eventId) ?? EMPTY_RECEIPTS;
-    if (timelineItem.galleryEvents) {
-      for (const galleryEvent of timelineItem.galleryEvents) {
-        const galleryEventId = entryEventId(galleryEvent);
-        if (galleryEventId === eventId) continue;
-        const galleryReceipts = receiptMap.get(galleryEventId);
-        if (galleryReceipts && galleryReceipts !== receiptUsers) {
-          receiptUsers = [...receiptUsers, ...galleryReceipts];
-        }
-      }
-    }
+    const receiptUsers = receiptMap.get(eventId) ?? EMPTY_RECEIPTS;
 
     const animateIn = isLive && !timelineItem.isOwn;
     const itemClass = isActiveMatch ? css.searchMatchActive : animateIn ? css.msgLive : undefined;

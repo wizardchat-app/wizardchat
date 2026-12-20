@@ -24,7 +24,7 @@ import { CallHistoryDisplay } from './callEvents';
 import { SystemMessageDisplay } from './systemMessages';
 import {
   buildReactionMap,
-  buildGalleryReactionMap,
+  buildGroupReactionMap,
   useReactionHandler,
   useGalleryReactionHandler,
   getReactionSenderIds,
@@ -447,9 +447,8 @@ export const Message = memo(function Message({
 
   // For galleries, reactions from every member image are merged into one deduped row.
   const reactionMap = useMemo(
-    () =>
-      isGallery && galleryEvents ? buildGalleryReactionMap(galleryEvents) : buildReactionMap(event),
-    [isGallery, event, galleryEvents]
+    () => (isGallery && event.group ? buildGroupReactionMap(event.group) : buildReactionMap(event)),
+    [isGallery, event]
   );
   const singleReactionHandler = useReactionHandler(event, timeline);
   const galleryReactionHandler = useGalleryReactionHandler(galleryEvents ?? [], timeline);
@@ -727,6 +726,7 @@ export const Message = memo(function Message({
       mentions: null,
       sendError: null,
       linkPreviews: null,
+      group: null,
     });
   }, [inReplyTo, replyTarget, myId]);
 

@@ -46,9 +46,10 @@ export function useRoomReceipts(
     for (const entry of entries) {
       if (entry.kind !== 'event') continue;
       if (isReceiptAnchorEntry(entry)) anchor = entryEventId(entry);
-      if (!anchor || entry.readBy.length === 0) continue;
+      const readBy = entry.group?.readBy ?? entry.readBy;
+      if (!anchor || readBy.length === 0) continue;
       const users = map.get(anchor) ?? [];
-      for (const receipt of entry.readBy) {
+      for (const receipt of readBy) {
         if (receipt.userId === myId) continue;
         const member = memberById.get(receipt.userId);
         if (members && (!member || member.isInvite)) continue;

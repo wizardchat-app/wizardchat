@@ -528,6 +528,21 @@ enum class GalleryItemKind {
     @SerialName("file") file,
 }
 
+@Serializable
+data class GroupedImage(
+    val id: String,
+    val itemKey: String,
+    val eventId: String? = null,
+    val timestamp: Long,
+    val media: MediaInfo,
+    val sendState: SendState? = null,
+    val sendError: String? = null,
+    val edited: Boolean,
+    val isEditable: Boolean,
+    val reactions: List<Reaction>,
+    val readBy: List<ReadReceiptView>,
+)
+
 /** Who may read a room's history */
 typealias HistoryVisibility = String
 
@@ -545,6 +560,19 @@ data class IdentityProvider(
     val id: String? = null,
     val name: String,
     val icon: String? = null,
+)
+
+/**
+ * Consecutive images from one sender, shown as one grid. The entry carrying it is the first
+ * image.
+ */
+@Serializable
+data class ImageGroup(
+    val images: List<GroupedImage>,
+    /** Every image's reactions together */
+    val reactions: List<Reaction>,
+    /** Every image's read receipts together */
+    val readBy: List<ReadReceiptView>,
 )
 
 /**
@@ -1830,6 +1858,18 @@ data class ThreadUnread(
     val mentions: Long,
 )
 
+/**
+ * What the app shows in a room's timeline, so the core can group images the same way on every
+ * platform: hidden events don't split a group.
+ */
+@Serializable
+data class TimelineDisplay(
+    val groupImages: Boolean? = null,
+    val showJoinLeave: Boolean? = null,
+    val showProfileChanges: Boolean? = null,
+    val showStateEvents: Boolean? = null,
+)
+
 /** One row of a room's timeline. */
 @Serializable(with = TimelineEntry.Serializer::class)
 sealed interface TimelineEntry {
@@ -1868,6 +1908,8 @@ sealed interface TimelineEntry {
          * the message has none
          */
         val linkPreviews: List<UrlPreview>? = null,
+        /** Set when this image starts a group of images shown as one grid */
+        val group: ImageGroup? = null,
     ) : TimelineEntry
     @Serializable
     data class DateDivider(
@@ -3280,6 +3322,14 @@ class RoomTimeline(handle: Long, props: JsonObject) : Remote(handle, props) {
     fun watchShown(listener: (ShownUpdate) -> Unit): Subscription =
         Runtime.watch("RoomTimeline.watchShown", handle, listOf(Arg.listener<ShownUpdate>(listener)), ::Subscription)
 
+    /**
+     * Tells the core what the app shows, so it groups images to match. Call it before
+     * watching and whenever one of these settings changes.
+     */
+    suspend fun setDisplay(display: TimelineDisplay) {
+        Runtime.callUnit("RoomTimeline.setDisplay", handle, listOf(Arg.value<TimelineDisplay>(display)))
+    }
+
     /** Loads newer messages; resolves `true` once it shows the live timeline. */
     suspend fun paginateForward(events: Long): Boolean =
         Runtime.call("RoomTimeline.paginateForward", handle, listOf(Arg.value<Long>(events)))
@@ -3296,6 +3346,14 @@ class RoomTimeline(handle: Long, props: JsonObject) : Remote(handle, props) {
     /** Sends a text message (Markdown), as a reply when `replyTo` is an event ID. */
     suspend fun sendText(body: String, replyTo: String? = null) {
         Runtime.callUnit("RoomTimeline.sendText", handle, listOf(Arg.value<String>(body), Arg.value<String?>(replyTo)))
+    }
+
+    /**
+     * Toggles a reaction on an image group: removes the user's own reactions with `key`, or
+     * else adds it to the first image.
+     */
+    suspend fun toggleGroupReaction(itemKeys: List<String>, key: String) {
+        Runtime.callUnit("RoomTimeline.toggleGroupReaction", handle, listOf(Arg.value<List<String>>(itemKeys), Arg.value<String>(key)))
     }
 
     /** Sends ready-made HTML (custom emoji), as a reply when `replyTo` is set. */

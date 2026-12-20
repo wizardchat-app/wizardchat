@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   RoomTimeline,
+  TimelineDisplay,
   TimelineEntry,
   TimelineKind,
   TypingUser,
@@ -16,9 +17,13 @@ export function useTimeline(
   client: WizardClient,
   roomId: string,
   kind: TimelineKind = MAIN,
-  enabled = true
+  enabled = true,
+  display?: TimelineDisplay
 ) {
   const kindKey = JSON.stringify(kind);
+  const displayKey = display ? JSON.stringify(display) : null;
+  const displayRef = useRef(displayKey);
+  displayRef.current = displayKey;
   const [entries, setEntries] = useState<TimelineEntry[]>([]);
   const [atStart, setAtStart] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -38,6 +43,12 @@ export function useTimeline(
     const parsed = JSON.parse(kindKey) as TimelineKind;
     void client.timelineOf(roomId, parsed).then(async (timeline) => {
       if (cancelled) return;
+      if (displayRef.current) {
+        await timeline
+          .setDisplay(JSON.parse(displayRef.current) as TimelineDisplay)
+          .catch(() => undefined);
+        if (cancelled) return;
+      }
       timelineRef.current = timeline;
       setTimeline(timeline);
       subscription =
@@ -59,6 +70,11 @@ export function useTimeline(
       setTimeline(null);
     };
   }, [client, roomId, kindKey, enabled]);
+
+  useEffect(() => {
+    if (!timeline || !displayKey) return;
+    void timeline.setDisplay(JSON.parse(displayKey) as TimelineDisplay).catch(() => undefined);
+  }, [timeline, displayKey]);
 
   const loadOlder = useCallback(async () => {
     const timeline = timelineRef.current;

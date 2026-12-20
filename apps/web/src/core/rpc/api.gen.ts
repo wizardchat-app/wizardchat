@@ -395,6 +395,20 @@ export type GalleryItem = { kind: GalleryItemKind; media: MediaInfo };
 
 export type GalleryItemKind = 'image' | 'video' | 'audio' | 'file';
 
+export type GroupedImage = {
+  id: string;
+  itemKey: string;
+  eventId: string | null;
+  timestamp: number;
+  media: MediaInfo;
+  sendState: SendState | null;
+  sendError: string | null;
+  edited: boolean;
+  isEditable: boolean;
+  reactions: Array<Reaction>;
+  readBy: Array<ReadReceiptView>;
+};
+
 /**
  * Who may read a room's history
  */
@@ -418,6 +432,22 @@ export type IdentityProvider = {
   id: string | null;
   name: string;
   icon: string | null;
+};
+
+/**
+ * Consecutive images from one sender, shown as one grid. The entry carrying it is the first
+ * image.
+ */
+export type ImageGroup = {
+  images: Array<GroupedImage>;
+  /**
+   * Every image's reactions together
+   */
+  reactions: Array<Reaction>;
+  /**
+   * Every image's read receipts together
+   */
+  readBy: Array<ReadReceiptView>;
 };
 
 /**
@@ -1485,6 +1515,17 @@ export type ThreadSummaryView = {
 export type ThreadUnread = { rootEventId: string; unread: number; mentions: number };
 
 /**
+ * What the app shows in a room's timeline, so the core can group images the same way on every
+ * platform: hidden events don't split a group.
+ */
+export type TimelineDisplay = {
+  groupImages?: boolean;
+  showJoinLeave?: boolean;
+  showProfileChanges?: boolean;
+  showStateEvents?: boolean;
+};
+
+/**
  * One row of a room's timeline.
  */
 export type TimelineEntry =
@@ -1539,6 +1580,10 @@ export type TimelineEntry =
        * the message has none
        */
       linkPreviews: Array<UrlPreview> | null;
+      /**
+       * Set when this image starts a group of images shown as one grid
+       */
+      group: ImageGroup | null;
     }
   | { kind: 'dateDivider'; id: string; timestamp: number }
   | { kind: 'readMarker'; id: string }
@@ -3407,6 +3452,14 @@ export class RoomTimeline extends Remote {
     return runtime.watch('RoomTimeline.watchShown', this, [listener], Subscription);
   }
 
+  /**
+   * Tells the core what the app shows, so it groups images to match. Call it before
+   * watching and whenever one of these settings changes.
+   */
+  setDisplay(display: TimelineDisplay): Promise<void> {
+    return runtime.call('RoomTimeline.setDisplay', this, [display]) as Promise<void>;
+  }
+
   /** Loads newer messages; resolves `true` once it shows the live timeline. */
   paginateForward(events: number): Promise<boolean> {
     return runtime.call('RoomTimeline.paginateForward', this, [events]) as Promise<boolean>;
@@ -3425,6 +3478,14 @@ export class RoomTimeline extends Remote {
   /** Sends a text message (Markdown), as a reply when `replyTo` is an event ID. */
   sendText(body: string, replyTo?: string | null): Promise<void> {
     return runtime.call('RoomTimeline.sendText', this, [body, replyTo]) as Promise<void>;
+  }
+
+  /**
+   * Toggles a reaction on an image group: removes the user's own reactions with `key`, or
+   * else adds it to the first image.
+   */
+  toggleGroupReaction(itemKeys: Array<string>, key: string): Promise<void> {
+    return runtime.call('RoomTimeline.toggleGroupReaction', this, [itemKeys, key]) as Promise<void>;
   }
 
   /** Sends ready-made HTML (custom emoji), as a reply when `replyTo` is set. */

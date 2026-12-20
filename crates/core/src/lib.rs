@@ -25,6 +25,7 @@ mod encryption;
 mod error;
 mod extras;
 mod features;
+mod image_groups;
 mod joining;
 mod link_previews;
 pub mod logging;
@@ -78,6 +79,7 @@ pub use extras::{ThreadInfo, ThreadPage, UrlPreview};
 pub use features::{
     EmojiPack, Notification, NotificationKind, PackImage, RedactedEvent, SearchHit,
 };
+pub use image_groups::{GroupedImage, ImageGroup, TimelineDisplay};
 pub use link_previews::LinkPreviewChoice;
 #[cfg(not(target_arch = "wasm32"))]
 pub use media_stream::MediaStream;

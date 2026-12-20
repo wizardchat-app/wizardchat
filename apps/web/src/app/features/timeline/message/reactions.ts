@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import type { RoomTimeline } from '@wizardchat/core';
+import type { ImageGroup, RoomTimeline } from '@wizardchat/core';
 import { useToast } from '@/app/hooks/useToast';
 import { getErrorMessage } from '@/util/error';
 import type { EventEntry } from './entry';
@@ -44,42 +44,18 @@ export function buildReactionMap(event: EventEntry): Map<string, Reaction> {
   return reactionMap;
 }
 
-export function buildGalleryReactionMap(events: EventEntry[]): Map<string, Reaction> {
-  const merged = new Map<string, Reaction & { users: Set<string> }>();
-  for (const event of events) {
-    for (const reaction of event.reactions) {
-      if (!reaction.key) continue;
-      const existing = merged.get(reaction.key) ?? {
-        key: reaction.key,
-        count: 0,
-        isOwn: false,
-        ownEventIds: [],
-        users: new Set<string>(),
-      };
-      for (const sender of reaction.senders) {
-        if (existing.users.has(sender)) continue;
-        existing.users.add(sender);
-        existing.count++;
-      }
-      if (reaction.mine) {
-        existing.isOwn = true;
-        existing.ownEventIds.push(event.itemKey);
-      }
-      merged.set(reaction.key, existing);
-    }
-  }
-
-  const result = new Map<string, Reaction>();
-  for (const entry of merged.values()) {
-    if (entry.count === 0) continue;
-    result.set(entry.key, {
-      key: entry.key,
-      count: entry.count,
-      isOwn: entry.isOwn,
-      ownEventIds: entry.ownEventIds,
+export function buildGroupReactionMap(group: ImageGroup): Map<string, Reaction> {
+  const reactionMap = new Map<string, Reaction>();
+  for (const reaction of group.reactions) {
+    if (!reaction.key || reaction.count === 0) continue;
+    reactionMap.set(reaction.key, {
+      key: reaction.key,
+      count: reaction.count,
+      isOwn: reaction.mine,
+      ownEventIds: [],
     });
   }
-  return result;
+  return reactionMap;
 }
 
 async function toggleOnce(timeline: RoomTimeline, itemKey: string, key: string): Promise<void> {
@@ -103,15 +79,19 @@ export async function toggleReaction(
 
 export async function toggleGalleryReaction(
   timeline: RoomTimeline,
-  anchorEvent: EventEntry,
-  ownEventIds: string[],
+  galleryEvents: EventEntry[],
   key: string
 ): Promise<void> {
-  for (const own of ownEventIds) {
-    await toggleOnce(timeline, own, key);
-  }
-  if (ownEventIds.length === 0) {
-    await toggleOnce(timeline, anchorEvent.itemKey, key);
+  const pendingKey = `${galleryEvents.map((e) => e.itemKey).join(',')}:${key}`;
+  if (pending.has(pendingKey)) return;
+  pending.add(pendingKey);
+  try {
+    await timeline.toggleGroupReaction(
+      galleryEvents.map((e) => e.itemKey),
+      key
+    );
+  } finally {
+    pending.delete(pendingKey);
   }
 }
 
@@ -135,12 +115,11 @@ export function useGalleryReactionHandler(
 ) {
   const { t } = useTranslation();
   const toast = useToast();
-  const anchorEvent = galleryEvents[0];
 
   return async (r: Reaction) => {
-    if (!timeline || !anchorEvent) return;
+    if (!timeline || galleryEvents.length === 0) return;
     try {
-      await toggleGalleryReaction(timeline, anchorEvent, r.ownEventIds, r.key);
+      await toggleGalleryReaction(timeline, galleryEvents, r.key);
     } catch (err) {
       toast.error(t('timeline.reactFailed', { error: getErrorMessage(err) }));
     }

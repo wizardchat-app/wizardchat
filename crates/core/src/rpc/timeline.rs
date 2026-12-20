@@ -8,7 +8,7 @@ use super::{Bytes, Listener, Subscription};
 use crate::{
     timeline::{UploadProgress, UploadedAttachment},
     Attachment, LinkPreviewChoice, ListDiff, MentionsInput, MessageKind, ShownUpdate,
-    TimelineEntry, TypingUser,
+    TimelineDisplay, TimelineEntry, TypingUser,
 };
 
 /// How `sendFile` uploads and sends a file
@@ -151,6 +151,13 @@ rpc_methods! {
             }))
         }
 
+        /// Tells the core what the app shows, so it groups images to match. Call it before
+        /// watching and whenever one of these settings changes.
+        call fn setDisplay(display: TimelineDisplay) -> () {
+            this.set_display(display);
+            Ok(())
+        }
+
         /// Loads newer messages; resolves `true` once it shows the live timeline.
         call fn paginateForward(events: u16) -> bool {
             this.paginate_forward(events).await
@@ -170,6 +177,12 @@ rpc_methods! {
         /// Sends a text message (Markdown), as a reply when `replyTo` is an event ID.
         call fn sendText(body: String, reply_to: Option<String>) -> () {
             this.send_text(&body, reply_to.as_deref()).await
+        }
+
+        /// Toggles a reaction on an image group: removes the user's own reactions with `key`, or
+        /// else adds it to the first image.
+        call fn toggleGroupReaction(item_keys: Vec<String>, key: String) -> () {
+            this.toggle_group_reaction(&item_keys, &key).await
         }
 
         /// Sends ready-made HTML (custom emoji), as a reply when `replyTo` is set.

@@ -29,6 +29,7 @@ use serde::Serialize;
 
 use crate::{
     content::{content_of, reply_preview, EntryContent, ReplyPreview},
+    image_groups::{self, ImageGroup, RowKey, TimelineDisplay},
     room_admin::FORWARDED_KEY,
     Error, ListDiff, Result, WizardClient,
 };
@@ -72,6 +73,8 @@ pub enum TimelineEntry {
         /// Previews the sender attached (MSC4095); empty when the sender hid them, missing when
         /// the message has none
         link_previews: Option<Vec<crate::UrlPreview>>,
+        /// Set when this image starts a group of images shown as one grid
+        group: Option<ImageGroup>,
     },
     DateDivider {
         id: String,
@@ -308,6 +311,7 @@ fn event_entry(
         mentions,
         send_error,
         link_previews,
+        group: None,
     }
 }
 
@@ -381,6 +385,8 @@ pub struct RoomTimeline {
     paginating: Arc<tokio::sync::Mutex<()>>,
     own_user: Option<OwnedUserId>,
     thread_root: Option<OwnedEventId>,
+    groupable: bool,
+    display: Arc<tokio::sync::watch::Sender<TimelineDisplay>>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -520,21 +526,24 @@ impl WizardClient {
                     }
                     _ => None,
                 };
-                let timeline = self.room_timeline(live, None);
+                let timeline = self.room_timeline(live, true);
                 timeline.focused.send_replace(focused);
                 return Ok(timeline);
             }
         };
-        Ok(self.room_timeline(build_timeline(&room, focus).await?, None))
+        let groupable = !matches!(focus, TimelineFocus::PinnedEvents);
+        Ok(self.room_timeline(build_timeline(&room, focus).await?, groupable))
     }
 
-    fn room_timeline(&self, timeline: Timeline, thread_root: Option<OwnedEventId>) -> RoomTimeline {
+    fn room_timeline(&self, timeline: Timeline, groupable: bool) -> RoomTimeline {
         RoomTimeline {
             timeline: Arc::new(timeline),
             focused: Arc::new(tokio::sync::watch::Sender::new(None)),
             paginating: Arc::default(),
             own_user: self.sdk().user_id().map(ToOwned::to_owned),
-            thread_root,
+            thread_root: None,
+            groupable,
+            display: Arc::default(),
         }
     }
 
@@ -562,6 +571,8 @@ impl WizardClient {
             paginating,
             own_user: self.sdk().user_id().map(ToOwned::to_owned),
             thread_root: Some(root),
+            groupable: false,
+            display: Arc::default(),
         })
     }
 
@@ -1157,10 +1168,11 @@ impl RoomTimeline {
             };
             first = false;
             let streaming = std::pin::pin!(self.stream(&timeline, |diffs| {
+                let open_at = open.take().map(|id| image_groups::row_of(&diffs, id));
                 on_update(ShownUpdate {
                     diffs,
                     live,
-                    open_at: open.take(),
+                    open_at,
                 })
             }));
             let changed = std::pin::pin!(changes.changed());
@@ -1188,49 +1200,127 @@ impl RoomTimeline {
         timeline: &Timeline,
         mut on_update: impl FnMut(Vec<ListDiff<TimelineEntry>>),
     ) {
+        use futures_util::future::{select, Either};
         let own = self.own_user.as_ref();
+        let mut display_changes = self.display.subscribe();
+        let mut display = display_changes.borrow_and_update().clone();
         let (items, stream) = timeline.subscribe().await;
         let mut shown = items.clone();
         let mut calls = self.call_tiles(&shown).await;
+        let mut flat: Vec<TimelineEntry> = items
+            .iter()
+            .map(|item| TimelineEntry::from_item(item, own).with_call(calls.get(item_id(item))))
+            .collect();
+        let mut grouping = self.groupable && display.group_images;
+        let mut rows = self.rows(&flat, &display, grouping);
+        let mut sent: Vec<RowKey> = rows
+            .iter()
+            .map(|row| image_groups::key_of(&flat, row))
+            .collect();
         on_update(vec![ListDiff::Reset {
-            values: items
+            values: rows
                 .iter()
-                .map(|item| TimelineEntry::from_item(item, own).with_call(calls.get(item_id(item))))
+                .map(|row| image_groups::row_entry(&flat, row))
                 .collect(),
         }]);
         pin_mut!(stream);
-        while let Some(diffs) = stream.next().await {
+        loop {
+            let next = {
+                let changed = std::pin::pin!(display_changes.changed());
+                match select(stream.next(), changed).await {
+                    Either::Left((next, _)) => Some(next),
+                    Either::Right((Ok(()), _)) => None,
+                    Either::Right((Err(_), _)) => return,
+                }
+            };
+            let was_grouping = grouping;
             let mut touched: HashSet<String> = HashSet::new();
-            for diff in &diffs {
-                diff_values(diff, |item| {
-                    touched.insert(item_id(item).to_owned());
-                });
-                diff.clone().apply(&mut shown);
-            }
-            let mut mapped: Vec<ListDiff<TimelineEntry>> = diffs
-                .into_iter()
-                .map(|diff| {
-                    ListDiff::map(diff, |item: &Arc<TimelineItem>| {
-                        TimelineEntry::from_item(item, own)
-                    })
-                })
-                .collect();
-            let fresh = self.call_tiles(&shown).await;
-            if !fresh.is_empty() || !calls.is_empty() {
-                for (index, item) in shown.iter().enumerate() {
-                    let id = item_id(item);
-                    let tile = fresh.get(id);
-                    if tile != calls.get(id) || (tile.is_some() && touched.contains(id)) {
-                        mapped.push(ListDiff::Set {
-                            index,
-                            value: TimelineEntry::from_item(item, own).with_call(tile),
+            let mut mapped: Vec<ListDiff<TimelineEntry>> = vec![];
+            let mut reset = false;
+            match next {
+                None => {
+                    display = display_changes.borrow_and_update().clone();
+                    grouping = self.groupable && display.group_images;
+                }
+                Some(None) => return,
+                Some(Some(diffs)) => {
+                    for diff in &diffs {
+                        reset |= matches!(diff, VectorDiff::Reset { .. } | VectorDiff::Clear);
+                        diff_values(diff, |item| {
+                            touched.insert(item_id(item).to_owned());
                         });
+                        diff.clone().apply(&mut shown);
                     }
+                    mapped = diffs
+                        .into_iter()
+                        .map(|diff| {
+                            ListDiff::map(diff, |item: &Arc<TimelineItem>| {
+                                TimelineEntry::from_item(item, own)
+                            })
+                        })
+                        .collect();
+                    for diff in &mapped {
+                        diff.clone().apply(&mut flat);
+                    }
+                    let fresh = self.call_tiles(&shown).await;
+                    if !fresh.is_empty() || !calls.is_empty() {
+                        for (index, item) in shown.iter().enumerate() {
+                            let id = item_id(item);
+                            let tile = fresh.get(id);
+                            if tile != calls.get(id) || (tile.is_some() && touched.contains(id)) {
+                                let value = TimelineEntry::from_item(item, own).with_call(tile);
+                                flat[index] = value.clone();
+                                touched.insert(id.to_owned());
+                                mapped.push(ListDiff::Set { index, value });
+                            }
+                        }
+                    }
+                    calls = fresh;
                 }
             }
-            calls = fresh;
-            on_update(mapped);
+            rows = self.rows(&flat, &display, grouping);
+            let update = if !grouping && !was_grouping {
+                mapped
+            } else if reset {
+                vec![ListDiff::Reset {
+                    values: rows
+                        .iter()
+                        .map(|row| image_groups::row_entry(&flat, row))
+                        .collect(),
+                }]
+            } else {
+                image_groups::row_diffs(&sent, &flat, &rows, &touched)
+            };
+            sent = rows
+                .iter()
+                .map(|row| image_groups::key_of(&flat, row))
+                .collect();
+            if !update.is_empty() {
+                on_update(update);
+            }
         }
+    }
+
+    fn rows(
+        &self,
+        flat: &[TimelineEntry],
+        display: &TimelineDisplay,
+        grouping: bool,
+    ) -> Vec<image_groups::Row> {
+        if grouping {
+            image_groups::layout(flat, display)
+        } else {
+            image_groups::plain_layout(flat)
+        }
+    }
+
+    /// What the app shows, so images are grouped to match
+    pub fn set_display(&self, display: TimelineDisplay) {
+        self.display.send_if_modified(|current| {
+            let changed = *current != display;
+            *current = display;
+            changed
+        });
     }
 
     /// The tile of every call in the loaded items, keyed by the item showing it
@@ -1543,6 +1633,37 @@ impl RoomTimeline {
         self.shown()
             .toggle_reaction(&parse_item_key(item_key)?, key)
             .await?;
+        Ok(())
+    }
+
+    /// Toggles a reaction on a group of images: removes the user's own reactions with `key` from
+    /// them, or else adds it to the first image.
+    pub async fn toggle_group_reaction(&self, item_keys: &[String], key: &str) -> Result<()> {
+        let timeline = self.shown();
+        let own = self.own_user.as_ref();
+        let items = timeline.items().await;
+        let mut ids = Vec::with_capacity(item_keys.len());
+        let mut mine = Vec::with_capacity(item_keys.len());
+        for item_key in item_keys {
+            let id = parse_item_key(item_key)?;
+            let reacted = items
+                .iter()
+                .filter_map(|item| item.as_event())
+                .find(|event| event.identifier() == id)
+                .is_some_and(|event| {
+                    own.is_some_and(|own| {
+                        event
+                            .reactions()
+                            .get(key)
+                            .is_some_and(|senders| senders.contains_key(own))
+                    })
+                });
+            ids.push(id);
+            mine.push(reacted);
+        }
+        for index in image_groups::reaction_targets(&mine) {
+            timeline.toggle_reaction(&ids[index], key).await?;
+        }
         Ok(())
     }
 

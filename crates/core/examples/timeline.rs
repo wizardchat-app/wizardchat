@@ -1,5 +1,5 @@
 //! End-to-end check of timeline behaviour: read markers, sanitising, hidden event types, polls,
-//! locations, pre-uploaded files, reports and joining an upgraded room.
+//! locations, pre-uploaded files, image groups, reports and joining an upgraded room.
 //!
 //!     WZ_SERVER=http://localhost:8008 cargo run -p wizardchat-core --example timeline
 
@@ -13,7 +13,8 @@ use std::time::Duration;
 use serde_json::{json, Value};
 use tokio::sync::oneshot;
 use wizardchat_core::{
-    CreateRoomOptions, EntryContent, RoomTimeline, TimelineEntry, UploadedAttachment,
+    CreateRoomOptions, EntryContent, RoomTimeline, TimelineDisplay, TimelineEntry,
+    UploadedAttachment,
 };
 
 use common::BoxError;
@@ -42,6 +43,173 @@ async fn wait_for<T>(
         _ = watch => Err(format!("stream ended before {what}").into()),
         _ = tokio::time::sleep(Duration::from_secs(30)) => Err(format!("timed out waiting for {what}").into()),
     }
+}
+
+/// The filenames of each shown image group, and of each image shown alone
+fn image_rows(entries: &[TimelineEntry]) -> Vec<Vec<String>> {
+    entries
+        .iter()
+        .filter_map(|e| match e {
+            TimelineEntry::Event {
+                group: Some(group), ..
+            } => Some(
+                group
+                    .images
+                    .iter()
+                    .map(|i| i.media.filename.clone())
+                    .collect(),
+            ),
+            TimelineEntry::Event {
+                content: EntryContent::Image { media },
+                ..
+            } => Some(vec![media.filename.clone()]),
+            _ => None,
+        })
+        .collect()
+}
+
+fn rows(expected: &[&[&str]]) -> Vec<Vec<String>> {
+    expected
+        .iter()
+        .map(|row| row.iter().map(|s| s.to_string()).collect())
+        .collect()
+}
+
+async fn check_image_groups(
+    alice: &wizardchat_core::WizardClient,
+    bob: &wizardchat_core::WizardClient,
+    bob_id: &str,
+) -> Result<(), BoxError> {
+    let room_id = alice
+        .create_room_with(CreateRoomOptions {
+            name: "Image groups".into(),
+            encrypted: Some(false),
+            invite: vec![bob_id.to_owned()],
+            ..Default::default()
+        })
+        .await?;
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    bob.join(&room_id, &[]).await?;
+    let a = alice.timeline(&room_id).await?;
+    for name in ["g1.jpg", "g2.jpg", "g3.jpg"] {
+        a.send_event(
+            "m.room.message",
+            json!({
+                "msgtype": "m.image",
+                "body": name,
+                "url": "mxc://localhost/groupimage",
+                "info": { "mimetype": "image/jpeg", "w": 10, "h": 10 }
+            }),
+        )
+        .await?;
+    }
+    a.send_text("after the images", None).await?;
+    let b = bob.timeline(&room_id).await?;
+    let grouped = rows(&[&["g1.jpg", "g2.jpg", "g3.jpg"]]);
+    wait_for(&b, "three images in one group", |e| {
+        (image_rows(e) == grouped).then_some(())
+    })
+    .await?;
+    println!("three images from one sender show as one group");
+
+    let keys = wait_for(&b, "the group's item keys", |entries| {
+        entries.iter().find_map(|e| match e {
+            TimelineEntry::Event {
+                group: Some(group), ..
+            } => Some(
+                group
+                    .images
+                    .iter()
+                    .map(|i| i.item_key.clone())
+                    .collect::<Vec<_>>(),
+            ),
+            _ => None,
+        })
+    })
+    .await?;
+    b.toggle_group_reaction(&keys, "👍").await?;
+    wait_for(&b, "the reaction on the group", |entries| {
+        entries.iter().find_map(|e| match e {
+            TimelineEntry::Event {
+                group: Some(group), ..
+            } if group
+                .reactions
+                .iter()
+                .any(|r| r.key == "👍" && r.mine && r.count == 1)
+                && group.images[0].reactions.len() == 1 =>
+            {
+                Some(())
+            }
+            _ => None,
+        })
+    })
+    .await?;
+    b.toggle_group_reaction(&keys, "👍").await?;
+    wait_for(&b, "the reaction removed", |entries| {
+        entries.iter().find_map(|e| match e {
+            TimelineEntry::Event {
+                group: Some(group), ..
+            } if group.reactions.is_empty() => Some(()),
+            _ => None,
+        })
+    })
+    .await?;
+    println!("a group reaction goes on the first image and comes off again");
+
+    let middle = wait_for(&a, "alice's group", |entries| {
+        entries.iter().find_map(|e| match e {
+            TimelineEntry::Event {
+                group: Some(group), ..
+            } => group.images.get(1).map(|i| i.item_key.clone()),
+            _ => None,
+        })
+    })
+    .await?;
+    a.edit_caption(&middle, "now with a caption", None, None)
+        .await?;
+    let split = rows(&[&["g1.jpg"], &["g2.jpg"], &["g3.jpg"]]);
+    wait_for(&b, "the captioned image leaving the group", |e| {
+        (image_rows(e) == split).then_some(())
+    })
+    .await?;
+    println!("adding a caption takes an image out of its group");
+
+    b.set_display(TimelineDisplay {
+        group_images: false,
+        ..Default::default()
+    });
+    wait_for(&b, "images without groups", |e| {
+        (image_rows(e) == split).then_some(())
+    })
+    .await?;
+
+    let fresh = bob.timeline(&room_id).await?;
+    fresh.paginate_back(50).await?;
+    wait_for(
+        &fresh,
+        "the split group after loading older messages",
+        |e| (image_rows(e) == split).then_some(()),
+    )
+    .await?;
+    for name in ["g4.jpg", "g5.jpg"] {
+        a.send_event(
+            "m.room.message",
+            json!({
+                "msgtype": "m.image",
+                "body": name,
+                "url": "mxc://localhost/groupimage",
+                "info": { "mimetype": "image/jpeg" }
+            }),
+        )
+        .await?;
+    }
+    let live = rows(&[&["g1.jpg"], &["g2.jpg"], &["g3.jpg"], &["g4.jpg", "g5.jpg"]]);
+    wait_for(&fresh, "new images grouping live", |e| {
+        (image_rows(e) == live).then_some(())
+    })
+    .await?;
+    println!("images arriving live group, after a text in between");
+    Ok(())
 }
 
 fn event_id_of(entries: &[TimelineEntry], body: &str) -> Option<String> {
@@ -345,6 +513,8 @@ async fn main() -> Result<(), BoxError> {
     assert_eq!(image.blurhash.as_ref(), Some(&blurhash));
     assert_eq!(image.caption_html.as_deref(), Some("<strong>look</strong>"));
     println!("pre-uploaded encrypted image with caption, spoiler and blurhash");
+
+    check_image_groups(&alice, &bob, &bob_id).await?;
 
     bob.report_event(&room_id, &latest, Some("test")).await?;
     println!("report with score accepted");
