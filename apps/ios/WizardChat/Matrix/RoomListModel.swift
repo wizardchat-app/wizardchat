@@ -28,12 +28,14 @@ struct RoomGroup: Identifiable {
         case rooms
         case dms
         case recent
+        case subspace(SpaceSection)
     }
 
     let kind: Kind
     let rooms: [RoomSummary]
 
     var isSection: Bool { if case .section = kind { true } else { false } }
+    var isSubspace: Bool { if case .subspace = kind { true } else { false } }
 
     var id: String {
         switch kind {
@@ -42,6 +44,7 @@ struct RoomGroup: Identifiable {
         case .rooms: RoomListModel.roomsAnchor
         case .dms: RoomListModel.peopleAnchor
         case .recent: "recent"
+        case .subspace(let section): section.spaceId
         }
     }
 }
@@ -70,8 +73,7 @@ final class RoomListModel: ObservableObject {
     /// Every joined space, subspaces included
     @Published private(set) var allSpaces: [SpaceSummary] = []
     @Published private(set) var spaceRooms: [String: Set<String>] = [:]
-    /// Each space's rooms in the space's own order, subspaces walked in place
-    @Published private(set) var spacePositions: [String: [String: Int]] = [:]
+    @Published private(set) var spaceSections: [String: [SpaceSection]] = [:]
     @Published private(set) var isLoaded = false
     @Published private(set) var sections: [RoomSection] = []
     @Published private(set) var sectionOrder: [String] = []
@@ -224,6 +226,10 @@ final class RoomListModel: ObservableObject {
     func groups(for selection: SidebarSelection) -> [RoomGroup] {
         var rooms = rooms(for: selection)
         guard selection != .dms else { return [RoomGroup(kind: .rooms, rooms: rooms)] }
+        if case .space(let id) = selection, let sections = spaceSections[id] {
+            let listed = Set(sections.flatMap(\.roomIds))
+            rooms = rooms.filter { listed.contains($0.id) }
+        }
         let context = sectionContext(selection)
         let byActivity = sortsByActivity
         if byActivity {
@@ -231,7 +237,8 @@ final class RoomListModel: ObservableObject {
                 let (x, y) = (a.lastActivity ?? 0, b.lastActivity ?? 0)
                 return x != y ? x > y : a.displayName.localizedCompare(b.displayName) == .orderedAscending
             }
-        } else if case .space(let id) = selection, let position = spacePositions[id] {
+        } else if case .space(let id) = selection, let sections = spaceSections[id] {
+            let position = Dictionary(sections.flatMap(\.roomIds).enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
             rooms = rooms.enumerated().sorted { a, b in
                 switch (position[a.element.id], position[b.element.id]) {
                 case let (x?, y?): return x < y
@@ -291,12 +298,21 @@ final class RoomListModel: ObservableObject {
         func block(above: Bool) -> [RoomGroup] {
             visible.filter { $0.aboveRooms == above }.map { RoomGroup(kind: .section($0), rooms: bySection[$0.tag] ?? []) }
         }
+        var subspaces: [RoomGroup] = []
+        if case .space(let id) = selection, let sections = spaceSections[id] {
+            let root = Set(sections.first?.roomIds ?? [])
+            for section in sections.dropFirst() {
+                let ids = Set(section.roomIds)
+                subspaces.append(RoomGroup(kind: .subspace(section), rooms: rest.filter { ids.contains($0.id) }))
+            }
+            rest = rest.filter { root.contains($0.id) }
+        }
         var groups: [RoomGroup] = []
         if !favourites.isEmpty { groups.append(RoomGroup(kind: .favourites, rooms: favourites)) }
         groups += block(above: true)
         groups.append(RoomGroup(kind: .rooms, rooms: rest))
         groups += block(above: false)
-        return groups
+        return groups + subspaces
     }
 
     func sectionContext(_ selection: SidebarSelection) -> String {
@@ -312,7 +328,7 @@ final class RoomListModel: ObservableObject {
     func moveGroup(_ anchor: String, by offset: Int, in groups: [RoomGroup]) async throws {
         var anchors = groups.compactMap { group -> String? in
             if case .favourites = group.kind { return nil }
-            return group.id
+            return group.isSubspace ? nil : group.id
         }
         guard let index = anchors.firstIndex(of: anchor), anchors.indices.contains(index + offset) else { return }
         anchors.swapAt(index, index + offset)
@@ -363,20 +379,6 @@ final class RoomListModel: ObservableObject {
     }
 
     /// The space graph comes from local state; refresh it shortly after rooms or spaces change
-    private static func validOrder(_ order: String?) -> String? {
-        guard let order, (1...50).contains(order.count), order.unicodeScalars.allSatisfy({ (0x20...0x7E).contains($0.value) }) else { return nil }
-        return order
-    }
-
-    private static func spaceOrder(_ a: SpaceLink, _ b: SpaceLink) -> Bool {
-        switch (validOrder(a.order), validOrder(b.order)) {
-        case let (x?, y?) where x != y: return x < y
-        case (_?, nil): return true
-        case (nil, _?): return false
-        default: return a.timestamp != b.timestamp ? a.timestamp < b.timestamp : a.roomId < b.roomId
-        }
-    }
-
     private func refreshGraph() {
         graphTask?.cancel()
         let delay: Duration = isLoaded ? .milliseconds(150) : .zero
@@ -400,18 +402,8 @@ final class RoomListModel: ObservableObject {
                 descendants(of: space.id, seen: &seen)
                 return (space.id, seen)
             })
-            let links = Dictionary(graph.map { ($0.spaceId, $0.children.sorted(by: Self.spaceOrder)) }, uniquingKeysWith: { a, _ in a })
-            func walk(_ id: String, into positions: inout [String: Int], seen: inout Set<String>) {
-                for link in links[id] ?? [] where seen.insert(link.roomId).inserted {
-                    if links[link.roomId] != nil { walk(link.roomId, into: &positions, seen: &seen) } else { positions[link.roomId] = positions.count }
-                }
-            }
-            self.spacePositions = Dictionary(uniqueKeysWithValues: self.spaces.map { space in
-                var positions: [String: Int] = [:]
-                var seen: Set<String> = [space.id]
-                walk(space.id, into: &positions, seen: &seen)
-                return (space.id, positions)
-            })
+            guard let sections = try? await self.client.spaceSections(spaceIds: self.spaces.map(\.id)), !Task.isCancelled else { return }
+            self.spaceSections = Dictionary(sections.map { ($0.spaceId, $0.sections) }, uniquingKeysWith: { a, _ in a })
         }
     }
 }

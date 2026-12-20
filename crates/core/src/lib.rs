@@ -47,6 +47,7 @@ mod session;
 mod settings;
 mod sound_packs;
 mod soundboard;
+mod space_sections;
 mod spaces;
 mod synced_data;
 mod synced_settings;
@@ -108,6 +109,7 @@ pub use settings::{
 };
 pub use sound_packs::{RoomSoundPacks, SoundPack, SoundPackSource};
 pub use soundboard::{soundboard_credits, SoundCredit, SoundboardSound};
+pub use space_sections::{SpaceSection, SpaceSections};
 pub use spaces::SpaceHierarchy;
 pub use spaces::{SpaceChild, SpaceLink, SpaceNode, SpaceSummary};
 pub use synced_data::RecentEmoji;

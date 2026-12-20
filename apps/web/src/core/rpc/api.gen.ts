@@ -1346,6 +1346,17 @@ export type SpaceNode = {
   canonicalParent: string | null;
 };
 
+export type SpaceSection = {
+  spaceId: string;
+  parentId: string | null;
+  name: string;
+  avatarUrl: string | null;
+  depth: number;
+  roomIds: Array<string>;
+};
+
+export type SpaceSections = { spaceId: string; sections: Array<SpaceSection> };
+
 /**
  * A space the user has joined, for the space rail
  */
@@ -2712,6 +2723,12 @@ export class WizardClient extends Remote {
   /** Every joined space with its children (local state; call again on changes). */
   spaceGraph(): Promise<Array<SpaceNode>> {
     return runtime.call('WizardClient.spaceGraph', this, []) as Promise<Array<SpaceNode>>;
+  }
+
+  spaceSections(spaceIds: Array<string>): Promise<Array<SpaceSections>> {
+    return runtime.call('WizardClient.spaceSections', this, [spaceIds]) as Promise<
+      Array<SpaceSections>
+    >;
   }
 
   /** Calls `listener` with an account data event's content now and on every change. */

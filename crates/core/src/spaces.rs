@@ -475,7 +475,7 @@ async fn state_events_json(room: &Room, event_type: StateEventType) -> Vec<serde
 
 /// A space's `m.space.child` links that name servers (an empty one removes the child), in the
 /// space's order
-async fn child_links(room: &Room) -> Vec<SpaceLink> {
+pub(crate) async fn child_links(room: &Room) -> Vec<SpaceLink> {
     let mut children: Vec<SpaceLink> = state_events_json(room, StateEventType::SpaceChild)
         .await
         .into_iter()

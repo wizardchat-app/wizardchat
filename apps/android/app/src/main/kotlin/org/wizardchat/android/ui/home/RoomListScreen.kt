@@ -167,7 +167,7 @@ fun RoomListScreen(
         collapsed = if (key in collapsed) collapsed - key else collapsed + key
         collapsedPrefs.edit().putStringSet("collapsed", collapsed).apply()
     }
-    val anchors = groups.filter { it.kind != RoomGroup.Kind.Favourites }.map { it.id }
+    val anchors = groups.filter { it.kind != RoomGroup.Kind.Favourites && it.kind !is RoomGroup.Kind.Subspace }.map { it.id }
 
     fun canReorder(group: RoomGroup) = reordering && (group.kind == RoomGroup.Kind.Favourites ||
         (group.kind == RoomGroup.Kind.Rooms && selection == SidebarSelection.Home))
@@ -664,6 +664,7 @@ private fun GroupHeader(
         RoomGroup.Kind.Rooms -> tr("nav.rooms")
         RoomGroup.Kind.Dms -> tr("room.dm.directMessages")
         RoomGroup.Kind.Recent -> tr("nav.recent")
+        is RoomGroup.Kind.Subspace -> kind.section.name
     }
     val rotation by androidx.compose.animation.core.animateFloatAsState(if (closed) 0f else 90f, label = "chevron")
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current

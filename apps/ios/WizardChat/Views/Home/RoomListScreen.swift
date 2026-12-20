@@ -391,7 +391,7 @@ struct RoomListScreen: View {
 
     @ViewBuilder
     private func groupHeader(_ group: RoomGroup, in groups: [RoomGroup]) -> some View {
-        let anchors = groups.filter { if case .favourites = $0.kind { false } else { true } }.map(\.id)
+        let anchors = groups.filter { if case .favourites = $0.kind { false } else { !$0.isSubspace } }.map(\.id)
         let index = anchors.firstIndex(of: group.id)
         let closed = isCollapsed(group) && !reordering
         HStack(spacing: WZ.Space.space0) {
@@ -479,6 +479,7 @@ struct RoomListScreen: View {
         case .rooms: String(localized: "nav.rooms")
         case .dms: String(localized: "room.dm.directMessages")
         case .recent: String(localized: "nav.recent")
+        case .subspace(let section): section.name
         }
     }
 
@@ -519,7 +520,7 @@ struct RoomListScreen: View {
         switch group.kind {
         case .favourites: return true
         case .rooms: return selection == .home
-        case .section, .dms, .recent: return false
+        case .section, .dms, .recent, .subspace: return false
         }
     }
 

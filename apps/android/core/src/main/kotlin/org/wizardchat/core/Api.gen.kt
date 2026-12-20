@@ -1702,6 +1702,22 @@ data class SpaceNode(
     val canonicalParent: String? = null,
 )
 
+@Serializable
+data class SpaceSection(
+    val spaceId: String,
+    val parentId: String? = null,
+    val name: String,
+    val avatarUrl: String? = null,
+    val depth: Long,
+    val roomIds: List<String>,
+)
+
+@Serializable
+data class SpaceSections(
+    val spaceId: String,
+    val sections: List<SpaceSection>,
+)
+
 /** A space the user has joined, for the space rail */
 @Serializable
 data class SpaceSummary(
@@ -2908,6 +2924,9 @@ class WizardClient(handle: Long, props: JsonObject) : Remote(handle, props) {
     /** Every joined space with its children (local state; call again on changes). */
     suspend fun spaceGraph(): List<SpaceNode> =
         Runtime.call("WizardClient.spaceGraph", handle, listOf())
+
+    suspend fun spaceSections(spaceIds: List<String>): List<SpaceSections> =
+        Runtime.call("WizardClient.spaceSections", handle, listOf(Arg.value<List<String>>(spaceIds)))
 
     /** Calls `listener` with an account data event's content now and on every change. */
     fun watchAccountData(eventType: String, listener: (JsonElement?) -> Unit): Subscription =

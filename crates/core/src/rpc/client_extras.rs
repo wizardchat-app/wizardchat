@@ -7,7 +7,7 @@ use crate::{
     CallSession, IncomingCall, IncomingCallEvent, Notification, PushedEvent, PusherConfig,
     QrLoginControl, QrLoginStatus, RecentEmoji, RedactedEvent, ResolvedAlias, RoomSection,
     RoomSoundPacks, RoomTag, ServerFeatures, SfuConfig, SoundCredit, SoundPack, SoundboardSound,
-    SpaceNode, StateChange, SyncedSettings, WizardClient,
+    SpaceNode, SpaceSections, StateChange, SyncedSettings, WizardClient,
 };
 
 rpc_methods! {
@@ -27,6 +27,10 @@ rpc_methods! {
         /// Every joined space with its children (local state; call again on changes).
         call fn spaceGraph() -> Vec<SpaceNode> {
             this.space_graph().await
+        }
+
+        call fn spaceSections(space_ids: Vec<String>) -> Vec<SpaceSections> {
+            this.space_sections(space_ids).await
         }
 
         /// Calls `listener` with an account data event's content now and on every change.
