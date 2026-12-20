@@ -252,7 +252,14 @@
       "sticker": "Наліпка",
       "poll": "Опитування: {{question}}",
       "location": "Місцеперебування"
-    }
+    },
+    "sortBy": "Сортування",
+    "sortCustom": "Власний порядок",
+    "sortActivity": "Нещодавня активність",
+    "keepSections": "Зберігати розділи",
+    "recent": "Нещодавні",
+    "viewOptions": "Параметри перегляду",
+    "interfaceSettings": "Налаштування інтерфейсу"
   },
   "room": {
     "nickname": {
@@ -647,6 +654,49 @@
         "emoji": "Емодзі",
         "name": "Назва",
         "removeSound": "Прибрати звук"
+      },
+      "roles": {
+        "description": "Дайте рівням повноважень назву, колір і значок. Вони лише для вигляду: що може робити кожен рівень, налаштовується нижче.",
+        "addRole": "Додати роль",
+        "newRole": "Нова роль",
+        "editRole": "Редагувати роль",
+        "level": "Рівень повноважень",
+        "name": "Назва",
+        "color": "Колір",
+        "noColor": "Без кольору",
+        "customColor": "Власний колір",
+        "icon": "Значок",
+        "chooseEmoji": "Вибрати емодзі",
+        "uploadImage": "Вивантажити зображення",
+        "removeIcon": "Прибрати значок",
+        "removeRole": "Видалити роль",
+        "removeConfirm": "Видалити роль {{name}}?",
+        "founderLevel": "Творці кімнати",
+        "nameRequired": "Введіть назву.",
+        "levelInvalid": "Введіть ціле число.",
+        "levelTaken": "Для цього рівня вже є роль.",
+        "saveFailed": "Не вдалося зберегти ролі: {{error}}",
+        "noPermission": "Ви не можете змінювати ролі в цій кімнаті.",
+        "copyToRooms": "Застосувати до кімнат",
+        "copyToRoomsHint": "Копіює ролі цього простору в кожну його кімнату, якою ви можете керувати. Ролі, які є лише в кімнаті, залишаються.",
+        "copyToRoomsConfirm": "Скопіювати ролі цього простору в його кімнати?",
+        "copyFromSpace": "Скопіювати з простору",
+        "copyFromSpaceHint": "Замінює ролі на тих самих рівнях ролями простору.",
+        "copyFromSpaceConfirm": "Скопіювати ролі {{name}} у цю кімнату?",
+        "copyNothing": "У простору немає власних ролей, які можна скопіювати.",
+        "copyError": "Не вдалося скопіювати ролі: {{error}}",
+        "copyDone_one": "Ролі скопійовано в {{count}} кімнату.",
+        "copyDone_other": "Copied roles to {{count}} rooms.",
+        "copyDone_few": "Ролі скопійовано в {{count}} кімнати.",
+        "copyDone_many": "Ролі скопійовано в {{count}} кімнат.",
+        "copySkipped_one": "Пропущено {{count}} кімнату: немає прав.",
+        "copySkipped_other": "{{count}} rooms skipped: no permission.",
+        "copySkipped_few": "Пропущено {{count}} кімнати: немає прав.",
+        "copySkipped_many": "Пропущено {{count}} кімнат: немає прав.",
+        "copyFailed_one": "Не вдалося оновити {{count}} кімнату.",
+        "copyFailed_other": "{{count}} rooms couldn't be updated.",
+        "copyFailed_few": "Не вдалося оновити {{count}} кімнати.",
+        "copyFailed_many": "Не вдалося оновити {{count}} кімнат."
       }
     },
     "widgets": {
@@ -883,7 +933,9 @@
     "addSpace": "Додати простір",
     "addSpaceHint": "Об’єднуйте кімнати для спільноти, команди чи проєкту.",
     "joinHint": "Вставте посилання-запрошення або адресу простору чи кімнати.",
-    "editProfile": "Редагувати профіль для простору"
+    "editProfile": "Редагувати профіль для простору",
+    "manageRooms": "Керувати кімнатами",
+    "browseRooms": "Переглянути кімнати"
   },
   "composer": {
     "typeMessage": "Напишіть повідомлення...",
@@ -984,7 +1036,9 @@
     "preparing": "Підготовка",
     "gifSendFailed": "Не вдалося надіслати GIF.",
     "customEmoji": "Власні",
-    "camera": "Камера"
+    "camera": "Камера",
+    "removeLinkPreview": "Прибрати попередній перегляд посилання",
+    "showKeyboard": "Показати клавіатуру"
   },
   "timeline": {
     "copyText": "Копіювати текст",
@@ -1007,7 +1061,7 @@
     "jumpToLatest": "Перейти до найновіших",
     "userJoined": "<name>{{name}}</name> приєднується до кімнати.",
     "userLeft": "<name>{{name}}</name> виходить із кімнати.",
-    "userKicked": "<kicker>{{kicker}}</kicker> вилучає <user>{{user}}</user>.",
+    "userKicked": "Користувача <user>{{user}}</user> вилучає <kicker>{{kicker}}</kicker>.",
     "userBanned": "<name>{{name}}</name> тепер у списку заблокованих.",
     "deleteMessage": "Видалити повідомлення",
     "deleteMessageConfirm": "Видалити це повідомлення назавжди? Цю дію не можна скасувати.",
@@ -1048,7 +1102,7 @@
     "forwardFailed": "Не вдалося переслати: {{error}}",
     "forwardPickerTitle": "Переслати повідомлення",
     "forwardSearchPlaceholder": "Пошук кімнат і особистих чатів...",
-    "forwardHint": "Переслати в цю кімнату",
+    "forwardHint": "Вибрати цю кімнату",
     "readReceipts_one": "Прочитано: {{count}} людина",
     "readReceipts_few": "Прочитано: {{count}} людини",
     "readReceipts_many": "Прочитано: {{count}} людей",
@@ -1225,7 +1279,20 @@
     "editHistory": "Історія змін",
     "editHistoryFailed": "Не вдалося завантажити історію змін.",
     "editHistoryCurrent": "Поточна",
-    "editHistoryOriginal": "Оригінал"
+    "editHistoryOriginal": "Оригінал",
+    "copyLinkAddress": "Копіювати адресу посилання",
+    "copyMessageLink": "Копіювати посилання на повідомлення",
+    "forwarded": "Переслано",
+    "forwardMessagePlaceholder": "Додайте повідомлення (необов’язково)",
+    "decryptMalformed": "Це повідомлення пошкоджене, тому його не можна показати",
+    "allMedia": "Усі медіа",
+    "showInChat": "Показати в чаті",
+    "reactionTapToRemove": "Торкніться, щоб прибрати",
+    "reactionCount_one": "{{count}} реакція",
+    "reactionCount_other": "{{count}} reactions",
+    "reactionCount_few": "{{count}} реакції",
+    "reactionCount_many": "{{count}} реакцій",
+    "stateEventChanged": "<name>{{name}}</name> змінює {{type}}."
   },
   "call": {
     "event": {
@@ -1581,7 +1648,8 @@
     "accounts": {
       "logoutOf": "Вийти з {{name}}",
       "switch": "Змінити обліковий запис",
-      "add": "Додати обліковий запис"
+      "add": "Додати обліковий запис",
+      "manageTitle": "Керування обліковими записами"
     },
     "profile": {
       "title": "Профіль",
@@ -1679,7 +1747,46 @@
       "interface": "Інтерфейс",
       "showLastMessage": "Показувати перегляд повідомлень",
       "mergeHomeAndDms": "Показувати особисті повідомлення на Головній",
-      "spacesSidebar": "Показувати простори бічною панеллю"
+      "spacesSidebar": "Показувати простори бічною панеллю",
+      "roleColors": "Кольори ролей",
+      "roleColorsNames": "Показувати кольори ролей в іменах",
+      "roleColorsDot": "Показувати кольори ролей поруч з іменами",
+      "roleColorsUser": "Давати кожному імені власний колір",
+      "roleColorsOff": "Не показувати кольори ролей",
+      "avatarPlaceholder": "Аватари без зображення",
+      "chatBackground": "Фон чату",
+      "chatBackgroundDefault": "Типовий",
+      "chatBackgroundHats": "Капелюхи чарівника",
+      "chatBackgroundPhoto": "Фото",
+      "chatBackgroundAdjust": "Налаштувати",
+      "chatBackgroundChoosePhoto": "Вибрати фото",
+      "chatBackgroundRemovePhoto": "Прибрати фото",
+      "chatBackgroundDim": "Затемнення",
+      "chatBackgroundPattern": "Візерунок",
+      "chatBackgroundPreview": "Попередній перегляд",
+      "chatBackgroundHint": "Масштабуйте двома пальцями або перетягніть, щоб перемістити",
+      "chatBackgroundSaveFailed": "Не вдалося зберегти фото: {{error}}",
+      "avatarPlaceholderHat": "Капелюх чарівника",
+      "avatarPlaceholderLetter": "Літера",
+      "showLastMessageNote": "Показує останнє повідомлення під назвою кожної кімнати.",
+      "navigation": "Навігація",
+      "navigationTabs": "Панель вкладок",
+      "navigationSidebar": "Бічна панель",
+      "appLayout": "Макет застосунку",
+      "messages": "Повідомлення",
+      "showInChat": "Показувати в чаті",
+      "roomList": "Список кімнат",
+      "previewJoined": "Моргана приєднується до кімнати",
+      "previewNameChanged": "Моргана змінює своє ім’я на Моргана ле Фей",
+      "previewRoomTower": "Вежа чарівника",
+      "previewRoomTowerMessage": "Мерлін: зілля готове",
+      "previewRoomMorgana": "Моргана",
+      "previewRoomMorganaMessage": "побачимося у вежі",
+      "previewRoomClub": "Клуб заклять",
+      "previewRoomClubMessage": "Німуе: сьогодні ввечері нові закляття",
+      "previewSpaceArcana": "Аркана",
+      "previewRoomLab": "Лабораторія зілля",
+      "previewRoomLabMessage": "Німуе: хто взяв драконячу луску?"
     },
     "accessibility": {
       "title": "Доступність",
@@ -1722,7 +1829,12 @@
       "ignoredUsersHidden_one": "{{count}} ігнорований користувач, прихований у режимі стримера",
       "ignoredUsersHidden_few": "{{count}} ігноровані користувачі, приховані в режимі стримера",
       "ignoredUsersHidden_many": "{{count}} ігнорованих користувачів, прихованих у режимі стримера",
-      "ignoredUsersHidden_other": "{{count}} ігнорованого користувача, прихованого в режимі стримера"
+      "ignoredUsersHidden_other": "{{count}} ігнорованого користувача, прихованого в режимі стримера",
+      "linkPreviews": "Попередній перегляд посилань",
+      "linkPreviewsOff": "Вимкнено",
+      "linkPreviewsUnencrypted": "Лише незашифровані кімнати",
+      "linkPreviewsAll": "Усі кімнати",
+      "linkPreviewsNote": "Показує картку попереднього перегляду для посилань. Якщо вибрано «Усі кімнати», ваш домашній сервер бачитиме посилання, які ви надсилаєте в зашифровані кімнати."
     },
     "language": {
       "title": "Мова та час",
@@ -1732,7 +1844,8 @@
       "timeFormat24h": "24-годинний",
       "languageDisplay": "Мова інтерфейсу",
       "languageSystem": "Системна",
-      "restartHint": "Закрийте та знову відкрийте WizardChat, щоб змінити мову."
+      "restartHint": "Закрийте та знову відкрийте WizardChat, щоб змінити мову.",
+      "mirrorRtl": "Віддзеркалювати макет для мов із письмом справа наліво"
     },
     "notifications": {
       "title": "Сповіщення",
@@ -1881,7 +1994,9 @@
       "mouseButton": "Миша {{n}}",
       "alsoUsedFor": "Також використовується для «{{name}}».",
       "mouseOnlyFocused": "Кнопки миші працюють тут, лише коли WizardChat активний. Щоб користуватися цією кнопкою і в інших застосунках, призначте їй клавішу в налаштуваннях чи програмі миші та прив’яжіть натомість цю клавішу.",
-      "needsPermission": "Працює, лише коли WizardChat активний, доки ви не дозволите йому стежити за клавіатурою та мишею."
+      "needsPermission": "Працює, лише коли WizardChat активний, доки ви не дозволите йому стежити за клавіатурою та мишею.",
+      "navigateHistory": "Переходити вперед і назад історією сторінок",
+      "keyOnlyFocused": "Працює, лише коли WizardChat активний, бо ваше робоче середовище не дозволило цю комбінацію клавіш в інших застосунках."
     },
     "keyBackup": {
       "couldNotGenerateKey": "Не вдалося створити ключ відновлення (бракує encodedPrivateKey)",
@@ -2038,7 +2153,7 @@
       "setupButton": "Налаштувати шифрування",
       "skip": "Поки пропустити",
       "skipConfirmTitle": "Пропустити підтвердження?",
-      "skipConfirmBody": "Цей сеанс не зможе читати нові зашифровані повідомлення. Підтвердити його можна пізніше через значок попередження в заголовку вікна.",
+      "skipConfirmBody": "Цей сеанс не зможе читати нові зашифровані повідомлення. Підтвердити його можна пізніше в Налаштуваннях.",
       "skipConfirm": "Усе одно пропустити",
       "verified": "Цей сеанс тепер підтверджено.",
       "invalidKey": "Цей ключ відновлення не підходить до вашого облікового запису.",
@@ -2144,11 +2259,12 @@
     "withoutGoogle": "Без Google?",
     "withoutGoogleLink": "F-Droid або Obtainium",
     "appStoreSoon": "Незабаром в App Store",
-    "iosNote": "WizardChat незабаром з’явиться в App Store. А поки його можна встановити через SideStore або AltStore.",
+    "iosNote": "WizardChat незабаром з’явиться в App Store. А поки приєднуйтеся до бета-тестування в TestFlight.",
     "web": "Веб",
     "webNote": "Користуйтеся WizardChat у будь-якому браузері без установлення.",
     "openWeb": "Відкрити в браузері",
-    "allReleases": "Усі випуски"
+    "allReleases": "Усі випуски",
+    "iosBeta": "Приєднатися до бета-тестування"
   },
   "banner": {
     "incomingVerification": "Вхідний запит на підтвердження",
@@ -2263,7 +2379,9 @@
     "startDmTitle": "Почати розмову?",
     "startDmMessage": "Почати особистий чат із {{user}}?",
     "startDm": "Почати чат",
-    "failed": "Не вдалося відкрити посилання: {{error}}"
+    "failed": "Не вдалося відкрити посилання: {{error}}",
+    "messageIn": "Повідомлення в {{room}}",
+    "message": "Повідомлення"
   },
   "app": {
     "name": "WizardChat"
@@ -2274,7 +2392,11 @@
     "sendTo": "Надіслати в",
     "noRoomsHint": "Відкрийте WizardChat хоча б раз, щоб тут з’явилися ваші кімнати.",
     "noAppGroup": "Щоб ділитися, потрібна група застосунків, а в сертифіката, яким підписано WizardChat, її немає.",
-    "searchRooms": "Пошук кімнат"
+    "searchRooms": "Пошук кімнат",
+    "sentToRooms_one": "Надіслано в {{count}} кімнату",
+    "sentToRooms_other": "Sent to {{count}} rooms",
+    "sentToRooms_few": "Надіслано в {{count}} кімнати",
+    "sentToRooms_many": "Надіслано в {{count}} кімнат"
   },
   "home": {
     "jumpBackIn": "Повернутися до розмов",
