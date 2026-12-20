@@ -1926,6 +1926,8 @@ sealed interface TimelineEntry {
         val linkPreviews: List<UrlPreview>? = null,
         /** Set when this image starts a group of images shown as one grid */
         val group: ImageGroup? = null,
+        /** Continues the message above: same sender within a few minutes, so no name or avatar */
+        val grouped: Boolean,
     ) : TimelineEntry
     @Serializable
     data class DateDivider(

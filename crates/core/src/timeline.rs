@@ -75,6 +75,8 @@ pub enum TimelineEntry {
         link_previews: Option<Vec<crate::UrlPreview>>,
         /// Set when this image starts a group of images shown as one grid
         group: Option<ImageGroup>,
+        /// Continues the message above: same sender within a few minutes, so no name or avatar
+        grouped: bool,
     },
     DateDivider {
         id: String,
@@ -312,6 +314,7 @@ fn event_entry(
         send_error,
         link_previews,
         group: None,
+        grouped: false,
     }
 }
 
@@ -718,19 +721,20 @@ async fn has_event(timeline: &Timeline, event_id: &EventId) -> bool {
         .any(|item| item.as_event().and_then(EventTimelineItem::event_id) == Some(event_id))
 }
 
-fn open_at(items: &Vector<Arc<TimelineItem>>) -> Option<String> {
-    let marker = items.iter().position(|item| {
-        matches!(
-            item.kind(),
-            TimelineItemKind::Virtual(VirtualTimelineItem::ReadMarker)
-        )
+fn open_at(diffs: &[ListDiff<TimelineEntry>]) -> Option<String> {
+    let rows = diffs.iter().find_map(|diff| match diff {
+        ListDiff::Reset { values } => Some(values),
+        _ => None,
     })?;
-    let mut unread = items
+    let marker = rows
         .iter()
-        .skip(marker + 1)
-        .filter(|item| item.as_event().is_some());
+        .position(|row| matches!(row, TimelineEntry::ReadMarker { .. }))?;
+    let mut unread = rows[marker + 1..].iter().filter_map(|row| match row {
+        TimelineEntry::Event { id, .. } => Some(id),
+        _ => None,
+    });
     let first = unread.next()?;
-    (unread.count() >= STAY_AT_BOTTOM_UNREAD).then(|| item_id(first).to_owned())
+    (unread.count() >= STAY_AT_BOTTOM_UNREAD).then(|| first.clone())
 }
 
 async fn unread_after(room: &matrix_sdk::Room, marker: &EventId) -> bool {
@@ -1161,14 +1165,14 @@ impl RoomTimeline {
             let focused = changes.borrow_and_update().clone();
             let live = focused.is_none();
             let timeline = focused.unwrap_or_else(|| self.timeline.clone());
-            let mut open = if first {
-                open_at(&timeline.items().await)
-            } else {
-                None
-            };
+            let mut open = first;
             first = false;
             let streaming = std::pin::pin!(self.stream(&timeline, |diffs| {
-                let open_at = open.take().map(|id| image_groups::row_of(&diffs, id));
+                let open_at = if std::mem::take(&mut open) {
+                    open_at(&diffs)
+                } else {
+                    None
+                };
                 on_update(ShownUpdate {
                     diffs,
                     live,
@@ -1233,7 +1237,6 @@ impl RoomTimeline {
                     Either::Right((Err(_), _)) => return,
                 }
             };
-            let was_grouping = grouping;
             let mut touched: HashSet<String> = HashSet::new();
             let mut mapped: Vec<ListDiff<TimelineEntry>> = vec![];
             let mut reset = false;
@@ -1279,9 +1282,7 @@ impl RoomTimeline {
                 }
             }
             rows = self.rows(&flat, &display, grouping);
-            let update = if !grouping && !was_grouping {
-                mapped
-            } else if reset {
+            let update = if reset {
                 vec![ListDiff::Reset {
                     values: rows
                         .iter()
@@ -1307,11 +1308,12 @@ impl RoomTimeline {
         display: &TimelineDisplay,
         grouping: bool,
     ) -> Vec<image_groups::Row> {
-        if grouping {
+        let rows = if grouping {
             image_groups::layout(flat, display)
         } else {
             image_groups::plain_layout(flat)
-        }
+        };
+        image_groups::finish(flat, rows, display)
     }
 
     /// What the app shows, so images are grouped to match

@@ -76,10 +76,14 @@ pub struct GroupedImage {
 }
 
 /// One row to show: the entry at `index`, with `members` (indices) when it is an image group
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Row {
     pub index: usize,
     pub members: Vec<usize>,
+    /// Continues the message above: same sender, within a few minutes
+    pub grouped: bool,
+    /// Entries not shown on their own whose read receipts this row shows
+    pub receipts: Vec<usize>,
 }
 
 /// What a sent row was, to tell what changed
@@ -87,6 +91,8 @@ pub(crate) struct Row {
 pub(crate) struct RowKey {
     pub id: String,
     pub members: Vec<String>,
+    pub grouped: bool,
+    pub receipts: Vec<String>,
 }
 
 fn is_hidden(entry: &TimelineEntry, display: &TimelineDisplay) -> bool {
@@ -156,7 +162,7 @@ pub(crate) fn layout(entries: &[TimelineEntry], display: &TimelineDisplay) -> Ve
         if !display.group_images || !can_start(&entries[start]) {
             rows.push(Row {
                 index: start,
-                members: vec![],
+                ..Row::default()
             });
             continue;
         }
@@ -189,13 +195,14 @@ pub(crate) fn layout(entries: &[TimelineEntry], display: &TimelineDisplay) -> Ve
         }
         let plain = |index| Row {
             index,
-            members: vec![],
+            ..Row::default()
         };
         rows.extend(before.into_iter().map(plain));
         if members.len() >= 2 {
             rows.push(Row {
                 index: start,
                 members,
+                ..Row::default()
             });
         } else {
             rows.push(plain(start));
@@ -209,7 +216,7 @@ pub(crate) fn plain_layout(entries: &[TimelineEntry]) -> Vec<Row> {
     (0..entries.len())
         .map(|index| Row {
             index,
-            members: vec![],
+            ..Row::default()
         })
         .collect()
 }
@@ -224,14 +231,131 @@ fn id_of(entry: &TimelineEntry) -> &str {
 }
 
 pub(crate) fn key_of(entries: &[TimelineEntry], row: &Row) -> RowKey {
-    RowKey {
-        id: id_of(&entries[row.index]).to_owned(),
-        members: row
-            .members
+    let ids = |indices: &[usize]| {
+        indices
             .iter()
             .map(|&i| id_of(&entries[i]).to_owned())
-            .collect(),
+            .collect()
+    };
+    RowKey {
+        id: id_of(&entries[row.index]).to_owned(),
+        members: ids(&row.members),
+        grouped: row.grouped,
+        receipts: ids(&row.receipts),
     }
+}
+
+fn is_content(entry: &TimelineEntry) -> bool {
+    matches!(entry, TimelineEntry::Event { content, .. } if !matches!(
+        content,
+        EntryContent::Membership { .. }
+            | EntryContent::ProfileChange { .. }
+            | EntryContent::State { .. }
+            | EntryContent::Call { .. }
+            | EntryContent::CallPart
+            | EntryContent::Other
+    ))
+}
+
+fn last_timestamp(entries: &[TimelineEntry], row: &Row) -> Option<u64> {
+    match &entries[*row.members.last().unwrap_or(&row.index)] {
+        TimelineEntry::Event { timestamp, .. } => Some(*timestamp),
+        _ => None,
+    }
+}
+
+fn continues(entries: &[TimelineEntry], previous: &Row, row: &Row) -> bool {
+    let (
+        prev @ TimelineEntry::Event {
+            sender: prev_sender,
+            ..
+        },
+        next @ TimelineEntry::Event {
+            sender,
+            timestamp,
+            in_reply_to,
+            ..
+        },
+    ) = (&entries[previous.index], &entries[row.index])
+    else {
+        return false;
+    };
+    is_content(prev)
+        && is_content(next)
+        && in_reply_to.is_none()
+        && sender == prev_sender
+        && last_timestamp(entries, previous)
+            .is_some_and(|last| timestamp.saturating_sub(last) < GAP_MS)
+}
+
+/// The rows as every app shows them: hidden events left out with their read receipts moved to the
+/// message above, the read marker right before the first message from someone else, no empty
+/// date dividers, and messages marked that continue the one above.
+pub(crate) fn finish(
+    entries: &[TimelineEntry],
+    rows: Vec<Row>,
+    display: &TimelineDisplay,
+) -> Vec<Row> {
+    let mut shown: Vec<Row> = Vec::with_capacity(rows.len());
+    let mut anchor: Option<usize> = None;
+    let mut marker: Option<Row> = None;
+    for row in rows {
+        let entry = &entries[row.index];
+        let hidden = is_hidden(entry, display);
+        let has_receipts =
+            matches!(entry, TimelineEntry::Event { read_by, .. } if !read_by.is_empty());
+        if matches!(entry, TimelineEntry::Event { .. }) && !is_content(entry) && has_receipts {
+            if let Some(anchor) = anchor {
+                shown[anchor].receipts.push(row.index);
+            }
+        }
+        if hidden {
+            continue;
+        }
+        match entry {
+            TimelineEntry::ReadMarker { .. } => {
+                marker = Some(row);
+                continue;
+            }
+            TimelineEntry::Event { is_own, .. } if is_content(entry) && !is_own => {
+                if let Some(marker) = marker.take() {
+                    shown.push(marker);
+                }
+            }
+            _ => {}
+        }
+        if is_content(entry) {
+            anchor = Some(shown.len());
+        }
+        shown.push(row);
+    }
+    let mut keep = vec![true; shown.len()];
+    let mut message_after = false;
+    for (index, row) in shown.iter().enumerate().rev() {
+        match entries[row.index] {
+            TimelineEntry::DateDivider { .. } => {
+                keep[index] = message_after;
+                message_after = false;
+            }
+            TimelineEntry::Event { .. } => message_after = true,
+            _ => {}
+        }
+    }
+    let mut keep = keep.into_iter();
+    shown.retain(|_| keep.next().unwrap_or(true));
+    let mut previous: Option<usize> = None;
+    for index in 0..shown.len() {
+        if matches!(
+            entries[shown[index].index],
+            TimelineEntry::ReadMarker { .. }
+        ) {
+            continue;
+        }
+        shown[index].grouped =
+            previous.is_some_and(|previous| continues(entries, &shown[previous], &shown[index]));
+        previous = Some(index);
+    }
+    shown
 }
 
 fn merged_reactions<'a>(all: impl Iterator<Item = &'a Reaction>) -> Vec<Reaction> {
@@ -273,6 +397,26 @@ fn merged_receipts<'a>(all: impl Iterator<Item = &'a ReadReceiptView>) -> Vec<Re
 /// The entry a row shows
 pub(crate) fn row_entry(entries: &[TimelineEntry], row: &Row) -> TimelineEntry {
     let mut entry = entries[row.index].clone();
+    let content = is_content(&entry);
+    let moved: Vec<ReadReceiptView> = row
+        .receipts
+        .iter()
+        .flat_map(|&i| match &entries[i] {
+            TimelineEntry::Event { read_by, .. } => read_by.as_slice(),
+            _ => &[],
+        })
+        .cloned()
+        .collect();
+    if let TimelineEntry::Event {
+        grouped, read_by, ..
+    } = &mut entry
+    {
+        *grouped = row.grouped;
+        if !content {
+            read_by.clear();
+        }
+        *read_by = merged_receipts(read_by.iter().chain(&moved));
+    }
     if row.members.len() < 2 {
         return entry;
     }
@@ -312,7 +456,7 @@ pub(crate) fn row_entry(entries: &[TimelineEntry], row: &Row) -> TimelineEntry {
     if let TimelineEntry::Event { group, .. } = &mut entry {
         *group = Some(ImageGroup {
             reactions: merged_reactions(images.iter().flat_map(|i| i.reactions.iter())),
-            read_by: merged_receipts(images.iter().flat_map(|i| i.read_by.iter())),
+            read_by: merged_receipts(images.iter().flat_map(|i| i.read_by.iter()).chain(&moved)),
             images,
         });
     }
@@ -367,9 +511,10 @@ pub(crate) fn row_diffs(
             &old[old.len() - (new.len() - index)]
         };
         let now = &new[index];
-        let changed = before.members != now.members
+        let changed = before != now
             || touched.contains(&now.id)
-            || now.members.iter().any(|id| touched.contains(id));
+            || now.members.iter().any(|id| touched.contains(id))
+            || now.receipts.iter().any(|id| touched.contains(id));
         if changed {
             diffs.push(ListDiff::Set {
                 index,
@@ -378,27 +523,6 @@ pub(crate) fn row_diffs(
         }
     }
     diffs
-}
-
-/// The id of the row showing the entry `id`: its group's when it is in one
-pub(crate) fn row_of(diffs: &[ListDiff<TimelineEntry>], id: String) -> String {
-    let rows = diffs.iter().flat_map(|diff| match diff {
-        ListDiff::Reset { values } | ListDiff::Append { values } => values.as_slice(),
-        _ => &[],
-    });
-    for row in rows {
-        if let TimelineEntry::Event {
-            id: row_id,
-            group: Some(group),
-            ..
-        } = row
-        {
-            if group.images.iter().any(|image| image.id == id) {
-                return row_id.clone();
-            }
-        }
-    }
-    id
 }
 
 /// Which images a group reaction toggles: the user's own reactions with that key, or else the
@@ -464,6 +588,7 @@ mod tests {
             send_error: None,
             link_previews: None,
             group: None,
+            grouped: false,
         }
     }
 
@@ -910,20 +1035,203 @@ mod tests {
     }
 
     #[test]
-    fn open_at_points_at_the_group_of_an_image() {
-        let entries = [image("a", "@a:x", 0), image("b", "@a:x", MIN)];
-        let rows = layout(&entries, &on());
-        let diffs = vec![ListDiff::Reset {
-            values: rows.iter().map(|r| row_entry(&entries, r)).collect(),
-        }];
-        assert_eq!(row_of(&diffs, "b".into()), "a");
-        assert_eq!(row_of(&diffs, "x".into()), "x");
-    }
-
-    #[test]
     fn reaction_targets_own_reactions_or_the_first_image() {
         assert_eq!(reaction_targets(&[false, true, true]), [1, 2]);
         assert_eq!(reaction_targets(&[false, false]), [0]);
         assert!(reaction_targets(&[]).is_empty());
+    }
+
+    fn finished(entries: &[TimelineEntry]) -> Vec<(String, bool)> {
+        finish(entries, layout(entries, &on()), &on())
+            .iter()
+            .map(|row| (id_of(&entries[row.index]).to_owned(), row.grouped))
+            .collect()
+    }
+
+    fn divider(id: &str, ts: u64) -> TimelineEntry {
+        TimelineEntry::DateDivider {
+            id: id.into(),
+            timestamp: ts,
+        }
+    }
+
+    fn marker() -> TimelineEntry {
+        TimelineEntry::ReadMarker { id: "m".into() }
+    }
+
+    fn state(id: &str, ts: u64) -> TimelineEntry {
+        event(
+            id,
+            "@c:x",
+            ts,
+            EntryContent::State {
+                event_type: "m.room.topic".into(),
+                state_key: String::new(),
+                content: serde_json::Value::Null,
+                prev_content: None,
+            },
+        )
+    }
+
+    fn own(e: &mut TimelineEntry) {
+        if let TimelineEntry::Event { is_own, .. } = e {
+            *is_own = true;
+        }
+    }
+
+    fn read_by<'a>(users: &'a [&'a str]) -> impl FnOnce(&mut TimelineEntry) + 'a {
+        move |e| {
+            if let TimelineEntry::Event { read_by, .. } = e {
+                *read_by = users
+                    .iter()
+                    .map(|u| ReadReceiptView {
+                        user_id: (*u).into(),
+                        timestamp: None,
+                    })
+                    .collect();
+            }
+        }
+    }
+
+    fn row(id: &str, grouped: bool) -> (String, bool) {
+        (id.into(), grouped)
+    }
+
+    #[test]
+    fn groups_one_sender_within_five_minutes() {
+        let entries = [
+            text("a", "@a:x", 0),
+            text("b", "@a:x", MIN),
+            text("c", "@a:x", 7 * MIN),
+            text("d", "@b:x", 8 * MIN),
+        ];
+        assert_eq!(
+            finished(&entries),
+            [
+                row("a", false),
+                row("b", true),
+                row("c", false),
+                row("d", false)
+            ]
+        );
+    }
+
+    #[test]
+    fn a_reply_starts_a_new_group() {
+        let entries = [text("a", "@a:x", 0), with(text("b", "@a:x", MIN), as_reply)];
+        assert_eq!(finished(&entries), [row("a", false), row("b", false)]);
+    }
+
+    #[test]
+    fn a_date_divider_or_shown_join_breaks_a_group_but_a_hidden_event_does_not() {
+        let entries = [
+            text("a", "@a:x", 0),
+            divider("d", MIN),
+            text("b", "@a:x", MIN),
+            join("j", 2 * MIN),
+            text("c", "@a:x", 2 * MIN),
+            state("s", 3 * MIN),
+            text("e", "@a:x", 3 * MIN),
+        ];
+        assert_eq!(
+            finished(&entries),
+            [
+                row("a", false),
+                row("d", false),
+                row("b", false),
+                row("j", false),
+                row("c", false),
+                row("e", true),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_message_after_a_group_of_images_continues_it() {
+        let entries = [
+            image("a", "@a:x", 0),
+            image("b", "@a:x", 4 * MIN),
+            text("c", "@a:x", 8 * MIN),
+        ];
+        assert_eq!(finished(&entries), [row("a", false), row("c", true)]);
+    }
+
+    #[test]
+    fn drops_date_dividers_left_without_messages() {
+        let entries = [
+            divider("d1", 0),
+            state("s", 0),
+            divider("d2", MIN),
+            text("a", "@a:x", MIN),
+            divider("d3", 2 * MIN),
+        ];
+        assert_eq!(finished(&entries), [row("d2", false), row("a", false)]);
+    }
+
+    #[test]
+    fn the_read_marker_skips_own_messages_and_joins() {
+        let entries = [
+            text("a", "@b:x", 0),
+            marker(),
+            with(text("o", "@a:x", MIN), own),
+            join("j", 2 * MIN),
+            text("b", "@b:x", 3 * MIN),
+        ];
+        assert_eq!(
+            finished(&entries),
+            [
+                row("a", false),
+                row("o", false),
+                row("j", false),
+                row("m", false),
+                row("b", false),
+            ]
+        );
+    }
+
+    #[test]
+    fn the_read_marker_goes_when_only_own_messages_follow() {
+        let entries = [
+            text("a", "@b:x", 0),
+            marker(),
+            with(text("o", "@a:x", MIN), own),
+        ];
+        assert_eq!(finished(&entries), [row("a", false), row("o", false)]);
+    }
+
+    #[test]
+    fn receipts_on_joins_and_hidden_events_move_to_the_message_above() {
+        let entries = [
+            with(text("a", "@a:x", 0), read_by(&["@x:x"])),
+            with(join("j", MIN), read_by(&["@y:x"])),
+            with(state("s", 2 * MIN), read_by(&["@z:x"])),
+        ];
+        let rows = finish(&entries, layout(&entries, &on()), &on());
+        let readers = |row: &Row| match row_entry(&entries, row) {
+            TimelineEntry::Event { read_by, .. } => {
+                read_by.into_iter().map(|r| r.user_id).collect::<Vec<_>>()
+            }
+            _ => vec![],
+        };
+        assert_eq!(rows.len(), 2);
+        assert_eq!(readers(&rows[0]), ["@x:x", "@y:x", "@z:x"]);
+        assert!(readers(&rows[1]).is_empty());
+    }
+
+    #[test]
+    fn a_receipt_moving_resends_the_row_it_lands_on() {
+        let before = [text("a", "@a:x", 0), state("s", MIN)];
+        let after = [
+            text("a", "@a:x", 0),
+            with(state("s", MIN), read_by(&["@x:x"])),
+        ];
+        let old: Vec<RowKey> = finish(&before, layout(&before, &on()), &on())
+            .iter()
+            .map(|r| key_of(&before, r))
+            .collect();
+        let rows = finish(&after, layout(&after, &on()), &on());
+        let touched = HashSet::from(["s".to_owned()]);
+        let diffs = row_diffs(&old, &after, &rows, &touched);
+        assert!(matches!(diffs.as_slice(), [ListDiff::Set { index: 0, .. }]));
     }
 }

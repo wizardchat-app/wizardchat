@@ -266,7 +266,6 @@ final class TimelineModel: ObservableObject {
     private var isTyping = false
     private var ownUserId: String { client.userId ?? "" }
 
-    private static let groupingInterval: TimeInterval = 5 * 60
 
     init(client: WizardClient, roomId: String, threadRoot: String? = nil, pinnedOnly: Bool = false,
          onlyTypes: Set<ChatEntry.ContentType>? = nil, opensAtUnread: Bool = false) {
@@ -618,17 +617,11 @@ final class TimelineModel: ObservableObject {
         rebuild()
     }
 
-    private func isHidden(_ entry: ChatEntry) -> Bool {
-        guard case .system(_, let isProfileChange, let isState, _) = entry.kind else { return false }
-        if isState { return !showStateEvents }
-        return isProfileChange ? !showProfileChanges : !showJoinLeave
-    }
-
     private func rebuild() {
         // Receipts on events that aren't shown move to the message above them
         var entries: [ChatEntry] = []
         for (item, entry) in zip(items, converted) {
-            if let entry, !isHidden(entry) {
+            if let entry {
                 entries.append(entry)
             } else if case .event(let event) = item, !event.readBy.isEmpty,
                       let last = entries.lastIndex(where: \.isContent) {
@@ -643,19 +636,12 @@ final class TimelineModel: ObservableObject {
                 default: return entry.contentType.map(onlyTypes.contains) == true
                 }
             }
-        }
-        entries = entries.enumerated().filter { index, entry in
-            guard case .dateDivider = entry.kind else { return true }
-            guard index + 1 < entries.count else { return false }
-            if case .dateDivider = entries[index + 1].kind { return false }
-            return true
-        }.map(\.element)
-        for index in entries.indices.dropFirst() {
-            let previous = entries[index - 1]
-            let current = entries[index]
-            guard current.isContent, previous.isContent, current.replyTo == nil else { continue }
-            entries[index].isGrouped = previous.sender == current.sender
-                && current.timestamp.timeIntervalSince(previous.timestamp) < Self.groupingInterval
+            entries = entries.enumerated().filter { index, entry in
+                guard case .dateDivider = entry.kind else { return true }
+                guard index + 1 < entries.count else { return false }
+                if case .dateDivider = entries[index + 1].kind { return false }
+                return true
+            }.map(\.element)
         }
         self.entries = entries
     }
@@ -665,15 +651,15 @@ final class TimelineModel: ObservableObject {
     }
 
     var showJoinLeave = UserDefaults.standard.object(forKey: "showJoinLeave") as? Bool ?? true {
-        didSet { if showJoinLeave != oldValue { rebuild(); updateDisplay() } }
+        didSet { if showJoinLeave != oldValue { updateDisplay() } }
     }
 
     var showProfileChanges = UserDefaults.standard.object(forKey: "showProfileChanges") as? Bool ?? false {
-        didSet { if showProfileChanges != oldValue { rebuild(); updateDisplay() } }
+        didSet { if showProfileChanges != oldValue { updateDisplay() } }
     }
 
     var showStateEvents = UserDefaults.standard.bool(forKey: "developerMode") {
-        didSet { if showStateEvents != oldValue { rebuild(); updateDisplay() } }
+        didSet { if showStateEvents != oldValue { updateDisplay() } }
     }
 
     private var display: TimelineDisplay {
@@ -830,6 +816,7 @@ final class TimelineModel: ObservableObject {
         entry.thread = event.thread
         entry.replyTo = event.inReplyTo.map(Self.quote)
         entry.isForwarded = event.forwarded
+        entry.isGrouped = event.grouped
         entry.linkPreviews = event.linkPreviews
         entry.reactions = Self.reactionGroups(event.group?.reactions ?? event.reactions)
         entry.addReceipts(event.group?.readBy ?? event.readBy, ownUserId: ownUserId)

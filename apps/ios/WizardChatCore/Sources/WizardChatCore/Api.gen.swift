@@ -2984,8 +2984,10 @@ public enum TimelineEntry: Codable, Hashable, Sendable {
         public var linkPreviews: [UrlPreview]?
         /// Set when this image starts a group of images shown as one grid
         public var group: ImageGroup?
+        /// Continues the message above: same sender within a few minutes, so no name or avatar
+        public var grouped: Bool
 
-        public init(id: String, itemKey: String, eventId: String? = nil, sender: String, senderName: String? = nil, senderAvatar: String? = nil, timestamp: Int, isOwn: Bool, isEditable: Bool, content: EntryContent, inReplyTo: ReplyPreview? = nil, threadRoot: String? = nil, thread: ThreadSummaryView? = nil, edited: Bool, forwarded: Bool, reactions: [Reaction], sendState: SendState? = nil, readBy: [ReadReceiptView], mentions: MentionsView? = nil, sendError: String? = nil, linkPreviews: [UrlPreview]? = nil, group: ImageGroup? = nil) {
+        public init(id: String, itemKey: String, eventId: String? = nil, sender: String, senderName: String? = nil, senderAvatar: String? = nil, timestamp: Int, isOwn: Bool, isEditable: Bool, content: EntryContent, inReplyTo: ReplyPreview? = nil, threadRoot: String? = nil, thread: ThreadSummaryView? = nil, edited: Bool, forwarded: Bool, reactions: [Reaction], sendState: SendState? = nil, readBy: [ReadReceiptView], mentions: MentionsView? = nil, sendError: String? = nil, linkPreviews: [UrlPreview]? = nil, group: ImageGroup? = nil, grouped: Bool) {
             self.id = id
             self.itemKey = itemKey
             self.eventId = eventId
@@ -3008,6 +3010,7 @@ public enum TimelineEntry: Codable, Hashable, Sendable {
             self.sendError = sendError
             self.linkPreviews = linkPreviews
             self.group = group
+            self.grouped = grouped
         }
     }
     public struct DateDivider: Codable, Hashable, Sendable {

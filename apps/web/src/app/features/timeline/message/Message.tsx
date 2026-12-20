@@ -727,6 +727,7 @@ export const Message = memo(function Message({
       sendError: null,
       linkPreviews: null,
       group: null,
+      grouped: false,
     });
   }, [inReplyTo, replyTarget, myId]);
 

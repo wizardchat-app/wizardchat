@@ -1595,6 +1595,10 @@ export type TimelineEntry =
        * Set when this image starts a group of images shown as one grid
        */
       group: ImageGroup | null;
+      /**
+       * Continues the message above: same sender within a few minutes, so no name or avatar
+       */
+      grouped: boolean;
     }
   | { kind: 'dateDivider'; id: string; timestamp: number }
   | { kind: 'readMarker'; id: string }

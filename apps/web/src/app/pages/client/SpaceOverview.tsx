@@ -378,6 +378,7 @@ function SpaceSectionView({
         id: r.roomId,
         kind: 'room' as const,
         group: null,
+        grouped: false,
         section: canReorder ? 'space' : null,
       })),
     [shownRooms, canReorder]

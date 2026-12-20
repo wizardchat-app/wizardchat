@@ -700,21 +700,12 @@ class TimelineModel(
         rebuild()
     }
 
-    private fun hidden(entry: ChatEntry): Boolean {
-        val system = entry.kind as? ChatEntry.Kind.System ?: return false
-        return when {
-            system.isState -> !showStateEvents
-            system.isProfileChange -> !showProfileChanges
-            else -> !showJoinLeave
-        }
-    }
-
     private fun rebuild() {
         val own = ownUserId
         // Receipts on events that aren't shown move to the message above them
         var entries = mutableListOf<ChatEntry>()
         for ((item, entry) in items.zip(converted)) {
-            if (entry != null && !hidden(entry)) {
+            if (entry != null) {
                 entries += entry
             } else if (item is TimelineEntry.Event && item.readBy.isNotEmpty()) {
                 val last = entries.indexOfLast { it.isContent }
@@ -722,25 +713,15 @@ class TimelineModel(
             }
         }
         if (onlyTypes != null) {
-            entries = entries.filter { entry ->
+            val withDividers = entries.filter { entry ->
                 entry.kind is ChatEntry.Kind.DateDivider || entry.contentType?.let { it in onlyTypes } == true ||
                     (entry.kind as? ChatEntry.Kind.Gallery)?.items?.any { it.contentType in onlyTypes } == true
+            }
+            entries = withDividers.filterIndexed { index, entry ->
+                if (entry.kind !is ChatEntry.Kind.DateDivider) return@filterIndexed true
+                if (index + 1 >= withDividers.size) return@filterIndexed false
+                withDividers[index + 1].kind !is ChatEntry.Kind.DateDivider
             }.toMutableList()
-        }
-        val withDividers = entries
-        entries = withDividers.filterIndexed { index, entry ->
-            if (entry.kind !is ChatEntry.Kind.DateDivider) return@filterIndexed true
-            if (index + 1 >= withDividers.size) return@filterIndexed false
-            withDividers[index + 1].kind !is ChatEntry.Kind.DateDivider
-        }.toMutableList()
-        for (index in 1 until entries.size) {
-            val previous = entries[index - 1]
-            val current = entries[index]
-            if (!current.isContent || !previous.isContent || current.replyTo != null) continue
-            entries[index] = current.copy(
-                isGrouped = previous.sender == current.sender &&
-                    current.timestamp.toEpochMilli() - previous.timestamp.toEpochMilli() < GROUPING_INTERVAL_MS,
-            )
         }
         this.entries = entries
     }
@@ -756,7 +737,6 @@ class TimelineModel(
         set(value) {
             if (field == value) return
             field = value
-            rebuild()
             updateDisplay()
         }
 
@@ -764,7 +744,6 @@ class TimelineModel(
         set(value) {
             if (field == value) return
             field = value
-            rebuild()
             updateDisplay()
         }
 
@@ -772,7 +751,6 @@ class TimelineModel(
         set(value) {
             if (field == value) return
             field = value
-            rebuild()
             updateDisplay()
         }
 
@@ -797,7 +775,6 @@ class TimelineModel(
     }.getOrNull()
 
     companion object {
-        private const val GROUPING_INTERVAL_MS = 5 * 60 * 1000L
 
         private val prettyJson = Json { prettyPrint = true }
 
@@ -955,6 +932,7 @@ class TimelineModel(
                 thread = event.thread,
                 replyTo = event.inReplyTo?.let(::quote),
                 isForwarded = event.forwarded,
+                isGrouped = event.grouped,
                 linkPreviews = event.linkPreviews,
                 reactions = reactionGroups(event.group?.reactions ?: event.reactions),
                 galleryItems = event.group?.images?.map { groupedImage(it, event, ownUserId) } ?: emptyList(),

@@ -39,52 +39,28 @@ const PAGINATION_LIMIT = 80;
 const PAGE_EVENTS = 30;
 const PAGINATION_TIMEOUT_MS = 25000;
 
-const JOIN_CHANGES = new Set(['Joined', 'InvitationAccepted']);
-const LEAVE_CHANGES = new Set(['Left', 'Kicked', 'KickedAndBanned']);
+const NOT_CONTENT = new Set(['membership', 'profileChange', 'state', 'call', 'callPart', 'other']);
 
 const EMPTY_REDACTED = new Set<string>();
 const EMPTY_EDITS = new Map<string, string>();
 const MAIN_KIND: TimelineKind = { type: 'unread' };
 
-export interface SystemEventOptions {
-  showJoinLeave?: boolean;
-  showProfileChanges?: boolean;
-  showStateEvents?: boolean;
-}
-
-export function isTimelineRenderedEntry(
-  entry: TimelineEntry,
-  {
-    showJoinLeave = true,
-    showProfileChanges = false,
-    showStateEvents = false,
-  }: SystemEventOptions = {}
-): entry is EventEntry {
-  if (entry.kind !== 'event') return false;
-  const { content } = entry;
-  switch (content.type) {
-    case 'membership':
-      return (
-        showJoinLeave &&
-        content.change !== null &&
-        (JOIN_CHANGES.has(content.change) || LEAVE_CHANGES.has(content.change))
-      );
-    case 'profileChange':
-      return showProfileChanges;
-    case 'state':
-      return showStateEvents;
-    case 'callPart':
-    case 'other':
-      return false;
-    default:
-      return true;
-  }
-}
-
 /** Read avatars sit on messages only, not on joins, leaves or call events */
 export function isReceiptAnchorEntry(entry: TimelineEntry): entry is EventEntry {
-  if (!isTimelineRenderedEntry(entry)) return false;
-  return entry.content.type !== 'membership' && entry.content.type !== 'call';
+  return entry.kind === 'event' && !NOT_CONTENT.has(entry.content.type);
+}
+
+export function dayStartsOf(entries: readonly TimelineEntry[]): ReadonlySet<string> {
+  const starts = new Set<string>();
+  let afterDivider = false;
+  for (const entry of entries) {
+    if (entry.kind === 'dateDivider') afterDivider = true;
+    else if (entry.kind === 'event') {
+      if (afterDivider) starts.add(entry.id);
+      afterDivider = false;
+    }
+  }
+  return starts;
 }
 
 export interface TimelineItem {
@@ -129,12 +105,12 @@ export interface BuildContext {
   ignoredUsers: ReadonlySet<string>;
   lookupMember?: MemberLookup;
   decryptingIds?: ReadonlySet<string>;
-  showJoinLeave?: boolean;
-  showProfileChanges?: boolean;
-  showStateEvents?: boolean;
 }
 
-export type BuildItemsSeed = { prevEvent?: EventEntry | null };
+export type BuildItemsSeed = {
+  prevEvent?: EventEntry | null;
+  dayStarts?: ReadonlySet<string>;
+};
 
 const galleryCache = new WeakMap<ImageGroup, EventEntry[]>();
 
@@ -157,6 +133,7 @@ function galleryEntries(host: EventEntry, group: ImageGroup): EventEntry[] {
     sendError: image.sendError,
     linkPreviews: null,
     group: null,
+    grouped: false,
   }));
   galleryCache.set(group, entries);
   return entries;
@@ -171,29 +148,14 @@ export function buildItems(
   optimisticEditBodies: ReadonlyMap<string, string> = EMPTY_EDITS,
   seed: BuildItemsSeed = {}
 ): TimelineItem[] {
-  const {
-    myId,
-    roomPerms,
-    pinnedIds,
-    ignoredUsers,
-    lookupMember,
-    decryptingIds,
-    showJoinLeave = true,
-    showProfileChanges = false,
-    showStateEvents = false,
-  } = ctx;
-  const shown = { showJoinLeave, showProfileChanges, showStateEvents };
+  const { myId, roomPerms, pinnedIds, ignoredUsers, lookupMember, decryptingIds } = ctx;
   const items: TimelineItem[] = [];
   const events = entries.filter(isEventEntry);
-
-  const seedEvent = seed.prevEvent ?? null;
-  let lastSenderId = seedEvent?.sender ?? '';
-  let lastTs = seedEvent?.timestamp ?? 0;
-  let lastDate = seedEvent ? formatDateLabel(seedEvent.timestamp, t, locale) : '';
+  const dayStarts = seed.dayStarts ?? dayStartsOf(entries);
+  const hasPrevious = seed.prevEvent != null;
 
   for (let i = 0; i < events.length; i++) {
     const event = events[i];
-    if (!isTimelineRenderedEntry(event, shown)) continue;
     const isSystemMessage =
       event.content.type === 'membership' ||
       event.content.type === 'profileChange' ||
@@ -208,20 +170,13 @@ export function buildItems(
     const senderId = sender;
     const ts = event.timestamp;
     const dateLabel = formatDateLabel(ts, t, locale);
-    const showDateSep = dateLabel !== lastDate;
-    lastDate = dateLabel;
+    const showDateSep = dayStarts.has(event.id);
 
     const member = lookupMember?.(senderId);
     const senderName = event.senderName ?? member?.name ?? formatUserId(senderId);
     const senderAvatar = event.senderAvatar ?? member?.avatarUrl ?? null;
 
-    const GROUP_MS = 5 * 60 * 1000;
-    const isGrouped =
-      !isSystemMessage &&
-      !isCallEvent &&
-      !showDateSep &&
-      senderId === lastSenderId &&
-      ts - lastTs < GROUP_MS;
+    const isGrouped = event.grouped && (items.length > 0 || hasPrevious);
 
     const isOptimisticallyRedacted = optimisticRedactedIds.has(eventId);
     const optimisticBody = optimisticEditBodies.get(eventId) ?? null;
@@ -257,18 +212,6 @@ export function buildItems(
       optimisticBody,
       galleryEvents,
     });
-
-    if (galleryEvents !== null) {
-      const galleryLast = galleryEvents[galleryEvents.length - 1];
-      lastSenderId = senderId;
-      lastTs = galleryLast?.timestamp ?? ts;
-    } else if (isSystemMessage || isCallEvent) {
-      lastSenderId = '';
-      lastTs = 0;
-    } else {
-      lastSenderId = senderId;
-      lastTs = ts;
-    }
   }
 
   return items;
@@ -370,9 +313,6 @@ export function useBuildContext(client: WizardClient, roomId: string | null): Bu
   const { data: settings } = useRoomSettings(roomId);
   const { data: members } = useMembers(roomId);
   const ignored = useIgnoredUsers();
-  const showJoinLeave = useAtomValue(showJoinLeaveAtom);
-  const showProfileChanges = useAtomValue(showProfileChangesAtom);
-  const showStateEvents = useAtomValue(developerModeAtom);
 
   const ignoredUsers = useMemo(() => new Set(ignored), [ignored]);
   const roomPerms = useMemo(
@@ -396,28 +336,16 @@ export function useBuildContext(client: WizardClient, roomId: string | null): Bu
       pinnedIds: pinnedIds ?? [],
       ignoredUsers,
       lookupMember,
-      showJoinLeave,
-      showProfileChanges,
-      showStateEvents,
     }),
-    [
-      myId,
-      roomPerms,
-      pinnedIds,
-      ignoredUsers,
-      lookupMember,
-      showJoinLeave,
-      showProfileChanges,
-      showStateEvents,
-    ]
+    [myId, roomPerms, pinnedIds, ignoredUsers, lookupMember]
   );
   return context;
 }
 
-function findUnread(
-  entries: TimelineEntry[],
-  myId: string
-): { firstUnread: string | null; readUpTo: string | null } {
+function findUnread(entries: TimelineEntry[]): {
+  firstUnread: string | null;
+  readUpTo: string | null;
+} {
   const marker = entries.findIndex((e) => e.kind === 'readMarker');
   if (marker === -1) return { firstUnread: null, readUpTo: null };
   let readUpTo: string | null = null;
@@ -428,13 +356,8 @@ function findUnread(
       break;
     }
   }
-  for (let i = marker + 1; i < entries.length; i++) {
-    const entry = entries[i];
-    if (!isReceiptAnchorEntry(entry)) continue;
-    if (entry.sender === myId) continue;
-    return { firstUnread: entryEventId(entry), readUpTo };
-  }
-  return { firstUnread: null, readUpTo };
+  const first = entries.slice(marker + 1).find(isEventEntry);
+  return { firstUnread: first ? entryEventId(first) : null, readUpTo };
 }
 
 interface PendingJump {
@@ -550,7 +473,6 @@ export function useTimeline(
   const { t, i18n } = useTranslation();
   const locale = i18n.language;
   const baseKind = options.kind ?? MAIN_KIND;
-  const myId = client.userId() ?? '';
   const [focus, setFocus] = useState<{ roomId: string; eventId: string } | null>(null);
   const focusEventId = focus?.roomId === roomId ? focus.eventId : null;
   const focusKind = useMemo<TimelineKind | null>(
@@ -572,6 +494,7 @@ export function useTimeline(
   const liveRef = useRef(core.live);
   liveRef.current = core.live;
   const events = useMemo(() => entries.filter(isEventEntry), [entries]);
+  const dayStarts = useMemo(() => dayStartsOf(entries), [entries]);
   const decryptingIds = useDecryptingIds(events);
   const baseContext = useBuildContext(client, roomId);
   const buildContext = useMemo(
@@ -633,7 +556,7 @@ export function useTimeline(
   // Until the read marker turns up, look again whenever older messages were loaded
   if (!unreadLatchRef.current && events.length > 0 && unreadOldestRef.current !== events[0].id) {
     unreadOldestRef.current = events[0].id;
-    const found = findUnread(entries, myId);
+    const found = findUnread(entries);
     if (found.readUpTo !== null || entries.some((e) => e.kind === 'readMarker')) {
       unreadLatchRef.current = true;
     }
@@ -668,7 +591,7 @@ export function useTimeline(
         locale,
         optimisticRedactedIds,
         optimisticEditBodies,
-        { prevEvent }
+        { prevEvent, dayStarts }
       );
     } catch (err) {
       console.error('[useTimeline] buildItems failed, keeping last render', err);
@@ -681,6 +604,7 @@ export function useTimeline(
     range.start,
     range.end,
     events,
+    dayStarts,
     eventsLength,
     buildContext,
     t,
