@@ -162,6 +162,7 @@ import org.wizardchat.android.ui.room.EmojiText
 import org.wizardchat.android.ui.room.LinkPreviewCard
 import org.wizardchat.android.ui.room.LinkPreviewLoader
 import org.wizardchat.android.ui.room.LinkPreviewPick
+import org.wizardchat.android.ui.room.MentionColors
 import org.wizardchat.android.ui.room.MessageText
 import org.wizardchat.android.ui.room.RoomLinks
 import org.wizardchat.android.ui.theme.SenderStyle
@@ -739,6 +740,8 @@ fun ComposerView(
                             InputField(
                                 draft,
                                 emotes = usedEmotes,
+                                mentions = mentions,
+                                ownUserId = session.userId,
                                 placeholder = when {
                                     editing != null -> tr("composer.editMessage")
                                     threadRoot != null -> tr("timeline.replyInThread")
@@ -1021,22 +1024,54 @@ private fun linkSelection(state: TextFieldState, pasted: String): Boolean {
 
 private val shortcodePattern = Regex("$EMOTE_MARK:([^\\s:]+):")
 
-private class EmojiOutput(private val emotes: Map<String, PackImage>) : OutputTransformation {
+private class ComposerOutput(
+    private val emotes: Map<String, PackImage>,
+    private val mentions: Map<String, String>,
+    private val ownUserId: String?,
+    private val colors: MentionColors,
+) : OutputTransformation {
     override fun TextFieldBuffer.transformOutput() {
-        if (emotes.isEmpty()) return
-        for (match in shortcodePattern.findAll(originalText).toList().asReversed()) {
-            if (match.groupValues[1] in emotes) replace(match.range.first, match.range.last + 1, EMOJI_SPACE)
+        if (emotes.isNotEmpty()) {
+            for (match in shortcodePattern.findAll(originalText).toList().asReversed()) {
+                if (match.groupValues[1] in emotes) replace(match.range.first, match.range.last + 1, EMOJI_SPACE)
+            }
         }
+        val text = asCharSequence().toString()
+        val taken = BooleanArray(text.length)
+        fun pill(range: IntRange, isOwn: Boolean) {
+            if (range.any { taken[it] }) return
+            range.forEach { taken[it] = true }
+            addStyle(colors.pill(isOwn), range.first, range.last + 1)
+        }
+        for ((label, userId) in mentions.entries.sortedByDescending { it.key.length }) {
+            if (label.isEmpty()) continue
+            var start = text.indexOf(label)
+            while (start >= 0) {
+                pill(start until start + label.length, userId == ownUserId)
+                start = text.indexOf(label, start + label.length)
+            }
+        }
+        for (range in RoomMention.ranges(text)) pill(range, isOwn = true)
     }
 }
 
 private const val EMOJI_SPACE = "\u2003"
 
 @Composable
-private fun InputField(state: TextFieldState, emotes: Map<String, PackImage>, placeholder: String, modifier: Modifier = Modifier) {
+private fun InputField(
+    state: TextFieldState,
+    emotes: Map<String, PackImage>,
+    mentions: Map<String, String>,
+    ownUserId: String?,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+) {
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val density = LocalDensity.current
-    val output = remember(emotes.keys.toSet()) { EmojiOutput(emotes.toMap()) }
+    val colors = MentionColors(theme.danger, theme.accent)
+    val output = remember(emotes.keys.toSet(), mentions, ownUserId, colors) {
+        ComposerOutput(emotes.toMap(), mentions, ownUserId, colors)
+    }
     BasicTextField(
         state,
         modifier

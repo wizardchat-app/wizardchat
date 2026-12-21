@@ -91,7 +91,9 @@ export function Element({ attributes, children, element }: RenderElementProps) {
       return (
         <Pill
           attributes={attributes}
-          className="mention-pill"
+          className={
+            el.userId === client?.userId() ? 'mention-pill mention-pill-self' : 'mention-pill'
+          }
           label={`@${el.displayName}`}
           data-user-id={el.userId}
         >

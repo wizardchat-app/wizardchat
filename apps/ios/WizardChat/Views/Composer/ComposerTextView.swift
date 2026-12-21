@@ -17,6 +17,8 @@ struct ComposerTextView: UIViewRepresentable {
     let tintColor: UIColor
     var maxLines = 6
     var emotes: [String: UIImage] = [:]
+    var mentionColors: [String: UIColor] = [:]
+    var roomMentionColor: UIColor?
     let onPaste: ([NSItemProvider]) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
@@ -45,13 +47,15 @@ struct ComposerTextView: UIViewRepresentable {
         let length = (text as NSString).length
         let shown = Self.plain(view.attributedText)
         let emotesChanged = context.coordinator.shownEmotes != Set(emotes.keys)
+        let pillsChanged = context.coordinator.shownMentionColors != mentionColors
+            || context.coordinator.shownRoomMentionColor != roomMentionColor
         if shown != text || emotesChanged {
             // Text set from outside: keep a cursor the parent set with it (formatting), otherwise
             // (a picked suggestion, an emoji) keep typing at the end, not where the cursor was
             let cursorMoved = (context.coordinator.pendingSelection ?? selection) != Self.plainRange(view.selectedRange, in: view.attributedText)
             let keep = shown == text || cursorMoved
             view.attributedText = Self.attributed(text, emotes: emotes, font: font, color: textColor)
-            view.typingAttributes = [.font: font, .foregroundColor: textColor]
+            stylePills(view)
             context.coordinator.shownEmotes = Set(emotes.keys)
             view.setNeedsLayout()
             let wanted = context.coordinator.pendingSelection ?? selection
@@ -66,11 +70,15 @@ struct ComposerTextView: UIViewRepresentable {
                     context.coordinator.parent.selection = range
                 }
             }
+        } else if pillsChanged {
+            stylePills(view)
         } else if context.coordinator.pendingSelection == nil,
                   Self.plainRange(view.selectedRange, in: view.attributedText) != selection,
                   selection.location + selection.length <= length {
             view.selectedRange = Self.displayRange(selection, in: view.attributedText)
         }
+        context.coordinator.shownMentionColors = mentionColors
+        context.coordinator.shownRoomMentionColor = roomMentionColor
         view.placeholderLabel.isHidden = !text.isEmpty
         if isFocused != view.isFirstResponder {
             let wantsFocus = isFocused
@@ -88,6 +96,15 @@ struct ComposerTextView: UIViewRepresentable {
         }
     }
 
+    func stylePills(_ view: UITextView) {
+        guard view.markedTextRange == nil else { return }
+        let selected = view.selectedRange
+        Self.stylePills(view.textStorage, mentionColors: mentionColors, roomMentionColor: roomMentionColor,
+                        font: font, color: textColor)
+        view.selectedRange = selected
+        view.typingAttributes = [.font: font, .foregroundColor: textColor]
+    }
+
     func sizeThatFits(_ proposal: ProposedViewSize, uiView view: PastingTextView, context: Context) -> CGSize? {
         let width = proposal.width ?? 300
         let fitting = view.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
@@ -99,11 +116,14 @@ struct ComposerTextView: UIViewRepresentable {
     final class Coordinator: NSObject, UITextViewDelegate {
         var parent: ComposerTextView
         var shownEmotes: Set<String> = []
+        var shownMentionColors: [String: UIColor] = [:]
+        var shownRoomMentionColor: UIColor?
         var pendingSelection: NSRange?
         init(_ parent: ComposerTextView) { self.parent = parent }
 
         func textViewDidChange(_ view: UITextView) {
             parent.text = ComposerTextView.plain(view.attributedText)
+            parent.stylePills(view)
             view.setNeedsLayout()
             (view as? PastingTextView)?.placeholderLabel.isHidden = view.attributedText.length > 0
         }
@@ -155,6 +175,40 @@ extension ComposerTextView {
             result.replaceCharacters(in: match.range, with: piece)
         }
         return result
+    }
+
+    static func stylePills(_ storage: NSMutableAttributedString, mentionColors: [String: UIColor],
+                           roomMentionColor: UIColor?, font: UIFont, color: UIColor) {
+        let string = storage.string
+        let ns = string as NSString
+        let all = NSRange(location: 0, length: ns.length)
+        storage.beginEditing()
+        defer { storage.endEditing() }
+        storage.removeAttribute(.backgroundColor, range: all)
+        storage.addAttributes([.font: font, .foregroundColor: color], range: all)
+        guard !mentionColors.isEmpty || roomMentionColor != nil else { return }
+        let bold = font.fontDescriptor.withSymbolicTraits(.traitBold).map { UIFont(descriptor: $0, size: font.pointSize) } ?? font
+        var taken = IndexSet()
+        func pill(_ range: NSRange, _ pillColor: UIColor, alpha: CGFloat) {
+            guard !taken.intersects(integersIn: range.location..<(range.location + range.length)) else { return }
+            taken.insert(integersIn: range.location..<(range.location + range.length))
+            storage.addAttributes([.font: bold, .foregroundColor: pillColor,
+                                   .backgroundColor: pillColor.withAlphaComponent(alpha)], range: range)
+        }
+        for (label, pillColor) in mentionColors.sorted(by: { $0.key.count > $1.key.count }) where !label.isEmpty {
+            var search = all
+            while true {
+                let found = ns.range(of: label, range: search)
+                guard found.location != NSNotFound else { break }
+                pill(found, pillColor, alpha: 0.18)
+                search = NSRange(location: found.upperBound, length: ns.length - found.upperBound)
+            }
+        }
+        if let roomMentionColor {
+            for match in string.matches(of: RoomMention.pattern) {
+                pill(NSRange(match.output.1.startIndex..<match.output.1.endIndex, in: string), roomMentionColor, alpha: 0.16)
+            }
+        }
     }
 
     static func plain(_ attributed: NSAttributedString) -> String {

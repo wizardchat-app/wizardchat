@@ -436,6 +436,8 @@ struct ComposerView: View {
             placeholderColor: UIColor(theme.textMuted),
             tintColor: UIColor(theme.accent),
             emotes: emoteImages,
+            mentionColors: mentions.mapValues { UIColor($0 == session.userId ? theme.danger : theme.accent) },
+            roomMentionColor: UIColor(theme.danger),
             onPaste: addPasted)
             .onChange(of: draft) { _, text in onTyping(!text.isEmpty) }
             .task(id: usedEmotes.keys.sorted()) { await loadEmoteImages() }
