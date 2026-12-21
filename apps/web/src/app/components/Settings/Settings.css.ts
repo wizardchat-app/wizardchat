@@ -162,6 +162,13 @@ export const iconBefore = style({
   marginInlineEnd: '6px',
 });
 
+export const actionStack = style({
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'flex-start',
+  gap: '8px',
+});
+
 export const fieldGroup = style({
   display: 'flex',
   flexDirection: 'column',

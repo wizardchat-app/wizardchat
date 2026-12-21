@@ -42,6 +42,8 @@ import * as css from '@/app/components/Settings/Settings.css';
 import { NicknameSection } from './NicknameSection';
 import { AddressesSection } from './AddressesSection';
 import { RoomBridges } from './RoomBridges';
+import { useRoomActions } from '@/app/pages/client/hooks/useRoomActions';
+import { SignOutIcon } from '@/app/components/icons/directional';
 
 type AccessOption = 'invite' | 'restricted' | 'public' | 'knock';
 
@@ -332,6 +334,18 @@ export function GeneralPanel({ roomId, onClose }: GeneralPanelProps) {
     }
   };
 
+  const roomActions = useRoomActions();
+  const isSpace = !!room?.isSpace;
+  const leaveLabel = isSpace ? t('space.leave') : isDm ? t('room.dm.leaveDm') : t('room.leaveRoom');
+
+  const handleLeave = async () => {
+    const name = roomName || summary?.name || roomId;
+    const left = isSpace
+      ? await roomActions.leaveSpace(roomId, name)
+      : await roomActions.leaveRoom(roomId, name);
+    if (left) onClose();
+  };
+
   const handleReportRoom = async () => {
     const reason = await new Promise<string | null>((resolve) => {
       setReport({ open: true, kind: 'room', roomId, eventId: '', senderId: '', resolve });
@@ -562,7 +576,11 @@ export function GeneralPanel({ roomId, onClose }: GeneralPanelProps) {
 
       <div className={css.divider} />
 
-      <div className={css.section}>
+      <div className={`${css.section} ${css.actionStack}`}>
+        <Button variant="danger" onClick={() => void handleLeave()}>
+          <SignOutIcon size={16} className={css.iconBefore} />
+          {leaveLabel}
+        </Button>
         <Button variant="danger" onClick={handleReportRoom}>
           <FlagIcon size={16} className={css.iconBefore} />
           {t('room.reportRoom')}

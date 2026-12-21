@@ -232,13 +232,6 @@ export const subspaceUnreadDot = style({
   borderRadius: '50%',
   backgroundColor: vars.color.accent,
   flexShrink: 0,
-  transition: `opacity ${fast}, width ${fast}`,
-  selectors: {
-    [`${subspaceCategoryHeader}:hover &`]: {
-      opacity: 0,
-      width: '0px',
-    },
-  },
 });
 
 export const subspaceUnreadDotMention = style({
@@ -247,13 +240,6 @@ export const subspaceUnreadDotMention = style({
   borderRadius: '50%',
   backgroundColor: vars.color.danger,
   flexShrink: 0,
-  transition: `opacity ${fast}, width ${fast}`,
-  selectors: {
-    [`${subspaceCategoryHeader}:hover &`]: {
-      opacity: 0,
-      width: '0px',
-    },
-  },
 });
 
 export const subspaceAddButton = style({
