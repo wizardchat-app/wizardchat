@@ -728,6 +728,8 @@ export const Message = memo(function Message({
       linkPreviews: null,
       group: null,
       grouped: false,
+      memberGroup: null,
+      memberSummary: null,
     });
   }, [inReplyTo, replyTarget, myId]);
 

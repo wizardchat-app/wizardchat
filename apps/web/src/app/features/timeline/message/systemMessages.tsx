@@ -184,16 +184,18 @@ export function SystemMessageDisplay({ event, senderName, client, roomId }: Syst
 
   return (
     <div className={css.systemMsgRow}>
-      <Avatar
-        name={subjectName}
-        id={subjectId}
-        mxcUrl={subjectAvatar}
-        client={client}
-        size="xs"
-        placeholder="logo"
-        onAvatarClick={openProfile}
-      />
-      <span className={css.systemMsgText}>{label}</span>
+      <span className={css.systemMsgIcon}>
+        <Avatar
+          name={subjectName}
+          id={subjectId}
+          mxcUrl={subjectAvatar}
+          client={client}
+          size="xs"
+          placeholder="logo"
+          onAvatarClick={openProfile}
+        />
+      </span>
+      {label}
     </div>
   );
 }

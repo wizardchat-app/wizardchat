@@ -43,6 +43,7 @@ const NOT_CONTENT = new Set(['membership', 'profileChange', 'state', 'call', 'ca
 
 const EMPTY_REDACTED = new Set<string>();
 const EMPTY_EDITS = new Map<string, string>();
+const EMPTY_GROUPS = new Set<string>();
 const MAIN_KIND: TimelineKind = { type: 'unread' };
 
 /** Read avatars sit on messages only, not on joins, leaves or call events */
@@ -367,8 +368,19 @@ interface PendingJump {
   timer: ReturnType<typeof setTimeout>;
 }
 
-function indexOfEventId(events: EventEntry[], eventId: string): number {
-  return events.findIndex((e) => entryEventId(e) === eventId);
+function isCollapsedAway(event: EventEntry, expanded: ReadonlySet<string>): boolean {
+  const group = event.memberGroup;
+  return !!group && group !== event.id && !expanded.has(group);
+}
+
+function indexOfEventId(
+  events: EventEntry[],
+  eventId: string,
+  collapsedHeads?: ReadonlyMap<string, string>
+): number {
+  const index = events.findIndex((e) => entryEventId(e) === eventId);
+  if (index !== -1 || !collapsedHeads) return index;
+  return indexById(events, collapsedHeads.get(eventId));
 }
 
 interface WindowState {
@@ -387,6 +399,12 @@ function indexById(events: EventEntry[], id: string | undefined): number {
   return events.findIndex((e) => e.id === id);
 }
 
+function indexOfShown(events: EventEntry[], entry: EventEntry | undefined): number {
+  if (!entry) return -1;
+  const index = indexById(events, entry.id);
+  return index === -1 && entry.memberGroup ? indexById(events, entry.memberGroup) : index;
+}
+
 function adjustWindow(
   prev: WindowState,
   events: EventEntry[],
@@ -399,8 +417,8 @@ function adjustWindow(
   if (prev.events.length === 0 || prev.range.end <= prev.range.start || prev.source !== source) {
     return { events, range: initialRange(events.length), epoch: prev.epoch + 1, source };
   }
-  const startIdx = indexById(events, prev.events[prev.range.start]?.id);
-  const endIdx = indexById(events, prev.events[prev.range.end - 1]?.id);
+  const startIdx = indexOfShown(events, prev.events[prev.range.start]);
+  const endIdx = indexOfShown(events, prev.events[prev.range.end - 1]);
   if (startIdx === -1 || endIdx === -1 || endIdx < startIdx) {
     if (prev.range.end === prev.events.length) {
       return { events, range: initialRange(events.length), epoch: prev.epoch, source };
@@ -416,6 +434,8 @@ function adjustWindow(
   }
   let start = startIdx;
   let end = endIdx + 1;
+  const lastGroup = events[endIdx].memberGroup;
+  while (lastGroup && end < events.length && events[end].memberGroup === lastGroup) end++;
   const wasAtEnd = prev.range.end === prev.events.length;
   if (wasAtEnd && atBottom && end < events.length) {
     const appended = events.length - end;
@@ -463,6 +483,7 @@ export interface UseTimelineOptions {
   optimisticEditBodies?: ReadonlyMap<string, string>;
   isAtBottom?: () => boolean;
   isAtScrollEnd?: () => boolean;
+  expandedMemberGroups?: ReadonlySet<string>;
 }
 
 export function useTimeline(
@@ -494,6 +515,26 @@ export function useTimeline(
   const liveRef = useRef(core.live);
   liveRef.current = core.live;
   const events = useMemo(() => entries.filter(isEventEntry), [entries]);
+  const expandedGroups = options.expandedMemberGroups ?? EMPTY_GROUPS;
+  const shownEvents = useMemo(
+    () =>
+      events.some((e) => isCollapsedAway(e, expandedGroups))
+        ? events.filter((e) => !isCollapsedAway(e, expandedGroups))
+        : events,
+    [events, expandedGroups]
+  );
+  const collapsedHeads = useMemo(() => {
+    const heads = new Map<string, string>();
+    for (const event of events) {
+      if (event.memberGroup && isCollapsedAway(event, expandedGroups)) {
+        heads.set(entryEventId(event), event.memberGroup);
+        heads.set(event.id, event.memberGroup);
+      }
+    }
+    return heads;
+  }, [events, expandedGroups]);
+  const collapsedHeadsRef = useRef(collapsedHeads);
+  collapsedHeadsRef.current = collapsedHeads;
   const dayStarts = useMemo(() => dayStartsOf(entries), [entries]);
   const decryptingIds = useDecryptingIds(events);
   const baseContext = useBuildContext(client, roomId);
@@ -501,7 +542,7 @@ export function useTimeline(
     () => ({ ...baseContext, decryptingIds }),
     [baseContext, decryptingIds]
   );
-  const eventsLength = events.length;
+  const eventsLength = shownEvents.length;
 
   const [windowState, setWindowState] = useState<WindowState>({
     events: [],
@@ -511,10 +552,10 @@ export function useTimeline(
   });
   const source = `${JSON.stringify(kind)}|${core.live}`;
   let currentWindow = windowState;
-  if (windowState.events !== events) {
+  if (windowState.events !== shownEvents) {
     currentWindow = adjustWindow(
       windowState,
-      events,
+      shownEvents,
       optionsRef.current.isAtBottom?.() ?? false,
       source
     );
@@ -580,8 +621,8 @@ export function useTimeline(
     const start = Math.max(0, Math.min(range.start, eventsLength));
     const end = Math.max(start, Math.min(range.end, eventsLength));
     if (start >= end && eventsLength > 0) return prevItemsRef.current;
-    const slice = events.slice(start, end);
-    const prevEvent = start > 0 ? (events[start - 1] ?? null) : null;
+    const slice = shownEvents.slice(start, end);
+    const prevEvent = start > 0 ? (shownEvents[start - 1] ?? null) : null;
     let built: TimelineItem[];
     try {
       built = buildItems(
@@ -603,7 +644,7 @@ export function useTimeline(
   }, [
     range.start,
     range.end,
-    events,
+    shownEvents,
     dayStarts,
     eventsLength,
     buildContext,
@@ -700,7 +741,7 @@ export function useTimeline(
 
   const getEventAtIndex = useCallback((index: number) => windowRef.current.events[index], []);
   const getEventIndex = useCallback((eventId: string) => {
-    const index = windowRef.current.events.findIndex((e) => entryEventId(e) === eventId);
+    const index = indexOfEventId(windowRef.current.events, eventId, collapsedHeadsRef.current);
     return index === -1 ? undefined : index;
   }, []);
 
@@ -716,22 +757,22 @@ export function useTimeline(
   useEffect(() => {
     const jump = pendingJumpRef.current;
     if (!jump || jump.roomId !== roomId || focusEventId !== jump.eventId) return;
-    const index = indexOfEventId(events, jump.eventId);
+    const index = indexOfEventId(shownEvents, jump.eventId, collapsedHeads);
     if (index === -1) return;
     finishJump(jump);
     setWindowState((prev) =>
-      prev.events === events
+      prev.events === shownEvents
         ? {
             ...prev,
             range: {
               start: Math.max(index - PAGINATION_LIMIT, 0),
-              end: Math.min(index + PAGINATION_LIMIT, events.length),
+              end: Math.min(index + PAGINATION_LIMIT, shownEvents.length),
             },
           }
         : prev
     );
     jump.onLoad(index, jump.eventId);
-  }, [events, roomId, focusEventId, finishJump]);
+  }, [shownEvents, collapsedHeads, roomId, focusEventId, finishJump]);
 
   useEffect(
     () => () => {
@@ -787,7 +828,10 @@ export function useTimeline(
     eventsLength,
     liveTimelineLinked: focusEventId === null && core.live,
     jumped: focusEventId !== null,
-    openAtIndex: core.openAt === null ? null : indexById(currentWindow.events, core.openAt),
+    openAtIndex:
+      core.openAt === null
+        ? null
+        : indexById(currentWindow.events, collapsedHeads.get(core.openAt) ?? core.openAt),
     canPaginateBack: !atStart,
     rangeAtStart: range.start === 0,
     rangeAtEnd: range.end === eventsLength,

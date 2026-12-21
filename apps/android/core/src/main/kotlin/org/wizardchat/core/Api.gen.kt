@@ -805,6 +805,22 @@ data class Member(
     val isInvite: Boolean,
 )
 
+@Serializable
+data class MemberChange(
+    val kind: MemberChangeKind,
+    val count: Long,
+)
+
+@Serializable
+enum class MemberChangeKind {
+    @SerialName("joined") joined,
+    @SerialName("left") left,
+    @SerialName("kicked") kicked,
+    @SerialName("banned") banned,
+    @SerialName("changedName") changedName,
+    @SerialName("changedAvatar") changedAvatar,
+}
+
 /** Someone in a room in a given state, for the ban and knock lists */
 @Serializable
 data class MemberEntry(
@@ -815,6 +831,13 @@ data class MemberEntry(
 )
 
 @Serializable
+data class MemberRef(
+    val userId: String,
+    val name: String? = null,
+    val avatarUrl: String? = null,
+)
+
+@Serializable
 data class MemberRole(
     val level: Long? = null,
     val name: String? = null,
@@ -822,6 +845,22 @@ data class MemberRole(
     val exact: Boolean,
     val color: String? = null,
     val icon: RoleIcon? = null,
+)
+
+/** A run of membership and profile changes shown as one line */
+@Serializable
+data class MemberSummary(
+    /** People with the same changes together, in the order they first appear */
+    val parts: List<MemberSummaryPart>,
+    /** How many events the run has */
+    val count: Long,
+)
+
+@Serializable
+data class MemberSummaryPart(
+    val users: List<MemberRef>,
+    /** In order, repeats of one change counted together */
+    val changes: List<MemberChange>,
 )
 
 @Serializable
@@ -1928,6 +1967,13 @@ sealed interface TimelineEntry {
         val group: ImageGroup? = null,
         /** Continues the message above: same sender within a few minutes, so no name or avatar */
         val grouped: Boolean,
+        /**
+         * Set on each of a run of membership and profile changes shown collapsed: the id of the
+         * run's first entry
+         */
+        val memberGroup: String? = null,
+        /** Set on a run's first entry: what the run is about, for its summary line */
+        val memberSummary: MemberSummary? = null,
     ) : TimelineEntry
     @Serializable
     data class DateDivider(

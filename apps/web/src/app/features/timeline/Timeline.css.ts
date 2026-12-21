@@ -8,6 +8,8 @@ import { TYPING_INDICATOR_BAND_HEIGHT } from './composer/TypingIndicator.css';
 import { vars as tokens } from '@wizardchat/design-tokens';
 import { formattedTopic } from '../room/roomsettings/TopicEditor.css';
 
+const TEXT_COLUMN_START = '64px';
+
 export const timelineContainer = style({
   flex: 1,
   ...backdrop('secondary'),
@@ -90,13 +92,13 @@ export const skeletonLine = style({
 });
 export const predecessorNotice = style({
   display: 'flex',
+  flexWrap: 'wrap',
   alignItems: 'center',
-  justifyContent: 'center',
   gap: '8px',
   padding: '12px 16px',
+  paddingInlineStart: `calc(${TEXT_COLUMN_START} - 16px)`,
   fontSize: chatSize(0.82),
   color: vars.color.textMuted,
-  textAlign: 'center',
   flexShrink: 0,
   borderBottom: `1px solid ${vars.color.border}`,
 });
@@ -1569,19 +1571,26 @@ export const msgLive = style({
 });
 
 export const systemMsgRow = style({
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  gap: '6px',
   padding: '4px 16px',
+  paddingInlineStart: TEXT_COLUMN_START,
   color: vars.color.textMuted,
   fontSize: chatSize(0.82),
   fontStyle: 'italic',
+  lineHeight: 1.5,
   userSelect: 'none',
+  wordBreak: 'break-word',
 });
 
-export const systemMsgText = style({
-  textAlign: 'center',
+export const systemMsgIcon = style({
+  display: 'inline-flex',
+  verticalAlign: 'middle',
+  marginInlineEnd: '6px',
+});
+
+globalStyle(`${systemMsgIcon} > * > *`, {
+  width: chatSize(1.05),
+  height: chatSize(1.05),
+  fontSize: chatSize(0.5),
 });
 
 export const systemMsgInlineName = style({
@@ -1599,6 +1608,73 @@ export const systemMsgName = style({
   border: 'none',
   padding: 0,
   margin: 0,
+  cursor: 'pointer',
+  selectors: {
+    '&:hover': {
+      textDecoration: 'underline',
+    },
+    '&:focus-visible': {
+      outline: `2px solid ${vars.color.accent}`,
+      outlineOffset: '2px',
+      borderRadius: vars.radius.xs,
+    },
+  },
+});
+
+export const memberSummaryRow = style({
+  display: 'flex',
+  alignItems: 'flex-start',
+  gap: '12px',
+  padding: '4px 16px',
+  paddingInlineStart: TEXT_COLUMN_START,
+  color: vars.color.textMuted,
+  fontSize: chatSize(0.82),
+  fontStyle: 'italic',
+  lineHeight: 1.5,
+  userSelect: 'none',
+});
+
+export const memberSummaryContent = style({
+  flex: 1,
+  minWidth: 0,
+  wordBreak: 'break-word',
+});
+
+export const memberSummaryRowClickable = style([memberSummaryRow, { cursor: 'pointer' }]);
+
+export const memberSummaryAvatars = style({
+  display: 'inline-flex',
+  alignItems: 'center',
+  verticalAlign: 'middle',
+  marginInlineEnd: '6px',
+});
+
+export const memberSummaryAvatar = style({
+  display: 'inline-flex',
+  borderRadius: '50%',
+  boxShadow: `0 0 0 2px ${vars.color.bgSecondary}`,
+  marginInlineStart: '-5px',
+  ':first-child': { marginInlineStart: 0 },
+});
+
+globalStyle(`${memberSummaryAvatar} > * > *`, {
+  width: chatSize(1.05),
+  height: chatSize(1.05),
+  fontSize: chatSize(0.5),
+});
+
+export const memberSummaryToggle = style({
+  font: 'inherit',
+  fontStyle: 'normal',
+  fontWeight: 500,
+  color: vars.color.accent,
+  background: 'none',
+  border: 'none',
+  padding: '0 2px',
+  margin: 0,
+  marginInlineStart: 'auto',
+  flexShrink: 0,
+  whiteSpace: 'nowrap',
   cursor: 'pointer',
   selectors: {
     '&:hover': {

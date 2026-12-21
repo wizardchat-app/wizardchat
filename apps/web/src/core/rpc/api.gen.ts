@@ -591,6 +591,11 @@ export type Member = {
   isInvite: boolean;
 };
 
+export type MemberChange = { kind: MemberChangeKind; count: number };
+
+export type MemberChangeKind =
+  'joined' | 'left' | 'kicked' | 'banned' | 'changedName' | 'changedAvatar';
+
 /**
  * Someone in a room in a given state, for the ban and knock lists
  */
@@ -601,6 +606,8 @@ export type MemberEntry = {
   reason: string | null;
 };
 
+export type MemberRef = { userId: string; name: string | null; avatarUrl: string | null };
+
 export type MemberRole = {
   level: number | null;
   name: string | null;
@@ -608,6 +615,28 @@ export type MemberRole = {
   exact: boolean;
   color: string | null;
   icon: RoleIcon | null;
+};
+
+/**
+ * A run of membership and profile changes shown as one line
+ */
+export type MemberSummary = {
+  /**
+   * People with the same changes together, in the order they first appear
+   */
+  parts: Array<MemberSummaryPart>;
+  /**
+   * How many events the run has
+   */
+  count: number;
+};
+
+export type MemberSummaryPart = {
+  users: Array<MemberRef>;
+  /**
+   * In order, repeats of one change counted together
+   */
+  changes: Array<MemberChange>;
 };
 
 export type MentionRule = 'user' | 'room';
@@ -1599,6 +1628,15 @@ export type TimelineEntry =
        * Continues the message above: same sender within a few minutes, so no name or avatar
        */
       grouped: boolean;
+      /**
+       * Set on each of a run of membership and profile changes shown collapsed: the id of the
+       * run's first entry
+       */
+      memberGroup: string | null;
+      /**
+       * Set on a run's first entry: what the run is about, for its summary line
+       */
+      memberSummary: MemberSummary | null;
     }
   | { kind: 'dateDivider'; id: string; timestamp: number }
   | { kind: 'readMarker'; id: string }

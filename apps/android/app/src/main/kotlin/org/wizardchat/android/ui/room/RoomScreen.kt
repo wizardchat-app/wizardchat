@@ -267,6 +267,7 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
     var canReact by remember { mutableStateOf(true) }
     var canRedactOwn by remember { mutableStateOf(true) }
     var replacementRoom by remember { mutableStateOf<String?>(null) }
+    var predecessorRoom by remember { mutableStateOf<String?>(null) }
     var reporting by remember { mutableStateOf<ChatEntry?>(null) }
     var deleting by remember { mutableStateOf<ChatEntry?>(null) }
     var forwarding by remember { mutableStateOf<ChatEntry?>(null) }
@@ -313,10 +314,28 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
     }
     val fillsScreen by remember { derivedStateOf { listState.canScrollForward || listState.canScrollBackward } }
 
+    var expandedGroups by remember(room.id) { mutableStateOf(emptySet<String>()) }
+    val shownEntries by remember(timeline) {
+        derivedStateOf {
+            val entries = timeline.entries
+            val heads = entries.mapNotNullTo(HashSet()) { e -> e.id.takeIf { e.memberSummary != null && e.memberGroup == it } }
+            if (heads.isEmpty()) {
+                entries
+            } else {
+                entries.filter { e -> e.memberGroup.let { it == null || it == e.id || it !in heads || it in expandedGroups } }
+            }
+        }
+    }
+
     /** Index in the reversed list of an entry (0 is the bottom anchor) */
     fun listIndex(id: String): Int? {
-        val index = timeline.entries.indexOfFirst { it.id == id }
-        return if (index < 0) null else 1 + timeline.entries.size - 1 - index
+        val shown = shownEntries
+        var index = shown.indexOfFirst { it.id == id }
+        if (index < 0) {
+            val group = timeline.entries.firstOrNull { it.id == id }?.memberGroup ?: return null
+            index = shown.indexOfFirst { it.id == group }
+        }
+        return if (index < 0) null else 1 + shown.size - 1 - index
     }
 
     suspend fun scrollToNewest(animated: Boolean = true) {
@@ -376,6 +395,7 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
             return
         }
         userScrolledAway = true
+        entry.memberGroup?.let { expandedGroups = expandedGroups + it }
         if (timeline.entries.indexOf(entry) < 15) timeline.paginateBackwards()
         delay(100)
         val target = listIndex(entry.id) ?: return
@@ -409,6 +429,9 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
         canSendMessage = session.canSendMessage(room.id)
         canReact = session.canSendEvent(room.id, "m.reaction")
         canRedactOwn = session.canSendEvent(room.id, "m.room.redaction")
+    }
+    LaunchedEffect(room.id) {
+        predecessorRoom = runCatching { client.roomSettings(room.id) }.getOrNull()?.predecessor
     }
     LaunchedEffect(room.isTombstoned) {
         replacementRoom = if (room.isTombstoned) runCatching { client.roomSettings(room.id) }.getOrNull()?.tombstone?.replacementRoom else null
@@ -568,7 +591,7 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
                 contentPadding = PaddingValues(top = WZ.Space.space4, bottom = WZ.Space.space4),
             ) {
                 item(key = BOTTOM_ID) { Spacer(Modifier.height(0.dp)) }
-                items(timeline.entries.asReversed(), key = { it.id }) { entry ->
+                items(shownEntries.asReversed(), key = { it.id }) { entry ->
                     val highlight by animateColorAsState(
                         if (highlightedId == entry.id) theme.accent.copy(alpha = 0.18f) else Color.Transparent,
                         tween(if (highlightedId == entry.id) WZ.MotionDuration.normal else 600),
@@ -576,8 +599,17 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
                     )
                     Column(Modifier.fillMaxWidth()) {
                         if (entry.id == unreadDividerId) NewMessagesDivider { unreadDividerId = null }
-                        Box(Modifier.background(highlight)) {
-                            TimelineRow(entry, actions, room.isDirect, joinCall)
+                        val summary = entry.memberSummary?.takeIf { entry.memberGroup == entry.id }
+                        val expanded = summary == null || entry.id in expandedGroups
+                        if (summary != null) {
+                            MemberSummaryRow(summary, expanded) {
+                                expandedGroups = if (expanded) expandedGroups - entry.id else expandedGroups + entry.id
+                            }
+                        }
+                        if (expanded) {
+                            Box(Modifier.background(highlight)) {
+                                TimelineRow(entry, actions, room.isDirect, joinCall)
+                            }
                         }
                     }
                 }
@@ -585,7 +617,7 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
                     if (timeline.reachedStart && threadRoot != null) {
                         Spacer(Modifier.height(0.dp))
                     } else if (timeline.reachedStart) {
-                        TimelineStart(room)
+                        TimelineStart(room, predecessorRoom) { navigator.openRoom(it) }
                     } else {
                         // Skeleton rows; history loads as they scroll into view
                         TimelinePlaceholder()
@@ -968,21 +1000,38 @@ private fun PlaceholderRow(first: Float, second: Float) {
 }
 
 @Composable
-private fun TimelineStart(room: RoomSummary) {
-    Column(
-        Modifier.fillMaxWidth().padding(start = WZ.Space.space6, end = WZ.Space.space6, top = WZ.Space.space9, bottom = WZ.Space.space5),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(WZ.Space.space4),
-    ) {
-        Avatar(room.displayName, room.avatarUrl, WZ.SizeAvatar.xl, modifier = Modifier.padding(bottom = WZ.Space.space2), initial = !room.isDirect, id = room.avatarId)
-        Text(
-            room.title,
-            style = wizardFont(WZ.FontSize.xxl, FontWeight.Bold),
-            fontStyle = if (room.isEmpty) FontStyle.Italic else null,
-            color = theme.textPrimary,
-            textAlign = TextAlign.Center,
-        )
-        Text(tr("timeline.thisIsTheStart"), style = wizardFont(WZ.FontSize.md), color = theme.textMuted, textAlign = TextAlign.Center)
+private fun TimelineStart(room: RoomSummary, predecessorRoom: String?, onOpenRoom: (String) -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+        if (predecessorRoom != null) {
+            val accent = theme.accent
+            Text(
+                buildAnnotatedString {
+                    append(tr("timeline.roomUpgradedFrom"))
+                    append(" ")
+                    withLink(LinkAnnotation.Clickable("previous-room", TextLinkStyles(SpanStyle(color = accent, fontWeight = FontWeight.SemiBold))) { onOpenRoom(predecessorRoom) }) {
+                        append(tr("timeline.viewOldRoom"))
+                    }
+                },
+                Modifier.fillMaxWidth().padding(start = timelineTextStart(), end = WZ.Space.space4, top = WZ.Space.space4),
+                style = wizardFont(WZ.FontSize.sm),
+                color = theme.textMuted,
+            )
+        }
+        Column(
+            Modifier.fillMaxWidth().padding(start = WZ.Space.space6, end = WZ.Space.space6, top = WZ.Space.space9, bottom = WZ.Space.space5),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(WZ.Space.space4),
+        ) {
+            Avatar(room.displayName, room.avatarUrl, WZ.SizeAvatar.xl, modifier = Modifier.padding(bottom = WZ.Space.space2), initial = !room.isDirect, id = room.avatarId)
+            Text(
+                room.title,
+                style = wizardFont(WZ.FontSize.xxl, FontWeight.Bold),
+                fontStyle = if (room.isEmpty) FontStyle.Italic else null,
+                color = theme.textPrimary,
+                textAlign = TextAlign.Center,
+            )
+            Text(tr("timeline.thisIsTheStart"), style = wizardFont(WZ.FontSize.md), color = theme.textMuted, textAlign = TextAlign.Center)
+        }
     }
 }
 
@@ -1008,7 +1057,20 @@ private fun TimelineRow(entry: ChatEntry, actions: MessageActions, isPrivateRoom
             )
             HorizontalDivider(Modifier.weight(1f), thickness = 1.dp, color = theme.border)
         }
-        is ChatEntry.Kind.System -> Row(
+        is ChatEntry.Kind.System -> InlineAvatarText(
+            buildAnnotatedString {
+                append(kind.text)
+                kind.links.forEach { link ->
+                    addLink(
+                        LinkAnnotation.Clickable("profile", TextLinkStyles(SpanStyle(color = theme.textMuted, textDecoration = TextDecoration.None))) {
+                            actions.openProfile(link.userId)
+                        },
+                        link.start,
+                        link.end,
+                    )
+                }
+            },
+            listOfNotNull(kind.userId?.let { InlineAvatar(kind.name ?: it, kind.avatarUrl, it) }),
             Modifier
                 .fillMaxWidth()
                 .then(
@@ -1018,38 +1080,9 @@ private fun TimelineRow(entry: ChatEntry, actions: MessageActions, isPrivateRoom
                         Modifier
                     },
                 )
-                .padding(horizontal = WZ.Space.space9, vertical = WZ.Space.space1),
-            horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            kind.userId?.let { userId ->
-                Avatar(
-                    kind.name ?: userId,
-                    kind.avatarUrl,
-                    WZ.SizeAvatar.xs,
-                    modifier = Modifier.clickable { actions.openProfile(userId) },
-                    id = userId,
-                )
-            }
-            Text(
-                buildAnnotatedString {
-                    append(kind.text)
-                    kind.links.forEach { link ->
-                        addLink(
-                            LinkAnnotation.Clickable("profile", TextLinkStyles(SpanStyle(color = theme.textMuted, textDecoration = TextDecoration.None))) {
-                                actions.openProfile(link.userId)
-                            },
-                            link.start,
-                            link.end,
-                        )
-                    }
-                },
-                Modifier.weight(1f, fill = false),
-                style = wizardFont(WZ.FontSize.sm),
-                color = theme.textMuted,
-                textAlign = TextAlign.Center,
-            )
-        }
+                .padding(start = timelineTextStart(), end = WZ.Space.space6, top = WZ.Space.space1, bottom = WZ.Space.space1),
+            onAvatarClick = actions.openProfile,
+        )
         is ChatEntry.Kind.Call -> CallRow(kind.call, actions.roomId, joinCall, actions.openProfile)
         else -> MessageRow(entry, actions, isPrivateRoom)
     }

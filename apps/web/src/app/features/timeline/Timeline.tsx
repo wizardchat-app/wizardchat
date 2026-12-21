@@ -55,6 +55,7 @@ import { toggleReaction } from './message/reactions';
 import { editStateFor, publishTimelineEntries } from './message/editNavigation';
 import { TimelineEntriesContext, entryBody, entryEventId, type EventEntry } from './message/entry';
 import { useLoadedMembers } from './message/members';
+import { MemberSummaryCollapse, MemberSummaryLine } from './message/memberSummary';
 import { RoomMediaViewerProvider } from './message/RoomMediaViewer';
 import { Composer } from './composer';
 import { RoomHeader } from './RoomHeader';
@@ -74,6 +75,7 @@ const PAGINATION_LIMIT = 80;
 const MAX_EMPTY_REFILLS = 5;
 const STICK_TO_BOTTOM_PX = 4;
 const EMPTY_SEARCH_ITEMS: TimelineItem[] = [];
+const NO_EXPANDED_GROUPS: ReadonlySet<string> = new Set();
 
 function UnreadDivider({ onDismiss, label }: { onDismiss: () => void; label: string }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -134,6 +136,24 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
 
   const atBottomRef = useRef(true);
 
+  const [expandedGroups, setExpandedGroups] = useState<{
+    roomId: string;
+    ids: ReadonlySet<string>;
+  }>({ roomId, ids: new Set() });
+  const expandedMemberGroups =
+    expandedGroups.roomId === roomId ? expandedGroups.ids : NO_EXPANDED_GROUPS;
+  const setMemberGroupExpanded = useCallback(
+    (groupId: string, expand: boolean) => {
+      setExpandedGroups((prev) => {
+        const ids = new Set(prev.roomId === roomId ? prev.ids : []);
+        if (expand) ids.add(groupId);
+        else ids.delete(groupId);
+        return { roomId, ids };
+      });
+    },
+    [roomId]
+  );
+
   const {
     timeline,
     entries,
@@ -168,6 +188,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
     },
     optimisticRedactedIds,
     optimisticEditBodies,
+    expandedMemberGroups,
     isAtBottom: () => atBottomRef.current,
     isAtScrollEnd: () => {
       const el = scrollRef.current;
@@ -883,6 +904,11 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
       !isSearching && !!firstUnreadEventId && itemContainsEvent(timelineItem, firstUnreadEventId);
     const isLive = liveIdsRef.current.has(timelineItem.event.id);
     const isFlashing = flashEventId === eventId;
+    const memberSummary =
+      !isSearching && timelineItem.event.memberGroup === timelineItem.event.id
+        ? timelineItem.event.memberSummary
+        : null;
+    const memberGroupExpanded = expandedMemberGroups.has(timelineItem.event.id);
 
     const receiptUsers = receiptMap.get(eventId) ?? EMPTY_RECEIPTS;
 
@@ -954,9 +980,25 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
             label={t('timeline.unreadMessages')}
           />
         )}
-        <DecryptionGate event={timelineItem.event}>
-          {() => <Message {...messageProps} />}
-        </DecryptionGate>
+        {memberSummary && !memberGroupExpanded ? (
+          <MemberSummaryLine
+            summary={memberSummary}
+            client={client}
+            roomId={roomId}
+            onExpand={() => setMemberGroupExpanded(timelineItem.event.id, true)}
+          />
+        ) : (
+          <>
+            {memberSummary && (
+              <MemberSummaryCollapse
+                onCollapse={() => setMemberGroupExpanded(timelineItem.event.id, false)}
+              />
+            )}
+            <DecryptionGate event={timelineItem.event}>
+              {() => <Message {...messageProps} />}
+            </DecryptionGate>
+          </>
+        )}
       </div>
     );
   };

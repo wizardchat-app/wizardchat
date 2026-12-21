@@ -38,6 +38,7 @@ import org.wizardchat.core.ListDiff
 import org.wizardchat.core.MediaInfo
 import org.wizardchat.core.MediaSource
 import org.wizardchat.core.Member
+import org.wizardchat.core.MemberSummary
 import org.wizardchat.core.Mentions
 import org.wizardchat.core.MessageKind
 import org.wizardchat.core.Reaction
@@ -87,6 +88,8 @@ data class ChatEntry(
     val galleryItems: List<ChatEntry> = emptyList(),
     val thread: ThreadSummaryView? = null,
     val linkPreviews: List<UrlPreview>? = null,
+    val memberGroup: String? = null,
+    val memberSummary: MemberSummary? = null,
 ) {
     data class SystemLink(val start: Int, val end: Int, val userId: String)
 
@@ -934,6 +937,8 @@ class TimelineModel(
                 isForwarded = event.forwarded,
                 isGrouped = event.grouped,
                 linkPreviews = event.linkPreviews,
+                memberGroup = event.memberGroup,
+                memberSummary = event.memberSummary,
                 reactions = reactionGroups(event.group?.reactions ?: event.reactions),
                 galleryItems = event.group?.images?.map { groupedImage(it, event, ownUserId) } ?: emptyList(),
             ).addReceipts(event.group?.readBy ?: event.readBy, ownUserId)

@@ -10,6 +10,8 @@ use crate::{
 
 const GAP_MS: u64 = 5 * 60 * 1000;
 
+const MEMBER_RUN: usize = 3;
+
 const JOIN_LEAVE_CHANGES: [&str; 5] = [
     "Joined",
     "InvitationAccepted",
@@ -75,6 +77,55 @@ pub struct GroupedImage {
     pub read_by: Vec<ReadReceiptView>,
 }
 
+/// A run of membership and profile changes shown as one line
+#[derive(Clone, Debug, Serialize)]
+#[cfg_attr(feature = "typegen", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct MemberSummary {
+    /// People with the same changes together, in the order they first appear
+    pub parts: Vec<MemberSummaryPart>,
+    /// How many events the run has
+    pub count: u32,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[cfg_attr(feature = "typegen", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct MemberSummaryPart {
+    pub users: Vec<MemberRef>,
+    /// In order, repeats of one change counted together
+    pub changes: Vec<MemberChange>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[cfg_attr(feature = "typegen", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct MemberRef {
+    pub user_id: String,
+    pub name: Option<String>,
+    pub avatar_url: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "typegen", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct MemberChange {
+    pub kind: MemberChangeKind,
+    pub count: u32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "typegen", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub enum MemberChangeKind {
+    Joined,
+    Left,
+    Kicked,
+    Banned,
+    ChangedName,
+    ChangedAvatar,
+}
+
 /// One row to show: the entry at `index`, with `members` (indices) when it is an image group
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Row {
@@ -84,6 +135,10 @@ pub(crate) struct Row {
     pub grouped: bool,
     /// Entries not shown on their own whose read receipts this row shows
     pub receipts: Vec<usize>,
+    /// The first entry of the run of membership changes this row is in
+    pub member_group: Option<usize>,
+    /// On a run's first row: every entry of the run
+    pub summary: Vec<usize>,
 }
 
 /// What a sent row was, to tell what changed
@@ -93,6 +148,8 @@ pub(crate) struct RowKey {
     pub members: Vec<String>,
     pub grouped: bool,
     pub receipts: Vec<String>,
+    pub member_group: Option<String>,
+    pub summary: Vec<String>,
 }
 
 fn is_hidden(entry: &TimelineEntry, display: &TimelineDisplay) -> bool {
@@ -242,6 +299,8 @@ pub(crate) fn key_of(entries: &[TimelineEntry], row: &Row) -> RowKey {
         members: ids(&row.members),
         grouped: row.grouped,
         receipts: ids(&row.receipts),
+        member_group: row.member_group.map(|i| id_of(&entries[i]).to_owned()),
+        summary: ids(&row.summary),
     }
 }
 
@@ -358,6 +417,143 @@ pub(crate) fn finish(
     shown
 }
 
+fn is_member_change(entry: &TimelineEntry) -> bool {
+    matches!(
+        entry,
+        TimelineEntry::Event {
+            content: EntryContent::Membership { .. } | EntryContent::ProfileChange { .. },
+            ..
+        }
+    )
+}
+
+/// Marks runs of at least three membership and profile changes in a row, which the apps show as
+/// one summary line
+pub(crate) fn group_members(entries: &[TimelineEntry], mut rows: Vec<Row>) -> Vec<Row> {
+    let mut start = 0;
+    while start < rows.len() {
+        let mut end = start;
+        while end < rows.len() && is_member_change(&entries[rows[end].index]) {
+            end += 1;
+        }
+        if end - start >= MEMBER_RUN {
+            let first = rows[start].index;
+            rows[start].summary = rows[start..end].iter().map(|row| row.index).collect();
+            for row in &mut rows[start..end] {
+                row.member_group = Some(first);
+            }
+        }
+        start = end.max(start + 1);
+    }
+    rows
+}
+
+fn member_changes(content: &EntryContent) -> Option<(MemberRef, Vec<MemberChangeKind>)> {
+    match content {
+        EntryContent::Membership {
+            user_id,
+            display_name,
+            avatar_url,
+            change,
+            ..
+        } => {
+            let kind = match change.as_deref()? {
+                "Joined" | "InvitationAccepted" => MemberChangeKind::Joined,
+                "Left" => MemberChangeKind::Left,
+                "Kicked" => MemberChangeKind::Kicked,
+                "KickedAndBanned" => MemberChangeKind::Banned,
+                _ => return None,
+            };
+            let who = MemberRef {
+                user_id: user_id.clone(),
+                name: display_name.clone(),
+                avatar_url: avatar_url.clone(),
+            };
+            Some((who, vec![kind]))
+        }
+        EntryContent::ProfileChange {
+            user_id,
+            name_changed,
+            new_name,
+            avatar_changed,
+            display_name,
+            avatar_url,
+            ..
+        } => {
+            let kinds = [
+                (*name_changed, MemberChangeKind::ChangedName),
+                (*avatar_changed, MemberChangeKind::ChangedAvatar),
+            ]
+            .into_iter()
+            .filter_map(|(changed, kind)| changed.then_some(kind))
+            .collect();
+            let who = MemberRef {
+                user_id: user_id.clone(),
+                name: new_name.clone().or_else(|| display_name.clone()),
+                avatar_url: avatar_url.clone(),
+            };
+            Some((who, kinds))
+        }
+        _ => None,
+    }
+}
+
+fn summarize(entries: &[TimelineEntry], run: &[usize]) -> MemberSummary {
+    let mut people: Vec<(MemberRef, Vec<MemberChange>)> = vec![];
+    for &index in run {
+        let TimelineEntry::Event { content, .. } = &entries[index] else {
+            continue;
+        };
+        let Some((who, kinds)) = member_changes(content) else {
+            continue;
+        };
+        let person = match people.iter().position(|(p, _)| p.user_id == who.user_id) {
+            Some(found) => found,
+            None => {
+                people.push((
+                    MemberRef {
+                        user_id: who.user_id.clone(),
+                        name: None,
+                        avatar_url: None,
+                    },
+                    vec![],
+                ));
+                people.len() - 1
+            }
+        };
+        let (known, changes) = &mut people[person];
+        if who.name.is_some() {
+            known.name = who.name;
+        }
+        if who.avatar_url.is_some() {
+            known.avatar_url = who.avatar_url;
+        }
+        for kind in kinds {
+            match changes.last_mut() {
+                Some(last) if last.kind == kind => last.count += 1,
+                _ => changes.push(MemberChange { kind, count: 1 }),
+            }
+        }
+    }
+    let mut parts: Vec<MemberSummaryPart> = vec![];
+    for (who, changes) in people {
+        if changes.is_empty() {
+            continue;
+        }
+        match parts.iter_mut().find(|part| part.changes == changes) {
+            Some(part) => part.users.push(who),
+            None => parts.push(MemberSummaryPart {
+                users: vec![who],
+                changes,
+            }),
+        }
+    }
+    MemberSummary {
+        parts,
+        count: u32::try_from(run.len()).unwrap_or(u32::MAX),
+    }
+}
+
 fn merged_reactions<'a>(all: impl Iterator<Item = &'a Reaction>) -> Vec<Reaction> {
     let mut merged: Vec<Reaction> = vec![];
     for reaction in all {
@@ -408,10 +604,16 @@ pub(crate) fn row_entry(entries: &[TimelineEntry], row: &Row) -> TimelineEntry {
         .cloned()
         .collect();
     if let TimelineEntry::Event {
-        grouped, read_by, ..
+        grouped,
+        read_by,
+        member_group,
+        member_summary,
+        ..
     } = &mut entry
     {
         *grouped = row.grouped;
+        *member_group = row.member_group.map(|i| id_of(&entries[i]).to_owned());
+        *member_summary = (!row.summary.is_empty()).then(|| summarize(entries, &row.summary));
         if !content {
             read_by.clear();
         }
@@ -514,7 +716,8 @@ pub(crate) fn row_diffs(
         let changed = before != now
             || touched.contains(&now.id)
             || now.members.iter().any(|id| touched.contains(id))
-            || now.receipts.iter().any(|id| touched.contains(id));
+            || now.receipts.iter().any(|id| touched.contains(id))
+            || now.summary.iter().any(|id| touched.contains(id));
         if changed {
             diffs.push(ListDiff::Set {
                 index,
@@ -542,6 +745,7 @@ mod tests {
     use crate::{content::ReplyPreview, timeline::ThreadSummaryView};
 
     const MIN: u64 = 60 * 1000;
+    const DAY: u64 = 24 * 60 * MIN;
 
     fn media(caption: Option<&str>) -> MediaInfo {
         MediaInfo {
@@ -589,6 +793,8 @@ mod tests {
             link_previews: None,
             group: None,
             grouped: false,
+            member_group: None,
+            member_summary: None,
         }
     }
 
@@ -1233,5 +1439,246 @@ mod tests {
         let touched = HashSet::from(["s".to_owned()]);
         let diffs = row_diffs(&old, &after, &rows, &touched);
         assert!(matches!(diffs.as_slice(), [ListDiff::Set { index: 0, .. }]));
+    }
+
+    fn member(id: &str, user: &str, change: &str) -> TimelineEntry {
+        event(
+            id,
+            user,
+            0,
+            EntryContent::Membership {
+                user_id: user.into(),
+                display_name: Some(user.trim_start_matches('@').into()),
+                avatar_url: None,
+                change: Some(change.into()),
+                reason: None,
+            },
+        )
+    }
+
+    fn avatar(id: &str, user: &str) -> TimelineEntry {
+        event(
+            id,
+            user,
+            0,
+            EntryContent::ProfileChange {
+                user_id: user.into(),
+                name_changed: false,
+                old_name: None,
+                new_name: None,
+                avatar_changed: true,
+                display_name: None,
+                avatar_url: Some(format!("mxc://x/{id}")),
+            },
+        )
+    }
+
+    fn with_profiles() -> TimelineDisplay {
+        TimelineDisplay {
+            show_profile_changes: true,
+            ..on()
+        }
+    }
+
+    fn member_rows(entries: &[TimelineEntry], display: &TimelineDisplay) -> Vec<Row> {
+        group_members(entries, finish(entries, layout(entries, display), display))
+    }
+
+    fn groups(
+        entries: &[TimelineEntry],
+        display: &TimelineDisplay,
+    ) -> Vec<(String, Option<String>)> {
+        member_rows(entries, display)
+            .iter()
+            .map(|row| {
+                let key = key_of(entries, row);
+                (key.id, key.member_group)
+            })
+            .collect()
+    }
+
+    fn summary_of(entries: &[TimelineEntry], display: &TimelineDisplay) -> MemberSummary {
+        member_rows(entries, display)
+            .iter()
+            .find_map(|row| match row_entry(entries, row) {
+                TimelineEntry::Event { member_summary, .. } => member_summary,
+                _ => None,
+            })
+            .expect("a summary")
+    }
+
+    type SummaryPart<'a> = (Vec<&'a str>, Vec<(MemberChangeKind, u32)>);
+
+    fn g(id: &str, group: Option<&str>) -> (String, Option<String>) {
+        (id.into(), group.map(Into::into))
+    }
+
+    #[test]
+    fn three_member_changes_in_a_row_group() {
+        let entries = [
+            text("t", "@a:x", 0),
+            member("1", "@b:x", "Joined"),
+            member("2", "@c:x", "Joined"),
+            member("3", "@d:x", "Left"),
+            text("u", "@a:x", MIN),
+        ];
+        assert_eq!(
+            groups(&entries, &on()),
+            [
+                g("t", None),
+                g("1", Some("1")),
+                g("2", Some("1")),
+                g("3", Some("1")),
+                g("u", None),
+            ]
+        );
+    }
+
+    #[test]
+    fn two_member_changes_stay_apart() {
+        let entries = [
+            member("1", "@b:x", "Joined"),
+            member("2", "@c:x", "Joined"),
+            text("t", "@a:x", 0),
+            member("3", "@d:x", "Joined"),
+        ];
+        assert!(groups(&entries, &on())
+            .iter()
+            .all(|(_, group)| group.is_none()));
+    }
+
+    #[test]
+    fn dividers_split_a_run_and_the_read_marker_moves_past_it() {
+        let entries = [
+            member("1", "@b:x", "Joined"),
+            member("2", "@c:x", "Joined"),
+            divider("d", DAY),
+            member("3", "@d:x", "Joined"),
+            member("4", "@e:x", "Joined"),
+            marker(),
+            member("5", "@f:x", "Joined"),
+            text("t", "@a:x", DAY),
+        ];
+        assert_eq!(
+            groups(&entries, &on()),
+            [
+                g("1", None),
+                g("2", None),
+                g("d", None),
+                g("3", Some("3")),
+                g("4", Some("3")),
+                g("5", Some("3")),
+                g("m", None),
+                g("t", None),
+            ]
+        );
+    }
+
+    #[test]
+    fn hidden_events_neither_count_nor_split() {
+        let entries = [
+            member("1", "@b:x", "Joined"),
+            avatar("p", "@b:x"),
+            member("2", "@c:x", "Joined"),
+            state("s", 0),
+            member("3", "@d:x", "Joined"),
+        ];
+        assert_eq!(
+            groups(&entries, &on()),
+            [g("1", Some("1")), g("2", Some("1")), g("3", Some("1"))]
+        );
+        let profiles_off_joins_off = TimelineDisplay {
+            show_join_leave: false,
+            ..on()
+        };
+        assert!(groups(&entries, &profiles_off_joins_off).is_empty());
+    }
+
+    #[test]
+    fn summary_puts_people_with_the_same_changes_together() {
+        let entries = [
+            member("1", "@b:x", "Joined"),
+            member("2", "@c:x", "Joined"),
+            member("3", "@d:x", "Joined"),
+            member("4", "@d:x", "Left"),
+            avatar("5", "@e:x"),
+            avatar("6", "@e:x"),
+            member("7", "@f:x", "KickedAndBanned"),
+        ];
+        let summary = summary_of(&entries, &with_profiles());
+        assert_eq!(summary.count, 7);
+        let parts: Vec<SummaryPart> = summary
+            .parts
+            .iter()
+            .map(|part| {
+                (
+                    part.users.iter().map(|u| u.user_id.as_str()).collect(),
+                    part.changes.iter().map(|c| (c.kind, c.count)).collect(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            parts,
+            [
+                (vec!["@b:x", "@c:x"], vec![(MemberChangeKind::Joined, 1)]),
+                (
+                    vec!["@d:x"],
+                    vec![(MemberChangeKind::Joined, 1), (MemberChangeKind::Left, 1)]
+                ),
+                (vec!["@e:x"], vec![(MemberChangeKind::ChangedAvatar, 2)]),
+                (vec!["@f:x"], vec![(MemberChangeKind::Banned, 1)]),
+            ]
+        );
+        assert_eq!(
+            summary.parts[2].users[0].avatar_url.as_deref(),
+            Some("mxc://x/6")
+        );
+    }
+
+    #[test]
+    fn only_the_first_row_carries_the_summary() {
+        let entries = [
+            member("1", "@b:x", "Joined"),
+            member("2", "@c:x", "Joined"),
+            member("3", "@d:x", "Joined"),
+        ];
+        let summaries: Vec<bool> = member_rows(&entries, &on())
+            .iter()
+            .map(|row| {
+                matches!(
+                    row_entry(&entries, row),
+                    TimelineEntry::Event {
+                        member_summary: Some(_),
+                        ..
+                    }
+                )
+            })
+            .collect();
+        assert_eq!(summaries, [true, false, false]);
+    }
+
+    #[test]
+    fn a_member_joining_a_run_resends_its_rows() {
+        let before = [member("1", "@b:x", "Joined"), member("2", "@c:x", "Joined")];
+        let after = [
+            member("1", "@b:x", "Joined"),
+            member("2", "@c:x", "Joined"),
+            member("3", "@d:x", "Joined"),
+        ];
+        let old: Vec<RowKey> = member_rows(&before, &on())
+            .iter()
+            .map(|r| key_of(&before, r))
+            .collect();
+        let rows = member_rows(&after, &on());
+        let diffs = row_diffs(&old, &after, &rows, &HashSet::new());
+        let sets = diffs
+            .iter()
+            .filter(|d| matches!(d, ListDiff::Set { .. }))
+            .count();
+        let inserts = diffs
+            .iter()
+            .filter(|d| matches!(d, ListDiff::Insert { .. }))
+            .count();
+        assert_eq!((sets, inserts), (2, 1));
     }
 }

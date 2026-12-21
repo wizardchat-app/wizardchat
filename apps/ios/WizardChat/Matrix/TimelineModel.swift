@@ -22,6 +22,11 @@ struct ChatEntry: Identifiable {
         let spans: [SystemSpan]
     }
 
+    struct MemberRunSummary {
+        let text: String
+        let users: [MemberRef]
+    }
+
     enum Kind {
         case message(body: String, isEmote: Bool, isNotice: Bool)
         case image(MediaContent)
@@ -182,6 +187,8 @@ struct ChatEntry: Identifiable {
     var galleryItems: [ChatEntry] = []
     var thread: ThreadSummaryView?
     var linkPreviews: [UrlPreview]?
+    var memberGroup: String?
+    var memberSummary: MemberRunSummary?
 
     var summary: String {
         switch kind {
@@ -818,12 +825,41 @@ final class TimelineModel: ObservableObject {
         entry.isForwarded = event.forwarded
         entry.isGrouped = event.grouped
         entry.linkPreviews = event.linkPreviews
+        entry.memberGroup = event.memberGroup
+        entry.memberSummary = event.memberSummary.map(Self.memberRunSummary)
         entry.reactions = Self.reactionGroups(event.group?.reactions ?? event.reactions)
         entry.addReceipts(event.group?.readBy ?? event.readBy, ownUserId: ownUserId)
         if let group = event.group {
             entry.galleryItems = group.images.map { Self.groupedImage($0, of: event, ownUserId: ownUserId) }
         }
         return entry
+    }
+
+    private static func memberRunSummary(_ summary: MemberSummary) -> ChatEntry.MemberRunSummary {
+        var seen = Set<String>()
+        let users = summary.parts.flatMap(\.users).filter { seen.insert($0.userId).inserted }
+        let text = summary.parts.map { part in
+            L10n.format("timeline.memberSummary.part", memberNames(part.users), memberChanges(part.changes, many: part.users.count > 1))
+        }.joined(separator: ", ")
+        return .init(text: text, users: users)
+    }
+
+    private static func memberNames(_ users: [MemberRef]) -> String {
+        let names = users.map { $0.name ?? $0.userId }
+        switch names.count {
+        case 0: return ""
+        case 1: return names[0]
+        case 2: return L10n.format("timeline.memberSummary.pair", names[0], names[1])
+        default: return L10n.format("timeline.memberSummary.others", names[0], names.count - 1)
+        }
+    }
+
+    private static func memberChanges(_ changes: [MemberChange], many: Bool) -> String {
+        let group = many ? "many" : "one"
+        let phrases = changes.map { L10n.format("timeline.memberSummary.\(group).\($0.kind.rawValue)", $0.count) }
+        guard let last = phrases.last else { return "" }
+        guard phrases.count > 1 else { return last }
+        return L10n.format("timeline.memberSummary.pair", phrases.dropLast().joined(separator: ", "), last)
     }
 
     private static func reactionGroups(_ reactions: [Reaction]) -> [ChatEntry.ReactionGroup] {

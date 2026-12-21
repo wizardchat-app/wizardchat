@@ -80,7 +80,10 @@ pub use extras::{ThreadInfo, ThreadPage, UrlPreview};
 pub use features::{
     EmojiPack, Notification, NotificationKind, PackImage, RedactedEvent, SearchHit,
 };
-pub use image_groups::{GroupedImage, ImageGroup, TimelineDisplay};
+pub use image_groups::{
+    GroupedImage, ImageGroup, MemberChange, MemberChangeKind, MemberRef, MemberSummary,
+    MemberSummaryPart, TimelineDisplay,
+};
 pub use link_previews::LinkPreviewChoice;
 #[cfg(not(target_arch = "wasm32"))]
 pub use media_stream::MediaStream;

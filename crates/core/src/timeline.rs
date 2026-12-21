@@ -29,7 +29,7 @@ use serde::Serialize;
 
 use crate::{
     content::{content_of, reply_preview, EntryContent, ReplyPreview},
-    image_groups::{self, ImageGroup, RowKey, TimelineDisplay},
+    image_groups::{self, ImageGroup, MemberSummary, RowKey, TimelineDisplay},
     room_admin::FORWARDED_KEY,
     Error, ListDiff, Result, WizardClient,
 };
@@ -77,6 +77,11 @@ pub enum TimelineEntry {
         group: Option<ImageGroup>,
         /// Continues the message above: same sender within a few minutes, so no name or avatar
         grouped: bool,
+        /// Set on each of a run of membership and profile changes shown collapsed: the id of the
+        /// run's first entry
+        member_group: Option<String>,
+        /// Set on a run's first entry: what the run is about, for its summary line
+        member_summary: Option<MemberSummary>,
     },
     DateDivider {
         id: String,
@@ -315,6 +320,8 @@ fn event_entry(
         link_previews,
         group: None,
         grouped: false,
+        member_group: None,
+        member_summary: None,
     }
 }
 
@@ -1313,7 +1320,12 @@ impl RoomTimeline {
         } else {
             image_groups::plain_layout(flat)
         };
-        image_groups::finish(flat, rows, display)
+        let rows = image_groups::finish(flat, rows, display);
+        if grouping {
+            image_groups::group_members(flat, rows)
+        } else {
+            rows
+        }
     }
 
     /// What the app shows, so images are grouped to match

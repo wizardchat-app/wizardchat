@@ -76,6 +76,8 @@ struct RoomView: View {
     @State private var canReact = true
     @State private var canRedactOwn = true
     @State private var replacementRoom: String?
+    @State private var predecessorRoom: String?
+    @State private var openedPredecessor: RoomSummary?
     @State private var reporting: ChatEntry?
     @State private var deleting: ChatEntry?
     @State private var reportReason = ""
@@ -94,6 +96,7 @@ struct RoomView: View {
     @State private var profileUserId: String?
     @State private var highlightedId: String?
     @State private var unreadDividerId: String?
+    @State private var expandedMemberGroups: Set<String> = []
 
     private static let bottomId = "timeline-bottom"
 
@@ -178,7 +181,7 @@ struct RoomView: View {
                     .onChange(of: timeline.entries.last?.id) { previousId, lastId in
                         guard lastId != nil, positioned else { return }
                         if !timeline.isLive {
-                            if let previousId { proxy.scrollTo(previousId, anchor: .top) }
+                            if let previousId { proxy.scrollTo(visibleId(previousId), anchor: .top) }
                             return
                         }
                         // Unless you scrolled up to read, follow new messages (the list can keep
@@ -310,6 +313,9 @@ struct RoomView: View {
         .navigationDestination(item: $openThread) { root in
             RoomView(room: room, client: timeline.client, threadRoot: root.id)
         }
+        .navigationDestination(item: $openedPredecessor) { old in
+            RoomView(room: old, client: timeline.client).id(old.id)
+        }
         .sheet(isPresented: $showThreads) {
             ThreadListView(room: room, client: timeline.client, unreads: threadUnreads) { root in
                 showThreads = false
@@ -385,6 +391,9 @@ struct RoomView: View {
         .task(id: room.isTombstoned) {
             guard room.isTombstoned else { replacementRoom = nil; return }
             replacementRoom = (try? await timeline.client.roomSettings(roomId: room.id))?.tombstone?.replacementRoom
+        }
+        .task(id: room.id) {
+            predecessorRoom = (try? await timeline.client.roomSettings(roomId: room.id))?.predecessor
         }
         .task { await timeline.start() }
         .onChange(of: prefs.groupImages, initial: true) { _, group in timeline.groupImages = group }
@@ -534,11 +543,24 @@ struct RoomView: View {
                 Color.clear
                     .frame(height: WZ.Space.space0)
                     .id(Self.bottomId)
-                ForEach(timeline.entries.reversed()) { entry in
+                ForEach(timelineRows) { entry in
                     VStack(spacing: WZ.Space.space0) {
                         if entry.id == unreadDividerId { NewMessagesDivider { unreadDividerId = nil } }
-                        TimelineRow(entry: entry, actions: actions, isPrivateRoom: room.isDirect)
-                            .background(highlightedId == entry.id ? theme.accent.opacity(0.18) : .clear)
+                        if let summary = entry.memberSummary, let group = entry.memberGroup {
+                            let expanded = expandedMemberGroups.contains(group)
+                            MemberRunRow(summary: summary, expanded: expanded) {
+                                withAnimation(.easeOut(duration: WZ.MotionDuration.normal)) {
+                                    if expanded { expandedMemberGroups.remove(group) } else { expandedMemberGroups.insert(group) }
+                                }
+                            }
+                            if expanded {
+                                TimelineRow(entry: entry, actions: actions, isPrivateRoom: room.isDirect)
+                                    .background(highlightedId == entry.id ? theme.accent.opacity(0.18) : .clear)
+                            }
+                        } else {
+                            TimelineRow(entry: entry, actions: actions, isPrivateRoom: room.isDirect)
+                                .background(highlightedId == entry.id ? theme.accent.opacity(0.18) : .clear)
+                        }
                     }
                         .flippedVertically()
                         .modifier(MessageContextMenu(entry: entry, actions: actions))
@@ -548,7 +570,12 @@ struct RoomView: View {
                     if timeline.reachedStart && threadRoot != nil {
                         EmptyView()
                     } else if timeline.reachedStart {
-                        TimelineStart(room: room)
+                        VStack(spacing: WZ.Space.space0) {
+                            if let predecessorRoom {
+                                PredecessorNotice { Task { await openPredecessor(predecessorRoom) } }
+                            }
+                            TimelineStart(room: room)
+                        }
                     } else {
                         // Skeleton rows that load the next page of history only once they
                         // actually scroll into view.
@@ -593,6 +620,47 @@ struct RoomView: View {
         }
     }
 
+    private func openPredecessor(_ roomId: String) async {
+        if session.roomList?.room(id: roomId) != nil {
+            roomOpener.open(roomId, false)
+            return
+        }
+        guard let details = try? await timeline.client.roomDetails(roomId: roomId) else {
+            roomOpener.open(roomId, false)
+            return
+        }
+        let settings = try? await timeline.client.roomSettings(roomId: roomId)
+        openedPredecessor = RoomSummary(
+            id: details.id, name: details.name, avatarUrl: details.avatarUrl, isDirect: details.isDirect,
+            isInvite: false, isFavourite: details.isFavourite, unreadMessages: 0, unreadMentions: 0, unreadThreads: 0,
+            unreadNotifications: 0, markedUnread: false, isVoice: false, isLowPriority: false,
+            isTombstoned: settings?.tombstone != nil, isEncrypted: details.isEncrypted, topic: details.topic,
+            canonicalAlias: details.canonicalAlias, memberCount: details.memberCount, callParticipants: [],
+            inCall: false, inCallElsewhere: false, isSpace: details.isSpace, isKnocked: false, isEmpty: false
+        )
+    }
+
+    private var collapsedMemberGroups: Set<String> {
+        Set(timeline.entries.compactMap { entry in
+            entry.memberSummary == nil ? nil : entry.memberGroup.flatMap { expandedMemberGroups.contains($0) ? nil : $0 }
+        })
+    }
+
+    private var timelineRows: [ChatEntry] {
+        let collapsed = collapsedMemberGroups
+        guard !collapsed.isEmpty else { return timeline.entries.reversed() }
+        return timeline.entries.reversed().filter { entry in
+            guard entry.memberSummary == nil, let group = entry.memberGroup else { return true }
+            return !collapsed.contains(group)
+        }
+    }
+
+    private func visibleId(_ id: String) -> String {
+        guard let group = timeline.entries.first(where: { $0.id == id })?.memberGroup,
+              collapsedMemberGroups.contains(group) else { return id }
+        return group
+    }
+
     private func openAtFirstUnread(_ proxy: ScrollViewProxy) async {
         defer { opening = false }
         guard threadRoot == nil else { return }
@@ -600,7 +668,7 @@ struct RoomView: View {
         guard let id = timeline.openAt, timeline.entries.contains(where: { $0.id == id }) else { return }
         userScrolledAway = true
         try? await Task.sleep(for: .milliseconds(80))
-        proxy.scrollTo(id, anchor: .bottom)
+        proxy.scrollTo(visibleId(id), anchor: .bottom)
     }
 
     private func loadNewer() {
@@ -620,6 +688,7 @@ struct RoomView: View {
             CopyToast.shared.show(String(localized: "timeline.messageNotFound"))
             return
         }
+        if let group = entry.memberGroup { expandedMemberGroups.insert(group) }
         userScrolledAway = true
         try? await Task.sleep(for: .milliseconds(100))
         withAnimation(.easeOut(duration: WZ.MotionDuration.slow)) { proxy.scrollTo(entry.id, anchor: .center) }
@@ -693,6 +762,101 @@ private struct NewMessagesDivider: View {
         }
         .padding(.horizontal, WZ.Space.space6)
         .padding(.vertical, WZ.Space.space3)
+    }
+}
+
+private struct MemberRunRow: View {
+    let summary: ChatEntry.MemberRunSummary
+    let expanded: Bool
+    let toggle: () -> Void
+    @Environment(\.theme) private var theme
+
+    private func caret(up: Bool) -> some View {
+        Text(Image("ph-caret-down-regular"))
+            .font(.system(size: WZ.SizeIcon.xs, weight: .semibold))
+            .rotationEffect(.degrees(up ? 180 : 0))
+    }
+
+    var body: some View {
+        if expanded {
+            Button(action: toggle) {
+                HStack(alignment: .firstTextBaseline, spacing: WZ.Space.space3) {
+                    Text(String(localized: "timeline.memberSummary.collapse"))
+                        .font(.wizard(WZ.FontSize.xs, .semibold))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    caret(up: true)
+                }
+                .foregroundStyle(theme.textMuted)
+                .padding(.leading, InlineAvatarText.leadingInset)
+                .padding(.trailing, WZ.Space.space6)
+                .padding(.vertical, WZ.Space.space2)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.top, WZ.Space.space1)
+        } else {
+            Button(action: toggle) {
+                HStack(alignment: .firstTextBaseline, spacing: WZ.Space.space3) {
+                    InlineAvatarText(
+                        users: summary.users.prefix(5).map { ($0.name ?? $0.userId, $0.avatarUrl, $0.userId) },
+                        text: Text(summary.text)
+                    )
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    caret(up: false)
+                }
+                .foregroundStyle(theme.textMuted)
+                .padding(.leading, InlineAvatarText.leadingInset)
+                .padding(.trailing, WZ.Space.space6)
+                .padding(.vertical, WZ.Space.space1)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(summary.text)
+            .accessibilityHint(String(localized: "timeline.memberSummary.expand"))
+            .accessibilityAddTraits(.isButton)
+        }
+    }
+}
+
+private struct InlineAvatarText: View {
+    let users: [(name: String, url: String?, id: String)]
+    let text: Text
+    var openProfile: ((String) -> Void)? = nil
+    @Environment(\.theme) private var theme
+
+    static let leadingInset = WZ.Space.space6 + WZ.SizeAvatar.md + WZ.Space.space5
+    private static let overlap = WZ.Space.space2
+    private static let gap = WZ.Space.space3
+
+    private var font: UIFont { Font.wizardUIFont(WZ.FontSize.sm) }
+    private var size: CGFloat { ceil(font.lineHeight) }
+    private var drop: CGFloat { (size - font.capHeight) / 2 }
+    private var stackWidth: CGFloat {
+        users.isEmpty ? 0 : CGFloat(users.count) * size - CGFloat(users.count - 1) * Self.overlap + Self.gap
+    }
+
+    var body: some View {
+        let spacer = Text(Image(size: CGSize(width: stackWidth, height: size)) { _ in })
+            .baselineOffset(-drop)
+        ZStack(alignment: Alignment(horizontal: .leading, vertical: .firstTextBaseline)) {
+            (users.isEmpty ? text : spacer + text)
+                .font(.wizard(WZ.FontSize.sm))
+                .multilineTextAlignment(.leading)
+                .accessibilityLabel(text)
+            if !users.isEmpty {
+                HStack(spacing: -Self.overlap) {
+                    ForEach(users, id: \.id) { user in
+                        AvatarView(name: user.name, url: user.url, id: user.id, size: size)
+                            .overlay(Circle().stroke(theme.bgPrimary, lineWidth: WZ.BorderWidth.thin))
+                            .onTapGesture { openProfile?(user.id) }
+                            .allowsHitTesting(openProfile != nil)
+                    }
+                }
+                .alignmentGuide(.firstTextBaseline) { $0.height - drop }
+                .accessibilityHidden(true)
+            }
+        }
     }
 }
 
@@ -808,6 +972,34 @@ struct RoomTitle: View {
     }
 }
 
+private struct PredecessorNotice: View {
+    let open: () -> Void
+    @Environment(\.theme) private var theme
+
+    private var text: AttributedString {
+        var notice = AttributedString(String(localized: "timeline.roomUpgradedFrom") + " ")
+        notice.foregroundColor = theme.textMuted
+        var link = AttributedString(String(localized: "timeline.viewOldRoom"))
+        link.font = .wizard(WZ.FontSize.sm, .semibold)
+        link.foregroundColor = theme.control
+        link.link = URL(string: "wizardchat-notice:previous-room")
+        return notice + link
+    }
+
+    var body: some View {
+        Text(text)
+            .font(.wizard(WZ.FontSize.sm))
+            .environment(\.openURL, OpenURLAction { _ in
+                open()
+                return .handled
+            })
+            .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.leading, InlineAvatarText.leadingInset)
+        .padding(.trailing, WZ.Space.space6)
+        .padding(.top, WZ.Space.space6)
+    }
+}
+
 private struct TimelineStart: View {
     let room: RoomSummary
     @Environment(\.theme) private var theme
@@ -863,26 +1055,22 @@ private struct TimelineRow: View {
             .padding(.top, WZ.Space.space6)
             .padding(.bottom, WZ.Space.space3)
         case .system(let text, _, _, let subject):
-            HStack(spacing: WZ.Space.space3) {
-                if let subject {
-                    AvatarView(name: subject.name, url: subject.avatarUrl, id: subject.userId, size: WZ.SizeAvatar.xs)
-                        .onTapGesture { actions.openProfile(subject.userId) }
-                        .accessibilityAddTraits(.isButton)
-                }
-                Text(subject.map(systemText) ?? AttributedString(text))
-                    .font(.wizard(WZ.FontSize.sm))
-                    .foregroundStyle(theme.textMuted)
-                    .tint(theme.textMuted)
-                    .multilineTextAlignment(.center)
-                    .environment(\.openURL, OpenURLAction { url in
-                        guard let spans = subject?.spans, let index = Int(url.absoluteString.dropFirst(Self.profileScheme.count)),
-                              spans.indices.contains(index), let userId = spans[index].userId else { return .discarded }
-                        actions.openProfile(userId)
-                        return .handled
-                    })
-            }
-            .frame(maxWidth: .infinity)
-                .padding(.horizontal, WZ.Space.space9)
+            InlineAvatarText(
+                users: subject.map { [($0.name, $0.avatarUrl, $0.userId)] } ?? [],
+                text: Text(subject.map(systemText) ?? AttributedString(text)),
+                openProfile: actions.openProfile
+            )
+                .foregroundStyle(theme.textMuted)
+                .tint(theme.textMuted)
+                .environment(\.openURL, OpenURLAction { url in
+                    guard let spans = subject?.spans, let index = Int(url.absoluteString.dropFirst(Self.profileScheme.count)),
+                          spans.indices.contains(index), let userId = spans[index].userId else { return .discarded }
+                    actions.openProfile(userId)
+                    return .handled
+                })
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.leading, InlineAvatarText.leadingInset)
+                .padding(.trailing, WZ.Space.space6)
                 .padding(.vertical, WZ.Space.space1)
                 .contentShape(Rectangle())
                 .onLongPressGesture(minimumDuration: 0.35) {

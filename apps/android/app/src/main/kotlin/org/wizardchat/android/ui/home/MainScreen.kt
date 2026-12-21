@@ -106,6 +106,8 @@ import org.wizardchat.android.ui.voice.AloneNotice
 import org.wizardchat.android.ui.voice.IncomingCallBanner
 import org.wizardchat.android.ui.voice.VoiceRoomScreen
 import org.wizardchat.android.ui.voice.VoiceRoomSheet
+import org.wizardchat.core.RoomDetails
+import org.wizardchat.core.RoomSummary
 import org.wizardchat.tokens.WZ
 import org.wizardchat.android.ui.MentionBadge
 import org.wizardchat.android.matrix.unreadState
@@ -537,16 +539,51 @@ private fun TabContent(
     }
 }
 
+private fun replacedRoomSummary(details: RoomDetails) = RoomSummary(
+    id = details.id,
+    name = details.name,
+    avatarUrl = details.avatarUrl,
+    isDirect = details.isDirect,
+    isInvite = false,
+    isFavourite = details.isFavourite,
+    unreadMessages = 0,
+    unreadMentions = 0,
+    unreadThreads = 0,
+    unreadNotifications = 0,
+    markedUnread = false,
+    isVoice = false,
+    isLowPriority = false,
+    isTombstoned = true,
+    isEncrypted = details.isEncrypted,
+    topic = details.topic,
+    canonicalAlias = details.canonicalAlias,
+    memberCount = details.memberCount,
+    callParticipants = emptyList(),
+    inCall = false,
+    inCallElsewhere = false,
+    isSpace = details.isSpace,
+    isKnocked = false,
+    isEmpty = false,
+)
+
 @Composable
 private fun RouteScreen(route: Route, roomList: RoomListModel) {
     val navigator = LocalNavigator.current
     when (route) {
         is Route.Room, is Route.Chat -> {
             val id = if (route is Route.Room) route.id else (route as Route.Chat).id
-            val room = roomList.room(id)
+            var replaced by remember(id) { mutableStateOf<RoomSummary?>(null) }
+            val room = roomList.room(id) ?: replaced
             if (room == null) {
                 LaunchedEffect(id, roomList.isLoaded) {
                     if (!roomList.isLoaded) return@LaunchedEffect
+                    val settings = runCatching { roomList.client.roomSettings(id) }.getOrNull()
+                    if (settings?.tombstone != null) {
+                        runCatching { roomList.client.roomDetails(id) }.getOrNull()?.let {
+                            replaced = replacedRoomSummary(it)
+                            return@LaunchedEffect
+                        }
+                    }
                     delay(5000)
                     navigator.pop()
                     navigator.preview(RoomPreviewRequest(id))
