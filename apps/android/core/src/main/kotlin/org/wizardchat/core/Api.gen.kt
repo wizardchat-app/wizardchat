@@ -1844,6 +1844,7 @@ data class SyncedSettings(
     val largeEmoji: Boolean? = null,
     val emoticonsToEmoji: Boolean? = null,
     val showJoinLeave: Boolean? = null,
+    val alwaysShowTime: Boolean? = null,
     val showProfileChanges: Boolean? = null,
     val customThemes: List<JsonElement>? = null,
     val lightTheme: String? = null,

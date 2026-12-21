@@ -45,7 +45,7 @@ import { getMediaInfoSpoiler } from './spoiler';
 import type { MediaCover } from './MediaSpoiler';
 import { markdownToHtml, plainTextToHtml } from '@/util/markdownToHtml';
 import { emojiPickerAtom } from '@/app/store/atoms/ui';
-import { alignOwnRightAtom } from '@/app/store/atoms/settings';
+import { alignOwnRightAtom, alwaysShowTimeAtom } from '@/app/store/atoms/settings';
 import { contextMenuAtom } from '@/app/features/contextMenu/contextMenuAtom';
 import {
   entryBody,
@@ -214,6 +214,7 @@ export const Message = memo(function Message({
   const emojiPicker = useAtomValue(emojiPickerAtom);
   const contextMenu = useAtomValue(contextMenuAtom);
   const alignRight = useAtomValue(alignOwnRightAtom) && isOwn && variant === 'classic';
+  const alwaysShowTime = useAtomValue(alwaysShowTimeAtom);
   const pickerOpenForThisRow =
     emojiPicker?.anchor != null && msgRowRef.current?.contains(emojiPicker.anchor) === true;
   const menuOpenForThisRow =
@@ -1120,7 +1121,9 @@ export const Message = memo(function Message({
                 </button>
               )}
               {!alignRight && senderRoleIcon}
-              <span className={css.msgTime}>{timeFormat.time(ts)}</span>
+              <span className={alwaysShowTime ? css.msgTimeShown : css.msgTime}>
+                {timeFormat.time(ts)}
+              </span>
               {isEdited && (
                 <button type="button" className={css.editedMarkerHeader} onClick={openEditHistory}>
                   {t('timeline.edited')}

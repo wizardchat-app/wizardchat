@@ -19,6 +19,7 @@ import {
   largeEmojiAtom,
   emoticonsToEmojiAtom,
   showJoinLeaveAtom,
+  alwaysShowTimeAtom,
   showProfileChangesAtom,
   themedAppIconAtom,
   chatFontSizeAtom,
@@ -73,6 +74,7 @@ function PreviewMessage({
   html,
   time,
 }: PreviewMessageProps) {
+  const alwaysShowTime = useAtomValue(alwaysShowTimeAtom);
   const client = getMatrixClientOrNull();
   const roleColors = useAtomValue(roleColorsAtom);
   const theme = useAtomValue(appliedThemeColorsAtom);
@@ -145,7 +147,9 @@ function PreviewMessage({
                 {senderName}
               </span>
             )}
-            <span className={timelineCss.msgTime}>{time}</span>
+            <span className={alwaysShowTime ? timelineCss.msgTimeShown : timelineCss.msgTime}>
+              {time}
+            </span>
           </div>
           <div className={contentClass}>
             <span dangerouslySetInnerHTML={{ __html: html }} />
@@ -239,6 +243,7 @@ export function Appearance() {
   const [largeEmoji, setLargeEmoji] = useAtom(largeEmojiAtom);
   const [emoticonsToEmoji, setEmoticonsToEmoji] = useAtom(emoticonsToEmojiAtom);
   const [showJoinLeave, setShowJoinLeave] = useAtom(showJoinLeaveAtom);
+  const [alwaysShowTime, setAlwaysShowTime] = useAtom(alwaysShowTimeAtom);
   const [showProfileChanges, setShowProfileChanges] = useAtom(showProfileChangesAtom);
   const [themedAppIcon, setThemedAppIcon] = useAtom(themedAppIconAtom);
   const [chatFontSize, setChatFontSize] = useAtom(chatFontSizeAtom);
@@ -372,6 +377,13 @@ export function Appearance() {
           checked={prettifyLinks}
           onChange={setPrettifyLinks}
         />
+        {layout !== 'compact' && (
+          <ToggleRow
+            label={t('settings.appearance.alwaysShowTime')}
+            checked={alwaysShowTime}
+            onChange={setAlwaysShowTime}
+          />
+        )}
         <ToggleRow
           label={t('settings.appearance.showJoinLeave')}
           checked={showJoinLeave}

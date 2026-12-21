@@ -234,6 +234,8 @@ export const msgTime = style({
   },
 });
 
+export const msgTimeShown = style([msgTime, { opacity: 1 }]);
+
 export const msgBody = style({
   display: 'flex',
   flexDirection: 'column',

@@ -112,6 +112,9 @@ pub struct SyncedSettings {
     pub show_join_leave: Option<bool>,
     #[cfg_attr(feature = "typegen", specta(optional))]
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub always_show_time: Option<bool>,
+    #[cfg_attr(feature = "typegen", specta(optional))]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub show_profile_changes: Option<bool>,
     #[cfg_attr(feature = "typegen", specta(optional))]
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -202,6 +205,7 @@ impl SyncedSettings {
             large_emoji: bool_of("largeEmoji"),
             emoticons_to_emoji: bool_of("emoticonsToEmoji"),
             show_join_leave: bool_of("showJoinLeave"),
+            always_show_time: bool_of("alwaysShowTime"),
             show_profile_changes: bool_of("showProfileChanges"),
             custom_themes: content
                 .get("customThemes")

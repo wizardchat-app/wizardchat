@@ -78,6 +78,7 @@ export interface Preferences {
   compressImages: boolean;
   largeEmoji: boolean;
   emoticonsToEmoji: boolean;
+  alwaysShowTime: boolean;
   showJoinLeave: boolean;
   showProfileChanges: boolean;
   customThemes: CustomTheme[];
@@ -159,6 +160,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   compressImages: false,
   largeEmoji: true,
   emoticonsToEmoji: false,
+  alwaysShowTime: false,
   showJoinLeave: true,
   showProfileChanges: false,
   customThemes: [],
@@ -214,6 +216,7 @@ export const stripPhotoMetadataAtom = preferenceFieldAtom('stripPhotoMetadata');
 export const compressImagesAtom = preferenceFieldAtom('compressImages');
 export const largeEmojiAtom = preferenceFieldAtom('largeEmoji');
 export const emoticonsToEmojiAtom = preferenceFieldAtom('emoticonsToEmoji');
+export const alwaysShowTimeAtom = preferenceFieldAtom('alwaysShowTime');
 export const showJoinLeaveAtom = preferenceFieldAtom('showJoinLeave');
 export const showProfileChangesAtom = preferenceFieldAtom('showProfileChanges');
 export const customThemesAtom = preferenceFieldAtom('customThemes');

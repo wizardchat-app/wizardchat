@@ -23,6 +23,7 @@ export const SYNCED_PREFERENCE_KEYS = [
   'largeEmoji',
   'emoticonsToEmoji',
   'showJoinLeave',
+  'alwaysShowTime',
   'showProfileChanges',
   'customThemes',
   'lightTheme',

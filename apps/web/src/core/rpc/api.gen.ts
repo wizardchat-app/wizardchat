@@ -1480,6 +1480,7 @@ export type SyncedSettings = {
   largeEmoji?: boolean | null;
   emoticonsToEmoji?: boolean | null;
   showJoinLeave?: boolean | null;
+  alwaysShowTime?: boolean | null;
   showProfileChanges?: boolean | null;
   customThemes?: Array<JsonValue> | null;
   lightTheme?: string | null;

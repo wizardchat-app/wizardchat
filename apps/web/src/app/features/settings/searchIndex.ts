@@ -91,6 +91,7 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
   ['appearance', 'settings.appearance.avatarPlaceholder'],
   ['appearance', 'settings.appearance.groupImages'],
   ['appearance', 'settings.appearance.largeEmoji', 'settings.appearance.largeEmojiNote'],
+  ['appearance', 'settings.appearance.alwaysShowTime'],
   ['appearance', 'settings.appearance.showJoinLeave'],
   ['appearance', 'settings.appearance.showProfileChanges'],
   ['appearance', 'settings.appearance.customThemes'],
