@@ -15,7 +15,6 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.runtime.derivedStateOf
@@ -176,26 +175,22 @@ fun MediaPickerPanel(
     onEmoji: (String, PackImage?) -> Unit,
     onSticker: (PackImage) -> Unit,
     onGif: suspend (GiphyGif) -> Unit,
-    onSearchFocus: (Boolean) -> Unit,
+    searching: Boolean,
+    onSearchingChange: (Boolean) -> Unit,
     onBackspace: () -> Unit,
     onManage: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var searching by remember { mutableStateOf(false) }
     var search by remember(tab) { mutableStateOf("") }
     val searchFocus = remember { FocusRequester() }
     DisposableEffect(Unit) {
         RoomSwipe.paused = true
-        onDispose {
-            RoomSwipe.paused = false
-            onSearchFocus(false)
-        }
+        onDispose { RoomSwipe.paused = false }
     }
 
     fun stopSearching() {
-        searching = false
         search = ""
-        onSearchFocus(false)
+        onSearchingChange(false)
     }
 
     Column(modifier.fillMaxWidth()) {
@@ -213,7 +208,7 @@ fun MediaPickerPanel(
                         MediaPickerTab.stickers -> tr("composer.searchStickers")
                         MediaPickerTab.gif -> tr("composer.searchGifs")
                     },
-                    Modifier.weight(1f).focusRequester(searchFocus).onFocusChanged { onSearchFocus(it.isFocused) },
+                    Modifier.weight(1f).focusRequester(searchFocus),
                     clearable = false,
                 )
                 LaunchedEffect(Unit) { runCatching { searchFocus.requestFocus() } }
@@ -231,7 +226,7 @@ fun MediaPickerPanel(
                         onTabChange,
                     )
                 }
-                PickerBarButton(tr("common.search"), false, { searching = true }) { tint -> PhIcon("magnifying-glass", size = WZ.SizeIcon.md, tint = tint) }
+                PickerBarButton(tr("common.search"), false, { onSearchingChange(true) }) { tint -> PhIcon("magnifying-glass", size = WZ.SizeIcon.md, tint = tint) }
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {

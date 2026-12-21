@@ -75,16 +75,21 @@ private struct HatMark: Shape {
     func path(in rect: CGRect) -> Path { Path(PlaceholderAvatar.markPath(in: rect)) }
 }
 
+@Observable
+final class ChatBackgroundPicker {
+    var picking = false
+    var picked: PhotosPickerItem?
+    var previewing: PreviewSource?
+    var error: String?
+}
+
 struct ChatBackgroundSection: View {
+    let picker: ChatBackgroundPicker
     @EnvironmentObject private var prefs: AppPreferences
     @Environment(\.theme) private var theme
-    @State private var picking = false
-    @State private var picked: PhotosPickerItem?
-    @State private var previewing: PreviewSource?
-    @State private var error: String?
 
     var body: some View {
-        SettingsSection(title: "settings.appearance.chatBackground", status: error.map { ($0, true) }) {
+        SettingsSection(title: "settings.appearance.chatBackground", status: picker.error.map { ($0, true) }) {
             HStack(alignment: .top, spacing: WZ.Space.space5) {
                 tile(.default, "settings.appearance.chatBackgroundDefault")
                 tile(.hats, "settings.appearance.chatBackgroundHats")
@@ -99,7 +104,7 @@ struct ChatBackgroundSection: View {
                     .foregroundStyle(theme.control)
             }
             if prefs.chatBackground == .photo, prefs.chatBackgroundImage != nil {
-                Button(String(localized: "settings.appearance.chatBackgroundChoosePhoto")) { picking = true }
+                Button(String(localized: "settings.appearance.chatBackgroundChoosePhoto")) { picker.picking = true }
                     .foregroundStyle(theme.control)
                 Button(String(localized: "settings.appearance.chatBackgroundRemovePhoto"), role: .destructive) {
                     prefs.removeChatBackgroundPhoto()
@@ -107,46 +112,18 @@ struct ChatBackgroundSection: View {
                 .foregroundStyle(theme.danger)
             }
         }
-        .photosPicker(isPresented: $picking, selection: $picked, matching: .images)
-        .onChange(of: picked) { _, item in
-            guard let item else { return }
-            picked = nil
-            Task {
-                guard let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) else { return }
-                previewing = PreviewSource(style: .photo, image: image, isNew: true)
-            }
-        }
-        .fullScreenCover(item: $previewing) { source in
-            ChatBackgroundPreview(source: source, dim: prefs.chatBackgroundDim, pattern: prefs.chatBackgroundPattern) { result in
-                previewing = nil
-                guard let result else { return }
-                apply(result, source: source)
-            }
-        }
-    }
-
-    private func apply(_ result: PreviewResult, source: PreviewSource) {
-        do {
-            if let image = result.image { try prefs.setChatBackgroundPhoto(image) }
-            if source.style == .photo { prefs.chatBackgroundDim = result.dim }
-            if source.style == .hats { prefs.chatBackgroundPattern = result.pattern }
-            prefs.chatBackground = source.style
-            error = nil
-        } catch {
-            self.error = L10n.format("settings.appearance.chatBackgroundSaveFailed", error.localizedDescription)
-        }
     }
 
     private func openPreview(_ style: ChatBackgroundStyle) {
         guard style != .default else { return }
-        previewing = PreviewSource(style: style, image: style == .photo ? prefs.chatBackgroundImage : nil, isNew: false)
+        picker.previewing = PreviewSource(style: style, image: style == .photo ? prefs.chatBackgroundImage : nil, isNew: false)
     }
 
     private func tile(_ style: ChatBackgroundStyle, _ label: String.LocalizationValue) -> some View {
         let selected = prefs.chatBackground == style
         return Button {
             if style == .photo && prefs.chatBackgroundImage == nil {
-                picking = true
+                picker.picking = true
             } else if !selected {
                 prefs.chatBackground = style
             } else {
@@ -179,14 +156,14 @@ struct ChatBackgroundSection: View {
     }
 }
 
-private struct PreviewSource: Identifiable {
+struct PreviewSource: Identifiable {
     let id = UUID()
     let style: ChatBackgroundStyle
     let image: UIImage?
     let isNew: Bool
 }
 
-private struct PreviewResult {
+struct PreviewResult {
     let image: UIImage?
     let dim: Double
     let pattern: Double
@@ -358,6 +335,44 @@ private struct ChatBackgroundPreview: View {
         format.opaque = true
         return UIGraphicsImageRenderer(size: output, format: format).image { _ in
             image.draw(in: CGRect(x: -crop.minX * k, y: -crop.minY * k, width: image.size.width * k, height: image.size.height * k))
+        }
+    }
+}
+
+// On the page, not the section: a list copies a section's modifiers onto each row, and the picker closes again
+struct ChatBackgroundPickers: ViewModifier {
+    @Bindable var picker: ChatBackgroundPicker
+    @EnvironmentObject private var prefs: AppPreferences
+
+    func body(content: Content) -> some View {
+        content
+            .photosPicker(isPresented: $picker.picking, selection: $picker.picked, matching: .images)
+            .onChange(of: picker.picked) { _, item in
+                guard let item else { return }
+                picker.picked = nil
+                Task {
+                    guard let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) else { return }
+                    picker.previewing = PreviewSource(style: .photo, image: image, isNew: true)
+                }
+            }
+            .fullScreenCover(item: $picker.previewing) { source in
+                ChatBackgroundPreview(source: source, dim: prefs.chatBackgroundDim, pattern: prefs.chatBackgroundPattern) { result in
+                    picker.previewing = nil
+                    guard let result else { return }
+                    apply(result, source: source)
+                }
+            }
+    }
+
+    private func apply(_ result: PreviewResult, source: PreviewSource) {
+        do {
+            if let image = result.image { try prefs.setChatBackgroundPhoto(image) }
+            if source.style == .photo { prefs.chatBackgroundDim = result.dim }
+            if source.style == .hats { prefs.chatBackgroundPattern = result.pattern }
+            prefs.chatBackground = source.style
+            picker.error = nil
+        } catch {
+            picker.error = L10n.format("settings.appearance.chatBackgroundSaveFailed", error.localizedDescription)
         }
     }
 }

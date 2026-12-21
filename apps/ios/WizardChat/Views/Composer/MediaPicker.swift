@@ -58,18 +58,18 @@ struct MediaPicker: View {
     }
 }
 
-struct MediaPickerPanel: View {
+struct MediaPickerPanel<Drag: Gesture>: View {
     @Binding var tab: MediaPicker.Tab
+    @Binding var searching: Bool
     @ObservedObject var store: PacksStore
     let onEmoji: (String, PackImage?) -> Void
     let onSticker: (PackImage) -> Void
     let onGif: (GiphyGif) async -> Void
     let onBackspace: () -> Void
-    let onClose: () -> Void
     let onManage: () -> Void
+    let drag: Drag
 
     @Environment(\.theme) private var theme
-    @State private var searching = false
     @State private var search = ""
 
     var body: some View {
@@ -79,7 +79,7 @@ struct MediaPickerPanel: View {
                     SearchBar(text: $search, prompt: prompt, inset: false, autoFocus: true)
                     Button(String(localized: "common.cancel")) {
                         search = ""
-                        searching = false
+                        withAnimation(.smooth(duration: WZ.MotionDuration.slow)) { searching = false }
                     }
                     .foregroundStyle(theme.control)
                 } else {
@@ -93,16 +93,16 @@ struct MediaPickerPanel: View {
                         tabButton(.gif, "composer.gif") { Icon("gif", size: WZ.SizeIcon.md) }
                     }
                     Spacer(minLength: 0)
-                    rowButton("ph-magnifying-glass-regular", "common.search") { searching = true }
+                    rowButton("ph-magnifying-glass-regular", "common.search") {
+                        withAnimation(.smooth(duration: WZ.MotionDuration.slow)) { searching = true }
+                    }
                 }
             }
             .frame(height: WZ.Space.space11)
             .padding(.horizontal, WZ.Space.space4)
             .padding(.bottom, WZ.Space.space2)
             .contentShape(Rectangle())
-            .simultaneousGesture(DragGesture(minimumDistance: WZ.Space.space5).onEnded { drag in
-                if drag.translation.height > WZ.Space.space9 { onClose() }
-            })
+            .simultaneousGesture(drag)
             switch tab {
             case .emoji:
                 EmojiGrid(packs: store.packs, search: search, onBackspace: onBackspace, onPick: onEmoji)

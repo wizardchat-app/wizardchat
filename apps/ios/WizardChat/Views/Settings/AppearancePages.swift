@@ -51,10 +51,11 @@ private struct PinnedPreview<Content: View>: View {
 struct ChatAppearanceSettings: View {
     @EnvironmentObject private var prefs: AppPreferences
     @Environment(\.theme) private var theme
+    @State private var backgroundPicker = ChatBackgroundPicker()
 
     var body: some View {
         SettingsPage(title: "settings.appearance.chat") {
-            ChatBackgroundSection()
+            ChatBackgroundSection(picker: backgroundPicker)
 
             SettingsSection(title: "settings.appearance.messages") {
                 Picker(String(localized: "settings.appearance.messageLayout"), selection: $prefs.messageLayout) {
@@ -95,6 +96,7 @@ struct ChatAppearanceSettings: View {
                     .background(ChatBackgroundView())
             }
         }
+        .modifier(ChatBackgroundPickers(picker: backgroundPicker))
     }
 
     private var textSize: some View {

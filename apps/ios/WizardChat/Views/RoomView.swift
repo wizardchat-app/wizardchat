@@ -40,7 +40,7 @@ struct RoomView: View {
     @State private var stickToBottomForKeyboard = false
     @State private var composerTop: CGFloat = .infinity
     @State private var keyboardTop: CGFloat = .infinity
-    @State private var composerLift: CGFloat = 0
+    @State private var pickerLift = PickerLift()
     /// Space under the newest message. The list runs under the composer down to the bottom of
     /// the window, or to the top of the keyboard while it's open, so it's the distance from the
     /// composer's top to there.
@@ -117,8 +117,7 @@ struct RoomView: View {
                     // too, so they're applied by hand: the composer at the visual bottom, the
                     // navigation bar at the visual top.
                     // Measured on screen (the keyboard moves the composer, not the list).
-                    .contentMargins(.top, visualBottomMargin + 8, for: .scrollContent)
-                    .contentMargins(.top, visualBottomMargin, for: .scrollIndicators)
+                    .modifier(PickerLiftMargin(lift: pickerLift, margin: visualBottomMargin))
                     .contentMargins(.bottom, visualTopMargin(outer) + 8, for: .scrollContent)
                     .contentMargins(.bottom, visualTopMargin(outer), for: .scrollIndicators)
                     .hidingScrollEdgeEffects()
@@ -236,11 +235,10 @@ struct RoomView: View {
                     ComposerView(timeline: timeline, room: room, replyTo: $replyTo, editing: $editing, threadRoot: threadRoot) { typing in
                         if prefs.typingIndicators { timeline.setTyping(typing) }
                     }
+                    .environment(pickerLift)
                 }
             }
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { composerTop = $0 }
-            .offset(y: -composerLift)
-            .onPreferenceChange(ComposerLift.self) { composerLift = $0 }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { barWidth = $0 }
         .background(ChatBackgroundView().ignoresSafeArea())

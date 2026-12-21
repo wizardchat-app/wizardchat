@@ -20,6 +20,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.drop
 import androidx.compose.ui.platform.LocalConfiguration
@@ -33,6 +34,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -54,6 +56,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -80,10 +84,14 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.Text
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -107,6 +115,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -122,6 +131,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -202,7 +212,7 @@ internal sealed interface Suggestion {
  * The message bar under the timeline: draft (saved per room), mention, emoji and command
  * suggestions, reply/edit banners, attachments, formatting, voice messages, stickers and GIFs.
  */
-@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun ComposerView(
     timeline: TimelineModel,
@@ -231,8 +241,9 @@ fun ComposerView(
     val roomLinks = remember { HashMap<String, String>() }
     var members by remember { mutableStateOf(listOf<Member>()) }
     var pickerTab by remember { mutableStateOf<MediaPickerTab?>(null) }
-    var pickerSearchFocused by remember { mutableStateOf(false) }
+    var pickerSearching by remember { mutableStateOf(false) }
     var pickerExtra by remember { mutableStateOf(0.dp) }
+    var pickerDrop by remember { mutableFloatStateOf(0f) }
     var attachOpen by remember { mutableStateOf(false) }
     var clipboardHasImages by remember { mutableStateOf(false) }
     var showPoll by remember { mutableStateOf(false) }
@@ -303,7 +314,13 @@ fun ComposerView(
         pickerTab = null
         attachOpen = false
     }
-    LaunchedEffect(pickerTab == null) { if (pickerTab == null) pickerExtra = 0.dp }
+    LaunchedEffect(pickerTab == null) {
+        if (pickerTab == null) {
+            pickerSearching = false
+            pickerExtra = 0.dp
+            pickerDrop = 0f
+        }
+    }
 
     fun openPicker(tab: MediaPickerTab) {
         attachOpen = false
@@ -815,37 +832,67 @@ fun ComposerView(
         (pickerTab ?: coveredTab)?.let { tab ->
             Column(
                 Modifier
+                    // Dragged down, the panel slides off the bottom at full size and the composer follows its top
+                    .layout { measurable, constraints ->
+                        val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+                        layout(placeable.width, (placeable.height - pickerDrop.roundToInt()).coerceAtLeast(0)) { placeable.place(0, 0) }
+                    }
                     .background(theme.bgSecondary)
-                    .windowInsetsPadding(if (pickerSearchFocused) WindowInsets.navigationBars.union(WindowInsets.ime) else WindowInsets.navigationBars)
+                    .windowInsetsPadding(WindowInsets.navigationBars)
                     .height(pickerBase + pickerExtra),
             ) {
             PanelHandle(
                 Modifier.draggable(
                     rememberDraggableState { delta ->
-                        pickerExtra = (pickerExtra - with(density) { delta.toDp() }).coerceIn(-pickerBase, pickerMaxExtra)
+                        if (pickerDrop > 0f || delta > 0f) {
+                            pickerDrop = (pickerDrop + delta).coerceAtLeast(0f)
+                        } else {
+                            pickerExtra = (pickerExtra - with(density) { delta.toDp() }).coerceIn(0.dp, pickerMaxExtra)
+                        }
                     },
                     Orientation.Vertical,
                     onDragStopped = {
+                        val drop = with(density) { pickerDrop.toDp() }
                         when {
-                            pickerExtra < -WZ.Space.space11 -> pickerTab = null
+                            drop > pickerExtra + WZ.Space.space11 -> pickerTab = null
+                            drop > WZ.Space.space11 -> {
+                                pickerExtra = 0.dp
+                                pickerDrop = 0f
+                            }
+                            pickerDrop > 0f -> animate(pickerDrop, 0f) { value, _ -> pickerDrop = value }
                             pickerExtra > WZ.Space.space11 -> pickerExtra = pickerMaxExtra
                             else -> pickerExtra = 0.dp
                         }
                     },
                 ),
             )
-            MediaPickerPanel(
+            @Composable
+            fun picker(searching: Boolean, modifier: Modifier) = MediaPickerPanel(
                 tab = tab,
                 onTabChange = { pickerTab = it },
                 store = packStore,
                 onEmoji = ::insertEmoji,
                 onSticker = { sticker -> scope.launch { sendSticker(sticker) } },
                 onGif = { gif -> sendGif(gif) },
-                onSearchFocus = { pickerSearchFocused = it },
+                searching = searching,
+                onSearchingChange = { pickerSearching = it },
                 onBackspace = ::deleteBackward,
                 onManage = { showPacks = true },
-                modifier = Modifier.weight(1f),
+                modifier = modifier,
             )
+            picker(false, Modifier.weight(1f))
+            // Searching needs the keyboard, so the picker opens full height and the keyboard covers its bottom
+            if (pickerSearching) {
+                ModalBottomSheet(
+                    onDismissRequest = { pickerSearching = false },
+                    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                    containerColor = theme.bgSecondary,
+                    contentColor = theme.textPrimary,
+                    contentWindowInsets = { WindowInsets.statusBars },
+                ) {
+                    picker(true, Modifier.fillMaxHeight())
+                }
+            }
             }
         }
         if (attachOpen || attachCovered) {
