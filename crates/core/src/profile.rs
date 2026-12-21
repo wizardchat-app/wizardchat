@@ -1,12 +1,5 @@
 use futures_util::{stream, StreamExt};
 use matrix_sdk::ruma::{
-    api::{
-        client::{
-            membership::get_mutual_rooms::v1::Request as MutualRoomsRequest,
-            presence::get_presence::v3::Request as GetPresenceRequest,
-        },
-        Metadata,
-    },
     events::room::member::MembershipState,
     presence::PresenceState,
     profile::{ProfileFieldName, ProfileFieldValue},
@@ -110,11 +103,7 @@ fn presence_of(state: &PresenceState) -> Presence {
 impl WizardClient {
     pub async fn presence(&self, user_id: &str) -> Option<PresenceInfo> {
         let user_id = parse_user_id(user_id).ok()?.to_owned();
-        let response = self
-            .sdk()
-            .send(GetPresenceRequest::new(user_id))
-            .await
-            .ok()?;
+        let response = self.sdk().fetch_presence(&user_id).await.ok()?;
         Some(PresenceInfo {
             state: presence_of(&response.presence),
             currently_active: response.currently_active.unwrap_or(false),
@@ -146,12 +135,9 @@ impl WizardClient {
 
     pub async fn shares_room_with(&self, user_id: &str) -> Result<Option<bool>> {
         let id = parse_user_id(user_id)?.to_owned();
-        let versions = self.sdk().supported_versions().await?;
-        if MutualRoomsRequest::PATH_BUILDER.is_supported(&versions) {
-            match self.sdk().send(MutualRoomsRequest::new(id.clone())).await {
-                Ok(response) => return Ok(Some(!response.joined.is_empty())),
-                Err(e) => tracing::warn!("Couldn't ask the server for mutual rooms: {e}"),
-            }
+        match self.sdk().get_mutual_rooms(&id, None).await {
+            Ok(response) => return Ok(Some(!response.joined.is_empty())),
+            Err(e) => tracing::info!("Server can't list mutual rooms, checking locally: {e}"),
         }
         let mut complete = true;
         for room in self.sdk().joined_rooms() {

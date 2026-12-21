@@ -1938,7 +1938,7 @@ impl RoomTimeline {
         on_progress(UploadProgress { current: 0, total });
         let source = if encrypted {
             let mut reader = std::io::Cursor::new(data);
-            let upload = client.upload_encrypted_file(&mut reader);
+            let mut upload = client.upload_encrypted_file(&mut reader);
             let progress = upload.subscribe_to_send_progress();
             let file = with_progress(upload.into_future(), progress, &mut on_progress)
                 .await
@@ -1946,7 +1946,7 @@ impl RoomTimeline {
             serde_json::json!({ "file": file })
         } else {
             let mime: mime::Mime = mimetype.parse().unwrap_or(mime::APPLICATION_OCTET_STREAM);
-            let upload = client.media().upload(&mime, data, None);
+            let mut upload = client.media().upload(&mime, data, None);
             let progress = upload.subscribe_to_send_progress();
             let response = with_progress(upload.into_future(), progress, &mut on_progress).await?;
             serde_json::json!({ "url": response.content_uri })
