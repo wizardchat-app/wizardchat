@@ -308,13 +308,14 @@ struct PrimaryButtonStyle: ButtonStyle {
 }
 
 struct SecondaryButtonStyle: ButtonStyle {
+    var destructive = false
     @Environment(\.theme) private var theme
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.wizard(WZ.FontSize.lg, .medium))
-            .foregroundStyle(theme.control)
+            .foregroundStyle(destructive ? theme.danger : theme.control)
             .frame(maxWidth: .infinity, minHeight: WZ.Space.space11)
             .background(configuration.isPressed ? theme.bgActive : theme.fill, in: Capsule())
             .opacity(isEnabled ? 1 : 0.4)

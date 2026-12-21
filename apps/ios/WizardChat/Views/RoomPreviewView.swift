@@ -68,15 +68,22 @@ struct RoomPreviewView: View {
     @EnvironmentObject private var session: MatrixSession
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.mediaLoader) private var mediaLoader
 
     @State private var room: PublicRoom?
     @State private var failed = false
-    @State private var inviter: String?
+    @State private var inviteInfo: InviteInfo?
+    @State private var noMutualRooms = false
+    @State private var inviterAvatar: UIImage?
+    @State private var profileUser: IdentifiedString?
+    @State private var declining = false
     @State private var children: [SpaceChild]?
     @State private var childrenLoaded = false
     @State private var busy = false
     @State private var accepting = false
     @State private var knocked = false
+    @State private var fitHeight: CGFloat?
+    private let isInvite: Bool
 
     private enum Action { case open, invite, knocking, knock, join }
 
@@ -85,9 +92,15 @@ struct RoomPreviewView: View {
         self.roomList = roomList
         self.onOpen = onOpen
         _room = State(initialValue: request.initial)
+        isInvite = roomList.invites.contains { $0.id == request.target }
     }
 
     private var roomId: String { room?.id ?? request.target }
+
+    private var detents: Set<PresentationDetent> {
+        guard isInvite else { return [.medium, .large] }
+        return [fitHeight.map { .height($0) } ?? .medium]
+    }
 
     private var isSpace: Bool {
         room?.isSpace ?? roomList.allSpaces.contains { $0.id == roomId }
@@ -116,6 +129,11 @@ struct RoomPreviewView: View {
                     details
                 }
             }
+            .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                (geometry.contentSize.height + geometry.contentInsets.top + geometry.contentInsets.bottom).rounded(.up)
+            } action: { _, height in
+                if isInvite, height > 0 { fitHeight = height }
+            }
             .background(theme.bgSecondary)
             .safeAreaInset(edge: .bottom) {
                 if room != nil || failed { actions }
@@ -130,8 +148,19 @@ struct RoomPreviewView: View {
             .tint(theme.control)
         }
         .overlay(alignment: .top) { CopyToastView().padding(.top, WZ.Space.space2) }
-        .presentationDetents([.medium, .large])
+        .presentationDetents(detents)
         .task { await load() }
+        .sheet(item: $profileUser) { item in
+            UserProfileSheet(userId: item.id)
+        }
+        .sheet(isPresented: $declining) {
+            DeclineInviteSheet(inviterName: inviteInfo.map(inviterName) ?? "") { ignore, reportUser, reportRoom, reason in
+                await declineAndBlock(ignore: ignore, reportUser: reportUser, reportRoom: reportRoom, reason: reason)
+            }
+        }
+        .onChange(of: roomList.invites.contains { $0.id == roomId }) { wasInvited, isInvited in
+            if wasInvited, !isInvited, !busy, !roomList.isJoined(roomId) { dismiss() }
+        }
     }
 
     private var details: some View {
@@ -150,11 +179,10 @@ struct RoomPreviewView: View {
                         .textSelection(.enabled)
                 }
             }
-            if let room { chips(room) }
-            if action == .invite, let inviter {
-                Text(L10n.format("roomPreview.invitedBy", inviter))
-                    .font(.wizard(WZ.FontSize.sm))
-                    .foregroundStyle(theme.textMuted)
+            if action == .invite, let inviteInfo {
+                inviteSummary(inviteInfo)
+            } else if let room {
+                chips(room)
             }
             if failed && room == nil {
                 Text(String(localized: "roomPreview.noPreview"))
@@ -162,6 +190,7 @@ struct RoomPreviewView: View {
                     .foregroundStyle(theme.textMuted)
                     .multilineTextAlignment(.center)
             }
+            if action == .invite, let reason = inviteInfo?.reason { inviteMessage(reason) }
             if let topic = room?.topic, !topic.isEmpty {
                 Text(topic)
                     .font(.wizard(WZ.FontSize.md))
@@ -180,6 +209,80 @@ struct RoomPreviewView: View {
         .frame(maxWidth: .infinity)
         .padding(.horizontal, WZ.Space.space6)
         .padding(.vertical, WZ.Space.space4)
+    }
+
+    private func inviterName(_ info: InviteInfo) -> String { info.inviterName ?? info.inviterId }
+
+    private func inviteSummary(_ info: InviteInfo) -> some View {
+        VStack(spacing: WZ.Space.space2) {
+            if let count = room?.memberCount, count > 0 {
+                Text(L10n.format("roomPreview.memberCount", count))
+                    .font(.wizard(WZ.FontSize.sm))
+                    .foregroundStyle(theme.textMuted)
+            }
+            Button {
+                profileUser = IdentifiedString(id: info.inviterId)
+            } label: {
+                inviterText(info)
+                    .font(.wizard(WZ.FontSize.sm))
+                    .multilineTextAlignment(.center)
+            }
+            .accessibilityLabel(L10n.format("inbox.invitedBy", inviterName(info) == info.inviterId
+                ? info.inviterId : "\(inviterName(info)) (\(info.inviterId))"))
+            .buttonStyle(.plain)
+            if noMutualRooms {
+                Label {
+                    Text(String(localized: "roomPreview.noMutualRooms"))
+                } icon: {
+                    Image("ph-warning-regular").resizable().frame(width: 14, height: 14)
+                }
+                .font(.wizard(WZ.FontSize.xs, .medium))
+                .foregroundStyle(theme.warningColor)
+            }
+        }
+    }
+
+    private func inviterText(_ info: InviteInfo) -> Text {
+        let name = inviterName(info)
+        let showId = name != info.inviterId
+        let parts = L10n.format("inbox.invitedBy", "\u{0}").components(separatedBy: "\u{0}")
+        let beforeName = parts.first ?? ""
+        let afterName = parts.dropFirst().joined()
+        var text = Text(beforeName).foregroundStyle(theme.textPrimary)
+        if let avatar = inviterAvatarImage(info) {
+            let font = Font.wizardUIFont(WZ.FontSize.sm)
+            text = text + Text(Image(uiImage: avatar)).baselineOffset(-(ceil(font.lineHeight) - font.capHeight) / 2) + Text(" ")
+        }
+        text = text + Text(name).fontWeight(.semibold).foregroundStyle(theme.textPrimary)
+        if showId { text = text + Text(" (\(info.inviterId))").foregroundStyle(theme.textMuted) }
+        return text + Text(afterName).foregroundStyle(theme.textPrimary)
+    }
+
+    @MainActor
+    private func inviterAvatarImage(_ info: InviteInfo) -> UIImage? {
+        _ = inviterAvatar
+        let size = ceil(Font.wizardUIFont(WZ.FontSize.sm).lineHeight)
+        let renderer = ImageRenderer(content: AvatarView(name: inviterName(info), url: info.inviterAvatar, id: info.inviterId, size: size)
+            .environment(\.mediaLoader, mediaLoader)
+            .environment(\.theme, theme))
+        renderer.scale = UIScreen.main.scale
+        return renderer.uiImage
+    }
+
+    private func inviteMessage(_ reason: String) -> some View {
+        VStack(alignment: .leading, spacing: WZ.Space.space2) {
+            Text(L10n.format("roomPreview.inviteMessage", inviteInfo.map(inviterName) ?? ""))
+                .font(.wizard(WZ.FontSize.xs, .semibold))
+                .foregroundStyle(theme.textMuted)
+            Text(verbatim: reason)
+                .font(.wizard(WZ.FontSize.sm))
+                .foregroundStyle(theme.textPrimary)
+                .lineLimit(6)
+                .textSelection(.enabled)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(WZ.Space.space5)
+        .background(theme.bgTertiary, in: RoundedRectangle(cornerRadius: WZ.Radius.lg, style: .continuous))
     }
 
     private func chips(_ room: PublicRoom) -> some View {
@@ -258,6 +361,10 @@ struct RoomPreviewView: View {
                     .buttonStyle(PrimaryButtonStyle(loading: accepting))
                 Button(String(localized: "roomPreview.decline")) { Task { await decline() } }
                     .buttonStyle(SecondaryButtonStyle())
+                if inviteInfo != nil {
+                    Button(String(localized: "roomPreview.declineAndBlock"), role: .destructive) { declining = true }
+                        .buttonStyle(SecondaryButtonStyle(destructive: true))
+                }
             case .knocking:
                 Button(String(localized: "explore.knocking")) {}
                     .buttonStyle(PrimaryButtonStyle())
@@ -291,7 +398,12 @@ struct RoomPreviewView: View {
             if room == nil { failed = true }
         }
         if action == .invite, let info = try? await client.inviteInfo(roomId: roomId) {
-            inviter = info.inviterName ?? info.inviterId
+            inviteInfo = info
+            if let url = info.inviterAvatar, let mediaLoader {
+                let size = ceil(Font.wizardUIFont(WZ.FontSize.sm).lineHeight)
+                inviterAvatar = await mediaLoader.thumbnail(url, size: Int(size * 3))
+            }
+            noMutualRooms = (try? await client.sharesRoomWith(userId: info.inviterId)) == false
         }
         if room?.isSpace == true {
             children = try? await client.spaceHierarchy(spaceId: roomId).children
@@ -326,6 +438,38 @@ struct RoomPreviewView: View {
         }
     }
 
+    private func declineAndBlock(ignore: Bool, reportUser: Bool, reportRoom: Bool, reason: String) async {
+        guard let inviterId = inviteInfo?.inviterId, let client = session.client else { return }
+        busy = true
+        defer { busy = false }
+        var userError: Error?
+        var roomError: Error?
+        if reportUser {
+            do { try await client.reportUser(userId: inviterId, reason: reason) } catch { userError = error }
+        }
+        if reportRoom {
+            do { try await client.reportRoom(roomId: roomId, reason: reason) } catch { roomError = error }
+        }
+        do {
+            try await client.declineInvite(roomId: roomId)
+            if ignore { try await session.ignore(inviterId) }
+        } catch {
+            CopyToast.shared.show(L10n.format("inbox.failedToDeclineInvite", "\(error)"))
+            return
+        }
+        if let userError, roomError != nil {
+            CopyToast.shared.show(L10n.format("roomPreview.reportsFailed", userError.localizedDescription))
+        } else if let userError {
+            CopyToast.shared.show(L10n.format("profile.reportUserFailed", userError.localizedDescription))
+        } else if let roomError {
+            CopyToast.shared.show(L10n.format("room.reportRoomFailed", roomError.localizedDescription))
+        } else {
+            CopyToast.shared.show(String(localized: "roomPreview.declined"))
+        }
+        declining = false
+        dismiss()
+    }
+
     private func knock() async {
         busy = true
         defer { busy = false }
@@ -350,6 +494,91 @@ struct RoomPreviewView: View {
             }
         } catch {
             CopyToast.shared.show(L10n.format("common.joinFailed", "\(error)"))
+        }
+    }
+}
+
+private struct DeclineInviteSheet: View {
+    let inviterName: String
+    let onDecline: (Bool, Bool, Bool, String) async -> Void
+    @Environment(\.theme) private var theme
+    @Environment(\.dismiss) private var dismiss
+    @State private var ignore = true
+    @State private var reportUser = false
+    @State private var reportRoom = false
+    @State private var reason = ""
+    @State private var busy = false
+    @State private var detent = PresentationDetent.medium
+
+    private var reporting: Bool { reportUser || reportRoom }
+
+    var body: some View {
+        NavigationStack {
+            ThemedForm {
+                Section {
+                    Toggle(isOn: $ignore) {
+                        VStack(alignment: .leading, spacing: WZ.Space.space1) {
+                            Text(String(localized: "roomPreview.declineIgnore"))
+                                .foregroundStyle(reportUser ? theme.textDisabled : theme.textPrimary)
+                            Text(L10n.format("roomPreview.declineIgnoreDesc", inviterName))
+                                .font(.wizard(WZ.FontSize.sm))
+                                .foregroundStyle(reportUser ? theme.textDisabled : theme.textMuted)
+                        }
+                    }
+                    .tint(theme.accent)
+                    .disabled(reportUser)
+                    Toggle(isOn: $reportUser.animation()) {
+                        VStack(alignment: .leading, spacing: WZ.Space.space1) {
+                            Text(String(localized: "profile.reportUser")).foregroundStyle(theme.textPrimary)
+                            Text(String(localized: "profile.reportUserDesc"))
+                                .font(.wizard(WZ.FontSize.sm))
+                                .foregroundStyle(theme.textMuted)
+                        }
+                    }
+                    .tint(theme.accent)
+                    Toggle(isOn: $reportRoom.animation()) {
+                        VStack(alignment: .leading, spacing: WZ.Space.space1) {
+                            Text(String(localized: "room.reportRoom")).foregroundStyle(theme.textPrimary)
+                            Text(String(localized: "room.reportRoomDesc"))
+                                .font(.wizard(WZ.FontSize.sm))
+                                .foregroundStyle(theme.textMuted)
+                        }
+                    }
+                    .tint(theme.accent)
+                    if reporting {
+                        TextField(String(localized: "common.reasonOptional"), text: $reason, axis: .vertical)
+                            .lineLimit(2...4)
+                            .accessibilityLabel(String(localized: "timeline.reportReasonLabel"))
+                    }
+                }
+                Section {
+                    Button(role: .destructive) {
+                        Task {
+                            busy = true
+                            await onDecline(ignore, reportUser, reportRoom, reason.trimmingCharacters(in: .whitespacesAndNewlines))
+                            busy = false
+                        }
+                    } label: {
+                        Text(String(localized: "roomPreview.declineInvite")).frame(maxWidth: .infinity)
+                    }
+                    .disabled(busy)
+                }
+            }
+            .navigationTitle(String(localized: "roomPreview.declineInvite"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(String(localized: "common.cancel")) { dismiss() }
+                }
+            }
+            .tint(theme.control)
+        }
+        .presentationDetents([.medium, .large], selection: $detent)
+        .onChange(of: reportUser) { _, on in
+            if on { ignore = true }
+        }
+        .onChange(of: reporting) { _, isReporting in
+            if isReporting { withAnimation { detent = .large } }
         }
     }
 }

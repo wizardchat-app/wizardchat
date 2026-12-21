@@ -27,7 +27,7 @@ function useProfileOpener(userId: string, roomId: string | null | undefined) {
   };
 }
 
-function ProfileNameLink({
+export function ProfileNameLink({
   userId,
   roomId,
   client,

@@ -1,6 +1,12 @@
 use futures_util::{stream, StreamExt};
 use matrix_sdk::ruma::{
-    api::client::presence::get_presence::v3::Request as GetPresenceRequest,
+    api::{
+        client::{
+            membership::get_mutual_rooms::v1::Request as MutualRoomsRequest,
+            presence::get_presence::v3::Request as GetPresenceRequest,
+        },
+        Metadata,
+    },
     events::room::member::MembershipState,
     presence::PresenceState,
     profile::{ProfileFieldName, ProfileFieldValue},
@@ -136,6 +142,31 @@ impl WizardClient {
             presence: self.presence(user_id).await,
             is_ignored,
         })
+    }
+
+    pub async fn shares_room_with(&self, user_id: &str) -> Result<Option<bool>> {
+        let id = parse_user_id(user_id)?.to_owned();
+        let versions = self.sdk().supported_versions().await?;
+        if MutualRoomsRequest::PATH_BUILDER.is_supported(&versions) {
+            match self.sdk().send(MutualRoomsRequest::new(id.clone())).await {
+                Ok(response) => return Ok(Some(!response.joined.is_empty())),
+                Err(e) => tracing::warn!("Couldn't ask the server for mutual rooms: {e}"),
+            }
+        }
+        let mut complete = true;
+        for room in self.sdk().joined_rooms() {
+            let member = if room.joined_members_count() <= MUTUAL_ROOM_MEMBER_FETCH_LIMIT {
+                room.get_member(&id).await
+            } else {
+                room.get_member_no_sync(&id).await
+            };
+            match member {
+                Ok(Some(m)) if *m.membership() == MembershipState::Join => return Ok(Some(true)),
+                Ok(_) => complete &= room.are_members_synced(),
+                Err(_) => complete = false,
+            }
+        }
+        Ok(complete.then_some(false))
     }
 
     pub async fn mutual_rooms(&self, user_id: &str) -> Result<Vec<MutualRoom>> {
@@ -332,11 +363,20 @@ impl WizardClient {
     }
 
     pub async fn ignore_user(&self, user_id: &str) -> Result<()> {
-        Ok(self
-            .sdk()
-            .account()
-            .ignore_user(parse_user_id(user_id)?)
-            .await?)
+        let user_id = parse_user_id(user_id)?;
+        self.sdk().account().ignore_user(user_id).await?;
+        for room in self.sdk().invited_rooms() {
+            let Ok(invite) = room.invite_details().await else {
+                continue;
+            };
+            if invite.inviter_id != user_id {
+                continue;
+            }
+            if let Err(e) = room.leave().await {
+                tracing::warn!("Couldn't decline an invite from an ignored user: {e}");
+            }
+        }
+        Ok(())
     }
 
     pub async fn unignore_user(&self, user_id: &str) -> Result<()> {

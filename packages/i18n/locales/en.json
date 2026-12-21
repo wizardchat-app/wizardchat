@@ -2399,7 +2399,10 @@
     "open": "Open",
     "accept": "Accept",
     "decline": "Decline",
-    "invitedBy": "{{name}} invited you",
+    "declineAndBlock": "Decline and block",
+    "declineInvite": "Decline invite",
+    "declineIgnore": "Ignore user",
+    "declineIgnoreDesc": "You won't see messages or invites from {{name}}.",
     "inviteMessage": "Message from {{name}}",
     "spaceRooms": "Rooms in this space",
     "noRooms": "No rooms you can see yet",
@@ -2410,6 +2413,10 @@
     "joinRuleRestricted": "Space members",
     "directMessage": "Direct message",
     "alreadyJoined": "You're a member",
-    "declined": "Invite declined"
+    "declined": "Invite declined",
+    "noMutualRooms": "You don't share any rooms with this person",
+    "reportsFailed": "Failed to report user and room: {{error}}",
+    "memberCount_one": "{{count}} member",
+    "memberCount_other": "{{count}} members"
   }
 }

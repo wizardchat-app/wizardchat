@@ -488,6 +488,7 @@ export type InviteInfo = {
    * When the invite was sent, or else the room's latest event
    */
   timestamp: number | null;
+  reason: string | null;
 };
 
 /**
@@ -2110,6 +2111,10 @@ export class WizardClient extends Remote {
 
   mutualRooms(userId: string): Promise<Array<MutualRoom>> {
     return runtime.call('WizardClient.mutualRooms', this, [userId]) as Promise<Array<MutualRoom>>;
+  }
+
+  sharesRoomWith(userId: string): Promise<boolean | null> {
+    return runtime.call('WizardClient.sharesRoomWith', this, [userId]) as Promise<boolean | null>;
   }
 
   ownProfile(): Promise<UserProfile> {

@@ -243,6 +243,7 @@ fun SecondaryButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    destructive: Boolean = false,
 ) {
     Box(
         modifier
@@ -254,7 +255,7 @@ fun SecondaryButton(
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, style = wizardFont(WZ.FontSize.lg, FontWeight.Medium), color = theme.control)
+        Text(text, style = wizardFont(WZ.FontSize.lg, FontWeight.Medium), color = if (destructive) theme.error else theme.control)
     }
 }
 

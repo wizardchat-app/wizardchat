@@ -19,6 +19,10 @@ rpc_methods! {
             this.mutual_rooms(&user_id).await
         }
 
+        call fn sharesRoomWith(user_id: String) -> Option<bool> {
+            this.shares_room_with(&user_id).await
+        }
+
         call fn ownProfile() -> UserProfile {
             this.own_profile().await
         }

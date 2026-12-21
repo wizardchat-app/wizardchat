@@ -80,14 +80,7 @@ import { MutualRooms } from './MutualRooms';
 import { useUserPronouns } from './pronouns';
 
 import { makeUserPermalink } from '@/util/matrix';
-import {
-  powerLevelOf,
-  queryKeys,
-  useAllRooms,
-  useMembersIn,
-  useRoomRoles,
-  useRoomSettings,
-} from '@/app/data';
+import { powerLevelOf, queryKeys, useMembersIn, useRoomRoles, useRoomSettings } from '@/app/data';
 import { getRoleKey, getRoleOf, getRoomCreators } from '@/app/features/room/memberRoles';
 import { roleLabel as labelOfRole, shownRoleColor, tagName } from '@/app/features/room/roles';
 import { RoleIcon } from '@/app/features/room/RoleBits';
@@ -110,7 +103,6 @@ export function UserProfilePopup() {
   const profile = useUserProfile(profileState?.userId ?? null, profileState?.roomId);
   const myId = client?.userId();
   const queryClient = useQueryClient();
-  const rooms = useAllRooms();
   const { data: roomSettings } = useRoomSettings(profileState?.roomId);
   const { data: roomRoles } = useRoomRoles(profileState?.roomId);
   const themeColors = useAtomValue(appliedThemeColorsAtom);
@@ -313,18 +305,21 @@ export function UserProfilePopup() {
     if (!ok) return;
     try {
       await client.ignoreUser(targetUserId);
-
-      for (const room of rooms) {
-        if (!room.isInvite) continue;
-        const info = await client.inviteInfo(room.id).catch(() => null);
-        if (info?.inviterId === targetUserId) {
-          await client.declineInvite(room.id).catch(() => {});
-        }
-      }
+      handleClose();
     } catch (err) {
       toast.error(t('profile.ignoreFailed', { error: getErrorMessage(err) }));
     }
-  }, [client, profileState, profile, toast, t, confirmDialog, isIgnored, unignoreUser, rooms]);
+  }, [
+    client,
+    profileState,
+    profile,
+    toast,
+    t,
+    confirmDialog,
+    isIgnored,
+    unignoreUser,
+    handleClose,
+  ]);
 
   const setReport = useSetAtom(reportMessageAtom);
   const handleReport = useCallback(async () => {

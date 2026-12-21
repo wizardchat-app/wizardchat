@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSetAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
@@ -13,7 +13,7 @@ import { formatUserId, viaServersFor } from '@/util/matrix';
 import { roomPath, type RoomPreviewRequest } from './roomPreviewAtom';
 
 export type PreviewMembership = 'joined' | 'invited' | 'knocked' | 'none';
-export type PreviewAction = 'join' | 'knock' | 'accept' | 'decline';
+export type PreviewAction = 'join' | 'knock' | 'accept' | 'decline' | 'block';
 export type PreviewFinish = 'navigated' | 'declined';
 
 function homeDomainOf(client: WizardClient | null): string | null {
@@ -127,9 +127,28 @@ export function useRoomPreview(
     enabled: !!client && !!roomId && membership === 'invited',
     staleTime: Infinity,
   });
-  const inviterName = inviteInfo.data
-    ? (inviteInfo.data.inviterName ?? formatUserId(inviteInfo.data.inviterId))
+  const inviter = inviteInfo.data
+    ? {
+        id: inviteInfo.data.inviterId,
+        name: inviteInfo.data.inviterName ?? formatUserId(inviteInfo.data.inviterId),
+        avatarUrl: inviteInfo.data.inviterAvatar,
+        reason: inviteInfo.data.reason,
+      }
     : null;
+  const sharesRoom = useQuery({
+    queryKey: ['sharesRoomWith', inviter?.id],
+    queryFn: () => client!.sharesRoomWith(inviter!.id),
+    enabled: !!client && !!inviter,
+    staleTime: 60_000,
+  });
+  const noMutualRooms = sharesRoom.data === false;
+
+  const [sawInvite, setSawInvite] = useState(false);
+  if (local?.isInvite && !sawInvite) setSawInvite(true);
+  const inviteGone = sawInvite && !local;
+  useEffect(() => {
+    if (inviteGone) onFinish('declined');
+  }, [inviteGone, onFinish]);
 
   const hierarchy = useQuery({
     queryKey: ['roomPreviewHierarchy', roomId],
@@ -233,6 +252,43 @@ export function useRoomPreview(
       'invite.declineFailed'
     );
 
+  const declineAndBlock = (options: {
+    ignore: boolean;
+    reportUser: boolean;
+    reportRoom: boolean;
+    reason: string;
+  }) =>
+    run(
+      'block',
+      async () => {
+        let userError: unknown = null;
+        let roomError: unknown = null;
+        if (options.reportUser && inviter) {
+          await client!.reportUser(inviter.id, options.reason).catch((err) => {
+            userError = err;
+          });
+        }
+        if (options.reportRoom) {
+          await client!.reportRoom(roomId!, options.reason).catch((err) => {
+            roomError = err;
+          });
+        }
+        await client!.declineInvite(roomId!);
+        if (options.ignore && inviter) await client!.ignoreUser(inviter.id);
+        if (userError && roomError) {
+          toast.error(t('roomPreview.reportsFailed', { error: getErrorMessage(userError) }));
+        } else if (userError) {
+          toast.error(t('profile.reportUserFailed', { error: getErrorMessage(userError) }));
+        } else if (roomError) {
+          toast.error(t('room.reportRoomFailed', { error: getErrorMessage(roomError) }));
+        } else {
+          toast.success(t('roomPreview.declined'));
+        }
+        onFinish('declined');
+      },
+      'invite.declineFailed'
+    );
+
   return {
     client,
     idOrAlias,
@@ -246,7 +302,8 @@ export function useRoomPreview(
     joinRule,
     canKnock,
     membership,
-    inviterName,
+    inviter,
+    noMutualRooms,
     children,
     childrenLoading: isSpace && hierarchy.isPending && hierarchy.fetchStatus !== 'idle',
     loading,
@@ -257,6 +314,7 @@ export function useRoomPreview(
     knock,
     accept,
     decline,
+    declineAndBlock,
   };
 }
 

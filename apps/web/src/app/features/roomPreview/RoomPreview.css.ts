@@ -70,9 +70,59 @@ export const chipAccent = style([
   },
 ]);
 
-export const inviter = style({
+export const memberCount = style({
   fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
+});
+
+export const inviter = style({
+  fontSize: vars.font.size.sm,
+  color: vars.color.textPrimary,
+  textAlign: 'center',
+  overflowWrap: 'anywhere',
+});
+
+export const inviterId = style({
+  color: vars.color.textMuted,
+  userSelect: 'text',
+});
+
+export const noMutualRooms = style({
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: '6px',
+  fontSize: vars.font.size.xs,
+  fontWeight: 500,
+  color: vars.color.warning,
+});
+
+export const inviteMessage = style({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '4px',
+  marginTop: '12px',
+  padding: '12px',
+  borderRadius: vars.radius.lg,
+  backgroundColor: vars.color.bgTertiary,
+});
+
+export const inviteMessageLabel = style({
+  fontSize: vars.font.size.xs,
+  fontWeight: 600,
+  color: vars.color.textMuted,
+});
+
+export const inviteMessageText = style({
+  margin: 0,
+  fontSize: vars.font.size.sm,
+  color: vars.color.textPrimary,
+  whiteSpace: 'pre-wrap',
+  overflowWrap: 'anywhere',
+  display: '-webkit-box',
+  WebkitLineClamp: 5,
+  WebkitBoxOrient: 'vertical',
+  overflow: 'hidden',
+  userSelect: 'text',
 });
 
 export const topic = style({
@@ -154,17 +204,6 @@ export const actions = style({
   width: '100%',
 });
 
-export const actionRow = style({
-  display: 'flex',
-  gap: '8px',
-  width: '100%',
-});
-
-export const rowButton = style({
-  flex: 1,
-  minWidth: 0,
-});
-
 export const hint = style({
   fontSize: vars.font.size.xs,
   color: vars.color.textMuted,
@@ -194,4 +233,61 @@ export const pageCard = style({
   flexDirection: 'column',
   gap: '14px',
   alignSelf: 'flex-start',
+});
+
+export const declineOptions = style({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '16px',
+});
+
+export const declineOption = style({
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: '16px',
+});
+
+export const declineOptionText = style({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '2px',
+  minWidth: 0,
+});
+
+export const declineOptionTitle = style({
+  fontSize: vars.font.size.md,
+  fontWeight: 600,
+  color: vars.color.textPrimary,
+});
+
+export const declineOptionDesc = style({
+  fontSize: vars.font.size.sm,
+  color: vars.color.textMuted,
+});
+
+export const reasonInput = style({
+  width: '100%',
+  boxSizing: 'border-box',
+  resize: 'none',
+  padding: '10px 12px',
+  backgroundColor: vars.color.bgInput,
+  color: vars.color.textPrimary,
+  border: `1px solid ${vars.color.border}`,
+  borderRadius: vars.radius.md,
+  outline: 'none',
+  fontSize: vars.font.size.md,
+  lineHeight: '1.5',
+  fontFamily: 'inherit',
+  '::placeholder': { color: vars.color.textMuted },
+  ':focus': {
+    borderColor: vars.color.accent,
+  },
+});
+
+export const declineFooter = style({
+  display: 'flex',
+  justifyContent: 'flex-end',
+  gap: '8px',
+  marginTop: '20px',
 });

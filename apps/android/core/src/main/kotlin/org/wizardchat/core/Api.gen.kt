@@ -630,6 +630,7 @@ data class InviteInfo(
     val inviterAvatar: String? = null,
     /** When the invite was sent, or else the room's latest event */
     val timestamp: Long? = null,
+    val reason: String? = null,
 )
 
 /** Who may join a room */
@@ -2550,6 +2551,9 @@ class WizardClient(handle: Long, props: JsonObject) : Remote(handle, props) {
 
     suspend fun mutualRooms(userId: String): List<MutualRoom> =
         Runtime.call("WizardClient.mutualRooms", handle, listOf(Arg.value<String>(userId)))
+
+    suspend fun sharesRoomWith(userId: String): Boolean? =
+        Runtime.call("WizardClient.sharesRoomWith", handle, listOf(Arg.value<String>(userId)))
 
     suspend fun ownProfile(): UserProfile =
         Runtime.call("WizardClient.ownProfile", handle, listOf())

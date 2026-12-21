@@ -2399,7 +2399,10 @@
     "open": "Öffnen",
     "accept": "Annehmen",
     "decline": "Ablehnen",
-    "invitedBy": "{{name}} hat dich eingeladen",
+    "declineAndBlock": "Ablehnen und blockieren",
+    "declineInvite": "Einladung ablehnen",
+    "declineIgnore": "Nutzer ignorieren",
+    "declineIgnoreDesc": "Du siehst keine Nachrichten oder Einladungen mehr von {{name}}.",
     "inviteMessage": "Nachricht von {{name}}",
     "spaceRooms": "Räume in diesem Space",
     "noRooms": "Noch keine sichtbaren Räume",
@@ -2410,6 +2413,10 @@
     "joinRuleRestricted": "Space-Mitglieder",
     "directMessage": "Direktnachricht",
     "alreadyJoined": "Du bist Mitglied",
-    "declined": "Einladung abgelehnt"
+    "declined": "Einladung abgelehnt",
+    "noMutualRooms": "Ihr habt keine gemeinsamen Räume",
+    "reportsFailed": "Nutzer und Raum konnten nicht gemeldet werden: {{error}}",
+    "memberCount_one": "{{count}} Mitglied",
+    "memberCount_other": "{{count}} Mitglieder"
   }
 }

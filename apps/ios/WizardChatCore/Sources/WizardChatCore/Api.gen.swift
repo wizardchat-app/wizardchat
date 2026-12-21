@@ -979,12 +979,14 @@ public struct InviteInfo: Codable, Hashable, Sendable {
     public var inviterAvatar: String?
     /// When the invite was sent, or else the room's latest event
     public var timestamp: Int?
+    public var reason: String?
 
-    public init(inviterId: String, inviterName: String? = nil, inviterAvatar: String? = nil, timestamp: Int? = nil) {
+    public init(inviterId: String, inviterName: String? = nil, inviterAvatar: String? = nil, timestamp: Int? = nil, reason: String? = nil) {
         self.inviterId = inviterId
         self.inviterName = inviterName
         self.inviterAvatar = inviterAvatar
         self.timestamp = timestamp
+        self.reason = reason
     }
 }
 
@@ -3831,6 +3833,10 @@ public final class WizardClient: Remote, @unchecked Sendable {
 
     public func mutualRooms(userId: String) async throws -> [MutualRoom] {
         try await call("WizardClient.mutualRooms", [.value(userId)])
+    }
+
+    public func sharesRoomWith(userId: String) async throws -> Bool? {
+        try await call("WizardClient.sharesRoomWith", [.value(userId)])
     }
 
     public func ownProfile() async throws -> UserProfile {
