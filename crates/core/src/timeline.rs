@@ -359,6 +359,100 @@ fn item_id(item: &TimelineItem) -> &str {
     &item.unique_id().0
 }
 
+// SDK workaround: pair own remote echoes with pending sends when the server omits unsigned.transaction_id (matrix-sdk-ui 0.20); drop once the SDK matches these itself
+#[derive(Default)]
+struct Echoes {
+    seen: HashMap<String, u64>,
+    next: u64,
+    remote_to_local: HashMap<String, String>,
+}
+
+const ECHO_WINDOW_MS: u64 = 5 * 60 * 1000;
+
+impl Echoes {
+    fn entry(&self, item: &TimelineItem, own: Option<&OwnedUserId>) -> TimelineEntry {
+        let mut entry = TimelineEntry::from_item(item, own);
+        if let (Some(alias), TimelineEntry::Event { id, .. }) =
+            (self.remote_to_local.get(item_id(item)), &mut entry)
+        {
+            *id = alias.clone();
+        }
+        entry
+    }
+
+    fn alias(&self, real_id: &str) -> Option<&String> {
+        self.remote_to_local.get(real_id)
+    }
+
+    fn is_hidden(&self, entry: &TimelineEntry) -> bool {
+        matches!(entry, TimelineEntry::Event { id, send_state: Some(_), .. }
+            if self.remote_to_local.values().any(|local| local == id))
+    }
+
+    fn pair(
+        &mut self,
+        shown: &Vector<Arc<TimelineItem>>,
+        flat: &mut [TimelineEntry],
+    ) -> Vec<String> {
+        for item in shown {
+            if !self.seen.contains_key(item_id(item)) {
+                self.seen.insert(item_id(item).to_owned(), self.next);
+                self.next += 1;
+            }
+        }
+        let mut paired = vec![];
+        for local in 0..flat.len() {
+            let TimelineEntry::Event {
+                id: local_id,
+                send_state: Some(_),
+                timestamp,
+                content,
+                thread_root,
+                in_reply_to,
+                ..
+            } = &flat[local]
+            else {
+                continue;
+            };
+            if self.is_hidden(&flat[local]) {
+                continue;
+            }
+            let local_seen = self.seen[item_id(&shown[local])];
+            let key = (
+                serde_json::to_value(content).ok(),
+                thread_root.clone(),
+                in_reply_to.as_ref().map(reply_event_id),
+            );
+            let found = (0..flat.len()).find(|&remote| {
+                let real = item_id(&shown[remote]);
+                matches!(&flat[remote], TimelineEntry::Event { is_own: true, send_state: None, timestamp: ts, content, thread_root, in_reply_to, .. }
+                    if self.seen[real] > local_seen
+                        && !self.remote_to_local.contains_key(real)
+                        && ts + ECHO_WINDOW_MS >= *timestamp
+                        && (serde_json::to_value(content).ok(), thread_root.clone(), in_reply_to.as_ref().map(reply_event_id)) == key)
+            });
+            if let Some(remote) = found {
+                let local_id = local_id.clone();
+                self.remote_to_local
+                    .insert(item_id(&shown[remote]).to_owned(), local_id.clone());
+                if let TimelineEntry::Event { id, .. } = &mut flat[remote] {
+                    *id = local_id.clone();
+                }
+                paired.push(local_id);
+            }
+        }
+        paired
+    }
+}
+
+fn reply_event_id(reply: &ReplyPreview) -> String {
+    match reply {
+        ReplyPreview::Ready { event_id, .. }
+        | ReplyPreview::Unavailable { event_id }
+        | ReplyPreview::Pending { event_id } => event_id.clone(),
+    }
+}
+
 fn diff_values<T>(diff: &VectorDiff<T>, mut each: impl FnMut(&T)) {
     match diff {
         VectorDiff::Append { values } | VectorDiff::Reset { values } => {
@@ -1218,12 +1312,14 @@ impl RoomTimeline {
         let (items, stream) = timeline.subscribe().await;
         let mut shown = items.clone();
         let mut calls = self.call_tiles(&shown).await;
+        let mut echoes = Echoes::default();
         let mut flat: Vec<TimelineEntry> = items
             .iter()
             .map(|item| TimelineEntry::from_item(item, own).with_call(calls.get(item_id(item))))
             .collect();
+        echoes.pair(&shown, &mut flat);
         let mut grouping = self.groupable && display.group_images;
-        let mut rows = self.rows(&flat, &display, grouping);
+        let mut rows = self.rows(&flat, &display, grouping, &echoes);
         let mut sent: Vec<RowKey> = rows
             .iter()
             .map(|row| image_groups::key_of(&flat, row))
@@ -1264,9 +1360,7 @@ impl RoomTimeline {
                     mapped = diffs
                         .into_iter()
                         .map(|diff| {
-                            ListDiff::map(diff, |item: &Arc<TimelineItem>| {
-                                TimelineEntry::from_item(item, own)
-                            })
+                            ListDiff::map(diff, |item: &Arc<TimelineItem>| echoes.entry(item, own))
                         })
                         .collect();
                     for diff in &mapped {
@@ -1278,7 +1372,7 @@ impl RoomTimeline {
                             let id = item_id(item);
                             let tile = fresh.get(id);
                             if tile != calls.get(id) || (tile.is_some() && touched.contains(id)) {
-                                let value = TimelineEntry::from_item(item, own).with_call(tile);
+                                let value = echoes.entry(item, own).with_call(tile);
                                 flat[index] = value.clone();
                                 touched.insert(id.to_owned());
                                 mapped.push(ListDiff::Set { index, value });
@@ -1286,9 +1380,15 @@ impl RoomTimeline {
                         }
                     }
                     calls = fresh;
+                    touched.extend(echoes.pair(&shown, &mut flat));
+                    let aliased: Vec<String> = touched
+                        .iter()
+                        .filter_map(|id| echoes.alias(id).cloned())
+                        .collect();
+                    touched.extend(aliased);
                 }
             }
-            rows = self.rows(&flat, &display, grouping);
+            rows = self.rows(&flat, &display, grouping, &echoes);
             let update = if reset {
                 vec![ListDiff::Reset {
                     values: rows
@@ -1314,12 +1414,17 @@ impl RoomTimeline {
         flat: &[TimelineEntry],
         display: &TimelineDisplay,
         grouping: bool,
+        echoes: &Echoes,
     ) -> Vec<image_groups::Row> {
-        let rows = if grouping {
+        let mut rows = if grouping {
             image_groups::layout(flat, display)
         } else {
             image_groups::plain_layout(flat)
         };
+        rows.retain(|row| !echoes.is_hidden(&flat[row.index]));
+        for row in &mut rows {
+            row.members.retain(|&i| !echoes.is_hidden(&flat[i]));
+        }
         let rows = image_groups::finish(flat, rows, display);
         if grouping {
             image_groups::group_members(flat, rows)

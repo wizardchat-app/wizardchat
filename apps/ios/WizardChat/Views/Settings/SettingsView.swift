@@ -202,6 +202,7 @@ struct SettingsPage<Content: View>: View {
     }
 }
 
+// Attach pickers, sheets and covers to the page, never to a section: a list copies them onto every row and they close again
 struct SettingsSection<Content: View>: View {
     var title: LocalizedStringKey?
     var note: LocalizedStringKey?
