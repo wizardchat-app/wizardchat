@@ -52,6 +52,8 @@ struct ComposerView: View {
     @State private var coveredTab: MediaPicker.Tab?
     @State private var coveredHeight: CGFloat = 0
     @State private var coveredInset: CGFloat = 0
+    @State private var pickerExtra: CGFloat = 0
+    @State private var dragStartExtra: CGFloat?
 
     private var trimmed: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var attachesLinkPreviews: Bool {
@@ -69,7 +71,7 @@ struct ComposerView: View {
             .overlay(alignment: .bottom) {
                 panel.alignmentGuide(.bottom) { $0[.top] }
             }
-            .preference(key: ComposerLift.self, value: pickerTab != nil ? panelHeight : 0)
+            .preference(key: ComposerLift.self, value: pickerTab != nil ? panelHeight + pickerExtra : 0)
     }
 
     @ViewBuilder private var panel: some View {
@@ -84,7 +86,7 @@ struct ComposerView: View {
                              onManage: { showPacks = true })
                 .safeAreaInset(edge: .top, spacing: WZ.Space.space0) { grabber }
                 .safeAreaPadding(.bottom, pickerTab == nil ? coveredInset : bottomSafeInset)
-                .frame(height: pickerTab == nil ? coveredHeight : panelHeight + bottomSafeInset)
+                .frame(height: pickerTab == nil ? coveredHeight : panelHeight + pickerExtra + bottomSafeInset)
                 .clipShape(shape)
                 .background { Rectangle().fill(.clear).floatingGlass(in: shape) }
                 .allowsHitTesting(pickerTab != nil)
@@ -99,9 +101,22 @@ struct ComposerView: View {
             .padding(.top, WZ.Space.space4)
             .padding(.bottom, WZ.Space.space2)
             .contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance: WZ.Space.space4).onEnded { drag in
-                if drag.translation.height > WZ.Space.space9 { closePanels() }
-            })
+            .gesture(DragGesture(minimumDistance: WZ.Space.space4, coordinateSpace: .global)
+                .onChanged { drag in
+                    let start = dragStartExtra ?? pickerExtra
+                    dragStartExtra = start
+                    pickerExtra = min(max(start - drag.translation.height, -panelHeight), pickerMaxExtra)
+                }
+                .onEnded { _ in
+                    dragStartExtra = nil
+                    withAnimation(.smooth(duration: 0.25)) {
+                        if pickerExtra < -WZ.Space.space11 {
+                            closePanels()
+                        } else {
+                            pickerExtra = pickerExtra > WZ.Space.space11 ? pickerMaxExtra : 0
+                        }
+                    }
+                })
             .accessibilityElement()
             .accessibilityLabel(String(localized: "common.close"))
             .accessibilityAddTraits(.isButton)
@@ -287,6 +302,11 @@ struct ComposerView: View {
         return keyboardHeight > 0 ? max(keyboardHeight - bottomInset, 240) : 300
     }
 
+    private var pickerMaxExtra: CGFloat {
+        let screen = (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.keyWindow?.bounds.height ?? 0
+        return max(screen * 0.5 - panelHeight, 0)
+    }
+
     private func openPicker(_ tab: MediaPicker.Tab) {
         guard focused else {
             pickerTab = tab
@@ -299,7 +319,7 @@ struct ComposerView: View {
     // The picker takes the keyboard's place in the same frame the keyboard goes or comes, so nothing moves
     private func startSwitch(focus: Bool) {
         if focus {
-            coveredHeight = panelHeight + bottomSafeInset
+            coveredHeight = panelHeight + pickerExtra + bottomSafeInset
             coveredInset = bottomSafeInset
         }
         switchingInput = true
@@ -323,6 +343,7 @@ struct ComposerView: View {
 
     private func closePanels() {
         pickerTab = nil
+        pickerExtra = 0
     }
 
     private func deleteBackward() {
