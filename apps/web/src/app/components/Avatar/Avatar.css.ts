@@ -66,6 +66,9 @@ export const avatarFill = style([
   },
 ]);
 
+export const avatarSquare = style({ borderRadius: vars.radius.md });
+export const avatarSquareXl = style({ borderRadius: vars.radius.xl });
+
 export const avatarImg = style({
   width: '100%',
   height: '100%',

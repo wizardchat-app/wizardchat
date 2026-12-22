@@ -249,6 +249,8 @@ internal fun AppLayoutSettings(onBack: (() -> Unit)?, onDone: (() -> Unit)? = nu
         SettingsSection(tr("settings.appearance.roomList")) {
             ToggleRow(tr("settings.appearance.showRoomAvatars"), prefs.showRoomAvatars, { prefs.showRoomAvatars = it })
             SettingsDivider()
+            ToggleRow(tr("settings.appearance.showSpaceAvatars"), prefs.showSpaceAvatars, { prefs.showSpaceAvatars = it })
+            SettingsDivider()
             ToggleRow(
                 tr("settings.appearance.showLastMessage"),
                 prefs.showLastMessage,

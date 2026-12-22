@@ -8,6 +8,7 @@ import {
   PencilSimpleIcon,
   PlusIcon,
   TrashIcon,
+  StackIcon,
 } from '@phosphor-icons/react';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -65,7 +66,7 @@ import { useRoomActions } from './hooks/useRoomActions';
 import {
   mergeHomeAndDmsAtom,
   sendReadReceiptsAtom,
-  showRoomAvatarsAtom,
+  showSpaceAvatarsAtom,
   sortRoomsByActivityAtom,
   keepSectionsByActivityAtom,
 } from '@/app/store/atoms/settings';
@@ -183,9 +184,11 @@ function SubspaceCategoryHeader({
   showAvatar,
 }: SubspaceCategoryHeaderProps & { showAvatar: boolean }) {
   const { t } = useTranslation();
+  const withAvatar = showAvatar && !item.isRoot;
   return (
     <div
-      className={css.subspaceCategoryHeader}
+      className={withAvatar ? css.spaceCategoryHeader : css.subspaceCategoryHeader}
+      data-has-notif={item.unread.unread ? 'true' : undefined}
       onClick={() => onToggle(item.categoryKey)}
       onContextMenu={onMenu}
     >
@@ -198,14 +201,20 @@ function SubspaceCategoryHeader({
         }}
         aria-expanded={!isClosed}
       >
-        {showAvatar && !item.isRoot && (
-          <Avatar
-            name={item.name}
-            id={item.roomId}
-            mxcUrl={item.avatarMxc}
-            client={client ?? undefined}
-            size="xs"
-          />
+        {withAvatar && (
+          <span className={css.spaceAvatar}>
+            <Avatar
+              name={item.name}
+              id={item.roomId}
+              mxcUrl={item.avatarMxc}
+              client={client ?? undefined}
+              size="sm"
+              square
+            />
+            <span className={itemCss.roomTypeBadge}>
+              <StackIcon size={12} weight="bold" />
+            </span>
+          </span>
         )}
         <span className={css.subspaceName}>{item.isRoot ? 'Rooms' : <bdi>{item.name}</bdi>}</span>
         <CaretDownIcon
@@ -363,7 +372,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
   const [, setSpaceSettings] = useAtom(spaceSettingsRoomIdAtom);
   const setSpaceSettingsHighlight = useSetAtom(spaceSettingsHighlightAtom);
   const sendReadReceipts = useAtomValue(sendReadReceiptsAtom);
-  const showRoomAvatars = useAtomValue(showRoomAvatarsAtom);
+  const showSpaceAvatars = useAtomValue(showSpaceAvatarsAtom);
   const { spaces } = useSpaces();
   const [roomListWidth, setRoomListWidth] = useAtom(roomListWidthAtom);
 
@@ -1448,6 +1457,14 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
     getScrollElement: () => roomListRef.current,
     estimateSize: (index) => {
       const item = spaceItems[index];
+      if (
+        showSpaceAvatars &&
+        item.kind === 'header' &&
+        !item.item.isRoot &&
+        item.item.categoryKey !== spaceFavKey
+      ) {
+        return roomItemHeight;
+      }
       if (item.kind !== 'room') return categoryHeaderHeight;
       return getRoomEntryHeight(item.item.entry, item.compact);
     },
@@ -1495,7 +1512,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
 
   useEffect(() => {
     if (isSpaceView) spaceVirtualizer.measure();
-  }, [participantCounts, spaceItems, spaceVirtualizer, isSpaceView]);
+  }, [participantCounts, spaceItems, showSpaceAvatars, spaceVirtualizer, isSpaceView]);
 
   useEffect(() => {
     if (isSpaceView && roomListRef.current) {
@@ -1695,7 +1712,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
                           onAdd={handleSubspaceAdd}
                           onMenu={item.item.isRoot ? openRoomsMenu : undefined}
                           client={client}
-                          showAvatar={showRoomAvatars}
+                          showAvatar={showSpaceAvatars}
                         />
                       )}
                     </SortableHeaderRow>

@@ -1884,6 +1884,7 @@ data class SyncedSettings(
     val linkPreviews: String? = null,
     val markdown: Boolean? = null,
     val showRoomAvatars: Boolean? = null,
+    val showSpaceAvatars: Boolean? = null,
     val mergeHomeAndDms: Boolean? = null,
     val sortRoomsByActivity: Boolean? = null,
     /** Keeps Home's sections while sorting by activity instead of one list */

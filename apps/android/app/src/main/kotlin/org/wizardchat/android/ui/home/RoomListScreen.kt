@@ -3,7 +3,6 @@ package org.wizardchat.android.ui.home
 import org.wizardchat.android.ui.ActionSheetHeader
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -23,7 +22,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -74,6 +72,8 @@ import org.wizardchat.android.ui.Note
 import org.wizardchat.android.ui.PhIcon
 import org.wizardchat.android.ui.PhWeight
 import org.wizardchat.android.ui.SkeletonRow
+import org.wizardchat.android.ui.TypeBadge
+import org.wizardchat.core.SpaceSection
 import org.wizardchat.android.ui.UnreadIndicator
 import org.wizardchat.android.ui.UnreadDot
 import org.wizardchat.android.ui.VerificationBanner
@@ -573,15 +573,17 @@ fun RoomRow(room: RoomSummary, showsHashIcon: Boolean, modifier: Modifier = Modi
     val inCall = room.callParticipants.isNotEmpty()
     val hasUnread = room.isUnread
 
+    val typeIcon = if (room.isVoice) "speaker-high" else if (inCall) "phone" else "hash-straight"
+    val typeWeight = if (room.isVoice || inCall) PhWeight.regular else PhWeight.bold
+
     @Composable
-    fun TypeIcon(size: androidx.compose.ui.unit.Dp) {
-        PhIcon(
-            if (room.isVoice) "speaker-high" else if (inCall) "phone" else "hash-straight",
-            if (room.isVoice || inCall) PhWeight.regular else PhWeight.bold,
-            size = size,
-            tint = if (inCall) theme.success else theme.textMuted,
-        )
-    }
+    fun RoomAvatar() = Avatar(
+        room.displayName, room.avatarUrl, avatarSize, initial = !room.isDirect,
+        presenceOf = if (room.isDirect && !inCall) room.dmUserId else null,
+        presenceRing = theme.bgPrimary,
+        presenceSize = WZ.SizeAvatar.md,
+        id = room.avatarId,
+    )
 
     Row(
         modifier.fillMaxWidth().padding(vertical = prefs.roomRowPadding),
@@ -590,30 +592,12 @@ fun RoomRow(room: RoomSummary, showsHashIcon: Boolean, modifier: Modifier = Modi
     ) {
         if (showsHashIcon) {
             Box(Modifier.size(avatarSize), contentAlignment = Alignment.Center) {
-                TypeIcon(avatarSize * 0.45f)
+                PhIcon(typeIcon, typeWeight, size = avatarSize * 0.45f, tint = if (inCall) theme.success else theme.textMuted)
             }
+        } else if (!room.isDirect || inCall) {
+            TypeBadge(typeIcon, typeWeight, active = inCall) { RoomAvatar() }
         } else {
-            Box {
-                Avatar(
-                    room.displayName, room.avatarUrl, avatarSize, initial = !room.isDirect,
-                    presenceOf = if (room.isDirect && !inCall) room.dmUserId else null,
-                    presenceRing = theme.bgPrimary,
-                    presenceSize = WZ.SizeAvatar.md,
-                    id = room.avatarId,
-                )
-                if (!room.isDirect || inCall) {
-                    Box(
-                        Modifier
-                            .align(Alignment.BottomEnd)
-                            .offset(WZ.Space.space2, WZ.Space.space2)
-                            .size(WZ.Space.space7)
-                            .clip(CircleShape)
-                            .background(theme.bgPrimary)
-                            .border(WZ.BorderWidth.thin, if (inCall) theme.success else theme.border, CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) { TypeIcon(WZ.SizeIcon.xs) }
-                }
-            }
+            RoomAvatar()
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(WZ.Space.space2)) {
             Text(
@@ -646,6 +630,19 @@ fun RoomRow(room: RoomSummary, showsHashIcon: Boolean, modifier: Modifier = Modi
 }
 
 @Composable
+private fun SpaceIcon(space: SpaceSection) {
+    val size = LocalPrefs.current.roomAvatarSize
+    TypeBadge("stack") {
+        Avatar(
+            space.name, space.avatarUrl, size,
+            cornerRadius = if (size > WZ.SizeAvatar.md) WZ.Radius.lg else WZ.Radius.md,
+            initial = true,
+            id = space.spaceId,
+        )
+    }
+}
+
+@Composable
 private fun GroupHeader(
     group: RoomGroup,
     anchors: List<String>,
@@ -657,6 +654,8 @@ private fun GroupHeader(
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     val section = (group.kind as? RoomGroup.Kind.Section)?.section
+    val prefs = LocalPrefs.current
+    val space = (group.kind as? RoomGroup.Kind.Subspace)?.section?.takeIf { prefs.showSpaceAvatars }
     val index = anchors.indexOf(group.id)
     val title = when (val kind = group.kind) {
         RoomGroup.Kind.Favourites -> tr("nav.favourites")
@@ -670,7 +669,7 @@ private fun GroupHeader(
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     val hint = tr(if (closed) "common.expand" else "common.collapse")
     Row(
-        Modifier.fillMaxWidth().padding(start = WZ.Space.space4, end = WZ.Space.space3),
+        Modifier.fillMaxWidth().padding(start = WZ.Space.space5, end = WZ.Space.space3),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
@@ -682,13 +681,23 @@ private fun GroupHeader(
                     haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
                     onToggle()
                 }
-                .padding(horizontal = WZ.Space.space2)
+                .padding(horizontal = WZ.Space.space2, vertical = if (space != null) prefs.roomRowPadding else 0.dp)
                 .semantics { heading() },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3),
         ) {
+            if (space != null) {
+                Box(Modifier.padding(end = WZ.Space.space3)) { SpaceIcon(space) }
+            }
+            Text(
+                title,
+                Modifier.weight(1f, fill = false),
+                style = wizardFont(if (space != null) WZ.FontSize.lg else WZ.FontSize.md, FontWeight.SemiBold),
+                color = if (space != null && group.rooms.any { it.isUnread }) theme.textPrimary else theme.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
             PhIcon("caret-right", PhWeight.bold, WZ.SizeIcon.xs, tint = theme.textMuted, modifier = Modifier.rotate(rotation))
-            Text(title, style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold), color = theme.textSecondary, maxLines = 1)
             if (closed) {
                 if (group.rooms.any { it.isUnread }) UnreadDot(group.rooms.any { it.mentionCount > 0 })
             }

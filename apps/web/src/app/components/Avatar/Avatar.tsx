@@ -54,6 +54,7 @@ interface Props {
   client?: MatrixClient | null;
   size?: AvatarSize;
   className?: string;
+  square?: boolean;
   presence?: PresenceState;
   presenceDotLabel?: string;
   onPresenceDotClick?: (e: React.MouseEvent) => void;
@@ -69,6 +70,7 @@ export const Avatar = memo(function Avatar({
   client,
   size = 'md',
   className,
+  square = false,
   presence,
   presenceDotLabel,
   onPresenceDotClick,
@@ -89,7 +91,8 @@ export const Avatar = memo(function Avatar({
   }, [refetch]);
 
   const sizeClass = SIZE_CLASS[size];
-  const combinedClass = className ? `${sizeClass} ${className}` : sizeClass;
+  const squareClass = square && (size === 'xl' ? css.avatarSquareXl : css.avatarSquare);
+  const combinedClass = [sizeClass, squareClass, className].filter(Boolean).join(' ');
   const wrapClass = size === 'fill' ? css.avatarWrapFill : css.avatarWrap;
 
   const wrapProps = onAvatarClick
