@@ -601,7 +601,13 @@ fun ComposerView(
         focus(false)
     }
 
+    fun shrinkPicker() {
+        pickerSearching = false
+        scope.launch { animate(pickerExtra.value, 0f) { value, _ -> pickerExtra = value.dp } }
+    }
+
     suspend fun sendSticker(sticker: PackImage) {
+        shrinkPicker()
         val reply = currentReplyTo?.eventId
         val source = JsonObject(mapOf("url" to JsonPrimitive(sticker.url)))
         val packInfo = sticker.info as? JsonObject
@@ -623,6 +629,7 @@ fun ComposerView(
     }
 
     suspend fun sendGif(gif: GiphyGif) {
+        shrinkPicker()
         val data = download(gif.url)
         if (data == null || !timeline.sendGif(data, gif.width, gif.height, currentReplyTo?.eventId)) {
             timeline.sendError = L10n.format("composer.gifSendFailed")
@@ -874,7 +881,8 @@ fun ComposerView(
                 store = packStore,
                 onEmoji = ::insertEmoji,
                 onSticker = { sticker -> scope.launch { sendSticker(sticker) } },
-                onGif = { gif -> sendGif(gif) },
+                // Sending closes the search sheet, so it can't run in the sheet's own scope
+                onGif = { gif -> scope.launch { sendGif(gif) }.join() },
                 searching = searching,
                 onSearchingChange = { pickerSearching = it },
                 onBackspace = ::deleteBackward,

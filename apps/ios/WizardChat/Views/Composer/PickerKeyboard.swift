@@ -7,8 +7,8 @@ final class PickerKeyboard {
     var onClose: () -> Void = {}
     var lift = PickerLift()
 
-    private(set) lazy var view: UIView = {
-        let input = UIInputView(frame: .zero, inputViewStyle: .default)
+    private(set) lazy var view: PickerInputView = {
+        let input = PickerInputView(frame: .zero, inputViewStyle: .default)
         input.allowsSelfSizing = true
         input.translatesAutoresizingMaskIntoConstraints = false
         input.backgroundColor = .clear
@@ -50,9 +50,10 @@ final class PickerKeyboard {
     private var window: UIWindow? { (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.keyWindow }
 
     // Rebuilt only when what it shows changes, not on every composer update
-    func setContent(key: String, _ content: () -> AnyView) {
+    func setContent(key: String, style: UIUserInterfaceStyle, _ content: () -> AnyView) {
         guard key != contentKey else { return }
         contentKey = key
+        view.windowStyle = style
         host.rootView = content()
     }
 
@@ -83,6 +84,20 @@ final class PickerKeyboard {
         } else if predicted > threshold {
             next = false
         }
+        resize(expanded: next)
+    }
+
+    func collapse() {
+        guard expanded else { return }
+        if view.window == nil {
+            expanded = false
+            settle()
+        } else {
+            resize(expanded: false)
+        }
+    }
+
+    private func resize(expanded next: Bool) {
         let target = base - (next ? expandedHeight : collapsed)
         // Moves to the new size first and resizes once it's there, as the keyboard area jumps to its new size
         withAnimation(.spring(duration: 0.3, bounce: 0)) { lift.offset = target }
@@ -117,6 +132,20 @@ final class PickerKeyboard {
         view.layoutIfNeeded()
         // Re-reads the size, so the composer and timeline follow the panel's top
         UIApplication.shared.sendAction(#selector(UIResponder.reloadInputViews), to: nil, from: nil, for: nil)
+    }
+}
+
+// Context menus take their style from the window, and the keyboard's follows the system instead of the app's theme
+final class PickerInputView: UIInputView {
+    var windowStyle = UIUserInterfaceStyle.unspecified {
+        didSet { window?.overrideUserInterfaceStyle = windowStyle }
+    }
+
+    override func willMove(toWindow newWindow: UIWindow?) {
+        super.willMove(toWindow: newWindow)
+        guard newWindow !== window else { return }
+        window?.overrideUserInterfaceStyle = .unspecified
+        newWindow?.overrideUserInterfaceStyle = windowStyle
     }
 }
 

@@ -11,23 +11,20 @@ import android.widget.ImageView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyGridState
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -61,10 +58,12 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import org.wizardchat.android.ui.L10n
+import org.wizardchat.android.ui.MenuItem
 import org.wizardchat.android.ui.PhIcon
 import org.wizardchat.android.ui.PhWeight
 import org.wizardchat.android.ui.PrimaryButton
 import org.wizardchat.android.ui.Spinner
+import org.wizardchat.android.ui.WizardMenu
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
 import org.wizardchat.android.ui.tr
@@ -135,7 +134,7 @@ fun GifPicker(search: String? = null, onPick: suspend (GiphyGif) -> Unit) {
         else -> "search?q=${URLEncoder.encode(query.ifEmpty { section }, "UTF-8")}&limit=30"
     }
     var loaded by remember { mutableStateOf<Pair<String?, List<GiphyGif>>>(null to emptyList()) }
-    val gridState = remember(endpoint) { LazyGridState() }
+    val gridState = remember(endpoint) { LazyStaggeredGridState() }
     var sending by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
@@ -158,6 +157,15 @@ fun GifPicker(search: String? = null, onPick: suspend (GiphyGif) -> Unit) {
             composerDefaults.edit().putString("gifFavourites", knownRaw).apply()
         }
         scope.launch { runCatching { client?.setGifFavourites(listOf(gif.url), favourite) } }
+    }
+
+    fun send(gif: GiphyGif) {
+        if (sending) return
+        scope.launch {
+            sending = true
+            onPick(gif)
+            sending = false
+        }
     }
 
     if (!consented) {
@@ -198,54 +206,34 @@ fun GifPicker(search: String? = null, onPick: suspend (GiphyGif) -> Unit) {
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             val loading = endpoint != null && endpoint != loaded.first
             val gifs = if (endpoint == null) favourites else if (loading) emptyList() else loaded.second
-            LazyVerticalGrid(
-                GridCells.Fixed(2),
+            LazyVerticalStaggeredGrid(
+                StaggeredGridCells.Fixed(2),
                 Modifier.fillMaxSize(),
                 state = gridState,
                 contentPadding = PaddingValues(horizontal = WZ.Space.space5),
                 horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3),
-                verticalArrangement = Arrangement.spacedBy(WZ.Space.space3),
+                verticalItemSpacing = WZ.Space.space3,
             ) {
                 items(gifs, key = { it.id }) { gif ->
                     val isFavourite = gif.url in favouriteUrls
+                    var menu by remember { mutableStateOf(false) }
                     Box(Modifier.semantics { contentDescription = gif.title }) {
                         RemoteAnimatedImage(
                             gif.previewUrl,
                             Modifier
                                 .fillMaxWidth()
-                                .aspectRatio(gif.width.toFloat() / gif.height.coerceAtLeast(1))
+                                .aspectRatio(gif.width.coerceAtLeast(1).toFloat() / gif.height.coerceAtLeast(1))
                                 .clip(RoundedCornerShape(WZ.Radius.lg))
-                                .clickable {
-                                    if (!sending) {
-                                        scope.launch {
-                                            sending = true
-                                            onPick(gif)
-                                            sending = false
-                                        }
-                                    }
-                                },
+                                .combinedClickable(onLongClick = { menu = true }) { send(gif) },
                         )
-                        Box(
-                            Modifier
-                                .align(Alignment.TopEnd)
-                                .size(WZ.Space.space12)
-                                .clickable(interactionSource = null, indication = null) { toggleFavourite(gif) }
-                                .padding(WZ.Space.space2),
-                            contentAlignment = Alignment.TopEnd,
-                        ) {
-                            Box(
-                                Modifier.size(WZ.Space.space10).clip(CircleShape).background(theme.overlay),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                            PhIcon(
-                                "star",
-                                if (isFavourite) PhWeight.fill else PhWeight.regular,
-                                size = WZ.SizeIcon.sm,
-                                tint = if (isFavourite) theme.warningColor else theme.textOnAccent,
-                                contentDescription = if (isFavourite) tr("room.removeFavourite") else tr("room.addFavourite"),
-                            )
-                            }
-                        }
+                        WizardMenu(
+                            menu,
+                            { menu = false },
+                            listOf(
+                                MenuItem(tr(if (isFavourite) "room.removeFavourite" else "room.addFavourite"), "star") { toggleFavourite(gif) },
+                                MenuItem(tr("common.send"), "paper-plane-right") { send(gif) },
+                            ),
+                        )
                     }
                 }
             }

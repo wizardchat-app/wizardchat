@@ -327,6 +327,11 @@ struct ComposerView: View {
         focused = !searching
     }
 
+    private func shrinkPicker() {
+        if pickerSearching { setSearching(false) }
+        pickerKeyboard.collapse()
+    }
+
     private func deleteBackward() {
         if let match = draft.firstMatch(of: /\u{2060}:[^:\s]+:$/) {
             draft.removeSubrange(match.range)
@@ -424,7 +429,9 @@ struct ComposerView: View {
             customInput: pickerTab != nil && !pickerSearching ? pickerKeyboard.view : nil,
             updateCustomInput: {
                 guard let pickerTab else { return }
-                pickerKeyboard.setContent(key: "\(pickerTab)|\(theme.id)|\(colorScheme)") { keyboardPanel(pickerTab) }
+                pickerKeyboard.setContent(key: "\(pickerTab)|\(theme.id)|\(colorScheme)", style: UIUserInterfaceStyle(colorScheme)) {
+                    keyboardPanel(pickerTab)
+                }
             },
             onTapWithCustomInput: { pickerTab = nil },
             onPaste: addPasted)
@@ -1060,6 +1067,7 @@ struct ComposerView: View {
     static func withoutEmoteMarks(_ text: String) -> String { text.replacingOccurrences(of: emoteMark, with: "") }
 
     private func sendSticker(_ sticker: PackImage) async {
+        shrinkPicker()
         var info: [String: JSONValue] = [:]
         if case .object(let packInfo) = sticker.info { info = packInfo }
         let source: MediaSource = .object(["url": .string(sticker.url)])
@@ -1082,6 +1090,7 @@ struct ComposerView: View {
     }
 
     private func sendGif(_ gif: GiphyGif) async {
+        shrinkPicker()
         guard let url = URL(string: gif.url),
               let (data, _) = try? await URLSession.shared.data(from: url),
               await timeline.sendGif(data, width: gif.width, height: gif.height, replyTo: replyTo?.eventId) else {
