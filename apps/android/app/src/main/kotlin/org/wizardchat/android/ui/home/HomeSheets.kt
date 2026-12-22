@@ -176,7 +176,7 @@ fun SpacesScreen(roomList: RoomListModel, onCreateSpace: () -> Unit, onExplore: 
             onConfirm = {
                 scope.launch {
                     runCatching { roomList.client.leave(space.id) }
-                        .onFailure { CopyToast.show(L10n.format("room.leaveFailed", errorText(it))) }
+                        .onFailure { CopyToast.show(L10n.format("common.error", errorText(it))) }
                 }
             },
             onDismiss = { leavingSpace = null },
@@ -285,7 +285,7 @@ fun CreateSpaceSheet(
 
     WizardSheet(onDismiss) {
         SheetTopBar(
-            tr(if (mode == CreateSpaceMode.join) "space.join.title" else "space.addSpace"),
+            tr(if (mode == CreateSpaceMode.join) "space.join.title" else "space.add"),
             leading = {
                 if (mode == CreateSpaceMode.choose || startInJoin) {
                     CloseButton(onDismiss)

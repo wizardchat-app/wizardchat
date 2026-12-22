@@ -319,7 +319,7 @@ export function Appearance() {
             aria-label={t('settings.appearance.density')}
             value={chatDensity}
             options={[
-              { value: 'compact', label: t('settings.appearance.densityCompact') },
+              { value: 'compact', label: t('settings.appearance.compact') },
               { value: 'default', label: t('settings.appearance.densityDefault') },
               { value: 'spacious', label: t('settings.appearance.densitySpacious') },
             ]}
@@ -367,13 +367,11 @@ export function Appearance() {
         />
         <ToggleRow
           label={t('settings.appearance.largeEmoji')}
-          description={t('settings.appearance.largeEmojiNote')}
           checked={largeEmoji}
           onChange={setLargeEmoji}
         />
         <ToggleRow
           label={t('settings.appearance.prettifyLinks')}
-          description={t('settings.appearance.prettifyLinksNote')}
           checked={prettifyLinks}
           onChange={setPrettifyLinks}
         />
@@ -435,7 +433,6 @@ export function Appearance() {
         />
         <ToggleRow
           label={t('settings.appearance.showLastMessage')}
-          description={t('settings.appearance.showLastMessageNote')}
           checked={showLastMessage}
           onChange={setShowLastMessage}
         />

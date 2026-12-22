@@ -37,7 +37,7 @@ const MEDIA_VISIBILITY_OPTIONS: Record<MediaVisibility, string> = {
 };
 
 const LINK_PREVIEW_OPTIONS: Record<LinkPreviews, string> = {
-  off: 'settings.privacy.linkPreviewsOff',
+  off: 'common.off',
   unencrypted: 'settings.privacy.linkPreviewsUnencrypted',
   all: 'settings.privacy.linkPreviewsAll',
 };
@@ -45,7 +45,7 @@ const LINK_PREVIEW_OPTIONS: Record<LinkPreviews, string> = {
 const STREAMER_MODE_OPTIONS: Record<StreamerMode, string> = {
   always: 'settings.privacy.streamerModeAlways',
   screenshare: 'settings.privacy.streamerModeScreenshare',
-  off: 'settings.privacy.streamerModeOff',
+  off: 'common.off',
 };
 
 export function Privacy() {
@@ -73,7 +73,7 @@ export function Privacy() {
         />
         <ToggleRow
           label={t('settings.privacy.sendReadReceipts')}
-          description={t('settings.privacy.sendReadReceiptsNote')}
+          description={t('settings.privacy.readReceiptsNote')}
           checked={sendReadReceipts}
           onChange={setSendReadReceipts}
         />
@@ -176,7 +176,7 @@ function BlockInvitesToggle() {
         try {
           await setBlocked(next);
         } catch (err) {
-          toast.error(t('settings.privacy.blockInvitesFailed', { error: getErrorMessage(err) }));
+          toast.error(t('common.error', { error: getErrorMessage(err) }));
         } finally {
           setPending(null);
         }

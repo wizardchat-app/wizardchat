@@ -30,7 +30,7 @@ export function useUnignoreUser() {
       try {
         await client.unignoreUser(userId);
       } catch (err) {
-        toast.error(t('profile.ignoreFailed', { error: getErrorMessage(err) }));
+        toast.error(t('common.error', { error: getErrorMessage(err) }));
         return;
       }
       const reload = await confirmDialog({

@@ -127,7 +127,7 @@ export function RolesSection({ roomId, isSpace }: { roomId: string; isSpace?: bo
       await refresh();
       return true;
     } catch (err) {
-      toast.error(t('room.settings.roles.saveFailed', { error: getErrorMessage(err) }));
+      toast.error(t('common.error', { error: getErrorMessage(err) }));
       return false;
     } finally {
       setBusy(false);
@@ -167,7 +167,7 @@ export function RolesSection({ roomId, isSpace }: { roomId: string; isSpace?: bo
     try {
       reportCopy(await client.copyRoleTagsToChildren(roomId));
     } catch (err) {
-      toast.error(t('room.settings.roles.copyError', { error: getErrorMessage(err) }));
+      toast.error(t('common.error', { error: getErrorMessage(err) }));
     } finally {
       setBusy(false);
     }
@@ -186,7 +186,7 @@ export function RolesSection({ roomId, isSpace }: { roomId: string; isSpace?: bo
       setBusy(true);
       reportCopy(await client.copyRoleTags(spaceId, [roomId]));
     } catch (err) {
-      toast.error(t('room.settings.roles.copyError', { error: getErrorMessage(err) }));
+      toast.error(t('common.error', { error: getErrorMessage(err) }));
     } finally {
       setBusy(false);
     }
@@ -362,7 +362,7 @@ function RoleEditor({
     try {
       setIcon(await client.uploadMedia(new Uint8Array(await file.arrayBuffer()), file.type));
     } catch (err) {
-      toast.error(t('room.settings.roles.saveFailed', { error: getErrorMessage(err) }));
+      toast.error(t('common.error', { error: getErrorMessage(err) }));
     }
   };
 

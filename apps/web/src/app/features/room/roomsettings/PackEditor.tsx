@@ -112,7 +112,7 @@ export function PackEditor({
         );
         setAvatarUrl(mxcUrl);
       } catch (err) {
-        toast.error(t('common.saveFailed', { error: getErrorMessage(err) }));
+        toast.error(t('common.error', { error: getErrorMessage(err) }));
       } finally {
         if (iconRef.current) iconRef.current.value = '';
       }
@@ -183,7 +183,7 @@ export function PackEditor({
           toast.error(t('room.settings.emojis.someSkipped', { count: skipped }));
         }
       } catch (err) {
-        toast.error(t('common.saveFailed', { error: getErrorMessage(err) }));
+        toast.error(t('common.error', { error: getErrorMessage(err) }));
       } finally {
         setUploading(false);
         if (fileRef.current) fileRef.current.value = '';
@@ -220,12 +220,12 @@ export function PackEditor({
       return;
     }
     if (!isValidShortcode(newKey)) {
-      toast.error(t('room.settings.emojis.shortcodeInvalid'));
+      toast.error(t('packs.errors.badShortcode'));
       setEditingShortcode(null);
       return;
     }
     if (newKey in images) {
-      toast.error(t('room.settings.emojis.shortcodeTaken'));
+      toast.error(t('packs.errors.shortcodeTaken'));
       setEditingShortcode(null);
       return;
     }
@@ -263,7 +263,7 @@ export function PackEditor({
         attribution: attribution.trim() || undefined,
       });
     } catch (err) {
-      toast.error(t('common.saveFailed', { error: getErrorMessage(err) }));
+      toast.error(t('common.error', { error: getErrorMessage(err) }));
     } finally {
       setSaving(false);
     }
@@ -289,7 +289,7 @@ export function PackEditor({
 
       <div className={css.editorSection}>
         <Input
-          label={t('room.settings.emojis.packName')}
+          label={t('packs.name')}
           value={displayName}
           disabled={readOnly}
           onChange={(e) => setDisplayName(e.target.value)}

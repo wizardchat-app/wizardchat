@@ -129,7 +129,7 @@ struct ForwardSheet: View {
             }
             dismiss()
         } catch {
-            CopyToast.shared.show(L10n.format("timeline.forwardFailed", error.localizedDescription))
+            CopyToast.shared.show(L10n.format("common.error", error.localizedDescription))
         }
     }
 }

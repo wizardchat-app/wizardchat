@@ -94,7 +94,7 @@ export function UserPack({ client, editing, onEdit, onBack }: Props) {
         await saveUserPack(client, next);
         onBack();
       } catch (err) {
-        toast.error(t('common.saveFailed', { error: getErrorMessage(err) }));
+        toast.error(t('common.error', { error: getErrorMessage(err) }));
       } finally {
         setSaving(false);
       }

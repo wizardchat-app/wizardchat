@@ -16,7 +16,7 @@ export function lastMessagePreview(
       case 'emote':
         return `* ${last.body}`;
       case 'poll':
-        return t('nav.preview.poll', { question: last.body });
+        return t('media.poll', { question: last.body });
       case 'image':
       case 'video':
       case 'audio':
@@ -24,7 +24,7 @@ export function lastMessagePreview(
       case 'file':
       case 'sticker':
       case 'location':
-        return t(`nav.preview.${last.kind}`);
+        return t(`media.${last.kind}`);
       default:
         return last.body;
     }

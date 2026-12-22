@@ -194,7 +194,7 @@ fun GlobalSearchResults(roomList: RoomListModel, query: String, onOpenRoom: (Str
     ) {
         if (rooms.isNotEmpty()) {
             item(key = "rooms") {
-                GroupedSection(header = tr("search.roomsAndDms")) {
+                GroupedSection(header = tr("search.global.roomsAndDms")) {
                     rooms.forEachIndexed { index, room ->
                         if (index > 0) RowDivider()
                         ResultRow(room.id, room.displayName, room.avatarUrl, isSpace = false, initial = !room.isDirect, icon = roomIcon(room), query = text) { onOpenRoom(room.id) }
@@ -306,8 +306,8 @@ private fun summary(content: EntryContent): String? = when (content) {
     is EntryContent.Text -> content.body
     is EntryContent.Notice -> content.body
     is EntryContent.Emote -> content.body
-    is EntryContent.Image -> content.media.caption ?: L10n.format("timeline.summary.image")
-    is EntryContent.Video -> L10n.format("timeline.summary.video")
+    is EntryContent.Image -> content.media.caption ?: L10n.format("media.image")
+    is EntryContent.Video -> L10n.format("media.video")
     is EntryContent.Audio -> if (content.media.voice) L10n.format("composer.voice.record") else L10n.format("timeline.audioFile")
     is EntryContent.File -> content.media.filename
     is EntryContent.Location -> L10n.format("timeline.locationShared")

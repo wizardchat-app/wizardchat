@@ -179,7 +179,7 @@ private struct ShareView: View {
                 .listRowBackground(colors.bgRaised)
             }
             .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: String(localized: "share.searchRooms"))
-            .navigationTitle(String(localized: "app.name"))
+            .navigationTitle("WizardChat")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(String(localized: "common.cancel"), action: cancel) }

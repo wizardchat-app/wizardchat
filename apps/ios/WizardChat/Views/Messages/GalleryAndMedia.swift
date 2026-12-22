@@ -275,7 +275,7 @@ private struct EntryMenuItems: View {
 
     var body: some View {
         if let showInChat = actions.showInChat, entry.eventId != nil {
-            Button { showInChat(entry) } label: { Label(menu: String(localized: "timeline.showInChat"), icon: "ph-chat-circle-regular") }
+            Button { showInChat(entry) } label: { Label(menu: String(localized: "settings.appearance.showInChat"), icon: "ph-chat-circle-regular") }
         }
         if let url {
             ShareLink(item: url) { Label(menu: String(localized: "desktopPicker.share"), icon: "square.and.arrow.up") }
@@ -432,7 +432,7 @@ private struct MediaThumb: View {
                 guard let mediaLoader, let source = isVideo ? media.thumbnail : (media.thumbnail ?? media.source) else { return }
                 image = await mediaLoader.image(for: source, thumbnailSize: 300, animated: false)
             }
-            .accessibilityLabel(isVideo ? String(localized: "timeline.summary.video") : String(localized: "timeline.photo"))
+            .accessibilityLabel(isVideo ? String(localized: "media.video") : String(localized: "media.image"))
             .accessibilityAddTraits(.isButton)
     }
 }

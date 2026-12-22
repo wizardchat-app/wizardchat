@@ -214,7 +214,7 @@ fun MediaPickerPanel(
                 LaunchedEffect(Unit) { runCatching { searchFocus.requestFocus() } }
                 PickerBarButton(tr("common.close"), false, ::stopSearching) { tint -> PhIcon("x", size = WZ.SizeIcon.md, tint = tint) }
             } else {
-                PickerBarButton(tr("room.settings.emojis.title"), false, onManage) { tint -> PhIcon("pencil-simple", size = WZ.SizeIcon.md, tint = tint) }
+                PickerBarButton(tr("settings.emojisStickers.title"), false, onManage) { tint -> PhIcon("pencil-simple", size = WZ.SizeIcon.md, tint = tint) }
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                     IconSegmentedPicker(
                         listOf(
@@ -591,7 +591,7 @@ private fun StickerGrid(packs: List<ImagePack>, loading: Boolean, search: String
                 PhIcon("smiley", size = WZ.SizeIcon.xxl, tint = theme.textMuted)
                 Text(tr("composer.noStickers"), style = wizardFont(WZ.FontSize.xl, FontWeight.Bold), color = theme.textPrimary)
                 Text(
-                    tr("composer.addImagesToYour"),
+                    tr("composer.noPackImagesHint"),
                     style = wizardFont(WZ.FontSize.md),
                     color = theme.textMuted,
                     textAlign = TextAlign.Center,

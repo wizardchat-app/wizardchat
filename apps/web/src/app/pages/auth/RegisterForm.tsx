@@ -186,7 +186,7 @@ export function RegisterForm({
       } else if (errcode === MatrixErrorCode.WEAK_PASSWORD) {
         setStatus(t('auth.weakPassword', { error: message }));
       } else {
-        setStatus(t('auth.registrationFailed', { error: message }));
+        setStatus(t('common.error', { error: message }));
       }
       setStatusType('error');
     } finally {
@@ -203,7 +203,7 @@ export function RegisterForm({
       },
       (err) => {
         if (isPopupClosed(err)) return;
-        setStatus(t('auth.registrationFailed', { error: getErrorMessage(err) }));
+        setStatus(t('common.error', { error: getErrorMessage(err) }));
         setStatusType('error');
       }
     );
@@ -220,7 +220,7 @@ export function RegisterForm({
       },
       (err) => {
         if (!isPopupClosed(err)) {
-          setStatus(t('auth.registrationFailed', { error: getErrorMessage(err) }));
+          setStatus(t('common.error', { error: getErrorMessage(err) }));
           setStatusType('error');
         }
         setLoading(false);
@@ -270,7 +270,7 @@ export function RegisterForm({
         <>
           {oidcMetadata && (
             <Button fullWidth size="lg" variant="primary" onClick={handleOidc} disabled={loading}>
-              {loading ? t('auth.redirecting') : t('auth.oidcRegister')}
+              {loading ? t('auth.redirecting') : t('auth.registerSubmit')}
             </Button>
           )}
 

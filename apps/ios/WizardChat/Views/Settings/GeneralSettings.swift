@@ -214,12 +214,12 @@ struct AccessibilitySettings: View {
 
     var body: some View {
         SettingsPage(title: "settings.accessibility.title") {
-            SettingsSection(note: "settings.accessibility.reducedMotionNote") {
+            SettingsSection {
                 PickerRow(label: "settings.accessibility.reducedMotion",
                           selection: $prefs.reducedMotion,
-                          options: [(.system, "settings.accessibility.reducedMotionSystem"), (.on, "settings.accessibility.reducedMotionOn"), (.off, "settings.accessibility.reducedMotionOff")])
+                          options: [(.system, "settings.accessibility.reducedMotionSystem"), (.on, "settings.accessibility.reducedMotionOn"), (.off, "common.off")])
             }
-            SettingsSection(note: "settings.accessibility.autoplayGifsNote") {
+            SettingsSection(note: "settings.accessibility.autoplayGifsNoteMobile") {
                 ToggleRow(label: "settings.accessibility.autoplayGifs", isOn: $prefs.autoplayGifs)
             }
         }
@@ -240,15 +240,15 @@ struct PrivacySettings: View {
 
     var body: some View {
         SettingsPage(title: "settings.privacy.title") {
-            SettingsSection(title: "settings.privacy.chat", note: "settings.privacy.typingIndicatorsNote") {
-                ToggleRow(label: "settings.privacy.typingIndicators", isOn: $prefs.typingIndicators)
-            }
-            SettingsSection(note: "settings.privacy.readReceiptsNote") {
-                ToggleRow(label: "settings.privacy.sendReadReceipts", isOn: $prefs.sendReadReceipts)
+            SettingsSection(title: "settings.privacy.chat") {
+                ToggleRow(label: "settings.privacy.typingIndicators", note: "settings.privacy.typingIndicatorsNote",
+                          isOn: $prefs.typingIndicators)
+                ToggleRow(label: "settings.privacy.sendReadReceipts", note: "settings.privacy.readReceiptsNote",
+                          isOn: $prefs.sendReadReceipts)
             }
             SettingsSection(note: "settings.privacy.linkPreviewsNote") {
                 PickerRow(label: "settings.privacy.linkPreviews", selection: $prefs.linkPreviews,
-                          options: [(.off, "settings.privacy.linkPreviewsOff"), (.unencrypted, "settings.privacy.linkPreviewsUnencrypted"), (.all, "settings.privacy.linkPreviewsAll")])
+                          options: [(.off, "common.off"), (.unencrypted, "settings.privacy.linkPreviewsUnencrypted"), (.all, "settings.privacy.linkPreviewsAll")])
             }
             SettingsSection(title: "settings.privacy.media") {
                 PickerRow(label: "settings.privacy.mediaVisibility", selection: $prefs.mediaVisibility,
@@ -337,7 +337,7 @@ struct PrivacySettings: View {
             blockInvitesError = nil
         } catch {
             blocksInvites = !blocked
-            blockInvitesError = L10n.format("settings.privacy.blockInvitesFailed", error.localizedDescription)
+            blockInvitesError = L10n.format("common.error", error.localizedDescription)
         }
     }
 
@@ -347,7 +347,7 @@ struct PrivacySettings: View {
             ignoreError = nil
             ignored.removeAll { $0.userId == user.userId }
         } catch {
-            ignoreError = L10n.format("profile.ignoreFailed", error.localizedDescription)
+            ignoreError = L10n.format("common.error", error.localizedDescription)
         }
     }
 }
@@ -391,7 +391,7 @@ struct DeveloperSettings: View {
 
     var body: some View {
         SettingsPage(title: "developer.title") {
-            SettingsSection(note: "developer.enableDescription") {
+            SettingsSection {
                 ToggleRow(label: "developer.enable", isOn: $prefs.developerMode)
             }
             if prefs.developerMode {
@@ -449,7 +449,7 @@ struct AboutSettings: View {
         SettingsPage(title: "settings.about.title") {
             VStack(spacing: WZ.Space.space4) {
                 WizardLogo(size: WZ.Space.space12)
-                Text(String(localized: "app.name"))
+                Text(verbatim: "WizardChat")
                     .font(.wizard(WZ.FontSize.xxl, .bold))
                     .foregroundStyle(theme.textPrimary)
                 Text(String(localized: "auth.tagline"))

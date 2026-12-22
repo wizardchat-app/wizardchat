@@ -96,7 +96,7 @@ fun IdentityWarning(roomId: String, client: WizardClient, encrypted: Boolean) {
                 error = null
                 scope.launch {
                     runCatching { client.acknowledgeIdentity(userId) }
-                        .onFailure { error = L10n.format("verification.identityWarning.failed", it.message ?: "") }
+                        .onFailure { error = L10n.format("common.error", it.message ?: "") }
                     busy = false
                 }
             },

@@ -49,7 +49,7 @@ fun JumpToDateDialog(client: WizardClient, roomId: String, onDismiss: () -> Unit
         busy = true
         scope.launch {
             val eventId = runCatching { client.eventAtTime(roomId, start) }
-                .onFailure { CopyToast.show(L10n.format("room.jumpToDate.failed", it.message ?: it.toString())) }
+                .onFailure { CopyToast.show(L10n.format("common.error", it.message ?: it.toString())) }
                 .getOrNull()
             busy = false
             if (eventId != null) {

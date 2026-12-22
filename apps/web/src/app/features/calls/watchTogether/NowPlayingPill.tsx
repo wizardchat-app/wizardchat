@@ -69,7 +69,7 @@ export function NowPlayingPill() {
   if (!state || !actions || watchingVideoId !== state.videoId) {
     return null;
   }
-  const playTitle = state.playing ? t('call.watchTogether.pause') : t('call.watchTogether.play');
+  const playTitle = state.playing ? t('common.pause') : t('common.play');
 
   return (
     <div className={css.pill}>

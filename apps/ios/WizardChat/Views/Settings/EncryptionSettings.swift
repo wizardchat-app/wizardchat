@@ -20,7 +20,7 @@ struct EncryptionSettings: View {
 
     var body: some View {
         SettingsPage(title: "settings.encryption.title") {
-            SettingsSection(note: hasIdentity == false ? "settings.encryption.notSetUpNote" : "settings.encryption.activeNote") {
+            SettingsSection(note: hasIdentity == false ? "verification.session.setupBody" : nil) {
                 LabeledContent {
                     switch hasIdentity {
                     case nil:
@@ -35,7 +35,7 @@ struct EncryptionSettings: View {
                         .foregroundStyle(theme.success)
                     }
                 } label: {
-                    Text(String(localized: "settings.encryption.endToEnd"))
+                    Text(String(localized: "room.settings.general.e2ee"))
                 }
                 if hasIdentity == false {
                     ActionRow(label: String(localized: "verification.session.setupButton"), busy: setup.busy) { setup.run(session) }
@@ -67,7 +67,7 @@ struct EncryptionSettings: View {
 
             if hasIdentity == true {
                 SettingsSection(note: "settings.encryption.resetNote") {
-                    ActionRow(label: String(localized: "settings.encryption.resetButton"), role: .destructive, busy: setup.busy) {
+                    ActionRow(label: String(localized: "settings.encryption.reset"), role: .destructive, busy: setup.busy) {
                         confirmReset = true
                     }
                     .disabled(setup.busy)
@@ -84,7 +84,7 @@ struct EncryptionSettings: View {
             Task { hasIdentity = await session.hasEncryptionIdentity() }
         }
         .confirmationDialog(String(localized: "verification.setupOverwritesTitle"), isPresented: $confirmReset, titleVisibility: .visible) {
-            Button(String(localized: "settings.encryption.resetButton"), role: .destructive) { setup.run(session) }
+            Button(String(localized: "settings.encryption.reset"), role: .destructive) { setup.run(session) }
         } message: {
             Text(String(localized: "verification.setupOverwritesConfirm"))
         }
@@ -124,7 +124,7 @@ struct EncryptionSettings: View {
                 keyReplaced = replace
                 setup.recoveryKey = key
             } catch {
-                setup.error = L10n.format("settings.keyBackup.setupFailed", error.localizedDescription)
+                setup.error = L10n.format("common.error", error.localizedDescription)
             }
         }
     }

@@ -54,9 +54,8 @@ export function useClientNotifications() {
     const t = tRef.current;
     let body: string;
     if (notification.kind === 'invite') body = t('common.inviteNotification', { name: senderName });
-    else if (notification.kind === 'poll')
-      body = t('common.pollNotification', { question: notification.body });
-    else if (notification.kind !== 'message') body = t(`common.${notification.kind}Notification`);
+    else if (notification.kind === 'poll') body = t('media.poll', { question: notification.body });
+    else if (notification.kind !== 'message') body = t(`media.${notification.kind}`);
     else if (notification.spoiler) body = t('common.spoilerNotification');
     else body = notification.body || t('common.newMessage');
 

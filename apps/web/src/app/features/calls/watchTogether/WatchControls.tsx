@@ -89,7 +89,7 @@ function Volume() {
   const [open, setOpen] = useState(false);
   const silent = muted || volume === 0;
   const Icon = silent ? SpeakerXIcon : volume < 50 ? SpeakerLowIcon : SpeakerHighIcon;
-  const label = silent ? t('call.watchTogether.unmute') : t('call.watchTogether.mute');
+  const label = silent ? t('call.unmute') : t('call.mute');
   const shown = muted ? 0 : volume;
 
   useEffect(() => () => window.clearTimeout(closeTimer.current), []);
@@ -156,7 +156,7 @@ function Volume() {
             value={shown}
             style={{ '--progress': `${shown}%` } as React.CSSProperties}
             onChange={(e) => setVolume({ volume: Number(e.target.value), muted: false })}
-            aria-label={t('call.watchTogether.volume')}
+            aria-label={t('call.volume')}
             aria-orientation="vertical"
           />
         </div>
@@ -187,7 +187,7 @@ export function PlayPauseButton({
   size?: number;
 }) {
   const { t } = useTranslation();
-  const label = state.playing ? t('call.watchTogether.pause') : t('call.watchTogether.play');
+  const label = state.playing ? t('common.pause') : t('common.play');
   return (
     <Tooltip content={label}>
       <button

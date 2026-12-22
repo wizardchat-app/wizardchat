@@ -197,7 +197,7 @@ export function GeneralPanel({ roomId, onClose }: GeneralPanelProps) {
       setAvatarFile(null);
       setAvatarPreview(null);
     } catch (err) {
-      toast.error(t('common.saveFailed', { error: getErrorMessage(err) }));
+      toast.error(t('common.error', { error: getErrorMessage(err) }));
     }
   };
 
@@ -234,7 +234,7 @@ export function GeneralPanel({ roomId, onClose }: GeneralPanelProps) {
       onClose();
       navigate(`/r/${encodeURIComponent(newRoomId)}`);
     } catch (err) {
-      toast.error(t('room.upgrade.failed', { error: getErrorMessage(err) }));
+      toast.error(t('common.error', { error: getErrorMessage(err) }));
     } finally {
       setUpgrading(false);
     }
@@ -253,7 +253,7 @@ export function GeneralPanel({ roomId, onClose }: GeneralPanelProps) {
       await refresh();
     } catch (err) {
       setAccess(joinRuleToAccess(currentJoinRule) as AccessOption);
-      toast.error(t('common.saveFailed', { error: getErrorMessage(err) }));
+      toast.error(t('common.error', { error: getErrorMessage(err) }));
     } finally {
       setAccessSaving(false);
     }
@@ -285,7 +285,7 @@ export function GeneralPanel({ roomId, onClose }: GeneralPanelProps) {
       setAvatarPreview(null);
       setEditing(false);
     } catch (err) {
-      toast.error(t('common.saveFailed', { error: getErrorMessage(err) }));
+      toast.error(t('common.error', { error: getErrorMessage(err) }));
     } finally {
       setSaving(false);
     }
@@ -311,9 +311,7 @@ export function GeneralPanel({ roomId, onClose }: GeneralPanelProps) {
       await client.enableEncryption(roomId);
       void refresh();
     } catch (err) {
-      toast.error(
-        t('room.settings.general.encryptionEnableFailed', { error: getErrorMessage(err) })
-      );
+      toast.error(t('common.error', { error: getErrorMessage(err) }));
     } finally {
       setEnablingEncryption(false);
     }
@@ -328,7 +326,7 @@ export function GeneralPanel({ roomId, onClose }: GeneralPanelProps) {
       await refresh();
     } catch (err) {
       setHistory(currentHistory);
-      toast.error(t('common.saveFailed', { error: getErrorMessage(err) }));
+      toast.error(t('common.error', { error: getErrorMessage(err) }));
     } finally {
       setHistorySaving(false);
     }
@@ -355,7 +353,7 @@ export function GeneralPanel({ roomId, onClose }: GeneralPanelProps) {
       await client.reportRoom(roomId, reason);
       toast.success(t('room.reportRoomSuccess'));
     } catch (err) {
-      toast.error(t('room.reportRoomFailed', { error: getErrorMessage(err) }));
+      toast.error(t('common.error', { error: getErrorMessage(err) }));
     }
   };
 
@@ -499,12 +497,10 @@ export function GeneralPanel({ roomId, onClose }: GeneralPanelProps) {
             value={access}
             disabled={!canSetJoinRules || accessSaving}
             options={[
-              { value: 'invite', label: t('room.settings.security.accessInvite') },
-              ...(spaceId
-                ? [{ value: 'restricted', label: t('room.settings.security.accessSpaceMembers') }]
-                : []),
-              { value: 'knock', label: t('room.settings.security.accessKnock') },
-              { value: 'public', label: t('room.settings.security.accessPublic') },
+              { value: 'invite', label: t('room.access.invite') },
+              ...(spaceId ? [{ value: 'restricted', label: t('room.access.spaceMembers') }] : []),
+              { value: 'knock', label: t('room.access.knock') },
+              { value: 'public', label: t('room.access.public') },
             ]}
             onChange={(v) => void handleAccessChange(v as AccessOption)}
           />
@@ -528,11 +524,9 @@ export function GeneralPanel({ roomId, onClose }: GeneralPanelProps) {
           <div className={css.settingRow}>
             <div className={css.settingInfo}>
               <span className={css.settingLabel}>{t('room.settings.general.e2ee')}</span>
-              <span className={css.settingNote}>
-                {isEncrypted
-                  ? t('room.settings.general.encryptionEnabledNote')
-                  : t('room.settings.general.encryptionNote')}
-              </span>
+              {!isEncrypted && (
+                <span className={css.settingNote}>{t('room.settings.general.encryptionNote')}</span>
+              )}
             </div>
             <Toggle
               checked={isEncrypted}

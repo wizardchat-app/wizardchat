@@ -68,7 +68,7 @@ export function IdentityWarning({ client, roomId }: { client: MatrixClient; room
     try {
       await client.acknowledgeIdentity(current.userId);
     } catch (err) {
-      toast.error(t('verification.identityWarning.failed', { error: getErrorMessage(err) }));
+      toast.error(t('common.error', { error: getErrorMessage(err) }));
     } finally {
       setBusy(false);
     }

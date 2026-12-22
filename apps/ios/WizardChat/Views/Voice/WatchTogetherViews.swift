@@ -436,7 +436,7 @@ struct WatchPlayerLayer: View {
                 YouTubeSyncPlayer(watch: watch, state: state, volume: watch.volume, onFailed: { failed = true })
                     .overlay {
                         if failed {
-                            Text(String(localized: "call.watchTogether.videoUnplayable"))
+                            Text(String(localized: "call.watchTogether.unavailable"))
                                 .font(.wizard(WZ.FontSize.sm, .semibold))
                                 .foregroundStyle(.white)
                                 .multilineTextAlignment(.center)
@@ -805,7 +805,7 @@ struct WatchStageView: View {
                     Label(menu: String(localized: "call.watchTogether.openOnYouTube"), icon: "ph-arrow-square-out-regular")
                 }
                 Button { watch.watchingVideoId = nil } label: {
-                    Label(menu: String(localized: "call.watchTogether.stopWatching"), icon: "ph-eye-slash-regular")
+                    Label(menu: String(localized: "call.stopWatching"), icon: "ph-eye-slash-regular")
                 }
                 Button(role: .destructive) { confirmStop = true } label: {
                     Label(menu: String(localized: "call.watchTogether.stopForEveryone"), icon: "ph-stop-fill", destructive: true)
@@ -924,7 +924,7 @@ private struct WatchControlStrip: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(String(localized: state.playing ? "call.watchTogether.pause" : "call.watchTogether.play"))
+        .accessibilityLabel(String(localized: state.playing ? "common.pause" : "common.play"))
     }
 
     private var nextButton: some View {
@@ -935,19 +935,19 @@ private struct WatchControlStrip: View {
 
     private var muteButton: some View {
         controlButton(watch.volume > 0 ? "ph-speaker-high-regular" : "ph-speaker-x-regular",
-                      label: "call.watchTogether.volume") {
+                      label: "call.volume") {
             showVolume = true
         }
         .popover(isPresented: $showVolume, arrowEdge: .bottom) {
             VStack(alignment: .leading, spacing: WZ.Space.space3) {
-                Text(String(localized: "call.watchTogether.volume"))
+                Text(String(localized: "call.volume"))
                     .font(.wizard(WZ.FontSize.md, .semibold))
                     .foregroundStyle(theme.textPrimary)
                 HStack(spacing: WZ.Space.space3) {
                     Image("ph-speaker-none-regular").foregroundStyle(theme.textMuted)
                     Slider(value: $watch.volume, in: 0...1)
                         .tint(theme.accent)
-                        .accessibilityLabel(String(localized: "call.watchTogether.volume"))
+                        .accessibilityLabel(String(localized: "call.volume"))
                     Image("ph-speaker-high-regular").foregroundStyle(theme.textMuted)
                 }
             }
@@ -1045,7 +1045,7 @@ struct WatchInviteCard: View {
                         .foregroundStyle(.white)
                         .multilineTextAlignment(.center)
                     if !watch.consent {
-                        Text(String(localized: "call.watchTogether.consentNote"))
+                        Text(String(localized: "call.watchTogether.privacyNote"))
                             .font(.wizard(WZ.FontSize.sm))
                             .foregroundStyle(.white.opacity(0.72))
                             .multilineTextAlignment(.center)
@@ -1088,7 +1088,7 @@ struct WatchInviteCard: View {
                     WatchRoundIcon(icon: "ph-minus-bold", size: 26, iconSize: 14, background: .white.opacity(0.12))
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(String(localized: "call.watchTogether.hide"))
+                .accessibilityLabel(String(localized: "common.hide"))
                 .padding(WZ.Space.space4)
             }
         }
@@ -1121,11 +1121,11 @@ struct WatchMiniPlayer: View {
                     MarqueeText(text: info?.title ?? "", font: .wizard(WZ.FontSize.sm, .semibold), color: .white)
                     if watching {
                         barButton(state.playing ? "ph-pause-fill" : "ph-play-fill",
-                                  label: state.playing ? "call.watchTogether.pause" : "call.watchTogether.play") {
+                                  label: state.playing ? "common.pause" : "common.play") {
                             watch.togglePlaying()
                         }
                     } else {
-                        barButton("ph-minus-bold", label: "call.watchTogether.hide") { watch.inviteHidden = true }
+                        barButton("ph-minus-bold", label: "common.hide") { watch.inviteHidden = true }
                     }
                     barButton("ph-arrows-out-simple-bold", label: "call.watchTogether.focus", action: onFocus)
                 }
@@ -1193,7 +1193,7 @@ struct WatchTogetherStartSheet: View {
                     if let error {
                         Text(error).foregroundStyle(theme.error)
                     } else {
-                        Text(String(localized: "call.watchTogether.joinNote"))
+                        Text(String(localized: "call.watchTogether.privacyNote"))
                     }
                 }
             }

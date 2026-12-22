@@ -146,7 +146,7 @@ fun RoomListScreen(
         try {
             work()
         } catch (e: Exception) {
-            sectionError = L10n.format("room.sections.failed", e.message ?: "")
+            sectionError = L10n.format("common.error", e.message ?: "")
         }
     }
 
@@ -375,7 +375,7 @@ fun RoomListScreen(
     }
     if (newSectionFor != null || renaming != null) {
         SectionNameDialog(
-            title = tr(if (renaming != null) "room.sections.renameTitle" else "room.sections.newTitle"),
+            title = tr(if (renaming != null) "room.sections.renameTitle" else "room.sections.new"),
             initial = renaming?.name ?: "",
             onDismiss = {
                 newSectionFor = null
@@ -437,7 +437,7 @@ fun RoomListScreen(
             onConfirm = {
                 scope.launch {
                     runCatching { roomList.leave(room) }
-                        .onFailure { CopyToast.show(L10n.format("room.leaveFailed", errorText(it))) }
+                        .onFailure { CopyToast.show(L10n.format("common.error", errorText(it))) }
                 }
             },
             onDismiss = { leaving = null },
@@ -532,7 +532,7 @@ private fun SwipeableRoomRow(
                         MenuItem(tr("nav.markAsUnread"), "envelope-simple") { onToggleRead(false) }
                     },
                     MenuItem(tr("common.settings"), "gear", onClick = onOpenSettings),
-                    MenuItem(tr("room.notifications.title"), "bell") { notificationsOpen = true },
+                    MenuItem(tr("settings.notifications.title"), "bell") { notificationsOpen = true },
                     onToggleFavourite?.let { MenuItem(tr(if (room.isFavourite) "room.removeFavourite" else "room.addFavourite"), "star", onClick = it) },
                     onMoveToSection?.let { MenuItem(tr("room.sections.moveTo"), "list-bullets", onClick = it) },
                     MenuItem(tr("common.invite"), "user-plus", onClick = onInvite),
@@ -553,7 +553,7 @@ private fun SwipeableRoomRow(
                 ).map { (mode, label, icon) ->
                     MenuItem(tr(label), icon, checked = mode == notificationMode) { onSetNotificationMode(mode) }
                 },
-                header = { RoomSheetHeader(room, tr("room.notifications.title")) },
+                header = { RoomSheetHeader(room, tr("settings.notifications.title")) },
             )
         }
     }
@@ -757,8 +757,8 @@ private fun lastMessagePreview(room: RoomSummary, ownUserId: String?): String? {
     val text = when (last.kind) {
         "text" -> last.body
         "emote" -> "* ${last.body}"
-        "poll" -> tr("nav.preview.poll", last.body)
-        "image", "video", "audio", "voice", "file", "sticker", "location" -> tr("nav.preview.${last.kind}")
+        "poll" -> tr("media.poll", last.body)
+        "image", "video", "audio", "voice", "file", "sticker", "location" -> tr("media.${last.kind}")
         else -> last.body
     }
     if (text.isEmpty()) return null

@@ -195,7 +195,7 @@ fun WizardLogo(size: Dp = WZ.SizeAvatar.xl, modifier: Modifier = Modifier) {
     val prefs = LocalPrefs.current
     // Theme colours only when the themed app icon is on, so it matches the launcher icon
     val colors = if (prefs.themedAppIcon) theme.logo else WizardTheme.baseLogo
-    val label = tr("app.name")
+    val label = "WizardChat"
     Canvas(modifier.size(size).semantics { contentDescription = label }) {
         val scale = this.size.width / 400f
         logoPolygons.forEachIndexed { index, points ->
@@ -623,7 +623,7 @@ fun VerificationBanner(onVerify: () -> Unit) {
         PhIcon("shield-warning", size = WZ.SizeIcon.lg, tint = theme.danger)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(WZ.Space.space1)) {
             Text(tr("verification.session.title"), style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold), color = theme.textPrimary)
-            Text(tr("common.useAnotherDeviceOr"), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
+            Text(tr("verification.unlockHint"), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
         }
         Box(
             Modifier.size(WZ.Space.space9).clip(CircleShape).clickable { prefs.verificationBannerDismissed = true },

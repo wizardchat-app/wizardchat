@@ -64,7 +64,7 @@ internal fun EncryptionSettings(onBack: (() -> Unit)?) {
                 keyReplaced = replace
                 setup.recoveryKey = key
             } catch (failure: Exception) {
-                setup.error = L10n.format("settings.keyBackup.setupFailed", failure.message ?: failure.toString())
+                setup.error = L10n.format("common.error", failure.message ?: failure.toString())
             } finally {
                 setup.busy = false
             }
@@ -72,8 +72,8 @@ internal fun EncryptionSettings(onBack: (() -> Unit)?) {
     }
 
     SettingsPage(tr("settings.encryption.title"), onBack) {
-        SettingsSection(note = tr(if (hasIdentity == false) "settings.encryption.notSetUpNote" else "settings.encryption.activeNote")) {
-            ValueRow(tr("settings.encryption.endToEnd")) {
+        SettingsSection(note = if (hasIdentity == false) tr("verification.session.setupBody") else null) {
+            ValueRow(tr("room.settings.general.e2ee")) {
                 when (hasIdentity) {
                     null -> Spinner(size = WZ.SizeIcon.md)
                     true -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space2)) {
@@ -113,7 +113,7 @@ internal fun EncryptionSettings(onBack: (() -> Unit)?) {
 
         if (hasIdentity == true) {
             SettingsSection(note = tr("settings.encryption.resetNote")) {
-                ActionRow(tr("settings.encryption.resetButton"), destructive = true, enabled = !setup.busy) { confirmReset = true }
+                ActionRow(tr("settings.encryption.reset"), destructive = true, enabled = !setup.busy) { confirmReset = true }
             }
         }
 
@@ -145,7 +145,7 @@ internal fun EncryptionSettings(onBack: (() -> Unit)?) {
         ConfirmDialog(
             title = tr("verification.setupOverwritesTitle"),
             message = tr("verification.setupOverwritesConfirm"),
-            confirm = tr("settings.encryption.resetButton"),
+            confirm = tr("settings.encryption.reset"),
             onConfirm = { setup.run(session, scope) },
             onDismiss = { confirmReset = false },
         )

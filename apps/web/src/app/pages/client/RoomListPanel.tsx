@@ -580,13 +580,13 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
   const sectionContext = isSpaceView && currentSpaceId ? currentSpaceId : HOME_SPACE;
 
   const sectionError = useCallback(
-    (err: unknown) => toast.error(t('room.sections.failed', { error: getErrorMessage(err) })),
+    (err: unknown) => toast.error(t('common.error', { error: getErrorMessage(err) })),
     [toast, t]
   );
 
   const handleNewSection = useCallback(async () => {
     if (!client) return;
-    const name = (await prompt({ title: t('room.sections.newTitle') }))?.trim();
+    const name = (await prompt({ title: t('room.sections.new') }))?.trim();
     if (name) client.createRoomSection(name, sectionContext).catch(sectionError);
   }, [client, prompt, t, sectionContext, sectionError]);
   handleNewSectionRef.current = handleNewSection;
@@ -1320,7 +1320,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
       }
       save.catch((err: unknown) => {
         setPendingOrder(null);
-        toast.error(t('nav.reorderFailed', { error: getErrorMessage(err) }));
+        toast.error(t('common.error', { error: getErrorMessage(err) }));
       });
     },
     [client, spaceGraph, toast, t, setByActivity]
@@ -1846,7 +1846,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
     if (dms.length === 0) {
       return (
         <div ref={roomListRef} className={css.roomList}>
-          <EmptyState>{t('nav.noDms')}</EmptyState>
+          <EmptyState>{t('nav.noDirectMessagesYet')}</EmptyState>
         </div>
       );
     }

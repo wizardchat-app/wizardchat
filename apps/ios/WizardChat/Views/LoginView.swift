@@ -146,7 +146,7 @@ struct LoginView: View {
     @ViewBuilder
     private func loginOptions(_ info: ServerInfo) -> some View {
         if info.oauth {
-            Button(busy ? String(localized: "auth.redirecting") : String(localized: "auth.oidcLogin")) {
+            Button(busy ? String(localized: "auth.redirecting") : String(localized: "common.continue")) {
                 Task { await signInWithBrowser() }
             }
             .buttonStyle(PrimaryButtonStyle())
@@ -183,7 +183,7 @@ struct LoginView: View {
         let passwordRegister = !info.oauth && registration?.enabled == true
 
         if info.oauth {
-            Button(busy ? String(localized: "auth.redirecting") : String(localized: "auth.oidcRegister")) {
+            Button(busy ? String(localized: "auth.redirecting") : String(localized: "auth.registerSubmit")) {
                 Task { await signInWithBrowser(createAccount: true) }
             }
             .buttonStyle(PrimaryButtonStyle())
@@ -419,10 +419,10 @@ struct LoginView: View {
             case "M_INVALID_USERNAME": errorMessage = String(localized: "auth.invalidUsername")
             case "M_EXCLUSIVE": errorMessage = String(localized: "auth.usernameReserved")
             case "M_WEAK_PASSWORD": errorMessage = L10n.format("auth.weakPassword", error.message)
-            default: errorMessage = L10n.format("auth.registrationFailed", error.message)
+            default: errorMessage = L10n.format("common.error", error.message)
             }
         } catch {
-            errorMessage = L10n.format("auth.registrationFailed", error.localizedDescription)
+            errorMessage = L10n.format("common.error", error.localizedDescription)
         }
     }
 
@@ -431,12 +431,12 @@ struct LoginView: View {
             switch error.code {
             case "invalidCredentials": return String(localized: "auth.errors.credentials")
             case "homeserver": return L10n.format("auth.errors.homeserver", server)
-            default: return L10n.format("auth.errors.generic", error.message)
+            default: return L10n.format("common.error", error.message)
             }
         }
         if let error = error as? LocalizedError, let description = error.errorDescription {
             return description
         }
-        return L10n.format("auth.loginFailed", "\(error)")
+        return L10n.format("common.error", "\(error)")
     }
 }

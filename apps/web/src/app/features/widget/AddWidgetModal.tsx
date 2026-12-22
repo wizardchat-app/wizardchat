@@ -69,7 +69,7 @@ export function AddWidgetModal({ open, client, roomId, onClose, onAdd }: Props) 
           ? t('room.widgets.invalidLink', {
               name: t(`room.widgets.templates.${picked.id}.name`),
             })
-          : t('room.settings.widgets.widgetSaveFailed', { error: getErrorMessage(err) })
+          : t('common.error', { error: getErrorMessage(err) })
       );
     } finally {
       setSaving(false);
@@ -82,7 +82,7 @@ export function AddWidgetModal({ open, client, roomId, onClose, onAdd }: Props) 
       await client.setStateEvent(roomId, 'im.vector.modular.widgets', stateKey, content);
       onClose();
     } catch (err) {
-      toast.error(t('room.settings.widgets.widgetSaveFailed', { error: getErrorMessage(err) }));
+      toast.error(t('common.error', { error: getErrorMessage(err) }));
     } finally {
       setSavingJson(false);
     }
@@ -173,7 +173,7 @@ export function AddWidgetModal({ open, client, roomId, onClose, onAdd }: Props) 
               </button>
             ))}
           </div>
-          <div className={css.or}>{t('room.widgets.or')}</div>
+          <div className={css.or}>{t('common.or')}</div>
           <div className={css.customList}>
             {custom && (
               <button type="button" className={css.customCard} onClick={() => pick(custom)}>

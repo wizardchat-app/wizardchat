@@ -22,7 +22,7 @@ struct SettingsView: View {
             case .account: return "settings.account.title"
             case .privacy: return "settings.privacy.title"
             case .emojis: return "settings.emojisStickers.title"
-            case .soundboard: return "settings.soundboard.title"
+            case .soundboard: return "call.soundboard.title"
             case .notifications: return "settings.notifications.title"
             case .voiceVideo: return "settings.voiceVideo.title"
             case .appearance: return "settings.appearance.title"
@@ -384,7 +384,6 @@ struct CheckRow: View {
 
 struct PickerRow<Value: Hashable>: View {
     let label: LocalizedStringKey
-    var note: LocalizedStringKey?
     @Binding var selection: Value
     let options: [(Value, LocalizedStringKey)]
     @Environment(\.theme) private var theme
@@ -399,11 +398,9 @@ struct PickerRow<Value: Hashable>: View {
                 EmptyView()
             }
         } label: {
-            HStack(spacing: WZ.Space.space4) {
-                RowLabel(label: label, note: note)
+            LabelValueLayout(spacing: WZ.Space.space4) {
+                RowLabel(label: label)
                     .multilineTextAlignment(.leading)
-                    .layoutPriority(1)
-                Spacer(minLength: WZ.Space.space4)
                 HStack(spacing: WZ.Space.space2) {
                     if let current = options.first(where: { $0.0 == selection }) {
                         Text(current.1)
@@ -418,6 +415,34 @@ struct PickerRow<Value: Hashable>: View {
             .contentShape(Rectangle())
         }
         .tint(theme.textPrimary)
+    }
+}
+
+private struct LabelValueLayout: Layout {
+    let spacing: CGFloat
+
+    private func widths(_ width: CGFloat, _ subviews: Subviews) -> (label: CGFloat, value: CGFloat) {
+        let available = max(width - spacing, 0)
+        let room = max(available / 2, available - subviews[0].sizeThatFits(.unspecified).width)
+        let value = min(subviews[1].sizeThatFits(.unspecified).width, room)
+        return (available - value, value)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width
+            ?? subviews[0].sizeThatFits(.unspecified).width + spacing + subviews[1].sizeThatFits(.unspecified).width
+        let (labelWidth, valueWidth) = widths(width, subviews)
+        let height = max(subviews[0].sizeThatFits(ProposedViewSize(width: labelWidth, height: nil)).height,
+                         subviews[1].sizeThatFits(ProposedViewSize(width: valueWidth, height: nil)).height)
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let (labelWidth, valueWidth) = widths(bounds.width, subviews)
+        subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.midY), anchor: .leading,
+                          proposal: ProposedViewSize(width: labelWidth, height: nil))
+        subviews[1].place(at: CGPoint(x: bounds.maxX, y: bounds.midY), anchor: .trailing,
+                          proposal: ProposedViewSize(width: valueWidth, height: nil))
     }
 }
 

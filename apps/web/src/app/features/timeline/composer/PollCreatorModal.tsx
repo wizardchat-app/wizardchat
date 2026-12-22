@@ -192,8 +192,8 @@ export function PollCreatorModal({
     } catch (err) {
       toast.error(
         isEditing
-          ? t('timeline.editFailed', { error: getErrorMessage(err) })
-          : t('composer.poll.sendFailed', { error: getErrorMessage(err) })
+          ? t('common.error', { error: getErrorMessage(err) })
+          : t('common.error', { error: getErrorMessage(err) })
       );
     } finally {
       setSending(false);

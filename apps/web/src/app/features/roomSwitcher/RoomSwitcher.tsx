@@ -81,11 +81,11 @@ async function addToSpace(
   if (!client) return;
   setLoadingId(entry.roomId);
   const isSubspace = addState.type === 'subspace';
-  const failKey = isSubspace ? 'space.addExistingSubSpaceFailed' : 'space.addExistingRoomFailed';
+  const failKey = isSubspace ? 'common.error' : 'common.error';
   try {
     const settings = await client.roomSettings(addState.spaceId);
     if (!canSendState(settings, client.userId() ?? '', 'm.space.child')) {
-      toast.error(t('space.addExistingRoomFailed', { error: 'insufficient permissions' }));
+      toast.error(t('common.error', { error: 'insufficient permissions' }));
       return;
     }
     await client.addToSpace(addState.spaceId, entry.roomId, false);
@@ -115,7 +115,7 @@ async function forwardMessage(
     }
     close();
   } catch (err) {
-    toast.error(t('timeline.forwardFailed', { error: getErrorMessage(err) }));
+    toast.error(t('common.error', { error: getErrorMessage(err) }));
   } finally {
     setSending(false);
   }

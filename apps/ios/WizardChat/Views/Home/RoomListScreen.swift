@@ -246,7 +246,7 @@ struct RoomListScreen: View {
                 SpaceSettingsView(space: space, roomList: roomList)
             }
         }
-        .alert(String(localized: renaming == nil ? "room.sections.newTitle" : "room.sections.renameTitle"),
+        .alert(String(localized: renaming == nil ? "room.sections.new" : "room.sections.renameTitle"),
                isPresented: Binding(get: { newSectionFor != nil || renaming != nil },
                                     set: { if !$0 { newSectionFor = nil; renaming = nil } })) {
             TextField("", text: $sectionName)
@@ -284,7 +284,7 @@ struct RoomListScreen: View {
                         do {
                             try await roomList.leave(room)
                         } catch {
-                            CopyToast.shared.show(L10n.format("room.leaveFailed", error.localizedDescription))
+                            CopyToast.shared.show(L10n.format("common.error", error.localizedDescription))
                         }
                     }
                 }
@@ -337,7 +337,7 @@ struct RoomListScreen: View {
                 }
                 .pickerStyle(.inline)
             } label: {
-                Label(menu: String(localized: "room.notifications.title"), icon: "ph-bell-regular")
+                Label(menu: String(localized: "settings.notifications.title"), icon: "ph-bell-regular")
             }
             if selection != .dms {
                 Button {
@@ -569,7 +569,7 @@ struct RoomListScreen: View {
     private func sectionTask(_ work: @escaping () async throws -> Void) {
         Task {
             do { try await work() } catch {
-                sectionError = L10n.format("room.sections.failed", error.localizedDescription)
+                sectionError = L10n.format("common.error", error.localizedDescription)
             }
         }
     }
@@ -654,9 +654,9 @@ struct RoomRow: View {
         switch last.kind {
         case "text": text = last.body
         case "emote": text = "* \(last.body)"
-        case "poll": text = L10n.format("nav.preview.poll", last.body)
+        case "poll": text = L10n.format("media.poll", last.body)
         case "image", "video", "audio", "voice", "file", "sticker", "location":
-            text = L10n.format("nav.preview.\(last.kind)")
+            text = L10n.format("media.\(last.kind)")
         default: text = last.body
         }
         guard !text.isEmpty else { return nil }

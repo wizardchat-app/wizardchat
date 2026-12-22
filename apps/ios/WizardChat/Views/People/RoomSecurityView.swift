@@ -58,8 +58,9 @@ struct RoomSecurityView: View {
                     .tint(theme.accent)
                     .disabled(encrypted || !canEnableEncryption || saving)
                 } footer: {
-                    Text(encrypted ? String(localized: "room.settings.general.encryptionEnabledNote")
-                                   : String(localized: "room.settings.general.encryptionNote"))
+                    if !encrypted {
+                        Text(String(localized: "room.settings.general.encryptionNote"))
+                    }
                 }
             }
             if let error {
@@ -84,11 +85,11 @@ struct RoomSecurityView: View {
 
     private var accessOptions: [(String, LocalizedStringKey)] {
         var options: [(String, LocalizedStringKey)] = [
-            ("invite", space ? "room.settings.security.accessInviteSpace" : "room.settings.security.accessInvite"),
+            ("invite", space ? "room.access.invite" : "room.access.invite"),
         ]
-        if access == "restricted" || parentSpace != nil { options.append(("restricted", "room.settings.security.accessSpaceMembers")) }
-        options.append(("knock", "room.settings.security.accessKnock"))
-        options.append(("public", "room.settings.security.accessPublic"))
+        if access == "restricted" || parentSpace != nil { options.append(("restricted", "room.access.spaceMembers")) }
+        options.append(("knock", "room.access.knock"))
+        options.append(("public", "room.access.public"))
         return options
     }
 
@@ -127,7 +128,7 @@ struct RoomSecurityView: View {
             try await action()
             error = nil
         } catch {
-            self.error = L10n.format("common.saveFailed", error.localizedDescription)
+            self.error = L10n.format("common.error", error.localizedDescription)
         }
     }
 
@@ -157,7 +158,7 @@ struct RoomSecurityView: View {
             try await client.enableEncryption(roomId: roomId)
             encrypted = true
         } catch {
-            self.error = L10n.format("room.settings.general.encryptionEnableFailed", error.localizedDescription)
+            self.error = L10n.format("common.error", error.localizedDescription)
         }
     }
 }

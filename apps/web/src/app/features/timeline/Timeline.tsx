@@ -807,7 +807,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
           },
           (err) => {
             clearOptimisticRedacted();
-            toast.error(t('timeline.deleteFailed', { error: getErrorMessage(err) }));
+            toast.error(t('common.error', { error: getErrorMessage(err) }));
           }
         );
       });
@@ -831,7 +831,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
         if (reason === null) return;
         client
           .reportEvent(roomId, eventId, reason)
-          .catch((err) => toast.error(t('timeline.reportFailed', { error: getErrorMessage(err) })));
+          .catch((err) => toast.error(t('common.error', { error: getErrorMessage(err) })));
       });
     },
     [client, roomId, setReport, toast, t]
@@ -841,7 +841,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
     (event: EventEntry) => {
       timeline?.retrySend(event.itemKey).catch((err) => {
         console.error('[Timeline] resend failed', err);
-        toast.error(t('timeline.sendFailed', { error: getErrorMessage(err) }));
+        toast.error(t('common.error', { error: getErrorMessage(err) }));
       });
     },
     [timeline, toast, t]
@@ -882,7 +882,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
             const reactionKey = mxcUrl ?? emoji;
             await toggleReaction(timeline, event, reactionKey);
           } catch (err) {
-            toast.error(t('timeline.reactFailedShort', { error: getErrorMessage(err) }));
+            toast.error(t('common.error', { error: getErrorMessage(err) }));
           }
         },
       });

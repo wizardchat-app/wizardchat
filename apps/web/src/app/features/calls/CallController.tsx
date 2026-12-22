@@ -132,7 +132,7 @@ export function CallController() {
         const next = new CallMedia(client, roomId);
         next.onNotice = (kind, message) =>
           toast.error(
-            t(kind === 'microphone' ? 'call.micFailed' : 'call.cameraFailed', { error: message })
+            t(kind === 'microphone' ? 'common.error' : 'common.error', { error: message })
           );
         next.soundboardVolume = () => store.get(soundboardVolumeAtom);
         sessionRef.current = next;
@@ -256,7 +256,7 @@ export function CallController() {
                           ? t('call.removed')
                           : wasJoined
                             ? t('call.failed', { error: reason })
-                            : t('call.startFailed', { error: reason });
+                            : t('common.error', { error: reason });
           toast.error(message, {
             duration: 10000,
             ...(snap.errorKind === 'noSfu'

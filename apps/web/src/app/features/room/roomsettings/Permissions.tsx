@@ -123,7 +123,7 @@ export function PermissionsPanel({ roomId }: PermissionsPanelProps) {
         await client.unban(roomId, member.userId);
         void queryClient.invalidateQueries({ queryKey: queryKeys.membersIn(roomId, 'ban') });
       } catch (err) {
-        toast.error(t('room.members.unbanFailed', { error: getErrorMessage(err) }));
+        toast.error(t('common.error', { error: getErrorMessage(err) }));
       }
     },
     [client, queryClient, roomId, toast, t, confirmDialog]
@@ -260,7 +260,7 @@ export function PermissionsPanel({ roomId }: PermissionsPanelProps) {
 
   return (
     <div>
-      <h2 className={css.panelTitle}>{t('room.settings.membersCount', { count: memberCount })}</h2>
+      <h2 className={css.panelTitle}>{t('roomPreview.memberCount', { count: memberCount })}</h2>
 
       <div className={css.section}>
         <div className={css.permSearchRow}>

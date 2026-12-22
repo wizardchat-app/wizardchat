@@ -221,14 +221,14 @@ data class ChatEntry(
     val summary: String
         get() = when (val kind = kind) {
             is Kind.Message -> kind.body
-            is Kind.Image -> kind.media.caption ?: L10n.format("timeline.summary.image")
+            is Kind.Image -> kind.media.caption ?: L10n.format("media.image")
             is Kind.Sticker -> kind.media.body
-            is Kind.Video -> L10n.format("timeline.summary.video")
+            is Kind.Video -> L10n.format("media.video")
             is Kind.Audio -> if (kind.isVoice) L10n.format("composer.voice.record") else L10n.format("timeline.audioFile")
             is Kind.File -> kind.media.filename
             is Kind.Location -> L10n.format("timeline.locationShared")
             is Kind.Poll -> kind.poll.question
-            is Kind.Gallery -> kind.caption ?: L10n.format("timeline.summary.image")
+            is Kind.Gallery -> kind.caption ?: L10n.format("media.image")
             else -> ""
         }
 
@@ -240,7 +240,7 @@ data class ChatEntry(
             is Kind.File -> kind.media.caption ?: kind.media.filename
             is Kind.Sticker -> mediaLabel("sticker")
             is Kind.Location -> mediaLabel("location")
-            is Kind.Poll -> L10n.format("nav.preview.poll", kind.poll.question)
+            is Kind.Poll -> L10n.format("media.poll", kind.poll.question)
             is Kind.Gallery -> mediaLabel("image", kind.caption)
             else -> summary
         }
@@ -1072,7 +1072,7 @@ class TimelineModel(
             is EntryContent.Audio -> if (content.media.voice) mediaLabel("voice") else null
             is EntryContent.Sticker -> mediaLabel("sticker")
             is EntryContent.Location -> mediaLabel("location")
-            is EntryContent.Poll -> L10n.format("nav.preview.poll", content.poll.question)
+            is EntryContent.Poll -> L10n.format("media.poll", content.poll.question)
             is EntryContent.Gallery -> mediaLabel("image", content.body.ifBlank { null })
             else -> null
         }
@@ -1157,4 +1157,4 @@ fun List<RichBlock>.emoticons(): Map<String, String> {
     return found
 }
 
-fun mediaLabel(type: String, caption: String? = null): String = caption ?: L10n.format("nav.preview.$type")
+fun mediaLabel(type: String, caption: String? = null): String = caption ?: L10n.format("media.$type")

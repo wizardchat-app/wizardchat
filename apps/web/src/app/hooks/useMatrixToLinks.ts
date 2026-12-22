@@ -60,7 +60,7 @@ export function useMatrixToLinks(client: WizardClient | null): void {
             const ok = await confirm({
               title: t('link.startDmTitle'),
               message: t('link.startDmMessage', { user: target.userId }),
-              confirmLabel: t('link.startDm'),
+              confirmLabel: t('room.dm.startChat'),
             });
             if (!ok) return;
             roomId = await startDm(target.userId);
@@ -90,7 +90,7 @@ export function useMatrixToLinks(client: WizardClient | null): void {
         navigate(roomPath(roomId, joinedSpaceIds.has(roomId), !!room?.isDirect));
         if (eventId) setPendingJump({ roomId, eventId });
       } catch (err) {
-        toast.error(t('link.failed', { error: getErrorMessage(err) }));
+        toast.error(t('common.error', { error: getErrorMessage(err) }));
       }
     },
     [

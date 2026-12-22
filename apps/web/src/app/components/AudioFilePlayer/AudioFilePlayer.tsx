@@ -121,7 +121,7 @@ export function AudioFilePlayer({ src, loadSrc, fileName, size, durationMs }: Pr
         className={css.playBtn}
         onClick={togglePlay}
         aria-busy={loading}
-        aria-label={playing ? t('voiceMessagePlayer.pause') : t('voiceMessagePlayer.play')}
+        aria-label={playing ? t('common.pause') : t('common.play')}
       >
         {playing ? <PauseIcon size={16} weight="fill" /> : <PlayIcon size={16} weight="fill" />}
       </button>

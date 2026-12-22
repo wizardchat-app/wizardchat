@@ -127,7 +127,7 @@ private fun AccountDataEditor(type: String?, onBack: () -> Unit, onSaved: suspen
                     onSaved()
                     if (type == null) onBack()
                 }
-                .onFailure { status = L10n.format("developer.accountData.saveFailed", it.message ?: "") to true }
+                .onFailure { status = L10n.format("common.error", it.message ?: "") to true }
             saving = false
         }
     }

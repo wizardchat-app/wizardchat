@@ -157,7 +157,7 @@ export function LoginForm({
               onClick={handleOidc}
               disabled={oidcLoading}
             >
-              {oidcLoading ? t('auth.redirecting') : t('auth.oidcLogin')}
+              {oidcLoading ? t('auth.redirecting') : t('common.continue')}
             </Button>
           )}
 

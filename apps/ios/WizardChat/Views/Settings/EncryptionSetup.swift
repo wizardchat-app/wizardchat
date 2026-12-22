@@ -30,7 +30,7 @@ final class EncryptionSetupModel: ObservableObject {
             } catch let failure as WizardError where failure.code == "passwordRequired" {
                 askPassword = true
             } catch where !cancelled {
-                self.error = L10n.format("settings.keyBackup.setupFailed", error.localizedDescription)
+                self.error = L10n.format("common.error", error.localizedDescription)
             } catch {}
         }
     }
@@ -273,7 +273,7 @@ struct EncryptionSetupScreen: View {
                     .padding(.top, WZ.Space.space3)
                     .disabled(model.busy)
                     .confirmationDialog(String(localized: "verification.setupOverwritesTitle"), isPresented: $confirmReset, titleVisibility: .visible) {
-                        Button(String(localized: "settings.encryption.resetButton"), role: .destructive) { model.run(session) }
+                        Button(String(localized: "settings.encryption.reset"), role: .destructive) { model.run(session) }
                     } message: {
                         Text(String(localized: "verification.setupOverwritesConfirm"))
                     }

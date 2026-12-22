@@ -290,7 +290,7 @@ private fun EmptyRoomSection(roomName: String, onOpen: () -> Unit) {
         }
         Text(tr("call.soundboard.noRoomSounds"), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
         Text(
-            tr("room.settings.sounds.title"),
+            tr("call.soundboard.title"),
             Modifier.clickable(onClick = onOpen),
             style = wizardFont(WZ.FontSize.sm).copy(textDecoration = TextDecoration.Underline),
             color = theme.accent,

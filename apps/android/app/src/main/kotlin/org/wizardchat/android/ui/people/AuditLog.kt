@@ -73,7 +73,7 @@ internal fun AuditLogScreen(roomId: String, onBack: () -> Unit) {
             next = page.next
             error = null
         } catch (e: Exception) {
-            error = L10n.format("room.settings.audit.loadFailed", errorText(e))
+            error = L10n.format("common.error", errorText(e))
             next = null
         } finally {
             loading = false
@@ -207,10 +207,10 @@ private fun sentence(line: AuditLine, actor: String, session: MatrixSession, per
 private fun display(key: String, value: String, session: MatrixSession): String = when (key) {
     "joinRuleChanged" -> L10n.format(
         when (value) {
-            "public" -> "room.settings.security.accessPublic"
-            "knock" -> "room.settings.security.accessKnock"
-            "restricted", "knock_restricted" -> "room.settings.security.accessSpaceMembers"
-            else -> "room.settings.security.accessInvite"
+            "public" -> "room.access.public"
+            "knock" -> "room.access.knock"
+            "restricted", "knock_restricted" -> "room.access.spaceMembers"
+            else -> "room.access.invite"
         },
     )
     "historyChanged" -> L10n.format(

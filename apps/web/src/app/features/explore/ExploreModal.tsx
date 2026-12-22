@@ -399,7 +399,7 @@ export function ExploreModal() {
         setOpen(false);
         navigate(roomPath(joinedRoomId, isSpace, false));
       } catch (err) {
-        toast.error(t('common.joinFailed', { error: getErrorMessage(err) }));
+        toast.error(t('common.error', { error: getErrorMessage(err) }));
       } finally {
         setJoiningId(null);
       }
@@ -543,7 +543,7 @@ export function ExploreModal() {
           <EmptyState title={t('explore.emptyTitle')} body={t('explore.emptyBody')} />
         )}
 
-        {error && <div className={css.errorBanner}>{t('explore.fetchError', { error })}</div>}
+        {error && <div className={css.errorBanner}>{t('common.error', { error })}</div>}
 
         {loading && !rooms.length && featuredSpaces.length + featuredRooms.length === 0 && (
           <SkeletonGrid />
@@ -610,7 +610,7 @@ export function ExploreModal() {
           !error &&
           rooms.length === 0 &&
           (activeTab !== 'other' || otherServer) && (
-            <EmptyState title={t('explore.noResults')} body={t('explore.noResultsBody')} />
+            <EmptyState title={t('explore.noResults')} body={t('explore.noResultsHint')} />
           )}
       </div>
     </Dialog>

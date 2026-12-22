@@ -118,7 +118,7 @@ fun QrSignInSheet(server: String, onDismiss: () -> Unit) {
             key(current) {
                 QrAttempt(
                     mode = current,
-                    showSteps = listOf("auth.qr.signInStep1", "auth.qr.signInStep2", "auth.qr.signInStep3"),
+                    showSteps = listOf("auth.qr.signInStep1", "auth.qr.signInStep2", "auth.qr.linkStep3"),
                     doneText = null,
                     switchMode = { mode = if (current == QrMode.Scan) QrMode.Show else QrMode.Scan },
                     onClose = onDismiss,

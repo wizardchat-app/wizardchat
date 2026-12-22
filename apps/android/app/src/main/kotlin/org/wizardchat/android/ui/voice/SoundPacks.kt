@@ -83,7 +83,7 @@ private val SOUND_TYPES = arrayOf("audio/mpeg", "audio/mp4", "audio/x-m4a", "aud
 
 internal fun soundPackTitle(pack: SoundPack): String = when (pack.source) {
     SoundPackSource.frequent -> L10n.format("call.soundboard.packs.frequent")
-    SoundPackSource.builtIn -> L10n.format("call.soundboard.packs.builtIn")
+    SoundPackSource.builtIn -> "WizardChat"
     SoundPackSource.mine -> L10n.format("call.soundboard.packs.mine")
     else -> pack.name ?: ""
 }
@@ -96,8 +96,8 @@ internal fun soundLabel(sound: SoundboardSound): String {
 
 private fun soundErrorText(error: Throwable): String {
     if (error is WizardError && error.code == "invalidSound") {
-        val key = "call.soundboard.errors.${error.message}"
-        return L10n.format(if (L10n.has(key)) key else "call.soundboard.errors.unsupported")
+        val key = "packs.errors.${error.message}"
+        return L10n.format(if (L10n.has(key)) key else "packs.errors.unsupported")
     }
     return errorText(error)
 }
@@ -193,7 +193,7 @@ internal fun SoundPackEditorScreen(
             for (uri in uris) {
                 val picked = readSound(context, uri)
                 if (picked == null) {
-                    error = L10n.format("call.soundboard.errors.unsupported")
+                    error = L10n.format("packs.errors.unsupported")
                     continue
                 }
                 try {
@@ -241,7 +241,7 @@ internal fun SoundPackEditorScreen(
             if (canEdit) {
                 item {
                     GroupedSection(header = tr("room.settings.emojis.pack")) {
-                        FormField(name, { name = it }, tr("room.settings.emojis.packName"))
+                        FormField(name, { name = it }, tr("packs.name"))
                         RowDivider()
                         FormField(attribution, { attribution = it }, tr("room.settings.emojis.attribution"))
                     }
@@ -285,7 +285,7 @@ internal fun SoundPackEditorScreen(
                             IconAction(
                                 if (playing) "stop" else "play",
                                 PhWeight.fill,
-                                tr(if (playing) "call.soundboard.stopPreview" else "call.soundboard.preview"),
+                                tr(if (playing) "call.soundboard.stopPreview" else "common.play"),
                                 theme.textMuted,
                             ) { toggle(sound) }
                             if (canEdit) {
@@ -305,7 +305,7 @@ internal fun SoundPackEditorScreen(
             if (canEdit && onDelete != null) {
                 item {
                     GroupedSection {
-                        ActionRow(tr("room.settings.sounds.deletePack"), "trash", { confirmDelete = true }, color = theme.danger)
+                        ActionRow(tr("packs.delete"), "trash", { confirmDelete = true }, color = theme.danger)
                     }
                 }
             }
@@ -328,8 +328,8 @@ internal fun SoundPackEditorScreen(
     }
     if (confirmDelete) {
         ConfirmDialog(
-            tr("room.settings.sounds.deletePack"),
-            tr("room.settings.sounds.deletePack"),
+            tr("packs.delete"),
+            tr("packs.delete"),
             onConfirm = {
                 scope.launch {
                     onDelete?.invoke()
@@ -410,8 +410,8 @@ internal fun SoundboardSettings(onBack: (() -> Unit)?, onDone: (() -> Unit)? = n
         SoundPackEditorScreen(null, current, canEdit = true, onBack = { editing = false }, onSaved = { scope.launch { loadMine() } })
         return
     }
-    SettingsPage(tr("settings.soundboard.title"), onBack, onDone) {
-        GroupedSection(header = tr("settings.soundboard.defaultPack"), footer = tr("settings.soundboard.defaultPackNote")) {
+    SettingsPage(tr("call.soundboard.title"), onBack, onDone) {
+        GroupedSection(header = tr("settings.emojisStickers.defaultPack"), footer = tr("settings.soundboard.defaultPackNote")) {
             val first = current?.sounds?.firstOrNull()
             Row(
                 Modifier
@@ -429,7 +429,7 @@ internal fun SoundboardSettings(onBack: (() -> Unit)?, onDone: (() -> Unit)? = n
             }
         }
         val favorites = packs.orEmpty()
-        GroupedSection(header = tr("settings.soundboard.favoritePacks"), footer = tr("settings.soundboard.favoritePacksNote")) {
+        GroupedSection(header = tr("settings.emojisStickers.favoritePacks"), footer = tr("settings.soundboard.favoritePacksNote")) {
             if (packs == null) {
                 GroupedRow(tr("call.soundboard.loading"), titleColor = theme.textMuted)
             } else if (favorites.isEmpty()) {
@@ -438,7 +438,7 @@ internal fun SoundboardSettings(onBack: (() -> Unit)?, onDone: (() -> Unit)? = n
             favorites.forEachIndexed { index, pack ->
                 if (index > 0) RowDivider()
                 GroupedRow(pack.name ?: "", subtitle = pack.roomName ?: pack.roomId) {
-                    IconAction("star", PhWeight.fill, tr("settings.emojisStickers.removeFavorite"), theme.accent) { toggle(pack) }
+                    IconAction("star", PhWeight.fill, tr("room.removeFavourite"), theme.accent) { toggle(pack) }
                 }
             }
             RowDivider()
@@ -505,7 +505,7 @@ internal fun RoomSoundPacksScreen(roomId: String, onBack: () -> Unit, onOpenPack
                 .onSuccess { error = null }
                 .onFailure {
                     soundboardEnabled = previous
-                    error = L10n.format("common.saveFailed", errorText(it))
+                    error = L10n.format("common.error", errorText(it))
                 }
         }
     }
@@ -518,13 +518,13 @@ internal fun RoomSoundPacksScreen(roomId: String, onBack: () -> Unit, onOpenPack
         scope.launch {
             runCatching { client.createSoundPack(roomId, name) }
                 .onSuccess { error = null }
-                .onFailure { error = L10n.format("room.settings.sounds.createFailed", errorText(it)) }
+                .onFailure { error = L10n.format("common.error", errorText(it)) }
             load()
         }
     }
 
     SheetPage {
-        WizardTopBar(tr("room.settings.sounds.title"), onBack = onBack)
+        WizardTopBar(tr("call.soundboard.title"), onBack = onBack)
         val current = data
         FormList(Modifier.weight(1f)) {
             item {
@@ -545,7 +545,7 @@ internal fun RoomSoundPacksScreen(roomId: String, onBack: () -> Unit, onOpenPack
                         }
                         if (current.canEdit) {
                             if (current.packs.isNotEmpty()) RowDivider()
-                            ActionRow(tr("room.settings.sounds.createPack"), "plus", { showNewPack = true })
+                            ActionRow(tr("packs.create"), "plus", { showNewPack = true })
                         }
                     }
                 }
@@ -556,7 +556,7 @@ internal fun RoomSoundPacksScreen(roomId: String, onBack: () -> Unit, onOpenPack
 
     if (showNewPack) {
         TextFieldDialog(
-            tr("room.settings.sounds.createPack"),
+            tr("packs.create"),
             newPackName,
             { newPackName = it },
             tr("room.settings.sounds.packNamePlaceholder"),

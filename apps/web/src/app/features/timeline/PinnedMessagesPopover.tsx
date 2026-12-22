@@ -91,7 +91,7 @@ export function PinnedMessagesPopover({
             <SkeletonRow width1="35%" width2="55%" />
           </>
         ) : pinned.length === 0 ? (
-          <EmptyState>{t('room.header.noPinnedMessages')}</EmptyState>
+          <EmptyState>{t('timeline.pinnedEmpty')}</EmptyState>
         ) : (
           pinned.map((event) => (
             <PinnedItem
@@ -138,7 +138,7 @@ function PinnedItem({ client, roomId, timeline, event, canUnpin, onJumpTo }: Pin
     if (!timeline || !event.eventId) return;
     setUnpinning(true);
     togglePin(timeline, event.eventId, true)
-      .catch((err) => toast.error(t('timeline.pinFailed', { error: getErrorMessage(err) })))
+      .catch((err) => toast.error(t('common.error', { error: getErrorMessage(err) })))
       .finally(() => setUnpinning(false));
   };
 

@@ -132,7 +132,7 @@ internal fun RoleTagsSection(roomId: String, isSpace: Boolean) {
                 editError = null
                 editing = null
             } catch (e: Exception) {
-                editError = L10n.format("room.settings.roles.saveFailed", errorText(e))
+                editError = L10n.format("common.error", errorText(e))
             } finally {
                 saving = false
             }
@@ -146,7 +146,7 @@ internal fun RoleTagsSection(roomId: String, isSpace: Boolean) {
                 notice = copySummary(client.copyRoleTagsToChildren(roomId))
                 error = null
             } catch (e: Exception) {
-                error = L10n.format("room.settings.roles.copyError", errorText(e))
+                error = L10n.format("common.error", errorText(e))
             }
         }
     }
@@ -167,7 +167,7 @@ internal fun RoleTagsSection(roomId: String, isSpace: Boolean) {
                 error = null
                 roles = runCatching { client.roomRoles(roomId) }.getOrNull() ?: roles
             } catch (e: Exception) {
-                error = L10n.format("room.settings.roles.copyError", errorText(e))
+                error = L10n.format("common.error", errorText(e))
             }
         }
     }

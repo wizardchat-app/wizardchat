@@ -28,7 +28,7 @@ export function WatchTogetherInvite({ state, startedByName, compact }: Props) {
   const [asking, setAsking] = useState(false);
   const setHidden = useSetAtom(watchInviteHiddenAtom);
   const hide = (
-    <Tooltip content={t('call.watchTogether.hide')}>
+    <Tooltip content={t('common.hide')}>
       <button
         type="button"
         className={css.inviteHide}
@@ -37,7 +37,7 @@ export function WatchTogetherInvite({ state, startedByName, compact }: Props) {
           e.stopPropagation();
           setHidden(true);
         }}
-        aria-label={t('call.watchTogether.hide')}
+        aria-label={t('common.hide')}
       >
         <MinusIcon size={16} weight="bold" />
       </button>

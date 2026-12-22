@@ -372,7 +372,7 @@ struct ChatBackgroundPickers: ViewModifier {
             prefs.chatBackground = source.style
             picker.error = nil
         } catch {
-            picker.error = L10n.format("settings.appearance.chatBackgroundSaveFailed", error.localizedDescription)
+            picker.error = L10n.format("common.error", error.localizedDescription)
         }
     }
 }

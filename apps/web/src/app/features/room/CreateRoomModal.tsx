@@ -140,7 +140,7 @@ export function CreateRoomModal() {
       }
       close();
     } catch (err) {
-      toast.error(t('room.create.failed', { error: getErrorMessage(err) }));
+      toast.error(t('common.error', { error: getErrorMessage(err) }));
     } finally {
       setLoading(false);
     }
@@ -148,7 +148,7 @@ export function CreateRoomModal() {
 
   const accessOptions: SelectOption[] = spaceId
     ? [
-        { value: 'space', label: t('room.create.accessStandard') },
+        { value: 'space', label: t('room.access.spaceMembers') },
         { value: 'invite', label: t('room.create.accessInvite') },
         { value: 'public', label: t('room.create.accessPublic') },
       ]
@@ -252,7 +252,7 @@ export function CreateRoomModal() {
       {/* Encryption - hidden for public rooms */}
       {access !== 'public' && (
         <ToggleRow
-          label={t('room.create.e2ee')}
+          label={t('room.settings.general.e2ee')}
           description={t('room.create.e2eeNote')}
           checked={encrypted}
           onChange={setEncrypted}

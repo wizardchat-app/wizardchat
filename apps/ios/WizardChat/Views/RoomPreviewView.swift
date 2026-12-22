@@ -306,10 +306,10 @@ struct RoomPreviewView: View {
 
     private func joinRuleLabel(_ rule: String?) -> String? {
         switch rule {
-        case "public": return String(localized: "roomPreview.joinRulePublic")
+        case "public": return String(localized: "room.access.public")
         case "invite": return String(localized: "roomPreview.joinRuleInvite")
         case "knock", "knock_restricted": return String(localized: "roomPreview.joinRuleKnock")
-        case "restricted": return String(localized: "roomPreview.joinRuleRestricted")
+        case "restricted": return String(localized: "room.access.spaceMembers")
         default: return nil
         }
     }
@@ -354,12 +354,12 @@ struct RoomPreviewView: View {
         VStack(spacing: WZ.Space.space3) {
             switch action {
             case .open:
-                Button(String(localized: "roomPreview.open")) { onOpen(roomId, isSpace) }
+                Button(String(localized: "common.open")) { onOpen(roomId, isSpace) }
                     .buttonStyle(PrimaryButtonStyle())
             case .invite:
-                Button(String(localized: "roomPreview.accept")) { Task { await accept() } }
+                Button(String(localized: "common.accept")) { Task { await accept() } }
                     .buttonStyle(PrimaryButtonStyle(loading: accepting))
-                Button(String(localized: "roomPreview.decline")) { Task { await decline() } }
+                Button(String(localized: "common.decline")) { Task { await decline() } }
                     .buttonStyle(SecondaryButtonStyle())
                 if inviteInfo != nil {
                     Button(String(localized: "roomPreview.declineAndBlock"), role: .destructive) { declining = true }
@@ -422,7 +422,7 @@ struct RoomPreviewView: View {
             try await session.requireClient.acceptInvite(roomId: roomId)
             onOpen(roomId, isSpace)
         } catch {
-            CopyToast.shared.show(L10n.format("inbox.failedToAcceptInvite", "\(error)"))
+            CopyToast.shared.show(L10n.format("common.error", "\(error)"))
         }
     }
 
@@ -434,7 +434,7 @@ struct RoomPreviewView: View {
             CopyToast.shared.show(String(localized: "roomPreview.declined"))
             dismiss()
         } catch {
-            CopyToast.shared.show(L10n.format("inbox.failedToDeclineInvite", "\(error)"))
+            CopyToast.shared.show(L10n.format("common.error", "\(error)"))
         }
     }
 
@@ -454,15 +454,15 @@ struct RoomPreviewView: View {
             try await client.declineInvite(roomId: roomId)
             if ignore { try await session.ignore(inviterId) }
         } catch {
-            CopyToast.shared.show(L10n.format("inbox.failedToDeclineInvite", "\(error)"))
+            CopyToast.shared.show(L10n.format("common.error", "\(error)"))
             return
         }
         if let userError, roomError != nil {
-            CopyToast.shared.show(L10n.format("roomPreview.reportsFailed", userError.localizedDescription))
+            CopyToast.shared.show(L10n.format("common.error", userError.localizedDescription))
         } else if let userError {
-            CopyToast.shared.show(L10n.format("profile.reportUserFailed", userError.localizedDescription))
+            CopyToast.shared.show(L10n.format("common.error", userError.localizedDescription))
         } else if let roomError {
-            CopyToast.shared.show(L10n.format("room.reportRoomFailed", roomError.localizedDescription))
+            CopyToast.shared.show(L10n.format("common.error", roomError.localizedDescription))
         } else {
             CopyToast.shared.show(String(localized: "roomPreview.declined"))
         }
@@ -477,7 +477,7 @@ struct RoomPreviewView: View {
             _ = try await session.knock(request.target, via: request.via)
             knocked = true
         } catch {
-            CopyToast.shared.show(L10n.format("explore.knockFailed", "\(error)"))
+            CopyToast.shared.show(L10n.format("common.error", "\(error)"))
         }
     }
 
@@ -493,7 +493,7 @@ struct RoomPreviewView: View {
                 onOpen(id, details?.isSpace ?? false)
             }
         } catch {
-            CopyToast.shared.show(L10n.format("common.joinFailed", "\(error)"))
+            CopyToast.shared.show(L10n.format("common.error", "\(error)"))
         }
     }
 }
@@ -530,7 +530,7 @@ private struct DeclineInviteSheet: View {
                     Toggle(isOn: $reportUser.animation()) {
                         VStack(alignment: .leading, spacing: WZ.Space.space1) {
                             Text(String(localized: "profile.reportUser")).foregroundStyle(theme.textPrimary)
-                            Text(String(localized: "profile.reportUserDesc"))
+                            Text(String(localized: "room.reportRoomDesc"))
                                 .font(.wizard(WZ.FontSize.sm))
                                 .foregroundStyle(theme.textMuted)
                         }

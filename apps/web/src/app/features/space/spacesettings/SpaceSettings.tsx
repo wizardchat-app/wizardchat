@@ -57,10 +57,10 @@ const NAV: { tab: Tab; labelKey: string; Icon: PhosphorIcon }[] = [
   { tab: 'audit', labelKey: 'room.settings.audit.title', Icon: ScrollIcon },
   {
     tab: 'emojis',
-    labelKey: 'room.settings.emojis.title',
+    labelKey: 'settings.emojisStickers.title',
     Icon: SmileyStickerIcon,
   },
-  { tab: 'sounds', labelKey: 'room.settings.sounds.title', Icon: VinylRecordIcon },
+  { tab: 'sounds', labelKey: 'call.soundboard.title', Icon: VinylRecordIcon },
 ];
 
 export function SpaceSettings() {

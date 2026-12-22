@@ -176,7 +176,7 @@ export function SoundPackEditor({
 
       <div className={packCss.editorSection}>
         <Input
-          label={t('room.settings.emojis.packName')}
+          label={t('packs.name')}
           value={name}
           disabled={readOnly}
           onChange={(e) => setName(e.target.value)}
@@ -234,17 +234,13 @@ export function SoundPackEditor({
               return (
                 <div key={sound.url} className={`${packCss.imageCard} ${css.card}`}>
                   <Tooltip
-                    content={
-                      isPlaying ? t('call.soundboard.stopPreview') : t('call.soundboard.preview')
-                    }
+                    content={isPlaying ? t('call.soundboard.stopPreview') : t('common.play')}
                   >
                     <button
                       type="button"
                       className={isPlaying ? `${css.playBtn} ${css.playing}` : css.playBtn}
                       onClick={() => void preview.toggle(sound)}
-                      aria-label={
-                        isPlaying ? t('call.soundboard.stopPreview') : t('call.soundboard.preview')
-                      }
+                      aria-label={isPlaying ? t('call.soundboard.stopPreview') : t('common.play')}
                     >
                       {isPlaying ? (
                         <StopIcon size={12} weight="fill" />

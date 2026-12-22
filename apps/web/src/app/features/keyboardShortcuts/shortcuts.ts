@@ -37,7 +37,7 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
       },
       {
         id: 'searchInRoom',
-        labelKey: 'settings.keybinds.searchInRoom',
+        labelKey: 'search.thisRoom',
         keys: `${MODIFIER_KEY} + F`,
       },
       {

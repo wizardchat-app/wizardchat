@@ -83,7 +83,7 @@ struct MediaPickerPanel<Drag: Gesture>: View {
                     }
                     .foregroundStyle(theme.control)
                 } else {
-                    rowButton("ph-pencil-simple-regular", "room.settings.emojis.title", action: onManage)
+                    rowButton("ph-pencil-simple-regular", "settings.emojisStickers.title", action: onManage)
                     Spacer(minLength: 0)
                     PickerBar {
                         tabButton(.emoji, "common.emoji") { Icon("smiley", size: WZ.SizeIcon.md) }
@@ -466,7 +466,7 @@ private struct StickerGrid: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if stickerPacks.isEmpty {
                 ContentUnavailableView(String(localized: "composer.noStickers"), image: "ph-smiley-regular",
-                                       description: Text(String(localized: "composer.addImagesToYour")))
+                                       description: Text(String(localized: "composer.noPackImagesHint")))
             } else {
                 ScrollViewReader { proxy in
                     VStack(spacing: WZ.Space.space0) {

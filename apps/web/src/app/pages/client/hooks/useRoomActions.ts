@@ -42,7 +42,7 @@ export function useRoomActions() {
         if (currentRoomId === roomId) navigate('/');
         return true;
       } catch (err) {
-        toast.error(t('room.leaveFailed', { error: getErrorMessage(err) }));
+        toast.error(t('common.error', { error: getErrorMessage(err) }));
         return false;
       }
     },
@@ -63,7 +63,7 @@ export function useRoomActions() {
         if (currentSpaceId === spaceId) navigate('/');
         return true;
       } catch (err) {
-        toast.error(t('room.leaveFailed', { error: getErrorMessage(err) }));
+        toast.error(t('common.error', { error: getErrorMessage(err) }));
         return false;
       }
     },

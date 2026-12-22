@@ -49,7 +49,7 @@ struct CallLiveActivity: Widget {
             } compactLeading: {
                 HStack(spacing: WZ.Space.space2) {
                     WizardLogoShape().frame(width: WZ.Space.space6, height: WZ.Space.space6)
-                    Text(String(localized: "app.name"))
+                    Text(verbatim: "WizardChat")
                         .font(.system(size: WZ.SizeIcon.xs, weight: .semibold))
                         .foregroundStyle(.white)
                         .lineLimit(1)

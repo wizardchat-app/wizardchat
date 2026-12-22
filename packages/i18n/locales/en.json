@@ -3,7 +3,6 @@
     "cancel": "Cancel",
     "save": "Save",
     "saveToPhotos": "Save to Photos",
-    "saveFailed": "Save failed: {{error}}",
     "close": "Close",
     "confirm": "Confirm",
     "ok": "OK",
@@ -31,14 +30,6 @@
     "newMessage": "New message",
     "newDm": "New DM",
     "spoilerNotification": "[Spoiler]",
-    "stickerNotification": "Sent a sticker",
-    "imageNotification": "Sent an image",
-    "videoNotification": "Sent a video",
-    "audioNotification": "Sent an audio file",
-    "voiceNotification": "Sent a voice message",
-    "fileNotification": "Sent a file",
-    "locationNotification": "Shared a location",
-    "pollNotification": "Poll: {{question}}",
     "inviteNotification": "{{name}} invited you",
     "notificationTitle": "{{sender}} in {{room}}",
     "emoji": "Emoji",
@@ -69,9 +60,7 @@
     "leave": "Leave",
     "accept": "Accept",
     "decline": "Decline",
-    "useAnotherDeviceOr": "Use another device or your recovery key to read encrypted messages.",
     "noResults": "No results",
-    "joinFailed": "Failed to join: {{error}}",
     "reloadNow": "Reload now",
     "continueWithSso": "Continue with SSO",
     "passwordMismatch": "Passwords do not match",
@@ -83,7 +72,12 @@
     "exitFullscreen": "Exit fullscreen",
     "verified": "Verified",
     "name": "Name",
-    "connectionFailed": "Couldn't reach the server. Check your connection and try again."
+    "connectionFailed": "Couldn't reach the server. Check your connection and try again.",
+    "updateApp": "Update WizardChat",
+    "play": "Play",
+    "pause": "Pause",
+    "verify": "Verify",
+    "off": "Off"
   },
   "auth": {
     "sessionLoadFailed": "Couldn't restore your session",
@@ -94,12 +88,10 @@
     "signedOutElsewhereMessage": "Your session was ended in another tab. This tab will reload.",
     "errors": {
       "homeserver": "Couldn't reach a Matrix homeserver at {{server}}.",
-      "credentials": "Wrong username or password.",
-      "generic": "Sign-in failed: {{error}}"
+      "credentials": "Wrong username or password."
     },
     "popupClosed": "Sign-in was cancelled.",
     "addAccountTitle": "Add an account",
-    "loginFailed": "Login failed: {{error}}",
     "browserReturn": {
       "signedInTitle": "You're signed in",
       "signedInBody": "You can close this tab and return to WizardChat.",
@@ -133,8 +125,6 @@
       "number": "Include numbers",
       "special": "Include special characters (e.g., !@#$%^&*)"
     },
-    "oidcLogin": "Continue",
-    "oidcRegister": "Create account",
     "oidcLoginFailed": "Single sign-on failed",
     "redirecting": "Redirecting...",
     "backToLogin": "Back to login",
@@ -142,7 +132,6 @@
     "usernameTaken": "That username is already taken.",
     "invalidUsername": "Invalid username - use only letters, numbers, hyphens and underscores.",
     "usernameReserved": "That username is reserved. Try another.",
-    "registrationFailed": "Registration failed: {{error}}",
     "additionalVerification": "This server requires additional verification ({{names}}). Register on the homeserver's website instead.",
     "registrationUnavailable": "This server doesn't support account registration in this client.",
     "registrationRateLimited": "Too many registration attempts. Wait a moment and try again.",
@@ -185,7 +174,6 @@
       "linkStep3": "Scan this code.",
       "signInStep1": "Open WizardChat on a device where you're already signed in.",
       "signInStep2": "Go to settings -> sessions and choose to scan a QR code.",
-      "signInStep3": "Scan this code.",
       "enterCode": "Enter the 2-digit code shown on the new device.",
       "codeMismatch": "That code doesn't match. Check the new device and try again.",
       "showCode": "Enter this code on your other device:",
@@ -212,19 +200,12 @@
       "showApprovalCode": "When it asks for a security code, enter this one:"
     }
   },
-  "phoneGate": {
-    "title": "Get the WizardChat app",
-    "body": "The web app doesn't work on phones. Download the WizardChat app for your phone instead.",
-    "getApp": "Download the app",
-    "allDownloads": "All downloads"
-  },
   "nav": {
-    "reorderFailed": "Couldn't save the new order: {{error}}",
     "title": "Navigation",
     "home": "Home",
     "dms": "DMs",
     "rooms": "Rooms",
-    "favourites": "Favourites",
+    "favourites": "Favorites",
     "sortBy": "Sort by",
     "sortCustom": "Custom order",
     "sortActivity": "Recent activity",
@@ -233,7 +214,6 @@
     "viewOptions": "View options",
     "interfaceSettings": "Interface settings",
     "noRooms": "No rooms yet",
-    "noDms": "No direct messages",
     "activeNow": "Active now",
     "activeNowEmpty": "If someone you know joins a voice room, it will show up here.",
     "morePeople_one": "+{{count}} more",
@@ -247,17 +227,7 @@
     "reorderRooms": "Reorder rooms",
     "spaces": "Spaces",
     "you": "You",
-    "newRoom": "New room",
-    "preview": {
-      "image": "Photo",
-      "video": "Video",
-      "audio": "Audio",
-      "voice": "Voice message",
-      "file": "File",
-      "sticker": "Sticker",
-      "poll": "Poll: {{question}}",
-      "location": "Location"
-    }
+    "newRoom": "New room"
   },
   "room": {
     "nickname": {
@@ -269,9 +239,8 @@
       "someFailed_one": "Nickname updated, but {{count}} room couldn't be changed",
       "someFailed_other": "Nickname updated, but {{count}} rooms couldn't be changed"
     },
-    "addFavourite": "Add to favourites",
-    "removeFavourite": "Remove from favourites",
-    "toggleFavouriteFailed": "Couldn't update favourite: {{error}}",
+    "addFavourite": "Add to favorites",
+    "removeFavourite": "Remove from favorites",
     "noMembers": "No members",
     "members": {
       "admin": "Admin",
@@ -289,23 +258,17 @@
       "pending": "Pending",
       "approve": "Approve",
       "reject": "Reject",
-      "approveFailed": "Failed to approve: {{error}}",
-      "rejectFailed": "Failed to reject: {{error}}",
       "noPendingRequests": "No pending requests",
       "kick": "Kick",
       "kickConfirm": "Kick {{name}} from this room?",
-      "kickFailed": "Failed to kick: {{error}}",
       "ban": "Ban",
       "banConfirm": "Ban {{name}} from this room?",
-      "banFailed": "Failed to ban: {{error}}",
       "banned": "Banned",
       "noBannedMembers": "No banned members",
       "unban": "Unban",
       "unbanConfirm": "Unban {{name}}?",
       "unbanConfirmMessage": "{{name}} will be able to rejoin this room.",
-      "unbanFailed": "Failed to unban: {{error}}",
       "role": "Role",
-      "owner": "Owner",
       "invited": "Invited",
       "invite": "Invite people",
       "admins": "Admins",
@@ -336,12 +299,9 @@
     "leaveRoom": "Leave room",
     "leaveRoomConfirm": "Leave \"{{name}}\"? You will need an invite to rejoin if this is a private room.",
     "leaveSuccess": "Left \"{{name}}\".",
-    "leaveFailed": "Failed to leave: {{error}}",
     "reportRoom": "Report room",
-    "reportRoomTitle": "Report room?",
-    "reportRoomDesc": "Your homeserver's admins will see this room and the reason.",
+    "reportRoomDesc": "Your homeserver's admins will see this and the reason.",
     "reportRoomSuccess": "Room reported",
-    "reportRoomFailed": "Failed to report room: {{error}}",
     "switch": "Switch",
     "switchVoiceRoom": "Switch voice room?",
     "switchVoiceRoomMessage": "Leave this call and join the other voice room?",
@@ -352,31 +312,26 @@
       "typeVoice": "Voice room",
       "typeVoiceNote": "Live voice, video, and screen sharing",
       "access": "Who can join this room?",
-      "accessStandard": "Space members",
       "accessStandardNote": "Members of the space can find and join this room.",
       "accessInvite": "Private room (invite only)",
       "accessInviteNote": "Only people who are invited can join.",
       "accessPublic": "Public room",
-      "e2ee": "End-to-end encryption",
       "e2eeNote": "This can't be disabled later.",
       "federation": "Allow federation",
       "federationNote": "Users on other servers can join. This can't be changed later.",
       "roomAddress": "Room address (optional)",
       "addressPlaceholder": "address",
-      "failed": "Failed to create room: {{error}}",
-      "aliasCreateFailed": "Room created but failed to set address: {{error}}",
+      "aliasCreateFailed": "Created, but couldn't set the address: {{error}}",
       "insufficientSpacePermission": "You don't have sufficient permissions to create a room in this space",
       "founders": "Founders",
       "foundersNote": "Founders have full control over the room. They can't be demoted or removed, not even by you.",
       "type": "Type",
-      "accessPublicNote": "Anyone can find and join this room.",
+      "accessPublicNote": "Anyone can find and join.",
       "topicOptional": "Topic (optional)"
     },
     "header": {
       "pinnedMessages": "Pinned messages",
-      "noPinnedMessages": "No pinned messages in this room.",
       "jumpToMessage": "Jump to message",
-      "searchMessages": "Search messages...",
       "searchResultCount": "{{active}} / {{total}}",
       "searchBanner_one": "Showing {{count}} result for \"{{query}}\"",
       "searchBanner_other": "Showing {{count}} results for \"{{query}}\"",
@@ -388,17 +343,13 @@
       "jumpToDate": "Jump to date"
     },
     "settings": {
-      "membersCount_one": "{{count}} Member",
-      "membersCount_other": "{{count}} Members",
       "general": {
         "title": "General",
         "id": "Room ID",
         "e2ee": "End-to-end encryption",
-        "encryptionEnabledNote": "Messages in this room are end-to-end encrypted.",
         "encryptionNote": "Once enabled, encryption cannot be disabled.",
         "encryptionConfirm": "Encryption can't be turned off again. Only members can read messages, and some bots and bridges may stop working.",
         "encryptionPublicRoomWarning": "This is a public room. Anyone can find and join it, so anyone could read messages in it even with encryption enabled.",
-        "encryptionEnableFailed": "Failed to enable encryption: {{error}}",
         "resetAvatar": "Reset avatar"
       },
       "addresses": {
@@ -423,11 +374,7 @@
         "noWidgets": "No widgets added to this room yet.",
         "editWidget": "Edit widget",
         "removeWidget": "Remove widget",
-        "removeWidgetTitle": "Remove widget",
         "removeWidgetConfirm": "Remove \"{{name}}\" from this room?",
-        "widgetSaveFailed": "Failed to save widget: {{error}}",
-        "widgetRemoveFailed": "Failed to remove widget: {{error}}",
-        "stickerSendFailed": "Failed to send sticker: {{error}}",
         "editWidgetTitle": "Edit: {{name}}",
         "widgetName": "Widget name",
         "widgetNamePlaceholder": "e.g. My custom widget",
@@ -444,11 +391,6 @@
       "security": {
         "title": "Security & privacy",
         "access": "Who can access this room?",
-        "accessInvite": "Private (invite only)",
-        "accessSpaceMembers": "Space members",
-        "accessKnock": "Knock to join",
-        "accessInviteSpace": "Private (invite only)",
-        "accessPublic": "Public",
         "messageHistory": "Message read history",
         "historyNote": "Changes only apply to future messages.",
         "historyAnyone": "Anyone",
@@ -457,17 +399,12 @@
         "historyMembersSinceJoin": "Members since joined"
       },
       "emojis": {
-        "title": "Emojis & stickers",
         "description": "Manage custom emoji and sticker packs for this room.",
-        "createPack": "Create pack",
-        "packName": "Pack name",
         "packNamePlaceholder": "My pack",
         "attribution": "Attribution",
         "attributionPlaceholder": "Creator or source of this pack",
         "packIcon": "Pack icon",
         "newPack": "New pack",
-        "createFailed": "Failed to create pack: {{error}}",
-        "deletePack": "Delete pack",
         "deletePackConfirm": "Delete \"{{name}}\"? This cannot be undone.",
         "noPacks": "No emoji or sticker packs in this room yet.",
         "usage": "Usage",
@@ -483,9 +420,6 @@
         "removeImage": "Remove image",
         "shortcode": "Shortcode",
         "editShortcode": "Edit shortcode",
-        "shortcodePlaceholder": "shortcode",
-        "shortcodeTaken": "That shortcode is already in use.",
-        "shortcodeInvalid": "Shortcodes may only contain letters, numbers, hyphens and underscores (max 100 chars).",
         "noStickers": "No stickers in this room. Add some in Room Settings.",
         "packsHint": "Everyone in the room can use these packs.",
         "empty": "No packs",
@@ -517,7 +451,6 @@
         "confirmTitle": "Apply permission changes?",
         "confirmMessage": "These changes affect everyone in this room and can leave you unable to undo them. Apply them?",
         "confirmDanger": "Yes, change permissions",
-        "saveFailed": "Failed to update permissions: {{error}}",
         "groups": {
           "roles": "Roles",
           "messages": "Messages",
@@ -556,12 +489,6 @@
           "modify_widgets": "Modify widgets",
           "space_child": "Add / remove spaces"
         },
-        "removePeople": "Remove people",
-        "banPeople": "Ban people",
-        "deleteOthersMessages": "Delete others' messages",
-        "changeName": "Change name",
-        "changePicture": "Change picture",
-        "sectionTitle": "Permissions",
         "editHint": "Only people allowed to change roles can edit these."
       },
       "roles": {
@@ -584,7 +511,6 @@
         "nameRequired": "Enter a name.",
         "levelInvalid": "Enter a whole number.",
         "levelTaken": "That level already has a role.",
-        "saveFailed": "Couldn't save roles: {{error}}",
         "noPermission": "You can't change roles in this room.",
         "copyToRooms": "Apply to rooms",
         "copyToRoomsHint": "Copies this space's roles into every room in it that you can manage. Roles only a room has stay.",
@@ -598,8 +524,7 @@
         "copySkipped_other": "{{count}} rooms skipped: no permission.",
         "copyFailed_one": "{{count}} room couldn't be updated.",
         "copyFailed_other": "{{count}} rooms couldn't be updated.",
-        "copyNothing": "The space has no roles of its own to copy.",
-        "copyError": "Couldn't copy roles: {{error}}"
+        "copyNothing": "The space has no roles of its own to copy."
       },
       "audit": {
         "title": "Audit log",
@@ -610,7 +535,6 @@
           "members": "Members",
           "settings": "Settings"
         },
-        "loadFailed": "Couldn't load the audit log: {{error}}",
         "empty": "Nothing to show yet",
         "loadOlder": "Load older",
         "reason": "Reason: {{reason}}",
@@ -658,15 +582,10 @@
         }
       },
       "sounds": {
-        "title": "Soundboard",
         "description": "Manage custom sound packs for this room.",
         "enableSoundboard": "Enable soundboard",
-        "createPack": "Create pack",
-        "packName": "Pack name",
         "packNamePlaceholder": "Party sounds",
-        "createFailed": "Couldn't create the pack: {{error}}",
         "noPacks": "No sound packs here yet.",
-        "deletePack": "Delete pack",
         "deletePackConfirm": "Delete \"{{name}}\" and its sounds for everyone? This cannot be undone.",
         "soundCount_one": "{{count}} sound",
         "soundCount_other": "{{count}} sounds",
@@ -687,7 +606,6 @@
       "manage": "Manage widgets",
       "blankHint": "Stays blank? Some sites can't be shown inside apps. Open it in the browser instead.",
       "addTitle": "Add a widget",
-      "or": "or",
       "invalidLink": "This link doesn't work for {{name}}. Check it and try again.",
       "invalidUrl": "Enter a web address starting with https://",
       "editJson": "Edit JSON",
@@ -762,17 +680,14 @@
       "newDm": "New direct message",
       "startChat": "Start chat",
       "leaveDm": "Leave DM",
-      "startFailed": "Failed to start DM: {{error}}",
       "resetAvatarConfirm": "Use {{name}}'s profile picture for this DM again?"
     },
     "upgrade": {
       "title": "Upgrade room",
       "currentVersion": "Current version: {{version}}",
-      "confirm": "Upgrade this room? A new room replaces it, and members are pointed to the new one.",
-      "failed": "Failed to upgrade room: {{error}}"
+      "confirm": "Upgrade this room? A new room replaces it, and members are pointed to the new one."
     },
     "notifications": {
-      "title": "Notifications",
       "default": "Default",
       "all": "All messages",
       "mentions": "@Mentions only",
@@ -781,7 +696,6 @@
     "sections": {
       "options": "Section options",
       "new": "New section",
-      "newTitle": "New section",
       "moveTo": "Move to section",
       "remove": "Remove from section",
       "renameTitle": "Rename section",
@@ -789,8 +703,7 @@
       "moveDown": "Move down",
       "delete": "Delete section",
       "deleteTitle": "Delete \"{{name}}\"?",
-      "deleteMessage": "The rooms in it go back to the normal room list. This also applies in other apps that show sections, like Element.",
-      "failed": "Couldn't update sections: {{error}}"
+      "deleteMessage": "The rooms in it go back to the normal room list."
     },
     "settingsTitle": "Room settings",
     "info": {
@@ -799,11 +712,15 @@
       "changePicture": "Change room picture"
     },
     "jumpToDate": {
-      "title": "Jump to date",
       "date": "Date",
       "jump": "Jump",
-      "notFound": "No messages found around that date.",
-      "failed": "Couldn't jump to that date: {{error}}"
+      "notFound": "No messages found around that date."
+    },
+    "access": {
+      "invite": "Private (invite only)",
+      "spaceMembers": "Space members",
+      "knock": "Knock to join",
+      "public": "Public"
     }
   },
   "developer": {
@@ -818,9 +735,7 @@
       "timelineEventNote": "Sends a message-like event into the room's timeline.",
       "sendEvent": "Send custom event",
       "stateKey": "State key",
-      "sent": "Event sent.",
-      "sendFailed": "Couldn't send the event: {{error}}",
-      "loadFailed": "Couldn't load the room state: {{error}}"
+      "sent": "Event sent."
     },
     "typeCount_one": "{{count}} event type",
     "typeCount_other": "{{count}} event types",
@@ -828,7 +743,6 @@
     "content": "Content (JSON)",
     "notObject": "Content must be a JSON object.",
     "enable": "Enable developer mode",
-    "enableDescription": "Shows additional debugging information throughout the app.",
     "accessToken": "Access token",
     "accessTokenWarning": "Never share your access token, it grants full control of your account.",
     "homeserverUrl": "Homeserver URL",
@@ -836,8 +750,7 @@
       "title": "Account data",
       "new": "New account data",
       "empty": "No account data yet.",
-      "saved": "Account data saved.",
-      "saveFailed": "Couldn't save account data: {{error}}"
+      "saved": "Account data saved."
     }
   },
   "space": {
@@ -846,40 +759,31 @@
     "leave": "Leave space",
     "leaveConfirm": "Leave \"{{name}}\"? Rooms inside the space will not be affected.",
     "removeRoom": "Remove from space",
-    "removeFailed": "Failed to remove: {{error}}",
     "addExistingRoom": "Add existing room",
     "addExistingRoomSearchPlaceholder": "Search rooms...",
-    "addExistingRoomFailed": "Failed to add room: {{error}}",
     "addExistingRoomNoResults": "No rooms match your search",
     "addExistingRoomEmpty": "No rooms to add",
-    "loadFailed": "Could not load this space: {{error}}",
     "noPreview": "There's no preview. Join this space to see its rooms.",
     "addExistingSubSpace": "Add existing space",
     "addExistingSubSpaceSearchPlaceholder": "Search spaces...",
-    "addExistingSubSpaceFailed": "Failed to add space: {{error}}",
     "addExistingSubSpaceNoResults": "No spaces match your search",
     "addExistingSubSpaceEmpty": "No spaces to add",
     "add": "Add space",
     "create": {
       "title": "Create space",
       "public": "Public space",
-      "publicNote": "Public spaces are discoverable and anyone can join. Private spaces require an invite.",
       "roomAddress": "Space address (optional)",
       "roomAddressPlaceholder": "#myspace:server.org",
-      "failed": "Failed to create space: {{error}}",
-      "aliasCreateFailed": "Space created but failed to set address: {{error}}",
       "titleInParent": "Creating sub-space in {{name}}",
       "starterRooms": "Start with a chat and voice room",
       "starterRoomsNote": "Adds a General chat room and a Voice room that everyone in the space can join. Turn off to start from scratch.",
       "starterChat": "General",
       "starterVoice": "Voice",
       "accessInvite": "Private space (invite only)",
-      "accessPublicNote": "Anyone can find and join this space.",
       "access": "Who can join this space?"
     },
     "join": {
       "title": "Join space or room",
-      "titleShort": "Join",
       "spaceId": "Address or link",
       "spaceIdPlaceholder": "#name:server.org, !id:server.org or matrix.to link",
       "discoverSpaces": "No link? Browse public spaces and rooms",
@@ -901,13 +805,10 @@
     "suggested": "Suggested",
     "createSubspace": "Create sub-space",
     "addExistingRooms": "Add existing rooms",
-    "swipeToRemoveHint": "Swipe a room to remove it from the space.",
-    "notJoined": "Not joined",
     "noOtherRooms": "No other rooms",
     "addRooms": "Add rooms",
     "newRoom": "New room in space",
     "settingsTitle": "Space settings",
-    "addSpace": "Add a space",
     "addSpaceHint": "Group rooms together for a community, team or project.",
     "joinHint": "Paste an invite link or the address of a space or room.",
     "editProfile": "Edit per-space profile"
@@ -963,8 +864,7 @@
       "kindDisclosed": "Open poll",
       "kindDisclosedDesc": "Results visible immediately to everyone",
       "kindUndisclosed": "Closed poll",
-      "kindUndisclosedDesc": "Results visible only after the poll ends",
-      "sendFailed": "Failed to send poll: {{error}}"
+      "kindUndisclosedDesc": "Results visible only after the poll ends"
     },
     "location": {
       "share": "Share location",
@@ -976,8 +876,7 @@
       "longitude": "Longitude",
       "description": "Description (optional)",
       "descriptionPlaceholder": "Add a note...",
-      "send": "Send location",
-      "sendFailed": "Failed to send location: {{error}}"
+      "send": "Send location"
     },
     "voice": {
       "record": "Voice message",
@@ -990,18 +889,12 @@
       "resume": "Resume recording",
       "stop": "Finish recording",
       "cancel": "Discard recording",
-      "send": "Send voice message",
-      "sendFailed": "Failed to send voice message: {{error}}",
-      "playFailed": "Could not play recording: {{error}}"
+      "send": "Send voice message"
     },
-    "favourites": "Favourites",
-    "noFavourites": "No favourites yet. Star a GIF to see it here.",
-    "addFavourite": "Add to favourites",
-    "removeFavourite": "Remove from favourites",
-    "favouritesFull": "Favourites full",
+    "noFavourites": "No favorites yet. Star a GIF to see it here.",
+    "favouritesFull": "Favorites full",
     "loadingStickers": "Loading stickers...",
     "noStickers": "No stickers",
-    "addImagesToYour": "Add images to your pack in Settings > Emojis & Stickers.",
     "poweredByGiphy": "Powered by GIPHY",
     "option": "Option {{index}}",
     "photosVideos": "Photos & videos",
@@ -1013,7 +906,8 @@
     "preparing": "Preparing",
     "gifSendFailed": "Couldn't send the GIF.",
     "customEmoji": "Custom",
-    "camera": "Camera"
+    "camera": "Camera",
+    "noPackImagesHint": "Add images to your pack in Settings > Emojis & stickers."
   },
   "timeline": {
     "copyText": "Copy text",
@@ -1023,9 +917,6 @@
     "mediaSaved": "Saved {{name}}",
     "showInFolder": "Show in folder",
     "imageCopied": "Image copied",
-    "saveMediaFailed": "Couldn't save the file: {{error}}",
-    "copyImageFailed": "Couldn't copy the image: {{error}}",
-    "startDm": "New direct message",
     "startOfConversation": "This is the beginning of this room.",
     "startOfDm": "This is the beginning of your conversation with {{name}}.",
     "dropToUploadRoom": "Upload to {{name}}",
@@ -1043,10 +934,6 @@
     "stateEventChanged": "<name>{{name}}</name> changed {{type}}.",
     "deleteMessage": "Delete message",
     "deleteMessageConfirm": "Permanently delete this message? This cannot be undone.",
-    "deleteFailed": "Delete failed: {{error}}",
-    "reactFailed": "Reaction failed: {{error}}",
-    "reactFailedShort": "React failed: {{error}}",
-    "sendFailed": "Failed to send: {{error}}",
     "sendFailedGeneric": "Failed to send",
     "roomMentionNotify": "Notify everyone in the room",
     "uploadFailed": "Upload failed: {{error}}",
@@ -1055,8 +942,6 @@
     "reportTitle": "Report content to your homeserver administrator",
     "reportDesc": "Your homeserver's admin gets a link to this message. They can't read it or its files if the room is encrypted.",
     "reportReasonLabel": "Reason",
-    "reportFailed": "Failed to report message: {{error}}",
-    "editFailed": "Edit failed: {{error}}",
     "editNotSent": "This message hasn't been sent yet",
     "messageDeleted": "Message deleted",
     "locationShared": "Shared a location",
@@ -1075,9 +960,7 @@
     "react": "React",
     "pin": "Pin",
     "unpin": "Unpin",
-    "pinFailed": "Pin failed: {{error}}",
     "forward": "Forward",
-    "forwardFailed": "Forward failed: {{error}}",
     "forwardPickerTitle": "Forward message",
     "forwardSearchPlaceholder": "Search rooms and DMs...",
     "forwardHint": "Select this room",
@@ -1088,7 +971,6 @@
     "readReceiptsOverflow": "Show all {{count}} readers",
     "viewSource": "View source",
     "viewSourceTitle": "Event source",
-    "roomId": "Room ID",
     "eventId": "Event ID",
     "decryptedSource": "Decrypted event source",
     "originalSource": "Original event source",
@@ -1118,7 +1000,7 @@
       "ended": "Ended",
       "end": "End poll",
       "endConfirmMessage": "End \"{{question}}\"? No more votes will be accepted and results will become visible to everyone.",
-      "endFailed": "Failed to end poll: {{error}}"
+      "tapToVote": "Tap an option to vote"
     },
     "commands": {
       "me": {
@@ -1193,17 +1075,11 @@
     "verificationRequest": "Requested identity verification",
     "editing": "Editing message",
     "typingMany": "Several people are typing...",
-    "summary": {
-      "image": "Image",
-      "video": "Video"
-    },
     "showsRoomSettingsMembers": "Shows room settings, members and pinned messages",
     "voiceCall": "Voice call",
     "videoCall": "Video call",
-    "reportMessage": "Report message?",
     "reportShort": "Report",
     "reported": "Reported",
-    "yourHomeserverSAdmins": "Your homeserver's admins will see this message and the reason.",
     "messageNotFound": "Couldn't find that message",
     "jumpToNewestNew": "Jump to newest, {{count}} new",
     "jumpToNewest": "Jump to newest",
@@ -1215,13 +1091,10 @@
     "containsASpoilerTap": "Contains a spoiler. Tap to reveal.",
     "waitingForThisMessage": "Waiting for this message. This may take a while.",
     "linkCopied": "Link copied",
-    "oneTyping": "{{names}} is typing...",
     "twoTyping": "{{names}} and {{names2}} are typing...",
     "opensTheLink": "Opens the link",
-    "location": "Location",
-    "finalResultsVotes": "Final results · {{totalVotes}} votes",
-    "votes": "{{totalVotes}} votes",
-    "tapAnOptionTo": "Tap an option to vote",
+    "finalResultsVotes_one": "Final results · {{count}} vote",
+    "finalResultsVotes_other": "Final results · {{count}} votes",
     "originalMessage": "Original message",
     "seenBy": "Seen by {{count}}",
     "seenByTitle": "Seen by",
@@ -1231,7 +1104,6 @@
     "playVideo": "Play video",
     "mediaLinksAndDocs": "Media, links and docs",
     "noPhotosOrVideos": "No photos or videos",
-    "photo": "Photo",
     "noDocuments": "No documents",
     "noLinks": "No links",
     "pinImportantMessagesFrom": "Pin important messages from their long-press menu.",
@@ -1239,7 +1111,6 @@
     "mediaTabDocs": "Docs",
     "mediaTabLinks": "Links",
     "allMedia": "All media",
-    "showInChat": "Show in chat",
     "selectText": "Select text",
     "openThread": "Open thread",
     "pinnedEmpty": "No pinned messages.",
@@ -1283,9 +1154,7 @@
         "changedName_other": "changed their name {{count}} times",
         "changedAvatar_one": "changed their profile picture",
         "changedAvatar_other": "changed their profile picture {{count}} times"
-      },
-      "expand": "Expand",
-      "collapse": "Collapse"
+      }
     },
     "preview": "Preview",
     "previewFailed": "Couldn't open this file.",
@@ -1342,27 +1211,21 @@
     "incomingVoiceCall": "Incoming voice call",
     "incomingVideoCall": "Incoming video call",
     "incomingCallsChannel": "Incoming calls",
-    "moreParticipants": "{{count}} more",
     "watchTogether": {
-      "videoUnplayable": "This video can't be played here.",
       "stopForEveryone": "Stop for everyone",
       "stopConfirm": "Stop watching together for everyone?",
       "stopMessage": "This ends the video and clears the queue for everyone in the call.",
       "isWatching": "{{name}} is watching a YouTube video",
-      "consentNote": "Watching loads the video from YouTube, which can see your IP address.",
       "pasteLink": "Paste link",
       "invalidLink": "That doesn't look like a YouTube or YouTube Music link.",
-      "joinNote": "Everyone in the call can join in. YouTube can see the IP address of each person who watches.",
       "name": "Watch together",
       "title": "Watch YouTube together",
       "linkLabel": "YouTube or YouTube Music link",
       "start": "Start",
-      "stop": "Stop video",
-      "privacyNote": "Everyone in the call can play, pause or skip. Playback runs through YouTube (Google), which sees your IP address and what you watch.",
+      "privacyNote": "Everyone in the call can play, pause or skip. YouTube sees the IP address of everyone who watches.",
       "unavailable": "This video can't be played here. It may not allow embedding.",
       "startedVideo": "{{name}} started a YouTube video",
       "openOnYouTube": "Open on YouTube",
-      "stopWatching": "Stop watching",
       "consentTitle": "Before you watch",
       "consentBody": "The video is played by YouTube. Watching loads it from YouTube's servers, which sends your IP address, device and browser details, and what you watch to YouTube (Google).",
       "playerUnavailable": "The player couldn't be loaded. Try again later or open the video on YouTube.",
@@ -1370,14 +1233,12 @@
       "waitingFor": "Waiting for {{name}}...",
       "queue": {
         "title": "Queue",
-        "skip": "Skip to next video",
         "reorder": "Drag to reorder",
         "playNow": "Play now",
         "playNext": "Play next",
         "remove": "Remove from queue",
         "addedBy": "Added by {{name}}",
         "addPlaceholder": "Paste a YouTube or YouTube Music link",
-        "add": "Add",
         "addedPlaylist_one": "Added {{count}} video to the queue.",
         "addedPlaylist_other": "Added {{count}} videos to the queue.",
         "addedSome_one": "Added {{count}} video, {{dropped}} didn't fit in the queue.",
@@ -1395,15 +1256,9 @@
         "history": "Previously played ({{count}})",
         "playAgain": "Play again"
       },
-      "play": "Play",
-      "pause": "Pause",
       "next": "Next",
       "seek": "Playback position",
-      "mute": "Mute",
-      "unmute": "Unmute",
-      "volume": "Volume",
-      "previous": "Previous",
-      "hide": "Hide"
+      "previous": "Previous"
     },
     "soundboard": {
       "title": "Soundboard",
@@ -1421,19 +1276,10 @@
         "sad_trombone": "Sad trombone"
       },
       "limits": "MP3, M4A or WAV, up to 1 MB and 15 seconds.",
-      "preview": "Play",
       "stopPreview": "Stop",
       "packs": {
-        "builtIn": "WizardChat",
         "mine": "My sounds",
         "frequent": "Frequently used"
-      },
-      "errors": {
-        "unsupported": "This file can't be used. Choose an MP3, M4A or WAV file.",
-        "tooLarge": "The sound is larger than 1 MB.",
-        "tooLong": "The sound is longer than 15 seconds.",
-        "badShortcode": "Shortcodes may only contain letters, numbers, hyphens and underscores (max 100 chars).",
-        "shortcodeTaken": "That shortcode is already in use."
       },
       "noRoomSounds": "No sounds in this room. Add some in Room Settings.",
       "search": "Search sounds",
@@ -1451,11 +1297,9 @@
     "waitingForThem": "Waiting for them to join...",
     "callAgain": "Call again",
     "inProgress": "Call in progress",
-    "noSfu": "This homeserver has no call server (LiveKit) configured, so built-in calls can't connect.",
     "noSfuBackup": "This homeserver has no call server (LiveKit) configured. Ask your homeserver admin to add one, or set a backup call server.",
     "unsupported": "Calls aren't supported here. Use the web app instead.",
     "unsupportedEncryption": "Encrypted calls aren't supported here. Use the web app instead.",
-    "handRaised": "Hand raised",
     "raiseHand": "Raise hand",
     "lowerHand": "Lower hand",
     "camera": "Camera",
@@ -1471,15 +1315,12 @@
     "ownScreenHidden": "Your screen share preview is hidden",
     "homeserverUnsupported": "Your homeserver doesn't support MatrixRTC calls. Ask your homeserver admin to enable it, or set a backup call server.",
     "setCallServer": "Set call server",
-    "startFailed": "Could not start the call: {{error}}",
     "errorAuth": "the call server refused to let you in",
     "errorConnection": "the call server can't be reached",
     "errorMembership": "your homeserver didn't accept joining the call",
     "reconnecting": "Reconnecting to the call...",
     "replaced": "You joined this call in another window, so it ended here.",
     "removed": "You were removed from the call.",
-    "micFailed": "Couldn't turn on your microphone: {{error}}",
-    "cameraFailed": "Couldn't turn on your camera: {{error}}",
     "inputDevice": "Input device",
     "outputDevice": "Output device",
     "noDevices": "No devices found",
@@ -1507,14 +1348,12 @@
     "hideVideo": "Hide video",
     "showVideo": "Show video",
     "keyMissing": "Waiting for encryption key",
-    "keyMissingHint": "This person's encryption key hasn't arrived yet, so their audio and video can't be decrypted. It usually arrives within a few seconds. If it doesn't, they can rejoin the call.",
+    "keyMissingHint": "Waiting for this person's encryption key. If it doesn't arrive soon, they can rejoin the call.",
     "keyMissingSelfHint": "Your encryption key isn't ready yet, so others can't hear or see you. Rejoin the call if this doesn't clear up within a few seconds.",
     "joining": "Joining call...",
     "joiningSlow": "Still joining - the server is slow to respond",
     "videoHiddenForYou": "Video hidden for you",
     "joinVoice": "Join voice",
-    "inCallCount_one": "{{count}} in call",
-    "inCallCount_other": "{{count}} in call",
     "leave": "Leave call",
     "isCalling": "{{name}} is calling",
     "failed": "The call failed: {{error}}",
@@ -1546,7 +1385,8 @@
     "talking": "Talking…",
     "frontCamera": "Front camera",
     "backCamera": "Back camera",
-    "systemDefault": "System default"
+    "systemDefault": "System default",
+    "inCallCount": "{{count}} in call"
   },
   "attachment": {
     "uploading": "Uploading",
@@ -1573,18 +1413,11 @@
     "previous": "Previous image",
     "next": "Next image"
   },
-  "voiceMessagePlayer": {
-    "play": "Play",
-    "pause": "Pause"
-  },
   "time": {
     "justNow": "just now",
-    "minutesAgo_one": "{{count}}m ago",
-    "minutesAgo_other": "{{count}}m ago",
-    "hoursAgo_one": "{{count}}h ago",
-    "hoursAgo_other": "{{count}}h ago",
-    "daysAgo_one": "{{count}}d ago",
-    "daysAgo_other": "{{count}}d ago"
+    "minutesAgo": "{{count}}m ago",
+    "hoursAgo": "{{count}}h ago",
+    "daysAgo": "{{count}}d ago"
   },
   "calendar": {
     "previousMonth": "Previous month",
@@ -1603,25 +1436,20 @@
     "threadReplied": "{{name}} replied in a thread",
     "mentionedYou": "{{name}} mentioned you",
     "youWereMentioned": "You were mentioned",
-    "youWereMentionedTimes": "You were mentioned {{count}} times",
-    "failedToAcceptInvite": "Failed to accept invite: {{error}}",
-    "failedToDeclineInvite": "Failed to decline invite: {{error}}"
+    "youWereMentionedTimes": "You were mentioned {{count}} times"
   },
   "invite": {
     "inviteTo": "Invite to {{name}}",
-    "title": "Invite",
     "hint": "Click a user or type their ID above, then press Invite",
     "userId": "User ID",
     "userIdPlaceholder": "@user:your.server.org",
     "recent": "Recent",
     "directory": "Directory",
     "invitedTo": "Invited {{id}} to {{name}}",
-    "inviteFailed": "Invite failed: {{error}}",
     "inviteBlocked": "{{id}} doesn't accept invites.",
     "unknownInviter": "someone",
     "newInvite": "New invite",
     "receivedInviteSimple": "{{user}} invited you to a room",
-    "declineFailed": "Failed to decline: {{error}}",
     "joinRequired": "Join this room to use this feature."
   },
   "settings": {
@@ -1657,12 +1485,10 @@
       "emailAdded": "Email added",
       "checkEmail": "We sent a code to your email. Enter it below.",
       "validationCode": "Validation code",
-      "verify": "Verify",
       "noEmails": "No email addresses added.",
       "removeEmail": "Remove email",
       "removeEmailConfirm": "Remove {{email}} from your account?",
       "emailRemoved": "Email removed",
-      "removeEmailFailed": "Failed to remove email: {{error}}",
       "deactivateAccount": "Delete account",
       "deactivateConfirm": "This permanently deletes your account. You will leave all rooms, can no longer sign in, and your user ID can never be used again. This cannot be undone.",
       "eraseData": "Also hide my messages from people who join later",
@@ -1678,7 +1504,6 @@
       "messageLayout": "Message layout",
       "textSize": "Text size",
       "density": "Message spacing",
-      "densityCompact": "Compact",
       "densityDefault": "Default",
       "densitySpacious": "Spacious",
       "uiDensity": "Interface density",
@@ -1710,13 +1535,11 @@
       "chatBackgroundPattern": "Pattern",
       "chatBackgroundPreview": "Preview",
       "chatBackgroundHint": "Pinch to zoom or drag to move",
-      "chatBackgroundSaveFailed": "Couldn't save the photo: {{error}}",
       "avatarPlaceholderHat": "Wizard hat",
       "avatarPlaceholderLetter": "Letter",
       "groupImages": "Group images into galleries",
       "groupImagesNote": "Images sent one after another show together in a grid.",
       "prettifyLinks": "Prettify links",
-      "prettifyLinksNote": "Display links as clean domain names instead of full URLs.",
       "markdown": "Enable Markdown",
       "markdownNote": "Start messages with /plain to send without markdown.",
       "showRoomAvatars": "Show room avatars",
@@ -1739,7 +1562,6 @@
       "importTheme": "Import theme",
       "importThemeFailed": "That file isn't a WizardChat theme.",
       "largeEmoji": "Large emoji",
-      "largeEmojiNote": "Show messages that are only emoji bigger.",
       "emoticonsToEmoji": "Turn emoticons into emoji",
       "emoticonsToEmojiNote": "Replaces text like :) or <3 with emoji when you send.",
       "alwaysShowTime": "Always show message times",
@@ -1748,12 +1570,10 @@
       "chat": "Chat",
       "interface": "Interface",
       "showLastMessage": "Show message previews",
-      "showLastMessageNote": "Shows the latest message under each room's name.",
       "mergeHomeAndDms": "Show direct messages in Home",
       "navigation": "Navigation",
       "navigationTabs": "Tab bar",
       "navigationSidebar": "Sidebar",
-      "spacesSidebar": "Show spaces as a sidebar",
       "appLayout": "App layout",
       "messages": "Messages",
       "showInChat": "Show in chat",
@@ -1773,12 +1593,11 @@
     "accessibility": {
       "title": "Accessibility",
       "reducedMotion": "Reduce motion",
-      "reducedMotionNote": "Turns off animations and transitions.",
       "reducedMotionSystem": "Follow system",
       "reducedMotionOn": "On",
-      "reducedMotionOff": "Off",
       "autoplayGifs": "Autoplay GIFs and animated stickers",
-      "autoplayGifsNote": "When off, GIFs and animated stickers show as a still image and play on hover."
+      "autoplayGifsNote": "When off, GIFs and animated stickers show as a still image and play on hover.",
+      "autoplayGifsNoteMobile": "When off, GIFs and animated stickers show as a still image and play while you hold them."
     },
     "privacy": {
       "title": "Privacy",
@@ -1788,9 +1607,7 @@
       "typingIndicators": "Typing indicators",
       "typingIndicatorsNote": "Show when others are typing, and send your typing status.",
       "sendReadReceipts": "Read receipts",
-      "sendReadReceiptsNote": "Show when others have read messages, and let them know when you've read theirs.",
       "linkPreviews": "Link previews",
-      "linkPreviewsOff": "Off",
       "linkPreviewsUnencrypted": "Unencrypted rooms only",
       "linkPreviewsAll": "All rooms",
       "linkPreviewsNote": "Shows a preview card for links. With All rooms, your homeserver can see the links you send in encrypted rooms.",
@@ -1800,21 +1617,20 @@
       "mediaVisibilityPrivate": "Only in private rooms",
       "mediaVisibilityNever": "Always hide",
       "stripPhotoMetadata": "Remove photo metadata",
-      "stripPhotoMetadataNote": "Removes the location, camera and date from photos before they are sent. The photo itself is not changed.",
+      "stripPhotoMetadataNote": "Removes the location, camera and date from photos before they are sent.",
       "compressImages": "Compress images",
-      "compressImagesNote": "Shrinks large images before they are sent. Uploads are faster and smaller, with slightly lower quality.",
+      "compressImagesNote": "Shrinks large images before they are sent.",
       "other": "Other",
       "blockInvites": "Block all invites",
       "blockInvitesNote": "Nobody can invite you to rooms or start DMs with you. Your homeserver rejects the invites.",
-      "blockInvitesFailed": "Failed to update invite blocking: {{error}}",
       "readReceiptsNote": "Let other users know when you have read their messages.",
       "streamerMode": "Streamer mode",
       "streamerModeNote": "Hides your email addresses, session details and ignored users.",
       "streamerModeAlways": "Always on",
       "streamerModeScreenshare": "While sharing my screen",
-      "streamerModeOff": "Off",
       "ignoredUsersHidden_one": "{{count}} ignored user, hidden in streamer mode",
-      "ignoredUsersHidden_other": "{{count}} ignored users, hidden in streamer mode"
+      "ignoredUsersHidden_other": "{{count}} ignored users, hidden in streamer mode",
+      "streamerModeHidden": "Hidden in streamer mode. Click to show"
     },
     "language": {
       "title": "Language & time",
@@ -1831,12 +1647,9 @@
       "title": "Notifications",
       "deviceLabel": "On this device",
       "notificationSounds": "Notification sounds",
-      "notificationSoundsNote": "Play a sound when a notification arrives.",
       "notificationBanners": "Notification banners",
-      "notificationBannersNote": "Show desktop notifications.",
       "messagesLabel": "Messages",
       "silentChannel": "Silent messages",
-      "dms": "Direct messages",
       "rooms": "Rooms",
       "otherEventsLabel": "Other events",
       "userMention": "Mention your user ID",
@@ -1847,14 +1660,12 @@
         "on": "Notify silent",
         "noisy": "Notify loud"
       },
-      "levelHint": "Disable: no notification at all.\nNotify silent: shows a notification without sound.\nNotify loud: shows a notification and plays a sound.",
       "keywordsLabel": "Keywords",
       "keywordsNote": "Get notified when a message contains one of your keywords, even without any @mention.",
       "addKeyword": "Add keyword",
       "keywordPlaceholder": "Add a keyword...",
       "noKeywords": "No keywords yet.",
       "keywordExists": "This keyword is already set.",
-      "bannerNote": "Show a banner when a message arrives.",
       "systemDisabledIos": "Notifications are turned off for WizardChat in the iOS Settings app.",
       "systemDisabledAndroid": "Notifications are turned off for WizardChat in Android's settings.",
       "fullScreenCallsAndroid": "WizardChat can't show incoming calls full screen or on the lock screen. Allow full-screen notifications for it in Android's settings.",
@@ -1887,7 +1698,6 @@
       "pushToTalkKey": "Push to talk key",
       "noKey": "No key set",
       "pushToTalkBrowserHint": "Push to talk only works while this browser tab is focused. Download the desktop app for system-wide push to talk.",
-      "pushToTalkPermission": "System-wide push to talk needs permission to monitor keyboard and mouse input. Until then it only works while WizardChat is focused.",
       "pushToTalkGrant": "Grant permission",
       "keybindsHint": "Set the push to talk, mute and deafen shortcuts in Keybinds.",
       "openKeybinds": "Open keybinds",
@@ -1902,13 +1712,9 @@
         "ringtone": "Incoming call",
         "ringback": "Outgoing call ringing",
         "callEnded": "Call declined or unanswered",
-        "raiseHand": "Raised hand",
+        "raiseHand": "Hand raised",
         "reaction": "Reaction",
         "watchTogether": "Watch together started"
-      },
-      "soundboard": {
-        "title": "Soundboard",
-        "volume": "Soundboard volume"
       },
       "pictureInPicture": "Picture-in-picture (experimental)",
       "pictureInPictureNote": "Keep a call in a small window when you leave the app.",
@@ -1931,7 +1737,6 @@
       "favoritePacksNote": "Pick emoji and sticker packs from your rooms to use them in every room.",
       "selectPacks": "Select packs",
       "noFavoritePacks": "No favorite packs yet.",
-      "removeFavorite": "Remove from favorites",
       "noPacksFound": "No packs found.",
       "imageCount_one": "{{count}} image",
       "imageCount_other": "{{count}} images",
@@ -1944,7 +1749,6 @@
       "groupComposer": "Composer",
       "voiceRoom": "Voice room",
       "searchGlobal": "Search rooms and messages",
-      "searchInRoom": "Search in room",
       "close": "Close dialog or context menu",
       "newLine": "New line",
       "inlineCode": "Inline code",
@@ -1972,14 +1776,13 @@
       "changeShortcut": "Change shortcut for {{name}}",
       "mouseButton": "Mouse {{n}}",
       "alsoUsedFor": "Also used for {{name}}.",
-      "mouseOnlyFocused": "Mouse buttons only work here while WizardChat is focused. To use this one in other apps too, remap the button to a key in your mouse settings or app, and bind that key instead.",
+      "mouseOnlyFocused": "Mouse buttons only work here while WizardChat is focused.",
       "keyOnlyFocused": "Only works while WizardChat is focused, as your desktop didn't allow this shortcut in other apps.",
       "needsPermission": "Only works while WizardChat is focused until you allow it to monitor keyboard and mouse input."
     },
     "keyBackup": {
       "couldNotGenerateKey": "Could not generate recovery key (encodedPrivateKey missing)",
       "setupSuccess": "Key backup set up",
-      "setupFailed": "Setup failed: {{error}}",
       "crossSigningFailed": "Cross-signing setup failed: {{error}}. Key backup is still active, but other devices won't automatically trust this one.",
       "uiaTitle": "Verify your identity",
       "uiaDescription": "Enter your account password so your other devices can trust this one automatically.",
@@ -1998,26 +1801,20 @@
     },
     "sessions": {
       "title": "Sessions",
-      "loadSessionsFailed": "Could not load sessions: {{error}}",
-      "startVerificationFailed": "Could not start verification: {{error}}",
       "incorrectPassword": "Incorrect password or session removal failed.",
       "sessionRemoved": "Session \"{{name}}\" removed.",
       "removeSession": "Remove session",
       "removeSessionConfirm": "Remove session \"{{name}}\"? That device will be signed out permanently.",
-      "devicesDescription": "Manage your signed-in devices. Verify sessions you recognise and remove any you don't.",
+      "devicesDescription": "Verify sessions you recognise and remove any you don't.",
       "noSessionsFound": "No sessions found.",
       "yourDevices": "Your devices",
       "otherDevices": "Other devices",
       "currentDevice": "Current device",
       "unverified": "Unverified",
-      "verify": "Verify",
       "sessionNotSupported": "Your homeserver does not support removing sessions from this client. Use your homeserver's account management page.",
-      "removeSessionFailed": "Failed to remove session: {{error}}",
       "renameSessionHint": "Session names are visible to the people you communicate with.",
-      "renameSessionFailed": "Failed to rename session: {{error}}",
       "lastActivity": "Last activity:",
       "deviceId": "Device ID:",
-      "ipAddress": "IP address:",
       "sessionId": "Session ID",
       "lastSeenIp": "IP address",
       "lastSeen": "Last active",
@@ -2025,14 +1822,11 @@
       "hideDetails": "Hide details",
       "accountManagementOpened": "Opening account management in a new tab. Complete the deletion there and return to continue.",
       "authRequired": "Authentication required",
-      "authRequiredDesc": "Your homeserver requires you to verify your identity before removing \"{{name}}\".",
       "passwordPlaceholder": "Your password",
       "confirmRemove": "Confirm remove",
       "ssoCancelled": "Sign-in was cancelled or the window was closed. Try again.",
       "authMethodUnsupported": "Your homeserver requires an authentication method that is not supported here.",
-      "verifyThisSession": "This session isn't verified yet, so it can't read all your encrypted messages. Verify it:",
-      "cannotVerifyThisSession": "This session isn't verified, and there's no other verified device or recovery key to verify it with. Reset your encryption in the Encryption tab to start fresh.",
-      "removeConfirm": "Remove session \"{{id}}\"? That device will be signed out permanently."
+      "verifyThisSession": "This session isn't verified yet, so it can't read all your encrypted messages. Verify it:"
     },
     "about": {
       "title": "About",
@@ -2050,20 +1844,15 @@
       "creditSound": "by {{author}} on Freesound, CC0 1.0 (public domain).",
       "openLogs": "Open logs",
       "downloadLogs": "Download logs",
-      "logsOpenFailed": "Couldn't open the logs: {{error}}",
       "shareLogs": "Share logs"
     },
     "encryption": {
       "title": "Encryption",
       "reset": "Reset encryption",
       "resetNote": "Only if you've lost access to all your other sessions and your recovery key. Your other sessions become unverified, and older encrypted messages may become unreadable.",
-      "resetButton": "Reset encryption",
-      "endToEnd": "End-to-end encryption",
       "active": "Active",
-      "activeNote": "Your encryption identity is set up.",
-      "notSetUpNote": "Set up encryption to create your identity and recovery key, so your messages stay readable on all your devices.",
       "excludeInsecure": "Exclude insecure sessions",
-      "excludeInsecureNote": "When on, encrypted messages aren't shared with unverified sessions, and messages sent from unverified sessions show as an error. You might not be able to chat with people who haven't verified their sessions.",
+      "excludeInsecureNote": "Don't share encrypted messages with unverified sessions, and show messages from them as an error.",
       "excludeInsecureReload": "The change applies after a reload.",
       "setUpRecoveryKey": "Set up recovery key",
       "recoveryKey": "Recovery key",
@@ -2078,21 +1867,16 @@
     },
     "search": "Search settings",
     "soundboard": {
-      "title": "Soundboard",
-      "favoritePacks": "Favorite packs",
       "favoritePacksNote": "Pick sound packs from your rooms to use them in every call.",
-      "defaultPack": "Default pack",
       "defaultPackNote": "Your personal pack is available in every call."
     },
     "desktop": {
       "title": "Desktop app",
       "launchAtLogin": "Open when you log in",
-      "launchAtLoginNote": "Starts WizardChat when you log in to your computer.",
       "startMinimized": "Start minimized",
       "startMinimizedNote": "When it opens at login, WizardChat starts in the tray instead of showing its window.",
       "closeToTray": "Close to tray",
       "closeToTrayNote": "Closing the window keeps WizardChat running in the tray, so you still get messages and calls. Quit it from the tray icon.",
-      "saveFailed": "Couldn't save this setting: {{error}}",
       "trayOpen": "Open WizardChat",
       "trayQuit": "Quit WizardChat",
       "trayInCall": "In call: {{room}}",
@@ -2134,19 +1918,16 @@
       "skipConfirmBody": "This session won't be able to read new encrypted messages. You can verify this session later in Settings.",
       "skipConfirm": "Skip anyway",
       "verified": "This session is now verified.",
-      "invalidKey": "That recovery key doesn't match your account.",
-      "noIdentityBackup": "Your identity isn't stored with a recovery key. Verify with another device or reset your identity.",
-      "failed": "Verification failed: {{error}}",
-      "backupOnly": "History is restoring, but your identity isn't stored with this recovery key. Verify with another device or reset your identity.",
+      "noIdentityBackup": "Your identity isn't stored with this recovery key. Verify with another device or reset your identity.",
       "noWayToVerify": "There's no other verified device or recovery key, so this session can't be verified. Reset your encryption to start fresh; old encrypted messages may become unreadable.",
       "resetAndSetUp": "Reset and set up encryption"
     },
     "identityWarning": {
       "reset": "{{name}}'s identity was reset.",
       "verifiedReset": "{{name}}'s verified identity was reset. Messages can't be sent until you withdraw the verification.",
-      "withdraw": "Withdraw verification",
-      "failed": "Couldn't update the identity: {{error}}"
-    }
+      "withdraw": "Withdraw verification"
+    },
+    "unlockHint": "Use another device or your recovery key to read encrypted messages."
   },
   "titleBar": {
     "search": "Search rooms and messages...",
@@ -2178,7 +1959,6 @@
     "roomHint": "Find messages, files and people in this room.",
     "thisRoom": "Search this room",
     "searchingOlder": "Searching older messages...",
-    "roomsAndDms": "Rooms and DMs",
     "encryptedRoomsHint": "Encrypted rooms can't be searched by the server. Use Search in a room's settings instead."
   },
   "explore": {
@@ -2203,19 +1983,15 @@
     "joined": "Joined",
     "knock": "Request access",
     "knocking": "Requested",
-    "knockFailed": "Knock failed: {{error}}",
     "knockBody": "An admin has to approve your request before you can join.",
     "prevPage": "Previous",
     "nextPage": "Next",
     "pageOf": "Page {{page}}",
     "noResults": "No rooms found",
-    "noResultsBody": "Try a different search term or adjust the filter.",
     "emptyTitle": "Discover communities",
     "emptyBody": "Enter a server address above to browse its public rooms and spaces.",
-    "fetchError": "Could not load rooms: {{error}}",
     "filterLabel": "Filter",
-    "tryADifferentSearch": "Try a different search term.",
-    "memberCount": "{{count}} members"
+    "noResultsHint": "Try a different search term."
   },
   "getApps": {
     "title": "Get the apps",
@@ -2223,7 +1999,6 @@
     "desktop": "Desktop",
     "mobile": "Mobile",
     "yourSystem": "Your system",
-    "download": "Download",
     "installed": "Installed · v{{version}}",
     "appleSilicon": "Apple Silicon",
     "intel": "Intel",
@@ -2242,7 +2017,13 @@
     "web": "Web",
     "webNote": "Use WizardChat in any browser, nothing to install.",
     "openWeb": "Open in browser",
-    "allReleases": "All releases"
+    "allReleases": "All releases",
+    "phone": {
+      "title": "Get the WizardChat app",
+      "body": "The web app doesn't work on phones. Download the WizardChat app for your phone instead.",
+      "getApp": "Download the app",
+      "allDownloads": "All downloads"
+    }
   },
   "banner": {
     "incomingVerification": "Incoming verification request",
@@ -2262,7 +2043,7 @@
   },
   "profile": {
     "unignoreReloadTitle": "Reload to show their messages?",
-    "unignoreReloadBody": "Messages from {{name}} that were hidden while they were ignored only come back after a full reload. This can take a moment.",
+    "unignoreReloadBody": "Messages from {{name}} that were hidden while they were ignored only come back after a full reload.",
     "message": "Message",
     "viewFullScreen": "View full screen",
     "removeBanner": "Remove banner",
@@ -2274,15 +2055,12 @@
     "removeMessagesConfirmButton_one": "Remove {{count}} message",
     "removeMessagesConfirmButton_other": "Remove {{count}} messages",
     "noMessagesToRemove": "No messages to remove",
-    "removeMessagesFailed": "Failed to remove messages: {{error}}",
     "ignoreUser": "Ignore",
     "unignoreUser": "Unignore",
     "ignoreUserConfirmTitle": "Ignore {{name}}",
     "ignoreUserConfirmBody": "All messages and invites from this user will be hidden.",
     "unignoreUserConfirmTitle": "Unignore {{name}}",
     "unignoreUserConfirmBody": "You will start receiving messages and invites from this user again.",
-    "ignoreFailed": "Failed to ignore user: {{error}}",
-    "verifyUserFailed": "Couldn't start verification: {{error}}",
     "copyId": "Copy user ID",
     "mutualRooms_one": "{{count}} mutual room",
     "mutualRooms_other": "{{count}} mutual rooms",
@@ -2291,13 +2069,7 @@
     "addPronouns": "Add pronouns",
     "pronounsPlaceholder": "they/them",
     "reportUser": "Report user",
-    "reportUserTitle": "Report user?",
-    "reportUserDesc": "Your homeserver's admins will see this user and the reason.",
-    "reportUserSuccess": "User reported",
-    "reportUserFailed": "Failed to report user: {{error}}"
-  },
-  "update": {
-    "action": "Update WizardChat"
+    "reportUserSuccess": "User reported"
   },
   "presence": {
     "changeStatus": "Change status",
@@ -2332,7 +2104,6 @@
     "whatsUp": "What's up?",
     "placeholder": "Out for lunch, in the zone, ...",
     "clearAfter": "Clear after",
-    "clearToday": "Today",
     "clearHours_one": "{{count}} hour",
     "clearHours_other": "{{count}} hours",
     "clearMinutes_one": "{{count}} minute",
@@ -2346,13 +2117,8 @@
   "link": {
     "startDmTitle": "Start a conversation?",
     "startDmMessage": "Start a direct message with {{user}}?",
-    "startDm": "Start chat",
-    "failed": "Couldn't open the link: {{error}}",
     "messageIn": "Message in {{room}}",
     "message": "Message"
-  },
-  "app": {
-    "name": "WizardChat"
   },
   "share": {
     "sentTo": "Sent to {{room}}",
@@ -2376,8 +2142,6 @@
     "title": "Customise your theme",
     "name": "Name",
     "appearance": "Appearance",
-    "dark": "Dark",
-    "light": "Light",
     "colors": "Colours",
     "colorNumber": "Colour {{number}}",
     "hex": "Hex colour",
@@ -2392,13 +2156,7 @@
     "backToSettings": "Back to settings",
     "export": "Export theme"
   },
-  "streamerMode": {
-    "hidden": "Hidden in streamer mode. Click to show"
-  },
   "roomPreview": {
-    "open": "Open",
-    "accept": "Accept",
-    "decline": "Decline",
     "declineAndBlock": "Decline and block",
     "declineInvite": "Decline invite",
     "declineIgnore": "Ignore user",
@@ -2407,16 +2165,35 @@
     "spaceRooms": "Rooms in this space",
     "noRooms": "No rooms you can see yet",
     "noPreview": "There's no preview for this room. You can still try to join.",
-    "joinRulePublic": "Public",
     "joinRuleInvite": "Invite only",
     "joinRuleKnock": "Ask to join",
-    "joinRuleRestricted": "Space members",
     "directMessage": "Direct message",
     "alreadyJoined": "You're a member",
     "declined": "Invite declined",
     "noMutualRooms": "You don't share any rooms with this person",
-    "reportsFailed": "Failed to report user and room: {{error}}",
     "memberCount_one": "{{count}} member",
     "memberCount_other": "{{count}} members"
+  },
+  "media": {
+    "image": "Photo",
+    "video": "Video",
+    "audio": "Audio",
+    "voice": "Voice message",
+    "file": "File",
+    "sticker": "Sticker",
+    "poll": "Poll: {{question}}",
+    "location": "Location"
+  },
+  "packs": {
+    "create": "Create pack",
+    "name": "Pack name",
+    "delete": "Delete pack",
+    "errors": {
+      "unsupported": "This file can't be used. Choose an MP3, M4A or WAV file.",
+      "tooLarge": "The sound is larger than 1 MB.",
+      "tooLong": "The sound is longer than 15 seconds.",
+      "badShortcode": "Shortcodes may only contain letters, numbers, hyphens and underscores (max 100 chars).",
+      "shortcodeTaken": "That shortcode is already in use."
+    }
   }
 }

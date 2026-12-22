@@ -217,7 +217,7 @@ export function useRoomPreview(
         }
         goTo(joinedId, space, direct);
       },
-      'common.joinFailed'
+      'common.error'
     );
 
   const knock = () =>
@@ -227,7 +227,7 @@ export function useRoomPreview(
         await client!.knock(roomId ?? idOrAlias, null, via);
         setKnockSent(true);
       },
-      'explore.knockFailed'
+      'common.error'
     );
 
   const accept = () =>
@@ -238,7 +238,7 @@ export function useRoomPreview(
         markJoined();
         goTo(roomId!, isSpace, isDirect);
       },
-      'common.joinFailed'
+      'common.error'
     );
 
   const decline = () =>
@@ -249,7 +249,7 @@ export function useRoomPreview(
         toast.success(t('roomPreview.declined'));
         onFinish('declined');
       },
-      'invite.declineFailed'
+      'common.error'
     );
 
   const declineAndBlock = (options: {
@@ -276,17 +276,17 @@ export function useRoomPreview(
         await client!.declineInvite(roomId!);
         if (options.ignore && inviter) await client!.ignoreUser(inviter.id);
         if (userError && roomError) {
-          toast.error(t('roomPreview.reportsFailed', { error: getErrorMessage(userError) }));
+          toast.error(t('common.error', { error: getErrorMessage(userError) }));
         } else if (userError) {
-          toast.error(t('profile.reportUserFailed', { error: getErrorMessage(userError) }));
+          toast.error(t('common.error', { error: getErrorMessage(userError) }));
         } else if (roomError) {
-          toast.error(t('room.reportRoomFailed', { error: getErrorMessage(roomError) }));
+          toast.error(t('common.error', { error: getErrorMessage(roomError) }));
         } else {
           toast.success(t('roomPreview.declined'));
         }
         onFinish('declined');
       },
-      'invite.declineFailed'
+      'common.error'
     );
 
   return {

@@ -314,7 +314,7 @@ struct RoleTagsDialogs: ViewModifier {
             await roleStore.refresh(roomId)
             return nil
         } catch {
-            return L10n.format("room.settings.roles.saveFailed", error.localizedDescription)
+            return L10n.format("common.error", error.localizedDescription)
         }
     }
 
@@ -331,7 +331,7 @@ struct RoleTagsDialogs: ViewModifier {
             model.error = nil
             model.notice = Self.summary(result)
         } catch {
-            model.error = L10n.format("room.settings.roles.copyError", error.localizedDescription)
+            model.error = L10n.format("common.error", error.localizedDescription)
         }
     }
 
@@ -349,7 +349,7 @@ struct RoleTagsDialogs: ViewModifier {
             model.notice = result.updated.isEmpty ? Self.summary(result) : nil
             await roleStore.refresh(roomId)
         } catch {
-            model.error = L10n.format("room.settings.roles.copyError", error.localizedDescription)
+            model.error = L10n.format("common.error", error.localizedDescription)
         }
     }
 

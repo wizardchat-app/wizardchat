@@ -169,7 +169,7 @@ private fun AppearancePageRow(title: String, onClick: () -> Unit, thumbnail: @Co
 
 @Composable
 internal fun densityOptions() = listOf(
-    Density.compact to tr("settings.appearance.densityCompact"),
+    Density.compact to tr("settings.appearance.compact"),
     Density.default to tr("settings.appearance.densityDefault"),
     Density.spacious to tr("settings.appearance.densitySpacious"),
 )
@@ -439,13 +439,12 @@ internal fun AccessibilitySettings(onBack: () -> Unit) {
                 listOf(
                     ReducedMotion.system to tr("settings.accessibility.reducedMotionSystem"),
                     ReducedMotion.on to tr("settings.accessibility.reducedMotionOn"),
-                    ReducedMotion.off to tr("settings.accessibility.reducedMotionOff"),
+                    ReducedMotion.off to tr("common.off"),
                 ),
                 { prefs.reducedMotion = it },
-                note = tr("settings.accessibility.reducedMotionNote"),
             )
         }
-        SettingsSection(note = tr("settings.accessibility.autoplayGifsNote")) {
+        SettingsSection(note = tr("settings.accessibility.autoplayGifsNoteMobile")) {
             ToggleRow(tr("settings.accessibility.autoplayGifs"), prefs.autoplayGifs, { prefs.autoplayGifs = it })
         }
     }
@@ -465,17 +464,17 @@ internal fun PrivacySettings(onBack: () -> Unit) {
             )
             SettingsDivider()
             ToggleRow(tr("settings.privacy.sendReadReceipts"), prefs.sendReadReceipts, { prefs.sendReadReceipts = it }, note = tr("settings.privacy.readReceiptsNote"))
-            SettingsDivider()
+        }
+        SettingsSection(note = tr("settings.privacy.linkPreviewsNote")) {
             PickerRow(
                 tr("settings.privacy.linkPreviews"),
                 prefs.linkPreviews,
                 listOf(
-                    LinkPreviews.off to tr("settings.privacy.linkPreviewsOff"),
+                    LinkPreviews.off to tr("common.off"),
                     LinkPreviews.unencrypted to tr("settings.privacy.linkPreviewsUnencrypted"),
                     LinkPreviews.all to tr("settings.privacy.linkPreviewsAll"),
                 ),
                 { prefs.linkPreviews = it },
-                note = tr("settings.privacy.linkPreviewsNote"),
             )
         }
         SettingsSection(tr("settings.privacy.media")) {
@@ -522,7 +521,7 @@ private fun BlockInvitesSection() {
                     error = null
                 } catch (e: Exception) {
                     blocked = !next
-                    error = L10n.format("settings.privacy.blockInvitesFailed", e.message ?: e.toString())
+                    error = L10n.format("common.error", e.message ?: e.toString())
                 }
             }
         })
@@ -589,7 +588,7 @@ private fun IgnoredUsersSection() {
                         error = null
                         ignored = ignored.filter { it.userId != user.userId }
                     } catch (e: Exception) {
-                        error = L10n.format("profile.ignoreFailed", e.message ?: e.toString())
+                        error = L10n.format("common.error", e.message ?: e.toString())
                     }
                 }
             },
@@ -643,7 +642,6 @@ internal fun DeveloperSettings(onBack: () -> Unit) {
                 tr("developer.enable"),
                 prefs.developerMode,
                 { prefs.developerMode = it },
-                note = tr("developer.enableDescription"),
             )
         }
         if (prefs.developerMode) {
@@ -715,7 +713,7 @@ internal fun AboutSettings(onBack: () -> Unit) {
         SettingsSection {
             SettingsItem(horizontalAlignment = Alignment.CenterHorizontally) {
                 WizardLogo(size = WZ.Space.space12)
-                Text(tr("app.name"), style = wizardFont(WZ.FontSize.xxl, FontWeight.Bold), color = theme.textPrimary)
+                Text("WizardChat", style = wizardFont(WZ.FontSize.xxl, FontWeight.Bold), color = theme.textPrimary)
                 Text(tr("auth.tagline"), style = wizardFont(WZ.FontSize.md), color = theme.textMuted)
                 Text(version, style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
             }

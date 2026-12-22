@@ -217,7 +217,7 @@ export function ThreadPanel({
         try {
           await timeline.redact(event.itemKey);
         } catch (err) {
-          toast.error(t('timeline.deleteFailed', { error: getErrorMessage(err) }));
+          toast.error(t('common.error', { error: getErrorMessage(err) }));
         }
       });
     },
@@ -240,7 +240,7 @@ export function ThreadPanel({
         if (reason === null) return;
         client
           .reportEvent(roomId, eventId, reason)
-          .catch((err) => toast.error(t('timeline.reportFailed', { error: getErrorMessage(err) })));
+          .catch((err) => toast.error(t('common.error', { error: getErrorMessage(err) })));
       });
     },
     [client, roomId, setReport, toast, t]
@@ -249,7 +249,7 @@ export function ThreadPanel({
   const handleResend = useCallback(
     (event: EventEntry) => {
       timeline?.retrySend(event.itemKey).catch((err) => {
-        toast.error(t('timeline.sendFailed', { error: getErrorMessage(err) }));
+        toast.error(t('common.error', { error: getErrorMessage(err) }));
       });
     },
     [timeline, toast, t]
@@ -281,7 +281,7 @@ export function ThreadPanel({
             const reactionKey = mxcUrl ?? emoji;
             await timeline?.toggleReaction(event.itemKey, reactionKey);
           } catch (err) {
-            toast.error(t('timeline.reactFailedShort', { error: getErrorMessage(err) }));
+            toast.error(t('common.error', { error: getErrorMessage(err) }));
           }
         },
       });

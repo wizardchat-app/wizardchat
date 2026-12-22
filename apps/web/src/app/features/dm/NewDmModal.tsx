@@ -59,7 +59,7 @@ export function NewDmModal() {
         toast.error(
           isInviteBlockedError(err)
             ? t('invite.inviteBlocked', { id })
-            : t('room.dm.startFailed', { error: getErrorMessage(err) })
+            : t('common.error', { error: getErrorMessage(err) })
         );
       } finally {
         setLoading(false);

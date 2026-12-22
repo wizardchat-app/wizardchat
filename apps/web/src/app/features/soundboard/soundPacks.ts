@@ -26,7 +26,7 @@ export function invalidateSoundPacks(client: WizardClient) {
 
 export function soundPackTitle(t: TFunction, pack: SoundPack): string {
   if (pack.source === 'frequent') return t('call.soundboard.packs.frequent');
-  if (pack.source === 'builtIn') return t('call.soundboard.packs.builtIn');
+  if (pack.source === 'builtIn') return 'WizardChat';
   if (pack.source === 'mine') return t('call.soundboard.packs.mine');
   return pack.name ?? '';
 }
@@ -82,8 +82,8 @@ export async function uploadSoundFile(client: WizardClient, file: File): Promise
 
 export function soundErrorMessage(t: TFunction, error: unknown): string {
   if (errorCode(error) === 'invalidSound') {
-    return t(`call.soundboard.errors.${getErrorMessage(error)}`, {
-      defaultValue: t('call.soundboard.errors.unsupported'),
+    return t(`packs.errors.${getErrorMessage(error)}`, {
+      defaultValue: t('packs.errors.unsupported'),
     });
   }
   return getErrorMessage(error);

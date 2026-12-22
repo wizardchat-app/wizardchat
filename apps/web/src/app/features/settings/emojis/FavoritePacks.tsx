@@ -36,7 +36,7 @@ export function FavoritePacks({ client }: Props) {
         );
         await saveFavoritePacks(client, next);
       } catch (err) {
-        toast.error(t('common.saveFailed', { error: getErrorMessage(err) }));
+        toast.error(t('common.error', { error: getErrorMessage(err) }));
       } finally {
         setRemoving(false);
       }
@@ -49,7 +49,7 @@ export function FavoritePacks({ client }: Props) {
       try {
         await saveFavoritePacks(client, favorites);
       } catch (err) {
-        toast.error(t('common.saveFailed', { error: getErrorMessage(err) }));
+        toast.error(t('common.error', { error: getErrorMessage(err) }));
       }
     },
     [client, toast, t]
@@ -83,8 +83,8 @@ export function FavoritePacks({ client }: Props) {
             size="sm"
             onClick={() => handleRemove(fav)}
             disabled={removing}
-            aria-label={t('settings.emojisStickers.removeFavorite')}
-            tooltip={t('settings.emojisStickers.removeFavorite')}
+            aria-label={t('room.removeFavourite')}
+            tooltip={t('room.removeFavourite')}
           >
             <XIcon size={16} />
           </IconButton>

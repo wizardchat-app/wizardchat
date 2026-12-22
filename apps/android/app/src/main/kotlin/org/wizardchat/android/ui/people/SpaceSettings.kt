@@ -133,9 +133,9 @@ fun SpaceSettingsSheet(space: SpaceSummary, roomList: RoomListModel, onDismiss: 
                                 RowDivider()
                                 NavRow(tr("room.settings.security.title"), "lock", { push(PeoplePage.Security(space.id, space = true)) })
                                 RowDivider()
-                                NavRow(tr("room.settings.emojis.title"), "smiley", { push(PeoplePage.Packs(space.id)) })
+                                NavRow(tr("settings.emojisStickers.title"), "smiley", { push(PeoplePage.Packs(space.id)) })
                                 RowDivider()
-                                NavRow(tr("room.settings.sounds.title"), "vinyl-record", { push(PeoplePage.SoundPacks(space.id)) })
+                                NavRow(tr("call.soundboard.title"), "vinyl-record", { push(PeoplePage.SoundPacks(space.id)) })
                             }
                         }
 
@@ -170,7 +170,7 @@ fun SpaceSettingsSheet(space: SpaceSummary, roomList: RoomListModel, onDismiss: 
                                     .onSuccess { onDismiss() }
                                     .onFailure {
                                         confirmLeave = false
-                                        error = L10n.format("room.leaveFailed", errorText(it))
+                                        error = L10n.format("common.error", errorText(it))
                                     }
                             }
                         },

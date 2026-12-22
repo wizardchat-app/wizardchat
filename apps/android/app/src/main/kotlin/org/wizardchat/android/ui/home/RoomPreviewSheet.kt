@@ -99,10 +99,10 @@ private fun RoomSummary.asPublicRoom(membership: String) = PublicRoom(
 )
 
 private fun joinRuleKey(joinRule: String?) = when (joinRule) {
-    "public" -> "roomPreview.joinRulePublic"
+    "public" -> "room.access.public"
     "invite" -> "roomPreview.joinRuleInvite"
     "knock", "knock_restricted" -> "roomPreview.joinRuleKnock"
-    "restricted" -> "roomPreview.joinRuleRestricted"
+    "restricted" -> "room.access.spaceMembers"
     else -> null
 }
 
@@ -191,18 +191,18 @@ fun RoomPreviewSheet(
         }
     }
 
-    fun join() = perform("common.joinFailed") {
+    fun join() = perform("common.error") {
         val id = session.joinTarget(request.idOrAlias, request.via)
         val space = room?.isSpace ?: runCatching { session.requireClient.roomDetails(id).isSpace }.getOrDefault(false)
         open(id, space)
     }
 
-    fun knock() = perform("explore.knockFailed") {
+    fun knock() = perform("common.error") {
         session.knockTarget(request.idOrAlias, request.via)
         knocked = true
     }
 
-    fun accept(id: String) = perform("inbox.failedToAcceptInvite") {
+    fun accept(id: String) = perform("common.error") {
         accepting = true
         try {
             session.requireClient.acceptInvite(id)
@@ -212,14 +212,14 @@ fun RoomPreviewSheet(
         }
     }
 
-    fun decline(id: String) = perform("inbox.failedToDeclineInvite") {
+    fun decline(id: String) = perform("common.error") {
         session.requireClient.declineInvite(id)
         CopyToast.show(L10n.format("roomPreview.declined"))
         onDismiss()
     }
 
     fun declineAndBlock(id: String, inviterId: String, ignore: Boolean, reportUser: Boolean, reportRoom: Boolean, reason: String) =
-        perform("inbox.failedToDeclineInvite") {
+        perform("common.error") {
             val client = session.requireClient
             val userError = if (reportUser) runCatching { client.reportUser(inviterId, reason) }.exceptionOrNull() else null
             val roomError = if (reportRoom) runCatching { client.reportRoom(id, reason) }.exceptionOrNull() else null
@@ -227,11 +227,11 @@ fun RoomPreviewSheet(
             if (ignore) session.ignore(inviterId)
             val message = { e: Throwable -> e.message ?: e.toString() }
             if (userError != null && roomError != null) {
-                CopyToast.show(L10n.format("roomPreview.reportsFailed", message(userError)))
+                CopyToast.show(L10n.format("common.error", message(userError)))
             } else if (userError != null) {
-                CopyToast.show(L10n.format("profile.reportUserFailed", message(userError)))
+                CopyToast.show(L10n.format("common.error", message(userError)))
             } else if (roomError != null) {
-                CopyToast.show(L10n.format("room.reportRoomFailed", message(roomError)))
+                CopyToast.show(L10n.format("common.error", message(roomError)))
             } else {
                 CopyToast.show(L10n.format("roomPreview.declined"))
             }
@@ -291,11 +291,11 @@ fun RoomPreviewSheet(
                     when {
                         membership == "joined" && roomId != null -> {
                             Hint(tr("roomPreview.alreadyJoined"))
-                            PrimaryButton(tr("roomPreview.open"), { open(roomId, isSpace) })
+                            PrimaryButton(tr("common.open"), { open(roomId, isSpace) })
                         }
                         membership == "invited" && roomId != null -> {
-                            PrimaryButton(tr("roomPreview.accept"), { accept(roomId) }, enabled = !busy, loading = accepting)
-                            SecondaryButton(tr("roomPreview.decline"), { decline(roomId) }, enabled = !busy)
+                            PrimaryButton(tr("common.accept"), { accept(roomId) }, enabled = !busy, loading = accepting)
+                            SecondaryButton(tr("common.decline"), { decline(roomId) }, enabled = !busy)
                             inviteInfo?.let { info ->
                                 SecondaryButton(tr("roomPreview.declineAndBlock"), { declining = true }, enabled = !busy, destructive = true)
                             }
@@ -494,7 +494,7 @@ private fun DeclineInviteDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(WZ.Space.space4)) {
                 DeclineOption(tr("roomPreview.declineIgnore"), L10n.format("roomPreview.declineIgnoreDesc", inviterName), ignore, enabled = !reportUser) { ignore = it }
-                DeclineOption(tr("profile.reportUser"), tr("profile.reportUserDesc"), reportUser) {
+                DeclineOption(tr("profile.reportUser"), tr("room.reportRoomDesc"), reportUser) {
                     reportUser = it
                     if (it) ignore = true
                 }

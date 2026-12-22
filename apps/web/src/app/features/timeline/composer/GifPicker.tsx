@@ -196,7 +196,7 @@ export function GifPicker({
         });
         if (replyTo) onReplySent?.();
       } catch (err) {
-        toast.error(t('room.settings.widgets.stickerSendFailed', { error: getErrorMessage(err) }));
+        toast.error(t('common.error', { error: getErrorMessage(err) }));
       } finally {
         onStatusChange?.(false);
       }
@@ -249,10 +249,10 @@ export function GifPicker({
     const fav = isFavourite(item.src);
     const full = !fav && favourites.length >= GIF_FAVOURITES_CAP;
     const favLabel = fav
-      ? t('composer.removeFavourite')
+      ? t('room.removeFavourite')
       : full
         ? t('composer.favouritesFull')
-        : t('composer.addFavourite');
+        : t('room.addFavourite');
     return (
       <div
         key={item.key}
@@ -372,7 +372,7 @@ export function GifPicker({
             onClick={() => setActiveTab('favourites')}
           >
             <StarIcon size={16} weight={activeTab === 'favourites' ? 'fill' : 'regular'} />
-            {t('composer.favourites')}
+            {t('nav.favourites')}
             {favourites.length > 0 && <span className={css.tabCount}>{favourites.length}</span>}
           </button>
         </div>
@@ -394,6 +394,7 @@ export function GifPicker({
         )}
         {displayItems.length > 0 && (hasQuery && searching ? null : renderMasonry(displayItems))}
       </div>
+      <div className={css.attribution}>{t('composer.poweredByGiphy')}</div>
     </div>
   );
 }

@@ -21,11 +21,11 @@ const FILTERS: AuditFilter[] = ['all', 'moderation', 'members', 'settings'];
 const FILL_COUNT = 30;
 
 const JOIN_RULE_KEYS: Record<string, string> = {
-  public: 'room.settings.security.accessPublic',
-  invite: 'room.settings.security.accessInvite',
-  knock: 'room.settings.security.accessKnock',
-  restricted: 'room.settings.security.accessSpaceMembers',
-  knock_restricted: 'room.settings.security.accessSpaceMembers',
+  public: 'room.access.public',
+  invite: 'room.access.invite',
+  knock: 'room.access.knock',
+  restricted: 'room.access.spaceMembers',
+  knock_restricted: 'room.access.spaceMembers',
 };
 
 const HISTORY_KEYS: Record<string, string> = {
@@ -91,7 +91,7 @@ export function AuditLogPanel({ roomId, client }: { roomId: string; client: Wiza
   const value = (line: AuditLine): string => {
     if (!line.value) return '';
     if (line.key === 'joinRuleChanged')
-      return t(JOIN_RULE_KEYS[line.value] ?? 'room.settings.security.accessInvite');
+      return t(JOIN_RULE_KEYS[line.value] ?? 'room.access.invite');
     if (line.key === 'historyChanged')
       return t(HISTORY_KEYS[line.value] ?? 'room.settings.security.historyShared');
     return line.value;
@@ -158,9 +158,7 @@ export function AuditLogPanel({ roomId, client }: { roomId: string; client: Wiza
             <Spinner size="md" />
           </div>
         ) : query.isError ? (
-          <EmptyState>
-            {t('room.settings.audit.loadFailed', { error: getErrorMessage(query.error) })}
-          </EmptyState>
+          <EmptyState>{t('common.error', { error: getErrorMessage(query.error) })}</EmptyState>
         ) : shown.length === 0 && !query.hasNextPage ? (
           <EmptyState>{t('room.settings.audit.empty')}</EmptyState>
         ) : (

@@ -121,7 +121,7 @@ fun ExploreSheet(roomList: RoomListModel, onDismiss: () -> Unit, onPreview: (Roo
                     session.knockTarget(room.id, listOf(via))
                     requested = requested + room.id
                 } catch (e: Exception) {
-                    errorMessage = L10n.format("explore.knockFailed", e.message ?: e.toString())
+                    errorMessage = L10n.format("common.error", e.message ?: e.toString())
                 } finally {
                     joining = joining - room.id
                 }
@@ -134,7 +134,7 @@ fun ExploreSheet(roomList: RoomListModel, onDismiss: () -> Unit, onPreview: (Roo
                 onOpen(roomId)
                 onDismiss()
             } catch (e: Exception) {
-                errorMessage = L10n.format("common.joinFailed", e.message ?: e.toString())
+                errorMessage = L10n.format("common.error", e.message ?: e.toString())
             } finally {
                 joining = joining - room.id
             }
@@ -285,7 +285,7 @@ private fun Results(
                 color = theme.textMuted,
             )
         }
-        val error = errorMessage ?: model.error?.let { L10n.format("explore.fetchError", it) }
+        val error = errorMessage ?: model.error?.let { L10n.format("common.error", it) }
         if (error != null) {
             item(key = "error") { Text(error, style = wizardFont(WZ.FontSize.sm), color = theme.error) }
         }
@@ -297,7 +297,7 @@ private fun Results(
                     verticalArrangement = Arrangement.spacedBy(WZ.Space.space2),
                 ) {
                     Text(tr("explore.noResults"), style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold), color = theme.textPrimary)
-                    Text(tr("explore.tryADifferentSearch"), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted, textAlign = TextAlign.Center)
+                    Text(tr("explore.noResultsHint"), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted, textAlign = TextAlign.Center)
                 }
             }
         }
@@ -319,9 +319,9 @@ private fun formatCount(count: Long): String =
 
 /** "1.2k members": the translation takes a number, so the shortened count goes in its place */
 internal fun memberCountText(count: Long): String {
-    if (count < 1000) return L10n.format("explore.memberCount", count.toInt())
+    if (count < 1000) return L10n.plural("roomPreview.memberCount", count.toInt(), count.toInt())
     val marker = 987654321
-    return L10n.format("explore.memberCount", marker).replace(String.format(Locale.getDefault(), "%d", marker), formatCount(count))
+    return L10n.plural("roomPreview.memberCount", marker, marker).replace(String.format(Locale.getDefault(), "%d", marker), formatCount(count))
 }
 
 @Composable

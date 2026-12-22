@@ -413,7 +413,7 @@ export function useComposer({
         if (replyTo) onClearReply();
         onSent?.();
       } catch (err) {
-        toast.error(t('timeline.sendFailed', { error: getErrorMessage(err) }));
+        toast.error(t('common.error', { error: getErrorMessage(err) }));
       }
     } finally {
       sendingRef.current = false;
@@ -670,7 +670,7 @@ export function useComposer({
         const timeline = await getTimeline();
         await sendTextMessage(timeline, leading.message, { replyTo: leading.replyTo, myId });
       } catch (err) {
-        toast.error(t('timeline.sendFailed', { error: getErrorMessage(err) }));
+        toast.error(t('common.error', { error: getErrorMessage(err) }));
       }
     },
     [getTimeline, myId, toast, t]

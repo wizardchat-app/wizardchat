@@ -38,7 +38,7 @@ export function clearAfterOf(status: CustomStatus | null): ClearAfter {
 export function useClearAfterOptions(): { value: ClearAfter; label: string }[] {
   const { t } = useTranslation();
   return [
-    { value: 'today', label: t('status.clearToday') },
+    { value: 'today', label: t('timeline.dateToday') },
     { value: '4h', label: t('status.clearHours', { count: 4 }) },
     { value: '1h', label: t('status.clearHours', { count: 1 }) },
     { value: '30m', label: t('status.clearMinutes', { count: 30 }) },

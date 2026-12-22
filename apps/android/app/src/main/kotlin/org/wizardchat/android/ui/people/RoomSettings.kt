@@ -223,7 +223,7 @@ fun RoomSettingsSheet(
                 onDismiss()
                 navigator.openRoom(newRoom)
             } catch (e: Exception) {
-                error = L10n.format("room.upgrade.failed", errorText(e))
+                error = L10n.format("common.error", errorText(e))
             } finally {
                 upgrading = false
             }
@@ -324,9 +324,9 @@ fun RoomSettingsSheet(
                             NavRow(tr("room.settings.security.title"), "lock", { push(PeoplePage.Security(room.id, space = false, direct = room.isDirect)) })
                             if (!room.isDirect) {
                                 RowDivider()
-                                NavRow(tr("room.settings.emojis.title"), "smiley", { push(PeoplePage.Packs(room.id)) })
+                                NavRow(tr("settings.emojisStickers.title"), "smiley", { push(PeoplePage.Packs(room.id)) })
                                 RowDivider()
-                                NavRow(tr("room.settings.sounds.title"), "vinyl-record", { push(PeoplePage.SoundPacks(room.id)) })
+                                NavRow(tr("call.soundboard.title"), "vinyl-record", { push(PeoplePage.SoundPacks(room.id)) })
                             }
                         }
                     }
@@ -396,7 +396,7 @@ fun RoomSettingsSheet(
             if (reportingRoom) {
                 ReportDialog(
                     onDismiss = { reportingRoom = false },
-                    title = tr("room.reportRoomTitle"),
+                    title = tr("room.reportRoom"),
                     message = tr("room.reportRoomDesc"),
                 ) { reason ->
                     scope.launch {
@@ -404,7 +404,7 @@ fun RoomSettingsSheet(
                             client.reportRoom(room.id, reason.orEmpty())
                             CopyToast.show(L10n.format("room.reportRoomSuccess"))
                         } catch (e: Exception) {
-                            error = L10n.format("room.reportRoomFailed", errorText(e))
+                            error = L10n.format("common.error", errorText(e))
                         }
                     }
                 }
@@ -419,7 +419,7 @@ fun RoomSettingsSheet(
                                 .onSuccess { onDismiss() }
                                 .onFailure {
                                     confirmLeave = false
-                                    error = L10n.format("room.leaveFailed", errorText(it))
+                                    error = L10n.format("common.error", errorText(it))
                                 }
                         }
                     },

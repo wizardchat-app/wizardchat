@@ -336,7 +336,7 @@ export const Message = memo(function Message({
       try {
         await timeline.endPoll(eventId);
       } catch (err) {
-        toast.error(t('timeline.poll.endFailed', { error: getErrorMessage(err) }));
+        toast.error(t('common.error', { error: getErrorMessage(err) }));
       }
     },
     [timeline, confirmDialog, toast, t]
@@ -589,7 +589,7 @@ export const Message = memo(function Message({
     const eventId = event.eventId;
     if (!timeline || !eventId) return;
     togglePin(timeline, eventId, isPinned).catch((err) => {
-      toast.error(t('timeline.pinFailed', { error: getErrorMessage(err) }));
+      toast.error(t('common.error', { error: getErrorMessage(err) }));
     });
   }, [timeline, event.eventId, isPinned, toast, t]);
 
@@ -608,14 +608,14 @@ export const Message = memo(function Message({
           onClick: () => void reveal(path).catch(() => {}),
         });
       })
-      .catch((err) => toast.error(t('timeline.saveMediaFailed', { error: getErrorMessage(err) })));
+      .catch((err) => toast.error(t('common.error', { error: getErrorMessage(err) })));
   }, [client, media, toast, t]);
 
   const handleCopyImage = useCallback(() => {
     if (!media) return;
     copyMediaImage(client, media)
       .then(() => toast.success(t('timeline.imageCopied')))
-      .catch((err) => toast.error(t('timeline.copyImageFailed', { error: getErrorMessage(err) })));
+      .catch((err) => toast.error(t('common.error', { error: getErrorMessage(err) })));
   }, [client, media, toast, t]);
 
   // View Source

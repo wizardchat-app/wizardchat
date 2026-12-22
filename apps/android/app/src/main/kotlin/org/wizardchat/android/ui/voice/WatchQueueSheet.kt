@@ -225,7 +225,7 @@ internal fun WatchQueueSheet(watch: WatchTogether, roomId: String, onDismiss: ()
                     Spinner(size = WZ.SizeIcon.sm, color = theme.textOnAccent)
                 } else {
                     Text(
-                        tr("call.watchTogether.queue.add"),
+                        tr("common.add"),
                         style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold),
                         color = if (canAdd) theme.textOnAccent else theme.textMuted,
                     )

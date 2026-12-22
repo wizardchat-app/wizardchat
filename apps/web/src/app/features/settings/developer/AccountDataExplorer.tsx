@@ -144,7 +144,7 @@ function AccountDataEditor({
       toast.success(t('developer.accountData.saved'));
       onClose();
     } catch (err) {
-      toast.error(t('developer.accountData.saveFailed', { error: getErrorMessage(err) }));
+      toast.error(t('common.error', { error: getErrorMessage(err) }));
     } finally {
       setSaving(false);
     }

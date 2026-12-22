@@ -135,7 +135,7 @@ export function SignInWithQrModal({
             <ol className={css.steps}>
               <li>{t('auth.qr.signInStep1')}</li>
               <li>{t('auth.qr.signInStep2')}</li>
-              <li>{t('auth.qr.signInStep3')}</li>
+              <li>{t('auth.qr.linkStep3')}</li>
             </ol>
           </>
         );

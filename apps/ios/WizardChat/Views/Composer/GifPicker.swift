@@ -110,6 +110,10 @@ struct GifPicker: View {
                             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: WZ.Radius.xl, style: .continuous))
                     }
                 }
+                Text(String(localized: "composer.poweredByGiphy"))
+                    .font(.wizard(WZ.FontSize.xs, .semibold))
+                    .foregroundStyle(theme.textMuted)
+                    .padding(.vertical, WZ.Space.space3)
             }
             .task { await watchFavourites() }
             .onChange(of: query) { _, text in if inPanel && !text.isEmpty { showFavourites = false } }

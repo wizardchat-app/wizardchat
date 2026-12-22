@@ -15,7 +15,7 @@ struct QrSignInSheet: View {
         NavigationStack {
             Group {
                 if let mode {
-                    QrAttemptView(mode: mode, showSteps: ["auth.qr.signInStep1", "auth.qr.signInStep2", "auth.qr.signInStep3"],
+                    QrAttemptView(mode: mode, showSteps: ["auth.qr.signInStep1", "auth.qr.signInStep2", "auth.qr.linkStep3"],
                                   doneText: nil,
                                   switchMode: { self.mode = mode == .scan ? .show : .scan }, onClose: { dismiss() }) { scanned, control, listener in
                         try await session.loginWithQr(server: server, scanned: scanned, control: control, listener: listener)

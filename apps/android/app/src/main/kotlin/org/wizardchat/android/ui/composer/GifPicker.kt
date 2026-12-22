@@ -276,6 +276,12 @@ fun GifPicker(search: String? = null, onPick: suspend (GiphyGif) -> Unit) {
                 GifBarButton(tr("nav.favourites"), "star", showFavourites, Modifier.weight(1f)) { showFavourites = true }
             }
         }
+        Text(
+            tr("composer.poweredByGiphy"),
+            Modifier.align(Alignment.CenterHorizontally).padding(vertical = WZ.Space.space3),
+            style = wizardFont(WZ.FontSize.xs, FontWeight.SemiBold),
+            color = theme.textMuted,
+        )
     }
 }
 

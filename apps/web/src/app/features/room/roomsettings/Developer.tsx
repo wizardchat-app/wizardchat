@@ -65,9 +65,7 @@ export function DeveloperPanel({ roomId, client }: { roomId: string; client: Wiz
     client
       .roomState(roomId)
       .then((state) => setEvents(state.filter(isStateEvent)))
-      .catch((err) =>
-        toast.error(t('developer.roomState.loadFailed', { error: getErrorMessage(err) }))
-      )
+      .catch((err) => toast.error(t('common.error', { error: getErrorMessage(err) })))
       .finally(() => setLoading(false));
   }, [client, roomId, toast, t]);
 
@@ -288,7 +286,7 @@ function SendEventModal({
       toast.success(t('developer.roomState.sent'));
       onSent(isState);
     } catch (err) {
-      toast.error(t('developer.roomState.sendFailed', { error: getErrorMessage(err) }));
+      toast.error(t('common.error', { error: getErrorMessage(err) }));
     } finally {
       setSending(false);
     }

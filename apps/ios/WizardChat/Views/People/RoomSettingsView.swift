@@ -91,7 +91,7 @@ struct RoomSettingsView: View {
                         } label: {
                             RoomQuickActionLabel(title: notificationTitle, icon: notificationIcon)
                         }
-                        .accessibilityLabel(String(localized: "room.notifications.title"))
+                        .accessibilityLabel(String(localized: "settings.notifications.title"))
                         .accessibilityValue(notificationTitle)
                     }
                     .buttonStyle(.plain)
@@ -129,12 +129,12 @@ struct RoomSettingsView: View {
                         NavigationLink {
                             RoomPacksView(roomId: room.id)
                         } label: {
-                            Label(String(localized: "room.settings.emojis.title"), image: "ph-smiley-regular")
+                            Label(String(localized: "settings.emojisStickers.title"), image: "ph-smiley-regular")
                         }
                         NavigationLink {
                             RoomSoundPacksView(roomId: room.id)
                         } label: {
-                            Label(String(localized: "room.settings.sounds.title"), image: "ph-vinyl-record-regular")
+                            Label(String(localized: "call.soundboard.title"), image: "ph-vinyl-record-regular")
                         }
                     }
                 }
@@ -237,7 +237,7 @@ struct RoomSettingsView: View {
                             try await client.leave(roomId: room.id)
                             dismiss()
                         } catch {
-                            self.error = L10n.format("room.leaveFailed", error.localizedDescription)
+                            self.error = L10n.format("common.error", error.localizedDescription)
                         }
                     }
                 }
@@ -248,7 +248,7 @@ struct RoomSettingsView: View {
             } message: {
                 Text(String(localized: "room.upgrade.confirm"))
             }
-            .alert(String(localized: "room.reportRoomTitle"), isPresented: $reportingRoom) {
+            .alert(String(localized: "room.reportRoom"), isPresented: $reportingRoom) {
                 TextField(String(localized: "common.reasonOptional"), text: $reportReason)
                 Button(String(localized: "timeline.reportShort"), role: .destructive) {
                     let reason = reportReason
@@ -268,7 +268,7 @@ struct RoomSettingsView: View {
             try await client.reportRoom(roomId: room.id, reason: reason)
             CopyToast.shared.show(String(localized: "room.reportRoomSuccess"))
         } catch {
-            self.error = L10n.format("room.reportRoomFailed", error.localizedDescription)
+            self.error = L10n.format("common.error", error.localizedDescription)
         }
     }
 
@@ -327,7 +327,7 @@ struct RoomSettingsView: View {
             dismiss()
             openRoom(newRoom, notifier: notifier)
         } catch {
-            self.error = L10n.format("room.upgrade.failed", error.localizedDescription)
+            self.error = L10n.format("common.error", error.localizedDescription)
         }
     }
 
@@ -450,7 +450,7 @@ struct CreateRoomView: View {
                 }
                 if access != .public && !isSpace {
                     Section {
-                        toggleRow(String(localized: "room.create.e2ee"), isOn: $encrypted)
+                        toggleRow(String(localized: "room.settings.general.e2ee"), isOn: $encrypted)
                     } footer: {
                         Text(String(localized: "room.create.e2eeNote"))
                     }
@@ -570,7 +570,7 @@ struct CreateRoomView: View {
 
     private func label(_ option: Access) -> String {
         switch option {
-        case .spaceMembers: String(localized: "room.create.accessStandard")
+        case .spaceMembers: String(localized: "room.access.spaceMembers")
         case .invite: String(localized: isSpace ? "space.create.accessInvite" : "room.create.accessInvite")
         case .public: String(localized: isSpace ? "space.create.public" : "room.create.accessPublic")
         }
@@ -588,7 +588,7 @@ struct CreateRoomView: View {
         switch option {
         case .spaceMembers: String(localized: "room.create.accessStandardNote")
         case .invite: String(localized: "room.create.accessInviteNote")
-        case .public: String(localized: isSpace ? "space.create.accessPublicNote" : "room.create.accessPublicNote")
+        case .public: String(localized: isSpace ? "room.create.accessPublicNote" : "room.create.accessPublicNote")
         }
     }
 

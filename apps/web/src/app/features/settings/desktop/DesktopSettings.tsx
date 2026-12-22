@@ -25,7 +25,7 @@ export function DesktopSettings() {
       ?.setWindowSettings?.(patch)
       .then(setSettings)
       .catch((reason: unknown) => {
-        setError(t('settings.desktop.saveFailed', { error: String(reason) }));
+        setError(t('common.error', { error: String(reason) }));
         void window.desktopAPI?.getWindowSettings?.().then(setSettings);
       });
   };
@@ -37,7 +37,6 @@ export function DesktopSettings() {
         <div className={css.section}>
           <ToggleRow
             label={t('settings.desktop.launchAtLogin')}
-            description={t('settings.desktop.launchAtLoginNote')}
             checked={settings.launchAtLogin}
             onChange={(on) => update({ launchAtLogin: on })}
           />

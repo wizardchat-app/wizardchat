@@ -2039,8 +2039,8 @@ private fun MenuDialog(title: String, onDismiss: () -> Unit, options: List<Pair<
 @Composable
 internal fun ReportDialog(
     onDismiss: () -> Unit,
-    title: String = tr("timeline.reportMessage"),
-    message: String = tr("timeline.yourHomeserverSAdmins"),
+    title: String = tr("timeline.report"),
+    message: String = tr("room.reportRoomDesc"),
     onReport: (String?) -> Unit,
 ) {
     var reason by remember { mutableStateOf("") }
@@ -2126,7 +2126,7 @@ private fun TypingIndicator(names: List<String>, ids: List<String>) {
     Text(
         withSenderStyles(
             when (names.size) {
-                1 -> tr("timeline.oneTyping", names[0])
+                1 -> L10n.plural("room.header.typing", 1, names[0])
                 2 -> tr("timeline.twoTyping", names[0], names[1])
                 else -> tr("timeline.typingMany")
             },

@@ -119,13 +119,18 @@ export function ThemeEditorPanel() {
         <section className={css.section}>
           <span className={css.sectionTitle}>{t('themeEditor.appearance')}</span>
           <div className={css.segmented} role="radiogroup" aria-label={t('themeEditor.appearance')}>
-            {(['dark', 'light'] as const).map((mode) => (
-              <Tooltip key={mode} content={t(`themeEditor.${mode}`)}>
+            {(
+              [
+                ['dark', 'settings.appearance.themeModeDark'],
+                ['light', 'settings.appearance.themeModeLight'],
+              ] as const
+            ).map(([mode, label]) => (
+              <Tooltip key={mode} content={t(label)}>
                 <button
                   type="button"
                   role="radio"
                   aria-checked={theme.mode === mode}
-                  aria-label={t(`themeEditor.${mode}`)}
+                  aria-label={t(label)}
                   className={theme.mode === mode ? css.segmentActive : css.segment}
                   onClick={() => setMode(mode)}
                 >

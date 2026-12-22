@@ -74,7 +74,7 @@ export function InviteModal() {
         toast.error(
           isInviteBlockedError(err)
             ? t('invite.inviteBlocked', { id })
-            : t('invite.inviteFailed', { error: getErrorMessage(err) })
+            : t('common.error', { error: getErrorMessage(err) })
         );
       } finally {
         setLoading(false);
@@ -94,7 +94,7 @@ export function InviteModal() {
     <Modal
       open={!!state}
       onClose={close}
-      title={state ? t('invite.inviteTo', { name: state.name }) : t('invite.title')}
+      title={state ? t('invite.inviteTo', { name: state.name }) : t('common.invite')}
       titleIcon={<UserPlusIcon size={20} weight="fill" />}
       size="md"
       footer={

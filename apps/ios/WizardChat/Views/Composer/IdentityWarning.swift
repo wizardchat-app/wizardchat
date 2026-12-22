@@ -90,7 +90,7 @@ struct IdentityWarning: View {
             do {
                 try await client.acknowledgeIdentity(userId: userId)
             } catch {
-                self.error = L10n.format("verification.identityWarning.failed", error.localizedDescription)
+                self.error = L10n.format("common.error", error.localizedDescription)
             }
         }
     }

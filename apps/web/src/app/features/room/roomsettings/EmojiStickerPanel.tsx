@@ -200,7 +200,7 @@ export function EmojiStickerPanel({ client, roomId }: Props) {
       setCreateModalOpen(false);
       setNewPackName('');
     } catch (err) {
-      toast.error(t('room.settings.emojis.createFailed', { error: getErrorMessage(err) }));
+      toast.error(t('common.error', { error: getErrorMessage(err) }));
     } finally {
       creatingRef.current = false;
       setCreating(false);
@@ -251,7 +251,7 @@ export function EmojiStickerPanel({ client, roomId }: Props) {
   const handleDelete = useCallback(
     async (pack: PackData) => {
       const ok = await confirmDialog({
-        title: t('room.settings.emojis.deletePack'),
+        title: t('packs.delete'),
         message: t('room.settings.emojis.deletePackConfirm', { name: pack.displayName }),
         danger: true,
       });
@@ -265,7 +265,7 @@ export function EmojiStickerPanel({ client, roomId }: Props) {
         void reload();
         invalidateImagePacks();
       } catch (err) {
-        toast.error(t('common.saveFailed', { error: getErrorMessage(err) }));
+        toast.error(t('common.error', { error: getErrorMessage(err) }));
       }
     },
     [client, confirmDialog, roomId, reload, toast, t]
@@ -274,7 +274,7 @@ export function EmojiStickerPanel({ client, roomId }: Props) {
   if (editing) {
     return (
       <div>
-        <h2 className={panelCss.panelTitle}>{t('room.settings.emojis.title')}</h2>
+        <h2 className={panelCss.panelTitle}>{t('settings.emojisStickers.title')}</h2>
         <PackEditor
           client={client}
           roomId={roomId}
@@ -289,14 +289,14 @@ export function EmojiStickerPanel({ client, roomId }: Props) {
 
   return (
     <div>
-      <h2 className={panelCss.panelTitle}>{t('room.settings.emojis.title')}</h2>
+      <h2 className={panelCss.panelTitle}>{t('settings.emojisStickers.title')}</h2>
       <p className={panelCss.settingNote} style={{ marginBottom: 16 }}>
         {t('room.settings.emojis.description')}
       </p>
 
       <Button variant="primary" onClick={() => setCreateModalOpen(true)} disabled={!canManage}>
         <PlusIcon size={16} className={panelCss.iconBefore} />
-        {t('room.settings.emojis.createPack')}
+        {t('packs.create')}
       </Button>
 
       <div className={panelCss.divider} />
@@ -368,7 +368,7 @@ export function EmojiStickerPanel({ client, roomId }: Props) {
           setCreateModalOpen(false);
           setNewPackName('');
         }}
-        title={t('room.settings.emojis.createPack')}
+        title={t('packs.create')}
         size="sm"
         footer={
           <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
@@ -387,13 +387,13 @@ export function EmojiStickerPanel({ client, roomId }: Props) {
               disabled={!canCreatePack}
               loading={creating}
             >
-              {t('room.settings.emojis.createPack')}
+              {t('packs.create')}
             </Button>
           </div>
         }
       >
         <Input
-          label={t('room.settings.emojis.packName')}
+          label={t('packs.name')}
           placeholder={t('room.settings.emojis.packNamePlaceholder')}
           value={newPackName}
           disabled={!canManage}

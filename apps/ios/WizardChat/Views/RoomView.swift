@@ -354,7 +354,7 @@ struct RoomView: View {
         } message: {
             Text(String(localized: "timeline.deleteMessageConfirm"))
         }
-        .alert(String(localized: "timeline.reportMessage"), isPresented: Binding(get: { reporting != nil }, set: { if !$0 { reporting = nil } })) {
+        .alert(String(localized: "timeline.report"), isPresented: Binding(get: { reporting != nil }, set: { if !$0 { reporting = nil } })) {
             TextField(String(localized: "common.reasonOptional"), text: $reportReason)
             Button(String(localized: "timeline.reportShort"), role: .destructive) {
                 guard let entry = reporting else { return }
@@ -368,7 +368,7 @@ struct RoomView: View {
             }
             Button(String(localized: "common.cancel"), role: .cancel) { reportReason = "" }
         } message: {
-            Text(String(localized: "timeline.yourHomeserverSAdmins"))
+            Text(String(localized: "room.reportRoomDesc"))
         }
         .task {
             let details = try? await timeline.client.roomDetails(roomId: room.id)
@@ -779,7 +779,7 @@ private struct MemberRunRow: View {
         if expanded {
             Button(action: toggle) {
                 HStack(alignment: .firstTextBaseline, spacing: WZ.Space.space3) {
-                    Text(String(localized: "timeline.memberSummary.collapse"))
+                    Text(String(localized: "common.collapse"))
                         .font(.wizard(WZ.FontSize.xs, .semibold))
                         .frame(maxWidth: .infinity, alignment: .leading)
                     caret(up: true)
@@ -811,7 +811,7 @@ private struct MemberRunRow: View {
             .buttonStyle(.plain)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(summary.text)
-            .accessibilityHint(String(localized: "timeline.memberSummary.expand"))
+            .accessibilityHint(String(localized: "common.expand"))
             .accessibilityAddTraits(.isButton)
         }
     }
@@ -2267,7 +2267,7 @@ private struct TypingIndicator: View {
 
     private var text: String {
         switch names.count {
-        case 1: return L10n.format("timeline.oneTyping", "\(names[0])")
+        case 1: return L10n.format("room.header.typing_one", "\(names[0])")
         case 2: return L10n.format("timeline.twoTyping", "\(names[0])", "\(names[1])")
         default: return String(localized: "timeline.typingMany")
         }

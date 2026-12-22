@@ -645,7 +645,7 @@ internal fun WatchVideo(watch: WatchTogether, state: WatchState, modifier: Modif
         if (failed) {
             Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
                 Text(
-                    tr("call.watchTogether.videoUnplayable"),
+                    tr("call.watchTogether.unavailable"),
                     Modifier.padding(WZ.Space.space6),
                     style = wizardFont(if (compact) WZ.FontSize.xs else WZ.FontSize.md, FontWeight.SemiBold),
                     color = Color.White,
@@ -667,7 +667,7 @@ internal fun WatchStageTile(watch: WatchTogether, room: RoomSummary, modifier: M
             WatchViewers(watch, room.id, onDark = false, modifier = Modifier.align(Alignment.TopStart).padding(WZ.Space.space4))
             WatchIconButton(
                 "minus",
-                tr("call.watchTogether.hide"),
+                tr("common.hide"),
                 Modifier.align(Alignment.TopEnd).padding(WZ.Space.space4),
                 weight = PhWeight.bold,
                 background = theme.fill,
@@ -779,7 +779,7 @@ private fun WatchMenu(watch: WatchTogether, state: WatchState) {
                 open = false
                 runCatching { uriHandler.openUri(WatchTogether.watchUrl(state.videoId, state.expectedPosition())) }
             }
-            MenuRow(tr("call.watchTogether.stopWatching"), "eye-slash") {
+            MenuRow(tr("call.stopWatching"), "eye-slash") {
                 open = false
                 watch.watchingVideoId = null
             }
@@ -903,7 +903,7 @@ private fun WatchControls(watch: WatchTogether, state: WatchState, roomId: Strin
 @Composable
 private fun VolumeButton() {
     var open by remember { mutableStateOf(false) }
-    val label = tr("call.watchTogether.volume")
+    val label = tr("call.volume")
     Box {
         WatchIconButton(
             if (WatchPlayback.volume > 0f) "speaker-high" else "speaker-x",
@@ -947,7 +947,7 @@ private fun VolumeButton() {
 private fun PlayPauseButton(watch: WatchTogether, state: WatchState, size: Dp, iconSize: Dp, background: Color, tint: Color) {
     WatchIconButton(
         if (state.playing) "pause" else "play",
-        tr(if (state.playing) "call.watchTogether.pause" else "call.watchTogether.play"),
+        tr(if (state.playing) "common.pause" else "common.play"),
         weight = PhWeight.fill,
         size = size,
         iconSize = iconSize,
@@ -1051,7 +1051,7 @@ internal fun WatchMini(watch: WatchTogether, room: RoomSummary, dragHandle: Modi
             if (watching) {
                 PlayPauseButton(watch, state, size = 28.dp, iconSize = 14.dp, background = Color.Transparent, tint = Color.White)
             } else {
-                WatchIconButton("minus", tr("call.watchTogether.hide"), weight = PhWeight.bold, size = 28.dp, iconSize = 14.dp, background = Color.Transparent) {
+                WatchIconButton("minus", tr("common.hide"), weight = PhWeight.bold, size = 28.dp, iconSize = 14.dp, background = Color.Transparent) {
                     watch.inviteHidden = true
                 }
             }
@@ -1087,7 +1087,7 @@ private fun WatchInvite(watch: WatchTogether, state: WatchState, starterName: St
                 textAlign = TextAlign.Center,
             )
             if (!watch.consent) {
-                Text(tr("call.watchTogether.consentNote"), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted, textAlign = TextAlign.Center)
+                Text(tr("call.watchTogether.privacyNote"), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted, textAlign = TextAlign.Center)
             }
         }
         Row(
@@ -1248,7 +1248,7 @@ internal fun WatchTogetherStartSheet(watch: WatchTogether, onDismiss: () -> Unit
                 }
             }
             Text(
-                error ?: tr("call.watchTogether.joinNote"),
+                error ?: tr("call.watchTogether.privacyNote"),
                 Modifier.padding(start = WZ.Space.space6 + WZ.Space.space5, end = WZ.Space.space6 + WZ.Space.space5, top = WZ.Space.space3),
                 style = wizardFont(WZ.FontSize.sm),
                 color = if (error != null) theme.error else theme.textMuted,

@@ -349,7 +349,7 @@ export function SpacesList({ sidebarView, currentSpaceId, onSelectView }: Spaces
       setPendingOrder(reorderedIds);
       saveSpaceBarOrder(client, reorderedIds, String(active.id)).catch((err: unknown) => {
         setPendingOrder(null);
-        toast.error(t('nav.reorderFailed', { error: getErrorMessage(err) }));
+        toast.error(t('common.error', { error: getErrorMessage(err) }));
       });
     },
     [orderedSpaces, client, toast, t]

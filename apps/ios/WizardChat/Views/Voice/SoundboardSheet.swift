@@ -151,7 +151,7 @@ struct SoundboardSheet: View {
                 .foregroundStyle(theme.textMuted)
             if let roomId = calls.room?.id {
                 NavigationLink { RoomSoundPacksView(roomId: roomId) } label: {
-                    Text(String(localized: "room.settings.sounds.title"))
+                    Text(String(localized: "call.soundboard.title"))
                         .font(.wizard(WZ.FontSize.sm))
                         .underline()
                         .foregroundStyle(theme.accent)

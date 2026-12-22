@@ -48,7 +48,7 @@ export function JumpToDateDialog({ client, roomId, open, onClose, onJump }: Prop
       onClose();
       onJump(eventId);
     } catch (err) {
-      setError(t('room.jumpToDate.failed', { error: getErrorMessage(err) }));
+      setError(t('common.error', { error: getErrorMessage(err) }));
     } finally {
       setBusy(false);
     }
@@ -58,7 +58,7 @@ export function JumpToDateDialog({ client, roomId, open, onClose, onJump }: Prop
     <Modal
       open={open}
       onClose={onClose}
-      title={t('room.jumpToDate.title')}
+      title={t('room.header.jumpToDate')}
       size="sm"
       footer={
         <>

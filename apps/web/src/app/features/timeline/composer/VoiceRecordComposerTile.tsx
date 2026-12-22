@@ -89,11 +89,7 @@ export function VoiceRecordComposerTile({
     const audio = audioRef.current;
     if (!audio) return;
     if (audio.paused) {
-      audio
-        .play()
-        .catch((err) =>
-          toast.error(t('composer.voice.playFailed', { error: getErrorMessage(err) }))
-        );
+      audio.play().catch((err) => toast.error(t('common.error', { error: getErrorMessage(err) })));
     } else {
       audio.pause();
     }
@@ -122,7 +118,7 @@ export function VoiceRecordComposerTile({
       onReplySent?.();
       onClose();
     } catch (err) {
-      toast.error(t('composer.voice.sendFailed', { error: getErrorMessage(err) }));
+      toast.error(t('common.error', { error: getErrorMessage(err) }));
     } finally {
       setSending(false);
     }
@@ -257,13 +253,13 @@ export function VoiceRecordComposerTile({
           }}
           onTimeUpdate={(e) => setPreviewTime(e.currentTarget.currentTime)}
         />
-        <Tooltip content={t(playing ? 'voiceMessagePlayer.pause' : 'voiceMessagePlayer.play')}>
+        <Tooltip content={t(playing ? 'common.pause' : 'common.play')}>
           <button
             type="button"
             className={css.accentBtn}
             onClick={togglePreview}
             disabled={!previewUrl}
-            aria-label={t(playing ? 'voiceMessagePlayer.pause' : 'voiceMessagePlayer.play')}
+            aria-label={t(playing ? 'common.pause' : 'common.play')}
           >
             {playing ? <PauseIcon size={16} weight="fill" /> : <PlayIcon size={16} weight="fill" />}
           </button>

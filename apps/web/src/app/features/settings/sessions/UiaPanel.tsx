@@ -107,7 +107,7 @@ export function UiaPanel({
         <span>{t('settings.sessions.authRequired')}</span>
       </div>
       <p className={css.uiaPanelDesc}>
-        {description ?? t('settings.sessions.authRequiredDesc', { name: challenge.displayName })}
+        {description ?? t('settings.account.uiaPasswordDesc', { name: challenge.displayName })}
       </p>
 
       {canPassword && (

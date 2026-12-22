@@ -159,9 +159,7 @@ function PushToTalk() {
       {enabled && permission === false && (
         <div className={layoutCss.settingRow}>
           <div className={layoutCss.settingInfo}>
-            <span className={layoutCss.settingNote}>
-              {t('settings.voiceVideo.pushToTalkPermission')}
-            </span>
+            <span className={layoutCss.settingNote}>{t('settings.keybinds.needsPermission')}</span>
           </div>
           <Button
             variant="secondary"
@@ -368,10 +366,10 @@ function CallServer() {
 function Soundboard() {
   const { t } = useTranslation();
   const [volume, setVolume] = useAtom(soundboardVolumeAtom);
-  const label = t('settings.voiceVideo.soundboard.volume');
+  const label = t('call.soundboard.volume');
   return (
     <div className={layoutCss.section}>
-      <h3 className={layoutCss.sectionTitle}>{t('settings.voiceVideo.soundboard.title')}</h3>
+      <h3 className={layoutCss.sectionTitle}>{t('call.soundboard.title')}</h3>
       <div className={css.field}>
         <span className={layoutCss.fieldLabel}>{label}</span>
         <VolumeSlider value={volume} label={label} onChange={setVolume} />

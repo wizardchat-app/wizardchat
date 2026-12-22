@@ -343,7 +343,7 @@ struct InboxView: View {
             if roomList.spaces.contains(where: { $0.id == invite.id }) { onOpenSpace(invite.id) } else { onOpenRoom(invite.id) }
             dismiss()
         } catch {
-            errorMessage = L10n.format("inbox.failedToAcceptInvite", "\(error)")
+            errorMessage = L10n.format("common.error", "\(error)")
         }
     }
 
@@ -354,7 +354,7 @@ struct InboxView: View {
         do {
             try await roomList.decline(invite)
         } catch {
-            errorMessage = L10n.format("inbox.failedToDeclineInvite", "\(error)")
+            errorMessage = L10n.format("common.error", "\(error)")
         }
     }
 }

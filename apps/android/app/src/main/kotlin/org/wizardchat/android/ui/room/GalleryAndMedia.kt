@@ -438,7 +438,7 @@ fun MediaViewer(
                         val showInChat = actions?.showInChat
                         val openAllMedia = actions?.openAllMedia
                         if (eventEntry != null && forward != null) add(MenuItem(tr("timeline.forward"), "arrow-bend-up-right") { close { forward(eventEntry) } })
-                        if (eventEntry != null && showInChat != null) add(MenuItem(tr("timeline.showInChat"), "chat-circle") { close { showInChat(eventEntry) } })
+                        if (eventEntry != null && showInChat != null) add(MenuItem(tr("settings.appearance.showInChat"), "chat-circle") { close { showInChat(eventEntry) } })
                         if (openAllMedia != null) add(MenuItem(tr("timeline.allMedia"), "images") { close(openAllMedia) })
                     }
                     if (menuItems.isNotEmpty()) {
@@ -585,7 +585,7 @@ private fun StripThumb(item: MediaViewerItem, selected: Boolean, hidden: Boolean
         val source = if (item.isVideo) media.thumbnail else media.thumbnail ?: media.source
         if (loader != null && source != null) image = loader.image(source, 300)
     }
-    val label = if (item.isVideo) tr("timeline.summary.video") else tr("timeline.photo")
+    val label = if (item.isVideo) tr("media.video") else tr("media.image")
     val shape = RoundedCornerShape(WZ.Radius.sm)
     Box(
         Modifier
@@ -813,7 +813,7 @@ private fun entryMenuItems(
     }
     return buildList {
         val showInChat = actions.showInChat
-        if (showInChat != null && entry.eventId != null) add(MenuItem(tr("timeline.showInChat"), "chat-circle") { showInChat(entry) })
+        if (showInChat != null && entry.eventId != null) add(MenuItem(tr("settings.appearance.showInChat"), "chat-circle") { showInChat(entry) })
         if (url != null) {
             add(MenuItem(tr("desktopPicker.share"), "export") { shareText(context, url) })
         }
@@ -927,7 +927,7 @@ private fun MediaThumb(media: ChatEntry.MediaContent, isVideo: Boolean) {
         val source = if (isVideo) media.thumbnail else media.thumbnail ?: media.source
         if (loader != null && source != null) image = loader.image(source, 300)
     }
-    val label = if (isVideo) tr("timeline.summary.video") else tr("timeline.photo")
+    val label = if (isVideo) tr("media.video") else tr("media.image")
     Box(Modifier.fillMaxSize().background(theme.fill).clipToBounds().semantics { contentDescription = label }) {
         image?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
         if (isVideo) {

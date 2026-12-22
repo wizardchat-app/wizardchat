@@ -133,7 +133,7 @@ internal fun SpaceOverviewScreen(
             children = client.spaceChildren(spaceId)
             error = null
         } catch (e: Exception) {
-            error = L10n.format("space.loadFailed", errorText(e))
+            error = L10n.format("common.error", errorText(e))
         }
         loaded = true
     }
@@ -150,7 +150,7 @@ internal fun SpaceOverviewScreen(
                 if (knock) session.knockTarget(child.id, child.via) else session.joinTarget(child.id, child.via)
                 load()
             } catch (e: Exception) {
-                error = L10n.format(if (knock) "explore.knockFailed" else "common.joinFailed", errorText(e))
+                error = L10n.format(if (knock) "common.error" else "common.error", errorText(e))
             } finally {
                 busy = busy - child.id
             }
@@ -164,7 +164,7 @@ internal fun SpaceOverviewScreen(
                 session.requireClient.leave(child.id)
                 load()
             } catch (e: Exception) {
-                error = L10n.format("room.leaveFailed", errorText(e))
+                error = L10n.format("common.error", errorText(e))
             }
         }
     }
@@ -176,7 +176,7 @@ internal fun SpaceOverviewScreen(
                 session.requireClient.removeFromSpace(spaceId, child.id)
                 children = children.filter { it.id != child.id }
             } catch (e: Exception) {
-                error = L10n.format("space.removeFailed", errorText(e))
+                error = L10n.format("common.error", errorText(e))
             }
         }
     }
@@ -234,7 +234,7 @@ internal fun SpaceOverviewScreen(
             try {
                 session.requireClient.reorderSpaceChildren(spaceId, ordered, moved)
             } catch (e: Exception) {
-                error = L10n.format("nav.reorderFailed", errorText(e))
+                error = L10n.format("common.error", errorText(e))
                 load()
             }
         }

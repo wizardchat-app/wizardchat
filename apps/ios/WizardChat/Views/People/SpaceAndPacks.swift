@@ -60,10 +60,10 @@ struct SpaceSettingsView: View {
                         Label(String(localized: "room.settings.security.title"), image: "ph-lock-regular")
                     }
                     NavigationLink { RoomPacksView(roomId: space.id) } label: {
-                        Label(String(localized: "room.settings.emojis.title"), image: "ph-smiley-regular")
+                        Label(String(localized: "settings.emojisStickers.title"), image: "ph-smiley-regular")
                     }
                     NavigationLink { RoomSoundPacksView(roomId: space.id) } label: {
-                        Label(String(localized: "room.settings.sounds.title"), image: "ph-vinyl-record-regular")
+                        Label(String(localized: "call.soundboard.title"), image: "ph-vinyl-record-regular")
                     }
                 }
 
@@ -115,7 +115,7 @@ struct SpaceSettingsView: View {
                             try await session.client?.leave(roomId: space.id)
                             dismiss()
                         } catch {
-                            self.error = L10n.format("room.leaveFailed", error.localizedDescription)
+                            self.error = L10n.format("common.error", error.localizedDescription)
                         }
                     }
                 }
@@ -183,7 +183,7 @@ struct RoomPacksView: View {
                 ContentUnavailableView(String(localized: "room.settings.emojis.empty"), image: "ph-smiley-regular")
             }
         }
-        .navigationTitle(String(localized: "room.settings.emojis.title"))
+        .navigationTitle(String(localized: "settings.emojisStickers.title"))
         .navigationBarTitleDisplayMode(.inline)
         .tint(theme.control)
         .task { await load() }
@@ -301,7 +301,7 @@ private struct PackEditorView: View {
                 .padding(.vertical, WZ.Space.space3)
                 if pending != nil {
                     HStack {
-                        TextField(String(localized: "room.settings.emojis.shortcodePlaceholder"), text: $shortcode)
+                        TextField(String(localized: "room.settings.emojis.shortcode"), text: $shortcode)
                             .textInputAutocapitalization(.never).autocorrectionDisabled()
                         Button(String(localized: "common.add")) { Task { await addImage() } }
                             .disabled(shortcode.trimmingCharacters(in: CharacterSet(charactersIn: ": ")).isEmpty)
@@ -316,7 +316,7 @@ private struct PackEditorView: View {
             if canEdit {
                 Section {
                     Button(role: .destructive) { confirmDelete = true } label: {
-                        Label(String(localized: "room.settings.emojis.deletePack"), image: "ph-trash-regular").foregroundStyle(theme.danger)
+                        Label(String(localized: "packs.delete"), image: "ph-trash-regular").foregroundStyle(theme.danger)
                     }
                 }
             }
@@ -325,7 +325,7 @@ private struct PackEditorView: View {
         .navigationTitle(RoomPacksView.displayName(content, key: stateKey))
         .confirmationDialog(L10n.format("room.settings.emojis.deletePackConfirm", RoomPacksView.displayName(content, key: stateKey)),
                             isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button(String(localized: "room.settings.emojis.deletePack"), role: .destructive) { Task { await deletePack() } }
+            Button(String(localized: "packs.delete"), role: .destructive) { Task { await deletePack() } }
         }
         .navigationBarTitleDisplayMode(.inline)
         .photosPicker(isPresented: $pickingPhoto, selection: $photo, matching: .images)
@@ -334,7 +334,7 @@ private struct PackEditorView: View {
             Task { await upload(item) }
         }
         .alert(String(localized: "common.rename"), isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
-            TextField(String(localized: "room.settings.emojis.shortcodePlaceholder"), text: $newCode).textInputAutocapitalization(.never)
+            TextField(String(localized: "room.settings.emojis.shortcode"), text: $newCode).textInputAutocapitalization(.never)
             Button(String(localized: "common.save")) { if let old = renaming { Task { await rename(old, to: newCode) } } }
             Button(String(localized: "common.cancel"), role: .cancel) {}
         }
@@ -403,7 +403,7 @@ private struct PackEditorView: View {
             }
             ImagePacks.forget(roomId: roomId)
             dismiss()
-        } catch { self.error = L10n.format("common.saveFailed", "\(error.localizedDescription)") }
+        } catch { self.error = L10n.format("common.error", "\(error.localizedDescription)") }
     }
 
     private func save() async {
@@ -411,7 +411,7 @@ private struct PackEditorView: View {
             try await session.setStateEvent(RoomPacksView.packType, key: stateKey, content: content, in: roomId)
             ImagePacks.forget(roomId: roomId)
             error = nil
-        } catch { self.error = L10n.format("common.saveFailed", "\(error.localizedDescription)") }
+        } catch { self.error = L10n.format("common.error", "\(error.localizedDescription)") }
     }
 }
 

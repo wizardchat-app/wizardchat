@@ -34,7 +34,7 @@ struct CreateSpaceView: View {
                     default: chooser
                     }
                 }
-                .navigationTitle(mode == .join ? String(localized: "space.join.title") : String(localized: "space.addSpace"))
+                .navigationTitle(mode == .join ? String(localized: "space.join.title") : String(localized: "space.add"))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {

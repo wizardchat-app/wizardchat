@@ -367,7 +367,7 @@ function SpaceSectionView({
       setPendingIds(orderedIds);
       client.reorderSpaceChildren(reorderSpaceId, orderedIds, movedId).catch((err: unknown) => {
         setPendingIds(null);
-        toast.error(t('nav.reorderFailed', { error: getErrorMessage(err) }));
+        toast.error(t('common.error', { error: getErrorMessage(err) }));
       });
     },
     [client, reorderSpaceId, toast, t]
@@ -732,7 +732,7 @@ export function SpaceOverview({ spaceId }: SpaceOverviewProps) {
         await client.removeFromSpace(spaceId, childRoomId);
         void queryClient.invalidateQueries({ queryKey: queryKeys.spaceChildren(spaceId) });
       } catch (err) {
-        toast.error(t('space.removeFailed', { error: getErrorMessage(err) }));
+        toast.error(t('common.error', { error: getErrorMessage(err) }));
       }
     },
     [client, spaceId, toast, t, queryClient]
@@ -885,7 +885,7 @@ export function SpaceOverview({ spaceId }: SpaceOverviewProps) {
       try {
         await joinVia(client, roomId, viaServers);
       } catch (err) {
-        toast.error(t('common.joinFailed', { error: getErrorMessage(err) }));
+        toast.error(t('common.error', { error: getErrorMessage(err) }));
       } finally {
         setJoiningRooms((prev) => {
           const next = new Set(prev);
@@ -904,7 +904,7 @@ export function SpaceOverview({ spaceId }: SpaceOverviewProps) {
       try {
         await client.knock(roomId, null, viaServers);
       } catch (err) {
-        toast.error(t('explore.knockFailed', { error: getErrorMessage(err) }));
+        toast.error(t('common.error', { error: getErrorMessage(err) }));
       } finally {
         setJoiningRooms((prev) => {
           const next = new Set(prev);
@@ -923,7 +923,7 @@ export function SpaceOverview({ spaceId }: SpaceOverviewProps) {
       try {
         await joinVia(client, subSpaceId, viaServers);
       } catch (err) {
-        toast.error(t('common.joinFailed', { error: getErrorMessage(err) }));
+        toast.error(t('common.error', { error: getErrorMessage(err) }));
       } finally {
         setJoiningRooms((prev) => {
           const next = new Set(prev);
@@ -1084,7 +1084,7 @@ export function SpaceOverview({ spaceId }: SpaceOverviewProps) {
           </div>
           {error && (
             <div className={css.errorBanner} role="alert">
-              {t('space.loadFailed', { error: getErrorMessage(error) })}
+              {t('common.error', { error: getErrorMessage(error) })}
             </div>
           )}
           {isLoading && (

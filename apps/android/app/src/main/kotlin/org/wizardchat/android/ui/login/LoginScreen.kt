@@ -97,8 +97,8 @@ fun LoginScreen() {
     fun message(error: Throwable): String = when {
         error is WizardError && error.code == "invalidCredentials" -> L10n.format("auth.errors.credentials")
         error is WizardError && error.code == "homeserver" -> L10n.format("auth.errors.homeserver", server)
-        error is WizardError -> L10n.format("auth.errors.generic", error.message)
-        else -> L10n.format("auth.loginFailed", error.message ?: error.toString())
+        error is WizardError -> L10n.format("common.error", error.message)
+        else -> L10n.format("common.error", error.message ?: error.toString())
     }
 
     fun signInWithBrowser(sso: IdentityProvider? = null, createAccount: Boolean = false) = scope.launch {
@@ -154,10 +154,10 @@ fun LoginScreen() {
                 "M_INVALID_USERNAME" -> L10n.format("auth.invalidUsername")
                 "M_EXCLUSIVE" -> L10n.format("auth.usernameReserved")
                 "M_WEAK_PASSWORD" -> L10n.format("auth.weakPassword", error.message)
-                else -> L10n.format("auth.registrationFailed", error.message)
+                else -> L10n.format("common.error", error.message)
             }
         } catch (error: Exception) {
-            errorMessage = L10n.format("auth.registrationFailed", error.message ?: "")
+            errorMessage = L10n.format("common.error", error.message ?: "")
         } finally {
             busy = false
         }
@@ -274,7 +274,7 @@ fun LoginScreen() {
                     unreachable -> Note(tr("auth.serverUnreachable"))
                     discovered != null && mode == Mode.Login -> {
                         if (discovered.oauth) {
-                            PrimaryButton(tr(if (busy) "auth.redirecting" else "auth.oidcLogin"), { signInWithBrowser() }, enabled = !busy)
+                            PrimaryButton(tr(if (busy) "auth.redirecting" else "common.continue"), { signInWithBrowser() }, enabled = !busy)
                             if (discovered.qrLogin) {
                                 SecondaryButton(tr("auth.qr.signInTitle"), { showQrSignIn = true }, enabled = !busy)
                                 if (showQrSignIn) QrSignInSheet(discovered.homeserverUrl) { showQrSignIn = false }
@@ -296,7 +296,7 @@ fun LoginScreen() {
                         val passwordRegister = !discovered.oauth && registration?.enabled == true
                         if (discovered.oauth) {
                             PrimaryButton(
-                                tr(if (busy) "auth.redirecting" else "auth.oidcRegister"),
+                                tr(if (busy) "auth.redirecting" else "auth.registerSubmit"),
                                 { signInWithBrowser(createAccount = true) },
                                 enabled = !busy,
                             )

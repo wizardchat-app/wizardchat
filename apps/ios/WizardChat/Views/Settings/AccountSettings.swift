@@ -503,7 +503,7 @@ private struct EmailSection: View {
                 }
                 .disabled(busy)
             } else {
-                ActionRow(label: String(localized: "settings.account.verify"), busy: busy) {
+                ActionRow(label: String(localized: "common.verify"), busy: busy) {
                     password = ""
                     verifying = true
                 }
@@ -536,9 +536,9 @@ private struct EmailSection: View {
             newEmail = email
             Task { await requestToken() }
         }
-        .alert(String(localized: "settings.account.verify"), isPresented: $verifying) {
+        .alert(String(localized: "common.verify"), isPresented: $verifying) {
             SecureField(String(localized: "auth.password"), text: $password)
-            Button(String(localized: "settings.account.verify")) { Task { await finish() } }
+            Button(String(localized: "common.verify")) { Task { await finish() } }
                 .disabled(password.isEmpty)
             Button(String(localized: "common.cancel"), role: .cancel) {}
         } message: {
@@ -676,7 +676,7 @@ struct CustomStatusSheet: View {
 
         var label: String {
             switch self {
-            case .today: String(localized: "status.clearToday")
+            case .today: String(localized: "timeline.dateToday")
             case .fourHours: L10n.format("status.clearHours", 4)
             case .oneHour: L10n.format("status.clearHours", 1)
             case .thirtyMinutes: L10n.format("status.clearMinutes", 30)

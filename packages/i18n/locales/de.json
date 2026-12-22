@@ -3,7 +3,6 @@
     "cancel": "Abbrechen",
     "save": "Speichern",
     "saveToPhotos": "In Fotos speichern",
-    "saveFailed": "Speichern fehlgeschlagen: {{error}}",
     "close": "Schließen",
     "confirm": "Bestätigen",
     "ok": "OK",
@@ -31,14 +30,6 @@
     "newMessage": "Neue Nachricht",
     "newDm": "Neue DM",
     "spoilerNotification": "[Spoiler]",
-    "stickerNotification": "Hat einen Sticker gesendet",
-    "imageNotification": "Hat ein Bild gesendet",
-    "videoNotification": "Hat ein Video gesendet",
-    "audioNotification": "Hat eine Audiodatei gesendet",
-    "voiceNotification": "Hat eine Sprachnachricht gesendet",
-    "fileNotification": "Hat eine Datei gesendet",
-    "locationNotification": "Hat einen Standort geteilt",
-    "pollNotification": "Umfrage: {{question}}",
     "inviteNotification": "{{name}} hat dich eingeladen",
     "notificationTitle": "{{sender}} in {{room}}",
     "emoji": "Emoji",
@@ -69,9 +60,7 @@
     "leave": "Verlassen",
     "accept": "Annehmen",
     "decline": "Ablehnen",
-    "useAnotherDeviceOr": "Nutze ein anderes Gerät oder deinen Wiederherstellungsschlüssel, um verschlüsselte Nachrichten zu lesen.",
     "noResults": "Keine Ergebnisse",
-    "joinFailed": "Beitreten fehlgeschlagen: {{error}}",
     "reloadNow": "Jetzt neu laden",
     "continueWithSso": "Mit SSO fortfahren",
     "passwordMismatch": "Passwörter stimmen nicht überein",
@@ -83,7 +72,12 @@
     "exitFullscreen": "Vollbild beenden",
     "verified": "Verifiziert",
     "name": "Name",
-    "connectionFailed": "Der Server ist nicht erreichbar. Prüf deine Verbindung und versuch es noch einmal."
+    "connectionFailed": "Der Server ist nicht erreichbar. Prüf deine Verbindung und versuch es noch einmal.",
+    "updateApp": "WizardChat aktualisieren",
+    "play": "Abspielen",
+    "pause": "Pausieren",
+    "verify": "Bestätigen",
+    "off": "Aus"
   },
   "auth": {
     "sessionLoadFailed": "Sitzung konnte nicht wiederhergestellt werden",
@@ -94,12 +88,10 @@
     "signedOutElsewhereMessage": "Deine Sitzung wurde in einem anderen Tab beendet. Dieser Tab wird neu geladen.",
     "errors": {
       "homeserver": "Unter {{server}} wurde kein Matrix-Homeserver gefunden.",
-      "credentials": "Benutzername oder Passwort ist falsch.",
-      "generic": "Anmeldung fehlgeschlagen: {{error}}"
+      "credentials": "Benutzername oder Passwort ist falsch."
     },
     "popupClosed": "Die Anmeldung wurde abgebrochen.",
     "addAccountTitle": "Konto hinzufügen",
-    "loginFailed": "Anmeldung fehlgeschlagen: {{error}}",
     "browserReturn": {
       "signedInTitle": "Du bist angemeldet",
       "signedInBody": "Du kannst diesen Tab schließen und zu WizardChat zurückkehren.",
@@ -133,8 +125,6 @@
       "number": "Zahlen enthalten",
       "special": "Sonderzeichen enthalten (z.B. !@#$%^&*)"
     },
-    "oidcLogin": "Weiter",
-    "oidcRegister": "Konto erstellen",
     "oidcLoginFailed": "Single-Sign-on fehlgeschlagen",
     "redirecting": "Weiterleitung...",
     "backToLogin": "Zurück zur Anmeldung",
@@ -142,7 +132,6 @@
     "usernameTaken": "Dieser Benutzername ist bereits vergeben.",
     "invalidUsername": "Ungültiger Benutzername - verwende nur Buchstaben, Zahlen, Bindestriche und Unterstriche.",
     "usernameReserved": "Dieser Benutzername ist reserviert. Versuche einen anderen.",
-    "registrationFailed": "Registrierung fehlgeschlagen: {{error}}",
     "additionalVerification": "Dieser Server erfordert eine zusätzliche Überprüfung ({{names}}). Registriere dich stattdessen auf der Website des Homeservers.",
     "registrationUnavailable": "Dieser Server unterstützt keine Kontoregistrierung in diesem Client.",
     "registrationRateLimited": "Zu viele Registrierungsversuche. Warte einen Moment und versuche es erneut.",
@@ -185,7 +174,6 @@
       "linkStep3": "Scanne diesen Code.",
       "signInStep1": "Öffne WizardChat auf einem Gerät, auf dem du schon angemeldet bist.",
       "signInStep2": "Gehe zu Einstellungen -> Sitzungen und wähle \"QR-Code scannen\".",
-      "signInStep3": "Scanne diesen Code.",
       "enterCode": "Gib den 2-stelligen Code ein, der auf dem neuen Gerät angezeigt wird.",
       "codeMismatch": "Der Code stimmt nicht. Prüfe das neue Gerät und versuche es erneut.",
       "showCode": "Gib diesen Code auf deinem anderen Gerät ein:",
@@ -212,14 +200,7 @@
       "showApprovalCode": "Wenn dort nach einem Sicherheitscode gefragt wird, gib diesen ein:"
     }
   },
-  "phoneGate": {
-    "title": "Hol dir die WizardChat-App",
-    "body": "Die Web-App funktioniert nicht auf Handys. Lade dir stattdessen die WizardChat-App für dein Handy herunter.",
-    "getApp": "App herunterladen",
-    "allDownloads": "Alle Downloads"
-  },
   "nav": {
-    "reorderFailed": "Neue Reihenfolge konnte nicht gespeichert werden: {{error}}",
     "title": "Navigation",
     "home": "Home",
     "dms": "DMs",
@@ -233,7 +214,6 @@
     "viewOptions": "Ansichtsoptionen",
     "interfaceSettings": "Oberflächen-Einstellungen",
     "noRooms": "Noch keine Räume",
-    "noDms": "Keine Direktnachrichten",
     "activeNow": "Gerade aktiv",
     "activeNowEmpty": "Wenn jemand, den du kennst, einem Sprachraum beitritt, erscheint das hier.",
     "morePeople_one": "+{{count}} weitere Person",
@@ -247,17 +227,7 @@
     "reorderRooms": "Räume anordnen",
     "spaces": "Spaces",
     "you": "Du",
-    "newRoom": "Neuer Raum",
-    "preview": {
-      "image": "Foto",
-      "video": "Video",
-      "audio": "Audio",
-      "voice": "Sprachnachricht",
-      "file": "Datei",
-      "sticker": "Sticker",
-      "poll": "Umfrage: {{question}}",
-      "location": "Standort"
-    }
+    "newRoom": "Neuer Raum"
   },
   "room": {
     "nickname": {
@@ -271,7 +241,6 @@
     },
     "addFavourite": "Zu Favoriten hinzufügen",
     "removeFavourite": "Aus Favoriten entfernen",
-    "toggleFavouriteFailed": "Favorit konnte nicht aktualisiert werden: {{error}}",
     "noMembers": "Keine Mitglieder",
     "members": {
       "admin": "Administrator",
@@ -289,23 +258,17 @@
       "pending": "Ausstehend",
       "approve": "Genehmigen",
       "reject": "Ablehnen",
-      "approveFailed": "Genehmigung fehlgeschlagen: {{error}}",
-      "rejectFailed": "Ablehnung fehlgeschlagen: {{error}}",
       "noPendingRequests": "Keine ausstehenden Anfragen",
       "kick": "Kicken",
       "kickConfirm": "{{name}} aus diesem Raum kicken?",
-      "kickFailed": "Kicken fehlgeschlagen: {{error}}",
       "ban": "Bannen",
       "banConfirm": "{{name}} aus diesem Raum bannen?",
-      "banFailed": "Bannen fehlgeschlagen: {{error}}",
       "banned": "Gesperrt",
       "noBannedMembers": "Keine gesperrten Mitglieder",
       "unban": "Entsperren",
       "unbanConfirm": "{{name}} entsperren?",
       "unbanConfirmMessage": "{{name}} kann dem Raum wieder beitreten.",
-      "unbanFailed": "Entsperren fehlgeschlagen: {{error}}",
       "role": "Rolle",
-      "owner": "Inhaber",
       "invited": "Eingeladen",
       "invite": "Personen einladen",
       "admins": "Admins",
@@ -336,12 +299,9 @@
     "leaveRoom": "Raum verlassen",
     "leaveRoomConfirm": "Raum \"{{name}}\" verlassen? Du benötigst eine Einladung, um erneut beizutreten, falls dies ein privater Raum ist.",
     "leaveSuccess": "Raum \"{{name}}\" verlassen.",
-    "leaveFailed": "Fehler beim Verlassen: {{error}}",
     "reportRoom": "Raum melden",
-    "reportRoomTitle": "Raum melden?",
-    "reportRoomDesc": "Die Admins deines Homeservers sehen diesen Raum und den Grund.",
+    "reportRoomDesc": "Die Admins deines Homeservers sehen dies und den Grund.",
     "reportRoomSuccess": "Raum gemeldet",
-    "reportRoomFailed": "Raum melden fehlgeschlagen: {{error}}",
     "switch": "Wechseln",
     "switchVoiceRoom": "Sprachraum wechseln?",
     "switchVoiceRoomMessage": "Diesen Anruf beenden und den anderen Sprachraum betreten?",
@@ -352,31 +312,26 @@
       "typeVoice": "Sprachraum",
       "typeVoiceNote": "Live-Sprache, Video und Bildschirmfreigabe",
       "access": "Wer kann diesem Raum beitreten?",
-      "accessStandard": "Space Mitglieder",
       "accessStandardNote": "Mitglieder des Space können diesen Raum finden und betreten.",
       "accessInvite": "Privater Raum (Nur mit Einladung)",
       "accessInviteNote": "Nur eingeladene Personen können beitreten.",
       "accessPublic": "Öffentlicher Raum",
-      "e2ee": "Ende-zu-Ende-Verschlüsselung",
       "e2eeNote": "Dies kann später nicht deaktiviert werden.",
       "federation": "Föderation erlauben",
       "federationNote": "Nutzer auf anderen Servern können beitreten. Das kann später nicht geändert werden.",
       "roomAddress": "Raumadresse (optional)",
       "addressPlaceholder": "adresse",
-      "failed": "Fehler beim Erstellen des Raums: {{error}}",
-      "aliasCreateFailed": "Raum erstellt, aber Adresse konnte nicht gesetzt werden: {{error}}",
+      "aliasCreateFailed": "Erstellt, aber die Adresse konnte nicht gesetzt werden: {{error}}",
       "insufficientSpacePermission": "Du hast nicht die erforderlichen Berechtigungen, um einen Raum in diesem Space zu erstellen",
       "founders": "Gründer",
       "foundersNote": "Gründer haben volle Kontrolle über den Raum. Sie können nicht herabgestuft oder entfernt werden, auch nicht von dir.",
       "type": "Art",
-      "accessPublicNote": "Alle können diesen Raum finden und beitreten.",
+      "accessPublicNote": "Alle können finden und beitreten.",
       "topicOptional": "Thema (optional)"
     },
     "header": {
       "pinnedMessages": "Angeheftete Nachrichten",
-      "noPinnedMessages": "Keine angehefteten Nachrichten in diesem Raum.",
       "jumpToMessage": "Zur Nachricht springen",
-      "searchMessages": "Nachrichten durchsuchen...",
       "searchResultCount": "{{active}} / {{total}}",
       "searchBanner_one": "{{count}} Ergebnis für \"{{query}}\"",
       "searchBanner_other": "{{count}} Ergebnisse für \"{{query}}\"",
@@ -388,17 +343,13 @@
       "jumpToDate": "Zu Datum springen"
     },
     "settings": {
-      "membersCount_one": "{{count}} Mitglied",
-      "membersCount_other": "{{count}} Mitglieder",
       "general": {
         "title": "Allgemein",
         "id": "Raum-ID",
         "e2ee": "Ende-zu-Ende-Verschlüsselung",
-        "encryptionEnabledNote": "Nachrichten in diesem Raum sind Ende-zu-Ende-verschlüsselt.",
         "encryptionNote": "Einmal aktiviert, kann die Verschlüsselung nicht mehr deaktiviert werden.",
         "encryptionConfirm": "Die Verschlüsselung kann nicht mehr deaktiviert werden. Nur Mitglieder können Nachrichten lesen, und manche Bots und Bridges funktionieren eventuell nicht mehr.",
         "encryptionPublicRoomWarning": "Dies ist ein öffentlicher Raum. Jeder kann ihn finden und ihm beitreten, sodass jeder die Nachrichten darin lesen könnte - selbst mit aktivierter Verschlüsselung.",
-        "encryptionEnableFailed": "Aktivieren der Verschlüsselung fehlgeschlagen: {{error}}",
         "resetAvatar": "Avatar zurücksetzen"
       },
       "addresses": {
@@ -423,11 +374,7 @@
         "noWidgets": "Noch keine Widgets zu diesem Raum hinzugefügt.",
         "editWidget": "Widget bearbeiten",
         "removeWidget": "Widget entfernen",
-        "removeWidgetTitle": "Widget entfernen",
         "removeWidgetConfirm": "Widget \"{{name}}\" aus diesem Raum entfernen?",
-        "widgetSaveFailed": "Fehler beim Speichern des Widgets: {{error}}",
-        "widgetRemoveFailed": "Fehler beim Entfernen des Widgets: {{error}}",
-        "stickerSendFailed": "Fehler beim Senden des Stickers: {{error}}",
         "editWidgetTitle": "Bearbeiten: {{name}}",
         "widgetName": "Widget-Name",
         "widgetNamePlaceholder": "z.B. Mein benutzerdefiniertes Widget",
@@ -444,11 +391,6 @@
       "security": {
         "title": "Sicherheit & Datenschutz",
         "access": "Wer kann auf diesen Raum zugreifen?",
-        "accessInvite": "Privat (nur auf Einladung)",
-        "accessSpaceMembers": "Space-Mitglieder",
-        "accessKnock": "Klopfen zum Beitreten",
-        "accessInviteSpace": "Privat (nur auf Einladung)",
-        "accessPublic": "Öffentlich",
         "messageHistory": "Nachrichtenverlauf",
         "historyNote": "Änderungen gelten nur für zukünftige Nachrichten.",
         "historyAnyone": "Alle",
@@ -457,17 +399,12 @@
         "historyMembersSinceJoin": "Mitglieder seit Beitritt"
       },
       "emojis": {
-        "title": "Emojis & Sticker",
         "description": "Verwalte benutzerdefinierte Emoji- und Sticker-Packs für diesen Raum.",
-        "createPack": "Pack erstellen",
-        "packName": "Pack-Name",
         "packNamePlaceholder": "Mein Pack",
         "attribution": "Zuschreibung",
         "attributionPlaceholder": "Urheber oder Quelle dieses Packs",
         "packIcon": "Pack-Symbol",
         "newPack": "Neues Pack",
-        "createFailed": "Fehler beim Erstellen des Packs: {{error}}",
-        "deletePack": "Pack löschen",
         "deletePackConfirm": "\"{{name}}\" löschen? Dies kann nicht rückgängig gemacht werden.",
         "noPacks": "Noch keine Emoji- oder Sticker-Packs in diesem Raum.",
         "usage": "Verwendung",
@@ -483,9 +420,6 @@
         "removeImage": "Bild entfernen",
         "shortcode": "Shortcode",
         "editShortcode": "Shortcode bearbeiten",
-        "shortcodePlaceholder": "shortcode",
-        "shortcodeTaken": "Dieser Shortcode wird bereits verwendet.",
-        "shortcodeInvalid": "Shortcodes dürfen nur Buchstaben, Zahlen, Bindestriche und Unterstriche enthalten (max. 100 Zeichen).",
         "noStickers": "Keine Sticker in diesem Raum. Füge welche in den Raumeinstellungen hinzu.",
         "packsHint": "Alle im Raum können diese Pakete verwenden.",
         "empty": "Keine Pakete",
@@ -517,7 +451,6 @@
         "confirmTitle": "Berechtigungsänderungen anwenden?",
         "confirmMessage": "Diese Änderungen gelten für alle in diesem Raum und könnten sich nicht mehr rückgängig machen lassen. Anwenden?",
         "confirmDanger": "Ja, Berechtigungen ändern",
-        "saveFailed": "Berechtigungen konnten nicht aktualisiert werden: {{error}}",
         "groups": {
           "roles": "Rollen",
           "messages": "Nachrichten",
@@ -556,12 +489,6 @@
           "modify_widgets": "Widgets ändern",
           "space_child": "Spaces hinzufügen / entfernen"
         },
-        "removePeople": "Personen entfernen",
-        "banPeople": "Personen bannen",
-        "deleteOthersMessages": "Nachrichten anderer löschen",
-        "changeName": "Namen ändern",
-        "changePicture": "Bild ändern",
-        "sectionTitle": "Berechtigungen",
         "editHint": "Nur wer Rollen ändern darf, kann diese bearbeiten."
       },
       "roles": {
@@ -584,7 +511,6 @@
         "nameRequired": "Gib einen Namen ein.",
         "levelInvalid": "Gib eine ganze Zahl ein.",
         "levelTaken": "Diese Stufe hat schon eine Rolle.",
-        "saveFailed": "Rollen konnten nicht gespeichert werden: {{error}}",
         "noPermission": "Du kannst die Rollen in diesem Raum nicht ändern.",
         "copyToRooms": "Auf Räume anwenden",
         "copyToRoomsHint": "Kopiert die Rollen dieses Space in alle seine Räume, die du verwalten darfst. Rollen, die nur ein Raum hat, bleiben erhalten.",
@@ -598,8 +524,7 @@
         "copySkipped_other": "{{count}} Räume übersprungen: keine Berechtigung.",
         "copyFailed_one": "{{count}} Raum konnte nicht aktualisiert werden.",
         "copyFailed_other": "{{count}} Räume konnten nicht aktualisiert werden.",
-        "copyNothing": "Der Space hat keine eigenen Rollen zum Kopieren.",
-        "copyError": "Rollen konnten nicht kopiert werden: {{error}}"
+        "copyNothing": "Der Space hat keine eigenen Rollen zum Kopieren."
       },
       "audit": {
         "title": "Audit-Log",
@@ -610,7 +535,6 @@
           "members": "Mitglieder",
           "settings": "Einstellungen"
         },
-        "loadFailed": "Das Audit-Log konnte nicht geladen werden: {{error}}",
         "empty": "Noch nichts zu sehen",
         "loadOlder": "Ältere laden",
         "reason": "Grund: {{reason}}",
@@ -658,15 +582,10 @@
         }
       },
       "sounds": {
-        "title": "Soundboard",
         "description": "Verwalte benutzerdefinierte Sound-Packs für diesen Raum.",
         "enableSoundboard": "Soundboard aktivieren",
-        "createPack": "Pack erstellen",
-        "packName": "Packname",
         "packNamePlaceholder": "Party-Sounds",
-        "createFailed": "Das Pack konnte nicht erstellt werden: {{error}}",
         "noPacks": "Hier gibt es noch keine Sound-Packs.",
-        "deletePack": "Pack löschen",
         "deletePackConfirm": "„{{name}}“ und seine Sounds für alle löschen? Das kann nicht rückgängig gemacht werden.",
         "soundCount_one": "{{count}} Sound",
         "soundCount_other": "{{count}} Sounds",
@@ -687,7 +606,6 @@
       "manage": "Widgets verwalten",
       "blankHint": "Bleibt leer? Manche Seiten lassen sich nicht in Apps anzeigen. Öffne sie stattdessen im Browser.",
       "addTitle": "Widget hinzufügen",
-      "or": "oder",
       "invalidLink": "Dieser Link funktioniert nicht für {{name}}. Prüfe ihn und versuche es erneut.",
       "invalidUrl": "Gib eine Webadresse ein, die mit https:// beginnt",
       "editJson": "JSON bearbeiten",
@@ -762,17 +680,14 @@
       "newDm": "Neue Direktnachricht",
       "startChat": "Chat starten",
       "leaveDm": "DM verlassen",
-      "startFailed": "Fehler beim Starten der DM: {{error}}",
       "resetAvatarConfirm": "Für diese Direktnachricht wieder das Profilbild von {{name}} verwenden?"
     },
     "upgrade": {
       "title": "Raum aktualisieren",
       "currentVersion": "Aktuelle Version: {{version}}",
-      "confirm": "Diesen Raum aktualisieren? Ein neuer Raum ersetzt ihn, und Mitglieder werden dorthin weitergeleitet.",
-      "failed": "Fehler beim Aktualisieren des Raums: {{error}}"
+      "confirm": "Diesen Raum aktualisieren? Ein neuer Raum ersetzt ihn, und Mitglieder werden dorthin weitergeleitet."
     },
     "notifications": {
-      "title": "Benachrichtigungen",
       "default": "Standard",
       "all": "Alle Nachrichten",
       "mentions": "Nur @Erwähnungen",
@@ -781,7 +696,6 @@
     "sections": {
       "options": "Bereichsoptionen",
       "new": "Neuer Bereich",
-      "newTitle": "Neuer Bereich",
       "moveTo": "In Bereich verschieben",
       "remove": "Aus Bereich entfernen",
       "renameTitle": "Bereich umbenennen",
@@ -789,8 +703,7 @@
       "moveDown": "Nach unten",
       "delete": "Bereich löschen",
       "deleteTitle": "\"{{name}}\" löschen?",
-      "deleteMessage": "Die Räume darin kommen zurück in die normale Raumliste. Das gilt auch in anderen Apps mit Bereichen, z. B. Element.",
-      "failed": "Bereiche konnten nicht aktualisiert werden: {{error}}"
+      "deleteMessage": "Die Räume darin kommen zurück in die normale Raumliste."
     },
     "settingsTitle": "Raumeinstellungen",
     "info": {
@@ -799,11 +712,15 @@
       "changePicture": "Raumbild ändern"
     },
     "jumpToDate": {
-      "title": "Zu Datum springen",
       "date": "Datum",
       "jump": "Springen",
-      "notFound": "Keine Nachrichten um dieses Datum gefunden.",
-      "failed": "Sprung zu diesem Datum fehlgeschlagen: {{error}}"
+      "notFound": "Keine Nachrichten um dieses Datum gefunden."
+    },
+    "access": {
+      "invite": "Privat (nur auf Einladung)",
+      "spaceMembers": "Space-Mitglieder",
+      "knock": "Klopfen zum Beitreten",
+      "public": "Öffentlich"
     }
   },
   "developer": {
@@ -818,9 +735,7 @@
       "timelineEventNote": "Sendet ein nachrichtenartiges Ereignis in den Verlauf des Raums.",
       "sendEvent": "Eigenes Ereignis senden",
       "stateKey": "State-Key",
-      "sent": "Ereignis gesendet.",
-      "sendFailed": "Ereignis konnte nicht gesendet werden: {{error}}",
-      "loadFailed": "Raumstatus konnte nicht geladen werden: {{error}}"
+      "sent": "Ereignis gesendet."
     },
     "typeCount_one": "{{count}} Ereignistyp",
     "typeCount_other": "{{count}} Ereignistypen",
@@ -828,7 +743,6 @@
     "content": "Inhalt (JSON)",
     "notObject": "Der Inhalt muss ein JSON-Objekt sein.",
     "enable": "Entwicklermodus aktivieren",
-    "enableDescription": "Zeigt zusätzliche Debug-Informationen in der App an.",
     "accessToken": "Access Token",
     "accessTokenWarning": "Teile dein Access Token niemals, es gewährt vollständige Kontrolle über dein Konto.",
     "homeserverUrl": "Homeserver-URL",
@@ -836,8 +750,7 @@
       "title": "Kontodaten",
       "new": "Neue Kontodaten",
       "empty": "Noch keine Kontodaten.",
-      "saved": "Kontodaten gespeichert.",
-      "saveFailed": "Kontodaten konnten nicht gespeichert werden: {{error}}"
+      "saved": "Kontodaten gespeichert."
     }
   },
   "space": {
@@ -846,40 +759,31 @@
     "leave": "Space verlassen",
     "leaveConfirm": "Space \"{{name}}\" verlassen? Räume innerhalb des Spaces bleiben unberührt.",
     "removeRoom": "Aus Space entfernen",
-    "removeFailed": "Entfernen fehlgeschlagen: {{error}}",
     "addExistingRoom": "Vorhandenen Raum hinzufügen",
     "addExistingRoomSearchPlaceholder": "Räume durchsuchen...",
-    "addExistingRoomFailed": "Hinzufügen fehlgeschlagen: {{error}}",
     "addExistingRoomNoResults": "Keine passenden Räume gefunden",
     "addExistingRoomEmpty": "Keine Räume zum Hinzufügen",
-    "loadFailed": "Space konnte nicht geladen werden: {{error}}",
     "noPreview": "Keine Vorschau verfügbar. Tritt diesem Space bei, um seine Räume zu sehen.",
     "addExistingSubSpace": "Vorhandenen Space hinzufügen",
     "addExistingSubSpaceSearchPlaceholder": "Spaces durchsuchen...",
-    "addExistingSubSpaceFailed": "Hinzufügen fehlgeschlagen: {{error}}",
     "addExistingSubSpaceNoResults": "Keine passenden Spaces gefunden",
     "addExistingSubSpaceEmpty": "Keine Spaces zum Hinzufügen",
     "add": "Space hinzufügen",
     "create": {
       "title": "Space erstellen",
       "public": "Öffentlicher Space",
-      "publicNote": "Öffentliche Spaces sind auffindbar und jeder kann beitreten. Private Spaces erfordern eine Einladung.",
       "roomAddress": "Space-Adresse (optional)",
       "roomAddressPlaceholder": "#meinspace:server.org",
-      "failed": "Fehler beim Erstellen des Spaces: {{error}}",
-      "aliasCreateFailed": "Space erstellt, aber Adresse konnte nicht gesetzt werden: {{error}}",
       "titleInParent": "Unterraum in {{name}} erstellen",
       "starterRooms": "Mit Chat- und Sprachraum starten",
       "starterRoomsNote": "Fügt einen Chatraum „Allgemein“ und einen Sprachraum hinzu, denen alle im Space beitreten können. Ausschalten, um leer zu starten.",
       "starterChat": "Allgemein",
       "starterVoice": "Sprachraum",
       "accessInvite": "Privater Space (Nur mit Einladung)",
-      "accessPublicNote": "Alle können diesen Space finden und beitreten.",
       "access": "Wer kann diesem Space beitreten?"
     },
     "join": {
       "title": "Space oder Raum beitreten",
-      "titleShort": "Beitreten",
       "spaceId": "Adresse oder Link",
       "spaceIdPlaceholder": "#name:server.org, !id:server.org oder matrix.to-Link",
       "discoverSpaces": "Keinen Link? Öffentliche Spaces und Räume durchsuchen",
@@ -901,13 +805,10 @@
     "suggested": "Vorgeschlagen",
     "createSubspace": "Unterraum erstellen",
     "addExistingRooms": "Vorhandene Räume hinzufügen",
-    "swipeToRemoveHint": "Wische über einen Raum, um ihn aus dem Space zu entfernen.",
-    "notJoined": "Nicht beigetreten",
     "noOtherRooms": "Keine anderen Räume",
     "addRooms": "Räume hinzufügen",
     "newRoom": "Neuer Raum im Space",
     "settingsTitle": "Space-Einstellungen",
-    "addSpace": "Space hinzufügen",
     "addSpaceHint": "Fasse Räume für eine Community, ein Team oder ein Projekt zusammen.",
     "joinHint": "Füge einen Einladungslink oder die Adresse eines Space oder Raums ein.",
     "editProfile": "Profil für diesen Space bearbeiten"
@@ -963,8 +864,7 @@
       "kindDisclosed": "Offene Umfrage",
       "kindDisclosedDesc": "Ergebnisse sofort für alle sichtbar",
       "kindUndisclosed": "Geschlossene Umfrage",
-      "kindUndisclosedDesc": "Ergebnisse erst nach Ende der Umfrage sichtbar",
-      "sendFailed": "Umfrage konnte nicht gesendet werden: {{error}}"
+      "kindUndisclosedDesc": "Ergebnisse erst nach Ende der Umfrage sichtbar"
     },
     "location": {
       "share": "Standort teilen",
@@ -976,8 +876,7 @@
       "longitude": "Längengrad",
       "description": "Beschreibung (optional)",
       "descriptionPlaceholder": "Notiz hinzufügen...",
-      "send": "Standort senden",
-      "sendFailed": "Standort konnte nicht gesendet werden: {{error}}"
+      "send": "Standort senden"
     },
     "voice": {
       "record": "Sprachnachricht",
@@ -990,18 +889,12 @@
       "resume": "Aufnahme fortsetzen",
       "stop": "Aufnahme beenden",
       "cancel": "Aufnahme verwerfen",
-      "send": "Sprachnachricht senden",
-      "sendFailed": "Sprachnachricht konnte nicht gesendet werden: {{error}}",
-      "playFailed": "Aufnahme konnte nicht abgespielt werden: {{error}}"
+      "send": "Sprachnachricht senden"
     },
-    "favourites": "Favoriten",
     "noFavourites": "Noch keine Favoriten. Markiere ein GIF mit dem Stern, um es hier zu sehen.",
-    "addFavourite": "Zu Favoriten hinzufügen",
-    "removeFavourite": "Aus Favoriten entfernen",
     "favouritesFull": "Favoriten voll",
     "loadingStickers": "Sticker werden geladen...",
     "noStickers": "Keine Sticker",
-    "addImagesToYour": "Füge in Einstellungen > Emojis & Sticker Bilder zu deinem Paket hinzu.",
     "poweredByGiphy": "Bereitgestellt von GIPHY",
     "option": "Option {{index}}",
     "photosVideos": "Fotos & Videos",
@@ -1013,7 +906,8 @@
     "preparing": "Wird vorbereitet",
     "gifSendFailed": "Das GIF konnte nicht gesendet werden.",
     "customEmoji": "Eigene",
-    "camera": "Kamera"
+    "camera": "Kamera",
+    "noPackImagesHint": "Füge in Einstellungen > Emojis & Sticker Bilder zu deinem Paket hinzu."
   },
   "timeline": {
     "copyText": "Text kopieren",
@@ -1023,9 +917,6 @@
     "mediaSaved": "{{name}} gespeichert",
     "showInFolder": "Im Ordner zeigen",
     "imageCopied": "Bild kopiert",
-    "saveMediaFailed": "Datei konnte nicht gespeichert werden: {{error}}",
-    "copyImageFailed": "Bild konnte nicht kopiert werden: {{error}}",
-    "startDm": "Neue Direktnachricht beginnen",
     "startOfConversation": "Das ist der Anfang dieses Raums.",
     "startOfDm": "Das ist der Beginn deiner Unterhaltung mit {{name}}.",
     "dropToUploadRoom": "In {{name}} hochladen",
@@ -1043,10 +934,6 @@
     "stateEventChanged": "<name>{{name}}</name> hat {{type}} geändert.",
     "deleteMessage": "Nachricht löschen",
     "deleteMessageConfirm": "Diese Nachricht dauerhaft löschen? Dies kann nicht rückgängig gemacht werden.",
-    "deleteFailed": "Löschen fehlgeschlagen: {{error}}",
-    "reactFailed": "Reaktion fehlgeschlagen: {{error}}",
-    "reactFailedShort": "Reaktion fehlgeschlagen: {{error}}",
-    "sendFailed": "Senden fehlgeschlagen: {{error}}",
     "sendFailedGeneric": "Senden fehlgeschlagen",
     "roomMentionNotify": "Alle im Raum benachrichtigen",
     "uploadFailed": "Hochladen fehlgeschlagen: {{error}}",
@@ -1055,8 +942,6 @@
     "reportTitle": "Inhalt an deinen Homeserver-Administrator melden",
     "reportDesc": "Der Admin deines Homeservers erhält einen Verweis auf diese Nachricht. Ist der Raum verschlüsselt, kann er weder sie noch ihre Dateien lesen.",
     "reportReasonLabel": "Grund",
-    "reportFailed": "Melden fehlgeschlagen: {{error}}",
-    "editFailed": "Bearbeiten fehlgeschlagen: {{error}}",
     "editNotSent": "Diese Nachricht wurde noch nicht gesendet",
     "messageDeleted": "Nachricht gelöscht",
     "locationShared": "Standort geteilt",
@@ -1075,9 +960,7 @@
     "react": "Reagieren",
     "pin": "Anheften",
     "unpin": "Lösen",
-    "pinFailed": "Anheften fehlgeschlagen: {{error}}",
     "forward": "Weiterleiten",
-    "forwardFailed": "Weiterleiten fehlgeschlagen: {{error}}",
     "forwardPickerTitle": "Nachricht weiterleiten",
     "forwardSearchPlaceholder": "Räume und DMs durchsuchen...",
     "forwardHint": "Diesen Raum auswählen",
@@ -1088,7 +971,6 @@
     "readReceiptsOverflow": "Alle {{count}} Leser anzeigen",
     "viewSource": "Quelltext anzeigen",
     "viewSourceTitle": "Ereignisquelle",
-    "roomId": "Raum-ID",
     "eventId": "Ereignis-ID",
     "decryptedSource": "Entschlüsselte Ereignisquelle",
     "originalSource": "Originale Ereignisquelle",
@@ -1118,7 +1000,7 @@
       "ended": "Beendet",
       "end": "Umfrage beenden",
       "endConfirmMessage": "\"{{question}}\" beenden? Es können keine weiteren Stimmen abgegeben werden und die Ergebnisse werden für alle sichtbar.",
-      "endFailed": "Umfrage konnte nicht beendet werden: {{error}}"
+      "tapToVote": "Tippe auf eine Option, um abzustimmen"
     },
     "commands": {
       "me": {
@@ -1193,17 +1075,11 @@
     "verificationRequest": "Hat eine Identitätsverifizierung angefragt",
     "editing": "Nachricht bearbeiten",
     "typingMany": "Mehrere Personen schreiben...",
-    "summary": {
-      "image": "Bild",
-      "video": "Video"
-    },
     "showsRoomSettingsMembers": "Zeigt Raumeinstellungen, Mitglieder und angeheftete Nachrichten",
     "voiceCall": "Sprachanruf",
     "videoCall": "Videoanruf",
-    "reportMessage": "Nachricht melden?",
     "reportShort": "Melden",
     "reported": "Gemeldet",
-    "yourHomeserverSAdmins": "Die Admins deines Homeservers sehen diese Nachricht und den Grund.",
     "messageNotFound": "Diese Nachricht wurde nicht gefunden",
     "jumpToNewestNew": "Zur neuesten springen, {{count}} neu",
     "jumpToNewest": "Zur neuesten springen",
@@ -1215,13 +1091,10 @@
     "containsASpoilerTap": "Enthält einen Spoiler. Zum Anzeigen tippen.",
     "waitingForThisMessage": "Warte auf diese Nachricht. Das kann eine Weile dauern.",
     "linkCopied": "Link kopiert",
-    "oneTyping": "{{names}} schreibt...",
     "twoTyping": "{{names}} und {{names2}} schreiben...",
     "opensTheLink": "Öffnet den Link",
-    "location": "Standort",
-    "finalResultsVotes": "Endergebnis · {{totalVotes}} Stimmen",
-    "votes": "{{totalVotes}} Stimmen",
-    "tapAnOptionTo": "Tippe auf eine Option, um abzustimmen",
+    "finalResultsVotes_one": "Endergebnis · {{count}} Stimme",
+    "finalResultsVotes_other": "Endergebnis · {{count}} Stimmen",
     "originalMessage": "Ursprüngliche Nachricht",
     "seenBy": "Gesehen von {{count}}",
     "seenByTitle": "Gesehen von",
@@ -1231,7 +1104,6 @@
     "playVideo": "Video abspielen",
     "mediaLinksAndDocs": "Medien, Links und Dokumente",
     "noPhotosOrVideos": "Keine Fotos oder Videos",
-    "photo": "Foto",
     "noDocuments": "Keine Dokumente",
     "noLinks": "Keine Links",
     "pinImportantMessagesFrom": "Wichtige Nachrichten heftest du über ihr Menü (lange drücken) an.",
@@ -1239,7 +1111,6 @@
     "mediaTabDocs": "Dokumente",
     "mediaTabLinks": "Links",
     "allMedia": "Alle Medien",
-    "showInChat": "Im Chat anzeigen",
     "selectText": "Text auswählen",
     "openThread": "Thread öffnen",
     "pinnedEmpty": "Keine angehefteten Nachrichten.",
@@ -1283,9 +1154,7 @@
         "changedName_other": "haben den Namen {{count}}-mal geändert",
         "changedAvatar_one": "haben das Profilbild geändert",
         "changedAvatar_other": "haben das Profilbild {{count}}-mal geändert"
-      },
-      "expand": "Ausklappen",
-      "collapse": "Einklappen"
+      }
     },
     "preview": "Vorschau",
     "previewFailed": "Diese Datei konnte nicht geöffnet werden.",
@@ -1342,27 +1211,21 @@
     "incomingVoiceCall": "Eingehender Sprachanruf",
     "incomingVideoCall": "Eingehender Videoanruf",
     "incomingCallsChannel": "Eingehende Anrufe",
-    "moreParticipants": "{{count}} weitere",
     "watchTogether": {
-      "videoUnplayable": "Dieses Video kann hier nicht abgespielt werden.",
       "stopForEveryone": "Für alle beenden",
       "stopConfirm": "Watch Together für alle beenden?",
       "stopMessage": "Das beendet das Video und leert die Warteschlange für alle im Anruf.",
       "isWatching": "{{name}} schaut ein YouTube-Video",
-      "consentNote": "Beim Schauen wird das Video von YouTube geladen, das deine IP-Adresse sieht.",
       "pasteLink": "Link einfügen",
       "invalidLink": "Das sieht nicht nach einem YouTube- oder YouTube-Music-Link aus.",
-      "joinNote": "Alle im Anruf können mitmachen. YouTube sieht die IP-Adresse aller, die zuschauen.",
       "name": "Watch Together",
       "title": "YouTube gemeinsam ansehen",
       "linkLabel": "YouTube- oder YouTube-Music-Link",
       "start": "Starten",
-      "stop": "Video beenden",
-      "privacyNote": "Alle im Anruf können abspielen, pausieren oder überspringen. Die Wiedergabe läuft über YouTube (Google), das deine IP-Adresse und deine Auswahl sieht.",
+      "privacyNote": "Alle im Anruf können abspielen, pausieren oder überspringen. YouTube sieht die IP-Adresse aller, die zuschauen.",
       "unavailable": "Dieses Video kann hier nicht abgespielt werden. Eventuell ist das Einbetten nicht erlaubt.",
       "startedVideo": "{{name}} hat ein YouTube-Video gestartet",
       "openOnYouTube": "Auf YouTube öffnen",
-      "stopWatching": "Nicht mehr ansehen",
       "consentTitle": "Bevor du zusiehst",
       "consentBody": "Das Video wird von YouTube abgespielt. Beim Ansehen wird es von YouTubes Servern geladen. Dabei werden deine IP-Adresse, Geräte- und Browserdaten sowie das, was du ansiehst, an YouTube (Google) übertragen.",
       "playerUnavailable": "Der Player konnte nicht geladen werden. Versuch es später erneut oder öffne das Video auf YouTube.",
@@ -1370,14 +1233,12 @@
       "waitingFor": "Warte auf {{name}}...",
       "queue": {
         "title": "Warteschlange",
-        "skip": "Zum nächsten Video",
         "reorder": "Zum Sortieren ziehen",
         "playNow": "Jetzt abspielen",
         "playNext": "Als Nächstes abspielen",
         "remove": "Aus der Warteschlange entfernen",
         "addedBy": "Hinzugefügt von {{name}}",
         "addPlaceholder": "YouTube- oder YouTube-Music-Link einfügen",
-        "add": "Hinzufügen",
         "addedPlaylist_one": "{{count}} Video zur Warteschlange hinzugefügt.",
         "addedPlaylist_other": "{{count}} Videos zur Warteschlange hinzugefügt.",
         "addedSome_one": "{{count}} Video hinzugefügt, {{dropped}} passten nicht mehr in die Warteschlange.",
@@ -1395,15 +1256,9 @@
         "history": "Zuvor abgespielt ({{count}})",
         "playAgain": "Erneut abspielen"
       },
-      "play": "Abspielen",
-      "pause": "Pausieren",
       "next": "Weiter",
       "seek": "Wiedergabeposition",
-      "mute": "Stummschalten",
-      "unmute": "Stummschaltung aufheben",
-      "volume": "Lautstärke",
-      "previous": "Zurück",
-      "hide": "Ausblenden"
+      "previous": "Zurück"
     },
     "soundboard": {
       "title": "Soundboard",
@@ -1421,19 +1276,10 @@
         "sad_trombone": "Traurige Posaune"
       },
       "limits": "MP3, M4A oder WAV, bis 1 MB und 15 Sekunden.",
-      "preview": "Abspielen",
       "stopPreview": "Stoppen",
       "packs": {
-        "builtIn": "WizardChat",
         "mine": "Meine Sounds",
         "frequent": "Häufig verwendet"
-      },
-      "errors": {
-        "unsupported": "Diese Datei kann nicht verwendet werden. Wähle eine MP3-, M4A- oder WAV-Datei.",
-        "tooLarge": "Der Sound ist größer als 1 MB.",
-        "tooLong": "Der Sound ist länger als 15 Sekunden.",
-        "badShortcode": "Shortcodes dürfen nur Buchstaben, Zahlen, Bindestriche und Unterstriche enthalten (max. 100 Zeichen).",
-        "shortcodeTaken": "Dieser Shortcode wird bereits verwendet."
       },
       "noRoomSounds": "Keine Sounds in diesem Raum. Füge welche in den Raumeinstellungen hinzu.",
       "search": "Sounds durchsuchen",
@@ -1451,11 +1297,9 @@
     "waitingForThem": "Warte, bis die Person beitritt...",
     "callAgain": "Erneut anrufen",
     "inProgress": "Anruf läuft",
-    "noSfu": "Auf diesem Homeserver ist kein Anrufserver (LiveKit) eingerichtet, daher können integrierte Anrufe keine Verbindung herstellen.",
     "noSfuBackup": "Auf diesem Homeserver ist kein Anrufserver (LiveKit) eingerichtet. Bitte die Administration deines Homeservers, einen einzurichten, oder lege einen Ersatz-Anrufserver fest.",
     "unsupported": "Anrufe werden hier nicht unterstützt. Nutze stattdessen die Web-App.",
     "unsupportedEncryption": "Verschlüsselte Anrufe werden hier nicht unterstützt. Nutze stattdessen die Web-App.",
-    "handRaised": "Hand gehoben",
     "raiseHand": "Hand heben",
     "lowerHand": "Hand senken",
     "camera": "Kamera",
@@ -1471,15 +1315,12 @@
     "ownScreenHidden": "Die Vorschau deiner Bildschirmübertragung ist ausgeblendet",
     "homeserverUnsupported": "Dein Homeserver unterstützt keine MatrixRTC Anrufe. Bitte die Administration deines Homeservers, sie zu aktivieren, oder lege einen Ersatz-Anrufserver fest.",
     "setCallServer": "Anrufserver festlegen",
-    "startFailed": "Der Anruf konnte nicht gestartet werden: {{error}}",
     "errorAuth": "Der Anrufserver hat den Zutritt verweigert",
     "errorConnection": "Der Anrufserver ist nicht erreichbar",
     "errorMembership": "Dein Homeserver hat den Beitritt zum Anruf nicht angenommen",
     "reconnecting": "Verbindung zum Anruf wird wiederhergestellt...",
     "replaced": "Du bist dem Anruf in einem anderen Fenster beigetreten, deshalb wurde er hier beendet.",
     "removed": "Du wurdest aus dem Anruf entfernt.",
-    "micFailed": "Dein Mikrofon konnte nicht eingeschaltet werden: {{error}}",
-    "cameraFailed": "Deine Kamera konnte nicht eingeschaltet werden: {{error}}",
     "inputDevice": "Eingabegerät",
     "outputDevice": "Ausgabegerät",
     "noDevices": "Keine Geräte gefunden",
@@ -1507,14 +1348,12 @@
     "hideVideo": "Video ausblenden",
     "showVideo": "Video einblenden",
     "keyMissing": "Warte auf Schlüssel",
-    "keyMissingHint": "Der Verschlüsselungsschlüssel dieser Person ist noch nicht angekommen, daher können Ton und Video nicht entschlüsselt werden. Meist kommt er nach ein paar Sekunden. Falls nicht, kann die Person dem Anruf erneut beitreten.",
+    "keyMissingHint": "Warte auf den Verschlüsselungsschlüssel dieser Person. Kommt er nicht bald an, kann sie dem Anruf erneut beitreten.",
     "keyMissingSelfHint": "Dein Verschlüsselungsschlüssel ist noch nicht bereit, daher können andere dich nicht hören oder sehen. Tritt dem Anruf erneut bei, wenn das nicht nach ein paar Sekunden verschwindet.",
     "joining": "Anruf wird beigetreten ...",
     "joiningSlow": "Beitritt dauert - der Server antwortet langsam",
     "videoHiddenForYou": "Video für dich ausgeblendet",
     "joinVoice": "Sprachraum beitreten",
-    "inCallCount_one": "{{count}} im Anruf",
-    "inCallCount_other": "{{count}} im Anruf",
     "leave": "Anruf verlassen",
     "isCalling": "{{name}} ruft an",
     "failed": "Der Anruf ist fehlgeschlagen: {{error}}",
@@ -1546,7 +1385,8 @@
     "talking": "Du sprichst…",
     "frontCamera": "Frontkamera",
     "backCamera": "Rückkamera",
-    "systemDefault": "Systemstandard"
+    "systemDefault": "Systemstandard",
+    "inCallCount": "{{count}} im Anruf"
   },
   "attachment": {
     "uploading": "Wird hochgeladen",
@@ -1573,18 +1413,11 @@
     "previous": "Vorheriges Bild",
     "next": "Nächstes Bild"
   },
-  "voiceMessagePlayer": {
-    "play": "Abspielen",
-    "pause": "Pausieren"
-  },
   "time": {
     "justNow": "gerade eben",
-    "minutesAgo_one": "vor {{count}} Min.",
-    "minutesAgo_other": "vor {{count}} Min.",
-    "hoursAgo_one": "vor {{count}} Std.",
-    "hoursAgo_other": "vor {{count}} Std.",
-    "daysAgo_one": "vor {{count}} Tg.",
-    "daysAgo_other": "vor {{count}} Tg."
+    "minutesAgo": "vor {{count}} Min.",
+    "hoursAgo": "vor {{count}} Std.",
+    "daysAgo": "vor {{count}} Tg."
   },
   "calendar": {
     "previousMonth": "Vorheriger Monat",
@@ -1603,25 +1436,20 @@
     "threadReplied": "{{name}} hat in einem Thread geantwortet",
     "mentionedYou": "{{name}} hat dich erwähnt",
     "youWereMentioned": "Du wurdest erwähnt",
-    "youWereMentionedTimes": "Du wurdest {{count}}-mal erwähnt",
-    "failedToAcceptInvite": "Einladung konnte nicht angenommen werden: {{error}}",
-    "failedToDeclineInvite": "Einladung konnte nicht abgelehnt werden: {{error}}"
+    "youWereMentionedTimes": "Du wurdest {{count}}-mal erwähnt"
   },
   "invite": {
     "inviteTo": "Einladen zu {{name}}",
-    "title": "Einladen",
     "hint": "Klicke auf einen Nutzer oder gib dessen ID oben ein und drücke Einladen",
     "userId": "Benutzer-ID",
     "userIdPlaceholder": "@nutzer:dein.server.org",
     "recent": "Kürzlich",
     "directory": "Verzeichnis",
     "invitedTo": "{{id}} in {{name}} eingeladen",
-    "inviteFailed": "Einladung fehlgeschlagen: {{error}}",
     "inviteBlocked": "{{id}} nimmt keine Einladungen an.",
     "unknownInviter": "jemandem",
     "newInvite": "Neue Einladung",
     "receivedInviteSimple": "{{user}} hat dich in einen Raum eingeladen",
-    "declineFailed": "Ablehnen fehlgeschlagen: {{error}}",
     "joinRequired": "Tritt diesem Raum bei, um diese Funktion zu nutzen."
   },
   "settings": {
@@ -1657,12 +1485,10 @@
       "emailAdded": "E-Mail hinzugefügt",
       "checkEmail": "Wir haben dir einen Code per E-Mail geschickt. Gib ihn unten ein.",
       "validationCode": "Bestätigungscode",
-      "verify": "Bestätigen",
       "noEmails": "Keine E-Mail-Adressen hinzugefügt.",
       "removeEmail": "E-Mail entfernen",
       "removeEmailConfirm": "{{email}} aus deinem Konto entfernen?",
       "emailRemoved": "E-Mail entfernt",
-      "removeEmailFailed": "E-Mail konnte nicht entfernt werden: {{error}}",
       "deactivateAccount": "Konto löschen",
       "deactivateConfirm": "Dadurch wird dein Konto dauerhaft gelöscht. Du verlässt alle Räume, kannst dich nicht mehr anmelden und deine Benutzer-ID kann nie wieder verwendet werden. Das kann nicht rückgängig gemacht werden.",
       "eraseData": "Meine Nachrichten auch vor später Beitretenden verbergen",
@@ -1678,7 +1504,6 @@
       "messageLayout": "Nachrichtenlayout",
       "textSize": "Textgröße",
       "density": "Nachrichtenabstand",
-      "densityCompact": "Kompakt",
       "densityDefault": "Standard",
       "densitySpacious": "Großzügig",
       "uiDensity": "UI-Dichte",
@@ -1710,13 +1535,11 @@
       "chatBackgroundPattern": "Muster",
       "chatBackgroundPreview": "Vorschau",
       "chatBackgroundHint": "Zum Zoomen zusammenziehen oder zum Verschieben ziehen",
-      "chatBackgroundSaveFailed": "Foto konnte nicht gespeichert werden: {{error}}",
       "avatarPlaceholderHat": "Zauberhut",
       "avatarPlaceholderLetter": "Buchstabe",
       "groupImages": "Bilder zu Galerien zusammenfassen",
       "groupImagesNote": "Nacheinander gesendete Bilder werden zusammen in einem Raster angezeigt.",
       "prettifyLinks": "Links kürzen",
-      "prettifyLinksNote": "Zeige Links als saubere Domainnamen anstatt vollständige URLs.",
       "markdown": "Markdown aktivieren",
       "markdownNote": "Beginne Nachrichten mit /plain, um sie ohne Markdown zu senden.",
       "showRoomAvatars": "Raum-Avatare anzeigen",
@@ -1739,7 +1562,6 @@
       "importTheme": "Theme importieren",
       "importThemeFailed": "Diese Datei ist kein WizardChat-Theme.",
       "largeEmoji": "Große Emojis",
-      "largeEmojiNote": "Nachrichten, die nur aus Emojis bestehen, größer anzeigen.",
       "emoticonsToEmoji": "Emoticons in Emojis umwandeln",
       "emoticonsToEmojiNote": "Ersetzt Text wie :) oder <3 beim Senden durch Emojis.",
       "alwaysShowTime": "Uhrzeit immer anzeigen",
@@ -1748,12 +1570,10 @@
       "chat": "Chat",
       "interface": "Oberfläche",
       "showLastMessage": "Nachrichtenvorschau anzeigen",
-      "showLastMessageNote": "Zeigt die neueste Nachricht unter dem Namen jedes Raums.",
       "mergeHomeAndDms": "Direktnachrichten in Home anzeigen",
       "navigation": "Navigation",
       "navigationTabs": "Tab-Leiste",
       "navigationSidebar": "Seitenleiste",
-      "spacesSidebar": "Spaces als Seitenleiste anzeigen",
       "appLayout": "App-Layout",
       "messages": "Nachrichten",
       "showInChat": "Im Chat anzeigen",
@@ -1773,12 +1593,11 @@
     "accessibility": {
       "title": "Barrierefreiheit",
       "reducedMotion": "Bewegung reduzieren",
-      "reducedMotionNote": "Schaltet Animationen und Übergänge ab.",
       "reducedMotionSystem": "Systemeinstellung",
       "reducedMotionOn": "An",
-      "reducedMotionOff": "Aus",
       "autoplayGifs": "GIFs und animierte Sticker automatisch abspielen",
-      "autoplayGifsNote": "Wenn deaktiviert, werden GIFs und animierte Sticker als Standbild angezeigt und erst beim Überfahren mit der Maus abgespielt."
+      "autoplayGifsNote": "Wenn deaktiviert, werden GIFs und animierte Sticker als Standbild angezeigt und erst beim Überfahren mit der Maus abgespielt.",
+      "autoplayGifsNoteMobile": "Wenn deaktiviert, werden GIFs und animierte Sticker als Standbild angezeigt und abgespielt, solange du sie gedrückt hältst."
     },
     "privacy": {
       "title": "Datenschutz",
@@ -1788,9 +1607,7 @@
       "typingIndicators": "Schreibindikatoren",
       "typingIndicatorsNote": "Anzeigen, wenn andere schreiben, und deinen Schreibstatus senden.",
       "sendReadReceipts": "Lesebestätigungen",
-      "sendReadReceiptsNote": "Anzeigen, wenn andere Nachrichten gelesen haben, und anderen zeigen, wenn du ihre gelesen hast.",
       "linkPreviews": "Linkvorschauen",
-      "linkPreviewsOff": "Aus",
       "linkPreviewsUnencrypted": "Nur unverschlüsselte Räume",
       "linkPreviewsAll": "Alle Räume",
       "linkPreviewsNote": "Zeigt eine Vorschau für Links. Mit „Alle Räume“ kann dein Homeserver die Links sehen, die du in verschlüsselten Räumen sendest.",
@@ -1800,21 +1617,20 @@
       "mediaVisibilityPrivate": "Nur in privaten Räumen",
       "mediaVisibilityNever": "Immer ausblenden",
       "stripPhotoMetadata": "Foto-Metadaten entfernen",
-      "stripPhotoMetadataNote": "Entfernt Standort, Kamera und Datum aus Fotos, bevor sie gesendet werden. Das Foto selbst bleibt unverändert.",
+      "stripPhotoMetadataNote": "Entfernt Standort, Kamera und Datum aus Fotos, bevor sie gesendet werden.",
       "compressImages": "Bilder komprimieren",
-      "compressImagesNote": "Verkleinert große Bilder vor dem Senden. Uploads werden schneller und kleiner, bei etwas geringerer Qualität.",
+      "compressImagesNote": "Verkleinert große Bilder vor dem Senden.",
       "other": "Andere",
       "blockInvites": "Alle Einladungen blockieren",
       "blockInvitesNote": "Niemand kann dich in Räume einladen oder DMs mit dir starten. Dein Homeserver lehnt die Einladungen ab.",
-      "blockInvitesFailed": "Einladungsblockierung konnte nicht geändert werden: {{error}}",
       "readReceiptsNote": "Zeige anderen, wenn du ihre Nachrichten gelesen hast.",
       "streamerMode": "Streamer-Modus",
       "streamerModeNote": "Blendet deine E-Mail-Adressen, Sitzungsdetails und ignorierten Personen aus.",
       "streamerModeAlways": "Immer an",
       "streamerModeScreenshare": "Während ich meinen Bildschirm teile",
-      "streamerModeOff": "Aus",
       "ignoredUsersHidden_one": "{{count}} ignorierte Person, im Streamer-Modus ausgeblendet",
-      "ignoredUsersHidden_other": "{{count}} ignorierte Personen, im Streamer-Modus ausgeblendet"
+      "ignoredUsersHidden_other": "{{count}} ignorierte Personen, im Streamer-Modus ausgeblendet",
+      "streamerModeHidden": "Im Streamer-Modus ausgeblendet. Zum Anzeigen klicken"
     },
     "language": {
       "title": "Sprache & Zeit",
@@ -1831,12 +1647,9 @@
       "title": "Benachrichtigungen",
       "deviceLabel": "Auf diesem Gerät",
       "notificationSounds": "Benachrichtigungstöne",
-      "notificationSoundsNote": "Ton abspielen, wenn eine Benachrichtigung eintrifft.",
       "notificationBanners": "Benachrichtigungsbanner",
-      "notificationBannersNote": "Desktop-Benachrichtigungen anzeigen.",
       "messagesLabel": "Nachrichten",
       "silentChannel": "Stille Nachrichten",
-      "dms": "Direktnachrichten",
       "rooms": "Räume",
       "otherEventsLabel": "Andere Ereignisse",
       "userMention": "Deine Benutzer-ID erwähnen",
@@ -1847,14 +1660,12 @@
         "on": "Leise benachrichtigen",
         "noisy": "Laut benachrichtigen"
       },
-      "levelHint": "Deaktivieren: keine Benachrichtigung.\nLeise benachrichtigen: Benachrichtigung ohne Ton.\nLaut benachrichtigen: Benachrichtigung mit Ton.",
       "keywordsLabel": "Schlüsselwörter",
       "keywordsNote": "Werde benachrichtigt, wenn eine Nachricht eines deiner Schlüsselwörter enthält, auch ohne @Erwähnung.",
       "addKeyword": "Schlüsselwort hinzufügen",
       "keywordPlaceholder": "Schlüsselwort hinzufügen ...",
       "noKeywords": "Noch keine Schlüsselwörter.",
       "keywordExists": "Dieses Schlüsselwort ist bereits gesetzt.",
-      "bannerNote": "Zeige ein Banner, wenn eine Nachricht eintrifft.",
       "systemDisabledIos": "Benachrichtigungen für WizardChat sind in der iOS-Einstellungen-App ausgeschaltet.",
       "systemDisabledAndroid": "Benachrichtigungen für WizardChat sind in den Android-Einstellungen ausgeschaltet.",
       "fullScreenCallsAndroid": "WizardChat kann eingehende Anrufe nicht im Vollbild oder auf dem Sperrbildschirm zeigen. Erlaube Vollbild-Benachrichtigungen dafür in den Android-Einstellungen.",
@@ -1887,7 +1698,6 @@
       "pushToTalkKey": "Push-to-Talk-Taste",
       "noKey": "Keine Taste festgelegt",
       "pushToTalkBrowserHint": "Push-to-Talk funktioniert nur, solange dieser Browser-Tab im Fokus ist. Lade die Desktop-App für systemweites Push-to-Talk herunter.",
-      "pushToTalkPermission": "Systemweites Push-to-Talk braucht die Berechtigung, Tastatur- und Mauseingaben zu überwachen. Bis dahin funktioniert es nur, solange WizardChat im Fokus ist.",
       "pushToTalkGrant": "Berechtigung erteilen",
       "keybindsHint": "Die Tastenkürzel für Push-to-Talk, Stummschalten und Taubschalten legst du unter Tastenkürzel fest.",
       "openKeybinds": "Tastenkürzel öffnen",
@@ -1905,10 +1715,6 @@
         "raiseHand": "Hand gehoben",
         "reaction": "Reaktion",
         "watchTogether": "Watch Together gestartet"
-      },
-      "soundboard": {
-        "title": "Soundboard",
-        "volume": "Soundboard-Lautstärke"
       },
       "pictureInPicture": "Bild-in-Bild (experimentell)",
       "pictureInPictureNote": "Zeigt einen Anruf in einem kleinen Fenster, wenn du die App verlässt.",
@@ -1931,7 +1737,6 @@
       "favoritePacksNote": "Wähle Emoji- und Sticker-Packs aus deinen Räumen, um sie in jedem Raum zu verwenden.",
       "selectPacks": "Packs auswählen",
       "noFavoritePacks": "Noch keine Favoriten-Packs.",
-      "removeFavorite": "Aus Favoriten entfernen",
       "noPacksFound": "Keine Packs gefunden.",
       "imageCount_one": "{{count}} Bild",
       "imageCount_other": "{{count}} Bilder",
@@ -1944,7 +1749,6 @@
       "groupComposer": "Eingabefeld",
       "voiceRoom": "Sprachraum",
       "searchGlobal": "Räume und Nachrichten durchsuchen...",
-      "searchInRoom": "Im Raum suchen",
       "close": "Dialog oder Kontextmenü schließen",
       "newLine": "Neue Zeile",
       "inlineCode": "Inline-Code",
@@ -1972,14 +1776,13 @@
       "changeShortcut": "Tastenkürzel für {{name}} ändern",
       "mouseButton": "Maustaste {{n}}",
       "alsoUsedFor": "Auch für {{name}} belegt.",
-      "mouseOnlyFocused": "Maustasten funktionieren hier nur, solange WizardChat im Fokus ist. Um diese auch in anderen Apps zu nutzen, belege die Maustaste in deinen Maus-Einstellungen oder der Maus-App mit einer Taste und lege stattdessen diese Taste fest.",
+      "mouseOnlyFocused": "Maustasten funktionieren hier nur, solange WizardChat im Fokus ist.",
       "keyOnlyFocused": "Funktioniert nur, solange WizardChat im Fokus ist, da dein Desktop dieses Tastenkürzel in anderen Apps nicht zulässt.",
       "needsPermission": "Funktioniert nur, solange WizardChat im Fokus ist, bis du erlaubst, Tastatur- und Mauseingaben zu überwachen."
     },
     "keyBackup": {
       "couldNotGenerateKey": "Konnte Wiederherstellungsschlüssel nicht generieren (encodedPrivateKey fehlt)",
       "setupSuccess": "Schlüssel-Backup eingerichtet",
-      "setupFailed": "Einrichtung fehlgeschlagen: {{error}}",
       "crossSigningFailed": "Cross-Signing-Einrichtung fehlgeschlagen: {{error}}. Das Schlüssel-Backup ist weiterhin aktiv, aber andere Geräte vertrauen diesem nicht automatisch.",
       "uiaTitle": "Identität bestätigen",
       "uiaDescription": "Gib dein Kontopasswort ein, damit deine anderen Geräte diesem automatisch vertrauen.",
@@ -1998,26 +1801,20 @@
     },
     "sessions": {
       "title": "Sitzungen",
-      "loadSessionsFailed": "Sitzungen konnten nicht geladen werden: {{error}}",
-      "startVerificationFailed": "Verifizierung konnte nicht gestartet werden: {{error}}",
       "incorrectPassword": "Falsches Passwort oder Sitzungsentfernung fehlgeschlagen.",
       "sessionRemoved": "Sitzung \"{{name}}\" entfernt.",
       "removeSession": "Sitzung entfernen",
       "removeSessionConfirm": "Sitzung \"{{name}}\" entfernen? Dieses Gerät wird dauerhaft abgemeldet.",
-      "devicesDescription": "Verwalte deine angemeldeten Geräte. Verifiziere bekannte Sitzungen und entferne unbekannte.",
+      "devicesDescription": "Verifiziere bekannte Sitzungen und entferne unbekannte.",
       "noSessionsFound": "Keine Sitzungen gefunden.",
       "yourDevices": "Deine Geräte",
       "otherDevices": "Andere Geräte",
       "currentDevice": "Aktuelles Gerät",
       "unverified": "Nicht verifiziert",
-      "verify": "Verifizieren",
       "sessionNotSupported": "Dein Homeserver unterstützt das Entfernen von Sitzungen von diesem Client aus nicht. Verwende die Kontoverwaltungsseite deines Homeservers.",
-      "removeSessionFailed": "Fehler beim Entfernen der Sitzung: {{error}}",
       "renameSessionHint": "Sitzungsnamen sind für die Personen sichtbar, mit denen du kommunizierst.",
-      "renameSessionFailed": "Fehler beim Umbenennen der Sitzung: {{error}}",
       "lastActivity": "Letzte Aktivität:",
       "deviceId": "Geräte-ID:",
-      "ipAddress": "IP-Adresse:",
       "sessionId": "Sitzungs-ID",
       "lastSeenIp": "IP-Adresse",
       "lastSeen": "Zuletzt aktiv",
@@ -2025,14 +1822,11 @@
       "hideDetails": "Details ausblenden",
       "accountManagementOpened": "Kontoverwaltung wird in einem neuen Tab geöffnet. Schließe die Löschung dort ab und kehre dann zurück.",
       "authRequired": "Authentifizierung erforderlich",
-      "authRequiredDesc": "Dein Homeserver verlangt, dass du deine Identität verifizierst, bevor \"{{name}}\" entfernt wird.",
       "passwordPlaceholder": "Dein Passwort",
       "confirmRemove": "Entfernen bestätigen",
       "ssoCancelled": "Die Anmeldung wurde abgebrochen oder das Fenster geschlossen. Versuche es erneut.",
       "authMethodUnsupported": "Dein Homeserver verlangt eine Authentifizierungsmethode, die hier nicht unterstützt wird.",
-      "verifyThisSession": "Diese Sitzung ist noch nicht verifiziert und kann daher nicht alle deine verschlüsselten Nachrichten lesen. Verifiziere sie:",
-      "cannotVerifyThisSession": "Diese Sitzung ist nicht verifiziert, und es gibt kein anderes verifiziertes Gerät und keinen Wiederherstellungsschlüssel dafür. Setze deine Verschlüsselung im Tab Verschlüsselung zurück, um neu zu starten.",
-      "removeConfirm": "Sitzung \"{{id}}\" entfernen? Dieses Gerät wird dauerhaft abgemeldet."
+      "verifyThisSession": "Diese Sitzung ist noch nicht verifiziert und kann daher nicht alle deine verschlüsselten Nachrichten lesen. Verifiziere sie:"
     },
     "about": {
       "title": "Über",
@@ -2050,20 +1844,15 @@
       "creditSound": "von {{author}} auf Freesound, CC0 1.0 (gemeinfrei).",
       "openLogs": "Protokolle öffnen",
       "downloadLogs": "Protokolle herunterladen",
-      "logsOpenFailed": "Protokolle konnten nicht geöffnet werden: {{error}}",
       "shareLogs": "Protokolle teilen"
     },
     "encryption": {
       "title": "Verschlüsselung",
       "reset": "Verschlüsselung zurücksetzen",
       "resetNote": "Nur, wenn du keinen Zugriff mehr auf deine anderen Sitzungen und deinen Wiederherstellungsschlüssel hast. Deine anderen Sitzungen werden dann unverifiziert, und ältere verschlüsselte Nachrichten sind eventuell nicht mehr lesbar.",
-      "resetButton": "Verschlüsselung zurücksetzen",
-      "endToEnd": "Ende-zu-Ende-Verschlüsselung",
       "active": "Aktiv",
-      "activeNote": "Deine Verschlüsselungsidentität ist eingerichtet.",
-      "notSetUpNote": "Richte die Verschlüsselung ein, um deine Identität und deinen Wiederherstellungsschlüssel zu erstellen, damit deine Nachrichten auf allen Geräten lesbar bleiben.",
       "excludeInsecure": "Unsichere Sitzungen ausschließen",
-      "excludeInsecureNote": "Wenn aktiv, werden verschlüsselte Nachrichten nicht mit unverifizierten Sitzungen geteilt, und Nachrichten von unverifizierten Sitzungen werden als Fehler angezeigt. Mit Personen, die ihre Sitzungen nicht verifiziert haben, kannst du dann eventuell nicht schreiben.",
+      "excludeInsecureNote": "Verschlüsselte Nachrichten nicht mit unverifizierten Sitzungen teilen und Nachrichten von ihnen als Fehler anzeigen.",
       "excludeInsecureReload": "Die Änderung wird nach einem Neuladen wirksam.",
       "setUpRecoveryKey": "Wiederherstellungsschlüssel einrichten",
       "recoveryKey": "Wiederherstellungsschlüssel",
@@ -2078,21 +1867,16 @@
     },
     "search": "Einstellungen durchsuchen",
     "soundboard": {
-      "title": "Soundboard",
-      "favoritePacks": "Favoriten-Packs",
       "favoritePacksNote": "Wähle Sound-Packs aus deinen Räumen, um sie in jedem Anruf zu verwenden.",
-      "defaultPack": "Standard-Pack",
       "defaultPackNote": "Dein persönliches Pack ist in jedem Anruf verfügbar."
     },
     "desktop": {
       "title": "Desktop-App",
       "launchAtLogin": "Beim Anmelden öffnen",
-      "launchAtLoginNote": "Startet WizardChat, wenn du dich an deinem Computer anmeldest.",
       "startMinimized": "Minimiert starten",
       "startMinimizedNote": "Wenn WizardChat beim Anmelden startet, bleibt es im Tray, statt das Fenster zu zeigen.",
       "closeToTray": "In den Tray schließen",
       "closeToTrayNote": "Beim Schließen des Fensters läuft WizardChat im Tray weiter, damit du weiter Nachrichten und Anrufe bekommst. Beenden kannst du es über das Tray-Symbol.",
-      "saveFailed": "Die Einstellung konnte nicht gespeichert werden: {{error}}",
       "trayOpen": "WizardChat öffnen",
       "trayQuit": "WizardChat beenden",
       "trayInCall": "Im Anruf: {{room}}",
@@ -2134,19 +1918,16 @@
       "skipConfirmBody": "Diese Sitzung kann keine neuen verschlüsselten Nachrichten lesen. Du kannst diese Sitzung später in den Einstellungen verifizieren.",
       "skipConfirm": "Trotzdem überspringen",
       "verified": "Diese Sitzung ist jetzt verifiziert.",
-      "invalidKey": "Dieser Wiederherstellungsschlüssel passt nicht zu deinem Konto.",
-      "noIdentityBackup": "Deine Identität ist nicht mit einem Wiederherstellungsschlüssel gespeichert. Verifiziere mit einem anderen Gerät oder setze deine Identität zurück.",
-      "failed": "Verifizierung fehlgeschlagen: {{error}}",
-      "backupOnly": "Der Verlauf wird wiederhergestellt, aber deine Identität ist nicht mit diesem Wiederherstellungsschlüssel gespeichert. Verifiziere mit einem anderen Gerät oder setze deine Identität zurück.",
+      "noIdentityBackup": "Deine Identität ist nicht mit diesem Wiederherstellungsschlüssel gespeichert. Verifiziere mit einem anderen Gerät oder setze deine Identität zurück.",
       "noWayToVerify": "Es gibt kein anderes verifiziertes Gerät und keinen Wiederherstellungsschlüssel, daher kann diese Sitzung nicht verifiziert werden. Setze deine Verschlüsselung zurück, um neu zu starten; alte verschlüsselte Nachrichten sind dann eventuell nicht mehr lesbar.",
       "resetAndSetUp": "Zurücksetzen und Verschlüsselung einrichten"
     },
     "identityWarning": {
       "reset": "Die Identität von {{name}} wurde zurückgesetzt.",
       "verifiedReset": "Die verifizierte Identität von {{name}} wurde zurückgesetzt. Nachrichten können erst gesendet werden, wenn du die Verifizierung zurückziehst.",
-      "withdraw": "Verifizierung zurückziehen",
-      "failed": "Identität konnte nicht aktualisiert werden: {{error}}"
-    }
+      "withdraw": "Verifizierung zurückziehen"
+    },
+    "unlockHint": "Nutze ein anderes Gerät oder deinen Wiederherstellungsschlüssel, um verschlüsselte Nachrichten zu lesen."
   },
   "titleBar": {
     "search": "Räume und Nachrichten durchsuchen...",
@@ -2178,7 +1959,6 @@
     "roomHint": "Finde Nachrichten, Dateien und Personen in diesem Raum.",
     "thisRoom": "Diesen Raum durchsuchen",
     "searchingOlder": "Ältere Nachrichten werden durchsucht...",
-    "roomsAndDms": "Räume und Direktnachrichten",
     "encryptedRoomsHint": "Verschlüsselte Räume kann der Server nicht durchsuchen. Nutze stattdessen die Suche in den Raumeinstellungen."
   },
   "explore": {
@@ -2203,19 +1983,15 @@
     "joined": "Beigetreten",
     "knock": "Zutritt anfragen",
     "knocking": "Angefragt",
-    "knockFailed": "Anfrage fehlgeschlagen: {{error}}",
     "knockBody": "Ein Admin muss deine Anfrage genehmigen, bevor du beitreten kannst.",
     "prevPage": "Zurück",
     "nextPage": "Weiter",
     "pageOf": "Seite {{page}}",
     "noResults": "Keine Räume gefunden",
-    "noResultsBody": "Versuche einen anderen Suchbegriff oder ändere den Filter.",
     "emptyTitle": "Communities entdecken",
     "emptyBody": "Gib oben eine Serveradresse ein, um öffentliche Räume und Spaces zu durchsuchen.",
-    "fetchError": "Räume konnten nicht geladen werden: {{error}}",
     "filterLabel": "Filter",
-    "tryADifferentSearch": "Versuche einen anderen Suchbegriff.",
-    "memberCount": "{{count}} Mitglieder"
+    "noResultsHint": "Versuche einen anderen Suchbegriff."
   },
   "getApps": {
     "title": "Apps herunterladen",
@@ -2223,7 +1999,6 @@
     "desktop": "Desktop",
     "mobile": "Mobil",
     "yourSystem": "Dein System",
-    "download": "Herunterladen",
     "installed": "Installiert · v{{version}}",
     "appleSilicon": "Apple Silicon",
     "intel": "Intel",
@@ -2242,7 +2017,13 @@
     "web": "Web",
     "webNote": "Nutze WizardChat in jedem Browser, ohne Installation.",
     "openWeb": "Im Browser öffnen",
-    "allReleases": "Alle Versionen"
+    "allReleases": "Alle Versionen",
+    "phone": {
+      "title": "Hol dir die WizardChat-App",
+      "body": "Die Web-App funktioniert nicht auf Handys. Lade dir stattdessen die WizardChat-App für dein Handy herunter.",
+      "getApp": "App herunterladen",
+      "allDownloads": "Alle Downloads"
+    }
   },
   "banner": {
     "incomingVerification": "Eingehende Verifizierungsanfrage",
@@ -2262,7 +2043,7 @@
   },
   "profile": {
     "unignoreReloadTitle": "Neu laden, um die Nachrichten anzuzeigen?",
-    "unignoreReloadBody": "Nachrichten von {{name}}, die während des Ignorierens ausgeblendet waren, erscheinen erst nach einem vollständigen Neuladen wieder. Das kann einen Moment dauern.",
+    "unignoreReloadBody": "Nachrichten von {{name}}, die während des Ignorierens ausgeblendet waren, erscheinen erst nach einem vollständigen Neuladen wieder.",
     "message": "Nachricht",
     "viewFullScreen": "Vollbild anzeigen",
     "removeBanner": "Banner entfernen",
@@ -2274,15 +2055,12 @@
     "removeMessagesConfirmButton_one": "{{count}} Nachricht entfernen",
     "removeMessagesConfirmButton_other": "{{count}} Nachrichten entfernen",
     "noMessagesToRemove": "Keine Nachrichten zum Entfernen vorhanden",
-    "removeMessagesFailed": "Nachrichten konnten nicht entfernt werden: {{error}}",
     "ignoreUser": "Ignorieren",
     "unignoreUser": "Nicht mehr ignorieren",
     "ignoreUserConfirmTitle": "{{name}} ignorieren",
     "ignoreUserConfirmBody": "Alle Nachrichten und Einladungen dieses Benutzers werden ausgeblendet.",
     "unignoreUserConfirmTitle": "{{name}} nicht mehr ignorieren",
     "unignoreUserConfirmBody": "Du wirst wieder Nachrichten und Einladungen von diesem Benutzer erhalten.",
-    "ignoreFailed": "Benutzer konnte nicht ignoriert werden: {{error}}",
-    "verifyUserFailed": "Verifizierung konnte nicht gestartet werden: {{error}}",
     "copyId": "Nutzer-ID kopieren",
     "mutualRooms_one": "{{count}} gemeinsamer Raum",
     "mutualRooms_other": "{{count}} gemeinsame Räume",
@@ -2291,13 +2069,7 @@
     "addPronouns": "Pronomen hinzufügen",
     "pronounsPlaceholder": "sie/ihr",
     "reportUser": "Nutzer melden",
-    "reportUserTitle": "Nutzer melden?",
-    "reportUserDesc": "Die Admins deines Homeservers sehen diesen Nutzer und den Grund.",
-    "reportUserSuccess": "Nutzer gemeldet",
-    "reportUserFailed": "Nutzer konnte nicht gemeldet werden: {{error}}"
-  },
-  "update": {
-    "action": "WizardChat aktualisieren"
+    "reportUserSuccess": "Nutzer gemeldet"
   },
   "presence": {
     "changeStatus": "Status ändern",
@@ -2332,7 +2104,6 @@
     "whatsUp": "Was gibt's?",
     "placeholder": "Mittagspause, voll im Flow, ...",
     "clearAfter": "Entfernen nach",
-    "clearToday": "Heute",
     "clearHours_one": "{{count}} Stunde",
     "clearHours_other": "{{count}} Stunden",
     "clearMinutes_one": "{{count}} Minute",
@@ -2346,13 +2117,8 @@
   "link": {
     "startDmTitle": "Unterhaltung starten?",
     "startDmMessage": "Direktnachricht mit {{user}} starten?",
-    "startDm": "Chat starten",
-    "failed": "Link konnte nicht geöffnet werden: {{error}}",
     "messageIn": "Nachricht in {{room}}",
     "message": "Nachricht"
-  },
-  "app": {
-    "name": "WizardChat"
   },
   "share": {
     "sentTo": "An {{room}} gesendet",
@@ -2376,8 +2142,6 @@
     "title": "Theme anpassen",
     "name": "Name",
     "appearance": "Darstellung",
-    "dark": "Dunkel",
-    "light": "Hell",
     "colors": "Farben",
     "colorNumber": "Farbe {{number}}",
     "hex": "Hex-Farbe",
@@ -2392,13 +2156,7 @@
     "backToSettings": "Zurück zu den Einstellungen",
     "export": "Theme exportieren"
   },
-  "streamerMode": {
-    "hidden": "Im Streamer-Modus ausgeblendet. Zum Anzeigen klicken"
-  },
   "roomPreview": {
-    "open": "Öffnen",
-    "accept": "Annehmen",
-    "decline": "Ablehnen",
     "declineAndBlock": "Ablehnen und blockieren",
     "declineInvite": "Einladung ablehnen",
     "declineIgnore": "Nutzer ignorieren",
@@ -2407,16 +2165,35 @@
     "spaceRooms": "Räume in diesem Space",
     "noRooms": "Noch keine sichtbaren Räume",
     "noPreview": "Für diesen Raum gibt es keine Vorschau. Du kannst trotzdem versuchen beizutreten.",
-    "joinRulePublic": "Öffentlich",
     "joinRuleInvite": "Nur mit Einladung",
     "joinRuleKnock": "Beitritt anfragen",
-    "joinRuleRestricted": "Space-Mitglieder",
     "directMessage": "Direktnachricht",
     "alreadyJoined": "Du bist Mitglied",
     "declined": "Einladung abgelehnt",
     "noMutualRooms": "Ihr habt keine gemeinsamen Räume",
-    "reportsFailed": "Nutzer und Raum konnten nicht gemeldet werden: {{error}}",
     "memberCount_one": "{{count}} Mitglied",
     "memberCount_other": "{{count}} Mitglieder"
+  },
+  "media": {
+    "image": "Foto",
+    "video": "Video",
+    "audio": "Audio",
+    "voice": "Sprachnachricht",
+    "file": "Datei",
+    "sticker": "Sticker",
+    "poll": "Umfrage: {{question}}",
+    "location": "Standort"
+  },
+  "packs": {
+    "create": "Pack erstellen",
+    "name": "Pack-Name",
+    "delete": "Pack löschen",
+    "errors": {
+      "unsupported": "Diese Datei kann nicht verwendet werden. Wähle eine MP3-, M4A- oder WAV-Datei.",
+      "tooLarge": "Der Sound ist größer als 1 MB.",
+      "tooLong": "Der Sound ist länger als 15 Sekunden.",
+      "badShortcode": "Shortcodes dürfen nur Buchstaben, Zahlen, Bindestriche und Unterstriche enthalten (max. 100 Zeichen).",
+      "shortcodeTaken": "Dieser Shortcode wird bereits verwendet."
+    }
   }
 }

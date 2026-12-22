@@ -41,7 +41,7 @@ export function EditWidgetModal({ widget, onClose, onSave }: Props) {
       setError(
         errorCode(err) === 'invalidWidgetLink'
           ? t('room.widgets.invalidUrl')
-          : t('room.settings.widgets.widgetSaveFailed', { error: getErrorMessage(err) })
+          : t('common.error', { error: getErrorMessage(err) })
       );
     } finally {
       setSaving(false);

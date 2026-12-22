@@ -132,9 +132,7 @@ export function Sessions() {
 
       setDevices(entries);
     } catch (err) {
-      toastRef.current.error(
-        t('settings.sessions.loadSessionsFailed', { error: getErrorMessage(err) })
-      );
+      toastRef.current.error(t('common.error', { error: getErrorMessage(err) }));
     } finally {
       setLoading(false);
     }
@@ -208,7 +206,7 @@ export function Sessions() {
     } catch (err) {
       const message = isSsoCancelled(err)
         ? t('settings.sessions.ssoCancelled')
-        : t('settings.sessions.removeSessionFailed', { error: getErrorMessage(err) });
+        : t('common.error', { error: getErrorMessage(err) });
       toastRef.current.error(message);
     } finally {
       setUiaSubmitting(false);
@@ -297,9 +295,7 @@ export function Sessions() {
         await client.renameDevice(deviceId, trimmed);
         await loadDevicesRef.current();
       } catch (err) {
-        toastRef.current.error(
-          t('settings.sessions.renameSessionFailed', { error: getErrorMessage(err) })
-        );
+        toastRef.current.error(t('common.error', { error: getErrorMessage(err) }));
       } finally {
         setActionLoading(null);
       }
@@ -319,9 +315,7 @@ export function Sessions() {
           if (status.state === 'done') loadDevicesRef.current();
         });
       } catch (err) {
-        toastRef.current.error(
-          t('settings.sessions.startVerificationFailed', { error: getErrorMessage(err) })
-        );
+        toastRef.current.error(t('common.error', { error: getErrorMessage(err) }));
       } finally {
         setActionLoading(null);
       }
@@ -366,7 +360,7 @@ export function Sessions() {
                         <p className={css.verifyHint}>
                           {canVerify
                             ? t('settings.sessions.verifyThisSession')
-                            : t('settings.sessions.cannotVerifyThisSession')}
+                            : t('verification.session.noWayToVerify')}
                         </p>
                         <div className={css.verifyActions}>
                           {hasOtherVerifiedSession && (

@@ -121,7 +121,7 @@ export function LocationShareModal({
       onReplySent?.();
       handleClose();
     } catch (err) {
-      toast.error(t('composer.location.sendFailed', { error: getErrorMessage(err) }));
+      toast.error(t('common.error', { error: getErrorMessage(err) }));
     } finally {
       setSending(false);
     }

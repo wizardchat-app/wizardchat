@@ -191,7 +191,7 @@ struct GlobalSearchResults: View {
         let spaces = Array(spaces.prefix(8))
         List {
             if !rooms.isEmpty {
-                Section(String(localized: "search.roomsAndDms")) {
+                Section(String(localized: "search.global.roomsAndDms")) {
                     ForEach(rooms) { room in
                         Button { openRoom(room.id, notifier: notifier) } label: { roomRow(room) }
                             .buttonStyle(.plain)

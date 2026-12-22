@@ -44,7 +44,7 @@ export function RoomSearchField() {
       <input
         ref={inputRef}
         className={css.input}
-        placeholder={t('room.header.searchMessages')}
+        placeholder={t('search.title')}
         value={roomSearch.query}
         onChange={(e) => setRoomSearch({ ...roomSearch, query: e.target.value })}
         onKeyDown={(e) => {

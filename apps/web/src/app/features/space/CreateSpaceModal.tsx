@@ -116,7 +116,7 @@ export function CreateSpaceModal() {
           await client.addRoomAlias(newRoomId, aliasToSet);
           await client.setCanonicalAlias(newRoomId, aliasToSet, []);
         } catch (aliasErr) {
-          toast.error(t('space.create.aliasCreateFailed', { error: getErrorMessage(aliasErr) }));
+          toast.error(t('room.create.aliasCreateFailed', { error: getErrorMessage(aliasErr) }));
         }
       }
 
@@ -134,14 +134,14 @@ export function CreateSpaceModal() {
               access: 'restricted',
             });
           } catch (roomErr) {
-            toast.error(t('room.create.failed', { error: getErrorMessage(roomErr) }));
+            toast.error(t('common.error', { error: getErrorMessage(roomErr) }));
           }
         }
       }
 
       resetAndClose();
     } catch (err) {
-      toast.error(t('space.create.failed', { error: getErrorMessage(err) }));
+      toast.error(t('common.error', { error: getErrorMessage(err) }));
     } finally {
       setCreateLoading(false);
     }
@@ -202,7 +202,7 @@ export function CreateSpaceModal() {
               {t('common.back')}
             </Button>
             <Button variant="primary" onClick={handleJoin} disabled={!canJoin}>
-              {t('space.join.titleShort')}
+              {t('common.join')}
             </Button>
           </>
         ) : null
@@ -267,7 +267,7 @@ export function CreateSpaceModal() {
           />
           <ToggleRow
             label={t('space.create.public')}
-            description={t('space.create.publicNote')}
+            description={t('room.create.accessPublicNote')}
             checked={isPublic}
             onChange={(v) => {
               setIsPublic(v);

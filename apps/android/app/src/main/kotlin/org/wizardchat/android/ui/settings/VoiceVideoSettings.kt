@@ -298,9 +298,9 @@ internal fun CallServerSection() {
 @Composable
 internal fun SoundboardSettingsSection() {
     var volume by remember { mutableFloatStateOf(Soundboard.volume) }
-    SettingsSection(tr("settings.voiceVideo.soundboard.title")) {
+    SettingsSection(tr("call.soundboard.title")) {
         Column(Modifier.padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space4)) {
-            Text(tr("settings.voiceVideo.soundboard.volume"), style = wizardFont(WZ.FontSize.lg), color = theme.textPrimary)
+            Text(tr("call.soundboard.volume"), style = wizardFont(WZ.FontSize.lg), color = theme.textPrimary)
             Slider(
                 value = volume,
                 onValueChange = { volume = it },

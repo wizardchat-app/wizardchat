@@ -265,7 +265,7 @@ export function SoundboardPanel({ session, onClose }: { session: CallMedia; onCl
                             className={pickerCss.emptyLink}
                             onClick={openRoomSettings}
                           >
-                            {t('room.settings.sounds.title')}
+                            {t('call.soundboard.title')}
                           </button>
                         }
                       >

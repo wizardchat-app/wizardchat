@@ -75,7 +75,7 @@ export function ProfileSettings() {
     try {
       await task();
     } catch (err) {
-      toast.error(t('common.saveFailed', { error: getErrorMessage(err) }));
+      toast.error(t('common.error', { error: getErrorMessage(err) }));
     }
   };
 

@@ -26,8 +26,8 @@ const SHARED: SettingsIndexEntry<SpaceSettingsTab>[] = [
   ['general', 'room.settings.security.access'],
   ['members', 'room.settings.members.searchMembers'],
   ['permissions', 'room.settings.roles.addRole', 'room.settings.roles.description'],
-  ['emojis', 'room.settings.emojis.createPack', 'room.settings.emojis.description'],
-  ['sounds', 'room.settings.sounds.createPack', 'room.settings.sounds.description'],
+  ['emojis', 'packs.create', 'room.settings.emojis.description'],
+  ['sounds', 'packs.create', 'room.settings.sounds.description'],
 ];
 
 export const ROOM_SETTINGS_INDEX: SettingsIndexEntry<RoomSettingsTab>[] = [

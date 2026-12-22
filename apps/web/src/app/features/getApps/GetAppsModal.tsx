@@ -45,7 +45,7 @@ const DESKTOP: {
     platform: 'windows',
     name: 'Windows',
     Icon: WindowsLogoIcon,
-    variants: [{ asset: 'windows', labelKey: 'getApps.download' }],
+    variants: [{ asset: 'windows', labelKey: 'common.download' }],
   },
   {
     platform: 'mac',
@@ -108,7 +108,7 @@ function DownloadButton({
     return (
       <ExternalButton href={link(variants[0].asset)} primary={primary}>
         <DownloadSimpleIcon size={16} />
-        {t('getApps.download')}
+        {t('common.download')}
       </ExternalButton>
     );
   }
@@ -124,7 +124,7 @@ function DownloadButton({
         onClick={() => setOpen((o) => !o)}
       >
         <DownloadSimpleIcon size={16} />
-        {t('getApps.download')}
+        {t('common.download')}
         <CaretDownIcon size={12} weight="bold" />
       </button>
       <Popover

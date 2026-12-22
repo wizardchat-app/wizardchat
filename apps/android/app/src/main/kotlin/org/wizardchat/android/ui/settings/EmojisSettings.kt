@@ -121,7 +121,7 @@ internal fun EmojisSettings(onBack: () -> Unit) {
             pack = content
             ImagePacks.forget()
         } catch (failure: Exception) {
-            error = L10n.format("common.saveFailed", failure.text)
+            error = L10n.format("common.error", failure.text)
         }
     }
 
@@ -137,7 +137,7 @@ internal fun EmojisSettings(onBack: () -> Unit) {
             }
             reload()
         } catch (failure: Exception) {
-            error = L10n.format("common.saveFailed", failure.text)
+            error = L10n.format("common.error", failure.text)
         }
     }
 
@@ -231,7 +231,7 @@ internal fun EmojisSettings(onBack: () -> Unit) {
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    IconAction("star", tr("settings.emojisStickers.removeFavorite"), PhWeight.fill, theme.accent) {
+                    IconAction("star", tr("room.removeFavourite"), PhWeight.fill, theme.accent) {
                         scope.launch { setFavorite(favorite.roomId, favorite.stateKey, false) }
                     }
                 }
@@ -258,7 +258,7 @@ internal fun EmojisSettings(onBack: () -> Unit) {
             tr("room.settings.emojis.shortcode"),
             shortcode,
             { shortcode = it },
-            tr("room.settings.emojis.shortcodePlaceholder"),
+            tr("room.settings.emojis.shortcode"),
             tr("common.add"),
             onConfirm = { addImage() },
             onDismiss = { namingImage = false },

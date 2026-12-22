@@ -15,11 +15,11 @@ import { useRoomPreview, type PreviewFinish, type RoomPreviewState } from './use
 import * as css from './RoomPreview.css';
 
 const JOIN_RULE_KEY: Record<string, string> = {
-  public: 'roomPreview.joinRulePublic',
+  public: 'room.access.public',
   invite: 'roomPreview.joinRuleInvite',
   knock: 'roomPreview.joinRuleKnock',
   knock_restricted: 'roomPreview.joinRuleKnock',
-  restricted: 'roomPreview.joinRuleRestricted',
+  restricted: 'room.access.spaceMembers',
 };
 
 const NAME_SLOT = '\u0000';
@@ -103,7 +103,7 @@ function PreviewBody({ state }: { state: RoomPreviewState }) {
               {joinRuleKey && <span className={css.chip}>{t(joinRuleKey)}</span>}
               {state.memberCount > 0 && (
                 <span className={css.chip}>
-                  {t('explore.memberCount', { count: state.memberCount })}
+                  {t('roomPreview.memberCount', { count: state.memberCount })}
                 </span>
               )}
             </div>
@@ -148,7 +148,7 @@ function PreviewBody({ state }: { state: RoomPreviewState }) {
                     </span>
                     {child.memberCount > 0 && (
                       <span className={css.childMeta}>
-                        {t('explore.memberCount', { count: child.memberCount })}
+                        {t('roomPreview.memberCount', { count: child.memberCount })}
                       </span>
                     )}
                   </div>
@@ -195,7 +195,7 @@ function DeclineBlockDialog({ state, onClose }: { state: RoomPreviewState; onClo
         <div className={css.declineOption}>
           <span className={css.declineOptionText}>
             <span className={css.declineOptionTitle}>{t('profile.reportUser')}</span>
-            <span className={css.declineOptionDesc}>{t('profile.reportUserDesc')}</span>
+            <span className={css.declineOptionDesc}>{t('room.reportRoomDesc')}</span>
           </span>
           <Toggle
             checked={reportUser}
@@ -254,7 +254,7 @@ function PreviewActions({ state }: { state: RoomPreviewState }) {
       <div className={css.actions}>
         <p className={css.hint}>{t('roomPreview.alreadyJoined')}</p>
         <Button fullWidth onClick={state.open}>
-          {t('roomPreview.open')}
+          {t('common.open')}
         </Button>
       </div>
     );
@@ -270,7 +270,7 @@ function PreviewActions({ state }: { state: RoomPreviewState }) {
           disabled={!!state.busy}
           onClick={state.accept}
         >
-          {t('roomPreview.accept')}
+          {t('common.accept')}
         </Button>
         <Button
           variant="secondary"
@@ -279,7 +279,7 @@ function PreviewActions({ state }: { state: RoomPreviewState }) {
           disabled={!!state.busy}
           onClick={state.decline}
         >
-          {t('roomPreview.decline')}
+          {t('common.decline')}
         </Button>
         {state.inviter && (
           <Button

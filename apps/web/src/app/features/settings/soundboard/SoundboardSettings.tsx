@@ -31,7 +31,7 @@ function DefaultPack({ onEdit }: { onEdit: (pack: SoundPack) => void }) {
   const first = pack?.sounds[0];
   return (
     <div className={panelCss.section}>
-      <h3 className={panelCss.sectionTitle}>{t('settings.soundboard.defaultPack')}</h3>
+      <h3 className={panelCss.sectionTitle}>{t('settings.emojisStickers.defaultPack')}</h3>
       <p className={panelCss.settingNote} style={{ marginBottom: 12 }}>
         {t('settings.soundboard.defaultPackNote')}
       </p>
@@ -193,7 +193,7 @@ function FavoritePacks() {
       invalidateSoundPacks(client);
     } catch (error) {
       set(!everywhere);
-      toast.error(t('common.saveFailed', { error: getErrorMessage(error) }));
+      toast.error(t('common.error', { error: getErrorMessage(error) }));
     }
   };
 
@@ -203,7 +203,7 @@ function FavoritePacks() {
     <div className={panelCss.section}>
       <div className={css.headerRow}>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <h3 className={panelCss.sectionTitle}>{t('settings.soundboard.favoritePacks')}</h3>
+          <h3 className={panelCss.sectionTitle}>{t('settings.emojisStickers.favoritePacks')}</h3>
           <p className={panelCss.settingNote} style={{ marginBottom: 4 }}>
             {t('settings.soundboard.favoritePacksNote')}
           </p>
@@ -234,8 +234,8 @@ function FavoritePacks() {
                   <IconButton
                     size="sm"
                     onClick={() => void toggle(pack)}
-                    aria-label={t('settings.emojisStickers.removeFavorite')}
-                    tooltip={t('settings.emojisStickers.removeFavorite')}
+                    aria-label={t('room.removeFavourite')}
+                    tooltip={t('room.removeFavourite')}
                   >
                     <XIcon size={16} />
                   </IconButton>
@@ -258,7 +258,7 @@ export function SoundboardSettings() {
   if (editing) {
     return (
       <div>
-        <h2 className={panelCss.panelTitle}>{t('settings.soundboard.title')}</h2>
+        <h2 className={panelCss.panelTitle}>{t('call.soundboard.title')}</h2>
         <SoundPackEditor
           client={client}
           pack={editing}
@@ -276,7 +276,7 @@ export function SoundboardSettings() {
 
   return (
     <div>
-      <h2 className={panelCss.panelTitle}>{t('settings.soundboard.title')}</h2>
+      <h2 className={panelCss.panelTitle}>{t('call.soundboard.title')}</h2>
       <DefaultPack key={revision} onEdit={setEditing} />
       <div className={panelCss.divider} />
       <FavoritePacks />

@@ -287,7 +287,7 @@ private struct MediaViewerContent: View {
                         }
                         if let showInChat = actions?.showInChat {
                             Button { close { showInChat(entry) } } label: {
-                                Label(String(localized: "timeline.showInChat"), image: "ph-chat-circle-regular")
+                                Label(String(localized: "settings.appearance.showInChat"), image: "ph-chat-circle-regular")
                             }
                         }
                     }
@@ -590,7 +590,7 @@ private struct StripThumb: View {
                   let source = item.isVideo ? item.media.thumbnail : (item.media.thumbnail ?? item.media.source) else { return }
             image = await mediaLoader.image(for: source, thumbnailSize: 300, animated: false)
         }
-        .accessibilityLabel(item.isVideo ? String(localized: "timeline.summary.video") : String(localized: "timeline.photo"))
+        .accessibilityLabel(item.isVideo ? String(localized: "media.video") : String(localized: "media.image"))
         .accessibilityAddTraits(isCurrent ? .isSelected : [])
     }
 }

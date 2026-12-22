@@ -7,7 +7,7 @@ extension Soundboard {
     static func title(_ pack: SoundPack) -> String {
         switch pack.source {
         case .frequent: String(localized: "call.soundboard.packs.frequent")
-        case .builtIn: String(localized: "call.soundboard.packs.builtIn")
+        case .builtIn: "WizardChat"
         case .mine: String(localized: "call.soundboard.packs.mine")
         default: pack.name ?? ""
         }
@@ -30,9 +30,9 @@ extension Soundboard {
         guard let error = error as? WizardError, error.code == "invalidSound" else {
             return error.localizedDescription
         }
-        let key = "call.soundboard.errors.\(error.message)"
+        let key = "packs.errors.\(error.message)"
         let text = Bundle.main.localizedString(forKey: key, value: nil, table: nil)
-        return text == key ? String(localized: "call.soundboard.errors.unsupported") : text
+        return text == key ? String(localized: "packs.errors.unsupported") : text
     }
 }
 
@@ -96,7 +96,7 @@ struct SoundPackEditorView: View {
         ThemedForm {
             if canEdit {
                 Section(String(localized: "room.settings.emojis.pack")) {
-                    TextField(String(localized: "room.settings.emojis.packName"), text: $name,
+                    TextField(String(localized: "packs.name"), text: $name,
                               prompt: Text(String(localized: "room.settings.sounds.packNamePlaceholder")))
                     TextField(String(localized: "room.settings.emojis.attribution"), text: $attribution,
                               prompt: Text(String(localized: "room.settings.emojis.attributionPlaceholder")))
@@ -130,7 +130,7 @@ struct SoundPackEditorView: View {
             if canEdit, onDelete != nil {
                 Section {
                     Button(role: .destructive) { confirmDelete = true } label: {
-                        Label(String(localized: "room.settings.sounds.deletePack"), image: "ph-trash-regular").foregroundStyle(theme.danger)
+                        Label(String(localized: "packs.delete"), image: "ph-trash-regular").foregroundStyle(theme.danger)
                     }
                 }
             }
@@ -163,7 +163,7 @@ struct SoundPackEditorView: View {
         }
         .confirmationDialog(L10n.format("room.settings.sounds.deletePackConfirm", name.isEmpty ? title : name),
                             isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button(String(localized: "room.settings.sounds.deletePack"), role: .destructive) {
+            Button(String(localized: "packs.delete"), role: .destructive) {
                 Task {
                     await onDelete?()
                     dismiss()
@@ -202,7 +202,7 @@ struct SoundPackEditorView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(String(localized: previewing == sound.url ? "call.soundboard.stopPreview" : "call.soundboard.preview"))
+            .accessibilityLabel(String(localized: previewing == sound.url ? "call.soundboard.stopPreview" : "common.play"))
         }
     }
 
@@ -234,7 +234,7 @@ struct SoundPackEditorView: View {
             defer { uploading = false }
             for url in urls {
                 guard let picked = readSound(url) else {
-                    error = String(localized: "call.soundboard.errors.unsupported")
+                    error = String(localized: "packs.errors.unsupported")
                     continue
                 }
                 do {
@@ -316,7 +316,7 @@ struct SoundboardSettings: View {
                     }
                 }
             } header: {
-                Text(String(localized: "settings.soundboard.defaultPack")).foregroundStyle(theme.textMuted)
+                Text(String(localized: "settings.emojisStickers.defaultPack")).foregroundStyle(theme.textMuted)
             } footer: {
                 Text(String(localized: "settings.soundboard.defaultPackNote")).foregroundStyle(theme.textMuted)
             }
@@ -338,14 +338,14 @@ struct SoundboardSettings: View {
                         Spacer()
                         Button { toggle(pack) } label: { Image("ph-star-fill") }
                             .foregroundStyle(theme.accent)
-                            .accessibilityLabel(String(localized: "settings.emojisStickers.removeFavorite"))
+                            .accessibilityLabel(String(localized: "room.removeFavourite"))
                     }
                 }
                 Button { showSelectPacks = true } label: {
                     Label(String(localized: "settings.emojisStickers.selectPacks"), image: "ph-plus-regular")
                 }
             } header: {
-                Text(String(localized: "settings.soundboard.favoritePacks")).foregroundStyle(theme.textMuted)
+                Text(String(localized: "settings.emojisStickers.favoritePacks")).foregroundStyle(theme.textMuted)
             } footer: {
                 Text(String(localized: "settings.soundboard.favoritePacksNote")).foregroundStyle(theme.textMuted)
             }
@@ -354,7 +354,7 @@ struct SoundboardSettings: View {
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
         .background(theme.groupedBackground.ignoresSafeArea())
-        .navigationTitle(String(localized: "settings.soundboard.title"))
+        .navigationTitle(String(localized: "call.soundboard.title"))
         .navigationBarTitleDisplayMode(.inline)
         .tint(theme.control)
         .task {
@@ -465,7 +465,7 @@ struct RoomSoundPacksView: View {
                 }
                 if data?.canEdit == true {
                     Button { showNewPack = true } label: {
-                        Label(String(localized: "room.settings.sounds.createPack"), image: "ph-plus-regular")
+                        Label(String(localized: "packs.create"), image: "ph-plus-regular")
                     }
                 }
             } footer: {
@@ -480,11 +480,11 @@ struct RoomSoundPacksView: View {
                 ContentUnavailableView(String(localized: "room.settings.sounds.noPacks"), image: "ph-vinyl-record-regular")
             }
         }
-        .navigationTitle(String(localized: "room.settings.sounds.title"))
+        .navigationTitle(String(localized: "call.soundboard.title"))
         .navigationBarTitleDisplayMode(.inline)
         .tint(theme.control)
         .task { await load() }
-        .alert(String(localized: "room.settings.sounds.createPack"), isPresented: $showNewPack) {
+        .alert(String(localized: "packs.create"), isPresented: $showNewPack) {
             TextField(String(localized: "room.settings.sounds.packNamePlaceholder"), text: $newPackName)
             Button(String(localized: "common.create")) { Task { await create() } }
             Button(String(localized: "common.cancel"), role: .cancel) { newPackName = "" }
@@ -508,7 +508,7 @@ struct RoomSoundPacksView: View {
             error = nil
         } catch {
             soundboardEnabled = previous
-            self.error = L10n.format("common.saveFailed", error.localizedDescription)
+            self.error = L10n.format("common.error", error.localizedDescription)
         }
     }
 
@@ -520,7 +520,7 @@ struct RoomSoundPacksView: View {
             _ = try await client.createSoundPack(roomId: roomId, name: name)
             error = nil
         } catch {
-            self.error = L10n.format("room.settings.sounds.createFailed", error.localizedDescription)
+            self.error = L10n.format("common.error", error.localizedDescription)
         }
         await load()
     }

@@ -15,17 +15,16 @@ struct NotificationSettingsPage: View {
     @State private var bannersDenied = false
 
     var body: some View {
-        SettingsPage(title: "room.notifications.title") {
-            SettingsSection(title: "settings.notifications.deviceLabel", note: "settings.notifications.notificationSoundsNote") {
+        SettingsPage(title: "settings.notifications.title") {
+            SettingsSection(title: "settings.notifications.deviceLabel") {
                 ToggleRow(label: "settings.notifications.notificationSounds", isOn: $prefs.notificationSounds)
             }
-            SettingsSection(note: "settings.notifications.bannerNote",
-                            status: bannersDenied ? (String(localized: "settings.notifications.systemDisabledIos"), true) : nil) {
+            SettingsSection(status: bannersDenied ? (String(localized: "settings.notifications.systemDisabledIos"), true) : nil) {
                 ToggleRow(label: "settings.notifications.notificationBanners", isOn: $prefs.notificationBanners)
             }
 
             if let rules {
-                SettingsSection(title: "room.settings.permissions.groups.messages", note: "settings.notifications.levelHint") {
+                SettingsSection(title: "room.settings.permissions.groups.messages") {
                     levelRow("room.dm.directMessages", .directChats, rules.directChats)
                     SettingsDivider()
                     levelRow("settings.notifications.rooms", .groupChats, rules.groupChats)

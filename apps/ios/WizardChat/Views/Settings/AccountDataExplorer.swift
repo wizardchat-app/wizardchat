@@ -113,7 +113,7 @@ private struct AccountDataEditor: View {
             await onSaved()
             if type == nil { dismiss() }
         } catch {
-            status = (L10n.format("developer.accountData.saveFailed", error.localizedDescription), true)
+            status = (L10n.format("common.error", error.localizedDescription), true)
         }
     }
 

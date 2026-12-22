@@ -78,7 +78,7 @@ export function ReplyMediaThumb({
   }
 
   const text = isVoice
-    ? t('nav.preview.voice')
+    ? t('media.voice')
     : isImage || isVideo
       ? ((media && getMediaCaption(media)) ?? '')
       : isSticker

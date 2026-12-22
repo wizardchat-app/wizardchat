@@ -152,7 +152,7 @@ function TileMenu({ state }: { state: WatchState }) {
             }}
           >
             <EyeSlashIcon size={16} />
-            <span className={menuCss.menuItemLabel}>{t('call.watchTogether.stopWatching')}</span>
+            <span className={menuCss.menuItemLabel}>{t('call.stopWatching')}</span>
             <span className={menuCss.menuItemSpacer} />
           </button>
           <button
@@ -356,7 +356,7 @@ function WatchMini({ state, watching, startedByName, onSelect }: MiniProps) {
           />
         )}
         {!watching && (
-          <Tooltip content={t('call.watchTogether.hide')}>
+          <Tooltip content={t('common.hide')}>
             <button
               type="button"
               className={tileCss.miniPlayButton}
@@ -365,7 +365,7 @@ function WatchMini({ state, watching, startedByName, onSelect }: MiniProps) {
                 e.stopPropagation();
                 setInviteHidden(true);
               }}
-              aria-label={t('call.watchTogether.hide')}
+              aria-label={t('common.hide')}
             >
               <MinusIcon size={12} weight="bold" />
             </button>

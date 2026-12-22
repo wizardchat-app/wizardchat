@@ -88,10 +88,10 @@ class EncryptionSetupState {
                 if (failure.code == "passwordRequired") {
                     askPassword = true
                 } else if (!cancelled) {
-                    error = L10n.format("settings.keyBackup.setupFailed", failure.message)
+                    error = L10n.format("common.error", failure.message)
                 }
             } catch (failure: Exception) {
-                if (!cancelled) error = L10n.format("settings.keyBackup.setupFailed", failure.message ?: failure.toString())
+                if (!cancelled) error = L10n.format("common.error", failure.message ?: failure.toString())
             } finally {
                 busy = false
                 approvalUrl = null
@@ -331,7 +331,7 @@ private fun ColumnScope.VerifyContent(state: EncryptionSetupState) {
     if (confirmReset) {
         ConfirmDialog(
             tr("verification.setupOverwritesTitle"),
-            tr("settings.encryption.resetButton"),
+            tr("settings.encryption.reset"),
             { state.run(session, scope) },
             { confirmReset = false },
             message = tr("verification.setupOverwritesConfirm"),

@@ -254,7 +254,7 @@ private fun ShareScreen(
         ) {
             CloseButton(onCancel)
             Text(
-                tr("app.name"),
+                "WizardChat",
                 Modifier.weight(1f),
                 style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold),
                 color = theme.textPrimary,

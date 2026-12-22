@@ -58,7 +58,7 @@ export function SoundsPanel({ client, roomId }: { client: WizardClient; roomId: 
       await client.setStateEvent(roomId, SOUNDBOARD_SETTINGS_EVENT, '', { enabled });
     } catch (err) {
       setPendingEnabled(null);
-      toast.error(t('common.saveFailed', { error: getErrorMessage(err) }));
+      toast.error(t('common.error', { error: getErrorMessage(err) }));
     } finally {
       setSavingEnabled(false);
     }
@@ -78,7 +78,7 @@ export function SoundsPanel({ client, roomId }: { client: WizardClient; roomId: 
       const created = next.packs.find((pack) => pack.stateKey === key);
       if (created) setEditing(created);
     } catch (err) {
-      toast.error(t('room.settings.sounds.createFailed', { error: getErrorMessage(err) }));
+      toast.error(t('common.error', { error: getErrorMessage(err) }));
     } finally {
       setCreating(false);
     }
@@ -86,7 +86,7 @@ export function SoundsPanel({ client, roomId }: { client: WizardClient; roomId: 
 
   const handleDelete = async (pack: SoundPack) => {
     const ok = await confirmDialog({
-      title: t('room.settings.sounds.deletePack'),
+      title: t('packs.delete'),
       message: t('room.settings.sounds.deletePackConfirm', { name: pack.name }),
       danger: true,
     });
@@ -96,14 +96,14 @@ export function SoundsPanel({ client, roomId }: { client: WizardClient; roomId: 
       invalidateSoundPacks(client);
       void reload();
     } catch (err) {
-      toast.error(t('common.saveFailed', { error: getErrorMessage(err) }));
+      toast.error(t('common.error', { error: getErrorMessage(err) }));
     }
   };
 
   if (editing) {
     return (
       <div>
-        <h2 className={panelCss.panelTitle}>{t('room.settings.sounds.title')}</h2>
+        <h2 className={panelCss.panelTitle}>{t('call.soundboard.title')}</h2>
         <SoundPackEditor
           client={client}
           pack={editing}
@@ -128,7 +128,7 @@ export function SoundsPanel({ client, roomId }: { client: WizardClient; roomId: 
 
   return (
     <div>
-      <h2 className={panelCss.panelTitle}>{t('room.settings.sounds.title')}</h2>
+      <h2 className={panelCss.panelTitle}>{t('call.soundboard.title')}</h2>
       <p className={panelCss.settingNote} style={{ marginBottom: 16 }}>
         {t('room.settings.sounds.description')}
       </p>
@@ -144,7 +144,7 @@ export function SoundsPanel({ client, roomId }: { client: WizardClient; roomId: 
 
       <Button variant="primary" onClick={() => setCreateModalOpen(true)} disabled={!canManage}>
         <PlusIcon size={16} className={panelCss.iconBefore} />
-        {t('room.settings.sounds.createPack')}
+        {t('packs.create')}
       </Button>
 
       <div className={panelCss.divider} />
@@ -210,7 +210,7 @@ export function SoundsPanel({ client, roomId }: { client: WizardClient; roomId: 
           setCreateModalOpen(false);
           setNewPackName('');
         }}
-        title={t('room.settings.sounds.createPack')}
+        title={t('packs.create')}
         size="sm"
         footer={
           <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
@@ -229,13 +229,13 @@ export function SoundsPanel({ client, roomId }: { client: WizardClient; roomId: 
               disabled={!newPackName.trim() || !canManage}
               loading={creating}
             >
-              {t('room.settings.sounds.createPack')}
+              {t('packs.create')}
             </Button>
           </div>
         }
       >
         <Input
-          label={t('room.settings.sounds.packName')}
+          label={t('packs.name')}
           placeholder={t('room.settings.sounds.packNamePlaceholder')}
           value={newPackName}
           onChange={(e) => setNewPackName(e.target.value)}

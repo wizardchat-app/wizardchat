@@ -8,7 +8,7 @@ import * as css from '../Settings.css';
 const REDUCED_MOTION_OPTIONS: Record<ReducedMotion, string> = {
   system: 'settings.accessibility.reducedMotionSystem',
   on: 'settings.accessibility.reducedMotionOn',
-  off: 'settings.accessibility.reducedMotionOff',
+  off: 'common.off',
 };
 
 export function Accessibility() {
@@ -24,7 +24,6 @@ export function Accessibility() {
         <div className={css.settingRow}>
           <div className={css.settingInfo}>
             <span className={css.settingLabel}>{t('settings.accessibility.reducedMotion')}</span>
-            <span className={css.settingNote}>{t('settings.accessibility.reducedMotionNote')}</span>
           </div>
           <Select<ReducedMotion>
             aria-label={t('settings.accessibility.reducedMotion')}

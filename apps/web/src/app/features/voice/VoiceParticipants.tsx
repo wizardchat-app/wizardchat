@@ -162,7 +162,7 @@ function CompactParticipants({
         </Tooltip>
       ))}
       {rest > 0 && (
-        <span className={css.compactMore} aria-label={t('call.moreParticipants', { count: rest })}>
+        <span className={css.compactMore} aria-label={t('nav.morePeople', { count: rest })}>
           +{rest}
         </span>
       )}

@@ -75,9 +75,9 @@ enum NotificationContent {
         let text: String
         switch notification.kind {
         case .invite: return L10n.format("common.inviteNotification", sender)
-        case .poll: text = L10n.format("common.pollNotification", notification.body)
+        case .poll: text = L10n.format("media.poll", notification.body)
         case .image, .video, .audio, .voice, .file, .location, .sticker:
-            text = L10n.format("common.\(notification.kind.rawValue)Notification")
+            text = L10n.format("media.\(notification.kind.rawValue)")
         case .message:
             if notification.spoiler {
                 text = String(localized: "common.spoilerNotification")

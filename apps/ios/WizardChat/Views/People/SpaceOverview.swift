@@ -202,7 +202,7 @@ struct SpaceOverviewView: View {
             children = try await client.spaceChildren(spaceId: spaceId)
             error = nil
         } catch {
-            self.error = L10n.format("space.loadFailed", error.localizedDescription)
+            self.error = L10n.format("common.error", error.localizedDescription)
         }
         loaded = true
     }
@@ -218,7 +218,7 @@ struct SpaceOverviewView: View {
             }
             await load()
         } catch {
-            self.error = L10n.format(knock ? "explore.knockFailed" : "common.joinFailed", error.localizedDescription)
+            self.error = L10n.format(knock ? "common.error" : "common.error", error.localizedDescription)
         }
     }
 
@@ -227,7 +227,7 @@ struct SpaceOverviewView: View {
             try await session.requireClient.leave(roomId: child.id)
             await load()
         } catch {
-            self.error = L10n.format("room.leaveFailed", error.localizedDescription)
+            self.error = L10n.format("common.error", error.localizedDescription)
         }
     }
 
@@ -236,7 +236,7 @@ struct SpaceOverviewView: View {
             try await session.requireClient.removeFromSpace(spaceId: spaceId, childId: child.id)
             children.removeAll { $0.id == child.id }
         } catch {
-            self.error = L10n.format("space.removeFailed", error.localizedDescription)
+            self.error = L10n.format("common.error", error.localizedDescription)
         }
     }
 
@@ -261,7 +261,7 @@ struct SpaceOverviewView: View {
             do {
                 try await session.requireClient.reorderSpaceChildren(spaceId: spaceId, ordered: ordered, moved: movedId)
             } catch {
-                self.error = L10n.format("nav.reorderFailed", error.localizedDescription)
+                self.error = L10n.format("common.error", error.localizedDescription)
                 await load()
             }
         }

@@ -78,6 +78,14 @@ export const gridWrap = style({
   padding: '0 8px 8px',
 });
 
+export const attribution = style({
+  padding: '6px 8px',
+  color: vars.color.textMuted,
+  fontSize: vars.font.size.xs,
+  fontWeight: 600,
+  textAlign: 'center',
+});
+
 export const masonry = style({
   display: 'grid',
   gridTemplateColumns: '1fr 1fr',

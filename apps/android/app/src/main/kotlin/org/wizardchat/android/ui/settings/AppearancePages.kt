@@ -165,14 +165,12 @@ internal fun ChatAppearanceSettings(onBack: () -> Unit) {
                 tr("settings.appearance.largeEmoji"),
                 prefs.largeEmoji,
                 { prefs.largeEmoji = it },
-                note = tr("settings.appearance.largeEmojiNote"),
             )
             SettingsDivider()
             ToggleRow(
                 tr("settings.appearance.prettifyLinks"),
                 prefs.prettifyLinks,
                 { prefs.prettifyLinks = it },
-                note = tr("settings.appearance.prettifyLinksNote"),
             )
             SettingsDivider()
             ToggleRow(
@@ -248,14 +246,13 @@ internal fun AppLayoutSettings(onBack: (() -> Unit)?, onDone: (() -> Unit)? = nu
             ToggleRow(tr("settings.appearance.mergeHomeAndDms"), prefs.mergeHomeAndDms, { prefs.mergeHomeAndDms = it })
         }
 
-        SettingsSection(tr("settings.appearance.roomList"), note = tr("settings.appearance.uiDensityNote")) {
+        SettingsSection(tr("settings.appearance.roomList")) {
             ToggleRow(tr("settings.appearance.showRoomAvatars"), prefs.showRoomAvatars, { prefs.showRoomAvatars = it })
             SettingsDivider()
             ToggleRow(
                 tr("settings.appearance.showLastMessage"),
                 prefs.showLastMessage,
                 { prefs.showLastMessage = it },
-                note = tr("settings.appearance.showLastMessageNote"),
             )
             SettingsDivider()
             ToggleRow(
@@ -264,7 +261,8 @@ internal fun AppLayoutSettings(onBack: (() -> Unit)?, onDone: (() -> Unit)? = nu
                 { prefs.showPresenceDots = it },
                 note = tr("settings.appearance.showPresenceDotsNote"),
             )
-            SettingsDivider()
+        }
+        SettingsSection(note = tr("settings.appearance.uiDensityNote")) {
             PickerRow(tr("settings.appearance.uiDensity"), prefs.uiDensity, densityOptions(), { prefs.uiDensity = it })
         }
     }

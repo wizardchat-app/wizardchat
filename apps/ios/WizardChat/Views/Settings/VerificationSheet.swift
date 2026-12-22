@@ -65,7 +65,7 @@ final class VerificationModel: ObservableObject, Identifiable {
             }
         } catch {
             if case .user = start {
-                step = .failed(L10n.format("profile.verifyUserFailed", error.localizedDescription))
+                step = .failed(L10n.format("common.error", error.localizedDescription))
             } else {
                 step = .failed(error.localizedDescription)
             }

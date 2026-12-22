@@ -97,7 +97,7 @@ function InboxContent() {
       await client.acceptInvite(invite.roomId);
       openRoom(invite.kind, invite.roomId);
     } catch (err) {
-      toast.error(t('common.joinFailed', { error: getErrorMessage(err) }));
+      toast.error(t('common.error', { error: getErrorMessage(err) }));
     } finally {
       setBusyId(null);
       setAcceptingId(null);
@@ -110,7 +110,7 @@ function InboxContent() {
     try {
       await client.declineInvite(invite.roomId);
     } catch (err) {
-      toast.error(t('invite.declineFailed', { error: getErrorMessage(err) }));
+      toast.error(t('common.error', { error: getErrorMessage(err) }));
     } finally {
       setBusyId(null);
     }

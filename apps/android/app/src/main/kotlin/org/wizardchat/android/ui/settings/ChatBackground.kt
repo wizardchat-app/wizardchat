@@ -218,7 +218,7 @@ internal fun ChatBackgroundSection() {
                         prefs.chatBackground = source.style
                         error = null
                     }
-                    .onFailure { error = L10n.format("settings.appearance.chatBackgroundSaveFailed", it.text) }
+                    .onFailure { error = L10n.format("common.error", it.text) }
             }
         }
     }

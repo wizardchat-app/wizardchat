@@ -70,7 +70,7 @@ struct ChatAppearanceSettings: View {
                 }
                 textSize
                 PickerRow(label: "settings.appearance.density", selection: $prefs.chatDensity,
-                          options: [(.compact, "settings.appearance.densityCompact"), (.default, "settings.appearance.densityDefault"), (.spacious, "settings.appearance.densitySpacious")])
+                          options: [(.compact, "settings.appearance.compact"), (.default, "settings.appearance.densityDefault"), (.spacious, "settings.appearance.densitySpacious")])
                 PickerRow(label: "settings.appearance.roleColors", selection: $prefs.roleColors,
                           options: [(.names, "settings.appearance.roleColorsNames"), (.dot, "settings.appearance.roleColorsDot"), (.user, "settings.appearance.roleColorsUser"), (.off, "settings.appearance.roleColorsOff")])
                 PickerRow(label: "settings.appearance.avatarPlaceholder", selection: $prefs.avatarPlaceholder,
@@ -148,15 +148,15 @@ struct AppLayoutSettings: View {
                 ToggleRow(label: "settings.appearance.mergeHomeAndDms", isOn: $prefs.mergeHomeAndDms)
             }
 
-            SettingsSection(title: "settings.appearance.roomList", note: "settings.appearance.uiDensityNote") {
+            SettingsSection(title: "settings.appearance.roomList") {
                 ToggleRow(label: "settings.appearance.showRoomAvatars", isOn: $prefs.showRoomAvatars)
-                ToggleRow(label: "settings.appearance.showLastMessage", note: "settings.appearance.showLastMessageNote",
-                          isOn: $prefs.showLastMessage)
+                ToggleRow(label: "settings.appearance.showLastMessage", isOn: $prefs.showLastMessage)
                 ToggleRow(label: "settings.appearance.showPresenceDots", note: "settings.appearance.showPresenceDotsNote",
                           isOn: $prefs.showPresenceDots)
-                PickerRow(label: "settings.appearance.uiDensity",
-                          selection: $prefs.uiDensity,
-                          options: [(.compact, "settings.appearance.densityCompact"), (.default, "settings.appearance.densityDefault"), (.spacious, "settings.appearance.densitySpacious")])
+            }
+            SettingsSection(note: "settings.appearance.uiDensityNote") {
+                PickerRow(label: "settings.appearance.uiDensity", selection: $prefs.uiDensity,
+                          options: [(.compact, "settings.appearance.compact"), (.default, "settings.appearance.densityDefault"), (.spacious, "settings.appearance.densitySpacious")])
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) {

@@ -149,7 +149,7 @@ export const RoomPermissionsMatrix = ({ roomId }: { roomId: string }) => {
       await refreshRoomSettings(queryClient, roomId);
       discard();
     } catch (err) {
-      toast.error(t('room.settings.permissions.saveFailed', { error: getErrorMessage(err) }));
+      toast.error(t('common.error', { error: getErrorMessage(err) }));
     } finally {
       setSaving(false);
     }

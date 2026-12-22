@@ -99,7 +99,7 @@ export function useRecoveryKeyActions(client: MatrixClient | null) {
       await refreshStatus();
       toast.success(t('settings.keyBackup.setupSuccess'));
     } catch (err) {
-      toast.error(t('settings.keyBackup.setupFailed', { error: getErrorMessage(err) }));
+      toast.error(t('common.error', { error: getErrorMessage(err) }));
     } finally {
       setLoading(false);
     }

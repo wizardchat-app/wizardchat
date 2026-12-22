@@ -3,7 +3,6 @@
     "cancel": "取消",
     "save": "保存",
     "saveToPhotos": "保存到图库",
-    "saveFailed": "保存失败： {{error}}",
     "close": "关闭",
     "confirm": "确认",
     "ok": "好的",
@@ -31,14 +30,6 @@
     "newMessage": "新消息",
     "newDm": "新 DM",
     "spoilerNotification": "[剧透]",
-    "stickerNotification": "发送了一张贴纸",
-    "imageNotification": "发送了一张图片",
-    "videoNotification": "发送了一段视频",
-    "audioNotification": "发送了一个音频文件",
-    "voiceNotification": "发送了一条语音消息",
-    "fileNotification": "发送了一个文件",
-    "locationNotification": "共享了位置信息",
-    "pollNotification": "投票：{{question}}",
     "inviteNotification": "{{name}} 邀请了你",
     "notificationTitle": "{{sender}} 在 {{room}} 中",
     "emoji": "表情",
@@ -69,9 +60,7 @@
     "leave": "离开",
     "accept": "同意",
     "decline": "拒绝",
-    "useAnotherDeviceOr": "使用其他设备或恢复密钥来读取加密消息。",
     "noResults": "无结果",
-    "joinFailed": "加入失败： {{error}}",
     "reloadNow": "立即重载",
     "continueWithSso": "继续使用 SSO",
     "passwordMismatch": "密码不匹配",
@@ -83,7 +72,12 @@
     "exitFullscreen": "退出全屏",
     "verified": "",
     "name": "名称",
-    "connectionFailed": "无法连接到服务器。请检查网络连接后重试。"
+    "connectionFailed": "无法连接到服务器。请检查网络连接后重试。",
+    "updateApp": "",
+    "play": "",
+    "pause": "",
+    "verify": "",
+    "off": ""
   },
   "auth": {
     "sessionLoadFailed": "无法恢复会话。",
@@ -94,12 +88,10 @@
     "signedOutElsewhereMessage": "",
     "errors": {
       "homeserver": "",
-      "credentials": "",
-      "generic": ""
+      "credentials": ""
     },
     "popupClosed": "",
     "addAccountTitle": "",
-    "loginFailed": "",
     "browserReturn": {
       "signedInTitle": "",
       "signedInBody": "",
@@ -133,8 +125,6 @@
       "number": "",
       "special": ""
     },
-    "oidcLogin": "",
-    "oidcRegister": "",
     "oidcLoginFailed": "",
     "redirecting": "",
     "backToLogin": "",
@@ -142,7 +132,6 @@
     "usernameTaken": "",
     "invalidUsername": "",
     "usernameReserved": "",
-    "registrationFailed": "",
     "additionalVerification": "",
     "registrationUnavailable": "",
     "registrationRateLimited": "",
@@ -185,7 +174,6 @@
       "linkStep3": "",
       "signInStep1": "",
       "signInStep2": "",
-      "signInStep3": "",
       "enterCode": "",
       "codeMismatch": "",
       "showCode": "",
@@ -212,14 +200,7 @@
       "showApprovalCode": ""
     }
   },
-  "phoneGate": {
-    "title": "",
-    "body": "",
-    "getApp": "",
-    "allDownloads": ""
-  },
   "nav": {
-    "reorderFailed": "",
     "title": "",
     "home": "",
     "dms": "",
@@ -233,7 +214,6 @@
     "viewOptions": "",
     "interfaceSettings": "",
     "noRooms": "",
-    "noDms": "",
     "activeNow": "",
     "activeNowEmpty": "",
     "morePeople": "",
@@ -246,17 +226,7 @@
     "reorderRooms": "",
     "spaces": "",
     "you": "",
-    "newRoom": "",
-    "preview": {
-      "image": "",
-      "video": "",
-      "audio": "",
-      "voice": "",
-      "file": "",
-      "sticker": "",
-      "poll": "",
-      "location": ""
-    }
+    "newRoom": ""
   },
   "room": {
     "nickname": {
@@ -269,7 +239,6 @@
     },
     "addFavourite": "",
     "removeFavourite": "",
-    "toggleFavouriteFailed": "",
     "noMembers": "",
     "members": {
       "admin": "",
@@ -287,23 +256,17 @@
       "pending": "",
       "approve": "",
       "reject": "",
-      "approveFailed": "",
-      "rejectFailed": "",
       "noPendingRequests": "",
       "kick": "",
       "kickConfirm": "",
-      "kickFailed": "",
       "ban": "",
       "banConfirm": "",
-      "banFailed": "",
       "banned": "",
       "noBannedMembers": "",
       "unban": "",
       "unbanConfirm": "",
       "unbanConfirmMessage": "",
-      "unbanFailed": "",
       "role": "",
-      "owner": "",
       "invited": "",
       "invite": "",
       "admins": "",
@@ -333,12 +296,9 @@
     "leaveRoom": "",
     "leaveRoomConfirm": "",
     "leaveSuccess": "",
-    "leaveFailed": "",
     "reportRoom": "",
-    "reportRoomTitle": "",
     "reportRoomDesc": "",
     "reportRoomSuccess": "",
-    "reportRoomFailed": "",
     "switch": "",
     "switchVoiceRoom": "",
     "switchVoiceRoomMessage": "",
@@ -349,18 +309,15 @@
       "typeVoice": "",
       "typeVoiceNote": "",
       "access": "",
-      "accessStandard": "",
       "accessStandardNote": "",
       "accessInvite": "",
       "accessInviteNote": "",
       "accessPublic": "",
-      "e2ee": "",
       "e2eeNote": "",
       "federation": "",
       "federationNote": "",
       "roomAddress": "",
       "addressPlaceholder": "",
-      "failed": "",
       "aliasCreateFailed": "",
       "insufficientSpacePermission": "",
       "founders": "",
@@ -371,9 +328,7 @@
     },
     "header": {
       "pinnedMessages": "",
-      "noPinnedMessages": "",
       "jumpToMessage": "",
-      "searchMessages": "",
       "searchResultCount": "",
       "searchBanner": "",
       "searchEmpty": "",
@@ -383,16 +338,13 @@
       "jumpToDate": ""
     },
     "settings": {
-      "membersCount": "",
       "general": {
         "title": "",
         "id": "",
         "e2ee": "",
-        "encryptionEnabledNote": "",
         "encryptionNote": "",
         "encryptionConfirm": "",
         "encryptionPublicRoomWarning": "",
-        "encryptionEnableFailed": "",
         "resetAvatar": ""
       },
       "addresses": {
@@ -417,11 +369,7 @@
         "noWidgets": "",
         "editWidget": "",
         "removeWidget": "",
-        "removeWidgetTitle": "",
         "removeWidgetConfirm": "",
-        "widgetSaveFailed": "",
-        "widgetRemoveFailed": "",
-        "stickerSendFailed": "",
         "editWidgetTitle": "",
         "widgetName": "",
         "widgetNamePlaceholder": "",
@@ -438,11 +386,6 @@
       "security": {
         "title": "",
         "access": "",
-        "accessInvite": "",
-        "accessSpaceMembers": "",
-        "accessKnock": "",
-        "accessInviteSpace": "",
-        "accessPublic": "",
         "messageHistory": "",
         "historyNote": "",
         "historyAnyone": "",
@@ -451,17 +394,12 @@
         "historyMembersSinceJoin": ""
       },
       "emojis": {
-        "title": "",
         "description": "",
-        "createPack": "",
-        "packName": "",
         "packNamePlaceholder": "",
         "attribution": "",
         "attributionPlaceholder": "",
         "packIcon": "",
         "newPack": "",
-        "createFailed": "",
-        "deletePack": "",
         "deletePackConfirm": "",
         "noPacks": "",
         "usage": "",
@@ -476,9 +414,6 @@
         "removeImage": "",
         "shortcode": "",
         "editShortcode": "",
-        "shortcodePlaceholder": "",
-        "shortcodeTaken": "",
-        "shortcodeInvalid": "",
         "noStickers": "",
         "packsHint": "",
         "empty": "",
@@ -509,7 +444,6 @@
         "confirmTitle": "",
         "confirmMessage": "",
         "confirmDanger": "",
-        "saveFailed": "",
         "groups": {
           "roles": "",
           "messages": "",
@@ -548,12 +482,6 @@
           "modify_widgets": "",
           "space_child": ""
         },
-        "removePeople": "",
-        "banPeople": "",
-        "deleteOthersMessages": "",
-        "changeName": "",
-        "changePicture": "",
-        "sectionTitle": "",
         "editHint": ""
       },
       "roles": {
@@ -576,7 +504,6 @@
         "nameRequired": "",
         "levelInvalid": "",
         "levelTaken": "",
-        "saveFailed": "",
         "noPermission": "",
         "copyToRooms": "",
         "copyToRoomsHint": "",
@@ -587,8 +514,7 @@
         "copyDone": "",
         "copySkipped": "",
         "copyFailed": "",
-        "copyNothing": "",
-        "copyError": ""
+        "copyNothing": ""
       },
       "audit": {
         "title": "",
@@ -599,7 +525,6 @@
           "members": "",
           "settings": ""
         },
-        "loadFailed": "",
         "empty": "",
         "loadOlder": "",
         "reason": "",
@@ -647,15 +572,10 @@
         }
       },
       "sounds": {
-        "title": "",
         "description": "",
         "enableSoundboard": "",
-        "createPack": "",
-        "packName": "",
         "packNamePlaceholder": "",
-        "createFailed": "",
         "noPacks": "",
-        "deletePack": "",
         "deletePackConfirm": "",
         "soundCount": "",
         "sounds": "",
@@ -674,7 +594,6 @@
       "manage": "",
       "blankHint": "",
       "addTitle": "",
-      "or": "",
       "invalidLink": "",
       "invalidUrl": "",
       "editJson": "",
@@ -749,17 +668,14 @@
       "newDm": "",
       "startChat": "",
       "leaveDm": "",
-      "startFailed": "",
       "resetAvatarConfirm": ""
     },
     "upgrade": {
       "title": "",
       "currentVersion": "",
-      "confirm": "",
-      "failed": ""
+      "confirm": ""
     },
     "notifications": {
-      "title": "",
       "default": "",
       "all": "",
       "mentions": "",
@@ -768,7 +684,6 @@
     "sections": {
       "options": "",
       "new": "",
-      "newTitle": "",
       "moveTo": "",
       "remove": "",
       "renameTitle": "",
@@ -776,8 +691,7 @@
       "moveDown": "",
       "delete": "",
       "deleteTitle": "",
-      "deleteMessage": "",
-      "failed": ""
+      "deleteMessage": ""
     },
     "settingsTitle": "",
     "info": {
@@ -786,11 +700,15 @@
       "changePicture": ""
     },
     "jumpToDate": {
-      "title": "",
       "date": "",
       "jump": "",
-      "notFound": "",
-      "failed": ""
+      "notFound": ""
+    },
+    "access": {
+      "invite": "",
+      "spaceMembers": "",
+      "knock": "",
+      "public": ""
     }
   },
   "developer": {
@@ -805,16 +723,13 @@
       "timelineEventNote": "",
       "sendEvent": "",
       "stateKey": "",
-      "sent": "",
-      "sendFailed": "",
-      "loadFailed": ""
+      "sent": ""
     },
     "typeCount": "",
     "eventType": "",
     "content": "",
     "notObject": "",
     "enable": "",
-    "enableDescription": "",
     "accessToken": "",
     "accessTokenWarning": "",
     "homeserverUrl": "",
@@ -822,8 +737,7 @@
       "title": "",
       "new": "",
       "empty": "",
-      "saved": "",
-      "saveFailed": ""
+      "saved": ""
     }
   },
   "space": {
@@ -832,40 +746,31 @@
     "leave": "",
     "leaveConfirm": "",
     "removeRoom": "",
-    "removeFailed": "",
     "addExistingRoom": "",
     "addExistingRoomSearchPlaceholder": "",
-    "addExistingRoomFailed": "",
     "addExistingRoomNoResults": "",
     "addExistingRoomEmpty": "",
-    "loadFailed": "",
     "noPreview": "",
     "addExistingSubSpace": "",
     "addExistingSubSpaceSearchPlaceholder": "",
-    "addExistingSubSpaceFailed": "",
     "addExistingSubSpaceNoResults": "",
     "addExistingSubSpaceEmpty": "",
     "add": "",
     "create": {
       "title": "",
       "public": "",
-      "publicNote": "",
       "roomAddress": "",
       "roomAddressPlaceholder": "",
-      "failed": "",
-      "aliasCreateFailed": "",
       "titleInParent": "",
       "starterRooms": "",
       "starterRoomsNote": "",
       "starterChat": "",
       "starterVoice": "",
       "accessInvite": "",
-      "accessPublicNote": "",
       "access": ""
     },
     "join": {
       "title": "",
-      "titleShort": "",
       "spaceId": "",
       "spaceIdPlaceholder": "",
       "discoverSpaces": "",
@@ -887,13 +792,10 @@
     "suggested": "",
     "createSubspace": "",
     "addExistingRooms": "",
-    "swipeToRemoveHint": "",
-    "notJoined": "",
     "noOtherRooms": "",
     "addRooms": "",
     "newRoom": "",
     "settingsTitle": "",
-    "addSpace": "",
     "addSpaceHint": "",
     "joinHint": "",
     "editProfile": ""
@@ -948,8 +850,7 @@
       "kindDisclosed": "",
       "kindDisclosedDesc": "",
       "kindUndisclosed": "",
-      "kindUndisclosedDesc": "",
-      "sendFailed": ""
+      "kindUndisclosedDesc": ""
     },
     "location": {
       "share": "",
@@ -961,8 +862,7 @@
       "longitude": "",
       "description": "",
       "descriptionPlaceholder": "",
-      "send": "",
-      "sendFailed": ""
+      "send": ""
     },
     "voice": {
       "record": "",
@@ -975,18 +875,12 @@
       "resume": "",
       "stop": "",
       "cancel": "",
-      "send": "",
-      "sendFailed": "",
-      "playFailed": ""
+      "send": ""
     },
-    "favourites": "",
     "noFavourites": "",
-    "addFavourite": "",
-    "removeFavourite": "",
     "favouritesFull": "",
     "loadingStickers": "",
     "noStickers": "",
-    "addImagesToYour": "",
     "poweredByGiphy": "",
     "option": "",
     "photosVideos": "",
@@ -998,7 +892,8 @@
     "preparing": "",
     "gifSendFailed": "",
     "customEmoji": "",
-    "camera": ""
+    "camera": "",
+    "noPackImagesHint": ""
   },
   "timeline": {
     "copyText": "",
@@ -1006,9 +901,6 @@
     "mediaSaved": "",
     "showInFolder": "",
     "imageCopied": "",
-    "saveMediaFailed": "",
-    "copyImageFailed": "",
-    "startDm": "",
     "startOfConversation": "",
     "startOfDm": "",
     "dropToUploadRoom": "",
@@ -1026,10 +918,6 @@
     "stateEventChanged": "",
     "deleteMessage": "",
     "deleteMessageConfirm": "",
-    "deleteFailed": "",
-    "reactFailed": "",
-    "reactFailedShort": "",
-    "sendFailed": "",
     "sendFailedGeneric": "",
     "roomMentionNotify": "",
     "uploadFailed": "",
@@ -1038,8 +926,6 @@
     "reportTitle": "",
     "reportDesc": "",
     "reportReasonLabel": "",
-    "reportFailed": "",
-    "editFailed": "",
     "editNotSent": "",
     "messageDeleted": "",
     "locationShared": "",
@@ -1058,9 +944,7 @@
     "react": "",
     "pin": "",
     "unpin": "",
-    "pinFailed": "",
     "forward": "",
-    "forwardFailed": "",
     "forwardPickerTitle": "",
     "forwardSearchPlaceholder": "",
     "forwardHint": "",
@@ -1070,7 +954,6 @@
     "readReceiptsOverflow": "",
     "viewSource": "",
     "viewSourceTitle": "",
-    "roomId": "",
     "eventId": "",
     "decryptedSource": "",
     "originalSource": "",
@@ -1097,7 +980,7 @@
       "ended": "",
       "end": "",
       "endConfirmMessage": "",
-      "endFailed": ""
+      "tapToVote": ""
     },
     "commands": {
       "me": {
@@ -1172,17 +1055,11 @@
     "verificationRequest": "",
     "editing": "",
     "typingMany": "",
-    "summary": {
-      "image": "",
-      "video": ""
-    },
     "showsRoomSettingsMembers": "",
     "voiceCall": "",
     "videoCall": "",
-    "reportMessage": "",
     "reportShort": "",
     "reported": "",
-    "yourHomeserverSAdmins": "",
     "messageNotFound": "",
     "jumpToNewestNew": "",
     "jumpToNewest": "",
@@ -1194,13 +1071,9 @@
     "containsASpoilerTap": "",
     "waitingForThisMessage": "",
     "linkCopied": "",
-    "oneTyping": "",
     "twoTyping": "",
     "opensTheLink": "",
-    "location": "",
     "finalResultsVotes": "",
-    "votes": "",
-    "tapAnOptionTo": "",
     "originalMessage": "",
     "seenBy": "",
     "seenByTitle": "",
@@ -1210,7 +1083,6 @@
     "playVideo": "",
     "mediaLinksAndDocs": "",
     "noPhotosOrVideos": "",
-    "photo": "",
     "noDocuments": "",
     "noLinks": "",
     "pinImportantMessagesFrom": "",
@@ -1218,7 +1090,6 @@
     "mediaTabDocs": "",
     "mediaTabLinks": "",
     "allMedia": "",
-    "showInChat": "",
     "selectText": "",
     "openThread": "",
     "pinnedEmpty": "",
@@ -1282,27 +1153,21 @@
     "incomingVoiceCall": "",
     "incomingVideoCall": "",
     "incomingCallsChannel": "",
-    "moreParticipants": "",
     "watchTogether": {
-      "videoUnplayable": "",
       "stopForEveryone": "",
       "stopConfirm": "",
       "stopMessage": "",
       "isWatching": "",
-      "consentNote": "",
       "pasteLink": "",
       "invalidLink": "",
-      "joinNote": "",
       "name": "",
       "title": "",
       "linkLabel": "",
       "start": "",
-      "stop": "",
       "privacyNote": "",
       "unavailable": "",
       "startedVideo": "",
       "openOnYouTube": "",
-      "stopWatching": "",
       "consentTitle": "",
       "consentBody": "",
       "playerUnavailable": "",
@@ -1310,14 +1175,12 @@
       "waitingFor": "",
       "queue": {
         "title": "",
-        "skip": "",
         "reorder": "",
         "playNow": "",
         "playNext": "",
         "remove": "",
         "addedBy": "",
         "addPlaceholder": "",
-        "add": "",
         "addedPlaylist": "",
         "addedSome": "",
         "playlistFailed": "",
@@ -1332,15 +1195,9 @@
         "history": "",
         "playAgain": ""
       },
-      "play": "",
-      "pause": "",
       "next": "",
       "seek": "",
-      "mute": "",
-      "unmute": "",
-      "volume": "",
-      "previous": "",
-      "hide": ""
+      "previous": ""
     },
     "soundboard": {
       "title": "",
@@ -1358,19 +1215,10 @@
         "sad_trombone": ""
       },
       "limits": "",
-      "preview": "",
       "stopPreview": "",
       "packs": {
-        "builtIn": "",
         "mine": "",
         "frequent": ""
-      },
-      "errors": {
-        "unsupported": "",
-        "tooLarge": "",
-        "tooLong": "",
-        "badShortcode": "",
-        "shortcodeTaken": ""
       },
       "noRoomSounds": "",
       "search": "",
@@ -1388,11 +1236,9 @@
     "waitingForThem": "",
     "callAgain": "",
     "inProgress": "",
-    "noSfu": "",
     "noSfuBackup": "",
     "unsupported": "",
     "unsupportedEncryption": "",
-    "handRaised": "",
     "raiseHand": "",
     "lowerHand": "",
     "camera": "",
@@ -1408,15 +1254,12 @@
     "ownScreenHidden": "",
     "homeserverUnsupported": "",
     "setCallServer": "",
-    "startFailed": "",
     "errorAuth": "",
     "errorConnection": "",
     "errorMembership": "",
     "reconnecting": "",
     "replaced": "",
     "removed": "",
-    "micFailed": "",
-    "cameraFailed": "",
     "inputDevice": "",
     "outputDevice": "",
     "noDevices": "",
@@ -1450,7 +1293,6 @@
     "joiningSlow": "",
     "videoHiddenForYou": "",
     "joinVoice": "",
-    "inCallCount": "",
     "leave": "",
     "isCalling": "",
     "failed": "",
@@ -1481,7 +1323,8 @@
     "talking": "",
     "frontCamera": "",
     "backCamera": "",
-    "systemDefault": ""
+    "systemDefault": "",
+    "inCallCount": ""
   },
   "attachment": {
     "uploading": "",
@@ -1508,10 +1351,6 @@
     "previous": "",
     "next": ""
   },
-  "voiceMessagePlayer": {
-    "play": "",
-    "pause": ""
-  },
   "time": {
     "justNow": "",
     "minutesAgo": "",
@@ -1535,25 +1374,20 @@
     "threadReplied": "",
     "mentionedYou": "",
     "youWereMentioned": "",
-    "youWereMentionedTimes": "",
-    "failedToAcceptInvite": "",
-    "failedToDeclineInvite": ""
+    "youWereMentionedTimes": ""
   },
   "invite": {
     "inviteTo": "",
-    "title": "",
     "hint": "",
     "userId": "",
     "userIdPlaceholder": "",
     "recent": "",
     "directory": "",
     "invitedTo": "",
-    "inviteFailed": "",
     "inviteBlocked": "",
     "unknownInviter": "",
     "newInvite": "",
     "receivedInviteSimple": "",
-    "declineFailed": "",
     "joinRequired": ""
   },
   "settings": {
@@ -1589,12 +1423,10 @@
       "emailAdded": "",
       "checkEmail": "",
       "validationCode": "",
-      "verify": "",
       "noEmails": "",
       "removeEmail": "",
       "removeEmailConfirm": "",
       "emailRemoved": "",
-      "removeEmailFailed": "",
       "deactivateAccount": "",
       "deactivateConfirm": "",
       "eraseData": "",
@@ -1610,7 +1442,6 @@
       "messageLayout": "",
       "textSize": "",
       "density": "",
-      "densityCompact": "",
       "densityDefault": "",
       "densitySpacious": "",
       "uiDensity": "",
@@ -1636,7 +1467,6 @@
       "groupImages": "",
       "groupImagesNote": "",
       "prettifyLinks": "",
-      "prettifyLinksNote": "",
       "markdown": "",
       "markdownNote": "",
       "showRoomAvatars": "",
@@ -1659,7 +1489,6 @@
       "importTheme": "",
       "importThemeFailed": "",
       "largeEmoji": "",
-      "largeEmojiNote": "",
       "emoticonsToEmoji": "",
       "emoticonsToEmojiNote": "",
       "showJoinLeave": "",
@@ -1670,16 +1499,13 @@
       "mergeHomeAndDms": "",
       "navigation": "",
       "navigationTabs": "",
-      "navigationSidebar": "",
-      "spacesSidebar": ""
+      "navigationSidebar": ""
     },
     "accessibility": {
       "title": "",
       "reducedMotion": "",
-      "reducedMotionNote": "",
       "reducedMotionSystem": "",
       "reducedMotionOn": "",
-      "reducedMotionOff": "",
       "autoplayGifs": "",
       "autoplayGifsNote": ""
     },
@@ -1691,9 +1517,7 @@
       "typingIndicators": "",
       "typingIndicatorsNote": "",
       "sendReadReceipts": "",
-      "sendReadReceiptsNote": "",
       "linkPreviews": "",
-      "linkPreviewsOff": "",
       "linkPreviewsUnencrypted": "",
       "linkPreviewsAll": "",
       "linkPreviewsNote": "",
@@ -1709,14 +1533,13 @@
       "other": "",
       "blockInvites": "",
       "blockInvitesNote": "",
-      "blockInvitesFailed": "",
       "readReceiptsNote": "",
       "streamerMode": "",
       "streamerModeNote": "",
       "streamerModeAlways": "",
       "streamerModeScreenshare": "",
-      "streamerModeOff": "",
-      "ignoredUsersHidden": ""
+      "ignoredUsersHidden": "",
+      "streamerModeHidden": ""
     },
     "language": {
       "title": "",
@@ -1733,12 +1556,9 @@
       "title": "",
       "deviceLabel": "",
       "notificationSounds": "",
-      "notificationSoundsNote": "",
       "notificationBanners": "",
-      "notificationBannersNote": "",
       "messagesLabel": "",
       "silentChannel": "",
-      "dms": "",
       "rooms": "",
       "otherEventsLabel": "",
       "userMention": "",
@@ -1749,14 +1569,12 @@
         "on": "",
         "noisy": ""
       },
-      "levelHint": "",
       "keywordsLabel": "",
       "keywordsNote": "",
       "addKeyword": "",
       "keywordPlaceholder": "",
       "noKeywords": "",
       "keywordExists": "",
-      "bannerNote": "",
       "systemDisabledIos": "",
       "systemDisabledAndroid": "",
       "fullScreenCallsAndroid": "",
@@ -1789,7 +1607,6 @@
       "pushToTalkKey": "",
       "noKey": "",
       "pushToTalkBrowserHint": "",
-      "pushToTalkPermission": "",
       "pushToTalkGrant": "",
       "keybindsHint": "",
       "openKeybinds": "",
@@ -1807,10 +1624,6 @@
         "raiseHand": "",
         "reaction": "",
         "watchTogether": ""
-      },
-      "soundboard": {
-        "title": "",
-        "volume": ""
       },
       "pictureInPicture": "",
       "pictureInPictureNote": "",
@@ -1833,7 +1646,6 @@
       "favoritePacksNote": "",
       "selectPacks": "",
       "noFavoritePacks": "",
-      "removeFavorite": "",
       "noPacksFound": "",
       "imageCount": "",
       "upload": "",
@@ -1845,7 +1657,6 @@
       "groupComposer": "",
       "voiceRoom": "",
       "searchGlobal": "",
-      "searchInRoom": "",
       "close": "",
       "newLine": "",
       "inlineCode": "",
@@ -1879,7 +1690,6 @@
     "keyBackup": {
       "couldNotGenerateKey": "",
       "setupSuccess": "",
-      "setupFailed": "",
       "crossSigningFailed": "",
       "uiaTitle": "",
       "uiaDescription": "",
@@ -1898,8 +1708,6 @@
     },
     "sessions": {
       "title": "",
-      "loadSessionsFailed": "",
-      "startVerificationFailed": "",
       "incorrectPassword": "",
       "sessionRemoved": "",
       "removeSession": "",
@@ -1910,14 +1718,10 @@
       "otherDevices": "",
       "currentDevice": "",
       "unverified": "",
-      "verify": "",
       "sessionNotSupported": "",
-      "removeSessionFailed": "",
       "renameSessionHint": "",
-      "renameSessionFailed": "",
       "lastActivity": "",
       "deviceId": "",
-      "ipAddress": "",
       "sessionId": "",
       "lastSeenIp": "",
       "lastSeen": "",
@@ -1925,14 +1729,11 @@
       "hideDetails": "",
       "accountManagementOpened": "",
       "authRequired": "",
-      "authRequiredDesc": "",
       "passwordPlaceholder": "",
       "confirmRemove": "",
       "ssoCancelled": "",
       "authMethodUnsupported": "",
-      "verifyThisSession": "",
-      "cannotVerifyThisSession": "",
-      "removeConfirm": ""
+      "verifyThisSession": ""
     },
     "about": {
       "title": "",
@@ -1950,18 +1751,13 @@
       "creditSound": "",
       "openLogs": "",
       "downloadLogs": "",
-      "logsOpenFailed": "",
       "shareLogs": ""
     },
     "encryption": {
       "title": "",
       "reset": "",
       "resetNote": "",
-      "resetButton": "",
-      "endToEnd": "",
       "active": "",
-      "activeNote": "",
-      "notSetUpNote": "",
       "excludeInsecure": "",
       "excludeInsecureNote": "",
       "excludeInsecureReload": "",
@@ -1978,21 +1774,16 @@
     },
     "search": "",
     "soundboard": {
-      "title": "",
-      "favoritePacks": "",
       "favoritePacksNote": "",
-      "defaultPack": "",
       "defaultPackNote": ""
     },
     "desktop": {
       "title": "",
       "launchAtLogin": "",
-      "launchAtLoginNote": "",
       "startMinimized": "",
       "startMinimizedNote": "",
       "closeToTray": "",
       "closeToTrayNote": "",
-      "saveFailed": "",
       "trayOpen": "",
       "trayQuit": "",
       "trayInCall": "",
@@ -2034,19 +1825,16 @@
       "skipConfirmBody": "",
       "skipConfirm": "",
       "verified": "",
-      "invalidKey": "",
       "noIdentityBackup": "",
-      "failed": "",
-      "backupOnly": "",
       "noWayToVerify": "",
       "resetAndSetUp": ""
     },
     "identityWarning": {
       "reset": "",
       "verifiedReset": "",
-      "withdraw": "",
-      "failed": ""
-    }
+      "withdraw": ""
+    },
+    "unlockHint": "使用其他设备或恢复密钥来读取加密消息。"
   },
   "titleBar": {
     "search": "",
@@ -2078,7 +1866,6 @@
     "roomHint": "",
     "thisRoom": "",
     "searchingOlder": "",
-    "roomsAndDms": "",
     "encryptedRoomsHint": ""
   },
   "explore": {
@@ -2103,19 +1890,15 @@
     "joined": "",
     "knock": "",
     "knocking": "",
-    "knockFailed": "",
     "knockBody": "",
     "prevPage": "",
     "nextPage": "",
     "pageOf": "",
     "noResults": "",
-    "noResultsBody": "",
     "emptyTitle": "",
     "emptyBody": "",
-    "fetchError": "",
     "filterLabel": "",
-    "tryADifferentSearch": "",
-    "memberCount": ""
+    "noResultsHint": ""
   },
   "getApps": {
     "title": "",
@@ -2123,7 +1906,6 @@
     "desktop": "",
     "mobile": "",
     "yourSystem": "",
-    "download": "",
     "installed": "",
     "appleSilicon": "",
     "intel": "",
@@ -2142,7 +1924,13 @@
     "web": "",
     "webNote": "",
     "openWeb": "",
-    "allReleases": ""
+    "allReleases": "",
+    "phone": {
+      "title": "",
+      "body": "",
+      "getApp": "",
+      "allDownloads": ""
+    }
   },
   "banner": {
     "incomingVerification": "",
@@ -2172,15 +1960,12 @@
     "removeMessagesConfirmBody": "",
     "removeMessagesConfirmButton": "",
     "noMessagesToRemove": "",
-    "removeMessagesFailed": "",
     "ignoreUser": "",
     "unignoreUser": "",
     "ignoreUserConfirmTitle": "",
     "ignoreUserConfirmBody": "",
     "unignoreUserConfirmTitle": "",
     "unignoreUserConfirmBody": "",
-    "ignoreFailed": "",
-    "verifyUserFailed": "",
     "copyId": "",
     "mutualRooms": "",
     "editProfile": "",
@@ -2188,13 +1973,7 @@
     "addPronouns": "",
     "pronounsPlaceholder": "",
     "reportUser": "",
-    "reportUserTitle": "",
-    "reportUserDesc": "",
-    "reportUserSuccess": "",
-    "reportUserFailed": ""
-  },
-  "update": {
-    "action": ""
+    "reportUserSuccess": ""
   },
   "presence": {
     "changeStatus": "",
@@ -2229,7 +2008,6 @@
     "whatsUp": "",
     "placeholder": "",
     "clearAfter": "",
-    "clearToday": "",
     "clearHours": "",
     "clearMinutes": "",
     "clearNever": "",
@@ -2241,13 +2019,8 @@
   "link": {
     "startDmTitle": "",
     "startDmMessage": "",
-    "startDm": "",
-    "failed": "",
     "messageIn": "",
     "message": ""
-  },
-  "app": {
-    "name": ""
   },
   "share": {
     "sentTo": "",
@@ -2270,8 +2043,6 @@
     "title": "",
     "name": "",
     "appearance": "",
-    "dark": "",
-    "light": "",
     "colors": "",
     "colorNumber": "",
     "hex": "",
@@ -2286,23 +2057,37 @@
     "backToSettings": "",
     "export": ""
   },
-  "streamerMode": {
-    "hidden": ""
-  },
   "roomPreview": {
-    "open": "",
-    "accept": "",
-    "decline": "",
     "invitedBy": "",
     "spaceRooms": "",
     "noRooms": "",
     "noPreview": "",
-    "joinRulePublic": "",
     "joinRuleInvite": "",
     "joinRuleKnock": "",
-    "joinRuleRestricted": "",
     "directMessage": "",
     "alreadyJoined": "",
     "declined": ""
+  },
+  "media": {
+    "image": "",
+    "video": "",
+    "audio": "",
+    "voice": "",
+    "file": "",
+    "sticker": "",
+    "poll": "",
+    "location": ""
+  },
+  "packs": {
+    "create": "",
+    "name": "",
+    "delete": "",
+    "errors": {
+      "unsupported": "",
+      "tooLarge": "",
+      "tooLong": "",
+      "badShortcode": "",
+      "shortcodeTaken": ""
+    }
   }
 }

@@ -41,7 +41,7 @@ export function Widgets({ roomId, client }: Props) {
         await client.setStateEvent(roomId, 'im.vector.modular.widgets', stateKey, content);
         setEditingJson(null);
       } catch (err) {
-        toast.error(t('room.settings.widgets.widgetSaveFailed', { error: getErrorMessage(err) }));
+        toast.error(t('common.error', { error: getErrorMessage(err) }));
       } finally {
         setSavingJson(false);
       }
@@ -52,7 +52,7 @@ export function Widgets({ roomId, client }: Props) {
   const remove = useCallback(
     async (widget: RoomWidget) => {
       const ok = await confirmDialog({
-        title: t('room.settings.widgets.removeWidgetTitle'),
+        title: t('room.settings.widgets.removeWidget'),
         message: t('room.settings.widgets.removeWidgetConfirm', {
           name: widget.name || widgetHost(widget),
         }),
@@ -62,7 +62,7 @@ export function Widgets({ roomId, client }: Props) {
       try {
         await removeWidget(widget.stateKey);
       } catch (err) {
-        toast.error(t('room.settings.widgets.widgetRemoveFailed', { error: getErrorMessage(err) }));
+        toast.error(t('common.error', { error: getErrorMessage(err) }));
       }
     },
     [confirmDialog, removeWidget, toast, t]

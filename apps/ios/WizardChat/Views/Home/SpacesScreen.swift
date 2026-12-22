@@ -35,7 +35,7 @@ struct SpacesScreen: View {
                         do {
                             try await roomList.client.leave(roomId: space.id)
                         } catch {
-                            CopyToast.shared.show(L10n.format("room.leaveFailed", error.localizedDescription))
+                            CopyToast.shared.show(L10n.format("common.error", error.localizedDescription))
                         }
                     }
                 }

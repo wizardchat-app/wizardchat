@@ -139,7 +139,7 @@ fun MemberSummaryRow(summary: MemberSummary, expanded: Boolean, onToggle: () -> 
         Modifier
             .fillMaxWidth()
             .clickable(
-                onClickLabel = tr(if (expanded) "$KEY.collapse" else "$KEY.expand"),
+                onClickLabel = tr(if (expanded) "common.collapse" else "common.expand"),
                 role = Role.Button,
                 onClick = onToggle,
             )
@@ -147,7 +147,7 @@ fun MemberSummaryRow(summary: MemberSummary, expanded: Boolean, onToggle: () -> 
         horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3),
     ) {
         InlineAvatarText(
-            AnnotatedString(if (expanded) tr("$KEY.collapse") else text),
+            AnnotatedString(if (expanded) tr("common.collapse") else text),
             if (expanded) emptyList() else people,
             Modifier.weight(1f).alignByBaseline(),
         )

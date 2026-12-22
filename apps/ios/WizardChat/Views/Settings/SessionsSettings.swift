@@ -104,7 +104,7 @@ struct SessionsSettings: View {
                 .sorted { ($0.lastSeen ?? .distantPast) > ($1.lastSeen ?? .distantPast) }
             error = nil
         } catch {
-            self.error = L10n.format("settings.sessions.loadSessionsFailed", "\(error.localizedDescription)")
+            self.error = L10n.format("common.error", "\(error.localizedDescription)")
         }
     }
 
@@ -113,7 +113,7 @@ struct SessionsSettings: View {
             try await session.requireClient.renameDevice(deviceId: device.id, name: name)
             await reload()
         } catch {
-            self.error = L10n.format("settings.sessions.renameSessionFailed", "\(error.localizedDescription)")
+            self.error = L10n.format("common.error", "\(error.localizedDescription)")
         }
     }
 
@@ -122,7 +122,7 @@ struct SessionsSettings: View {
             newRecoveryKey = reset ? try await session.resetRecoveryKey() : try await session.enableRecovery()
             refreshState()
         } catch {
-            self.error = L10n.format("settings.keyBackup.setupFailed", "\(error.localizedDescription)")
+            self.error = L10n.format("common.error", "\(error.localizedDescription)")
         }
     }
 }
@@ -218,7 +218,7 @@ private struct DeviceDetailView: View {
             }
             if !isCurrent, verified == false, let onVerify {
                 SettingsSection {
-                    ActionRow(label: String(localized: "settings.sessions.verify")) { onVerify(device) }
+                    ActionRow(label: String(localized: "common.verify")) { onVerify(device) }
                 }
             }
             if !isCurrent, onRemoved != nil {
@@ -262,7 +262,7 @@ private struct RemoveDeviceSheet: View {
     var body: some View {
         NavigationStack {
             VStack(alignment: .leading, spacing: WZ.Space.space5) {
-                Text(L10n.format("settings.sessions.removeConfirm", "\(device.name ?? device.id)"))
+                Text(L10n.format("settings.sessions.removeSessionConfirm", "\(device.name ?? device.id)"))
                     .font(.wizard(WZ.FontSize.md))
                     .foregroundStyle(theme.textPrimary)
                 if session.isOAuthAccount {
@@ -341,7 +341,7 @@ struct RecoveryKeyEntrySheet: View {
                             if try await session.recover(with: key) {
                                 dismiss()
                             } else {
-                                self.error = String(localized: "verification.session.backupOnly")
+                                self.error = String(localized: "verification.session.noIdentityBackup")
                             }
                         } catch {
                             self.error = String(localized: "settings.encryption.wrongKey")

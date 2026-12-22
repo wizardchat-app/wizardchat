@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { PlusIcon, XIcon, InfoIcon } from '@phosphor-icons/react';
+import { PlusIcon, XIcon } from '@phosphor-icons/react';
 import { useAtom } from 'jotai';
 import type { NotificationGroup, NotificationLevel, NotificationRules } from '@wizardchat/core';
 import { getMatrixClientOrNull } from '@/client/initMatrix';
 import { ToggleRow } from '@/app/components/Toggle';
-import { Tooltip } from '@/app/components/Tooltip';
 import { notificationSoundsAtom, notificationBannersAtom } from '@/app/store/atoms';
 import { requestNotificationPermission } from '@/app/hooks/useNotifications';
 import { getErrorMessage } from '@/util/error';
@@ -107,13 +106,11 @@ export function Notifications() {
         <h3 className={layoutCss.sectionTitle}>{t('settings.notifications.deviceLabel')}</h3>
         <ToggleRow
           label={t('settings.notifications.notificationSounds')}
-          description={t('settings.notifications.notificationSoundsNote')}
           checked={notificationSounds}
           onChange={setNotificationSounds}
         />
         <ToggleRow
           label={t('settings.notifications.notificationBanners')}
-          description={t('settings.notifications.notificationBannersNote')}
           checked={notificationBanners}
           disabled={!window.desktopAPI?.showNotification && !('Notification' in window)}
           onChange={async (v) => {
@@ -130,29 +127,15 @@ export function Notifications() {
       <div className={layoutCss.divider} />
 
       <div className={layoutCss.section}>
-        <h3 className={layoutCss.sectionTitle}>
-          {t('settings.notifications.messagesLabel')}
-          <Tooltip content={t('settings.notifications.levelHint')} multiline placement="right">
-            <span className={css.levelHint} aria-label={t('settings.notifications.levelHint')}>
-              <InfoIcon size={16} />
-            </span>
-          </Tooltip>
-        </h3>
-        {renderLevelRow(t('settings.notifications.dms'), 'directChats', rules?.directChats ?? 'on')}
+        <h3 className={layoutCss.sectionTitle}>{t('settings.notifications.messagesLabel')}</h3>
+        {renderLevelRow(t('room.dm.directMessages'), 'directChats', rules?.directChats ?? 'on')}
         {renderLevelRow(t('settings.notifications.rooms'), 'groupChats', rules?.groupChats ?? 'on')}
       </div>
 
       <div className={layoutCss.divider} />
 
       <div className={layoutCss.section}>
-        <h3 className={layoutCss.sectionTitle}>
-          {t('settings.notifications.otherEventsLabel')}
-          <Tooltip content={t('settings.notifications.levelHint')} multiline placement="right">
-            <span className={css.levelHint} aria-label={t('settings.notifications.levelHint')}>
-              <InfoIcon size={16} />
-            </span>
-          </Tooltip>
-        </h3>
+        <h3 className={layoutCss.sectionTitle}>{t('settings.notifications.otherEventsLabel')}</h3>
         {!rules || rules.userMentions ? (
           renderLevelRow(
             t('settings.notifications.userMention'),

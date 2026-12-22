@@ -167,7 +167,7 @@ struct ExploreView: View {
                     _ = try await session.knock(room.id, via: via)
                     requested.insert(room.id)
                 } catch {
-                    errorMessage = L10n.format("explore.knockFailed", "\(error)")
+                    errorMessage = L10n.format("common.error", "\(error)")
                 }
             }
             return
@@ -179,7 +179,7 @@ struct ExploreView: View {
                 onOpen(roomId, room.isSpace)
                 dismiss()
             } catch {
-                errorMessage = L10n.format("common.joinFailed", "\(error)")
+                errorMessage = L10n.format("common.error", "\(error)")
             }
         }
     }
@@ -202,7 +202,7 @@ private struct ResultsList: View {
                 Text(title)
                     .font(.wizard(WZ.FontSize.sm, .semibold))
                     .foregroundStyle(theme.textMuted)
-                if let error = errorMessage ?? model.error.map({ L10n.format("explore.fetchError", "\($0)") }) {
+                if let error = errorMessage ?? model.error.map({ L10n.format("common.error", "\($0)") }) {
                     Text(error)
                         .font(.wizard(WZ.FontSize.sm))
                         .foregroundStyle(theme.error)
@@ -212,7 +212,7 @@ private struct ResultsList: View {
                         Text(String(localized: "explore.noResults"))
                             .font(.wizard(WZ.FontSize.md, .semibold))
                             .foregroundStyle(theme.textPrimary)
-                        Text(String(localized: "explore.tryADifferentSearch"))
+                        Text(String(localized: "explore.noResultsHint"))
                             .font(.wizard(WZ.FontSize.sm))
                             .foregroundStyle(theme.textMuted)
                     }
@@ -309,10 +309,10 @@ private struct RoomCard: View {
 
 extension ExploreView {
     static func memberCountText(_ count: Int) -> String {
-        if count < 1000 { return L10n.format("explore.memberCount", count) }
+        if count < 1000 { return L10n.format("roomPreview.memberCount", count) }
         let marker = 987654321
         let short = String(format: "%.1fk", locale: .current, Double(count) / 1000)
-        return L10n.format("explore.memberCount", marker)
+        return L10n.format("roomPreview.memberCount", marker)
             .replacingOccurrences(of: String(format: "%lld", locale: .current, marker), with: short)
     }
 }

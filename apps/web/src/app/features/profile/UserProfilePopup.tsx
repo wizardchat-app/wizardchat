@@ -185,7 +185,7 @@ export function UserProfilePopup() {
       });
       handleClose();
     } catch (err) {
-      toast.error(t('room.members.approveFailed', { error: getErrorMessage(err) }));
+      toast.error(t('common.error', { error: getErrorMessage(err) }));
     } finally {
       setApproving(false);
     }
@@ -202,7 +202,7 @@ export function UserProfilePopup() {
       });
       handleClose();
     } catch (err) {
-      toast.error(t('room.members.rejectFailed', { error: getErrorMessage(err) }));
+      toast.error(t('common.error', { error: getErrorMessage(err) }));
     } finally {
       setRejecting(false);
     }
@@ -224,7 +224,7 @@ export function UserProfilePopup() {
     try {
       await client.kick(profileState.roomId!, profile.userId, reason || undefined);
     } catch (err) {
-      toast.error(t('room.members.kickFailed', { error: getErrorMessage(err) }));
+      toast.error(t('common.error', { error: getErrorMessage(err) }));
     }
   }, [client, profileState, profile, toast, t, handleClose, setPrompt]);
 
@@ -244,7 +244,7 @@ export function UserProfilePopup() {
     try {
       await client.ban(profileState.roomId!, profile.userId, reason || undefined);
     } catch (err) {
-      toast.error(t('room.members.banFailed', { error: getErrorMessage(err) }));
+      toast.error(t('common.error', { error: getErrorMessage(err) }));
     }
   }, [client, profileState, profile, toast, t, handleClose, setPrompt]);
 
@@ -278,7 +278,7 @@ export function UserProfilePopup() {
     try {
       await client.redactEvents(roomId, eventIds, null);
     } catch (err) {
-      toast.error(t('profile.removeMessagesFailed', { error: getErrorMessage(err) }));
+      toast.error(t('common.error', { error: getErrorMessage(err) }));
     } finally {
       setRemovingMessages(false);
     }
@@ -307,7 +307,7 @@ export function UserProfilePopup() {
       await client.ignoreUser(targetUserId);
       handleClose();
     } catch (err) {
-      toast.error(t('profile.ignoreFailed', { error: getErrorMessage(err) }));
+      toast.error(t('common.error', { error: getErrorMessage(err) }));
     }
   }, [
     client,
@@ -333,7 +333,7 @@ export function UserProfilePopup() {
       await client.reportUser(userId, reason);
       toast.success(t('profile.reportUserSuccess'));
     } catch (err) {
-      toast.error(t('profile.reportUserFailed', { error: getErrorMessage(err) }));
+      toast.error(t('common.error', { error: getErrorMessage(err) }));
     }
   }, [client, profile, setReport, toast, t]);
 
@@ -385,7 +385,7 @@ export function UserProfilePopup() {
       setSidebarView('dms');
       handleClose();
     } catch (err) {
-      toast.error(t('room.dm.startFailed', { error: getErrorMessage(err) }));
+      toast.error(t('common.error', { error: getErrorMessage(err) }));
     } finally {
       setStartingDm(false);
     }
@@ -398,7 +398,7 @@ export function UserProfilePopup() {
       await startUserVerification(client, profile.userId, setEmojiModal);
       handleClose();
     } catch (err) {
-      toast.error(t('profile.verifyUserFailed', { error: getErrorMessage(err) }));
+      toast.error(t('common.error', { error: getErrorMessage(err) }));
     } finally {
       setStartingVerification(false);
     }
@@ -733,7 +733,7 @@ export function UserProfilePopup() {
                       );
                     } catch (err) {
                       toast.error(
-                        t('room.settings.permissions.saveFailed', {
+                        t('common.error', {
                           error: getErrorMessage(err),
                         })
                       );

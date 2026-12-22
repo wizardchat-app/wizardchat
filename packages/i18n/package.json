@@ -12,6 +12,6 @@
     "locales"
   ],
   "scripts": {
-    "build": "node scripts/build.mjs"
+    "build": "node scripts/keys.mjs && node scripts/build.mjs"
   }
 }

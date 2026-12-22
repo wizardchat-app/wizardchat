@@ -409,7 +409,7 @@ struct UserProfileSheet: View {
                 Button(actionTitle(action), role: action == .unban ? nil : .destructive) { Task { await perform(action) } }
                 Button(String(localized: "common.cancel"), role: .cancel) {}
             } message: { action in
-                if action == .report { Text(String(localized: "profile.reportUserDesc")) }
+                if action == .report { Text(String(localized: "room.reportRoomDesc")) }
                 if action == .unban { Text(L10n.format("room.members.unbanConfirmMessage", "\(name ?? userId)")) }
             }
         }
@@ -454,7 +454,7 @@ struct UserProfileSheet: View {
         case .ban: return L10n.format("room.members.banConfirm", "\(who)")
         case .unban: return L10n.format("room.members.unbanConfirm", "\(who)")
         case .ignore: return L10n.format("profile.ignoreUserConfirmTitle", "\(who)")
-        case .report: return String(localized: "profile.reportUserTitle")
+        case .report: return String(localized: "profile.reportUser")
         case nil: return ""
         }
     }
@@ -527,7 +527,7 @@ struct UserProfileSheet: View {
         do {
             try await session.requireClient.redactEvents(roomId: roomId, eventIds: ids)
         } catch {
-            self.error = L10n.format("profile.removeMessagesFailed", error.localizedDescription)
+            self.error = L10n.format("common.error", error.localizedDescription)
         }
     }
 
@@ -544,7 +544,7 @@ struct UserProfileSheet: View {
             onChange?()
             dismiss()
         } catch {
-            self.error = L10n.format(approve ? "room.members.approveFailed" : "room.members.rejectFailed", error.localizedDescription)
+            self.error = L10n.format(approve ? "common.error" : "common.error", error.localizedDescription)
         }
     }
 
@@ -568,7 +568,7 @@ struct UserProfileSheet: View {
                 try await session.requireClient.reportUser(userId: userId, reason: reason ?? "")
                 CopyToast.shared.show(String(localized: "profile.reportUserSuccess"))
             } catch {
-                self.error = L10n.format("profile.reportUserFailed", error.localizedDescription)
+                self.error = L10n.format("common.error", error.localizedDescription)
             }
             return
         }
@@ -583,7 +583,7 @@ struct UserProfileSheet: View {
             onChange?()
             dismiss()
         } catch {
-            self.error = action == .unban ? L10n.format("room.members.unbanFailed", error.localizedDescription) : error.localizedDescription
+            self.error = action == .unban ? L10n.format("common.error", error.localizedDescription) : error.localizedDescription
         }
     }
 }
@@ -832,7 +832,7 @@ struct UserPickerView: View {
         if failed.isEmpty {
             dismiss()
         } else {
-            error = L10n.format("invite.inviteFailed", failed.map { "\($0.userId): \($0.reason)" }.joined(separator: "\n"))
+            error = L10n.format("common.error", failed.map { "\($0.userId): \($0.reason)" }.joined(separator: "\n"))
             selected.removeAll { user in !failed.contains { $0.userId == user.userId } }
         }
     }

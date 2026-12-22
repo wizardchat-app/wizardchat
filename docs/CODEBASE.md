@@ -74,7 +74,9 @@ The core has to compile for native targets and for `wasm32-unknown-unknown`; `np
   `en.json` and write a real translation in each language listed in `COMPLETE` in `packages/i18n/languages.js`.
   Leave the other languages to translators on [Weblate](https://hosted.weblate.org/engage/wizardchat/). A language
   shows up in the apps once it reaches `MIN_COMPLETION` percent, and its missing strings fall back to English.
-  Placeholders must match English, and reuse existing keys where you can.
+  Placeholders must match English, and reuse existing keys where you can. `npm run i18n` also fails when the apps use a
+  key `en.json` doesn't have; a quoted string that only looks like a key goes in `NOT_KEYS` in
+  `packages/i18n/scripts/keys.mjs`.
 - **Icons** (`packages/icons/src/icons.json`): the Phosphor icons and weights the native apps use. Add the one a screen
   needs, with the same icon and weight as the web.
 - **Sounds** (`packages/sounds/raw`): lowercase names with digits and underscores only, so Android can use them as
@@ -96,3 +98,7 @@ simulator. For core changes, also run the example for the area you changed (see 
 - Don't edit generated files (`api.gen.ts`, `Api.gen.swift`, `Api.gen.kt`, `dist/`, `crates/wasm/pkg`); change the
   source and regenerate.
 - Never hard-code the iOS team, bundle IDs or app group; they come from `apps/ios/Config/Signing.xcconfig`.
+- Settings descriptions on iOS and Android: a setting in its own box gets its description below the box, as the
+  section's note; a toggle that shares a box with others gets it inside its row. A picker never has a description in
+  its row (the row shows only its label and current value), so a picker that needs one goes in its own box. A note
+  below a shared box describes the whole box. The web always shows descriptions inside the row.

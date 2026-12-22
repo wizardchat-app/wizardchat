@@ -185,7 +185,7 @@ internal fun RolesPermissionsScreen(roomId: String, onBack: () -> Unit) {
                 error = null
                 load()
             } catch (e: Exception) {
-                error = L10n.format("room.settings.permissions.saveFailed", errorText(e))
+                error = L10n.format("common.error", errorText(e))
             }
         }
     }

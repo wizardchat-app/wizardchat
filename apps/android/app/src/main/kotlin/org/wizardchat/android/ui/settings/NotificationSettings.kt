@@ -151,7 +151,7 @@ internal fun NotificationSettingsPage(onBack: () -> Unit) {
         }
     }
 
-    SettingsPage(tr("room.notifications.title"), onBack) {
+    SettingsPage(tr("settings.notifications.title"), onBack) {
         SettingsSection(tr("settings.notifications.deviceLabel")) {
             ToggleRow(
                 tr("settings.notifications.notificationSounds"),
@@ -160,7 +160,6 @@ internal fun NotificationSettingsPage(onBack: () -> Unit) {
                     prefs.notificationSounds = it
                     if (it) requestAuthorization()
                 },
-                note = tr("settings.notifications.notificationSoundsNote"),
             )
             SettingsDivider()
             ToggleRow(
@@ -170,7 +169,6 @@ internal fun NotificationSettingsPage(onBack: () -> Unit) {
                     prefs.notificationBanners = it
                     if (it) requestAuthorization()
                 },
-                note = tr("settings.notifications.bannerNote"),
             )
         }
         if (bannersDenied) {
@@ -200,7 +198,7 @@ internal fun NotificationSettingsPage(onBack: () -> Unit) {
 
         val current = rules
         if (current != null) {
-            SettingsSection(tr("room.settings.permissions.groups.messages"), tr("settings.notifications.levelHint")) {
+            SettingsSection(tr("room.settings.permissions.groups.messages")) {
                 LevelRow(tr("room.dm.directMessages"), NotificationGroup.directChats, current.directChats)
                 SettingsDivider()
                 LevelRow(tr("settings.notifications.rooms"), NotificationGroup.groupChats, current.groupChats)

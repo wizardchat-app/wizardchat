@@ -179,7 +179,7 @@ function useSettingsNav(): SettingsNavItem[] {
       label: t('settings.emojisStickers.title'),
       Icon: SmileyStickerIcon,
     },
-    { key: 'soundboard', label: t('settings.soundboard.title'), Icon: VinylRecordIcon },
+    { key: 'soundboard', label: t('call.soundboard.title'), Icon: VinylRecordIcon },
     { key: 'notifications', label: t('settings.notifications.title'), Icon: BellIcon },
     {
       key: 'voice-video',

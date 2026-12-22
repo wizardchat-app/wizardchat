@@ -60,7 +60,7 @@ export function ViewSourceModal({ event, roomId, client, onClose }: ViewSourceMo
       size="xl"
     >
       <div className={css.metaRow}>
-        <span className={css.metaLabel}>{t('timeline.roomId')}:</span>
+        <span className={css.metaLabel}>{t('room.settings.general.id')}:</span>
         <code className={css.metaValue}>{roomId}</code>
         <CopyButton text={roomId ?? ''} />
       </div>

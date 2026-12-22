@@ -380,7 +380,7 @@ fun UserProfileSheet(userId: String, roomId: String?, onDismiss: () -> Unit, onC
                 onChanged()
                 onDismiss()
             } catch (e: Exception) {
-                error = L10n.format(if (approve) "room.members.approveFailed" else "room.members.rejectFailed", errorText(e))
+                error = L10n.format(if (approve) "common.error" else "common.error", errorText(e))
             } finally {
                 busy = false
             }
@@ -402,7 +402,7 @@ fun UserProfileSheet(userId: String, roomId: String?, onDismiss: () -> Unit, onC
             try {
                 session.requireClient.redactEvents(room, ids)
             } catch (e: Exception) {
-                error = L10n.format("profile.removeMessagesFailed", errorText(e))
+                error = L10n.format("common.error", errorText(e))
             } finally {
                 busy = false
             }
@@ -418,7 +418,7 @@ fun UserProfileSheet(userId: String, roomId: String?, onDismiss: () -> Unit, onC
                 onChanged()
                 onDismiss()
             } catch (e: Exception) {
-                error = L10n.format("room.members.unbanFailed", errorText(e))
+                error = L10n.format("common.error", errorText(e))
             } finally {
                 busy = false
             }
@@ -608,15 +608,15 @@ fun UserProfileSheet(userId: String, roomId: String?, onDismiss: () -> Unit, onC
     if (reporting) {
         ReportDialog(
             onDismiss = { reporting = false },
-            title = tr("profile.reportUserTitle"),
-            message = tr("profile.reportUserDesc"),
+            title = tr("profile.reportUser"),
+            message = tr("room.reportRoomDesc"),
         ) { reason ->
             scope.launch {
                 try {
                     session.requireClient.reportUser(userId, reason.orEmpty())
                     CopyToast.show(L10n.format("profile.reportUserSuccess"))
                 } catch (e: Exception) {
-                    error = L10n.format("profile.reportUserFailed", errorText(e))
+                    error = L10n.format("common.error", errorText(e))
                 }
             }
         }

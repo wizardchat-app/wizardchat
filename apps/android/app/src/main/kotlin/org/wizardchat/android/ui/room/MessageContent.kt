@@ -512,7 +512,7 @@ fun VideoMessageView(media: ChatEntry.MediaContent, spoiler: String? = null, ent
         val source = media.thumbnail ?: return@LaunchedEffect
         loader?.image(source, 600, serverThumbnail = false)?.let { thumbnail = it }
     }
-    val description = tr("timeline.summary.video")
+    val description = tr("media.video")
     Box(
         Modifier
             .size(width.dp, minOf(width * ratio, 340f).dp)
@@ -699,7 +699,7 @@ fun AudioMessageView(media: ChatEntry.MediaContent, isVoice: Boolean, waveform: 
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4),
     ) {
-        val label = if (playback.isPlaying) tr("voiceMessagePlayer.pause") else tr("voiceMessagePlayer.play")
+        val label = if (playback.isPlaying) tr("common.pause") else tr("common.play")
         Box(
             Modifier.size(WZ.Space.space10).clip(CircleShape).background(theme.accent)
                 .messageTap {
@@ -827,7 +827,7 @@ fun LocationMessageView(geoUri: String, description: String?) {
         ) {
             PhIcon("map-pin", tint = theme.textPrimary)
             Text(
-                description ?: tr("timeline.location"),
+                description ?: tr("media.location"),
                 Modifier.weight(1f),
                 style = wizardFont(WZ.FontSize.md, FontWeight.Medium),
                 color = theme.textPrimary,
@@ -887,9 +887,9 @@ fun PollMessageView(poll: ChatEntry.PollContent, isOwn: Boolean, onVote: (String
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 when {
-                    poll.hasEnded -> tr("timeline.finalResultsVotes", "${poll.totalVotes}")
-                    showsResults || hasVoted -> tr("timeline.votes", "${poll.totalVotes}")
-                    else -> tr("timeline.tapAnOptionTo")
+                    poll.hasEnded -> trPlural("timeline.finalResultsVotes", poll.totalVotes.toInt(), poll.totalVotes.toInt())
+                    showsResults || hasVoted -> trPlural("timeline.poll.vote", poll.totalVotes.toInt(), poll.totalVotes.toInt())
+                    else -> tr("timeline.poll.tapToVote")
                 },
                 Modifier.weight(1f),
                 style = wizardFont(WZ.FontSize.sm),

@@ -282,11 +282,11 @@ struct SoundboardSettingsSection: View {
     @Environment(\.theme) private var theme
 
     var body: some View {
-        SettingsSection(title: "settings.voiceVideo.soundboard.title") {
+        SettingsSection(title: "call.soundboard.title") {
             VStack(alignment: .leading, spacing: WZ.Space.space2) {
-                Text(String(localized: "settings.voiceVideo.soundboard.volume")).foregroundStyle(theme.textPrimary)
+                Text(String(localized: "call.soundboard.volume")).foregroundStyle(theme.textPrimary)
                 Slider(value: $volume, in: 0...1)
-                    .accessibilityLabel(String(localized: "settings.voiceVideo.soundboard.volume"))
+                    .accessibilityLabel(String(localized: "call.soundboard.volume"))
             }
         }
     }

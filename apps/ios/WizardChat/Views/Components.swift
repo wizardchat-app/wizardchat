@@ -283,7 +283,7 @@ struct WizardLogo: View {
             }
         }
         .frame(width: size, height: size)
-        .accessibilityLabel(String(localized: "app.name"))
+        .accessibilityLabel(Text(verbatim: "WizardChat"))
     }
 }
 
@@ -564,7 +564,7 @@ struct VerificationBanner: View {
                     Text(String(localized: "verification.session.title"))
                         .font(.wizard(WZ.FontSize.md, .semibold))
                         .foregroundStyle(theme.textPrimary)
-                    Text(String(localized: "common.useAnotherDeviceOr"))
+                    Text(String(localized: "verification.unlockHint"))
                         .font(.wizard(WZ.FontSize.sm))
                         .foregroundStyle(theme.textMuted)
                         .fixedSize(horizontal: false, vertical: true)

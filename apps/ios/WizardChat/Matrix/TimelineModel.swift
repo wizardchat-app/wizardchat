@@ -193,14 +193,14 @@ struct ChatEntry: Identifiable {
     var summary: String {
         switch kind {
         case .message(let body, _, _): return body
-        case .image(let media): return media.caption ?? String(localized: "timeline.summary.image")
+        case .image(let media): return media.caption ?? String(localized: "media.image")
         case .sticker(let media): return media.body
-        case .video: return String(localized: "timeline.summary.video")
+        case .video: return String(localized: "media.video")
         case .audio(_, let isVoice, _): return isVoice ? String(localized: "composer.voice.record") : String(localized: "timeline.audioFile")
         case .file(let media): return media.filename
         case .location: return String(localized: "timeline.locationShared")
         case .poll(let poll): return poll.question
-        case .gallery(let caption, _): return caption ?? String(localized: "timeline.summary.image")
+        case .gallery(let caption, _): return caption ?? String(localized: "media.image")
         default: return ""
         }
     }
@@ -213,14 +213,14 @@ struct ChatEntry: Identifiable {
         case .file(let media): return media.caption ?? media.filename
         case .sticker: return Self.mediaLabel("sticker")
         case .location: return Self.mediaLabel("location")
-        case .poll(let poll): return L10n.format("nav.preview.poll", poll.question)
+        case .poll(let poll): return L10n.format("media.poll", poll.question)
         case .gallery(let caption, _): return Self.mediaLabel("image", caption: caption)
         default: return summary
         }
     }
 
     static func mediaLabel(_ type: String, caption: String? = nil) -> String {
-        caption ?? L10n.format("nav.preview.\(type)")
+        caption ?? L10n.format("media.\(type)")
     }
 
     /// Adds read receipts (yours aren't shown), newest first
@@ -1011,7 +1011,7 @@ final class TimelineModel: ObservableObject {
         case .audio(let audio) where audio.media.voice: ChatEntry.mediaLabel("voice")
                 case .sticker: ChatEntry.mediaLabel("sticker")
         case .location: ChatEntry.mediaLabel("location")
-        case .poll(let poll): L10n.format("nav.preview.poll", poll.poll.question)
+        case .poll(let poll): L10n.format("media.poll", poll.poll.question)
         case .gallery(let gallery): ChatEntry.mediaLabel("image", caption: gallery.body.isEmpty ? nil : gallery.body)
         default: nil
         }

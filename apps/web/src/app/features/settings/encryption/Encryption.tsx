@@ -59,7 +59,7 @@ export function Encryption() {
       const key = hasRecoveryKey ? await client.resetRecoveryKey() : await client.enableRecovery();
       setRecoveryKeyModal({ open: true, recoveryKey: key, isRegenerating: hasRecoveryKey });
     } catch (err) {
-      toast.error(t('settings.keyBackup.setupFailed', { error: getErrorMessage(err) }));
+      toast.error(t('common.error', { error: getErrorMessage(err) }));
     } finally {
       setKeyBusy(false);
     }
@@ -72,12 +72,10 @@ export function Encryption() {
       <div className={css.section}>
         <div className={css.settingRow}>
           <div className={css.settingInfo}>
-            <span className={css.settingLabel}>{t('settings.encryption.endToEnd')}</span>
-            <span className={css.settingNote}>
-              {status === 'no-identity'
-                ? t('settings.encryption.notSetUpNote')
-                : t('settings.encryption.activeNote')}
-            </span>
+            <span className={css.settingLabel}>{t('room.settings.general.e2ee')}</span>
+            {status === 'no-identity' && (
+              <span className={css.settingNote}>{t('verification.session.setupBody')}</span>
+            )}
           </div>
           {status === 'checking' ? (
             <Spinner size="sm" />
@@ -142,7 +140,7 @@ export function Encryption() {
             <p className={css.settingNote}>{t('settings.encryption.resetNote')}</p>
             <div className={encryptionCss.buttonRow}>
               <Button variant="danger" loading={recovery.loading} onClick={resetIdentity}>
-                {t('settings.encryption.resetButton')}
+                {t('settings.encryption.reset')}
               </Button>
             </div>
           </div>

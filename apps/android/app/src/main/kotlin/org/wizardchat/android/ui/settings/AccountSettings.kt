@@ -672,7 +672,7 @@ private fun EmailSection() {
                 adding = true
             }
         } else {
-            ActionRow(tr("settings.account.verify"), enabled = !busy) {
+            ActionRow(tr("common.verify"), enabled = !busy) {
                 password = ""
                 verifying = true
             }
@@ -701,11 +701,11 @@ private fun EmailSection() {
     }
     if (verifying) {
         TextFieldDialog(
-            title = tr("settings.account.verify"),
+            title = tr("common.verify"),
             value = password,
             onValueChange = { password = it },
             placeholder = tr("auth.password"),
-            confirmLabel = tr("settings.account.verify"),
+            confirmLabel = tr("common.verify"),
             onConfirm = { finish() },
             onDismiss = { verifying = false },
             confirmEnabled = password.isNotEmpty(),
@@ -809,7 +809,7 @@ internal fun CustomStatusSheet(onDismiss: () -> Unit) {
     var pickingEmoji by remember { mutableStateOf(false) }
     val focus = LocalFocusManager.current
     fun label(choice: ClearAfter) = when (choice) {
-        ClearAfter.Today -> L10n.format("status.clearToday")
+        ClearAfter.Today -> L10n.format("timeline.dateToday")
         ClearAfter.FourHours -> L10n.plural("status.clearHours", 4, 4)
         ClearAfter.OneHour -> L10n.plural("status.clearHours", 1, 1)
         ClearAfter.ThirtyMinutes -> L10n.plural("status.clearMinutes", 30, 30)

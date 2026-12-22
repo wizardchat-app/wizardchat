@@ -111,10 +111,10 @@ struct AuditLogView: View {
         switch key {
         case "joinRuleChanged":
             switch value {
-            case "public": return String(localized: "room.settings.security.accessPublic")
-            case "knock": return String(localized: "room.settings.security.accessKnock")
-            case "restricted", "knock_restricted": return String(localized: "room.settings.security.accessSpaceMembers")
-            default: return String(localized: "room.settings.security.accessInvite")
+            case "public": return String(localized: "room.access.public")
+            case "knock": return String(localized: "room.access.knock")
+            case "restricted", "knock_restricted": return String(localized: "room.access.spaceMembers")
+            default: return String(localized: "room.access.invite")
             }
         case "historyChanged":
             switch value {
@@ -194,7 +194,7 @@ struct AuditLogView: View {
             next = page.next
             error = nil
         } catch {
-            self.error = L10n.format("room.settings.audit.loadFailed", error.localizedDescription)
+            self.error = L10n.format("common.error", error.localizedDescription)
             next = nil
         }
     }

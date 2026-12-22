@@ -43,7 +43,6 @@ export function DeveloperOptions() {
       <div className={css.section}>
         <ToggleRow
           label={t('developer.enable')}
-          description={t('developer.enableDescription')}
           checked={devModeEnabled}
           onChange={setDevModeEnabled}
         />

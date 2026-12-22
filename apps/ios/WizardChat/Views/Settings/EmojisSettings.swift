@@ -95,7 +95,7 @@ struct EmojisSettings: View {
                             Image("ph-star-fill")
                         }
                         .foregroundStyle(theme.accent)
-                        .accessibilityLabel(String(localized: "settings.emojisStickers.removeFavorite"))
+                        .accessibilityLabel(String(localized: "room.removeFavourite"))
                     }
                 }
                 SettingsDivider()
@@ -105,7 +105,7 @@ struct EmojisSettings: View {
         }
         .task { await reload() }
         .textEntryAlert("room.settings.emojis.shortcode", isPresented: $namingImage, text: $shortcode,
-                        placeholder: String(localized: "room.settings.emojis.shortcodePlaceholder"),
+                        placeholder: String(localized: "room.settings.emojis.shortcode"),
                         isValid: { !$0.trimmingCharacters(in: CharacterSet(charactersIn: ": ")).isEmpty }) { _ in
             Task { await addImage() }
         }
@@ -194,7 +194,7 @@ struct EmojisSettings: View {
             try await session.setAccountDataJSON(Self.userPackType, content)
             pack = content
         } catch {
-            self.error = L10n.format("common.saveFailed", "\(error.localizedDescription)")
+            self.error = L10n.format("common.error", "\(error.localizedDescription)")
         }
     }
 
@@ -211,7 +211,7 @@ struct EmojisSettings: View {
             }
             await reload()
         } catch {
-            self.error = L10n.format("common.saveFailed", "\(error.localizedDescription)")
+            self.error = L10n.format("common.error", "\(error.localizedDescription)")
         }
     }
 }

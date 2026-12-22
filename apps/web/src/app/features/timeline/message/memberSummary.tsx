@@ -95,7 +95,7 @@ export function MemberSummaryLine({ summary, client, roomId, onExpand }: MemberS
           onExpand();
         }}
       >
-        {t('timeline.memberSummary.expand')}
+        {t('common.expand')}
       </button>
     </div>
   );
@@ -114,7 +114,7 @@ export function MemberSummaryCollapse({ onCollapse }: { onCollapse: () => void }
           onCollapse();
         }}
       >
-        {t('timeline.memberSummary.collapse')}
+        {t('common.collapse')}
       </button>
     </div>
   );

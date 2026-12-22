@@ -139,7 +139,7 @@ export function GeneralPanel({ spaceId }: GeneralPanelProps) {
       setAvatarFile(null);
       setAvatarPreview(null);
     } catch (err) {
-      toast.error(t('common.saveFailed', { error: getErrorMessage(err) }));
+      toast.error(t('common.error', { error: getErrorMessage(err) }));
     }
   };
 
@@ -152,7 +152,7 @@ export function GeneralPanel({ spaceId }: GeneralPanelProps) {
       await refresh();
     } catch (err) {
       setAccess(joinRuleToAccess(currentJoinRule) as AccessOption);
-      toast.error(t('common.saveFailed', { error: getErrorMessage(err) }));
+      toast.error(t('common.error', { error: getErrorMessage(err) }));
     } finally {
       setAccessSaving(false);
     }
@@ -184,7 +184,7 @@ export function GeneralPanel({ spaceId }: GeneralPanelProps) {
       setAvatarPreview(null);
       setEditing(false);
     } catch (err) {
-      toast.error(t('common.saveFailed', { error: getErrorMessage(err) }));
+      toast.error(t('common.error', { error: getErrorMessage(err) }));
     } finally {
       setSaving(false);
     }
@@ -330,9 +330,9 @@ export function GeneralPanel({ spaceId }: GeneralPanelProps) {
             value={access}
             disabled={!canSetJoinRules || accessSaving}
             options={[
-              { value: 'invite', label: t('room.settings.security.accessInviteSpace') },
-              { value: 'knock', label: t('room.settings.security.accessKnock') },
-              { value: 'public', label: t('room.settings.security.accessPublic') },
+              { value: 'invite', label: t('room.access.invite') },
+              { value: 'knock', label: t('room.access.knock') },
+              { value: 'public', label: t('room.access.public') },
             ]}
             onChange={(v) => void handleAccessChange(v as AccessOption)}
           />

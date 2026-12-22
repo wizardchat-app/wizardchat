@@ -131,7 +131,7 @@ internal fun RoomPacksScreen(roomId: String, onBack: () -> Unit, onOpenPack: (ke
     }
 
     SheetPage {
-        WizardTopBar(tr("room.settings.emojis.title"), onBack = onBack)
+        WizardTopBar(tr("settings.emojisStickers.title"), onBack = onBack)
         FormList(Modifier.weight(1f)) {
             if (loaded && packs.isEmpty() && !canEdit) {
                 item { EmptyState(tr("room.settings.emojis.empty"), "smiley", Modifier.padding(top = WZ.Space.space12)) }
@@ -209,7 +209,7 @@ internal fun PackEditorScreen(roomId: String, stateKey: String, initial: JsonObj
                 ImagePacks.forget()
                 error = null
             } catch (e: Exception) {
-                error = L10n.format("common.saveFailed", errorText(e))
+                error = L10n.format("common.error", errorText(e))
             }
         }
     }
@@ -275,7 +275,7 @@ internal fun PackEditorScreen(roomId: String, stateKey: String, initial: JsonObj
                 ImagePacks.forget()
                 onBack()
             } catch (e: Exception) {
-                error = L10n.format("common.saveFailed", errorText(e))
+                error = L10n.format("common.error", errorText(e))
             }
         }
     }
@@ -361,7 +361,7 @@ internal fun PackEditorScreen(roomId: String, stateKey: String, initial: JsonObj
                     if (pending != null) {
                         RowDivider()
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            FormField(shortcode, { shortcode = it }, tr("room.settings.emojis.shortcodePlaceholder"), Modifier.weight(1f), plain = true)
+                            FormField(shortcode, { shortcode = it }, tr("room.settings.emojis.shortcode"), Modifier.weight(1f), plain = true)
                             BarTextButton(tr("common.add"), ::addImage, enabled = cleanCode(shortcode).isNotEmpty())
                         }
                     }
@@ -371,7 +371,7 @@ internal fun PackEditorScreen(roomId: String, stateKey: String, initial: JsonObj
             if (canEdit) {
                 item {
                     GroupedSection {
-                        ActionRow(tr("room.settings.emojis.deletePack"), "trash", { confirmDelete = true }, color = theme.danger)
+                        ActionRow(tr("packs.delete"), "trash", { confirmDelete = true }, color = theme.danger)
                     }
                 }
             }
@@ -380,8 +380,8 @@ internal fun PackEditorScreen(roomId: String, stateKey: String, initial: JsonObj
 
     if (confirmDelete) {
         ConfirmDialog(
-            tr("room.settings.emojis.deletePack"),
-            tr("room.settings.emojis.deletePack"),
+            tr("packs.delete"),
+            tr("packs.delete"),
             onConfirm = ::deletePack,
             onDismiss = { confirmDelete = false },
             message = L10n.format("room.settings.emojis.deletePackConfirm", packDisplayName(content, stateKey)),

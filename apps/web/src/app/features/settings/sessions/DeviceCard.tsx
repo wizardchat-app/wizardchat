@@ -180,7 +180,7 @@ export function DeviceCard({
                 <RevealButton
                   shown={revealed}
                   onToggle={() => setRevealed(!revealed)}
-                  label={t('streamerMode.hidden')}
+                  label={t('settings.privacy.streamerModeHidden')}
                 />
               )}
               <Tooltip
@@ -227,7 +227,7 @@ export function DeviceCard({
             {actionLoading === d.deviceId ? (
               <SpinnerGapIcon size={16} className="icon-spin" />
             ) : (
-              t('settings.sessions.verify')
+              t('common.verify')
             )}
           </button>
         )}
@@ -258,7 +258,7 @@ export function DeviceCard({
             </span>
           </div>
           <div className={css.detailRow}>
-            <span className={css.detailLabel}>{t('settings.sessions.ipAddress')}</span>
+            <span className={css.detailLabel}>{t('settings.sessions.lastSeenIp')}</span>
             <span className={css.detailValue}>
               {hide && d.lastSeenIp ? HIDDEN_TEXT : (d.lastSeenIp ?? '-')}
             </span>

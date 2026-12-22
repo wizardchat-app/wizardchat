@@ -45,14 +45,14 @@ private enum class RoomAccess(
     val spaceLabel: String? = null,
     val spaceHint: String? = null,
 ) {
-    SpaceMembers("room.create.accessStandard", "users", "room.create.accessStandardNote"),
+    SpaceMembers("room.access.spaceMembers", "users", "room.create.accessStandardNote"),
     Invite("room.create.accessInvite", "lock", "room.create.accessInviteNote", spaceLabel = "space.create.accessInvite"),
     Public(
         "room.create.accessPublic",
         "globe-simple",
         "room.create.accessPublicNote",
         spaceLabel = "space.create.public",
-        spaceHint = "space.create.accessPublicNote",
+        spaceHint = "room.create.accessPublicNote",
     ),
 }
 
@@ -190,7 +190,7 @@ fun CreateRoomSheet(
                 item {
                     GroupedSection {
                         if (!isPublic && !isSpace) {
-                            ToggleRow(tr("room.create.e2ee"), encrypted, { encrypted = it }, subtitle = tr("room.create.e2eeNote"))
+                            ToggleRow(tr("room.settings.general.e2ee"), encrypted, { encrypted = it }, subtitle = tr("room.create.e2eeNote"))
                             RowDivider()
                         }
                         ToggleRow(tr("room.create.federation"), federate, { federate = it }, subtitle = tr("room.create.federationNote"))

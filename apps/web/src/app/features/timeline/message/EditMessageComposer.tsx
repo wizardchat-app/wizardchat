@@ -322,7 +322,7 @@ export function EditMessageComposer({ client, editState, onClose }: EditMessageC
         next.delete(editState.eventId);
         return next;
       });
-      toast.error(t('timeline.editFailed', { error: getErrorMessage(err) }));
+      toast.error(t('common.error', { error: getErrorMessage(err) }));
     } finally {
       savingRef.current = false;
     }

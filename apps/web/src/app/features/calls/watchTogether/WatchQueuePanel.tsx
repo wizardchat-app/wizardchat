@@ -291,7 +291,7 @@ export function WatchQueuePanel({ nameOf }: { nameOf: (userId: string) => string
           disabled={adding || full}
         />
         <button type="submit" className={css.addButton} disabled={!link.trim() || adding || full}>
-          {adding ? <Spinner size="sm" /> : t('call.watchTogether.queue.add')}
+          {adding ? <Spinner size="sm" /> : t('common.add')}
         </button>
       </form>
       {(notice || full) && (

@@ -167,7 +167,7 @@ export function NativeStickerPicker({
         });
         if (replyTo) onReplySent?.();
       } catch (err) {
-        toast.error(t('room.settings.widgets.stickerSendFailed', { error: getErrorMessage(err) }));
+        toast.error(t('common.error', { error: getErrorMessage(err) }));
       }
     },
     [client, threadId, getTimeline, onClose, replyTo, onReplySent, toast, t]
@@ -280,7 +280,7 @@ export function NativeStickerPicker({
         <EmptyState
           action={
             <button type="button" className={css.emptyLink} onClick={openRoomSettings}>
-              {t('room.settings.emojis.title')}
+              {t('settings.emojisStickers.title')}
             </button>
           }
         >

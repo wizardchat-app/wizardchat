@@ -150,7 +150,7 @@ export function EmailSettings() {
       toast.success(t('settings.account.emailRemoved'));
       await loadThreepids();
     } catch (err) {
-      toast.error(t('settings.account.removeEmailFailed', { error: getErrorMessage(err) }));
+      toast.error(t('common.error', { error: getErrorMessage(err) }));
     }
   };
 
@@ -215,7 +215,7 @@ export function EmailSettings() {
               {error && <p className={css.warningBox}>{error}</p>}
               <div className={css.actions}>
                 <Button variant="primary" loading={adding} onClick={handleVerifyToken}>
-                  {t('settings.account.verify')}
+                  {t('common.verify')}
                 </Button>
                 <Button
                   variant="secondary"

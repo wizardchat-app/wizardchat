@@ -17,7 +17,6 @@ import org.wizardchat.android.ui.ConfirmDialog
 import org.wizardchat.android.ui.GroupedRow
 import org.wizardchat.android.ui.GroupedSection
 import org.wizardchat.android.ui.L10n
-import org.wizardchat.android.ui.RowDivider
 import org.wizardchat.android.ui.WizardTopBar
 import org.wizardchat.android.ui.settings.PickerRow
 import org.wizardchat.android.ui.tr
@@ -68,7 +67,7 @@ internal fun RoomSecurityScreen(roomId: String, space: Boolean, direct: Boolean,
                 action()
                 error = null
             } catch (e: Exception) {
-                error = L10n.format("common.saveFailed", errorText(e))
+                error = L10n.format("common.error", errorText(e))
             } finally {
                 saving = false
             }
@@ -96,26 +95,29 @@ internal fun RoomSecurityScreen(roomId: String, space: Boolean, direct: Boolean,
     SheetPage {
         WizardTopBar(tr("room.settings.security.title"), onBack = onBack)
         FormList(Modifier.weight(1f)) {
-            item {
-                GroupedSection {
-                    if (!direct) {
+            if (!direct) {
+                item {
+                    GroupedSection {
                         PickerRow(
                             tr(if (space) "space.create.access" else "room.settings.security.access"),
                             access,
                             buildList {
-                                add("invite" to tr(if (space) "room.settings.security.accessInviteSpace" else "room.settings.security.accessInvite"))
+                                add("invite" to tr(if (space) "room.access.invite" else "room.access.invite"))
                                 if (access == "restricted" || parentSpace != null) {
-                                    add("restricted" to tr("room.settings.security.accessSpaceMembers"))
+                                    add("restricted" to tr("room.access.spaceMembers"))
                                 }
-                                add("knock" to tr("room.settings.security.accessKnock"))
-                                add("public" to tr("room.settings.security.accessPublic"))
+                                add("knock" to tr("room.access.knock"))
+                                add("public" to tr("room.access.public"))
                             },
                             ::changeAccess,
                             enabled = canSetJoinRules && !saving,
                         )
                     }
-                    if (!direct && !space) {
-                        RowDivider()
+                }
+            }
+            if (!direct && !space) {
+                item {
+                    GroupedSection(footer = tr("room.settings.security.historyNote")) {
                         PickerRow(
                             tr("room.settings.security.messageHistory"),
                             history,
@@ -126,16 +128,18 @@ internal fun RoomSecurityScreen(roomId: String, space: Boolean, direct: Boolean,
                                 "joined" to tr("room.settings.security.historyMembersSinceJoin"),
                             ),
                             ::changeHistory,
-                            note = tr("room.settings.security.historyNote"),
                             enabled = canSetHistory && !saving,
                         )
                     }
-                    if (!space) {
-                        if (!direct) RowDivider()
+                }
+            }
+            if (!space) {
+                item {
+                    GroupedSection {
                         GroupedRow(
                             tr("room.settings.general.e2ee"),
                             Modifier.alpha(if (encrypted || canEnableEncryption) 1f else WZ.Opacity.disabled),
-                            subtitle = tr(if (encrypted) "room.settings.general.encryptionEnabledNote" else "room.settings.general.encryptionNote"),
+                            subtitle = if (encrypted) null else tr("room.settings.general.encryptionNote"),
                         ) {
                             WizardSwitch(encrypted, { if (it && canEnableEncryption && !saving) confirmEncryption = true })
                         }
@@ -159,7 +163,7 @@ internal fun RoomSecurityScreen(roomId: String, space: Boolean, direct: Boolean,
                         session.requireClient.enableEncryption(roomId)
                         encrypted = true
                     } catch (e: Exception) {
-                        error = L10n.format("room.settings.general.encryptionEnableFailed", errorText(e))
+                        error = L10n.format("common.error", errorText(e))
                     } finally {
                         saving = false
                     }

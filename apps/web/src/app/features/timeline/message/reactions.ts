@@ -104,7 +104,7 @@ export function useReactionHandler(event: EventEntry, timeline: RoomTimeline | n
     try {
       await toggleReaction(timeline, event, r.key);
     } catch (err) {
-      toast.error(t('timeline.reactFailed', { error: getErrorMessage(err) }));
+      toast.error(t('common.error', { error: getErrorMessage(err) }));
     }
   };
 }
@@ -121,7 +121,7 @@ export function useGalleryReactionHandler(
     try {
       await toggleGalleryReaction(timeline, galleryEvents, r.key);
     } catch (err) {
-      toast.error(t('timeline.reactFailed', { error: getErrorMessage(err) }));
+      toast.error(t('common.error', { error: getErrorMessage(err) }));
     }
   };
 }

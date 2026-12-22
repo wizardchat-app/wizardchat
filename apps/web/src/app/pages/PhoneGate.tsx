@@ -24,21 +24,21 @@ export function PhoneGate({ children }: { children: ReactNode }) {
     <div className={css.page}>
       <div className={css.card}>
         <LogoHover size={72} />
-        <h1 className={css.title}>{t('phoneGate.title')}</h1>
-        <p className={css.body}>{t('phoneGate.body')}</p>
+        <h1 className={css.title}>{t('getApps.phone.title')}</h1>
+        <p className={css.body}>{t('getApps.phone.body')}</p>
         {IS_ANDROID ? (
           <>
             <GooglePlayBadge height={56} />
             <div className={css.altLinks}>
               <WithoutGoogleLink />
               <a href={DOWNLOADS_URL} className={css.altLink}>
-                {t('phoneGate.allDownloads')}
+                {t('getApps.phone.allDownloads')}
               </a>
             </div>
           </>
         ) : (
           <Button fullWidth size="lg" onClick={() => window.location.assign(DOWNLOADS_URL)}>
-            {t('phoneGate.getApp')}
+            {t('getApps.phone.getApp')}
           </Button>
         )}
       </div>

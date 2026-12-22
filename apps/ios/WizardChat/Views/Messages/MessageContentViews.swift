@@ -211,7 +211,7 @@ struct VideoMessageView: View {
             guard let source = media.thumbnail, let mediaLoader else { return }
             thumbnail = await mediaLoader.image(for: source, thumbnailSize: 600, animated: false)
         }
-        .accessibilityLabel(String(localized: "timeline.summary.video"))
+        .accessibilityLabel(String(localized: "media.video"))
     }
 
     private func play() async {
@@ -355,7 +355,7 @@ struct AudioMessageView: View {
                 .background(theme.accent, in: Circle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(playback.isPlaying ? String(localized: "voiceMessagePlayer.pause") : String(localized: "voiceMessagePlayer.play"))
+            .accessibilityLabel(playback.isPlaying ? String(localized: "common.pause") : String(localized: "common.play"))
 
             if isVoice || !waveform.isEmpty {
                 WaveformView(samples: waveform.isEmpty ? Array(repeating: 0.3, count: 32) : waveform,
@@ -442,7 +442,7 @@ struct LocationMessageView: View {
                 }
                 .frame(width: WZ.Size.sidebar, height: WZ.SizeAvatar.xxl)
                 HStack {
-                    Label(description ?? String(localized: "timeline.location"), image: "ph-map-pin-regular")
+                    Label(description ?? String(localized: "media.location"), image: "ph-map-pin-regular")
                         .font(.wizard(WZ.FontSize.md, .medium))
                         .foregroundStyle(theme.textPrimary)
                         .lineLimit(1)
@@ -518,9 +518,9 @@ struct PollMessageView: View {
                 .disabled(poll.hasEnded)
             }
             HStack {
-                Text(poll.hasEnded ? L10n.format("timeline.finalResultsVotes", "\(poll.totalVotes)")
-                     : showsResults || hasVoted ? L10n.format("timeline.votes", "\(poll.totalVotes)")
-                     : String(localized: "timeline.tapAnOptionTo"))
+                Text(poll.hasEnded ? L10n.format("timeline.finalResultsVotes", Int(poll.totalVotes))
+                     : showsResults || hasVoted ? L10n.format("timeline.poll.vote", Int(poll.totalVotes))
+                     : String(localized: "timeline.poll.tapToVote"))
                     .font(.wizard(WZ.FontSize.sm))
                     .foregroundStyle(theme.textMuted)
                 Spacer()

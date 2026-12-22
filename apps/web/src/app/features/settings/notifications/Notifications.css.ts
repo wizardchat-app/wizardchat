@@ -8,18 +8,6 @@ export const keywordRow = style({
   alignItems: 'center',
 });
 
-export const levelHint = style({
-  display: 'inline-flex',
-  verticalAlign: 'middle',
-  alignItems: 'center',
-  marginInlineStart: '6px',
-  color: vars.color.textMuted,
-  cursor: 'help',
-  ':hover': {
-    color: vars.color.textPrimary,
-  },
-});
-
 export const keywordInput = style({
   flex: 1,
   minWidth: 0,

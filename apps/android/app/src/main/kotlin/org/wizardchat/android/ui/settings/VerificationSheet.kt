@@ -97,7 +97,7 @@ internal class VerificationModel(val start: Start) {
             this.flow = flow
             subscription = flow.watch(::update)
         } catch (error: Exception) {
-            step = Step.Failed(if (start is Start.User) L10n.format("profile.verifyUserFailed", error.text) else error.text)
+            step = Step.Failed(if (start is Start.User) L10n.format("common.error", error.text) else error.text)
         }
     }
 

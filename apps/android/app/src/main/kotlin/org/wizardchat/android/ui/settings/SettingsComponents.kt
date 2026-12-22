@@ -239,7 +239,6 @@ internal fun <T> PickerRow(
     selection: T,
     options: List<Pair<T, String>>,
     onSelect: (T) -> Unit,
-    note: String? = null,
     enabled: Boolean = true,
 ) {
     var open by remember { mutableStateOf(false) }
@@ -262,14 +261,6 @@ internal fun <T> PickerRow(
             title = { Text(label, style = wizardFont(WZ.FontSize.xl, FontWeight.SemiBold), color = theme.textPrimary) },
             text = {
                 Column(Modifier.selectableGroup()) {
-                    if (note != null) {
-                        Text(
-                            note,
-                            Modifier.padding(bottom = WZ.Space.space4),
-                            style = wizardFont(WZ.FontSize.md),
-                            color = theme.textMuted,
-                        )
-                    }
                     options.forEach { (value, title) ->
                         val checked = value == selection
                         Row(

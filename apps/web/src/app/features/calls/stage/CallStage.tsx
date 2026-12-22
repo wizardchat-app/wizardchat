@@ -247,7 +247,7 @@ function Tile({
         </span>
       )}
       {!screen && participant.handRaised && (
-        <span className={css.badge} title={t('call.handRaised')}>
+        <span className={css.badge} title={t('settings.voiceVideo.sound.raiseHand')}>
           ✋
         </span>
       )}
@@ -360,7 +360,7 @@ function AvatarBubble({
         </span>
       )}
       {participant.handRaised && (
-        <span className={css.bubbleHand} title={t('call.handRaised')}>
+        <span className={css.bubbleHand} title={t('settings.voiceVideo.sound.raiseHand')}>
           ✋
         </span>
       )}

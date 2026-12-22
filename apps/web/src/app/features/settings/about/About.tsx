@@ -85,7 +85,7 @@ export function About() {
       return;
     }
     void openLogFolder().catch((error: unknown) =>
-      toast.error(t('settings.about.logsOpenFailed', { error: getErrorMessage(error) }))
+      toast.error(t('common.error', { error: getErrorMessage(error) }))
     );
   };
 

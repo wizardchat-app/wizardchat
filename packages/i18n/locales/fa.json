@@ -3,7 +3,6 @@
     "cancel": "لغو",
     "save": "ذخیره",
     "saveToPhotos": "ذخیره در عکس‌ها",
-    "saveFailed": "ذخیره ناموفق بود: {{error}}",
     "close": "بستن",
     "confirm": "تأیید",
     "ok": "باشه",
@@ -31,14 +30,6 @@
     "newMessage": "پیام جدید",
     "newDm": "پیام خصوصی جدید",
     "spoilerNotification": "[اسپویلر]",
-    "stickerNotification": "یک استیکر فرستاد",
-    "imageNotification": "یک تصویر فرستاد",
-    "videoNotification": "یک ویدیو فرستاد",
-    "audioNotification": "یک فایل صوتی فرستاد",
-    "voiceNotification": "یک پیام صوتی فرستاد",
-    "fileNotification": "یک فایل فرستاد",
-    "locationNotification": "یک موقعیت مکانی ارسال کرد",
-    "pollNotification": "نظرسنجی: {{question}}",
     "inviteNotification": "{{name}} شما را دعوت کرد",
     "notificationTitle": "{{sender}} در {{room}}",
     "emoji": "ایموجی",
@@ -69,9 +60,7 @@
     "leave": "ترک کردن",
     "accept": "پذیرفتن",
     "decline": "رد کردن",
-    "useAnotherDeviceOr": "برای خواندن پیام‌های رمزگذاری‌شده از دستگاه دیگر یا کلید بازیابی خود استفاده کنید.",
     "noResults": "نتیجه‌ای یافت نشد",
-    "joinFailed": "پیوستن ناموفق بود: {{error}}",
     "reloadNow": "بارگذاری دوباره",
     "continueWithSso": "ادامه با SSO",
     "passwordMismatch": "گذرواژه‌ها یکسان نیستند",
@@ -83,7 +72,12 @@
     "exitFullscreen": "خروج از تمام‌صفحه",
     "verified": "تأییدشده",
     "name": "نام",
-    "connectionFailed": "دسترسی به سرور امکان نداشت. اتصال خود را بررسی کنید و دوباره تلاش کنید."
+    "connectionFailed": "دسترسی به سرور امکان نداشت. اتصال خود را بررسی کنید و دوباره تلاش کنید.",
+    "updateApp": "به‌روزرسانی WizardChat",
+    "play": "پخش",
+    "pause": "توقف موقت",
+    "verify": "تأیید",
+    "off": "خاموش"
   },
   "auth": {
     "sessionLoadFailed": "بازیابی نشست شما ممکن نشد",
@@ -94,12 +88,10 @@
     "signedOutElsewhereMessage": "نشست شما در صفحهٔ دیگری پایان یافت. این صفحه دوباره بارگذاری می‌شود.",
     "errors": {
       "homeserver": "دسترسی به سرور خانگی Matrix در {{server}} امکان نداشت.",
-      "credentials": "نام کاربری یا گذرواژه اشتباه است.",
-      "generic": "ورود ناموفق بود: {{error}}"
+      "credentials": "نام کاربری یا گذرواژه اشتباه است."
     },
     "popupClosed": "ورود لغو شد.",
     "addAccountTitle": "افزودن حساب",
-    "loginFailed": "ورود ناموفق بود: {{error}}",
     "browserReturn": {
       "signedInTitle": "وارد شدید",
       "signedInBody": "می‌توانید این صفحه را ببندید و به WizardChat برگردید.",
@@ -133,8 +125,6 @@
       "number": "عدد داشته باشد",
       "special": "کاراکترهای ویژه داشته باشد (مثلاً !@#$%^&*)"
     },
-    "oidcLogin": "ادامه",
-    "oidcRegister": "ایجاد حساب",
     "oidcLoginFailed": "ورود یکپارچه ناموفق بود",
     "redirecting": "در حال انتقال...",
     "backToLogin": "بازگشت به ورود",
@@ -142,7 +132,6 @@
     "usernameTaken": "این نام کاربری قبلاً گرفته شده است.",
     "invalidUsername": "نام کاربری نامعتبر است - فقط از حروف، اعداد، خط تیره و زیرخط استفاده کنید.",
     "usernameReserved": "این نام کاربری رزرو شده است. نام دیگری امتحان کنید.",
-    "registrationFailed": "ثبت‌نام ناموفق بود: {{error}}",
     "additionalVerification": "این سرور به تأیید بیشتری نیاز دارد ({{names}}). به‌جای آن در وب‌سایت سرور خانگی ثبت‌نام کنید.",
     "registrationUnavailable": "این سرور در این برنامه از ثبت‌نام حساب پشتیبانی نمی‌کند.",
     "registrationRateLimited": "تلاش‌های ثبت‌نام بیش از حد است. کمی صبر کنید و دوباره تلاش کنید.",
@@ -185,7 +174,6 @@
       "linkStep3": "این کد را اسکن کنید.",
       "signInStep1": "WizardChat را روی دستگاهی که در آن وارد شده‌اید باز کنید.",
       "signInStep2": "به تنظیمات -> نشست‌ها بروید و اسکن کد QR را انتخاب کنید.",
-      "signInStep3": "این کد را اسکن کنید.",
       "enterCode": "کد ۲ رقمی نمایش‌داده‌شده روی دستگاه جدید را وارد کنید.",
       "codeMismatch": "این کد مطابقت ندارد. دستگاه جدید را بررسی کنید و دوباره تلاش کنید.",
       "showCode": "این کد را روی دستگاه دیگر خود وارد کنید:",
@@ -212,21 +200,13 @@
       "showApprovalCode": "وقتی کد امنیتی خواسته شد، این کد را وارد کنید:"
     }
   },
-  "phoneGate": {
-    "title": "برنامهٔ WizardChat را دریافت کنید",
-    "body": "برنامهٔ وب روی گوشی کار نمی‌کند. به‌جای آن برنامهٔ WizardChat را برای گوشی خود دانلود کنید.",
-    "getApp": "دانلود برنامه",
-    "allDownloads": "همهٔ دانلودها"
-  },
   "nav": {
-    "reorderFailed": "ذخیرهٔ ترتیب جدید ممکن نشد: {{error}}",
     "title": "پیمایش",
     "home": "خانه",
     "dms": "پیام‌های خصوصی",
     "rooms": "اتاق‌ها",
     "favourites": "علاقه‌مندی‌ها",
     "noRooms": "هنوز اتاقی نیست",
-    "noDms": "پیام خصوصی‌ای نیست",
     "activeNow": "اکنون فعال",
     "activeNowEmpty": "اگر کسی که می‌شناسید به یک اتاق صوتی بپیوندد، اینجا نمایش داده می‌شود.",
     "morePeople_one": "+{{count}} نفر دیگر",
@@ -240,17 +220,7 @@
     "reorderRooms": "تغییر ترتیب اتاق‌ها",
     "spaces": "فضاها",
     "you": "شما",
-    "newRoom": "اتاق جدید",
-    "preview": {
-      "image": "عکس",
-      "video": "ویدیو",
-      "audio": "صدا",
-      "voice": "پیام صوتی",
-      "file": "فایل",
-      "sticker": "استیکر",
-      "poll": "نظرسنجی: {{question}}",
-      "location": "موقعیت مکانی"
-    }
+    "newRoom": "اتاق جدید"
   },
   "room": {
     "nickname": {
@@ -264,7 +234,6 @@
     },
     "addFavourite": "افزودن به علاقه‌مندی‌ها",
     "removeFavourite": "حذف از علاقه‌مندی‌ها",
-    "toggleFavouriteFailed": "به‌روزرسانی علاقه‌مندی ممکن نشد: {{error}}",
     "noMembers": "عضوی نیست",
     "members": {
       "admin": "مدیر",
@@ -282,23 +251,17 @@
       "pending": "در انتظار",
       "approve": "تأیید",
       "reject": "رد",
-      "approveFailed": "تأیید ناموفق بود: {{error}}",
-      "rejectFailed": "رد ناموفق بود: {{error}}",
       "noPendingRequests": "درخواستی در انتظار نیست",
       "kick": "بیرون کردن",
       "kickConfirm": "{{name}} از این اتاق بیرون شود؟",
-      "kickFailed": "بیرون کردن ناموفق بود: {{error}}",
       "ban": "مسدود کردن",
       "banConfirm": "{{name}} از این اتاق مسدود شود؟",
-      "banFailed": "مسدود کردن ناموفق بود: {{error}}",
       "banned": "مسدودشده",
       "noBannedMembers": "عضو مسدودشده‌ای نیست",
       "unban": "رفع مسدودیت",
       "unbanConfirm": "مسدودیت {{name}} برداشته شود؟",
       "unbanConfirmMessage": "{{name}} می‌تواند دوباره به این اتاق بپیوندد.",
-      "unbanFailed": "رفع مسدودیت ناموفق بود: {{error}}",
       "role": "نقش",
-      "owner": "مالک",
       "invited": "دعوت‌شده",
       "invite": "دعوت افراد",
       "admins": "مدیران",
@@ -328,12 +291,9 @@
     "leaveRoom": "ترک اتاق",
     "leaveRoomConfirm": "«{{name}}» را ترک می‌کنید؟ اگر این اتاق خصوصی باشد، برای پیوستن دوباره به دعوت نیاز دارید.",
     "leaveSuccess": "«{{name}}» را ترک کردید.",
-    "leaveFailed": "ترک کردن ناموفق بود: {{error}}",
     "reportRoom": "گزارش اتاق",
-    "reportRoomTitle": "اتاق گزارش شود؟",
     "reportRoomDesc": "مدیران سرور خانگی شما این اتاق و دلیل را خواهند دید.",
     "reportRoomSuccess": "اتاق گزارش شد",
-    "reportRoomFailed": "گزارش اتاق ناموفق بود: {{error}}",
     "switch": "جابه‌جایی",
     "switchVoiceRoom": "اتاق صوتی را عوض می‌کنید؟",
     "switchVoiceRoomMessage": "این تماس را ترک کنید و به اتاق صوتی دیگر بپیوندید؟",
@@ -344,18 +304,15 @@
       "typeVoice": "اتاق صوتی",
       "typeVoiceNote": "صدا، ویدیو و اشتراک صفحه به‌صورت زنده",
       "access": "چه کسی می‌تواند به این اتاق بپیوندد؟",
-      "accessStandard": "اعضای فضا",
       "accessStandardNote": "اعضای فضا می‌توانند این اتاق را پیدا کنند و به آن بپیوندند.",
       "accessInvite": "اتاق خصوصی (فقط با دعوت)",
       "accessInviteNote": "فقط افراد دعوت‌شده می‌توانند بپیوندند.",
       "accessPublic": "اتاق عمومی",
-      "e2ee": "رمزگذاری سرتاسری",
       "e2eeNote": "بعداً نمی‌توان آن را غیرفعال کرد.",
       "federation": "اجازهٔ فدراسیون",
       "federationNote": "کاربران سرورهای دیگر می‌توانند بپیوندند. بعداً قابل تغییر نیست.",
       "roomAddress": "نشانی اتاق (اختیاری)",
       "addressPlaceholder": "نشانی",
-      "failed": "ایجاد اتاق ناموفق بود: {{error}}",
       "aliasCreateFailed": "اتاق ایجاد شد اما تنظیم نشانی ناموفق بود: {{error}}",
       "insufficientSpacePermission": "اجازهٔ کافی برای ایجاد اتاق در این فضا ندارید",
       "founders": "بنیان‌گذاران",
@@ -366,9 +323,7 @@
     },
     "header": {
       "pinnedMessages": "پیام‌های سنجاق‌شده",
-      "noPinnedMessages": "پیام سنجاق‌شده‌ای در این اتاق نیست.",
       "jumpToMessage": "رفتن به پیام",
-      "searchMessages": "جستجوی پیام‌ها...",
       "searchResultCount": "{{active}} / {{total}}",
       "searchBanner_one": "نمایش {{count}} نتیجه برای «{{query}}»",
       "searchBanner_other": "",
@@ -380,17 +335,13 @@
       "jumpToDate": "رفتن به تاریخ"
     },
     "settings": {
-      "membersCount_one": "{{count}} عضو",
-      "membersCount_other": "",
       "general": {
         "title": "عمومی",
         "id": "شناسهٔ اتاق",
         "e2ee": "رمزگذاری سرتاسری",
-        "encryptionEnabledNote": "پیام‌های این اتاق به‌صورت سرتاسری رمزگذاری می‌شوند.",
         "encryptionNote": "پس از فعال‌سازی، رمزگذاری را نمی‌توان غیرفعال کرد.",
         "encryptionConfirm": "رمزگذاری دیگر خاموش نمی‌شود. فقط اعضا می‌توانند پیام‌ها را بخوانند و ممکن است برخی ربات‌ها و پل‌ها از کار بیفتند.",
         "encryptionPublicRoomWarning": "این یک اتاق عمومی است. هر کسی می‌تواند آن را پیدا کند و بپیوندد، پس حتی با رمزگذاری فعال هم هر کسی می‌تواند پیام‌های آن را بخواند.",
-        "encryptionEnableFailed": "فعال‌سازی رمزگذاری ناموفق بود: {{error}}",
         "resetAvatar": "بازنشانی تصویر"
       },
       "addresses": {
@@ -415,11 +366,7 @@
         "noWidgets": "هنوز ابزارکی به این اتاق افزوده نشده است.",
         "editWidget": "ویرایش ابزارک",
         "removeWidget": "حذف ابزارک",
-        "removeWidgetTitle": "حذف ابزارک",
         "removeWidgetConfirm": "«{{name}}» از این اتاق حذف شود؟",
-        "widgetSaveFailed": "ذخیرهٔ ابزارک ناموفق بود: {{error}}",
-        "widgetRemoveFailed": "حذف ابزارک ناموفق بود: {{error}}",
-        "stickerSendFailed": "ارسال استیکر ناموفق بود: {{error}}",
         "editWidgetTitle": "ویرایش: {{name}}",
         "widgetName": "نام ابزارک",
         "widgetNamePlaceholder": "مثلاً ابزارک سفارشی من",
@@ -436,11 +383,6 @@
       "security": {
         "title": "امنیت و حریم خصوصی",
         "access": "چه کسی به این اتاق دسترسی دارد؟",
-        "accessInvite": "خصوصی (فقط با دعوت)",
-        "accessSpaceMembers": "اعضای فضا",
-        "accessKnock": "درخواست برای پیوستن",
-        "accessInviteSpace": "خصوصی (فقط با دعوت)",
-        "accessPublic": "عمومی",
         "messageHistory": "سابقهٔ خواندن پیام‌ها",
         "historyNote": "تغییرات فقط روی پیام‌های آینده اعمال می‌شوند.",
         "historyAnyone": "هر کسی",
@@ -449,17 +391,12 @@
         "historyMembersSinceJoin": "اعضا از زمان پیوستن"
       },
       "emojis": {
-        "title": "ایموجی‌ها و استیکرها",
         "description": "مدیریت بسته‌های ایموجی و استیکر سفارشی این اتاق.",
-        "createPack": "ایجاد بسته",
-        "packName": "نام بسته",
         "packNamePlaceholder": "بستهٔ من",
         "attribution": "منبع",
         "attributionPlaceholder": "سازنده یا منبع این بسته",
         "packIcon": "نماد بسته",
         "newPack": "بستهٔ جدید",
-        "createFailed": "ایجاد بسته ناموفق بود: {{error}}",
-        "deletePack": "حذف بسته",
         "deletePackConfirm": "«{{name}}» حذف شود؟ این کار قابل بازگشت نیست.",
         "noPacks": "هنوز بستهٔ ایموجی یا استیکری در این اتاق نیست.",
         "usage": "کاربرد",
@@ -475,9 +412,6 @@
         "removeImage": "حذف تصویر",
         "shortcode": "کد کوتاه",
         "editShortcode": "ویرایش کد کوتاه",
-        "shortcodePlaceholder": "کد کوتاه",
-        "shortcodeTaken": "این کد کوتاه قبلاً استفاده شده است.",
-        "shortcodeInvalid": "کد کوتاه فقط می‌تواند شامل حروف، اعداد، خط تیره و زیرخط باشد (حداکثر ۱۰۰ کاراکتر).",
         "noStickers": "استیکری در این اتاق نیست. در تنظیمات اتاق چند استیکر اضافه کنید.",
         "packsHint": "همهٔ افراد اتاق می‌توانند از این بسته‌ها استفاده کنند.",
         "empty": "بسته‌ای نیست",
@@ -509,7 +443,6 @@
         "confirmTitle": "تغییرات مجوزها اعمال شود؟",
         "confirmMessage": "این تغییرات روی همهٔ افراد این اتاق اثر می‌گذارند و ممکن است دیگر نتوانید آن‌ها را برگردانید. اعمال شوند؟",
         "confirmDanger": "بله، مجوزها را تغییر بده",
-        "saveFailed": "به‌روزرسانی مجوزها ناموفق بود: {{error}}",
         "groups": {
           "roles": "نقش‌ها",
           "messages": "پیام‌ها",
@@ -548,12 +481,6 @@
           "modify_widgets": "تغییر ابزارک‌ها",
           "space_child": "افزودن / حذف فضاها"
         },
-        "removePeople": "حذف افراد",
-        "banPeople": "مسدود کردن افراد",
-        "deleteOthersMessages": "حذف پیام‌های دیگران",
-        "changeName": "تغییر نام",
-        "changePicture": "تغییر تصویر",
-        "sectionTitle": "مجوزها",
         "editHint": "فقط کسانی که اجازهٔ تغییر نقش‌ها را دارند می‌توانند این‌ها را ویرایش کنند."
       },
       "audit": {
@@ -565,7 +492,6 @@
           "members": "اعضا",
           "settings": "تنظیمات"
         },
-        "loadFailed": "بارگذاری گزارش تغییرات ممکن نشد: {{error}}",
         "empty": "هنوز چیزی برای نمایش نیست",
         "loadOlder": "بارگذاری موارد قدیمی‌تر",
         "reason": "دلیل: {{reason}}",
@@ -613,15 +539,10 @@
         }
       },
       "sounds": {
-        "title": "صفحهٔ صدا",
         "description": "مدیریت بسته‌های صدای سفارشی این اتاق.",
         "enableSoundboard": "فعال‌سازی صفحهٔ صدا",
-        "createPack": "ایجاد بسته",
-        "packName": "نام بسته",
         "packNamePlaceholder": "صداهای مهمانی",
-        "createFailed": "ایجاد بسته ممکن نشد: {{error}}",
         "noPacks": "هنوز بستهٔ صدایی اینجا نیست.",
-        "deletePack": "حذف بسته",
         "deletePackConfirm": "«{{name}}» و صداهای آن برای همه حذف شود؟ این کار قابل بازگشت نیست.",
         "soundCount_one": "{{count}} صدا",
         "soundCount_other": "",
@@ -642,7 +563,6 @@
       "manage": "مدیریت ابزارک‌ها",
       "blankHint": "خالی می‌ماند؟ برخی سایت‌ها داخل برنامه‌ها نمایش داده نمی‌شوند. به‌جای آن در مرورگر بازش کنید.",
       "addTitle": "افزودن ابزارک",
-      "or": "یا",
       "invalidLink": "این پیوند برای {{name}} کار نمی‌کند. آن را بررسی کنید و دوباره تلاش کنید.",
       "invalidUrl": "یک نشانی وب وارد کنید که با https:// شروع شود",
       "editJson": "ویرایش JSON",
@@ -717,17 +637,14 @@
       "newDm": "پیام خصوصی جدید",
       "startChat": "شروع گفتگو",
       "leaveDm": "ترک گفتگوی خصوصی",
-      "startFailed": "شروع گفتگوی خصوصی ناموفق بود: {{error}}",
       "resetAvatarConfirm": "دوباره از تصویر نمایهٔ {{name}} برای این گفتگوی خصوصی استفاده شود؟"
     },
     "upgrade": {
       "title": "ارتقای اتاق",
       "currentVersion": "نسخهٔ فعلی: {{version}}",
-      "confirm": "این اتاق ارتقا یابد؟ یک اتاق جدید جایگزین آن می‌شود و اعضا به اتاق جدید هدایت می‌شوند.",
-      "failed": "ارتقای اتاق ناموفق بود: {{error}}"
+      "confirm": "این اتاق ارتقا یابد؟ یک اتاق جدید جایگزین آن می‌شود و اعضا به اتاق جدید هدایت می‌شوند."
     },
     "notifications": {
-      "title": "اعلان‌ها",
       "default": "پیش‌فرض",
       "all": "همهٔ پیام‌ها",
       "mentions": "فقط @اشاره‌ها",
@@ -736,7 +653,6 @@
     "sections": {
       "options": "گزینه‌های بخش",
       "new": "بخش جدید",
-      "newTitle": "بخش جدید",
       "moveTo": "انتقال به بخش",
       "remove": "حذف از بخش",
       "renameTitle": "تغییر نام بخش",
@@ -744,8 +660,7 @@
       "moveDown": "انتقال به پایین",
       "delete": "حذف بخش",
       "deleteTitle": "«{{name}}» حذف شود؟",
-      "deleteMessage": "اتاق‌های داخل آن به فهرست عادی اتاق‌ها برمی‌گردند. این در برنامه‌های دیگری که بخش‌ها را نمایش می‌دهند، مانند Element، هم اعمال می‌شود.",
-      "failed": "به‌روزرسانی بخش‌ها ممکن نشد: {{error}}"
+      "deleteMessage": "اتاق‌های داخل آن به فهرست عادی اتاق‌ها برمی‌گردند. این در برنامه‌های دیگری که بخش‌ها را نمایش می‌دهند، مانند Element، هم اعمال می‌شود."
     },
     "settingsTitle": "تنظیمات اتاق",
     "info": {
@@ -754,11 +669,15 @@
       "changePicture": "تغییر تصویر اتاق"
     },
     "jumpToDate": {
-      "title": "رفتن به تاریخ",
       "date": "تاریخ",
       "jump": "برو",
-      "notFound": "پیامی در حوالی آن تاریخ پیدا نشد.",
-      "failed": "رفتن به آن تاریخ ممکن نشد: {{error}}"
+      "notFound": "پیامی در حوالی آن تاریخ پیدا نشد."
+    },
+    "access": {
+      "invite": "خصوصی (فقط با دعوت)",
+      "spaceMembers": "اعضای فضا",
+      "knock": "درخواست برای پیوستن",
+      "public": "عمومی"
     }
   },
   "developer": {
@@ -773,9 +692,7 @@
       "timelineEventNote": "یک رویداد شبیه پیام به خط زمانی اتاق می‌فرستد.",
       "sendEvent": "ارسال رویداد سفارشی",
       "stateKey": "کلید وضعیت",
-      "sent": "رویداد ارسال شد.",
-      "sendFailed": "ارسال رویداد ممکن نشد: {{error}}",
-      "loadFailed": "بارگذاری وضعیت اتاق ممکن نشد: {{error}}"
+      "sent": "رویداد ارسال شد."
     },
     "typeCount_one": "{{count}} نوع رویداد",
     "typeCount_other": "",
@@ -783,7 +700,6 @@
     "content": "محتوا (JSON)",
     "notObject": "محتوا باید یک شیء JSON باشد.",
     "enable": "فعال‌سازی حالت توسعه‌دهنده",
-    "enableDescription": "اطلاعات اشکال‌زدایی بیشتری را در سراسر برنامه نمایش می‌دهد.",
     "accessToken": "توکن دسترسی",
     "accessTokenWarning": "هرگز توکن دسترسی خود را با کسی به اشتراک نگذارید؛ این توکن کنترل کامل حساب شما را می‌دهد.",
     "homeserverUrl": "نشانی سرور خانگی",
@@ -791,8 +707,7 @@
       "title": "داده‌های حساب",
       "new": "دادهٔ حساب جدید",
       "empty": "هنوز داده‌ای برای حساب نیست.",
-      "saved": "داده‌های حساب ذخیره شد.",
-      "saveFailed": "ذخیرهٔ داده‌های حساب ممکن نشد: {{error}}"
+      "saved": "داده‌های حساب ذخیره شد."
     }
   },
   "space": {
@@ -801,40 +716,31 @@
     "leave": "ترک فضا",
     "leaveConfirm": "«{{name}}» را ترک می‌کنید؟ اتاق‌های داخل فضا تحت تأثیر قرار نمی‌گیرند.",
     "removeRoom": "حذف از فضا",
-    "removeFailed": "حذف ناموفق بود: {{error}}",
     "addExistingRoom": "افزودن اتاق موجود",
     "addExistingRoomSearchPlaceholder": "جستجوی اتاق‌ها...",
-    "addExistingRoomFailed": "افزودن اتاق ناموفق بود: {{error}}",
     "addExistingRoomNoResults": "هیچ اتاقی با جستجوی شما مطابقت ندارد",
     "addExistingRoomEmpty": "اتاقی برای افزودن نیست",
-    "loadFailed": "بارگذاری این فضا ممکن نشد: {{error}}",
     "noPreview": "پیش‌نمایشی نیست. برای دیدن اتاق‌های این فضا به آن بپیوندید.",
     "addExistingSubSpace": "افزودن فضای موجود",
     "addExistingSubSpaceSearchPlaceholder": "جستجوی فضاها...",
-    "addExistingSubSpaceFailed": "افزودن فضا ناموفق بود: {{error}}",
     "addExistingSubSpaceNoResults": "هیچ فضایی با جستجوی شما مطابقت ندارد",
     "addExistingSubSpaceEmpty": "فضایی برای افزودن نیست",
     "add": "افزودن فضا",
     "create": {
       "title": "ایجاد فضا",
       "public": "فضای عمومی",
-      "publicNote": "فضاهای عمومی قابل پیدا شدن هستند و هر کسی می‌تواند بپیوندد. فضاهای خصوصی به دعوت نیاز دارند.",
       "roomAddress": "نشانی فضا (اختیاری)",
       "roomAddressPlaceholder": "#myspace:server.org",
-      "failed": "ایجاد فضا ناموفق بود: {{error}}",
-      "aliasCreateFailed": "فضا ایجاد شد اما تنظیم نشانی ناموفق بود: {{error}}",
       "titleInParent": "ایجاد زیرفضا در {{name}}",
       "starterRooms": "شروع با یک اتاق گفتگو و یک اتاق صوتی",
       "starterRoomsNote": "یک اتاق گفتگوی عمومی و یک اتاق صوتی اضافه می‌کند که همهٔ اعضای فضا می‌توانند به آن‌ها بپیوندند. برای شروع از صفر خاموشش کنید.",
       "starterChat": "عمومی",
       "starterVoice": "صوتی",
       "accessInvite": "فضای خصوصی (فقط با دعوت)",
-      "accessPublicNote": "هر کسی می‌تواند این فضا را پیدا کند و به آن بپیوندد.",
       "access": "چه کسی می‌تواند به این فضا بپیوندد؟"
     },
     "join": {
       "title": "پیوستن به فضا یا اتاق",
-      "titleShort": "پیوستن",
       "spaceId": "نشانی یا پیوند",
       "spaceIdPlaceholder": "#name:server.org، !id:server.org یا پیوند matrix.to",
       "discoverSpaces": "پیوند ندارید؟ فضاها و اتاق‌های عمومی را مرور کنید",
@@ -854,13 +760,10 @@
     "suggested": "پیشنهادی",
     "createSubspace": "ایجاد زیرفضا",
     "addExistingRooms": "افزودن اتاق‌های موجود",
-    "swipeToRemoveHint": "برای حذف یک اتاق از فضا، آن را بکشید.",
-    "notJoined": "عضو نشده",
     "noOtherRooms": "اتاق دیگری نیست",
     "addRooms": "افزودن اتاق‌ها",
     "newRoom": "اتاق جدید در فضا",
     "settingsTitle": "تنظیمات فضا",
-    "addSpace": "افزودن یک فضا",
     "addSpaceHint": "اتاق‌ها را برای یک انجمن، تیم یا پروژه کنار هم گروه کنید.",
     "joinHint": "یک پیوند دعوت یا نشانی یک فضا یا اتاق را جای‌گذاری کنید.",
     "editProfile": "ویرایش نمایه برای این فضا"
@@ -914,8 +817,7 @@
       "kindDisclosed": "نظرسنجی باز",
       "kindDisclosedDesc": "نتایج بلافاصله برای همه قابل مشاهده است",
       "kindUndisclosed": "نظرسنجی بسته",
-      "kindUndisclosedDesc": "نتایج فقط پس از پایان نظرسنجی قابل مشاهده است",
-      "sendFailed": "ارسال نظرسنجی ناموفق بود: {{error}}"
+      "kindUndisclosedDesc": "نتایج فقط پس از پایان نظرسنجی قابل مشاهده است"
     },
     "location": {
       "share": "اشتراک موقعیت مکانی",
@@ -927,8 +829,7 @@
       "longitude": "طول جغرافیایی",
       "description": "توضیح (اختیاری)",
       "descriptionPlaceholder": "یک یادداشت بنویسید...",
-      "send": "ارسال موقعیت",
-      "sendFailed": "ارسال موقعیت ناموفق بود: {{error}}"
+      "send": "ارسال موقعیت"
     },
     "voice": {
       "record": "پیام صوتی",
@@ -941,18 +842,12 @@
       "resume": "ادامهٔ ضبط",
       "stop": "پایان ضبط",
       "cancel": "دور انداختن ضبط",
-      "send": "ارسال پیام صوتی",
-      "sendFailed": "ارسال پیام صوتی ناموفق بود: {{error}}",
-      "playFailed": "پخش ضبط ممکن نشد: {{error}}"
+      "send": "ارسال پیام صوتی"
     },
-    "favourites": "علاقه‌مندی‌ها",
     "noFavourites": "هنوز علاقه‌مندی‌ای نیست. به یک GIF ستاره بدهید تا اینجا ببینیدش.",
-    "addFavourite": "افزودن به علاقه‌مندی‌ها",
-    "removeFavourite": "حذف از علاقه‌مندی‌ها",
     "favouritesFull": "علاقه‌مندی‌ها پر است",
     "loadingStickers": "در حال بارگذاری استیکرها...",
     "noStickers": "استیکری نیست",
-    "addImagesToYour": "در تنظیمات > ایموجی‌ها و استیکرها به بستهٔ خود تصویر اضافه کنید.",
     "poweredByGiphy": "ارائه‌شده توسط GIPHY",
     "option": "گزینهٔ {{index}}",
     "photosVideos": "عکس‌ها و ویدیوها",
@@ -964,7 +859,8 @@
     "preparing": "در حال آماده‌سازی",
     "gifSendFailed": "ارسال GIF ممکن نشد.",
     "customEmoji": "سفارشی",
-    "camera": "دوربین"
+    "camera": "دوربین",
+    "noPackImagesHint": "در تنظیمات > ایموجی‌ها و استیکرها به بستهٔ خود تصویر اضافه کنید."
   },
   "timeline": {
     "copyText": "کپی متن",
@@ -972,9 +868,6 @@
     "mediaSaved": "{{name}} ذخیره شد",
     "showInFolder": "نمایش در پوشه",
     "imageCopied": "تصویر کپی شد",
-    "saveMediaFailed": "ذخیرهٔ فایل ممکن نشد: {{error}}",
-    "copyImageFailed": "کپی تصویر ممکن نشد: {{error}}",
-    "startDm": "پیام خصوصی جدید",
     "startOfConversation": "این آغاز این اتاق است.",
     "startOfDm": "این آغاز گفتگوی شما با {{name}} است.",
     "dropToUploadRoom": "بارگذاری در {{name}}",
@@ -991,10 +884,6 @@
     "userBanned": "<name>{{name}}</name> مسدود شد.",
     "deleteMessage": "حذف پیام",
     "deleteMessageConfirm": "این پیام برای همیشه حذف شود؟ این کار قابل بازگشت نیست.",
-    "deleteFailed": "حذف ناموفق بود: {{error}}",
-    "reactFailed": "واکنش ناموفق بود: {{error}}",
-    "reactFailedShort": "واکنش ناموفق بود: {{error}}",
-    "sendFailed": "ارسال ناموفق بود: {{error}}",
     "sendFailedGeneric": "ارسال ناموفق بود",
     "roomMentionNotify": "اعلان به همهٔ افراد اتاق",
     "uploadFailed": "بارگذاری ناموفق بود: {{error}}",
@@ -1003,8 +892,6 @@
     "reportTitle": "گزارش محتوا به مدیر سرور خانگی",
     "reportDesc": "مدیر سرور خانگی شما پیوندی به این پیام دریافت می‌کند. اگر اتاق رمزگذاری‌شده باشد، نمی‌تواند پیام یا فایل‌های آن را بخواند.",
     "reportReasonLabel": "دلیل",
-    "reportFailed": "گزارش پیام ناموفق بود: {{error}}",
-    "editFailed": "ویرایش ناموفق بود: {{error}}",
     "editNotSent": "این پیام هنوز ارسال نشده است",
     "messageDeleted": "پیام حذف شد",
     "locationShared": "یک موقعیت مکانی ارسال کرد",
@@ -1023,9 +910,7 @@
     "react": "واکنش",
     "pin": "سنجاق",
     "unpin": "برداشتن سنجاق",
-    "pinFailed": "سنجاق کردن ناموفق بود: {{error}}",
     "forward": "بازارسال",
-    "forwardFailed": "بازارسال ناموفق بود: {{error}}",
     "forwardPickerTitle": "بازارسال پیام",
     "forwardSearchPlaceholder": "جستجوی اتاق‌ها و پیام‌های خصوصی...",
     "forwardHint": "بازارسال به این اتاق",
@@ -1034,7 +919,6 @@
     "readReceiptsOverflow": "نمایش همهٔ {{count}} خواننده",
     "viewSource": "مشاهدهٔ منبع",
     "viewSourceTitle": "منبع رویداد",
-    "roomId": "شناسهٔ اتاق",
     "eventId": "شناسهٔ رویداد",
     "decryptedSource": "منبع رمزگشایی‌شدهٔ رویداد",
     "originalSource": "منبع اصلی رویداد",
@@ -1064,7 +948,7 @@
       "ended": "پایان‌یافته",
       "end": "پایان نظرسنجی",
       "endConfirmMessage": "«{{question}}» پایان یابد؟ دیگر رأیی پذیرفته نمی‌شود و نتایج برای همه قابل مشاهده می‌شود.",
-      "endFailed": "پایان دادن نظرسنجی ناموفق بود: {{error}}"
+      "tapToVote": "برای رأی دادن یک گزینه را لمس کنید"
     },
     "commands": {
       "me": {
@@ -1138,17 +1022,11 @@
     "verificationRequest": "درخواست تأیید هویت داد",
     "editing": "در حال ویرایش پیام",
     "typingMany": "چند نفر در حال نوشتن هستند...",
-    "summary": {
-      "image": "تصویر",
-      "video": "ویدیو"
-    },
     "showsRoomSettingsMembers": "تنظیمات اتاق، اعضا و پیام‌های سنجاق‌شده را نشان می‌دهد",
     "voiceCall": "تماس صوتی",
     "videoCall": "تماس تصویری",
-    "reportMessage": "پیام گزارش شود؟",
     "reportShort": "گزارش",
     "reported": "گزارش شد",
-    "yourHomeserverSAdmins": "مدیران سرور خانگی شما این پیام و دلیل را خواهند دید.",
     "messageNotFound": "آن پیام پیدا نشد",
     "jumpToNewestNew": "رفتن به جدیدترین، {{count}} جدید",
     "jumpToNewest": "رفتن به جدیدترین",
@@ -1160,13 +1038,9 @@
     "containsASpoilerTap": "شامل اسپویلر است. برای نمایش لمس کنید.",
     "waitingForThisMessage": "در انتظار این پیام. ممکن است کمی طول بکشد.",
     "linkCopied": "پیوند کپی شد",
-    "oneTyping": "{{names}} در حال نوشتن است...",
     "twoTyping": "{{names}} و {{names2}} در حال نوشتن هستند...",
     "opensTheLink": "پیوند را باز می‌کند",
-    "location": "موقعیت مکانی",
-    "finalResultsVotes": "نتایج نهایی · {{totalVotes}} رأی",
-    "votes": "{{totalVotes}} رأی",
-    "tapAnOptionTo": "برای رأی دادن یک گزینه را لمس کنید",
+    "finalResultsVotes_other": "نتایج نهایی · {{count}} رأی",
     "originalMessage": "پیام اصلی",
     "seenBy": "دیده‌شده توسط {{count}}",
     "seenByTitle": "دیده‌شده توسط",
@@ -1176,7 +1050,6 @@
     "playVideo": "پخش ویدیو",
     "mediaLinksAndDocs": "رسانه‌ها، پیوندها و اسناد",
     "noPhotosOrVideos": "عکس یا ویدیویی نیست",
-    "photo": "عکس",
     "noDocuments": "سندی نیست",
     "noLinks": "پیوندی نیست",
     "pinImportantMessagesFrom": "پیام‌های مهم را از منوی لمس طولانی آن‌ها سنجاق کنید.",
@@ -1246,27 +1119,21 @@
     "incomingVoiceCall": "تماس صوتی ورودی",
     "incomingVideoCall": "تماس تصویری ورودی",
     "incomingCallsChannel": "تماس‌های ورودی",
-    "moreParticipants": "{{count}} نفر دیگر",
     "watchTogether": {
-      "videoUnplayable": "این ویدیو اینجا پخش نمی‌شود.",
       "stopForEveryone": "توقف برای همه",
       "stopConfirm": "تماشای گروهی برای همه متوقف شود؟",
       "stopMessage": "این کار ویدیو را پایان می‌دهد و صف را برای همهٔ افراد تماس پاک می‌کند.",
       "isWatching": "{{name}} در حال تماشای یک ویدیوی YouTube است",
-      "consentNote": "تماشا، ویدیو را از YouTube بارگذاری می‌کند که می‌تواند نشانی IP شما را ببیند.",
       "pasteLink": "جای‌گذاری پیوند",
       "invalidLink": "به نظر نمی‌رسد این پیوند YouTube یا YouTube Music باشد.",
-      "joinNote": "همهٔ افراد تماس می‌توانند همراه شوند. YouTube نشانی IP هر کسی را که تماشا می‌کند می‌بیند.",
       "name": "تماشای گروهی",
       "title": "تماشای گروهی YouTube",
       "linkLabel": "پیوند YouTube یا YouTube Music",
       "start": "شروع",
-      "stop": "توقف ویدیو",
       "privacyNote": "همهٔ افراد تماس می‌توانند پخش، توقف یا رد کنند. پخش از طریق YouTube (Google) انجام می‌شود که نشانی IP شما و آنچه تماشا می‌کنید را می‌بیند.",
       "unavailable": "این ویدیو اینجا پخش نمی‌شود. ممکن است اجازهٔ جاسازی ندهد.",
       "startedVideo": "{{name}} یک ویدیوی YouTube را شروع کرد",
       "openOnYouTube": "باز کردن در YouTube",
-      "stopWatching": "توقف تماشا",
       "consentTitle": "پیش از تماشا",
       "consentBody": "ویدیو توسط YouTube پخش می‌شود. تماشا، آن را از سرورهای YouTube بارگذاری می‌کند و نشانی IP، جزئیات دستگاه و مرورگر شما و آنچه تماشا می‌کنید را به YouTube (Google) می‌فرستد.",
       "playerUnavailable": "پخش‌کننده بارگذاری نشد. بعداً دوباره تلاش کنید یا ویدیو را در YouTube باز کنید.",
@@ -1274,14 +1141,12 @@
       "waitingFor": "در انتظار {{name}}...",
       "queue": {
         "title": "صف",
-        "skip": "رفتن به ویدیوی بعدی",
         "reorder": "برای تغییر ترتیب بکشید",
         "playNow": "پخش اکنون",
         "playNext": "پخش بعدی",
         "remove": "حذف از صف",
         "addedBy": "افزوده‌شده توسط {{name}}",
         "addPlaceholder": "یک پیوند YouTube یا YouTube Music جای‌گذاری کنید",
-        "add": "افزودن",
         "addedPlaylist_one": "{{count}} ویدیو به صف افزوده شد.",
         "addedPlaylist_other": "",
         "addedSome_one": "{{count}} ویدیو افزوده شد، {{dropped}} مورد در صف جا نشد.",
@@ -1299,15 +1164,9 @@
         "history": "پخش‌شده‌های قبلی ({{count}})",
         "playAgain": "پخش دوباره"
       },
-      "play": "پخش",
-      "pause": "توقف موقت",
       "next": "بعدی",
       "seek": "موقعیت پخش",
-      "mute": "بی‌صدا",
-      "unmute": "صدادار",
-      "volume": "بلندی صدا",
-      "previous": "قبلی",
-      "hide": "پنهان کردن"
+      "previous": "قبلی"
     },
     "soundboard": {
       "title": "صفحهٔ صدا",
@@ -1325,19 +1184,10 @@
         "sad_trombone": "ترومبون غمگین"
       },
       "limits": "MP3، M4A یا WAV، حداکثر ۱ مگابایت و ۱۵ ثانیه.",
-      "preview": "پخش",
       "stopPreview": "توقف",
       "packs": {
-        "builtIn": "WizardChat",
         "mine": "صداهای من",
         "frequent": "پرکاربرد"
-      },
-      "errors": {
-        "unsupported": "این فایل قابل استفاده نیست. یک فایل MP3، M4A یا WAV انتخاب کنید.",
-        "tooLarge": "حجم صدا بیش از ۱ مگابایت است.",
-        "tooLong": "صدا بیش از ۱۵ ثانیه است.",
-        "badShortcode": "کد کوتاه فقط می‌تواند شامل حروف، اعداد، خط تیره و زیرخط باشد (حداکثر ۱۰۰ کاراکتر).",
-        "shortcodeTaken": "این کد کوتاه قبلاً استفاده شده است."
       },
       "noRoomSounds": "صدایی در این اتاق نیست. در تنظیمات اتاق چند صدا اضافه کنید.",
       "search": "جستجوی صداها",
@@ -1355,11 +1205,9 @@
     "waitingForThem": "در انتظار پیوستن طرف مقابل...",
     "callAgain": "تماس دوباره",
     "inProgress": "تماس در جریان است",
-    "noSfu": "این سرور خانگی سرور تماس (LiveKit) پیکربندی‌شده ندارد، بنابراین تماس‌های داخلی برقرار نمی‌شوند.",
     "noSfuBackup": "این سرور خانگی سرور تماس (LiveKit) پیکربندی‌شده ندارد. از مدیر سرور خانگی بخواهید یکی اضافه کند، یا یک سرور تماس پشتیبان تنظیم کنید.",
     "unsupported": "تماس‌ها اینجا پشتیبانی نمی‌شوند. به‌جای آن از برنامهٔ وب استفاده کنید.",
     "unsupportedEncryption": "تماس‌های رمزگذاری‌شده اینجا پشتیبانی نمی‌شوند. به‌جای آن از برنامهٔ وب استفاده کنید.",
-    "handRaised": "دست بالا رفته",
     "raiseHand": "بالا بردن دست",
     "lowerHand": "پایین آوردن دست",
     "camera": "دوربین",
@@ -1375,15 +1223,12 @@
     "ownScreenHidden": "پیش‌نمایش اشتراک صفحهٔ شما پنهان است",
     "homeserverUnsupported": "سرور خانگی شما از تماس‌های MatrixRTC پشتیبانی نمی‌کند. از مدیر سرور خانگی بخواهید آن را فعال کند، یا یک سرور تماس پشتیبان تنظیم کنید.",
     "setCallServer": "تنظیم سرور تماس",
-    "startFailed": "شروع تماس ممکن نشد: {{error}}",
     "errorAuth": "سرور تماس اجازهٔ ورود به شما نداد",
     "errorConnection": "دسترسی به سرور تماس ممکن نیست",
     "errorMembership": "سرور خانگی شما پیوستن به تماس را نپذیرفت",
     "reconnecting": "در حال اتصال دوباره به تماس...",
     "replaced": "شما در پنجرهٔ دیگری به این تماس پیوستید، بنابراین اینجا پایان یافت.",
     "removed": "شما از تماس حذف شدید.",
-    "micFailed": "روشن کردن میکروفون ممکن نشد: {{error}}",
-    "cameraFailed": "روشن کردن دوربین ممکن نشد: {{error}}",
     "inputDevice": "دستگاه ورودی",
     "outputDevice": "دستگاه خروجی",
     "noDevices": "دستگاهی پیدا نشد",
@@ -1417,8 +1262,6 @@
     "joiningSlow": "هنوز در حال پیوستن - سرور دیر پاسخ می‌دهد",
     "videoHiddenForYou": "ویدیو برای شما پنهان است",
     "joinVoice": "پیوستن به صدا",
-    "inCallCount_one": "{{count}} نفر در تماس",
-    "inCallCount_other": "",
     "leave": "ترک تماس",
     "isCalling": "{{name}} در حال تماس است",
     "failed": "تماس ناموفق بود: {{error}}",
@@ -1450,7 +1293,8 @@
     "talking": "در حال صحبت…",
     "frontCamera": "دوربین جلو",
     "backCamera": "دوربین عقب",
-    "systemDefault": "پیش‌فرض سیستم"
+    "systemDefault": "پیش‌فرض سیستم",
+    "inCallCount": "{{count}} نفر در تماس"
   },
   "attachment": {
     "uploading": "در حال بارگذاری",
@@ -1477,18 +1321,11 @@
     "previous": "تصویر قبلی",
     "next": "تصویر بعدی"
   },
-  "voiceMessagePlayer": {
-    "play": "پخش",
-    "pause": "توقف موقت"
-  },
   "time": {
     "justNow": "همین الان",
-    "minutesAgo_one": "{{count}} دقیقه پیش",
-    "minutesAgo_other": "",
-    "hoursAgo_one": "{{count}} ساعت پیش",
-    "hoursAgo_other": "",
-    "daysAgo_one": "{{count}} روز پیش",
-    "daysAgo_other": ""
+    "minutesAgo": "{{count}} دقیقه پیش",
+    "hoursAgo": "{{count}} ساعت پیش",
+    "daysAgo": "{{count}} روز پیش"
   },
   "calendar": {
     "previousMonth": "ماه قبل",
@@ -1507,25 +1344,20 @@
     "threadReplied": "{{name}} در یک رشته‌گفتگو پاسخ داد",
     "mentionedYou": "{{name}} به شما اشاره کرد",
     "youWereMentioned": "به شما اشاره شد",
-    "youWereMentionedTimes": "{{count}} بار به شما اشاره شد",
-    "failedToAcceptInvite": "پذیرفتن دعوت ناموفق بود: {{error}}",
-    "failedToDeclineInvite": "رد دعوت ناموفق بود: {{error}}"
+    "youWereMentionedTimes": "{{count}} بار به شما اشاره شد"
   },
   "invite": {
     "inviteTo": "دعوت به {{name}}",
-    "title": "دعوت",
     "hint": "روی یک کاربر کلیک کنید یا شناسهٔ او را در بالا بنویسید، سپس «دعوت» را بزنید",
     "userId": "شناسهٔ کاربری",
     "userIdPlaceholder": "@user:your.server.org",
     "recent": "اخیر",
     "directory": "فهرست",
     "invitedTo": "{{id}} به {{name}} دعوت شد",
-    "inviteFailed": "دعوت ناموفق بود: {{error}}",
     "inviteBlocked": "{{id}} دعوت نمی‌پذیرد.",
     "unknownInviter": "کسی",
     "newInvite": "دعوت جدید",
     "receivedInviteSimple": "{{user}} شما را به یک اتاق دعوت کرد",
-    "declineFailed": "رد کردن ناموفق بود: {{error}}",
     "joinRequired": "برای استفاده از این قابلیت به این اتاق بپیوندید."
   },
   "settings": {
@@ -1560,12 +1392,10 @@
       "emailAdded": "ایمیل افزوده شد",
       "checkEmail": "یک کد به ایمیل شما فرستادیم. آن را در زیر وارد کنید.",
       "validationCode": "کد تأیید",
-      "verify": "تأیید",
       "noEmails": "نشانی ایمیلی افزوده نشده است.",
       "removeEmail": "حذف ایمیل",
       "removeEmailConfirm": "{{email}} از حساب شما حذف شود؟",
       "emailRemoved": "ایمیل حذف شد",
-      "removeEmailFailed": "حذف ایمیل ناموفق بود: {{error}}",
       "deactivateAccount": "حذف حساب",
       "deactivateConfirm": "این کار حساب شما را برای همیشه حذف می‌کند. همهٔ اتاق‌ها را ترک می‌کنید، دیگر نمی‌توانید وارد شوید و شناسهٔ کاربری شما هرگز دوباره قابل استفاده نخواهد بود. این کار قابل بازگشت نیست.",
       "eraseData": "پیام‌هایم را از کسانی که بعداً می‌پیوندند هم پنهان کن",
@@ -1581,7 +1411,6 @@
       "messageLayout": "چیدمان پیام‌ها",
       "textSize": "اندازهٔ متن",
       "density": "فاصلهٔ پیام‌ها",
-      "densityCompact": "فشرده",
       "densityDefault": "پیش‌فرض",
       "densitySpacious": "باز",
       "uiDensity": "تراکم رابط",
@@ -1599,7 +1428,6 @@
       "groupImages": "گروه‌بندی تصاویر در گالری",
       "groupImagesNote": "تصاویری که پشت سر هم فرستاده می‌شوند با هم در یک شبکه نمایش داده می‌شوند.",
       "prettifyLinks": "زیباسازی پیوندها",
-      "prettifyLinksNote": "پیوندها به‌جای نشانی کامل، به‌صورت نام دامنهٔ ساده نمایش داده می‌شوند.",
       "markdown": "فعال‌سازی Markdown",
       "markdownNote": "برای ارسال بدون markdown، پیام را با /plain شروع کنید.",
       "showRoomAvatars": "نمایش تصویر اتاق‌ها",
@@ -1622,7 +1450,6 @@
       "importTheme": "وارد کردن تم",
       "importThemeFailed": "این فایل یک تم WizardChat نیست.",
       "largeEmoji": "ایموجی بزرگ",
-      "largeEmojiNote": "پیام‌هایی که فقط ایموجی هستند بزرگ‌تر نمایش داده می‌شوند.",
       "emoticonsToEmoji": "تبدیل شکلک‌های متنی به ایموجی",
       "emoticonsToEmojiNote": "هنگام ارسال، متن‌هایی مثل :) یا <3 را با ایموجی جایگزین می‌کند.",
       "showJoinLeave": "نمایش پیوستن‌ها و ترک‌ها",
@@ -1630,16 +1457,13 @@
       "chat": "گفتگو",
       "interface": "رابط",
       "showLastMessage": "نمایش پیش‌نمایش پیام‌ها",
-      "mergeHomeAndDms": "نمایش پیام‌های خصوصی در خانه",
-      "spacesSidebar": "نمایش فضاها به‌صورت نوار کناری"
+      "mergeHomeAndDms": "نمایش پیام‌های خصوصی در خانه"
     },
     "accessibility": {
       "title": "دسترس‌پذیری",
       "reducedMotion": "کاهش حرکت",
-      "reducedMotionNote": "پویانمایی‌ها و جلوه‌های گذار را خاموش می‌کند.",
       "reducedMotionSystem": "پیروی از سیستم",
       "reducedMotionOn": "روشن",
-      "reducedMotionOff": "خاموش",
       "autoplayGifs": "پخش خودکار GIFها و استیکرهای متحرک",
       "autoplayGifsNote": "وقتی خاموش باشد، GIFها و استیکرهای متحرک به‌صورت تصویر ثابت نمایش داده می‌شوند و با بردن نشانگر روی آن‌ها پخش می‌شوند."
     },
@@ -1651,7 +1475,6 @@
       "typingIndicators": "نشانگر در حال نوشتن",
       "typingIndicatorsNote": "نمایش وقتی دیگران در حال نوشتن هستند و ارسال وضعیت نوشتن شما.",
       "sendReadReceipts": "رسید خواندن",
-      "sendReadReceiptsNote": "نمایش وقتی دیگران پیام‌ها را خوانده‌اند و اطلاع دادن به آن‌ها وقتی پیامشان را خوانده‌اید.",
       "media": "رسانه",
       "mediaVisibility": "نمایش خودکار رسانه در خط زمانی",
       "mediaVisibilityAlways": "همیشه نمایش بده",
@@ -1664,15 +1487,14 @@
       "other": "سایر",
       "blockInvites": "مسدود کردن همهٔ دعوت‌ها",
       "blockInvitesNote": "هیچ‌کس نمی‌تواند شما را به اتاقی دعوت کند یا با شما گفتگوی خصوصی شروع کند. سرور خانگی شما دعوت‌ها را رد می‌کند.",
-      "blockInvitesFailed": "به‌روزرسانی مسدودسازی دعوت‌ها ناموفق بود: {{error}}",
       "readReceiptsNote": "به کاربران دیگر اطلاع دهید وقتی پیام‌هایشان را خوانده‌اید.",
       "streamerMode": "حالت استریمر",
       "streamerModeNote": "نشانی‌های ایمیل، جزئیات نشست‌ها و کاربران نادیده‌گرفته‌شده را پنهان می‌کند.",
       "streamerModeAlways": "همیشه روشن",
       "streamerModeScreenshare": "هنگام اشتراک صفحه",
-      "streamerModeOff": "خاموش",
       "ignoredUsersHidden_one": "{{count}} کاربر نادیده‌گرفته‌شده، پنهان در حالت استریمر",
-      "ignoredUsersHidden_other": ""
+      "ignoredUsersHidden_other": "",
+      "streamerModeHidden": "در حالت استریمر پنهان است. برای نمایش کلیک کنید"
     },
     "language": {
       "title": "زبان و زمان",
@@ -1688,12 +1510,9 @@
       "title": "اعلان‌ها",
       "deviceLabel": "روی این دستگاه",
       "notificationSounds": "صدای اعلان‌ها",
-      "notificationSoundsNote": "هنگام دریافت اعلان صدایی پخش شود.",
       "notificationBanners": "بنرهای اعلان",
-      "notificationBannersNote": "نمایش اعلان‌های دسکتاپ.",
       "messagesLabel": "پیام‌ها",
       "silentChannel": "پیام‌های بی‌صدا",
-      "dms": "پیام‌های خصوصی",
       "rooms": "اتاق‌ها",
       "otherEventsLabel": "سایر رویدادها",
       "userMention": "اشاره به شناسهٔ کاربری شما",
@@ -1704,14 +1523,12 @@
         "on": "اعلان بی‌صدا",
         "noisy": "اعلان با صدا"
       },
-      "levelHint": "غیرفعال: هیچ اعلانی نمایش داده نمی‌شود.\nاعلان بی‌صدا: اعلان بدون صدا نمایش داده می‌شود.\nاعلان با صدا: اعلان نمایش داده می‌شود و صدایی پخش می‌شود.",
       "keywordsLabel": "کلیدواژه‌ها",
       "keywordsNote": "وقتی پیامی شامل یکی از کلیدواژه‌های شما باشد، حتی بدون @اشاره، اعلان دریافت کنید.",
       "addKeyword": "افزودن کلیدواژه",
       "keywordPlaceholder": "یک کلیدواژه اضافه کنید...",
       "noKeywords": "هنوز کلیدواژه‌ای نیست.",
       "keywordExists": "این کلیدواژه قبلاً تنظیم شده است.",
-      "bannerNote": "هنگام رسیدن پیام یک بنر نمایش داده شود.",
       "systemDisabledIos": "اعلان‌های WizardChat در برنامهٔ تنظیمات iOS خاموش است.",
       "systemDisabledAndroid": "اعلان‌های WizardChat در تنظیمات Android خاموش است.",
       "fullScreenCallsAndroid": "WizardChat نمی‌تواند تماس‌های ورودی را به‌صورت تمام‌صفحه یا روی صفحهٔ قفل نمایش دهد. در تنظیمات Android اعلان‌های تمام‌صفحه را برای آن مجاز کنید.",
@@ -1744,7 +1561,6 @@
       "pushToTalkKey": "کلید فشار برای صحبت",
       "noKey": "کلیدی تنظیم نشده",
       "pushToTalkBrowserHint": "فشار برای صحبت فقط وقتی این صفحهٔ مرورگر فعال است کار می‌کند. برای فشار برای صحبت در کل سیستم، برنامهٔ دسکتاپ را دانلود کنید.",
-      "pushToTalkPermission": "فشار برای صحبت در کل سیستم به اجازهٔ پایش ورودی صفحه‌کلید و ماوس نیاز دارد. تا آن زمان فقط وقتی WizardChat فعال است کار می‌کند.",
       "pushToTalkGrant": "دادن اجازه",
       "keybindsHint": "میان‌برهای فشار برای صحبت، بی‌صدا کردن و قطع صدای ورودی را در کلیدهای میان‌بر تنظیم کنید.",
       "openKeybinds": "باز کردن کلیدهای میان‌بر",
@@ -1762,10 +1578,6 @@
         "raiseHand": "بالا بردن دست",
         "reaction": "واکنش",
         "watchTogether": "شروع تماشای گروهی"
-      },
-      "soundboard": {
-        "title": "صفحهٔ صدا",
-        "volume": "بلندی صفحهٔ صدا"
       },
       "pictureInPicture": "تصویر در تصویر (آزمایشی)",
       "pictureInPictureNote": "وقتی از برنامه خارج می‌شوید، تماس در یک پنجرهٔ کوچک باقی بماند.",
@@ -1788,7 +1600,6 @@
       "favoritePacksNote": "بسته‌های ایموجی و استیکر اتاق‌هایتان را انتخاب کنید تا در همهٔ اتاق‌ها از آن‌ها استفاده کنید.",
       "selectPacks": "انتخاب بسته‌ها",
       "noFavoritePacks": "هنوز بستهٔ محبوبی نیست.",
-      "removeFavorite": "حذف از محبوب‌ها",
       "noPacksFound": "بسته‌ای پیدا نشد.",
       "imageCount_one": "{{count}} تصویر",
       "imageCount_other": "",
@@ -1801,7 +1612,6 @@
       "groupComposer": "نوشتن پیام",
       "voiceRoom": "اتاق صوتی",
       "searchGlobal": "جستجوی اتاق‌ها و پیام‌ها",
-      "searchInRoom": "جستجو در اتاق",
       "close": "بستن پنجره یا منوی زمینه",
       "newLine": "خط جدید",
       "inlineCode": "کد درون‌خطی",
@@ -1834,7 +1644,6 @@
     "keyBackup": {
       "couldNotGenerateKey": "تولید کلید بازیابی ممکن نشد (encodedPrivateKey وجود ندارد)",
       "setupSuccess": "پشتیبان‌گیری از کلیدها راه‌اندازی شد",
-      "setupFailed": "راه‌اندازی ناموفق بود: {{error}}",
       "crossSigningFailed": "راه‌اندازی امضای متقابل ناموفق بود: {{error}}. پشتیبان‌گیری از کلیدها همچنان فعال است، اما دستگاه‌های دیگر به‌طور خودکار به این دستگاه اعتماد نمی‌کنند.",
       "uiaTitle": "هویت خود را تأیید کنید",
       "uiaDescription": "گذرواژهٔ حساب خود را وارد کنید تا دستگاه‌های دیگرتان به‌طور خودکار به این دستگاه اعتماد کنند.",
@@ -1853,8 +1662,6 @@
     },
     "sessions": {
       "title": "نشست‌ها",
-      "loadSessionsFailed": "بارگذاری نشست‌ها ممکن نشد: {{error}}",
-      "startVerificationFailed": "شروع تأیید ممکن نشد: {{error}}",
       "incorrectPassword": "گذرواژه اشتباه است یا حذف نشست ناموفق بود.",
       "sessionRemoved": "نشست «{{name}}» حذف شد.",
       "removeSession": "حذف نشست",
@@ -1865,14 +1672,10 @@
       "otherDevices": "دستگاه‌های دیگر",
       "currentDevice": "دستگاه فعلی",
       "unverified": "تأییدنشده",
-      "verify": "تأیید",
       "sessionNotSupported": "سرور خانگی شما از حذف نشست‌ها از این برنامه پشتیبانی نمی‌کند. از صفحهٔ مدیریت حساب سرور خانگی خود استفاده کنید.",
-      "removeSessionFailed": "حذف نشست ناموفق بود: {{error}}",
       "renameSessionHint": "نام نشست‌ها برای کسانی که با آن‌ها در ارتباط هستید قابل مشاهده است.",
-      "renameSessionFailed": "تغییر نام نشست ناموفق بود: {{error}}",
       "lastActivity": "آخرین فعالیت:",
       "deviceId": "شناسهٔ دستگاه:",
-      "ipAddress": "نشانی IP:",
       "sessionId": "شناسهٔ نشست",
       "lastSeenIp": "نشانی IP",
       "lastSeen": "آخرین فعالیت",
@@ -1880,14 +1683,11 @@
       "hideDetails": "پنهان کردن جزئیات",
       "accountManagementOpened": "مدیریت حساب در صفحهٔ جدیدی باز می‌شود. حذف را در آنجا کامل کنید و برای ادامه برگردید.",
       "authRequired": "احراز هویت لازم است",
-      "authRequiredDesc": "سرور خانگی شما پیش از حذف «{{name}}» نیاز دارد هویتتان را تأیید کنید.",
       "passwordPlaceholder": "گذرواژهٔ شما",
       "confirmRemove": "تأیید حذف",
       "ssoCancelled": "ورود لغو شد یا پنجره بسته شد. دوباره تلاش کنید.",
       "authMethodUnsupported": "سرور خانگی شما به روش احراز هویتی نیاز دارد که اینجا پشتیبانی نمی‌شود.",
-      "verifyThisSession": "این نشست هنوز تأیید نشده است، بنابراین نمی‌تواند همهٔ پیام‌های رمزگذاری‌شدهٔ شما را بخواند. آن را تأیید کنید:",
-      "cannotVerifyThisSession": "این نشست تأیید نشده است و دستگاه تأییدشدهٔ دیگر یا کلید بازیابی‌ای برای تأیید آن وجود ندارد. برای شروع دوباره، رمزگذاری را در صفحهٔ رمزگذاری بازنشانی کنید.",
-      "removeConfirm": "نشست «{{id}}» حذف شود؟ آن دستگاه برای همیشه از حساب خارج می‌شود."
+      "verifyThisSession": "این نشست هنوز تأیید نشده است، بنابراین نمی‌تواند همهٔ پیام‌های رمزگذاری‌شدهٔ شما را بخواند. آن را تأیید کنید:"
     },
     "about": {
       "title": "درباره",
@@ -1905,18 +1705,13 @@
       "creditSound": "اثر {{author}} در Freesound، CC0 1.0 (مالکیت عمومی).",
       "openLogs": "باز کردن گزارش‌ها",
       "downloadLogs": "دانلود گزارش‌ها",
-      "logsOpenFailed": "باز کردن گزارش‌ها ممکن نشد: {{error}}",
       "shareLogs": "اشتراک گزارش‌ها"
     },
     "encryption": {
       "title": "رمزگذاری",
       "reset": "بازنشانی رمزگذاری",
       "resetNote": "فقط اگر دسترسی به همهٔ نشست‌های دیگر و کلید بازیابی خود را از دست داده‌اید. نشست‌های دیگر شما تأییدنشده می‌شوند و ممکن است پیام‌های رمزگذاری‌شدهٔ قدیمی‌تر غیرقابل‌خواندن شوند.",
-      "resetButton": "بازنشانی رمزگذاری",
-      "endToEnd": "رمزگذاری سرتاسری",
       "active": "فعال",
-      "activeNote": "هویت رمزگذاری شما راه‌اندازی شده است.",
-      "notSetUpNote": "رمزگذاری را راه‌اندازی کنید تا هویت و کلید بازیابی شما ساخته شود و پیام‌هایتان روی همهٔ دستگاه‌ها قابل خواندن بمانند.",
       "excludeInsecure": "کنار گذاشتن نشست‌های ناامن",
       "excludeInsecureNote": "وقتی روشن باشد، پیام‌های رمزگذاری‌شده با نشست‌های تأییدنشده به اشتراک گذاشته نمی‌شوند و پیام‌های ارسالی از نشست‌های تأییدنشده به‌صورت خطا نمایش داده می‌شوند. ممکن است نتوانید با کسانی که نشست‌هایشان را تأیید نکرده‌اند گفتگو کنید.",
       "excludeInsecureReload": "این تغییر پس از بارگذاری دوباره اعمال می‌شود.",
@@ -1933,21 +1728,16 @@
     },
     "search": "جستجوی تنظیمات",
     "soundboard": {
-      "title": "صفحهٔ صدا",
-      "favoritePacks": "بسته‌های محبوب",
       "favoritePacksNote": "بسته‌های صدای اتاق‌هایتان را انتخاب کنید تا در همهٔ تماس‌ها از آن‌ها استفاده کنید.",
-      "defaultPack": "بستهٔ پیش‌فرض",
       "defaultPackNote": "بستهٔ شخصی شما در همهٔ تماس‌ها در دسترس است."
     },
     "desktop": {
       "title": "برنامهٔ دسکتاپ",
       "launchAtLogin": "باز شدن هنگام ورود به سیستم",
-      "launchAtLoginNote": "WizardChat را هنگام ورود به رایانه اجرا می‌کند.",
       "startMinimized": "شروع به‌صورت کوچک‌شده",
       "startMinimizedNote": "وقتی هنگام ورود باز می‌شود، WizardChat به‌جای نمایش پنجره در سینی سیستم شروع می‌شود.",
       "closeToTray": "بستن به سینی سیستم",
       "closeToTrayNote": "بستن پنجره WizardChat را در سینی سیستم در حال اجرا نگه می‌دارد، تا همچنان پیام‌ها و تماس‌ها را دریافت کنید. برای خروج از نماد سینی استفاده کنید.",
-      "saveFailed": "ذخیرهٔ این تنظیم ممکن نشد: {{error}}",
       "trayOpen": "باز کردن WizardChat",
       "trayQuit": "خروج از WizardChat",
       "trayInCall": "در تماس: {{room}}",
@@ -1989,19 +1779,16 @@
       "skipConfirmBody": "این نشست نمی‌تواند پیام‌های رمزگذاری‌شدهٔ جدید را بخواند. می‌توانید بعداً از نماد هشدار در نوار عنوان تأیید کنید.",
       "skipConfirm": "با این حال رد شو",
       "verified": "این نشست اکنون تأیید شده است.",
-      "invalidKey": "این کلید بازیابی با حساب شما مطابقت ندارد.",
       "noIdentityBackup": "هویت شما با کلید بازیابی ذخیره نشده است. با دستگاه دیگری تأیید کنید یا هویت خود را بازنشانی کنید.",
-      "failed": "تأیید ناموفق بود: {{error}}",
-      "backupOnly": "سابقه در حال بازیابی است، اما هویت شما با این کلید بازیابی ذخیره نشده است. با دستگاه دیگری تأیید کنید یا هویت خود را بازنشانی کنید.",
       "noWayToVerify": "دستگاه تأییدشدهٔ دیگر یا کلید بازیابی‌ای وجود ندارد، بنابراین این نشست قابل تأیید نیست. برای شروع دوباره رمزگذاری را بازنشانی کنید؛ ممکن است پیام‌های رمزگذاری‌شدهٔ قدیمی غیرقابل‌خواندن شوند.",
       "resetAndSetUp": "بازنشانی و راه‌اندازی رمزگذاری"
     },
     "identityWarning": {
       "reset": "هویت {{name}} بازنشانی شد.",
       "verifiedReset": "هویت تأییدشدهٔ {{name}} بازنشانی شد. تا وقتی تأیید را پس نگیرید، پیام ارسال نمی‌شود.",
-      "withdraw": "پس گرفتن تأیید",
-      "failed": "به‌روزرسانی هویت ممکن نشد: {{error}}"
-    }
+      "withdraw": "پس گرفتن تأیید"
+    },
+    "unlockHint": "برای خواندن پیام‌های رمزگذاری‌شده از دستگاه دیگر یا کلید بازیابی خود استفاده کنید."
   },
   "titleBar": {
     "search": "جستجوی اتاق‌ها و پیام‌ها...",
@@ -2033,7 +1820,6 @@
     "roomHint": "پیام‌ها، فایل‌ها و افراد را در این اتاق پیدا کنید.",
     "thisRoom": "جستجو در این اتاق",
     "searchingOlder": "در حال جستجوی پیام‌های قدیمی‌تر...",
-    "roomsAndDms": "اتاق‌ها و پیام‌های خصوصی",
     "encryptedRoomsHint": "سرور نمی‌تواند اتاق‌های رمزگذاری‌شده را جستجو کند. به‌جای آن از جستجو در تنظیمات اتاق استفاده کنید."
   },
   "explore": {
@@ -2058,19 +1844,15 @@
     "joined": "عضو شده",
     "knock": "درخواست دسترسی",
     "knocking": "درخواست داده شد",
-    "knockFailed": "درخواست پیوستن ناموفق بود: {{error}}",
     "knockBody": "پیش از اینکه بتوانید بپیوندید، یک مدیر باید درخواست شما را تأیید کند.",
     "prevPage": "قبلی",
     "nextPage": "بعدی",
     "pageOf": "صفحهٔ {{page}}",
     "noResults": "اتاقی پیدا نشد",
-    "noResultsBody": "عبارت جستجوی دیگری امتحان کنید یا فیلتر را تغییر دهید.",
     "emptyTitle": "کشف انجمن‌ها",
     "emptyBody": "نشانی یک سرور را در بالا وارد کنید تا اتاق‌ها و فضاهای عمومی آن را مرور کنید.",
-    "fetchError": "بارگذاری اتاق‌ها ممکن نشد: {{error}}",
     "filterLabel": "فیلتر",
-    "tryADifferentSearch": "عبارت جستجوی دیگری امتحان کنید.",
-    "memberCount": "{{count}} عضو"
+    "noResultsHint": "عبارت جستجوی دیگری امتحان کنید."
   },
   "getApps": {
     "title": "دریافت برنامه‌ها",
@@ -2078,7 +1860,6 @@
     "desktop": "دسکتاپ",
     "mobile": "موبایل",
     "yourSystem": "سیستم شما",
-    "download": "دانلود",
     "installed": "نصب‌شده · v{{version}}",
     "appleSilicon": "Apple Silicon",
     "intel": "Intel",
@@ -2096,7 +1877,13 @@
     "web": "وب",
     "webNote": "از WizardChat در هر مرورگری استفاده کنید، بدون نیاز به نصب.",
     "openWeb": "باز کردن در مرورگر",
-    "allReleases": "همهٔ نسخه‌ها"
+    "allReleases": "همهٔ نسخه‌ها",
+    "phone": {
+      "title": "برنامهٔ WizardChat را دریافت کنید",
+      "body": "برنامهٔ وب روی گوشی کار نمی‌کند. به‌جای آن برنامهٔ WizardChat را برای گوشی خود دانلود کنید.",
+      "getApp": "دانلود برنامه",
+      "allDownloads": "همهٔ دانلودها"
+    }
   },
   "banner": {
     "incomingVerification": "درخواست تأیید ورودی",
@@ -2128,15 +1915,12 @@
     "removeMessagesConfirmButton_one": "حذف {{count}} پیام",
     "removeMessagesConfirmButton_other": "",
     "noMessagesToRemove": "پیامی برای حذف نیست",
-    "removeMessagesFailed": "حذف پیام‌ها ناموفق بود: {{error}}",
     "ignoreUser": "نادیده گرفتن",
     "unignoreUser": "لغو نادیده گرفتن",
     "ignoreUserConfirmTitle": "نادیده گرفتن {{name}}",
     "ignoreUserConfirmBody": "همهٔ پیام‌ها و دعوت‌های این کاربر پنهان می‌شوند.",
     "unignoreUserConfirmTitle": "لغو نادیده گرفتن {{name}}",
     "unignoreUserConfirmBody": "دوباره پیام‌ها و دعوت‌های این کاربر را دریافت خواهید کرد.",
-    "ignoreFailed": "نادیده گرفتن کاربر ناموفق بود: {{error}}",
-    "verifyUserFailed": "شروع تأیید ممکن نشد: {{error}}",
     "copyId": "کپی شناسهٔ کاربری",
     "mutualRooms_one": "{{count}} اتاق مشترک",
     "mutualRooms_other": "",
@@ -2145,13 +1929,7 @@
     "addPronouns": "افزودن ضمایر",
     "pronounsPlaceholder": "they/them",
     "reportUser": "گزارش کاربر",
-    "reportUserTitle": "کاربر گزارش شود؟",
-    "reportUserDesc": "مدیران سرور خانگی شما این کاربر و دلیل را خواهند دید.",
-    "reportUserSuccess": "کاربر گزارش شد",
-    "reportUserFailed": "گزارش کاربر ناموفق بود: {{error}}"
-  },
-  "update": {
-    "action": "به‌روزرسانی WizardChat"
+    "reportUserSuccess": "کاربر گزارش شد"
   },
   "presence": {
     "changeStatus": "تغییر وضعیت",
@@ -2186,7 +1964,6 @@
     "whatsUp": "چه خبر؟",
     "placeholder": "برای ناهار بیرونم، غرق کارم، ...",
     "clearAfter": "پاک شدن پس از",
-    "clearToday": "امروز",
     "clearHours_one": "{{count}} ساعت",
     "clearHours_other": "",
     "clearMinutes_one": "{{count}} دقیقه",
@@ -2199,12 +1976,7 @@
   },
   "link": {
     "startDmTitle": "گفتگو شروع شود؟",
-    "startDmMessage": "گفتگوی خصوصی با {{user}} شروع شود؟",
-    "startDm": "شروع گفتگو",
-    "failed": "باز کردن پیوند ممکن نشد: {{error}}"
-  },
-  "app": {
-    "name": "WizardChat"
+    "startDmMessage": "گفتگوی خصوصی با {{user}} شروع شود؟"
   },
   "share": {
     "sentTo": "به {{room}} فرستاده شد",
@@ -2226,8 +1998,6 @@
     "title": "شخصی‌سازی تم",
     "name": "نام",
     "appearance": "ظاهر",
-    "dark": "تیره",
-    "light": "روشن",
     "colors": "رنگ‌ها",
     "colorNumber": "رنگ {{number}}",
     "hex": "رنگ Hex",
@@ -2242,22 +2012,36 @@
     "backToSettings": "بازگشت به تنظیمات",
     "export": "خروجی تم"
   },
-  "streamerMode": {
-    "hidden": "در حالت استریمر پنهان است. برای نمایش کلیک کنید"
-  },
   "roomPreview": {
-    "open": "باز کردن",
-    "accept": "پذیرفتن",
-    "decline": "رد کردن",
     "spaceRooms": "اتاق‌های این فضا",
     "noRooms": "هنوز اتاقی نیست که بتوانید ببینید",
     "noPreview": "پیش‌نمایشی برای این اتاق نیست. همچنان می‌توانید برای پیوستن تلاش کنید.",
-    "joinRulePublic": "عمومی",
     "joinRuleInvite": "فقط با دعوت",
     "joinRuleKnock": "درخواست پیوستن",
-    "joinRuleRestricted": "اعضای فضا",
     "directMessage": "پیام خصوصی",
     "alreadyJoined": "شما عضو هستید",
     "declined": "دعوت رد شد"
+  },
+  "media": {
+    "image": "عکس",
+    "video": "ویدیو",
+    "audio": "صدا",
+    "voice": "پیام صوتی",
+    "file": "فایل",
+    "sticker": "استیکر",
+    "poll": "نظرسنجی: {{question}}",
+    "location": "موقعیت مکانی"
+  },
+  "packs": {
+    "create": "ایجاد بسته",
+    "name": "نام بسته",
+    "delete": "حذف بسته",
+    "errors": {
+      "unsupported": "این فایل قابل استفاده نیست. یک فایل MP3، M4A یا WAV انتخاب کنید.",
+      "tooLarge": "حجم صدا بیش از ۱ مگابایت است.",
+      "tooLong": "صدا بیش از ۱۵ ثانیه است.",
+      "badShortcode": "کد کوتاه فقط می‌تواند شامل حروف، اعداد، خط تیره و زیرخط باشد (حداکثر ۱۰۰ کاراکتر).",
+      "shortcodeTaken": "این کد کوتاه قبلاً استفاده شده است."
+    }
   }
 }

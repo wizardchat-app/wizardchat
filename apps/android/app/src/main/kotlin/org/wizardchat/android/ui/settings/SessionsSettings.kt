@@ -87,7 +87,7 @@ internal fun SessionsSettings(onBack: (() -> Unit)?, onDone: (() -> Unit)? = nul
             devices = session.requireClient.devices().sortedByDescending { it.lastSeenTs ?: Long.MIN_VALUE }
             error = null
         } catch (failure: Exception) {
-            error = L10n.format("settings.sessions.loadSessionsFailed", failure.text)
+            error = L10n.format("common.error", failure.text)
         } finally {
             loading = false
         }
@@ -99,7 +99,7 @@ internal fun SessionsSettings(onBack: (() -> Unit)?, onDone: (() -> Unit)? = nul
                 session.requireClient.renameDevice(device.deviceId, name)
                 reload()
             } catch (failure: Exception) {
-                error = L10n.format("settings.sessions.renameSessionFailed", failure.text)
+                error = L10n.format("common.error", failure.text)
             }
         }
     }
@@ -108,7 +108,7 @@ internal fun SessionsSettings(onBack: (() -> Unit)?, onDone: (() -> Unit)? = nul
         try {
             newRecoveryKey = if (reset) session.resetRecoveryKey() else session.enableRecovery()
         } catch (failure: Exception) {
-            error = L10n.format("settings.keyBackup.setupFailed", failure.text)
+            error = L10n.format("common.error", failure.text)
         }
     }
 
@@ -320,7 +320,7 @@ private fun DeviceDetailPage(
             }
         }
         if (!isCurrent && !verified) {
-            SettingsSection { ActionRow(tr("settings.sessions.verify"), "shield-check") { onVerify(device) } }
+            SettingsSection { ActionRow(tr("common.verify"), "shield-check") { onVerify(device) } }
         }
         if (!isCurrent) {
             SettingsSection { ActionRow(tr("settings.sessions.removeSession"), "trash", destructive = true) { onRemove(device) } }
@@ -373,7 +373,7 @@ private fun RemoveDeviceSheet(device: DeviceInfo, onRemoved: suspend () -> Unit,
     var error by remember { mutableStateOf<String?>(null) }
 
     SmallSheet(tr("settings.sessions.removeSession"), onDismiss) {
-        Text(tr("settings.sessions.removeConfirm", device.name ?: device.deviceId), style = wizardFont(WZ.FontSize.md), color = theme.textPrimary)
+        Text(tr("settings.sessions.removeSessionConfirm", device.name ?: device.deviceId), style = wizardFont(WZ.FontSize.md), color = theme.textPrimary)
         if (session.isOAuthAccount) {
             Text(tr("settings.sessions.sessionNotSupported"), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
             PrimaryButton(tr("settings.account.manageAccount"), {
@@ -444,7 +444,7 @@ internal fun RecoveryKeyEntrySheet(onDismiss: () -> Unit) {
                 scope.launch {
                     busy = true
                     try {
-                        if (session.recover(key)) onDismiss() else error = L10n.format("verification.session.backupOnly")
+                        if (session.recover(key)) onDismiss() else error = L10n.format("verification.session.noIdentityBackup")
                     } catch (_: Exception) {
                         error = L10n.format("settings.encryption.wrongKey")
                     } finally {

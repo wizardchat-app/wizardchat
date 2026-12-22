@@ -83,7 +83,7 @@ internal fun ForwardSheet(fromRoomId: String, eventId: String, preview: String, 
                 for (roomId in selected) client.forwardEvent(fromRoomId, eventId, roomId, text)
                 onDismiss()
             } catch (e: Exception) {
-                CopyToast.show(L10n.format("timeline.forwardFailed", errorText(e)))
+                CopyToast.show(L10n.format("common.error", errorText(e)))
             } finally {
                 sending = false
             }

@@ -80,7 +80,7 @@ struct WatchQueueSheet: View {
                     if adding {
                         ProgressView()
                     } else {
-                        Button(String(localized: "call.watchTogether.queue.add"), action: submit)
+                        Button(String(localized: "common.add"), action: submit)
                             .font(.wizard(WZ.FontSize.md, .semibold))
                             .buttonStyle(.borderless)
                             .disabled(link.trimmingCharacters(in: .whitespaces).isEmpty || full)

@@ -23,7 +23,7 @@ struct JumpToDateView: View {
         }
         .scrollContentBackground(.hidden)
         .background(theme.groupedBackground)
-        .navigationTitle(String(localized: "room.jumpToDate.title"))
+        .navigationTitle(String(localized: "room.header.jumpToDate"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
@@ -45,7 +45,7 @@ struct JumpToDateView: View {
             }
             onJump(eventId)
         } catch {
-            self.error = L10n.format("room.jumpToDate.failed", "\(error)")
+            self.error = L10n.format("common.error", "\(error)")
         }
     }
 }

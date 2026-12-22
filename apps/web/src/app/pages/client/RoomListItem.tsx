@@ -79,7 +79,7 @@ function notifMenuItem(
   t: (key: string) => string
 ) {
   return {
-    label: t('room.notifications.title'),
+    label: t('settings.notifications.title'),
     icon: <BellIcon size={16} />,
     submenu: notifMenuItems(level, setLevel, t),
     onClick: () => {},
@@ -106,7 +106,7 @@ function useOrganizeMenu(roomId: string) {
           if (!favourite) await client.setRoomSection(roomId, null);
           await client.setFavourite(roomId, !favourite);
         } catch (err) {
-          toast.error(t('room.toggleFavouriteFailed', { error: getErrorMessage(err) }));
+          toast.error(t('common.error', { error: getErrorMessage(err) }));
         }
       },
     }),
@@ -116,8 +116,7 @@ function useOrganizeMenu(roomId: string) {
   const sectionItem = useCallback((): ContextMenuItem => {
     const sections = store.get(roomSectionsAtom);
     const current = getRoomSectionTag(store.get(roomTagNamesAtom).get(roomId), sections);
-    const fail = (err: unknown) =>
-      toast.error(t('room.sections.failed', { error: getErrorMessage(err) }));
+    const fail = (err: unknown) => toast.error(t('common.error', { error: getErrorMessage(err) }));
     const move = (tag: string | null) => {
       if (client) client.setRoomSection(roomId, tag).catch(fail);
     };
@@ -137,7 +136,7 @@ function useOrganizeMenu(roomId: string) {
           label: t('room.sections.new'),
           icon: <FolderSimplePlusIcon size={16} />,
           onClick: async () => {
-            const name = (await prompt({ title: t('room.sections.newTitle') }))?.trim();
+            const name = (await prompt({ title: t('room.sections.new') }))?.trim();
             if (!name || !client) return;
             client
               .createRoomSection(name, context)

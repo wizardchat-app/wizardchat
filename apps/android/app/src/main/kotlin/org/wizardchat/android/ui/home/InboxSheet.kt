@@ -110,7 +110,7 @@ fun InboxSheet(
                 if (roomList.spaces.any { it.id == invite.id }) onOpenSpace(invite.id) else onOpenRoom(invite.id)
                 onDismiss()
             } catch (e: Exception) {
-                errorMessage = L10n.format("inbox.failedToAcceptInvite", e.message ?: e.toString())
+                errorMessage = L10n.format("common.error", e.message ?: e.toString())
             } finally {
                 busyId = null
                 acceptingId = null
@@ -125,7 +125,7 @@ fun InboxSheet(
             try {
                 roomList.decline(invite)
             } catch (e: Exception) {
-                errorMessage = L10n.format("inbox.failedToDeclineInvite", e.message ?: e.toString())
+                errorMessage = L10n.format("common.error", e.message ?: e.toString())
             } finally {
                 busyId = null
             }

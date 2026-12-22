@@ -296,7 +296,7 @@ struct RolesPermissionsView: View {
                 guard let row = customRow else { return }
                 guard let level = Int64(customText.trimmingCharacters(in: .whitespaces)), level >= 0 else { return }
                 guard level <= rights.ownLevel else {
-                    error = L10n.format("room.settings.permissions.saveFailed", L10n.format("room.members.levelFallback", "\(level)"))
+                    error = L10n.format("common.error", L10n.format("room.members.levelFallback", "\(level)"))
                     return
                 }
                 Task { await apply(row, level: level) }
@@ -375,7 +375,7 @@ struct RolesPermissionsView: View {
             error = nil
             await load()
         } catch {
-            self.error = L10n.format("room.settings.permissions.saveFailed", error.localizedDescription)
+            self.error = L10n.format("common.error", error.localizedDescription)
         }
     }
 }

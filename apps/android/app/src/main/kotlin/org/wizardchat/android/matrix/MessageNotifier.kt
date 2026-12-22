@@ -294,10 +294,10 @@ class MessageNotifier {
         val sender = notification.senderName ?: notification.sender
         return when (notification.kind) {
             NotificationKind.invite -> L10n.format("common.inviteNotification", sender)
-            NotificationKind.poll -> L10n.format("common.pollNotification", notification.body)
+            NotificationKind.poll -> L10n.format("media.poll", notification.body)
             NotificationKind.image, NotificationKind.video, NotificationKind.audio, NotificationKind.voice,
             NotificationKind.file, NotificationKind.location, NotificationKind.sticker ->
-                L10n.format("common.${notification.kind.name}Notification")
+                L10n.format("media.${notification.kind.name}")
             NotificationKind.message -> when {
                 notification.spoiler -> L10n.format("common.spoilerNotification")
                 else -> notification.body.ifEmpty { L10n.format("common.newMessage") }

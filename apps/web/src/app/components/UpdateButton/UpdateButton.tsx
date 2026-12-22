@@ -26,12 +26,12 @@ export function UpdateButton() {
   };
 
   return (
-    <Tooltip placement="bottom" content={t('update.action')}>
+    <Tooltip placement="bottom" content={t('common.updateApp')}>
       <button
         type="button"
         className={css.button}
         onClick={handleUpdate}
-        aria-label={t('update.action')}
+        aria-label={t('common.updateApp')}
       >
         <DownloadSimpleIcon size={20} weight="bold" />
       </button>

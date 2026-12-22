@@ -19,7 +19,7 @@ export function Secret({ value, className }: { value: string; className?: string
       <RevealButton
         shown={shown}
         onToggle={() => setShown(!shown)}
-        label={t('streamerMode.hidden')}
+        label={t('settings.privacy.streamerModeHidden')}
       />
     </span>
   );

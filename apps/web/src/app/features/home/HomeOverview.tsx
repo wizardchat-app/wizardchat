@@ -84,7 +84,7 @@ export function HomeOverview({ client }: { client: WizardClient }) {
           <div className={css.actions}>
             <button type="button" className={css.action} onClick={() => setNewDmOpen(true)}>
               <ChatCircleIcon size={24} className={css.actionIcon} />
-              {t('timeline.startDm')}
+              {t('room.dm.newDm')}
             </button>
             <button
               type="button"
