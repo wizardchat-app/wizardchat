@@ -301,15 +301,18 @@ impl WizardClient {
         } else {
             notification_for(&room, raw, item.actions.clone(), &own_user, 0).await
         };
-        Ok(notification.map(|n| PushedEvent::Message {
-            notification: Notification {
+        let content: Option<Value> = raw.get_field("content").ok().flatten();
+        Ok(notification.map(|n| {
+            let mut notification = Notification {
                 room_name: Some(item.room_computed_display_name.clone()),
                 room_avatar_url: item.room_avatar_url.clone(),
                 is_direct: item.is_direct_message_room,
                 sender_name: item.sender_display_name.clone().or(n.sender_name),
                 sender_avatar_url: item.sender_avatar_url.clone().or(n.sender_avatar_url),
                 ..n
-            },
+            };
+            crate::persona::apply_to_notification(&mut notification, content.as_ref());
+            PushedEvent::Message { notification }
         }))
     }
 }
@@ -333,6 +336,7 @@ fn invite_notification(
         sender: event.sender.to_string(),
         sender_name: item.sender_display_name.clone(),
         sender_avatar_url: item.sender_avatar_url.clone(),
+        persona_id: None,
         body: String::new(),
         spoiler: false,
         encrypted: false,
@@ -372,6 +376,7 @@ fn undecrypted_notification(
         sender,
         sender_name: None,
         sender_avatar_url: None,
+        persona_id: None,
         body: String::new(),
         spoiler: false,
         encrypted: true,

@@ -78,6 +78,7 @@ import kotlinx.serialization.json.doubleOrNull
 import org.wizardchat.android.matrix.MatrixSession
 import org.wizardchat.android.ui.SheetTopBar
 import org.wizardchat.android.ui.GroupedRow
+import org.wizardchat.android.ui.LocalInGroupedSection
 import org.wizardchat.android.ui.PhIcon
 import org.wizardchat.android.ui.PhWeight
 import org.wizardchat.android.ui.copyToClipboard
@@ -236,6 +237,7 @@ internal fun FormField(
         imeAction = if (maxLines == 1) ImeAction.Done else ImeAction.Default,
     )
     if (horizontalPadding == WZ.Space.space5 && verticalPadding == WZ.Space.space5) {
+        val inCard = LocalInGroupedSection.current
         TextField(
             value,
             onValueChange,
@@ -253,8 +255,8 @@ internal fun FormField(
             colors = TextFieldDefaults.colors(
                 focusedContainerColor = Color.Transparent,
                 unfocusedContainerColor = Color.Transparent,
-                focusedIndicatorColor = theme.control,
-                unfocusedIndicatorColor = theme.border,
+                focusedIndicatorColor = if (inCard) Color.Transparent else theme.control,
+                unfocusedIndicatorColor = if (inCard) Color.Transparent else theme.border,
                 focusedLabelColor = theme.control,
                 unfocusedLabelColor = theme.textMuted,
                 cursorColor = theme.control,

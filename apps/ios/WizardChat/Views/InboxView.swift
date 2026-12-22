@@ -265,7 +265,8 @@ struct InboxView: View {
                 Text(room.displayName)
                     .font(.wizard(WZ.FontSize.md, .semibold))
                     .foregroundStyle(theme.textPrimary)
-                Text(L10n.format("inbox.mentionedYou", mention.senderName ?? mention.sender))
+                Text(L10n.format("inbox.mentionedYou",
+                                 Self.withVia(mention.persona, account: mention.senderName ?? mention.sender)))
                     .font(.wizard(WZ.FontSize.sm))
                     .foregroundStyle(theme.textMuted)
             }
@@ -287,7 +288,7 @@ struct InboxView: View {
     }
 
     private func threadRow(_ room: RoomSummary, _ thread: UnreadThread) -> some View {
-        let sender = thread.latestSenderName ?? thread.latestSender
+        let sender = Self.withVia(thread.latestPersona, account: thread.latestSenderName ?? thread.latestSender)
         return HStack(spacing: WZ.Space.space5) {
             avatar(room)
             VStack(alignment: .leading, spacing: WZ.Space.space0) {
@@ -308,6 +309,11 @@ struct InboxView: View {
             onOpenThread(room.id, thread.rootEventId)
             dismiss()
         }
+    }
+
+    private static func withVia(_ persona: PersonaView?, account: String) -> String {
+        guard let name = persona?.displayName else { return account }
+        return "\(name) (\(L10n.plain("timeline.personaVia", account)))"
     }
 
     private func loadMentions() async {

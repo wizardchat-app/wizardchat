@@ -50,6 +50,7 @@ import { anchorFromElement, isMenuOpenKey, useContextMenu } from '@/app/hooks/us
 import { contextMenuAtom } from '@/app/features/contextMenu/contextMenuAtom';
 import type { ContextMenuItem } from '@/app/features/contextMenu/contextMenuAtom';
 import { IdentityWarning } from './IdentityWarning';
+import { PersonaStrip } from './PersonaStrip';
 import { IdleCaret } from './IdleCaret';
 import { ComposerTimelineContext, useSendTimeline } from './composerTimeline';
 import type { ReplyTarget } from './sendMessageContent';
@@ -175,6 +176,7 @@ export function Composer({
     cancelLink,
     sendMessage,
     isEmpty,
+    draftText,
     linkPreview,
     attachments,
     removeAttachment,
@@ -400,6 +402,7 @@ export function Composer({
               <IdleCaret editor={editor} value={editorValue} boxRef={composerBoxRef} />
             )}
             <IdentityWarning client={client} roomId={roomId} />
+            <PersonaStrip client={client} roomId={roomId} text={draftText} />
             {gifSending && (
               <div className={css.statusStrip} role="status">
                 <Spinner size="xs" />

@@ -48,6 +48,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.wizardchat.android.LocalSession
+import org.wizardchat.android.matrix.avatar
+import org.wizardchat.android.matrix.colorId
 import org.wizardchat.android.matrix.MatrixSession
 import org.wizardchat.android.matrix.MessageNotifier
 import org.wizardchat.android.matrix.RoomListModel
@@ -299,7 +301,10 @@ private fun MessageRow(hit: ServerSearchHit, query: String, onClick: () -> Unit)
 
 /** A message as the room search shows it */
 private data class SearchEntry(val event: TimelineEntry.Event, val summary: String) {
-    val senderName get() = event.senderName ?: event.sender
+    val accountName get() = event.senderName ?: event.sender
+    val senderName get() = event.persona?.displayName ?: accountName
+    val senderAvatar get() = event.persona.avatar(event.senderAvatar)
+    val personaAccountName get() = event.persona?.displayName?.let { accountName }
 }
 
 private fun summary(content: EntryContent): String? = when (content) {
@@ -453,10 +458,19 @@ private fun SearchResultRow(entry: SearchEntry, needle: String, onClick: () -> U
             .padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space4),
         horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4),
     ) {
-        Avatar(entry.senderName, entry.event.senderAvatar, WZ.SizeAvatar.sm, id = entry.event.sender)
+        Avatar(entry.senderName, entry.senderAvatar, WZ.SizeAvatar.sm, id = entry.event.persona.colorId(entry.event.sender))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(WZ.Space.space1)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                HighlightedText(entry.senderName, needle, Modifier.weight(1f), style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold), maxLines = 1)
+                HighlightedText(entry.senderName, needle, Modifier.weight(1f, fill = false), style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold), maxLines = 1)
+                entry.personaAccountName?.let {
+                    Text(
+                        " " + tr("timeline.personaVia", it),
+                        style = wizardFont(WZ.FontSize.xs),
+                        color = theme.textMuted,
+                        maxLines = 1,
+                    )
+                }
+                Spacer(Modifier.weight(1f))
                 Text(
                     Formats.abbreviatedDateTime(Instant.ofEpochMilli(entry.event.timestamp)),
                     style = wizardFont(WZ.FontSize.sm),

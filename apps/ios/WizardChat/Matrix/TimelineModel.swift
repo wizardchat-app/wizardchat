@@ -180,6 +180,10 @@ struct ChatEntry: Identifiable {
     }
     var canBeRepliedTo: Bool { eventId != nil && allowsActions }
     var isGrouped = false
+    /// The account's own name when the message shows a per-message profile's (MSC4144)
+    var personaAccountName: String?
+    var personaId: String?
+    var colorId: String { personaId ?? sender }
     var spoilers: [String] = []
     var mentions: [MessageMention] = []
     var rich: [RichBlock]?
@@ -804,13 +808,14 @@ final class TimelineModel: ObservableObject {
             id: event.id,
             kind: kind,
             sender: event.sender,
-            senderName: event.senderName ?? event.sender,
-            senderAvatarUrl: event.senderAvatar,
+            senderName: displayName(event),
+            senderAvatarUrl: avatarUrl(event),
             isOwn: event.isOwn,
             timestamp: date(event.timestamp),
             isSending: event.sendState == .sending,
             isEdited: event.edited
         )
+        applyPersona(event, to: &entry)
         entry.itemKey = event.itemKey
         entry.eventId = event.eventId
         entry.contentType = contentType
@@ -868,7 +873,7 @@ final class TimelineModel: ObservableObject {
 
     private static func groupedImage(_ image: GroupedImage, of event: TimelineEntry.Event, ownUserId: String) -> ChatEntry {
         var entry = ChatEntry(id: image.id, kind: .image(.init(image.media, caption: nil)), sender: event.sender,
-                              senderName: event.senderName ?? event.sender, senderAvatarUrl: event.senderAvatar,
+                              senderName: displayName(event), senderAvatarUrl: avatarUrl(event),
                               isOwn: event.isOwn, timestamp: date(image.timestamp),
                               isSending: image.sendState == .sending, isEdited: image.edited)
         entry.itemKey = image.itemKey
@@ -879,6 +884,7 @@ final class TimelineModel: ObservableObject {
         entry.mediaSpoiler = image.media.spoiler ? image.media.spoilerReason ?? "" : nil
         entry.reactions = reactionGroups(image.reactions)
         entry.addReceipts(image.readBy, ownUserId: ownUserId)
+        applyPersona(event, to: &entry)
         return entry
     }
 
@@ -957,14 +963,31 @@ final class TimelineModel: ObservableObject {
             case .file: (.file(media), .file)
             }
             var entry = ChatEntry(id: "\(event.id)#\(index)", kind: kind, sender: event.sender,
-                                  senderName: event.senderName ?? event.sender, senderAvatarUrl: event.senderAvatar,
+                                  senderName: displayName(event), senderAvatarUrl: avatarUrl(event),
                                   isOwn: event.isOwn, timestamp: date(event.timestamp),
                                   isSending: event.sendState == .sending, isEdited: event.edited)
+            applyPersona(event, to: &entry)
             entry.itemKey = event.itemKey
             entry.eventId = event.eventId
             entry.contentType = contentType
             entry.mediaSpoiler = item.media.spoiler ? item.media.spoilerReason ?? "" : nil
             return entry
+        }
+    }
+
+    private static func displayName(_ event: TimelineEntry.Event) -> String {
+        event.persona?.displayName ?? event.senderName ?? event.sender
+    }
+
+    private static func avatarUrl(_ event: TimelineEntry.Event) -> String? {
+        event.persona.avatar(or: event.senderAvatar)
+    }
+
+    private static func applyPersona(_ event: TimelineEntry.Event, to entry: inout ChatEntry) {
+        guard let persona = event.persona else { return }
+        if persona.displayName != nil {
+            entry.personaAccountName = event.senderName ?? event.sender
+            entry.personaId = persona.id
         }
     }
 
@@ -977,7 +1000,8 @@ final class TimelineModel: ObservableObject {
             case .emote(let emote): emote.rich
             default: nil
             }
-            var quote = ChatEntry.ReplyQuote(eventId: ready.eventId, senderName: ready.senderName ?? ready.sender,
+            var quote = ChatEntry.ReplyQuote(eventId: ready.eventId,
+                                             senderName: ready.persona?.displayName ?? ready.senderName ?? ready.sender,
                                              text: quoteText(ready.content) ?? ready.summary, sender: ready.sender,
                                              emotes: rich?.emoticons ?? [:])
             switch ready.content {
@@ -1092,5 +1116,16 @@ extension [RichBlock] {
             }
         }
         return found
+    }
+}
+
+extension Optional where Wrapped == PersonaView {
+    func avatar(or account: String?) -> String? {
+        guard let persona = self else { return account }
+        return persona.clearsAvatar ? nil : persona.avatarUrl ?? account
+    }
+
+    func colorId(or sender: String) -> String {
+        self?.displayName == nil ? sender : self?.id ?? sender
     }
 }

@@ -1,5 +1,7 @@
 package org.wizardchat.android.ui.settings
 
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
 import org.wizardchat.android.ui.CloseButton
 import org.wizardchat.android.ui.PredictiveBackStack
 import androidx.compose.runtime.LaunchedEffect
@@ -61,6 +63,7 @@ internal enum class SettingsPageId(val titleKey: String, val icon: String) {
     privacy("settings.privacy.title", "shield"),
     emojis("settings.emojisStickers.title", "smiley-sticker"),
     soundboard("call.soundboard.title", "vinyl-record"),
+    personas("settings.personas.title", "mask-happy"),
     notifications("settings.notifications.title", "bell"),
     voiceVideo("settings.voiceVideo.title", "microphone"),
     appearance("settings.appearance.title", "palette"),
@@ -99,6 +102,7 @@ internal fun SettingsScreen(isTab: Boolean, onDismiss: (() -> Unit)? = null, sta
             SettingsPageId.privacy -> PrivacySettings(pop)
             SettingsPageId.emojis -> EmojisSettings(pop)
             SettingsPageId.soundboard -> org.wizardchat.android.ui.voice.SoundboardSettings(pop)
+            SettingsPageId.personas -> PersonasSettings(pop)
             SettingsPageId.notifications -> NotificationSettingsPage(pop)
             SettingsPageId.voiceVideo -> VoiceVideoSettings(pop)
             SettingsPageId.appearance -> AppearanceSettings(pop) { stack = stack + it }
@@ -165,7 +169,7 @@ private fun SettingsRoot(isTab: Boolean, onDismiss: (() -> Unit)?, open: (Settin
                     }
                 }
             }
-            PageRows(listOf(SettingsPageId.account, SettingsPageId.privacy, SettingsPageId.notifications, SettingsPageId.emojis, SettingsPageId.soundboard), open)
+            PageRows(listOf(SettingsPageId.account, SettingsPageId.privacy, SettingsPageId.notifications, SettingsPageId.emojis, SettingsPageId.soundboard, SettingsPageId.personas), open)
             PageRows(listOf(SettingsPageId.voiceVideo, SettingsPageId.appearance, SettingsPageId.accessibility, SettingsPageId.language), open)
             PageRows(listOf(SettingsPageId.sessions, SettingsPageId.encryption, SettingsPageId.developer, SettingsPageId.about), open)
             }
@@ -206,7 +210,24 @@ private fun PageRows(pages: List<SettingsPageId>, open: (SettingsPageId) -> Unit
                 horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
             ) {
                 PhIcon(page.icon, size = WZ.SizeIcon.md, tint = theme.textMuted)
-                Text(tr(page.titleKey), Modifier.weight(1f), style = wizardFont(WZ.FontSize.lg), color = theme.textPrimary)
+                Row(
+                    Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4),
+                ) {
+                    Text(tr(page.titleKey), style = wizardFont(WZ.FontSize.lg), color = theme.textPrimary)
+                    if (page == SettingsPageId.personas) {
+                        Text(
+                            tr("common.beta"),
+                            Modifier
+                                .clip(CircleShape)
+                                .background(theme.accent.copy(alpha = 0.15f))
+                                .padding(horizontal = WZ.Space.space3, vertical = WZ.Space.space1),
+                            style = wizardFont(WZ.FontSize.xs, FontWeight.SemiBold),
+                            color = theme.accent,
+                        )
+                    }
+                }
             }
         }
     }

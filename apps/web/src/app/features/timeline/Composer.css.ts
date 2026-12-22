@@ -478,3 +478,21 @@ export const identityText = style({
   color: vars.color.textPrimary,
   overflowWrap: 'anywhere',
 });
+
+export const personaStrip = style([
+  statusStrip,
+  {
+    alignItems: 'center',
+    gap: '8px',
+    width: '100%',
+    border: 'none',
+    borderBottom: `1px solid ${vars.color.border}`,
+    background: 'none',
+    cursor: 'pointer',
+    textAlign: 'start',
+    color: vars.color.textMuted,
+    fontFamily: 'inherit',
+    lineHeight: 'inherit',
+    ':hover': { color: vars.color.textPrimary },
+  },
+]);

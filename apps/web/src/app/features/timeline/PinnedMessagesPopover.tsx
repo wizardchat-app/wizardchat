@@ -15,7 +15,13 @@ import { formatShortDateLabel } from '@/util/format';
 import { formatUserId } from '@/util/matrix';
 import { togglePin } from './message/pinning';
 import { ReplyMediaThumb, isReplyMediaEvent } from './message/ReplyMediaThumb';
-import { entryBody, isEventEntry, type EventEntry as MatrixEvent } from './message/entry';
+import {
+  entryBody,
+  isEventEntry,
+  personaAvatar,
+  personaColorId,
+  type EventEntry as MatrixEvent,
+} from './message/entry';
 import { useLoadedMembers } from './message/members';
 import { SkeletonRow } from './SkeletonRow';
 import * as css from './PinnedMessagesPopover.css';
@@ -130,7 +136,8 @@ function PinnedItem({ client, roomId, timeline, event, canUnpin, onJumpTo }: Pin
   const members = useLoadedMembers(roomId);
   const senderId = event.sender;
   const member = members.get(senderId);
-  const senderName = member?.displayName ?? event.senderName ?? formatUserId(senderId);
+  const senderName =
+    event.persona?.displayName ?? member?.displayName ?? event.senderName ?? formatUserId(senderId);
   const ts = event.timestamp;
   const body = entryBody(event);
 
@@ -168,8 +175,8 @@ function PinnedItem({ client, roomId, timeline, event, canUnpin, onJumpTo }: Pin
     <div className={css.item}>
       <Avatar
         name={senderName}
-        id={senderId}
-        mxcUrl={member?.avatarUrl ?? event.senderAvatar}
+        id={personaColorId(event.persona, senderId)}
+        mxcUrl={personaAvatar(event.persona, member?.avatarUrl ?? event.senderAvatar)}
         client={client}
         size="sm"
         placeholder="logo"

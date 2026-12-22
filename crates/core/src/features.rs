@@ -44,6 +44,8 @@ pub struct SearchHit {
     pub room_id: String,
     pub event_id: String,
     pub sender: String,
+    /// Per-message profile (MSC4144) the message was sent with
+    pub persona: Option<crate::PersonaView>,
     pub body: String,
     pub timestamp: u64,
 }
@@ -109,6 +111,7 @@ pub struct Notification {
     pub sender: String,
     pub sender_name: Option<String>,
     pub sender_avatar_url: Option<String>,
+    pub persona_id: Option<String>,
     /// Empty for messages with a spoiler
     pub body: String,
     /// The message hides a spoiler: show a placeholder instead of its text
@@ -257,11 +260,17 @@ impl WizardClient {
             .into_iter()
             .filter_map(|result| {
                 let event: Value = result.result?.deserialize_as().ok()?;
+                let content = event.get("content")?;
+                let persona = crate::persona::persona_in(Some(content));
                 Some(SearchHit {
                     room_id: event.get("room_id")?.as_str()?.to_owned(),
                     event_id: event.get("event_id")?.as_str()?.to_owned(),
                     sender: event.get("sender")?.as_str()?.to_owned(),
-                    body: event.get("content")?.get("body")?.as_str()?.to_owned(),
+                    body: crate::persona::strip_body_fallback(
+                        content.get("body")?.as_str()?,
+                        persona.as_ref().and_then(crate::PersonaView::fallback_name),
+                    ),
+                    persona,
                     timestamp: event.get("origin_server_ts")?.as_u64()?,
                 })
             })
@@ -605,7 +614,11 @@ pub(crate) async fn notification_for(
         .as_ref()
         .and_then(|m| m.display_name().map(ToOwned::to_owned));
     let sender_avatar_url = member.and_then(|m| m.avatar_url().map(ToString::to_string));
-    Some(Notification {
+    let persona = crate::persona::persona_in(Some(content));
+    let fallback = persona
+        .as_ref()
+        .and_then(crate::persona::PersonaView::fallback_name);
+    let mut notification = Notification {
         room_id: room.room_id().to_string(),
         room_name: crate::rooms::room_name(room),
         room_avatar_url: room.avatar_url().map(|url| url.to_string()),
@@ -613,13 +626,16 @@ pub(crate) async fn notification_for(
         sender: sender.to_owned(),
         sender_name,
         sender_avatar_url,
+        persona_id: None,
         body: match kind {
             _ if spoiler => String::new(),
-            NotificationKind::Message => content
-                .get("body")
-                .and_then(Value::as_str)
-                .unwrap_or_default()
-                .to_owned(),
+            NotificationKind::Message => crate::persona::strip_body_fallback(
+                content
+                    .get("body")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default(),
+                fallback,
+            ),
             NotificationKind::Poll => poll_question(content).unwrap_or_default(),
             _ => String::new(),
         },
@@ -631,7 +647,9 @@ pub(crate) async fn notification_for(
         ts: sent_at(&event),
         kind,
         thread_id: thread_id.map(String::from),
-    })
+    };
+    crate::persona::apply_to_notification(&mut notification, Some(content));
+    Some(notification)
 }
 
 async fn participates_in_thread(room: &Room, root: &OwnedEventId) -> bool {

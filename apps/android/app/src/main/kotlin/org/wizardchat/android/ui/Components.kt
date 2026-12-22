@@ -573,7 +573,7 @@ fun RowDivider() {
     }
 }
 
-private val LocalInGroupedSection = staticCompositionLocalOf { false }
+internal val LocalInGroupedSection = staticCompositionLocalOf { false }
 
 @Composable
 fun WizardSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, enabled: Boolean = true, color: Color = theme.accent) {

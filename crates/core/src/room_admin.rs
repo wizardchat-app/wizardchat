@@ -977,6 +977,9 @@ fn forwarded_content(event: &Value, latest_edit: Option<&Value>) -> Value {
     if let Some(obj) = content.as_object_mut() {
         obj.remove("m.relates_to");
         obj.remove("m.new_content");
+        for key in crate::persona::KEYS {
+            obj.remove(key);
+        }
         obj.insert("m.mentions".into(), json!({}));
         obj.insert(FORWARDED_KEY.into(), json!(true));
     }
@@ -1217,11 +1220,12 @@ mod forward_tests {
     use super::*;
 
     #[test]
-    fn forwarded_content_is_marked_and_loses_relations_and_mentions() {
+    fn forwarded_content_is_marked_and_loses_relations_mentions_and_persona() {
         let event = json!({"content": {
             "msgtype": "m.text", "body": "hi",
             "m.relates_to": {"m.in_reply_to": {"event_id": "$a"}},
-            "m.mentions": {"user_ids": ["@b:x"]}
+            "m.mentions": {"user_ids": ["@b:x"]},
+            "com.beeper.per_message_profile": {"id": "cat", "displayname": "Cat"}
         }});
         assert_eq!(
             forwarded_content(&event, None),

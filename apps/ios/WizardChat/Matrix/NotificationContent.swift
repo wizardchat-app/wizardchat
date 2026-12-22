@@ -98,7 +98,7 @@ enum NotificationContent {
         if notification.kind == .invite { return content }
         let id = isRoom ? notification.roomId : notification.sender
         let name = (isRoom ? notification.roomName : nil) ?? senderName
-        let picture = (isRoom ? roomAvatar : roomAvatar ?? senderAvatar) ?? placeholder(id: id, name: name, letter: isRoom)
+        let picture = (isRoom ? roomAvatar : roomAvatar ?? senderAvatar) ?? placeholder(id: isRoom ? id : notification.personaId ?? id, name: name, letter: isRoom)
         let image = picture.map { INImage(imageData: $0) }
         let sender = INPerson(personHandle: INPersonHandle(value: id, type: .unknown), nameComponents: nil,
                               displayName: isRoom ? notification.roomName : senderName, image: image,

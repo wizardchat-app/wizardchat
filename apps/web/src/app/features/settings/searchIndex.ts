@@ -69,6 +69,8 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
   ['voice-video', 'settings.voiceVideo.callServer.title'],
   ['soundboard', 'settings.emojisStickers.defaultPack', 'settings.soundboard.defaultPackNote'],
   ['soundboard', 'settings.emojisStickers.favoritePacks', 'settings.soundboard.favoritePacksNote'],
+  ['personas', 'settings.personas.yours', 'settings.personas.note'],
+  ['personas', 'settings.personas.default', 'settings.personas.defaultNote'],
 
   ['appearance', 'settings.appearance.theme'],
   ['appearance', 'settings.appearance.themeMode'],

@@ -1142,7 +1142,7 @@ struct MessageRow: View {
             } else if entry.isGrouped || alignRight {
                 Color.clear.frame(width: WZ.SizeAvatar.md, height: WZ.Space.space0)
             } else {
-                AvatarView(name: entry.senderName, url: entry.senderAvatarUrl, id: entry.sender, size: WZ.SizeAvatar.md)
+                AvatarView(name: entry.senderName, url: entry.senderAvatarUrl, id: entry.colorId, size: WZ.SizeAvatar.md)
                     .padding(.top, WZ.Space.space1)
                     .onTapGesture { actions?.openProfile(entry.sender) }
                     .accessibilityAddTraits(.isButton)
@@ -1155,17 +1155,19 @@ struct MessageRow: View {
                                 Text(entry.timestamp.timeText(timeFormat))
                                     .font(.wizard(WZ.FontSize.xs * scale))
                                     .foregroundStyle(theme.textMuted)
-                                RoleNameLabel(name: entry.senderName, role: senderRole, userId: entry.sender,
+                                RoleNameLabel(name: entry.senderName, role: senderRole, userId: entry.colorId,
                                               font: .wizard(WZ.FontSize.md * scale, .semibold), size: WZ.FontSize.md * scale)
                                     .onTapGesture { actions?.openProfile(entry.sender) }
+                                personaVia
                             }
                         }
                     } else if !entry.isGrouped {
                         HStack(alignment: .firstTextBaseline, spacing: WZ.Space.space4) {
                             if !alignRight {
-                                RoleNameLabel(name: entry.senderName, role: senderRole, userId: entry.sender,
+                                RoleNameLabel(name: entry.senderName, role: senderRole, userId: entry.colorId,
                                               font: .wizard(WZ.FontSize.md * scale, .semibold), size: WZ.FontSize.md * scale)
                                     .onTapGesture { actions?.openProfile(entry.sender) }
+                                personaVia
                             }
                             Text(entry.timestamp.timeText(timeFormat))
                                 .font(.wizard(WZ.FontSize.sm * scale))
@@ -1339,9 +1341,27 @@ struct MessageRow: View {
             .font(.wizard(WZ.FontSize.xs * scale))
             .foregroundColor(theme.textMuted)
             + Text(verbatim: "  ")
-            + theme.nameText(entry.senderName, style: theme.nameStyle(senderRole, mode: prefs.roleColors, userId: entry.sender),
+            + theme.nameText(entry.senderName, style: theme.nameStyle(senderRole, mode: prefs.roleColors, userId: entry.colorId),
                              font: .wizard(WZ.FontSize.md * scale, .semibold), size: WZ.FontSize.md * scale)
+            + (entry.personaAccountName.map {
+                Text(verbatim: " ") + Text(L10n.plain("timeline.personaVia", $0))
+                    .font(.wizard(WZ.FontSize.xs * scale))
+                    .foregroundColor(theme.textMuted)
+            } ?? Text(verbatim: ""))
             + Text(verbatim: "  ")
+    }
+
+    @ViewBuilder
+    private var personaVia: some View {
+        if let account = entry.personaAccountName {
+            Text(L10n.plain("timeline.personaVia", account))
+                .font(.wizard(WZ.FontSize.xs * scale))
+                .foregroundStyle(theme.textMuted)
+                .lineLimit(1)
+                .onTapGesture { actions?.openProfile(entry.sender) }
+                .accessibilityLabel(L10n.plain("timeline.personaViaLabel", entry.sender))
+                .accessibilityAddTraits(.isButton)
+        }
     }
 
     @ViewBuilder

@@ -14,6 +14,7 @@ export interface UnreadThreadEntry {
   roomAvatarMxc: string | null;
   rootBody: string | null;
   senderName: string;
+  personaAccountName: string | null;
   latestBody: string | null;
   unread: number;
   mentions: number;
@@ -55,7 +56,12 @@ export function useUnreadThreads(enabled: boolean) {
           roomName,
           roomAvatarMxc: dmPartnerId ? room.dmUserAvatar : room.avatarUrl,
           rootBody: thread.rootBody,
-          senderName: thread.latestSenderName || formatUserId(thread.latestSender),
+          senderName:
+            thread.latestPersona?.displayName ??
+            (thread.latestSenderName || formatUserId(thread.latestSender)),
+          personaAccountName: thread.latestPersona?.displayName
+            ? thread.latestSenderName || formatUserId(thread.latestSender)
+            : null,
           latestBody: thread.latestBody,
           unread: thread.unread,
           mentions: thread.mentions,

@@ -30,7 +30,12 @@ import {
   computeMessagePermissions,
   type RoomPermissions,
 } from '@/app/features/timeline/message/permissions';
-import { entryEventId, isEventEntry, type EventEntry } from '@/app/features/timeline/message/entry';
+import {
+  entryEventId,
+  isEventEntry,
+  personaAvatar,
+  type EventEntry,
+} from '@/app/features/timeline/message/entry';
 import type { ItemRange } from '@/app/hooks/useVirtualPaginator';
 
 export type { EventEntry };
@@ -71,6 +76,8 @@ export interface TimelineItem {
   senderId: string;
   senderName: string;
   senderAvatar: string | null;
+  /** The account's own name, when the message shows a per-message profile's instead */
+  personaAccountName: string | null;
   isGrouped: boolean;
   showDateSep: boolean;
   dateSepLabel: string;
@@ -174,8 +181,10 @@ export function buildItems(
     const showDateSep = dayStarts.has(event.id);
 
     const member = lookupMember?.(senderId);
-    const senderName = event.senderName ?? member?.name ?? formatUserId(senderId);
-    const senderAvatar = event.senderAvatar ?? member?.avatarUrl ?? null;
+    const accountName = event.senderName ?? member?.name ?? formatUserId(senderId);
+    const persona = event.persona;
+    const senderName = persona?.displayName ?? accountName;
+    const senderAvatar = personaAvatar(persona, event.senderAvatar ?? member?.avatarUrl);
 
     const isGrouped = event.grouped && (items.length > 0 || hasPrevious);
 
@@ -196,6 +205,7 @@ export function buildItems(
       senderId,
       senderName,
       senderAvatar,
+      personaAccountName: persona?.displayName ? accountName : null,
       isGrouped,
       showDateSep,
       dateSepLabel: dateLabel,
@@ -243,6 +253,7 @@ function itemsRenderEq(a: TimelineItem, b: TimelineItem): boolean {
     a.canReact === b.canReact &&
     a.senderName === b.senderName &&
     a.senderAvatar === b.senderAvatar &&
+    a.personaAccountName === b.personaAccountName &&
     a.isGrouped === b.isGrouped &&
     a.showDateSep === b.showDateSep &&
     a.dateSepLabel === b.dateSepLabel &&

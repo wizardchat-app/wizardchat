@@ -160,7 +160,7 @@ struct ComposerView: View {
                         if let replyTo { contextBar(icon: "ph-arrow-bend-up-left-regular",
                                                     title: replyTo.senderName, text: replyTo.replySummary,
                                                     emotes: replyTo.rich?.emoticons ?? [:],
-                                                    name: (replyTo.senderName, theme.nameStyle(roles.role(of: replyTo.sender, in: room.id), mode: prefs.roleColors, userId: replyTo.sender))) {
+                                                    name: (replyTo.senderName, theme.nameStyle(roles.role(of: replyTo.sender, in: room.id), mode: prefs.roleColors, userId: replyTo.colorId))) {
                             self.replyTo = nil
                         } }
                         if let editing { contextBar(icon: "ph-pencil-simple-regular", title: String(localized: "timeline.editing"), text: editing.summary,
@@ -175,6 +175,9 @@ struct ComposerView: View {
                             .padding([.horizontal, .top], WZ.Space.space2)
                         }
                         if !attachments.isEmpty || preparing > 0 { attachmentTray }
+                        if editing == nil {
+                            PersonaChip(client: timeline.client, roomId: room.id, text: trimmed)
+                        }
                         if formatting || (focused && hasSelection) {
                             formatBar
                                 .padding(.horizontal, WZ.Space.space4)

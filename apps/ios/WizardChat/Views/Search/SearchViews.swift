@@ -105,10 +105,16 @@ struct RoomSearchView: View {
 
     private func row(_ entry: ChatEntry) -> some View {
         HStack(alignment: .top, spacing: WZ.Space.space4) {
-            AvatarView(name: entry.senderName, url: entry.senderAvatarUrl, id: entry.sender, size: WZ.SizeAvatar.sm)
+            AvatarView(name: entry.senderName, url: entry.senderAvatarUrl, id: entry.colorId, size: WZ.SizeAvatar.sm)
             VStack(alignment: .leading, spacing: WZ.Space.space1) {
                 HStack {
                     HighlightedText(text: entry.senderName, query: needle, font: .wizard(WZ.FontSize.md, .semibold))
+                    if let account = entry.personaAccountName {
+                        Text(L10n.plain("timeline.personaVia", account))
+                            .font(.wizard(WZ.FontSize.xs))
+                            .foregroundStyle(theme.textMuted)
+                            .lineLimit(1)
+                    }
                     Spacer()
                     Text(entry.timestamp.dateTimeText(timeFormat))
                         .font(.wizard(WZ.FontSize.sm))

@@ -28,6 +28,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import kotlinx.coroutines.launch
 import org.wizardchat.android.LocalSession
+import org.wizardchat.android.matrix.avatar
+import org.wizardchat.android.matrix.colorId
 import org.wizardchat.android.matrix.memberProfile
 import org.wizardchat.android.ui.Avatar
 import org.wizardchat.android.ui.BarTextButton
@@ -139,6 +141,7 @@ private fun ThreadRow(thread: ThreadInfo, roomId: String, unread: ThreadUnread?,
         avatarUrl = profile.avatarUrl
         thread.latestSender?.let { latestName = session.memberProfile(it, roomId).name }
     }
+    val rootName = thread.persona?.displayName ?: name ?: thread.sender
     val time = thread.latestTimestamp ?: thread.timestamp
     Row(
         Modifier
@@ -147,11 +150,11 @@ private fun ThreadRow(thread: ThreadInfo, roomId: String, unread: ThreadUnread?,
             .padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space4),
         horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
     ) {
-        Avatar(name ?: thread.sender, avatarUrl, WZ.SizeAvatar.sm, id = thread.sender)
+        Avatar(rootName, thread.persona.avatar(avatarUrl), WZ.SizeAvatar.sm, id = thread.persona.colorId(thread.sender))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(WZ.Space.space1)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    name ?: thread.sender,
+                    rootName,
                     Modifier.weight(1f),
                     style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold),
                     color = theme.textPrimary,
@@ -174,7 +177,7 @@ private fun ThreadRow(thread: ThreadInfo, roomId: String, unread: ThreadUnread?,
                 )
                 thread.latestBody?.lineSequence()?.firstOrNull()?.let { latest ->
                     Text(
-                        latestName?.let { "$it: $latest" } ?: latest,
+                        (thread.latestPersona?.displayName ?: latestName)?.let { "$it: $latest" } ?: latest,
                         style = wizardFont(WZ.FontSize.sm),
                         color = theme.textMuted,
                         maxLines = 1,

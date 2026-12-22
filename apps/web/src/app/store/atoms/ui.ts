@@ -191,9 +191,10 @@ export const globalSearchOpenAtom = atom(false);
 
 export interface RoomMessageMatch {
   eventId: string;
-  sender: string;
   senderName: string;
   senderAvatar: string | null;
+  senderColorId: string;
+  personaAccountName: string | null;
   body: string;
   ts: number;
 }
@@ -283,6 +284,7 @@ export type SettingsPage =
   | 'notifications'
   | 'voice-video'
   | 'emojis-stickers'
+  | 'personas'
   | 'soundboard'
   | 'keybinds'
   | 'language'

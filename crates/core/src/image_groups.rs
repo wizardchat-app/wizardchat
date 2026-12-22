@@ -190,11 +190,15 @@ fn can_start(entry: &TimelineEntry) -> bool {
 fn can_join(previous: &TimelineEntry, next: &TimelineEntry) -> bool {
     let (
         TimelineEntry::Event {
-            sender, timestamp, ..
+            sender,
+            timestamp,
+            persona,
+            ..
         },
         TimelineEntry::Event {
             sender: next_sender,
             timestamp: next_timestamp,
+            persona: next_persona,
             in_reply_to,
             ..
         },
@@ -205,6 +209,7 @@ fn can_join(previous: &TimelineEntry, next: &TimelineEntry) -> bool {
     can_start(next)
         && in_reply_to.is_none()
         && sender == next_sender
+        && persona.as_ref().map(|p| &p.key) == next_persona.as_ref().map(|p| &p.key)
         && next_timestamp.abs_diff(*timestamp) < GAP_MS
 }
 
@@ -327,10 +332,12 @@ fn continues(entries: &[TimelineEntry], previous: &Row, row: &Row) -> bool {
     let (
         prev @ TimelineEntry::Event {
             sender: prev_sender,
+            persona: prev_persona,
             ..
         },
         next @ TimelineEntry::Event {
             sender,
+            persona,
             timestamp,
             in_reply_to,
             ..
@@ -343,6 +350,7 @@ fn continues(entries: &[TimelineEntry], previous: &Row, row: &Row) -> bool {
         && is_content(next)
         && in_reply_to.is_none()
         && sender == prev_sender
+        && persona.as_ref().map(|p| &p.key) == prev_persona.as_ref().map(|p| &p.key)
         && last_timestamp(entries, previous)
             .is_some_and(|last| timestamp.saturating_sub(last) < GAP_MS)
 }
@@ -742,7 +750,7 @@ pub(crate) fn reaction_targets(mine: &[bool]) -> Vec<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{content::ReplyPreview, timeline::ThreadSummaryView};
+    use crate::{content::ReplyPreview, persona::PersonaView, timeline::ThreadSummaryView};
 
     const MIN: u64 = 60 * 1000;
     const DAY: u64 = 24 * 60 * MIN;
@@ -791,6 +799,7 @@ mod tests {
             mentions: None,
             send_error: None,
             link_previews: None,
+            persona: None,
             group: None,
             grouped: false,
             member_group: None,
@@ -889,6 +898,23 @@ mod tests {
     }
 
     #[test]
+    fn another_persona_splits() {
+        let mut b = image("b", "@a:x", MIN);
+        if let TimelineEntry::Event { persona, .. } = &mut b {
+            *persona = Some(PersonaView {
+                id: Some("p".into()),
+                display_name: Some("P".into()),
+                avatar_url: None,
+                clears_avatar: false,
+                key: "p".into(),
+                has_fallback: false,
+            });
+        }
+        let entries = [image("a", "@a:x", 0), b, image("c", "@a:x", 2 * MIN)];
+        assert_eq!(shown(&entries, &on()), ids(&[&["a"], &["b"], &["c"]]));
+    }
+
+    #[test]
     fn five_minutes_apart_splits() {
         let entries = [
             image("a", "@a:x", 0),
@@ -983,6 +1009,7 @@ mod tests {
                     latest_timestamp: None,
                     latest_redacted: false,
                     latest_undecryptable: false,
+                    latest_persona: None,
                 });
             }
         });
@@ -1299,6 +1326,21 @@ mod tests {
         }
     }
 
+    fn as_persona(key: &str) -> impl FnOnce(&mut TimelineEntry) + '_ {
+        move |e| {
+            if let TimelineEntry::Event { persona, .. } = e {
+                *persona = Some(PersonaView {
+                    id: Some(key.into()),
+                    display_name: Some(key.into()),
+                    avatar_url: None,
+                    clears_avatar: false,
+                    key: key.into(),
+                    has_fallback: false,
+                });
+            }
+        }
+    }
+
     fn row(id: &str, grouped: bool) -> (String, bool) {
         (id.into(), grouped)
     }
@@ -1319,6 +1361,19 @@ mod tests {
                 row("c", false),
                 row("d", false)
             ]
+        );
+    }
+
+    #[test]
+    fn another_persona_starts_a_new_group() {
+        let entries = [
+            text("a", "@a:x", 0),
+            with(text("b", "@a:x", MIN), as_persona("pirate")),
+            with(text("c", "@a:x", 2 * MIN), as_persona("pirate")),
+        ];
+        assert_eq!(
+            finished(&entries),
+            [row("a", false), row("b", false), row("c", true)]
         );
     }
 

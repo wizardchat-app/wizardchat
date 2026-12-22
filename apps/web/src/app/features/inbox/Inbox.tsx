@@ -54,6 +54,8 @@ function InboxContent() {
   const hasUnreadMentions = useHasUnreadMentions();
   const { threads } = useUnreadThreads(true);
   const openRoomThread = useSetAtom(openRoomThreadAtom);
+  const withVia = (name: string, account: string | null) =>
+    account ? `${name} (${t('timeline.personaVia', { name: account })})` : name;
   const openRoomPreview = useOpenRoomPreview();
 
   const activeCount =
@@ -295,8 +297,13 @@ function InboxContent() {
                 </span>
                 <span className={css.sub}>
                   {thread.latestBody
-                    ? t('inbox.threadReply', { name: thread.senderName, text: thread.latestBody })
-                    : t('inbox.threadReplied', { name: thread.senderName })}
+                    ? t('inbox.threadReply', {
+                        name: withVia(thread.senderName, thread.personaAccountName),
+                        text: thread.latestBody,
+                      })
+                    : t('inbox.threadReplied', {
+                        name: withVia(thread.senderName, thread.personaAccountName),
+                      })}
                 </span>
               </div>
               <span className={css.entryMeta}>
@@ -336,7 +343,9 @@ function InboxContent() {
                   <bdi>{mention.roomName}</bdi>
                 </span>
                 <span className={css.sub}>
-                  {t('inbox.mentionedYou', { name: mention.senderName })}
+                  {t('inbox.mentionedYou', {
+                    name: withVia(mention.senderName, mention.personaAccountName),
+                  })}
                 </span>
               </div>
               <span className={css.entryMeta}>

@@ -53,7 +53,13 @@ import { useRoomReadReceipts } from '@/app/hooks/useRoomReadReceipts';
 import { DecryptionGate, Message } from './message';
 import { toggleReaction } from './message/reactions';
 import { editStateFor, publishTimelineEntries } from './message/editNavigation';
-import { TimelineEntriesContext, entryBody, entryEventId, type EventEntry } from './message/entry';
+import {
+  TimelineEntriesContext,
+  entryBody,
+  entryEventId,
+  personaColorId,
+  type EventEntry,
+} from './message/entry';
 import { useLoadedMembers } from './message/members';
 import { MemberSummaryCollapse, MemberSummaryLine } from './message/memberSummary';
 import { RoomMediaViewerProvider } from './message/RoomMediaViewer';
@@ -565,9 +571,10 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
           if (matches.length < limit) {
             matches.push({
               eventId: item.eventId,
-              sender: item.senderId,
               senderName: item.senderName,
               senderAvatar: item.senderAvatar,
+              senderColorId: personaColorId(item.event.persona, item.senderId),
+              personaAccountName: item.personaAccountName,
               body: entryBody(item.event),
               ts: item.event.timestamp,
             });
@@ -923,6 +930,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
       senderId: timelineItem.senderId,
       senderName: timelineItem.senderName,
       senderAvatar: timelineItem.senderAvatar,
+      personaAccountName: timelineItem.personaAccountName,
       isGrouped: isSearching ? false : timelineItem.isGrouped,
       variant: layout,
       isSystemMessage: timelineItem.isSystemMessage,

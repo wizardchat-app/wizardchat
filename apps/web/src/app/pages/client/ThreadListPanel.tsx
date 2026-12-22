@@ -33,6 +33,7 @@ import * as panelCss from './SidePanel.css';
 import { useUsernameColor } from '@/app/hooks/useUsernameColor';
 import { useQueryClient } from '@tanstack/react-query';
 import { useThreadUnreads } from '@/app/hooks/useHasUnreadThreads';
+import { personaAvatar, personaColorId } from '@/app/features/timeline/message/entry';
 
 interface ThreadListPanelProps {
   client: WizardClient;
@@ -316,8 +317,11 @@ export function ThreadListPanel({
             const rootId = thread.rootEventId;
             const senderId = thread.sender;
             const member = memberById.get(senderId);
-            const senderName = member?.displayName ?? formatUserId(senderId);
-            const senderAvatar = member?.avatarUrl ?? null;
+            const persona = thread.persona;
+            const senderName =
+              persona?.displayName ?? member?.displayName ?? formatUserId(senderId);
+            const senderAvatar = personaAvatar(persona, member?.avatarUrl);
+            const colorId = personaColorId(persona, senderId);
             const body = thread.body;
             const rootIsUndecryptable = false;
             const lastTs = latestTs(thread);
@@ -341,7 +345,7 @@ export function ThreadListPanel({
                 <div className={css.threadItemAvatar}>
                   <Avatar
                     name={senderName}
-                    id={senderId}
+                    id={colorId}
                     mxcUrl={senderAvatar}
                     client={client}
                     size="sm"
@@ -350,7 +354,10 @@ export function ThreadListPanel({
                 </div>
                 <div className={css.threadItemContent}>
                   <div className={css.threadItemMeta}>
-                    <span className={css.threadItemSender} style={{ color: colorFor(senderId) }}>
+                    <span
+                      className={css.threadItemSender}
+                      style={{ color: colorFor(senderId, colorId) }}
+                    >
                       {senderName}
                     </span>
                     <span className={css.threadItemTime}>

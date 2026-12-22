@@ -34,10 +34,12 @@ pub struct UrlPreview {
 pub struct ThreadInfo {
     pub root_event_id: String,
     pub sender: String,
+    pub persona: Option<crate::PersonaView>,
     pub body: String,
     pub timestamp: u64,
     pub replies: u64,
     pub latest_sender: Option<String>,
+    pub latest_persona: Option<crate::PersonaView>,
     pub latest_body: Option<String>,
     pub latest_timestamp: Option<u64>,
     /// The user wrote in it or started it
@@ -101,7 +103,8 @@ impl WizardClient {
                             .and_then(Value::as_bool)
                             .unwrap_or(false),
                     sender,
-                    body: text(&root, "/content/body").unwrap_or_default(),
+                    persona: crate::persona::persona_in(root.get("content")),
+                    body: crate::persona::authored_body(&root).unwrap_or_default(),
                     timestamp: root
                         .get("origin_server_ts")
                         .and_then(Value::as_u64)
@@ -111,7 +114,9 @@ impl WizardClient {
                         .and_then(Value::as_u64)
                         .unwrap_or_default(),
                     latest_sender: latest.and_then(|l| text(l, "/sender")),
-                    latest_body: latest.and_then(|l| text(l, "/content/body")),
+                    latest_persona: latest
+                        .and_then(|l| crate::persona::persona_in(l.get("content"))),
+                    latest_body: latest.and_then(crate::persona::authored_body),
                     latest_timestamp: latest
                         .and_then(|l| l.get("origin_server_ts"))
                         .and_then(Value::as_u64),

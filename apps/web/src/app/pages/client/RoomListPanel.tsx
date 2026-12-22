@@ -604,13 +604,13 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
       };
       return [
         {
-          label: t('room.sections.moveUp'),
+          label: t('common.moveUp'),
           icon: <ArrowUpIcon size={16} />,
           disabled: index <= 0,
           onClick: () => move(-1),
         },
         {
-          label: t('room.sections.moveDown'),
+          label: t('common.moveDown'),
           icon: <ArrowDownIcon size={16} />,
           disabled: index === -1 || index >= anchors.length - 1,
           onClick: () => move(1),

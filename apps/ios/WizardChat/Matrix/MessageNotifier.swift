@@ -102,9 +102,13 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
                             for notification: WizardChatCore.Notification) async -> UNNotificationContent {
         guard let client = roomList?.client else { return content }
         let roomUrl = roomList?.room(id: notification.roomId)?.avatarUrl
-        async let senderAvatar = avatar(
-            await MemberDirectory.shared.profile(notification.sender, in: notification.roomId, client: client).avatarUrl,
-            client: client)
+        let senderUrl: String?
+        if let url = notification.senderAvatarUrl {
+            senderUrl = url
+        } else {
+            senderUrl = await MemberDirectory.shared.profile(notification.sender, in: notification.roomId, client: client).avatarUrl
+        }
+        async let senderAvatar = avatar(senderUrl, client: client)
         async let roomAvatar = avatar(roomUrl, client: client)
         return await NotificationContent.asMessage(content, from: notification, senderAvatar: senderAvatar,
                                                   roomAvatar: roomAvatar)

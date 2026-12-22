@@ -121,6 +121,8 @@ import org.wizardchat.android.matrix.ChatEntry
 import org.wizardchat.android.matrix.MediaFailure
 import org.wizardchat.android.matrix.MediaMetadata
 import org.wizardchat.android.matrix.MediaVisibility
+import org.wizardchat.android.matrix.avatar
+import org.wizardchat.android.matrix.colorId
 import org.wizardchat.android.matrix.memberProfile
 import org.wizardchat.android.ui.Avatar
 import org.wizardchat.android.ui.BarButton
@@ -138,6 +140,7 @@ import org.wizardchat.android.ui.theme.wizardFont
 import org.wizardchat.android.ui.tr
 import org.wizardchat.android.ui.trPlural
 import org.wizardchat.core.MediaSource
+import org.wizardchat.core.PersonaView
 import org.wizardchat.core.ThreadSummaryView
 import org.wizardchat.core.ThreadUnread
 import org.wizardchat.tokens.WZ
@@ -1234,7 +1237,7 @@ fun ThreadSummaryBadge(thread: ThreadSummaryView, roomId: String, rootId: String
     ) {
         thread.latestSender?.let {
             Box {
-                ReceiptAvatar(roomId, it, WZ.SizeAvatar.xs)
+                ReceiptAvatar(roomId, it, WZ.SizeAvatar.xs, thread.latestPersona)
                 if (unread != null) {
                     UnreadDot(
                         unread.mentions > 0,
@@ -1266,7 +1269,7 @@ fun ThreadSummaryBadge(thread: ThreadSummaryView, roomId: String, rootId: String
 }
 
 @Composable
-private fun ReceiptAvatar(roomId: String, userId: String, size: Dp) {
+private fun ReceiptAvatar(roomId: String, userId: String, size: Dp, persona: PersonaView? = null) {
     val session = LocalSession.current
     var name by remember(userId) { mutableStateOf<String?>(null) }
     var url by remember(userId) { mutableStateOf<String?>(null) }
@@ -1275,7 +1278,7 @@ private fun ReceiptAvatar(roomId: String, userId: String, size: Dp) {
         name = profile.name
         url = profile.avatarUrl
     }
-    Avatar(name ?: userId, url, size, id = userId)
+    Avatar(persona?.displayName ?: name ?: userId, persona.avatar(url), size, id = persona.colorId(userId))
 }
 
 @Composable

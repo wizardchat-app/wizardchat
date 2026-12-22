@@ -79,7 +79,7 @@ export function buildReplyContent(targetEvent: EventEntry): ReplyContent | null 
       eventId: entryEventId(targetEvent),
       body: '',
       senderId: targetEvent.sender,
-      senderName: targetEvent.senderName,
+      senderName: targetEvent.persona?.displayName ?? targetEvent.senderName,
       isUndecryptable: true,
     };
   }
@@ -88,7 +88,7 @@ export function buildReplyContent(targetEvent: EventEntry): ReplyContent | null 
     body: stripReplyFallback(entryBody(targetEvent)),
     formattedBody: stripReplyFallbackHtml(entryHtml(targetEvent) ?? '') || undefined,
     senderId: targetEvent.sender,
-    senderName: targetEvent.senderName,
+    senderName: targetEvent.persona?.displayName ?? targetEvent.senderName,
     mxcUrl: extractReplyMxcUrl(targetEvent),
     event: targetEvent,
     isUndecryptable: false,
