@@ -5,7 +5,13 @@ import type { EntryContent, WizardClient as MatrixClient } from '@wizardchat/cor
 import { useDecryptedMedia, type MediaFailure } from './encryption';
 import { getMediaAnimates } from './media';
 import { getMediaInfoSpoiler } from './spoiler';
-import { entryEventId, entryMedia, type EventEntry as MatrixEvent } from './entry';
+import {
+  entryEventId,
+  entryMedia,
+  personaAvatar,
+  personaColorId,
+  type EventEntry as MatrixEvent,
+} from './entry';
 import { MediaSpoiler, type MediaCover } from './MediaSpoiler';
 import { AnimatedImage } from './AnimatedImage';
 import { MediaLightbox } from '@/app/components/MediaLightbox/MediaLightbox';
@@ -121,6 +127,7 @@ interface MessageGalleryProps {
   client: MatrixClient;
   senderName: string;
   senderAvatar: string | null;
+  senderColorId: string;
   forceCovered?: boolean;
   hiddenEventIds?: ReadonlySet<string>;
   coverLabel?: string;
@@ -132,6 +139,7 @@ export function MessageGallery({
   client,
   senderName,
   senderAvatar,
+  senderColorId,
   forceCovered = false,
   hiddenEventIds,
   coverLabel,
@@ -308,6 +316,7 @@ export function MessageGallery({
           onNext={goNext}
           name={senderName}
           avatarMxc={senderAvatar}
+          avatarId={senderColorId}
           client={client}
           onRevealItem={handleRevealTile}
           loadingFull={loadingFullIndex === lightboxIndex}
@@ -423,7 +432,8 @@ export function GalleryContent({
           events={images}
           client={client}
           senderName={senderName}
-          senderAvatar={event.senderAvatar}
+          senderAvatar={personaAvatar(event.persona, event.senderAvatar)}
+          senderColorId={personaColorId(event.persona, event.sender)}
           forceCovered={mediaCover != null}
           coverLabel={mediaCover?.label}
           onRevealTile={onRevealMedia}

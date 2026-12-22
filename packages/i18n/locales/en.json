@@ -77,7 +77,10 @@
     "play": "Play",
     "pause": "Pause",
     "verify": "Verify",
-    "off": "Off"
+    "off": "Off",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "beta": "Beta"
   },
   "auth": {
     "sessionLoadFailed": "Couldn't restore your session",
@@ -699,8 +702,6 @@
       "moveTo": "Move to section",
       "remove": "Remove from section",
       "renameTitle": "Rename section",
-      "moveUp": "Move up",
-      "moveDown": "Move down",
       "delete": "Delete section",
       "deleteTitle": "Delete \"{{name}}\"?",
       "deleteMessage": "The rooms in it go back to the normal room list."
@@ -907,9 +908,19 @@
     "gifSendFailed": "Couldn't send the GIF.",
     "customEmoji": "Custom",
     "camera": "Camera",
-    "noPackImagesHint": "Add images to your pack in Settings > Emojis & stickers."
+    "noPackImagesHint": "Add images to your pack in Settings > Emojis & stickers.",
+    "persona": {
+      "sendingAs": "Sending as <name>{{name}}</name>",
+      "sendingAsYourself": "Sending as yourself",
+      "byTrigger": "by trigger",
+      "choose": "Choose who to send as in this room",
+      "followDefault": "Default ({{name}})",
+      "yourself": "Yourself"
+    }
   },
   "timeline": {
+    "personaVia": "via {{name}}",
+    "personaViaLabel": "Sent by {{user}} using a persona",
     "copyText": "Copy text",
     "copyImage": "Copy image",
     "copyLinkAddress": "Copy link address",
@@ -1881,6 +1892,25 @@
       "trayQuit": "Quit WizardChat",
       "trayInCall": "In call: {{room}}",
       "trayRestartToUpdate": "Restart to update"
+    },
+    "personas": {
+      "title": "Personas",
+      "note": "Personas let you send single messages with a different name and avatar. They sync to your other devices. Triggers stay private: type one at the start or end of a message to send it as that persona.",
+      "yours": "Your personas",
+      "new": "New persona",
+      "edit": "Edit persona",
+      "empty": "You haven't made any personas yet.",
+      "triggers": "Triggers",
+      "triggersNote": "A message that starts with the prefix and ends with the suffix is sent as this persona. The first persona with a matching trigger wins.",
+      "prefix": "Prefix",
+      "suffix": "Suffix",
+      "keepTrigger": "Keep in message",
+      "keepTriggerNote": "The prefix and suffix stay in the sent message.",
+      "addTrigger": "Add trigger",
+      "deleteTitle": "Delete persona?",
+      "deleteMessage": "{{name}} will be removed from all your devices. Messages you already sent keep it.",
+      "default": "Default persona",
+      "defaultNote": "Messages without a trigger are sent as this persona unless a room picks another."
     }
   },
   "verification": {

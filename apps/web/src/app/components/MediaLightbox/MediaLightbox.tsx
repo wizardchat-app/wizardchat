@@ -32,6 +32,7 @@ export interface LightboxMedia {
   revealed?: boolean;
   senderName?: string;
   senderAvatar?: string | null;
+  senderColorId?: string;
   timestamp?: number;
 }
 
@@ -79,6 +80,7 @@ interface MediaLightboxProps {
   filename?: string;
   client?: MatrixClient | null;
   avatarMxc?: string | null;
+  avatarId?: string;
   type?: 'image' | 'video';
   initialTime?: number;
   onClose: () => void;
@@ -99,6 +101,7 @@ export function MediaLightbox({
   filename,
   client,
   avatarMxc,
+  avatarId,
   type = 'image',
   initialTime = 0,
   onClose,
@@ -134,6 +137,7 @@ export function MediaLightbox({
   const curLoadingFull = current?.loadingFull ?? loadingFull;
   const curName = current?.senderName ?? name;
   const curAvatar = current?.senderName !== undefined ? (current.senderAvatar ?? null) : avatarMxc;
+  const curAvatarId = current?.senderName !== undefined ? current.senderColorId : avatarId;
   const curTimestamp = current?.timestamp;
   const hasPrev = !!isCarousel && curIndex > 0;
   const hasNext = !!isCarousel && curIndex < count - 1;
@@ -415,7 +419,14 @@ export function MediaLightbox({
     >
       {curName ? (
         <>
-          <Avatar name={curName} mxcUrl={curAvatar} client={client} size="xs" placeholder="logo" />
+          <Avatar
+            name={curName}
+            id={curAvatarId}
+            mxcUrl={curAvatar}
+            client={client}
+            size="xs"
+            placeholder="logo"
+          />
           <div className={css.toolbarMeta}>
             <span className={css.senderName}>{curName}</span>
             {curMeta && <span className={css.metaLine}>{curMeta}</span>}

@@ -16,6 +16,7 @@ export interface Mention {
   roomAvatarMxc: string | null;
   senderId: string;
   senderName: string;
+  personaAccountName: string | null;
   ts: number;
   kind: 'room' | 'dm';
 }
@@ -61,7 +62,11 @@ export function useMentions(enabled: boolean): UseMentionsResult {
           roomName,
           roomAvatarMxc,
           senderId: event.sender,
-          senderName: event.senderName || formatUserId(event.sender),
+          senderName:
+            event.persona?.displayName ?? (event.senderName || formatUserId(event.sender)),
+          personaAccountName: event.persona?.displayName
+            ? event.senderName || formatUserId(event.sender)
+            : null,
           ts: event.timestamp,
           kind,
         });

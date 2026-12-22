@@ -307,6 +307,13 @@ data class DeviceInfo(
     val crossSignedByOwner: Boolean,
 )
 
+@Serializable
+data class DraftPersona(
+    val persona: SavedPersona? = null,
+    val text: String,
+    val triggered: Boolean,
+)
+
 /** An emoji/sticker pack (MSC2545: the user's own, or one shared in a room) */
 @Serializable
 data class EmojiPack(
@@ -920,6 +927,7 @@ data class Notification(
     val sender: String,
     val senderName: String? = null,
     val senderAvatarUrl: String? = null,
+    val personaId: String? = null,
     /** Empty for messages with a spoiler */
     val body: String,
     /** The message hides a spoiler: show a placeholder instead of its text */
@@ -1000,6 +1008,33 @@ data class PackImage(
     val emoticon: Boolean,
     val sticker: Boolean,
     val info: JsonElement? = null,
+)
+
+@Serializable
+data class PersonaCatalog(
+    val personas: List<SavedPersona>,
+    val defaultId: String? = null,
+)
+
+@Serializable
+data class PersonaTrigger(
+    val prefix: String? = null,
+    val suffix: String? = null,
+    val keepTrigger: Boolean,
+)
+
+/** The name and avatar a single message was sent with (MSC4144), shown instead of the sender's */
+@Serializable
+data class PersonaView(
+    val id: String? = null,
+    /** `None`: keep the sender's name */
+    val displayName: String? = null,
+    /** `mxc://` avatar; `None`: keep the sender's unless `clearsAvatar` */
+    val avatarUrl: String? = null,
+    /** Show the placeholder avatar instead of the sender's */
+    val clearsAvatar: Boolean,
+    /** Messages with the same key from the same sender belong to one group */
+    val key: String,
 )
 
 @Serializable
@@ -1204,6 +1239,8 @@ sealed interface ReplyPreview {
         val summary: String,
         /** The replied-to message as far as it's known (formatting, media, decryption failure) */
         val content: EntryContent,
+        /** Per-message profile (MSC4144) the replied-to message was sent with */
+        val persona: PersonaView? = null,
     ) : ReplyPreview
     /** Not loaded yet: call `loadReplyDetails(eventId)` */
     @Serializable
@@ -1412,6 +1449,12 @@ data class RoomPermissions(
 )
 
 @Serializable
+data class RoomPersona(
+    val roomDefault: String? = null,
+    val active: SavedPersona? = null,
+)
+
+@Serializable
 data class RoomRoles(
     val tags: List<RoleTag>,
     val hasEvent: Boolean,
@@ -1527,12 +1570,22 @@ data class RoomTag(
     val order: Double? = null,
 )
 
+@Serializable
+data class SavedPersona(
+    val id: String,
+    val displayName: String? = null,
+    val avatarUrl: String? = null,
+    val triggers: List<PersonaTrigger>,
+)
+
 /** A message found by search */
 @Serializable
 data class SearchHit(
     val roomId: String,
     val eventId: String,
     val sender: String,
+    /** Per-message profile (MSC4144) the message was sent with */
+    val persona: PersonaView? = null,
     val body: String,
     val timestamp: Long,
 )
@@ -1878,10 +1931,12 @@ data class ThirdPartyId(
 data class ThreadInfo(
     val rootEventId: String,
     val sender: String,
+    val persona: PersonaView? = null,
     val body: String,
     val timestamp: Long,
     val replies: Long,
     val latestSender: String? = null,
+    val latestPersona: PersonaView? = null,
     val latestBody: String? = null,
     val latestTimestamp: Long? = null,
     /** The user wrote in it or started it */
@@ -1900,6 +1955,7 @@ data class ThreadSummaryView(
     val replies: Long,
     val latestSender: String? = null,
     val latestSenderName: String? = null,
+    val latestPersona: PersonaView? = null,
     val latestSummary: String? = null,
     val latestEventId: String? = null,
     val latestTimestamp: Long? = null,
@@ -1940,6 +1996,8 @@ sealed interface TimelineEntry {
         val sender: String,
         val senderName: String? = null,
         val senderAvatar: String? = null,
+        /** Per-message profile (MSC4144): show its name and avatar instead of the sender's */
+        val persona: PersonaView? = null,
         /** Milliseconds since the Unix epoch */
         val timestamp: Long,
         val isOwn: Boolean,
@@ -2124,6 +2182,8 @@ data class UnreadMention(
     val eventId: String,
     val sender: String,
     val senderName: String? = null,
+    /** Per-message profile (MSC4144) the message was sent with */
+    val persona: PersonaView? = null,
     val timestamp: Long,
 )
 
@@ -2136,6 +2196,8 @@ data class UnreadThread(
     val latestEventId: String,
     val latestSender: String,
     val latestSenderName: String? = null,
+    /** Per-message profile (MSC4144) the latest reply was sent with */
+    val latestPersona: PersonaView? = null,
     val latestBody: String? = null,
     val latestTimestamp: Long,
 )
@@ -2984,6 +3046,33 @@ class WizardClient(handle: Long, props: JsonObject) : Remote(handle, props) {
     /** Calls `listener` with an account data event's content now and on every change. */
     fun watchAccountData(eventType: String, listener: (JsonElement?) -> Unit): Subscription =
         Runtime.watch("WizardClient.watchAccountData", handle, listOf(Arg.value<String>(eventType), Arg.listener<JsonElement?>(listener)), ::Subscription)
+
+    suspend fun personaCatalog(): PersonaCatalog =
+        Runtime.call("WizardClient.personaCatalog", handle, listOf())
+
+    fun watchPersonas(listener: (PersonaCatalog) -> Unit): Subscription =
+        Runtime.watch("WizardClient.watchPersonas", handle, listOf(Arg.listener<PersonaCatalog>(listener)), ::Subscription)
+
+    suspend fun savePersona(persona: SavedPersona): PersonaCatalog =
+        Runtime.call("WizardClient.savePersona", handle, listOf(Arg.value<SavedPersona>(persona)))
+
+    suspend fun deletePersona(id: String): PersonaCatalog =
+        Runtime.call("WizardClient.deletePersona", handle, listOf(Arg.value<String>(id)))
+
+    suspend fun movePersona(id: String, index: Long): PersonaCatalog =
+        Runtime.call("WizardClient.movePersona", handle, listOf(Arg.value<String>(id), Arg.value<Long>(index)))
+
+    suspend fun setDefaultPersona(id: String? = null): PersonaCatalog =
+        Runtime.call("WizardClient.setDefaultPersona", handle, listOf(Arg.value<String?>(id)))
+
+    suspend fun roomPersona(roomId: String): RoomPersona =
+        Runtime.call("WizardClient.roomPersona", handle, listOf(Arg.value<String>(roomId)))
+
+    suspend fun setRoomPersona(roomId: String, id: String? = null): RoomPersona =
+        Runtime.call("WizardClient.setRoomPersona", handle, listOf(Arg.value<String>(roomId), Arg.value<String?>(id)))
+
+    suspend fun draftPersona(roomId: String, text: String): DraftPersona =
+        Runtime.call("WizardClient.draftPersona", handle, listOf(Arg.value<String>(roomId), Arg.value<String>(text)))
 
     fun watchRecentEmoji(listener: (List<RecentEmoji>) -> Unit): Subscription =
         Runtime.watch("WizardClient.watchRecentEmoji", handle, listOf(Arg.listener<List<RecentEmoji>>(listener)), ::Subscription)

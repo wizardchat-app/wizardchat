@@ -52,6 +52,8 @@ import {
   entryEventId,
   entryHtml,
   entryMedia,
+  personaAvatar,
+  personaColorId,
   useTimelineEntry,
   type EventEntry as MatrixEvent,
 } from './entry';
@@ -127,6 +129,7 @@ export interface MessageProps {
   senderId: string;
   senderName: string;
   senderAvatar: string | null;
+  personaAccountName?: string | null;
   isGrouped: boolean;
   variant: MessageLayout;
   isSystemMessage: boolean;
@@ -172,6 +175,7 @@ export const Message = memo(function Message({
   senderId,
   senderName,
   senderAvatar,
+  personaAccountName = null,
   isGrouped,
   variant,
   isSystemMessage,
@@ -241,7 +245,8 @@ export const Message = memo(function Message({
 
   const roleColors = useRoleColors(roomId);
   const colorFor = roleColors.nameColor;
-  const senderColor = colorFor(senderId);
+  const senderColorId = personaColorId(event.persona, senderId);
+  const senderColor = colorFor(senderId, senderColorId);
   const senderDot = roleColors.dotColor(senderId);
   const senderRole = senderId ? roleColors.roleOf(senderId) : undefined;
   const senderNameStyle = useMemo(
@@ -253,8 +258,9 @@ export const Message = memo(function Message({
   ) : null;
 
   const handleNameClick = useCallback(() => {
-    setMentionInsert({ text: `@${senderName} `, displayName: senderName, userId: senderId });
-  }, [senderName, senderId, setMentionInsert]);
+    const name = personaAccountName ?? senderName;
+    setMentionInsert({ text: `@${name} `, displayName: name, userId: senderId });
+  }, [personaAccountName, senderName, senderId, setMentionInsert]);
 
   const handleOpenProfile = useCallback(
     (e: React.MouseEvent) => {
@@ -268,6 +274,17 @@ export const Message = memo(function Message({
     },
     [senderId, roomId, setProfile]
   );
+
+  const personaVia = personaAccountName ? (
+    <button
+      type="button"
+      className={css.msgPersonaVia}
+      onClick={handleOpenProfile}
+      title={t('timeline.personaViaLabel', { user: senderId })}
+    >
+      {t('timeline.personaVia', { name: personaAccountName })}
+    </button>
+  ) : null;
 
   const handleMouseEnter = useCallback(() => {
     onHover(eventKey);
@@ -513,18 +530,22 @@ export const Message = memo(function Message({
 
     const lastEvent = threadSummary.latestSender !== null;
     let previewSenderId = '';
+    let previewColorId = '';
     let previewSenderName = '';
     let previewSenderAvatar: string | null = null;
     let previewBody = '';
     if (lastEvent) {
       previewSenderId = threadSummary.latestSender ?? '';
       const member = previewSenderId ? members.get(previewSenderId) : undefined;
+      const persona = threadSummary.latestPersona;
+      previewColorId = personaColorId(persona, previewSenderId);
       previewSenderName =
+        persona?.displayName ||
         member?.displayName ||
         threadSummary.latestSenderName ||
         formatUserId(previewSenderId) ||
         t('common.unknown');
-      previewSenderAvatar = member?.avatarUrl ?? null;
+      previewSenderAvatar = personaAvatar(persona, member?.avatarUrl);
       const firstLine = (threadSummary.latestSummary ?? '').split('\n')[0].trim();
       previewBody = threadSummary.latestRedacted
         ? t('timeline.messageDeleted')
@@ -540,6 +561,7 @@ export const Message = memo(function Message({
       newReplyMention,
       lastEvent,
       previewSenderId,
+      previewColorId,
       previewSenderName,
       previewSenderAvatar,
       previewBody,
@@ -712,6 +734,7 @@ export const Message = memo(function Message({
       sender: inReplyTo.sender,
       senderName: inReplyTo.senderName,
       senderAvatar: null,
+      persona: inReplyTo.persona,
       timestamp: 0,
       isOwn: inReplyTo.sender === myId,
       isEditable: false,
@@ -816,6 +839,7 @@ export const Message = memo(function Message({
         client={client}
         senderName={senderName}
         senderAvatar={senderAvatar}
+        senderColorId={senderColorId}
         forceCovered={galleryForceCovered}
         hiddenEventIds={galleryHiddenEventIds}
         coverLabel={t('timeline.showMedia')}
@@ -1087,7 +1111,7 @@ export const Message = memo(function Message({
               >
                 <Avatar
                   name={senderName}
-                  id={senderId}
+                  id={senderColorId}
                   mxcUrl={senderAvatar}
                   client={client}
                   size="sm"
@@ -1120,6 +1144,7 @@ export const Message = memo(function Message({
                   <bdi>{senderName}</bdi>
                 </button>
               )}
+              {!alignRight && personaVia}
               {!alignRight && senderRoleIcon}
               <span className={alwaysShowTime ? css.msgTimeShown : css.msgTime}>
                 {timeFormat.time(ts)}
@@ -1138,9 +1163,17 @@ export const Message = memo(function Message({
               className={css.replyQuote}
               onClick={() => onJumpToEvent?.(displayReply.eventId)}
             >
-              <strong style={{ color: colorFor(displayReply.senderId) }}>
+              <strong
+                style={{
+                  color: colorFor(
+                    displayReply.senderId,
+                    personaColorId(displayReply.event?.persona, displayReply.senderId)
+                  ),
+                }}
+              >
                 <bdi>
-                  {members.get(displayReply.senderId)?.displayName ??
+                  {displayReply.event?.persona?.displayName ??
+                    members.get(displayReply.senderId)?.displayName ??
                     displayReply.senderName ??
                     formatUserId(displayReply.senderId)}
                 </bdi>
@@ -1208,6 +1241,7 @@ export const Message = memo(function Message({
                     <RoleDot color={senderDot} />
                     <bdi>{senderName}</bdi>
                   </button>
+                  {personaVia}
                   {senderRoleIcon}
                 </span>
                 {!isEditing && isCompactInline && (
@@ -1296,7 +1330,7 @@ export const Message = memo(function Message({
                   <>
                     <Avatar
                       name={threadBadge.previewSenderName}
-                      id={threadBadge.previewSenderId}
+                      id={threadBadge.previewColorId}
                       mxcUrl={threadBadge.previewSenderAvatar}
                       client={client}
                       size="xs"
@@ -1304,7 +1338,9 @@ export const Message = memo(function Message({
                     />
                     <span
                       className={css.threadBadgeName}
-                      style={{ color: colorFor(threadBadge.previewSenderId) }}
+                      style={{
+                        color: colorFor(threadBadge.previewSenderId, threadBadge.previewColorId),
+                      }}
                     >
                       <span className={css.threadBadgeNameText}>
                         <bdi>{threadBadge.previewSenderName}</bdi>
@@ -1344,6 +1380,7 @@ export const Message = memo(function Message({
           filename={media ? (media.caption ?? media.filename) : undefined}
           client={client}
           avatarMxc={senderAvatar}
+          avatarId={senderColorId}
           onClose={handleLightboxClose}
         />
       )}

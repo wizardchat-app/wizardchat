@@ -1,11 +1,23 @@
 import { createContext, useContext } from 'react';
-import type { EntryContent, MediaInfo, TimelineEntry } from '@wizardchat/core';
+import type { EntryContent, MediaInfo, PersonaView, TimelineEntry } from '@wizardchat/core';
 
 export type EventEntry = Extract<TimelineEntry, { kind: 'event' }>;
 export type TextEntryContent = Extract<EntryContent, { type: 'text' | 'notice' | 'emote' }>;
 
 export function isEventEntry(entry: TimelineEntry): entry is EventEntry {
   return entry.kind === 'event';
+}
+
+export function personaAvatar(
+  persona: PersonaView | null | undefined,
+  account: string | null | undefined
+): string | null {
+  if (!persona) return account ?? null;
+  return persona.clearsAvatar ? null : (persona.avatarUrl ?? account ?? null);
+}
+
+export function personaColorId(persona: PersonaView | null | undefined, senderId: string): string {
+  return (persona?.displayName && persona.id) || senderId;
 }
 
 export function entryEventId(entry: EventEntry): string {

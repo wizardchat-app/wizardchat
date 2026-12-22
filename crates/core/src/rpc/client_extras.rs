@@ -4,10 +4,11 @@ use serde_json::Value;
 
 use super::{Bytes, Handle, Listener, Obj, Subscription};
 use crate::{
-    CallSession, IncomingCall, IncomingCallEvent, Notification, PushedEvent, PusherConfig,
-    QrLoginControl, QrLoginStatus, RecentEmoji, RedactedEvent, ResolvedAlias, RoomSection,
-    RoomSoundPacks, RoomTag, ServerFeatures, SfuConfig, SoundCredit, SoundPack, SoundboardSound,
-    SpaceNode, SpaceSections, StateChange, SyncedSettings, WizardClient,
+    CallSession, DraftPersona, IncomingCall, IncomingCallEvent, Notification, PersonaCatalog,
+    PushedEvent, PusherConfig, QrLoginControl, QrLoginStatus, RecentEmoji, RedactedEvent,
+    ResolvedAlias, RoomPersona, RoomSection, RoomSoundPacks, RoomTag, SavedPersona, ServerFeatures,
+    SfuConfig, SoundCredit, SoundPack, SoundboardSound, SpaceNode, SpaceSections, StateChange,
+    SyncedSettings, WizardClient,
 };
 
 rpc_methods! {
@@ -40,6 +41,46 @@ rpc_methods! {
                     tracing::error!("account data stream failed: {error}");
                 }
             }))
+        }
+
+        call fn personaCatalog() -> PersonaCatalog {
+            this.persona_catalog().await
+        }
+
+        watch fn watchPersonas(listener: Listener<PersonaCatalog>) -> Subscription {
+            Ok(listener.clone().watch(async move {
+                if let Err(error) = this.watch_personas(|c| listener.emit(&c)).await {
+                    tracing::error!("persona stream failed: {error}");
+                }
+            }))
+        }
+
+        call fn savePersona(persona: SavedPersona) -> PersonaCatalog {
+            this.save_persona(persona).await
+        }
+
+        call fn deletePersona(id: String) -> PersonaCatalog {
+            this.delete_persona(&id).await
+        }
+
+        call fn movePersona(id: String, index: u32) -> PersonaCatalog {
+            this.move_persona(&id, index).await
+        }
+
+        call fn setDefaultPersona(id: Option<String>) -> PersonaCatalog {
+            this.set_default_persona(id).await
+        }
+
+        call fn roomPersona(room_id: String) -> RoomPersona {
+            this.room_persona(&room_id).await
+        }
+
+        call fn setRoomPersona(room_id: String, id: Option<String>) -> RoomPersona {
+            this.set_room_persona(&room_id, id).await
+        }
+
+        call fn draftPersona(room_id: String, text: String) -> DraftPersona {
+            this.draft_persona(&room_id, &text).await
         }
 
         watch fn watchRecentEmoji(listener: Listener<Vec<RecentEmoji>>) -> Subscription {

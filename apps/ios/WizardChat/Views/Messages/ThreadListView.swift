@@ -97,10 +97,10 @@ private struct ThreadRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: WZ.Space.space5) {
-            AvatarView(name: name ?? thread.sender, url: avatarUrl, id: thread.sender, size: WZ.SizeAvatar.sm)
+            AvatarView(name: rootName, url: thread.persona.avatar(or: avatarUrl), id: thread.persona.colorId(or: thread.sender), size: WZ.SizeAvatar.sm)
             VStack(alignment: .leading, spacing: WZ.Space.space1) {
                 HStack(spacing: WZ.Space.space3) {
-                    Text(name ?? thread.sender)
+                    Text(rootName)
                         .font(.wizard(WZ.FontSize.md, .semibold))
                         .foregroundStyle(theme.textPrimary)
                         .lineLimit(1)
@@ -119,7 +119,7 @@ private struct ThreadRow: View {
                         .font(.wizard(WZ.FontSize.sm, .semibold))
                         .foregroundStyle(theme.accent)
                     if let latest = thread.latestBody?.split(separator: "\n").first {
-                        Text(latestName.map { "\($0): \(latest)" } ?? String(latest))
+                        Text((thread.latestPersona?.displayName ?? latestName).map { "\($0): \(latest)" } ?? String(latest))
                             .font(.wizard(WZ.FontSize.sm))
                             .foregroundStyle(theme.textMuted)
                             .lineLimit(1)
@@ -137,6 +137,10 @@ private struct ThreadRow: View {
                 latestName = await session.memberProfile(latest, in: roomId).name
             }
         }
+    }
+
+    private var rootName: String {
+        thread.persona?.displayName ?? name ?? thread.sender
     }
 
     private static func date(_ milliseconds: Int) -> Date {

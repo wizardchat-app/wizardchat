@@ -726,7 +726,7 @@ fun ComposerView(
                     }
                     Column(Modifier.weight(1f).floatingGlass(RoundedCornerShape(COMPOSER_HEIGHT / 2), theme.bgTertiary)) {
                         replyTo?.let { entry ->
-                            ContextBar("arrow-bend-up-left", entry.senderName, entry.replySummary, entry.rich?.emoticons().orEmpty(), entry.senderName to senderStyle(entry.sender)) {
+                            ContextBar("arrow-bend-up-left", entry.senderName, entry.replySummary, entry.rich?.emoticons().orEmpty(), entry.senderName to senderStyle(entry.sender, colorId = entry.colorId)) {
                                 onReplyToChange(null)
                             }
                         }
@@ -744,6 +744,7 @@ fun ComposerView(
                         if (attachments.isNotEmpty() || preparing > 0) {
                             AttachmentTray(attachments, preparing) { attachment -> attachments.removeAll { it.id == attachment.id } }
                         }
+                        if (editing == null) PersonaChip(timeline.client, room.id, trimmed)
                         if (formatting || (focused && hasSelection)) {
                             FormatBar(
                                 Modifier.padding(horizontal = WZ.Space.space4).padding(top = WZ.Space.space2),

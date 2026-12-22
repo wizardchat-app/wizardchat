@@ -906,6 +906,26 @@ internal fun RoomTitle(room: RoomSummary, avatarSize: Dp = WZ.SizeIcon.xl) {
 }
 
 @Composable
+private fun PersonaVia(entry: ChatEntry, scale: Float, onClick: () -> Unit) {
+    val account = entry.personaAccountName ?: return
+    val label = tr("timeline.personaViaLabel", entry.sender)
+    Text(
+        tr("timeline.personaVia", account),
+        style = wizardFont(WZ.FontSize.xs * scale),
+        color = theme.textMuted,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.clickable(onClick = onClick).semantics { contentDescription = label },
+    )
+}
+
+private fun AnnotatedString.Builder.appendPersonaVia(via: String?, scale: Float, color: Color) {
+    via ?: return
+    append(" ")
+    withStyle(SpanStyle(fontSize = WZ.FontSize.xs * scale, color = color)) { append(via) }
+}
+
+@Composable
 private fun NewMessagesDivider(onDismiss: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space3),
@@ -1277,7 +1297,7 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
                         entry.senderAvatarUrl,
                         WZ.SizeAvatar.md,
                         modifier = Modifier.padding(top = WZ.Space.space1).clickable(enabled = actions != null) { actions?.openProfile?.invoke(entry.sender) },
-                        id = entry.sender,
+                        id = entry.colorId,
                     )
                 }
                 val receiptRoomId = actions?.roomId?.takeIf { entry.readBy.isNotEmpty() }
@@ -1295,7 +1315,9 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
                                         entry.sender,
                                         wizardFont(WZ.FontSize.md * scale, FontWeight.SemiBold),
                                         Modifier.clickable(enabled = actions != null) { actions?.openProfile?.invoke(entry.sender) },
+                                        sender = senderStyle(entry.sender, colorId = entry.colorId),
                                     )
+                                    PersonaVia(entry, scale) { actions?.openProfile?.invoke(entry.sender) }
                                 }
                             }
                         } else if (!entry.isGrouped) {
@@ -1310,7 +1332,9 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
                                         entry.sender,
                                         wizardFont(WZ.FontSize.md * scale, FontWeight.SemiBold),
                                         Modifier.weight(1f, fill = false).clickable(enabled = actions != null) { actions?.openProfile?.invoke(entry.sender) },
+                                        sender = senderStyle(entry.sender, colorId = entry.colorId),
                                     )
+                                    PersonaVia(entry, scale) { actions?.openProfile?.invoke(entry.sender) }
                                 }
                                 Text(Formats.time(entry.timestamp), style = wizardFont(WZ.FontSize.sm * scale), color = theme.textMuted)
                                 val eventId = entry.eventId
@@ -1582,12 +1606,14 @@ private fun TextContent(
             verticalArrangement = Arrangement.spacedBy(WZ.Space.space3),
         ) {
             if (prefs.messageLayout == MessageLayout.compact) {
-                val sender = senderStyle(entry.sender)
+                val sender = senderStyle(entry.sender, colorId = entry.colorId)
+                val personaVia = entry.personaAccountName?.let { tr("timeline.personaVia", it) }
                 Text(
                     buildAnnotatedString {
                         withStyle(SpanStyle(fontSize = WZ.FontSize.xs * scale, color = theme.textMuted)) { append(Formats.time(entry.timestamp)) }
                         append("  ")
                         appendSender(entry.senderName, sender, icon = true)
+                        appendPersonaVia(personaVia, scale, theme.textMuted)
                     },
                     style = style,
                     inlineContent = roleInlineContent(listOf(sender)),
@@ -1643,12 +1669,15 @@ private fun TextContent(
             val edited = tr("timeline.edited")
             val hint = if (entry.spoilers.isEmpty() || spoilersRevealed) null else tr("timeline.containsASpoilerTap")
             val compact = prefs.messageLayout == MessageLayout.compact
-            val sender = senderStyle(entry.sender)
+            val sender = senderStyle(entry.sender, colorId = entry.colorId)
+            val personaVia = entry.personaAccountName?.let { tr("timeline.personaVia", it) }
+            val textMuted = theme.textMuted
             val full = buildAnnotatedString {
                 if (compact) {
                     withStyle(SpanStyle(fontSize = WZ.FontSize.xs * scale, color = theme.textMuted)) { append(Formats.time(entry.timestamp)) }
                     append("  ")
                     appendSender(entry.senderName, sender, icon = true)
+                    appendPersonaVia(personaVia, scale, textMuted)
                     append("  ")
                 }
                 withStyle(SpanStyle(fontStyle = if (kind.isEmote) FontStyle.Italic else FontStyle.Normal)) { append(text) }

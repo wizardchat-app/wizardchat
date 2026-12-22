@@ -13,6 +13,8 @@ use matrix_sdk_ui::timeline::{
 use serde::Serialize;
 use serde_json::Value;
 
+use crate::persona::PersonaView;
+
 /// What a message shows. Media keeps its source opaque; pass it to
 /// [`crate::WizardClient::media`] to get the (decrypted) bytes.
 #[derive(Clone, Debug, Serialize)]
@@ -269,6 +271,8 @@ pub enum ReplyPreview {
         summary: String,
         /// The replied-to message as far as it's known (formatting, media, decryption failure)
         content: Box<EntryContent>,
+        /// Per-message profile (MSC4144) the replied-to message was sent with
+        persona: Option<PersonaView>,
     },
     /// Not loaded yet: call `loadReplyDetails(eventId)`
     #[serde(rename_all = "camelCase")]
@@ -410,7 +414,15 @@ fn gallery_content(content: &Value, body: &str, html: Option<String>) -> EntryCo
     }
 }
 
-fn message_content(msgtype: &MessageType, body: &str, raw: Option<&Value>) -> EntryContent {
+fn message_content(
+    msgtype: &MessageType,
+    body: &str,
+    raw: Option<&Value>,
+    fallback: Option<&str>,
+) -> EntryContent {
+    let strip_html = |html: &str| crate::persona::strip_html_fallback(html, fallback);
+    let stripped_body = crate::persona::strip_body_fallback(body, fallback);
+    let body = stripped_body.as_str();
     // The SDK already sanitised the typed content (dropping custom emoji), so start over from
     // the event as sent where there is one
     let raw_html = raw
@@ -418,14 +430,21 @@ fn message_content(msgtype: &MessageType, body: &str, raw: Option<&Value>) -> En
         .filter(|c| c.get("format").and_then(Value::as_str) == Some("org.matrix.custom.html"))
         .and_then(|c| c.get("formatted_body"))
         .and_then(Value::as_str)
-        .map(sanitize);
+        .map(|html| sanitize(&strip_html(html)));
     let text = |formatted: Option<&FormattedBody>| {
-        let html = sanitized(formatted).map(|typed| raw_html.clone().unwrap_or(typed));
+        let html = sanitized(formatted).map(|typed| raw_html.clone().unwrap_or(strip_html(&typed)));
         (body.to_owned(), html)
     };
     let media = || {
         media_info(msgtype).map(|mut media| {
             enrich_media(&mut media, raw);
+            if fallback.is_some() {
+                media.caption = media
+                    .caption
+                    .map(|caption| crate::persona::strip_body_fallback(&caption, fallback))
+                    .filter(|caption| !caption.is_empty());
+                media.caption_html = media.caption_html.map(|html| strip_html(&html));
+            }
             media
         })
     };
@@ -486,7 +505,7 @@ fn message_content(msgtype: &MessageType, body: &str, raw: Option<&Value>) -> En
                 (typed.get("format").and_then(Value::as_str) == Some("org.matrix.custom.html"))
                     .then(|| typed.get("formatted_body").and_then(Value::as_str))
                     .flatten()
-                    .map(sanitize)
+                    .map(|html| sanitize(&strip_html(html)))
             });
             gallery_content(content, body, html)
         }
@@ -518,16 +537,18 @@ fn utd_reason(cause: UtdCause) -> &'static str {
 }
 
 /// `raw` is the event as sent (decrypted), for what the typed content leaves out
-pub(crate) fn content_of(
+/// `fallback`: the per-message display name the sender put in front of the body
+pub(crate) fn content_with_fallback(
     content: &TimelineItemContent,
     own_user: Option<&UserId>,
     raw: Option<&Value>,
+    fallback: Option<&str>,
 ) -> EntryContent {
     let raw_content = raw.and_then(|r| r.get("content"));
     match content {
         TimelineItemContent::MsgLike(msg_like) => match &msg_like.kind {
             MsgLikeKind::Message(message) => {
-                message_content(message.msgtype(), message.body(), raw_content)
+                message_content(message.msgtype(), message.body(), raw_content, fallback)
             }
             MsgLikeKind::Sticker(sticker) => {
                 let content = sticker.content();
@@ -701,8 +722,8 @@ fn is_svg(media: &MediaInfo) -> bool {
 }
 
 /// A one-line plain-text summary, for reply previews and notifications
-pub(crate) fn summary_of(content: &TimelineItemContent) -> String {
-    match content_of(content, None, None) {
+pub(crate) fn summary_of(content: &TimelineItemContent, fallback: Option<&str>) -> String {
+    match content_with_fallback(content, None, None, fallback) {
         EntryContent::Text { body, rich, .. }
         | EntryContent::Notice { body, rich, .. }
         | EntryContent::Emote { body, rich, .. } => rich
@@ -736,19 +757,27 @@ pub(crate) fn summary_of(content: &TimelineItemContent) -> String {
     }
 }
 
-pub(crate) fn reply_preview(details: &InReplyToDetails) -> ReplyPreview {
+/// `persona`: the replied-to message's per-message profile, if it's loaded and has one
+pub(crate) fn reply_preview(
+    details: &InReplyToDetails,
+    persona: Option<PersonaView>,
+) -> ReplyPreview {
     let event_id = details.event_id.to_string();
     match &details.event {
-        TimelineDetails::Ready(event) => ReplyPreview::Ready {
-            event_id,
-            sender: event.sender.to_string(),
-            sender_name: match &event.sender_profile {
-                TimelineDetails::Ready(profile) => profile.display_name.clone(),
-                _ => None,
-            },
-            summary: summary_of(&event.content),
-            content: Box::new(content_of(&event.content, None, None)),
-        },
+        TimelineDetails::Ready(event) => {
+            let fallback = persona.as_ref().and_then(PersonaView::fallback_name);
+            ReplyPreview::Ready {
+                event_id,
+                sender: event.sender.to_string(),
+                sender_name: match &event.sender_profile {
+                    TimelineDetails::Ready(profile) => profile.display_name.clone(),
+                    _ => None,
+                },
+                summary: summary_of(&event.content, fallback),
+                content: Box::new(content_with_fallback(&event.content, None, None, fallback)),
+                persona,
+            }
+        }
         TimelineDetails::Pending => ReplyPreview::Pending { event_id },
         _ => ReplyPreview::Unavailable { event_id },
     }
@@ -792,7 +821,7 @@ mod tests {
             for raw in [Some(&raw), None] {
                 let EntryContent::Gallery {
                     body, html, items, ..
-                } = message_content(&typed, typed.body(), raw)
+                } = message_content(&typed, typed.body(), raw, None)
                 else {
                     panic!("{msgtype} is not a gallery");
                 };
@@ -816,13 +845,42 @@ mod tests {
     }
 
     #[test]
+    fn profile_fallbacks_are_stripped_from_text_and_captions() {
+        let raw = serde_json::json!({
+            "msgtype": "m.text", "body": "cat: Hello",
+            "format": "org.matrix.custom.html",
+            "formatted_body": "<p><strong data-mx-profile-fallback>cat: </strong>Hello</p>"
+        });
+        let typed: MessageType = serde_json::from_value(raw.clone()).expect("msgtype");
+        for raw in [Some(&raw), None] {
+            let EntryContent::Text { body, html, .. } =
+                message_content(&typed, typed.body(), raw, Some("cat"))
+            else {
+                panic!("not text");
+            };
+            assert_eq!(body, "Hello");
+            assert_eq!(html.as_deref(), Some("<p>Hello</p>"));
+        }
+        let image: MessageType = serde_json::from_value(serde_json::json!({
+            "msgtype": "m.image", "body": "cat: look", "filename": "a.png", "url": "mxc://x/a"
+        }))
+        .expect("msgtype");
+        let EntryContent::Image { media } =
+            message_content(&image, image.body(), None, Some("cat"))
+        else {
+            panic!("not an image");
+        };
+        assert_eq!(media.caption.as_deref(), Some("look"));
+    }
+
+    #[test]
     fn unknown_msgtypes_show_their_body() {
         let typed: MessageType = serde_json::from_value(serde_json::json!({
             "msgtype": "org.example.custom", "body": "fallback"
         }))
         .expect("msgtype");
         assert!(matches!(
-            message_content(&typed, typed.body(), None),
+            message_content(&typed, typed.body(), None, None),
             EntryContent::Text { body, .. } if body == "fallback"
         ));
     }
@@ -843,6 +901,7 @@ mod tests {
             &MessageType::Text(TextMessageEventContent::plain("hey")),
             "hey",
             None,
+            None,
         );
         assert!(matches!(content, EntryContent::Text { html: None, .. }));
     }
@@ -854,7 +913,7 @@ mod tests {
             MediaSource::Plain(mxc_uri!("mxc://localhost/voice").to_owned()),
         );
         audio.voice = Some(UnstableVoiceContentBlock::new());
-        let content = message_content(&MessageType::Audio(audio), "voice.ogg", None);
+        let content = message_content(&MessageType::Audio(audio), "voice.ogg", None, None);
         assert!(matches!(content, EntryContent::Audio { media } if media.voice));
     }
 

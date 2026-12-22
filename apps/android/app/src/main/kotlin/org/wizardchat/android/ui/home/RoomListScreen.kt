@@ -518,8 +518,8 @@ private fun SwipeableRoomRow(
                     muted = notificationMode == NotificationMode.mute,
                 )
                 if (reorder != null) {
-                    BarButton("caret-left", tr("room.sections.moveUp"), { reorder(-1) }, modifier = Modifier.rotate(90f), weight = PhWeight.bold, tint = theme.textPrimary)
-                    BarButton("caret-left", tr("room.sections.moveDown"), { reorder(1) }, modifier = Modifier.rotate(-90f), weight = PhWeight.bold, tint = theme.textPrimary)
+                    BarButton("caret-left", tr("common.moveUp"), { reorder(-1) }, modifier = Modifier.rotate(90f), weight = PhWeight.bold, tint = theme.textPrimary)
+                    BarButton("caret-left", tr("common.moveDown"), { reorder(1) }, modifier = Modifier.rotate(-90f), weight = PhWeight.bold, tint = theme.textPrimary)
                 }
             }
             if (menuOpen) WizardActionSheet(
@@ -701,8 +701,8 @@ private fun GroupHeader(
                     { menuOpen = false },
                     listOfNotNull(
                         section?.let { MenuItem(tr("common.rename"), "pencil-simple") { onRename(it) } },
-                        MenuItem(tr("room.sections.moveUp"), "caret-up-down") { onMove(-1) }.takeIf { index > 0 },
-                        MenuItem(tr("room.sections.moveDown"), "caret-up-down") { onMove(1) }.takeIf { index < anchors.size - 1 },
+                        MenuItem(tr("common.moveUp"), "caret-up-down") { onMove(-1) }.takeIf { index > 0 },
+                        MenuItem(tr("common.moveDown"), "caret-up-down") { onMove(1) }.takeIf { index < anchors.size - 1 },
                         section?.let { MenuItem(tr("room.sections.delete"), "trash", destructive = true, divider = true) { onDelete(it) } },
                     ),
                 )

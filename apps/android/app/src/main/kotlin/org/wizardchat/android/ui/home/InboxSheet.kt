@@ -58,6 +58,7 @@ import org.wizardchat.android.ui.avatarId
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
 import org.wizardchat.android.ui.tr
+import org.wizardchat.core.PersonaView
 import org.wizardchat.core.RoomSummary
 import org.wizardchat.core.UnreadThread
 import org.wizardchat.core.UnreadMention
@@ -394,7 +395,7 @@ private fun MentionMessageRow(room: RoomSummary, mention: UnreadMention, onOpen:
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                tr("inbox.mentionedYou", mention.senderName ?: mention.sender),
+                tr("inbox.mentionedYou", withVia(mention.persona, mention.senderName ?: mention.sender)),
                 style = wizardFont(WZ.FontSize.sm),
                 color = theme.textMuted,
                 maxLines = 1,
@@ -407,7 +408,7 @@ private fun MentionMessageRow(room: RoomSummary, mention: UnreadMention, onOpen:
 
 @Composable
 private fun ThreadRow(room: RoomSummary, thread: UnreadThread, onOpen: () -> Unit) {
-    val sender = thread.latestSenderName ?: thread.latestSender
+    val sender = withVia(thread.latestPersona, thread.latestSenderName ?: thread.latestSender)
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space4),
         verticalAlignment = Alignment.CenterVertically,
@@ -432,4 +433,10 @@ private fun ThreadRow(room: RoomSummary, thread: UnreadThread, onOpen: () -> Uni
         }
         UnreadDot(mention = thread.mentions > 0)
     }
+}
+
+@Composable
+private fun withVia(persona: PersonaView?, account: String): String {
+    val name = persona?.displayName ?: return account
+    return "$name (${tr("timeline.personaVia", account)})"
 }

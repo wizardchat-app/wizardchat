@@ -863,7 +863,7 @@ struct ThreadSummaryBadge: View {
         Button(action: onOpen) {
             HStack(spacing: WZ.Space.space3) {
                 if let sender = thread.latestSender {
-                    ReceiptAvatar(roomId: roomId, userId: sender, size: WZ.SizeAvatar.xs)
+                    ReceiptAvatar(roomId: roomId, userId: sender, size: WZ.SizeAvatar.xs, persona: thread.latestPersona)
                         .overlay(alignment: .bottomTrailing) {
                             if let unread = rootId.flatMap({ threadUnreads[$0] }) {
                                 UnreadDot(mention: unread.mentions > 0)
@@ -912,11 +912,12 @@ private struct ReceiptAvatar: View {
     @EnvironmentObject private var session: MatrixSession
     let userId: String
     let size: CGFloat
+    var persona: PersonaView?
     @State private var name: String?
     @State private var url: String?
 
     var body: some View {
-        AvatarView(name: name ?? userId, url: url, id: userId, size: size)
+        AvatarView(name: persona?.displayName ?? name ?? userId, url: persona.avatar(or: url), id: persona.colorId(or: userId), size: size)
             .task(id: userId) {
                 let profile = await session.memberProfile(userId, in: roomId)
                 name = profile.name

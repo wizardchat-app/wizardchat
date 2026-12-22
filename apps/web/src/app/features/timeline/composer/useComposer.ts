@@ -106,6 +106,7 @@ export interface ComposerState {
   cancelLink: () => void;
   sendMessage: () => Promise<void>;
   isEmpty: boolean;
+  draftText: string;
   linkPreview: ComposerLinkPreview;
   attachments: ComposerAttachment[];
   removeAttachment: (id: string) => void;
@@ -800,6 +801,7 @@ export function useComposer({
     cancelLink,
     sendMessage,
     isEmpty,
+    draftText,
     linkPreview,
     attachments,
     removeAttachment,

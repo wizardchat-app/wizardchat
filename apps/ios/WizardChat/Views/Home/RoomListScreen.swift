@@ -425,11 +425,11 @@ struct RoomListScreen: View {
                         }
                     }
                     Button { moveGroup(group, by: -1, in: groups) } label: {
-                        Label(menu: String(localized: "room.sections.moveUp"), icon: "ph-caret-up-down-regular")
+                        Label(menu: String(localized: "common.moveUp"), icon: "ph-caret-up-down-regular")
                     }
                     .disabled(index == 0)
                     Button { moveGroup(group, by: 1, in: groups) } label: {
-                        Label(menu: String(localized: "room.sections.moveDown"), icon: "ph-caret-up-down-regular")
+                        Label(menu: String(localized: "common.moveDown"), icon: "ph-caret-up-down-regular")
                     }
                     .disabled(index == anchors.count - 1)
                     if case .section(let section) = group.kind {

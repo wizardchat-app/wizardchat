@@ -197,3 +197,14 @@ export const navFooter = style({
   marginTop: 'auto',
   paddingTop: '12px',
 });
+
+export const navBadge = style({
+  flexShrink: 0,
+  marginInlineStart: 'auto',
+  padding: '2px 8px',
+  borderRadius: vars.radius.full,
+  backgroundColor: `color-mix(in srgb, ${vars.color.accent} 15%, transparent)`,
+  color: vars.color.accent,
+  fontSize: vars.font.size.xs,
+  fontWeight: 600,
+});

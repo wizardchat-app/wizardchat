@@ -6,11 +6,13 @@ import { useRoomRoles } from '@/app/data';
 import { roleOf, shownRoleColor, userColor } from '@/app/features/room/roles';
 import { appliedThemeColorsAtom } from '@/theme/appliedColors';
 
+export type NameColor = (userId: string | null | undefined, colorId?: string) => string | undefined;
+
 export interface RoleColors {
   roles: RoomRoles | undefined;
   roleOf: (userId: string) => MemberRole | undefined;
   colorOf: (userId: string | null | undefined) => string | undefined;
-  nameColor: (userId: string | null | undefined) => string | undefined;
+  nameColor: NameColor;
   dotColor: (userId: string | null | undefined) => string | undefined;
 }
 
@@ -32,9 +34,9 @@ export function useRoleColors(roomId: string | null | undefined): RoleColors {
       roles,
       roleOf: (userId: string) => roleOf(roles, userId),
       colorOf,
-      nameColor: (userId) => {
+      nameColor: (userId, colorId = userId ?? undefined) => {
         if (mode === 'names') return colorOf(userId);
-        if (mode === 'user' && userId) return userColor(userId, theme);
+        if (mode === 'user' && colorId) return userColor(colorId, theme);
         return undefined;
       },
       dotColor: (userId) => (mode === 'dot' ? colorOf(userId) : undefined),
@@ -42,8 +44,6 @@ export function useRoleColors(roomId: string | null | undefined): RoleColors {
   }, [roles, theme, mode]);
 }
 
-export function useUsernameColor(
-  roomId: string | null | undefined
-): (userId: string | null | undefined) => string | undefined {
+export function useUsernameColor(roomId: string | null | undefined): NameColor {
   return useRoleColors(roomId).nameColor;
 }

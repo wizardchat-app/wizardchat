@@ -28,8 +28,9 @@ use matrix_sdk_ui::timeline::{
 use serde::Serialize;
 
 use crate::{
-    content::{content_of, reply_preview, EntryContent, ReplyPreview},
+    content::{content_with_fallback, reply_preview, EntryContent, ReplyPreview},
     image_groups::{self, ImageGroup, MemberSummary, RowKey, TimelineDisplay},
+    persona::{persona_in, PersonaView},
     room_admin::FORWARDED_KEY,
     Error, ListDiff, Result, WizardClient,
 };
@@ -50,6 +51,8 @@ pub enum TimelineEntry {
         sender: String,
         sender_name: Option<String>,
         sender_avatar: Option<String>,
+        /// Per-message profile (MSC4144): show its name and avatar instead of the sender's
+        persona: Option<PersonaView>,
         /// Milliseconds since the Unix epoch
         timestamp: u64,
         is_own: bool,
@@ -129,6 +132,7 @@ pub struct ThreadSummaryView {
     pub replies: u32,
     pub latest_sender: Option<String>,
     pub latest_sender_name: Option<String>,
+    pub latest_persona: Option<PersonaView>,
     pub latest_summary: Option<String>,
     pub latest_event_id: Option<String>,
     pub latest_timestamp: Option<u64>,
@@ -177,10 +181,105 @@ pub(crate) fn parse_event_id(id: &str) -> Result<OwnedEventId> {
     EventId::parse(id).map_err(|e| Error::InvalidId(e.to_string()))
 }
 
+/// The per-message profile of a loaded event, for the replies and threads that show it
+type PersonaLookup<'a> = &'a dyn Fn(&EventId) -> Option<PersonaView>;
+
+fn event_persona(event: &EventTimelineItem) -> Option<PersonaView> {
+    let raw: serde_json::Value = event
+        .latest_json()
+        .or_else(|| event.original_json())?
+        .deserialize_as_unchecked()
+        .ok()?;
+    persona_in(raw.get("content"))
+}
+
+type OutsidePersonas = HashMap<OwnedEventId, Option<PersonaView>>;
+
+fn persona_lookup<'a>(
+    items: &'a Vector<Arc<TimelineItem>>,
+    outside: &'a OutsidePersonas,
+) -> impl Fn(&EventId) -> Option<PersonaView> + 'a {
+    move |event_id| match items
+        .iter()
+        .rev()
+        .filter_map(|item| item.as_event())
+        .find(|event| event.event_id() == Some(event_id))
+    {
+        Some(event) => event_persona(event),
+        None => outside.get(event_id).cloned().flatten(),
+    }
+}
+
+fn referenced_events(items: &Vector<Arc<TimelineItem>>) -> Vec<OwnedEventId> {
+    let loaded: HashSet<&EventId> = items
+        .iter()
+        .filter_map(|item| item.as_event()?.event_id())
+        .collect();
+    items
+        .iter()
+        .filter_map(|item| item.as_event()?.content().as_msglike())
+        .flat_map(|msg_like| {
+            let thread_latest = msg_like
+                .thread_summary
+                .as_ref()
+                .and_then(|summary| match &summary.latest_event {
+                    TimelineDetails::Ready(event) => match &event.identifier {
+                        TimelineEventItemId::EventId(id) => Some(id.clone()),
+                        TimelineEventItemId::TransactionId(_) => None,
+                    },
+                    _ => None,
+                });
+            let replied = msg_like.in_reply_to.as_ref().map(|d| d.event_id.clone());
+            thread_latest.into_iter().chain(replied)
+        })
+        .filter(|id| !loaded.contains(&**id))
+        .collect()
+}
+
+async fn load_outside_personas(
+    room: &matrix_sdk::Room,
+    items: &Vector<Arc<TimelineItem>>,
+    known: &mut OutsidePersonas,
+) {
+    let missing: Vec<OwnedEventId> = referenced_events(items)
+        .into_iter()
+        .filter(|id| !known.contains_key(id))
+        .collect();
+    if missing.is_empty() {
+        return;
+    }
+    let Ok((cache, _handles)) = crate::rooms::room_event_cache(room).await else {
+        return;
+    };
+    for id in missing {
+        let Ok(Some(event)) = cache.find_event(&id).await else {
+            continue;
+        };
+        let persona = event
+            .raw()
+            .deserialize_as_unchecked::<serde_json::Value>()
+            .ok()
+            .and_then(|raw| persona_in(raw.get("content")));
+        known.insert(id, persona);
+    }
+}
+
+fn local_body(event: &EventTimelineItem) -> Option<&str> {
+    match event.content() {
+        TimelineItemContent::MsgLike(msg_like) => match &msg_like.kind {
+            MsgLikeKind::Message(message) => Some(message.body()),
+            MsgLikeKind::Sticker(sticker) => Some(sticker.content().body.as_str()),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
 fn event_entry(
     id: String,
     event: &EventTimelineItem,
     own_user: Option<&OwnedUserId>,
+    personas: PersonaLookup<'_>,
 ) -> TimelineEntry {
     let (sender_name, sender_avatar) = match event.sender_profile() {
         TimelineDetails::Ready(profile) => (
@@ -247,7 +346,16 @@ fn event_entry(
     let original: Option<serde_json::Value> = event
         .original_json()
         .and_then(|raw| raw.deserialize_as_unchecked().ok());
-    let content = content_of(event.content(), own_user.map(|u| u.as_ref()), raw.as_ref());
+    let persona = match &raw {
+        Some(raw) => persona_in(raw.get("content")),
+        None => local_body(event).and_then(crate::personas::sent_persona),
+    };
+    let content = content_with_fallback(
+        event.content(),
+        own_user.map(|u| u.as_ref()),
+        raw.as_ref(),
+        persona.as_ref().and_then(PersonaView::fallback_name),
+    );
     let link_previews = match &content {
         EntryContent::Text { .. } | EntryContent::Notice { .. } | EntryContent::Emote { .. }
             if event.is_local_echo() =>
@@ -268,13 +376,14 @@ fn event_entry(
         sender: event.sender().to_string(),
         sender_name,
         sender_avatar,
+        persona,
         timestamp: u64::from(event.timestamp().0),
         is_own: event.is_own(),
         is_editable: event.is_editable(),
         content,
         in_reply_to: msg_like
             .and_then(|m| m.in_reply_to.as_ref())
-            .map(reply_preview),
+            .map(|details| reply_preview(details, personas(&details.event_id))),
         thread_root: msg_like
             .and_then(|m| m.thread_root.as_ref())
             .map(ToString::to_string),
@@ -286,14 +395,30 @@ fn event_entry(
                     TimelineDetails::Ready(event) => Some(event),
                     _ => None,
                 };
+                let latest_persona = latest
+                    .and_then(|e| match &e.identifier {
+                        TimelineEventItemId::EventId(id) => personas(id),
+                        TimelineEventItemId::TransactionId(_) => None,
+                    });
                 ThreadSummaryView {
                     replies: summary.num_replies,
                     latest_sender: latest.map(|e| e.sender.to_string()),
-                    latest_sender_name: latest.and_then(|e| match &e.sender_profile {
-                        TimelineDetails::Ready(profile) => profile.display_name.clone(),
-                        _ => None,
+                    latest_sender_name: latest_persona
+                        .as_ref()
+                        .and_then(|p| p.display_name.clone())
+                        .or_else(|| {
+                            latest.and_then(|e| match &e.sender_profile {
+                                TimelineDetails::Ready(profile) => profile.display_name.clone(),
+                                _ => None,
+                            })
+                        }),
+                    latest_summary: latest.map(|e| {
+                        crate::content::summary_of(
+                            &e.content,
+                            latest_persona.as_ref().and_then(PersonaView::fallback_name),
+                        )
                     }),
-                    latest_summary: latest.map(|e| crate::content::summary_of(&e.content)),
+                    latest_persona,
                     latest_event_id: latest.and_then(|e| match &e.identifier {
                         TimelineEventItemId::EventId(id) => Some(id.to_string()),
                         TimelineEventItemId::TransactionId(_) => None,
@@ -337,10 +462,14 @@ fn send_error_text(error: &matrix_sdk::Error) -> String {
 }
 
 impl TimelineEntry {
-    fn from_item(item: &TimelineItem, own_user: Option<&OwnedUserId>) -> Self {
+    fn from_item(
+        item: &TimelineItem,
+        own_user: Option<&OwnedUserId>,
+        personas: PersonaLookup<'_>,
+    ) -> Self {
         let id = item.unique_id().0.clone();
         match item.kind() {
-            TimelineItemKind::Event(event) => event_entry(id, event, own_user),
+            TimelineItemKind::Event(event) => event_entry(id, event, own_user, personas),
             TimelineItemKind::Virtual(VirtualTimelineItem::DateDivider(ts)) => {
                 TimelineEntry::DateDivider {
                     id,
@@ -370,8 +499,13 @@ struct Echoes {
 const ECHO_WINDOW_MS: u64 = 5 * 60 * 1000;
 
 impl Echoes {
-    fn entry(&self, item: &TimelineItem, own: Option<&OwnedUserId>) -> TimelineEntry {
-        let mut entry = TimelineEntry::from_item(item, own);
+    fn entry(
+        &self,
+        item: &TimelineItem,
+        own: Option<&OwnedUserId>,
+        personas: PersonaLookup<'_>,
+    ) -> TimelineEntry {
+        let mut entry = TimelineEntry::from_item(item, own, personas);
         if let (Some(alias), TimelineEntry::Event { id, .. }) =
             (self.remote_to_local.get(item_id(item)), &mut entry)
         {
@@ -1313,11 +1447,17 @@ impl RoomTimeline {
         let mut shown = items.clone();
         let mut calls = self.call_tiles(&shown).await;
         let mut echoes = Echoes::default();
+        let mut outside = OutsidePersonas::new();
+        load_outside_personas(timeline.room(), &items, &mut outside).await;
+        let personas = persona_lookup(&items, &outside);
         let mut flat: Vec<TimelineEntry> = items
             .iter()
-            .map(|item| TimelineEntry::from_item(item, own).with_call(calls.get(item_id(item))))
+            .map(|item| {
+                TimelineEntry::from_item(item, own, &personas).with_call(calls.get(item_id(item)))
+            })
             .collect();
         echoes.pair(&shown, &mut flat);
+        drop(personas);
         let mut grouping = self.groupable && display.group_images;
         let mut rows = self.rows(&flat, &display, grouping, &echoes);
         let mut sent: Vec<RowKey> = rows
@@ -1357,10 +1497,14 @@ impl RoomTimeline {
                         });
                         diff.clone().apply(&mut shown);
                     }
+                    load_outside_personas(timeline.room(), &shown, &mut outside).await;
+                    let personas = persona_lookup(&shown, &outside);
                     mapped = diffs
                         .into_iter()
                         .map(|diff| {
-                            ListDiff::map(diff, |item: &Arc<TimelineItem>| echoes.entry(item, own))
+                            ListDiff::map(diff, |item: &Arc<TimelineItem>| {
+                                echoes.entry(item, own, &personas)
+                            })
                         })
                         .collect();
                     for diff in &mapped {
@@ -1372,7 +1516,7 @@ impl RoomTimeline {
                             let id = item_id(item);
                             let tile = fresh.get(id);
                             if tile != calls.get(id) || (tile.is_some() && touched.contains(id)) {
-                                let value = echoes.entry(item, own).with_call(tile);
+                                let value = echoes.entry(item, own, &personas).with_call(tile);
                                 flat[index] = value.clone();
                                 touched.insert(id.to_owned());
                                 mapped.push(ListDiff::Set { index, value });
@@ -1532,6 +1676,9 @@ impl RoomTimeline {
             room::reply::{EnforceThread, Reply},
             ruma::events::room::message::{AddMentions, MessageType, ReplyWithinThread},
         };
+        let room = self.timeline.room();
+        let (persona, body, html) = crate::personas::outgoing_text(room, body, html).await;
+        let (body, html) = (body.as_str(), html.as_deref());
         let msgtype = match (kind, html) {
             (MessageKind::Text, Some(html)) => MessageType::text_html(body, html),
             (MessageKind::Text, None) => MessageType::text_markdown(body),
@@ -1540,15 +1687,22 @@ impl RoomTimeline {
             (MessageKind::Notice, Some(html)) => MessageType::notice_html(body, html),
             (MessageKind::Notice, None) => MessageType::notice_markdown(body),
         };
+        let mut extra = match link_preview {
+            Some(choice) => crate::link_previews::content_for(room, choice).await,
+            None => None,
+        };
+        let msgtype = match persona {
+            Some(persona) => {
+                let outgoing = crate::personas::Outgoing::new(room, &persona, true).await;
+                let map = extra.get_or_insert_with(Default::default);
+                crate::personas::stamped(msgtype, None, &outgoing, map)?
+            }
+            None => msgtype,
+        };
         let mut content = RoomMessageEventContentWithoutRelation::new(msgtype);
         if let Some(input) = mentions {
             content = content.add_mentions(mentions_of(input));
         }
-        let room = self.timeline.room();
-        let extra = match link_preview {
-            Some(choice) => crate::link_previews::content_for(room, choice).await,
-            None => None,
-        };
         let content: RoomMessageEventContent = match reply_to {
             // Built here rather than with `send_reply`, which can't carry extra fields
             Some(event_id) => {
@@ -1577,12 +1731,34 @@ impl RoomTimeline {
     /// Relations (`m.relates_to`) in the content are kept as given.
     pub async fn send_event(&self, event_type: &str, content: serde_json::Value) -> Result<()> {
         use matrix_sdk::ruma::events::EventContentFromType;
-        let raw =
-            serde_json::value::to_raw_value(&content).map_err(|e| Error::Sdk(e.to_string()))?;
+        let mut content = content;
         let is_edit = content
             .pointer("/m.relates_to/rel_type")
             .and_then(serde_json::Value::as_str)
             == Some("m.replace");
+        let room = self.timeline.room();
+        if is_edit && event_type == "m.room.message" {
+            let original = content
+                .pointer("/m.relates_to/event_id")
+                .and_then(serde_json::Value::as_str)
+                .map(ToOwned::to_owned);
+            if let Some(outgoing) = match original {
+                Some(id) => self.kept_persona(&id).await,
+                None => None,
+            } {
+                crate::personas::stamp_edit(&mut content, &outgoing);
+            }
+        } else if matches!(event_type, "m.room.message" | "m.sticker") {
+            if let Some(persona) = crate::personas::outgoing_default(room).await {
+                let outgoing = crate::personas::Outgoing::new(room, &persona, true).await;
+                crate::personas::stamp_content(&mut content, &outgoing);
+                if let Some(body) = content.get("body").and_then(serde_json::Value::as_str) {
+                    crate::personas::remember_sent(body, outgoing.view());
+                }
+            }
+        }
+        let raw =
+            serde_json::value::to_raw_value(&content).map_err(|e| Error::Sdk(e.to_string()))?;
         if is_edit {
             // Sent as given: typed contents drop the fallback text and stable blocks of edits
             self.timeline
@@ -1644,40 +1820,14 @@ impl RoomTimeline {
     }
 
     pub async fn send_text(&self, body: &str, reply_to: Option<&str>) -> Result<()> {
-        self.go_live();
-        match reply_to {
-            Some(event_id) => {
-                let content = RoomMessageEventContentWithoutRelation::text_markdown(body);
-                self.timeline
-                    .send_reply(content, parse_event_id(event_id)?)
-                    .await?;
-            }
-            None => {
-                self.timeline
-                    .send(RoomMessageEventContent::text_markdown(body).into())
-                    .await?;
-            }
-        }
-        Ok(())
+        self.send_message(MessageKind::Text, body, None, reply_to, None, None)
+            .await
     }
 
     /// Sends a message with ready-made HTML (custom emoji). The HTML is sanitised by receivers.
     pub async fn send_html(&self, body: &str, html: &str, reply_to: Option<&str>) -> Result<()> {
-        self.go_live();
-        match reply_to {
-            Some(event_id) => {
-                let content = RoomMessageEventContentWithoutRelation::text_html(body, html);
-                self.timeline
-                    .send_reply(content, parse_event_id(event_id)?)
-                    .await?;
-            }
-            None => {
-                self.timeline
-                    .send(RoomMessageEventContent::text_html(body, html).into())
-                    .await?;
-            }
-        }
-        Ok(())
+        self.send_message(MessageKind::Text, body, Some(html), reply_to, None, None)
+            .await
     }
 
     /// Sends a sticker from a pack.
@@ -1685,7 +1835,18 @@ impl RoomTimeline {
         self.go_live();
         use matrix_sdk::ruma::events::{room::ImageInfo, sticker::StickerEventContent};
         let content = StickerEventContent::new(body.to_owned(), ImageInfo::new(), url.into());
-        self.timeline.send(content.into()).await?;
+        let room = self.timeline.room();
+        let extra = match crate::personas::outgoing_default(room).await {
+            Some(persona) => {
+                let outgoing = crate::personas::Outgoing::new(room, &persona, false).await;
+                crate::personas::remember_sent(body, outgoing.view());
+                Some(outgoing.extra())
+            }
+            None => None,
+        };
+        self.timeline
+            .send_with_extra_content(content.into(), extra)
+            .await?;
         Ok(())
     }
 
@@ -1703,6 +1864,13 @@ impl RoomTimeline {
         };
         if let Some(mentions) = mentions {
             content = content.add_mentions(mentions_of(mentions));
+        }
+        if let Some((event_id, _, outgoing)) = self.persona_edit(item_key).await {
+            let new_content =
+                serde_json::to_value(&content).map_err(|e| Error::Sdk(e.to_string()))?;
+            return self
+                .send_persona_edit(&event_id, new_content, &outgoing)
+                .await;
         }
         self.shown()
             .edit(
@@ -1726,6 +1894,41 @@ impl RoomTimeline {
             Some(html) => Some(FormattedBody::html(html)),
             None => FormattedBody::markdown(c),
         });
+        if let Some((event_id, current, outgoing)) = self.persona_edit(item_key).await {
+            let mut new_content = current;
+            let map = new_content
+                .as_object_mut()
+                .ok_or_else(|| Error::InvalidId("message".into()))?;
+            for key in ["m.relates_to", "m.new_content", "format", "formatted_body"] {
+                map.remove(key);
+            }
+            let filename = map
+                .get("filename")
+                .or_else(|| map.get("body"))
+                .cloned()
+                .unwrap_or_default();
+            map.insert("filename".into(), filename.clone());
+            match caption {
+                Some(caption) => {
+                    map.insert("body".into(), serde_json::json!(caption));
+                    if let Some(formatted) = formatted_caption {
+                        map.insert("format".into(), serde_json::json!("org.matrix.custom.html"));
+                        map.insert("formatted_body".into(), serde_json::json!(formatted.body));
+                    }
+                }
+                None => {
+                    map.insert("body".into(), filename);
+                }
+            }
+            if let Some(mentions) = mentions {
+                let mentions = serde_json::to_value(mentions_of(mentions))
+                    .map_err(|e| Error::Sdk(e.to_string()))?;
+                map.insert("m.mentions".into(), mentions);
+            }
+            return self
+                .send_persona_edit(&event_id, new_content, &outgoing)
+                .await;
+        }
         self.shown()
             .edit(
                 &parse_item_key(item_key)?,
@@ -1791,6 +1994,67 @@ impl RoomTimeline {
         self.shown()
             .fetch_details_for_event(&parse_event_id(event_id)?)
             .await?;
+        Ok(())
+    }
+
+    async fn kept_persona(&self, event_id: &str) -> Option<crate::personas::Outgoing> {
+        let item = self
+            .timeline
+            .item_by_event_id(&parse_event_id(event_id).ok()?)
+            .await?;
+        let original: serde_json::Value = item.original_json()?.deserialize_as_unchecked().ok()?;
+        let profile = crate::personas::profile_of(original.get("content")?)?;
+        Some(crate::personas::Outgoing::kept(profile))
+    }
+
+    async fn persona_edit(
+        &self,
+        item_key: &str,
+    ) -> Option<(String, serde_json::Value, crate::personas::Outgoing)> {
+        let TimelineEventItemId::EventId(event_id) = parse_item_key(item_key).ok()? else {
+            return None;
+        };
+        let item = self.shown().item_by_event_id(&event_id).await?;
+        let original: serde_json::Value = item.original_json()?.deserialize_as_unchecked().ok()?;
+        let profile = crate::personas::profile_of(original.get("content")?)?;
+        let latest: Option<serde_json::Value> = item
+            .latest_json()
+            .and_then(|raw| raw.deserialize_as_unchecked().ok());
+        let current = latest
+            .as_ref()
+            .and_then(|l| l.pointer("/content/m.new_content"))
+            .or_else(|| original.get("content"))?
+            .clone();
+        Some((
+            event_id.to_string(),
+            current,
+            crate::personas::Outgoing::kept(profile),
+        ))
+    }
+
+    async fn send_persona_edit(
+        &self,
+        event_id: &str,
+        new_content: serde_json::Value,
+        outgoing: &crate::personas::Outgoing,
+    ) -> Result<()> {
+        let mut content = serde_json::json!({
+            "msgtype": new_content.get("msgtype").cloned().unwrap_or_default(),
+            "m.new_content": new_content,
+            "m.relates_to": { "rel_type": "m.replace", "event_id": event_id },
+        });
+        if let Some(format) = content.pointer("/m.new_content/format").cloned() {
+            content["format"] = format;
+        }
+        crate::personas::stamp_edit(&mut content, outgoing);
+        let raw =
+            serde_json::value::to_raw_value(&content).map_err(|e| Error::Sdk(e.to_string()))?;
+        self.timeline
+            .room()
+            .send_queue()
+            .send_raw(Raw::from_json(raw), "m.room.message".to_owned())
+            .await
+            .map_err(|e| Error::Sdk(e.to_string()))?;
         Ok(())
     }
 
@@ -1902,14 +2166,45 @@ impl RoomTimeline {
                 blurhash: attachment.blurhash.clone(),
             }));
         }
-        if let Some(caption) = attachment.caption.filter(|c| !c.trim().is_empty()) {
+        let room = self.timeline.room();
+        let caption = attachment.caption.filter(|c| !c.trim().is_empty());
+        let (persona, caption, caption_html) = match caption {
+            Some(caption) => {
+                let (persona, caption, html) = crate::personas::outgoing_text(
+                    room,
+                    &caption,
+                    attachment.caption_html.as_deref(),
+                )
+                .await;
+                (persona, Some(caption), html)
+            }
+            None => (crate::personas::outgoing_default(room).await, None, None),
+        };
+        let outgoing = match &persona {
+            Some(persona) => {
+                Some(crate::personas::Outgoing::new(room, persona, caption.is_some()).await)
+            }
+            None => None,
+        };
+        if let Some(caption) = caption {
             use matrix_sdk::ruma::events::room::message::TextMessageEventContent;
-            config.caption = Some(
-                match attachment.caption_html.filter(|h| !h.trim().is_empty()) {
-                    Some(html) => TextMessageEventContent::html(caption, html),
-                    None => TextMessageEventContent::markdown(caption),
-                },
-            );
+            let text = match caption_html.filter(|h| !h.trim().is_empty()) {
+                Some(html) => TextMessageEventContent::html(caption, html),
+                None => TextMessageEventContent::markdown(caption),
+            };
+            config.caption = Some(match &outgoing {
+                Some(outgoing) => {
+                    let extra = config.extra_content.get_or_insert_with(Default::default);
+                    crate::personas::stamped(text, Some("m.text"), outgoing, extra)?
+                }
+                None => text,
+            });
+        } else if let Some(outgoing) = &outgoing {
+            crate::personas::remember_sent(&attachment.filename, outgoing.view());
+            config
+                .extra_content
+                .get_or_insert_with(Default::default)
+                .extend(outgoing.extra());
         }
         config.in_reply_to = reply_to.map(parse_event_id).transpose()?;
         let source = AttachmentSource::Data {
@@ -1969,7 +2264,31 @@ impl RoomTimeline {
             room::reply::{EnforceThread, Reply},
             ruma::events::room::message::{AddMentions, ReplyWithinThread},
         };
-        let json = attachment.content();
+        let mut attachment = attachment;
+        let room = self.timeline.room();
+        let caption = attachment.caption.clone().filter(|c| !c.trim().is_empty());
+        let persona = match caption {
+            Some(caption) => {
+                let (persona, caption, html) = crate::personas::outgoing_text(
+                    room,
+                    &caption,
+                    attachment.caption_html.as_deref(),
+                )
+                .await;
+                attachment.caption = Some(caption);
+                attachment.caption_html = html;
+                persona
+            }
+            None => crate::personas::outgoing_default(room).await,
+        };
+        let mut json = attachment.content();
+        if let Some(persona) = persona {
+            let outgoing = crate::personas::Outgoing::new(room, &persona, true).await;
+            crate::personas::stamp_content(&mut json, &outgoing);
+            if let Some(body) = json.get("body").and_then(serde_json::Value::as_str) {
+                crate::personas::remember_sent(body, outgoing.view());
+            }
+        }
         let typed: RoomMessageEventContentWithoutRelation =
             serde_json::from_value(json.clone()).map_err(|e| Error::Sdk(e.to_string()))?;
         let extra = match json {

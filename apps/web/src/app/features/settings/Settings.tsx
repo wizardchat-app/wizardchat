@@ -20,6 +20,7 @@ import {
   DevicesIcon,
   LockKeyIcon,
   InfoIcon,
+  MaskHappyIcon,
   XIcon,
   type Icon as PhosphorIcon,
 } from '@phosphor-icons/react';
@@ -44,6 +45,7 @@ import { Notifications } from './notifications';
 import { VoiceVideo } from './voiceVideo';
 import { EmojisStickers } from './emojis';
 import { SoundboardSettings } from './soundboard/SoundboardSettings';
+import { Personas } from './personas';
 import { Keybinds } from './keybinds';
 import { DeveloperOptions } from './developer';
 import { Sessions } from './sessions';
@@ -145,6 +147,8 @@ function PageContent({ page }: { page: SettingsPage }) {
       return <EmojisStickers />;
     case 'soundboard':
       return <SoundboardSettings />;
+    case 'personas':
+      return <Personas />;
     case 'keybinds':
       return <Keybinds />;
     case 'developer':
@@ -165,6 +169,7 @@ interface SettingsNavItem {
   label: string;
   Icon: PhosphorIcon;
   dividerBefore?: boolean;
+  beta?: boolean;
 }
 
 function useSettingsNav(): SettingsNavItem[] {
@@ -174,13 +179,14 @@ function useSettingsNav(): SettingsNavItem[] {
     { key: 'profile', label: t('settings.profile.title'), Icon: UserCircleIcon },
     { key: 'account', label: t('settings.account.title'), Icon: UserIcon },
     { key: 'privacy', label: t('settings.privacy.title'), Icon: ShieldIcon },
+    { key: 'notifications', label: t('settings.notifications.title'), Icon: BellIcon },
     {
       key: 'emojis-stickers',
       label: t('settings.emojisStickers.title'),
       Icon: SmileyStickerIcon,
     },
     { key: 'soundboard', label: t('call.soundboard.title'), Icon: VinylRecordIcon },
-    { key: 'notifications', label: t('settings.notifications.title'), Icon: BellIcon },
+    { key: 'personas', label: t('settings.personas.title'), Icon: MaskHappyIcon, beta: true },
     {
       key: 'voice-video',
       label: t('settings.voiceVideo.title'),
@@ -306,6 +312,7 @@ export function Settings() {
                   >
                     <item.Icon size={16} weight={isActive ? 'fill' : 'regular'} />
                     <span className={css.navLabelText}>{item.label}</span>
+                    {item.beta && <span className={css.navBadge}>{t('common.beta')}</span>}
                   </button>
                 </div>
               );

@@ -971,6 +971,8 @@ pub struct UnreadMention {
     pub event_id: String,
     pub sender: String,
     pub sender_name: Option<String>,
+    /// Per-message profile (MSC4144) the message was sent with
+    pub persona: Option<crate::PersonaView>,
     pub timestamp: u64,
 }
 
@@ -985,6 +987,8 @@ pub struct UnreadThread {
     pub latest_event_id: String,
     pub latest_sender: String,
     pub latest_sender_name: Option<String>,
+    /// Per-message profile (MSC4144) the latest reply was sent with
+    pub latest_persona: Option<crate::PersonaView>,
     pub latest_body: Option<String>,
     pub latest_timestamp: u64,
 }
@@ -1528,7 +1532,8 @@ pub(crate) async fn room_extras(room: &Room) -> RoomExtras {
             None => None,
         };
         if let Some(mut latest) = latest {
-            if let Ok(id) = parse_user_id(&latest.sender) {
+            let id = parse_user_id(&latest.sender).ok();
+            if let Some(id) = id.filter(|_| latest.sender_name.is_none()) {
                 latest.sender_name = room
                     .get_member_no_sync(id)
                     .await
@@ -1712,20 +1717,25 @@ fn last_message_of(event: &Value) -> Option<LastMessage> {
             .unwrap_or_default(),
         _ => str_at(content, "/body").unwrap_or_default(),
     };
+    let persona = crate::persona::persona_in(Some(content));
+    let fallback = persona
+        .as_ref()
+        .and_then(crate::persona::PersonaView::fallback_name);
     let formatted = (str_at(content, "/format") == Some("org.matrix.custom.html"))
         .then(|| str_at(content, "/formatted_body"))
         .flatten()
-        .and_then(crate::content::formatted_text);
-    let body = formatted
-        .as_deref()
-        .unwrap_or_else(|| strip_reply_fallback(body));
+        .and_then(|html| {
+            crate::content::formatted_text(&crate::persona::strip_html_fallback(html, fallback))
+        });
+    let plain = crate::persona::strip_body_fallback(strip_reply_fallback(body), fallback);
+    let body = formatted.as_deref().unwrap_or(&plain);
     let mut preview: String = body.split_whitespace().collect::<Vec<_>>().join(" ");
     if preview.chars().count() > PREVIEW_CHARS {
         preview = preview.chars().take(PREVIEW_CHARS).collect();
     }
     Some(LastMessage {
         sender: str_at(event, "/sender")?.to_owned(),
-        sender_name: None,
+        sender_name: persona.and_then(|p| p.display_name),
         kind: kind.to_owned(),
         body: preview,
         timestamp: event
@@ -1735,6 +1745,7 @@ fn last_message_of(event: &Value) -> Option<LastMessage> {
     })
 }
 
+/// The body without the per-message profile's name prefix
 fn strip_reply_fallback(body: &str) -> &str {
     if !body.starts_with("> ") {
         return body;
@@ -1775,6 +1786,7 @@ impl WizardClient {
                 event_id: str_at(&event, "/event_id").unwrap_or_default().to_owned(),
                 sender,
                 sender_name,
+                persona: crate::persona::persona_in(event.get("content")),
                 timestamp,
             });
         }
@@ -1821,14 +1833,14 @@ impl WizardClient {
                 root_body: thread
                     .root_event
                     .as_ref()
-                    .and_then(|root| str_at(root, "/content/body"))
-                    .map(ToOwned::to_owned),
+                    .and_then(crate::persona::authored_body),
                 unread: thread.unread,
                 mentions: thread.mentions,
                 latest_event_id: str_at(latest, "/event_id").unwrap_or_default().to_owned(),
                 latest_sender: sender,
                 latest_sender_name: sender_name,
-                latest_body: str_at(latest, "/content/body").map(ToOwned::to_owned),
+                latest_persona: crate::persona::persona_in(latest.get("content")),
+                latest_body: crate::persona::authored_body(latest),
                 latest_timestamp: latest
                     .get("origin_server_ts")
                     .and_then(Value::as_u64)

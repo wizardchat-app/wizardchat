@@ -27,6 +27,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import org.wizardchat.android.WizardApplication
 import org.wizardchat.android.ui.L10n
 import org.wizardchat.core.AttachmentOptions
+import org.wizardchat.core.PersonaView
 import org.wizardchat.core.AttachmentThumbnail
 import org.wizardchat.core.CallHistoryView
 import org.wizardchat.core.EntryContent
@@ -80,6 +81,9 @@ data class ChatEntry(
     val isForwarded: Boolean = false,
     val isEditable: Boolean = false,
     val isGrouped: Boolean = false,
+    /** The account's own name when the message shows a per-message profile's (MSC4144) */
+    val personaAccountName: String? = null,
+    val colorId: String = sender,
     val spoilers: List<String> = emptyList(),
     val mentions: List<MessageMention> = emptyList(),
     /** The message's formatting (headings, lists, code...) to draw instead of the plain body */
@@ -917,8 +921,10 @@ class TimelineModel(
                 id = event.id,
                 kind = kind,
                 sender = event.sender,
-                senderName = event.senderName ?: event.sender,
-                senderAvatarUrl = event.senderAvatar,
+                senderName = displayName(event),
+                senderAvatarUrl = avatarUrl(event),
+                personaAccountName = personaAccountName(event),
+                colorId = event.persona.colorId(event.sender),
                 isOwn = event.isOwn,
                 timestamp = Instant.ofEpochMilli(event.timestamp),
                 isSending = event.sendState == SendState.sending,
@@ -952,8 +958,10 @@ class TimelineModel(
                 id = image.id,
                 kind = ChatEntry.Kind.Image(ChatEntry.MediaContent(image.media)),
                 sender = event.sender,
-                senderName = event.senderName ?: event.sender,
-                senderAvatarUrl = event.senderAvatar,
+                senderName = displayName(event),
+                senderAvatarUrl = avatarUrl(event),
+                personaAccountName = personaAccountName(event),
+                colorId = event.persona.colorId(event.sender),
                 isOwn = event.isOwn,
                 timestamp = Instant.ofEpochMilli(image.timestamp),
                 isSending = image.sendState == SendState.sending,
@@ -966,6 +974,14 @@ class TimelineModel(
                 mediaSpoiler = if (image.media.spoiler) image.media.spoilerReason ?: "" else null,
                 reactions = reactionGroups(image.reactions),
             ).addReceipts(image.readBy, ownUserId)
+
+        private fun displayName(event: TimelineEntry.Event): String =
+            event.persona?.displayName ?: event.senderName ?: event.sender
+
+        private fun avatarUrl(event: TimelineEntry.Event): String? = event.persona.avatar(event.senderAvatar)
+
+        private fun personaAccountName(event: TimelineEntry.Event): String? =
+            event.persona?.displayName?.let { event.senderName ?: event.sender }
 
         private fun galleryItems(items: List<GalleryItem>, event: TimelineEntry.Event): List<ChatEntry> =
             items.mapIndexed { index, item ->
@@ -980,8 +996,10 @@ class TimelineModel(
                     id = "${event.id}#$index",
                     kind = kind,
                     sender = event.sender,
-                    senderName = event.senderName ?: event.sender,
-                    senderAvatarUrl = event.senderAvatar,
+                    senderName = displayName(event),
+                    senderAvatarUrl = avatarUrl(event),
+                    personaAccountName = personaAccountName(event),
+                    colorId = event.persona.colorId(event.sender),
                     isOwn = event.isOwn,
                     timestamp = Instant.ofEpochMilli(event.timestamp),
                     isSending = event.sendState == SendState.sending,
@@ -1051,7 +1069,7 @@ class TimelineModel(
                     is EntryContent.Emote -> content.rich
                     else -> null
                 }
-                val quote = ChatEntry.ReplyQuote(reply.eventId, reply.senderName ?: reply.sender, quoteText(reply.content) ?: reply.summary, reply.sender, rich?.emoticons().orEmpty())
+                val quote = ChatEntry.ReplyQuote(reply.eventId, reply.persona?.displayName ?: reply.senderName ?: reply.sender, quoteText(reply.content) ?: reply.summary, reply.sender, rich?.emoticons().orEmpty())
                 when (val content = reply.content) {
                     is EntryContent.Image -> quote.copy(media = ChatEntry.MediaContent(content.media), mediaKind = ChatEntry.ReplyQuote.MediaKind.image, spoiler = content.media.spoiler)
                     is EntryContent.Sticker -> quote.copy(media = ChatEntry.MediaContent(content.media, content.body), mediaKind = ChatEntry.ReplyQuote.MediaKind.sticker)
@@ -1158,3 +1176,11 @@ fun List<RichBlock>.emoticons(): Map<String, String> {
 }
 
 fun mediaLabel(type: String, caption: String? = null): String = caption ?: L10n.format("media.$type")
+
+fun PersonaView?.avatar(account: String?): String? = when {
+    this == null -> account
+    clearsAvatar -> null
+    else -> avatarUrl ?: account
+}
+
+fun PersonaView?.colorId(sender: String): String = this?.id?.takeIf { displayName != null } ?: sender

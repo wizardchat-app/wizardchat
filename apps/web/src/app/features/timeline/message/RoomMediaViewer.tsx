@@ -424,6 +424,7 @@ function RoomMediaLightbox({
           revealed: !covered,
           senderName: item.senderName,
           senderAvatar: item.senderAvatar,
+          senderColorId: item.senderColorId,
           timestamp: item.timestamp,
         };
       }),

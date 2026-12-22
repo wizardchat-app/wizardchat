@@ -146,13 +146,13 @@ fun WizardTheme.tagColor(tag: RoleTag): Color? = rawRoleColor(tag.color, tag.def
 data class SenderStyle(val color: Color, val dot: Color?, val icon: RoleIcon?)
 
 @Composable
-fun senderStyle(userId: String?, roles: RoomRoles? = LocalRoomRoles.current): SenderStyle {
+fun senderStyle(userId: String?, roles: RoomRoles? = LocalRoomRoles.current, colorId: String? = userId): SenderStyle {
     val current = theme
     val mode = LocalPrefs.current.roleColors
     val role = userId?.takeIf { it.isNotEmpty() }?.let { roles?.roleOf(it) }
     val color = role?.let { current.roleColor(it) }
     return when {
-        mode == RoleColorMode.user && !userId.isNullOrEmpty() -> SenderStyle(current.userColor(userId), null, role?.icon)
+        mode == RoleColorMode.user && !colorId.isNullOrEmpty() -> SenderStyle(current.userColor(colorId), null, role?.icon)
         color == null || mode == RoleColorMode.off || mode == RoleColorMode.user -> SenderStyle(current.textPrimary, null, role?.icon)
         mode == RoleColorMode.dot -> SenderStyle(current.textPrimary, color, role.icon)
         else -> SenderStyle(color, null, role.icon)

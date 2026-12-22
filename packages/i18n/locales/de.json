@@ -77,7 +77,10 @@
     "play": "Abspielen",
     "pause": "Pausieren",
     "verify": "Bestätigen",
-    "off": "Aus"
+    "off": "Aus",
+    "moveUp": "Nach oben",
+    "moveDown": "Nach unten",
+    "beta": "Beta"
   },
   "auth": {
     "sessionLoadFailed": "Sitzung konnte nicht wiederhergestellt werden",
@@ -699,8 +702,6 @@
       "moveTo": "In Bereich verschieben",
       "remove": "Aus Bereich entfernen",
       "renameTitle": "Bereich umbenennen",
-      "moveUp": "Nach oben",
-      "moveDown": "Nach unten",
       "delete": "Bereich löschen",
       "deleteTitle": "\"{{name}}\" löschen?",
       "deleteMessage": "Die Räume darin kommen zurück in die normale Raumliste."
@@ -907,9 +908,19 @@
     "gifSendFailed": "Das GIF konnte nicht gesendet werden.",
     "customEmoji": "Eigene",
     "camera": "Kamera",
-    "noPackImagesHint": "Füge in Einstellungen > Emojis & Sticker Bilder zu deinem Paket hinzu."
+    "noPackImagesHint": "Füge in Einstellungen > Emojis & Sticker Bilder zu deinem Paket hinzu.",
+    "persona": {
+      "sendingAs": "Senden als <name>{{name}}</name>",
+      "sendingAsYourself": "Senden als du selbst",
+      "byTrigger": "per Auslöser",
+      "choose": "Wählen, als wer du in diesem Raum sendest",
+      "followDefault": "Standard ({{name}})",
+      "yourself": "Du selbst"
+    }
   },
   "timeline": {
+    "personaVia": "via {{name}}",
+    "personaViaLabel": "Von {{user}} mit einer Persona gesendet",
     "copyText": "Text kopieren",
     "copyImage": "Bild kopieren",
     "copyLinkAddress": "Linkadresse kopieren",
@@ -1881,6 +1892,25 @@
       "trayQuit": "WizardChat beenden",
       "trayInCall": "Im Anruf: {{room}}",
       "trayRestartToUpdate": "Neu starten und aktualisieren"
+    },
+    "personas": {
+      "title": "Personas",
+      "note": "Mit Personas sendest du einzelne Nachrichten mit einem anderen Namen und Profilbild. Sie werden mit deinen anderen Geräten synchronisiert. Auslöser bleiben privat: Tippe einen am Anfang oder Ende einer Nachricht, um sie als diese Persona zu senden.",
+      "yours": "Deine Personas",
+      "new": "Neue Persona",
+      "edit": "Persona bearbeiten",
+      "empty": "Du hast noch keine Personas erstellt.",
+      "triggers": "Auslöser",
+      "triggersNote": "Eine Nachricht, die mit dem Präfix beginnt und mit dem Suffix endet, wird als diese Persona gesendet. Die erste Persona mit passendem Auslöser gewinnt.",
+      "prefix": "Präfix",
+      "suffix": "Suffix",
+      "keepTrigger": "In Nachricht behalten",
+      "keepTriggerNote": "Präfix und Suffix bleiben in der gesendeten Nachricht.",
+      "addTrigger": "Auslöser hinzufügen",
+      "deleteTitle": "Persona löschen?",
+      "deleteMessage": "{{name}} wird von allen deinen Geräten entfernt. Bereits gesendete Nachrichten behalten sie.",
+      "default": "Standard-Persona",
+      "defaultNote": "Nachrichten ohne Auslöser werden als diese Persona gesendet, außer ein Raum wählt eine andere."
     }
   },
   "verification": {

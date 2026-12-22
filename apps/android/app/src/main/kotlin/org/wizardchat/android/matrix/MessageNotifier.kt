@@ -146,14 +146,15 @@ class MessageNotifier {
             ?: NotificationCompat.MessagingStyle(Person.Builder().setName(L10n.format("nav.you")).setKey(userId).build())
         if (style.messages.any { it.extras.getString(EXTRA_EVENT) == notification.eventId }) return
         val senderName = notification.senderName ?: notification.sender
-        val senderAvatar = runCatching { MemberDirectory.profile(notification.sender, notification.roomId, client).avatarUrl }.getOrNull()
+        val senderAvatar = notification.senderAvatarUrl
+            ?: runCatching { MemberDirectory.profile(notification.sender, notification.roomId, client).avatarUrl }.getOrNull()
         val invite = notification.kind == NotificationKind.invite
         val placeholders = placeholderTheme(context, prefs)
         val senderIcon = if (invite) {
             null
         } else {
             avatarBitmap(senderAvatar, client)
-                ?: placeholderBitmap(placeholders, prefs.avatarPlaceholder, notification.sender, senderName, PLACEHOLDER_SIZE)
+                ?: placeholderBitmap(placeholders, prefs.avatarPlaceholder, notification.personaId ?: notification.sender, senderName, PLACEHOLDER_SIZE)
         }
         val sender = Person.Builder()
             .setName(senderName)

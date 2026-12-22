@@ -1,7 +1,7 @@
 import type { EntryContent, MediaInfo } from '@wizardchat/core';
 import type { BuildContext } from '@/app/hooks/useTimeline';
 import { formatUserId } from '@/util/matrix';
-import { entryEventId, type EventEntry } from './entry';
+import { entryEventId, personaAvatar, personaColorId, type EventEntry } from './entry';
 
 export type RoomMediaKind = 'image' | 'video';
 
@@ -13,6 +13,7 @@ export interface RoomMediaItem {
   media: MediaInfo;
   senderName: string;
   senderAvatar: string | null;
+  senderColorId: string;
   timestamp: number;
 }
 
@@ -52,8 +53,13 @@ export function collectRoomMedia(
     const member = ctx.lookupMember?.(event.sender);
     const base = {
       eventId,
-      senderName: event.senderName ?? member?.name ?? formatUserId(event.sender),
-      senderAvatar: event.senderAvatar ?? member?.avatarUrl ?? null,
+      senderName:
+        event.persona?.displayName ??
+        event.senderName ??
+        member?.name ??
+        formatUserId(event.sender),
+      senderAvatar: personaAvatar(event.persona, event.senderAvatar ?? member?.avatarUrl),
+      senderColorId: personaColorId(event.persona, event.sender),
       timestamp: event.timestamp,
     };
     if (content.type === 'gallery') {

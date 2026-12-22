@@ -31,6 +31,8 @@ mod link_previews;
 pub mod logging;
 #[cfg(not(target_arch = "wasm32"))]
 mod media_stream;
+mod persona;
+mod personas;
 mod profile;
 mod push;
 mod qr_login;
@@ -87,6 +89,8 @@ pub use image_groups::{
 pub use link_previews::LinkPreviewChoice;
 #[cfg(not(target_arch = "wasm32"))]
 pub use media_stream::MediaStream;
+pub use persona::PersonaView;
+pub use personas::{DraftPersona, PersonaCatalog, PersonaTrigger, RoomPersona, SavedPersona};
 pub use profile::{
     CustomStatus, MutualRoom, Presence, PresenceInfo, UserProfile, MAX_STATUS_LENGTH, STATUS_FIELD,
 };

@@ -250,6 +250,8 @@ export type DeviceInfo = {
   crossSignedByOwner: boolean;
 };
 
+export type DraftPersona = { persona: SavedPersona | null; text: string; triggered: boolean };
+
 /**
  * An emoji/sticker pack (MSC2545: the user's own, or one shared in a room)
  */
@@ -686,6 +688,7 @@ export type Notification = {
   sender: string;
   senderName: string | null;
   senderAvatarUrl: string | null;
+  personaId: string | null;
   /**
    * Empty for messages with a spoiler
    */
@@ -759,6 +762,33 @@ export type PackImage = {
   emoticon: boolean;
   sticker: boolean;
   info: JsonValue | null;
+};
+
+export type PersonaCatalog = { personas: Array<SavedPersona>; defaultId: string | null };
+
+export type PersonaTrigger = { prefix: string | null; suffix: string | null; keepTrigger: boolean };
+
+/**
+ * The name and avatar a single message was sent with (MSC4144), shown instead of the sender's
+ */
+export type PersonaView = {
+  id: string | null;
+  /**
+   * `None`: keep the sender's name
+   */
+  displayName: string | null;
+  /**
+   * `mxc://` avatar; `None`: keep the sender's unless `clearsAvatar`
+   */
+  avatarUrl: string | null;
+  /**
+   * Show the placeholder avatar instead of the sender's
+   */
+  clearsAvatar: boolean;
+  /**
+   * Messages with the same key from the same sender belong to one group
+   */
+  key: string;
 };
 
 export type PollAnswerView = { id: string; text: string; votes: number };
@@ -888,6 +918,10 @@ export type ReplyPreview =
        * The replied-to message as far as it's known (formatting, media, decryption failure)
        */
       content: EntryContent;
+      /**
+       * Per-message profile (MSC4144) the replied-to message was sent with
+       */
+      persona: PersonaView | null;
     }
   | { state: 'unavailable'; eventId: string }
   | { state: 'pending'; eventId: string };
@@ -1020,6 +1054,8 @@ export type RoomPermissions = {
   manageWidgets: boolean;
   enableEncryption: boolean;
 };
+
+export type RoomPersona = { roomDefault: string | null; active: SavedPersona | null };
 
 export type RoomRoles = {
   tags: Array<RoleTag>;
@@ -1169,6 +1205,13 @@ export type RoomSummary = {
  */
 export type RoomTag = { name: string; order: number | null };
 
+export type SavedPersona = {
+  id: string;
+  displayName: string | null;
+  avatarUrl: string | null;
+  triggers: Array<PersonaTrigger>;
+};
+
 /**
  * A message found by search
  */
@@ -1176,6 +1219,10 @@ export type SearchHit = {
   roomId: string;
   eventId: string;
   sender: string;
+  /**
+   * Per-message profile (MSC4144) the message was sent with
+   */
+  persona: PersonaView | null;
   body: string;
   timestamp: number;
 };
@@ -1520,10 +1567,12 @@ export type ThirdPartyId = { medium: string; address: string; validatedAt: numbe
 export type ThreadInfo = {
   rootEventId: string;
   sender: string;
+  persona: PersonaView | null;
   body: string;
   timestamp: number;
   replies: number;
   latestSender: string | null;
+  latestPersona: PersonaView | null;
   latestBody: string | null;
   latestTimestamp: number | null;
   /**
@@ -1544,6 +1593,7 @@ export type ThreadSummaryView = {
   replies: number;
   latestSender: string | null;
   latestSenderName: string | null;
+  latestPersona: PersonaView | null;
   latestSummary: string | null;
   latestEventId: string | null;
   latestTimestamp: number | null;
@@ -1585,6 +1635,10 @@ export type TimelineEntry =
       sender: string;
       senderName: string | null;
       senderAvatar: string | null;
+      /**
+       * Per-message profile (MSC4144): show its name and avatar instead of the sender's
+       */
+      persona: PersonaView | null;
       /**
        * Milliseconds since the Unix epoch
        */
@@ -1691,6 +1745,10 @@ export type UnreadMention = {
   eventId: string;
   sender: string;
   senderName: string | null;
+  /**
+   * Per-message profile (MSC4144) the message was sent with
+   */
+  persona: PersonaView | null;
   timestamp: number;
 };
 
@@ -1702,6 +1760,10 @@ export type UnreadThread = {
   latestEventId: string;
   latestSender: string;
   latestSenderName: string | null;
+  /**
+   * Per-message profile (MSC4144) the latest reply was sent with
+   */
+  latestPersona: PersonaView | null;
   latestBody: string | null;
   latestTimestamp: number;
 };
@@ -2787,6 +2849,42 @@ export class WizardClient extends Remote {
       [eventType, listener],
       Subscription
     );
+  }
+
+  personaCatalog(): Promise<PersonaCatalog> {
+    return runtime.call('WizardClient.personaCatalog', this, []) as Promise<PersonaCatalog>;
+  }
+
+  watchPersonas(listener: (value: PersonaCatalog) => void): Subscription {
+    return runtime.watch('WizardClient.watchPersonas', this, [listener], Subscription);
+  }
+
+  savePersona(persona: SavedPersona): Promise<PersonaCatalog> {
+    return runtime.call('WizardClient.savePersona', this, [persona]) as Promise<PersonaCatalog>;
+  }
+
+  deletePersona(id: string): Promise<PersonaCatalog> {
+    return runtime.call('WizardClient.deletePersona', this, [id]) as Promise<PersonaCatalog>;
+  }
+
+  movePersona(id: string, index: number): Promise<PersonaCatalog> {
+    return runtime.call('WizardClient.movePersona', this, [id, index]) as Promise<PersonaCatalog>;
+  }
+
+  setDefaultPersona(id?: string | null): Promise<PersonaCatalog> {
+    return runtime.call('WizardClient.setDefaultPersona', this, [id]) as Promise<PersonaCatalog>;
+  }
+
+  roomPersona(roomId: string): Promise<RoomPersona> {
+    return runtime.call('WizardClient.roomPersona', this, [roomId]) as Promise<RoomPersona>;
+  }
+
+  setRoomPersona(roomId: string, id?: string | null): Promise<RoomPersona> {
+    return runtime.call('WizardClient.setRoomPersona', this, [roomId, id]) as Promise<RoomPersona>;
+  }
+
+  draftPersona(roomId: string, text: string): Promise<DraftPersona> {
+    return runtime.call('WizardClient.draftPersona', this, [roomId, text]) as Promise<DraftPersona>;
   }
 
   watchRecentEmoji(listener: (value: Array<RecentEmoji>) => void): Subscription {
