@@ -1,6 +1,8 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useAtomValue } from 'jotai';
 import { XIcon, StarIcon, TrendUpIcon } from '@phosphor-icons/react';
+import { ArrowLeftIcon } from '@/app/components/icons/directional';
 import type { WizardClient as MatrixClient } from '@wizardchat/core';
 import { useRoom } from '@/app/data';
 import { useToast } from '@/app/hooks/useToast';
@@ -8,6 +10,8 @@ import { Tooltip } from '@/app/components/Tooltip';
 import { Spinner } from '@/app/components/Spinner';
 import { EmptyState } from '@/app/components/EmptyState';
 import { useCoarsePointer } from '@/app/hooks/useCoarsePointer';
+import { useReducedMotion } from '@/app/hooks/useReducedMotion';
+import { autoplayGifsAtom } from '@/app/store/atoms';
 import { probeIsAnimated } from '../utils/imageAnimation';
 import { getImageDimensions } from './imageDimensions';
 import { cacheOwnUpload } from '../message/mediaCache';
@@ -19,6 +23,29 @@ import { clientConfig } from '@/client/config';
 import * as css from './GifPicker.css';
 
 const gifApi = () => `${clientConfig().gifApiUrl}/v1/gifs`;
+
+const CATEGORIES = [
+  { name: 'hello', gifId: 'xT9IgG50Fb7Mi0prBC' },
+  { name: 'lol', gifId: '12PIT4DOj6Tgek' },
+  { name: 'love', gifId: 'gjHkRHSuHqu99y9Yjt' },
+  { name: 'happy birthday', gifId: '3oEhn78T277GKAq6Gc' },
+  { name: 'thank you', gifId: 'fWfowxJtHySJ0SGCgN' },
+  { name: 'excited', gifId: 'fUQ4rhUZJYiQsas6WD' },
+  { name: 'yes', gifId: 'fkD36jhiqzJ9m' },
+  { name: 'no', gifId: 'nR4L10XlJcSeQ' },
+  { name: 'good morning', gifId: 'klL4DXy3Gup1d57mI7' },
+  { name: 'good night', gifId: 'ZOwljDSMNr1rV76DMc' },
+  { name: 'sad', gifId: 'P53TSsopKicrm' },
+  { name: 'facepalm', gifId: '3og0INyCmHlNylks9O' },
+  { name: 'applause', gifId: '8FYF17sVn6kBq' },
+  { name: 'hug', gifId: 'IzXiddo2twMmdmU8Lv' },
+  { name: 'sorry', gifId: '5Gb6pmAu8o0Ba' },
+  { name: 'shrug', gifId: 'SAHGcjT1jNvDB6oxI8' },
+];
+
+type View = { kind: 'tiles' | 'trending' | 'favourites' } | { kind: 'category'; name: string };
+
+const giphyId = (url: string) => /giphy\.com\/(?:.*\/)?(\w+)\/[^/]+$/.exec(url)?.[1];
 
 interface GiphyImage {
   url: string;
@@ -87,12 +114,15 @@ export function GifPicker({
   const { t } = useTranslation();
   const coarse = useCoarsePointer();
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState<GiphyGif[]>([]);
+  const [found, setFound] = useState<{ term: string; gifs: GiphyGif[] } | null>(null);
   const [trending, setTrending] = useState<GiphyGif[]>([]);
-  const [searching, setSearching] = useState(false);
   const { favourites, toggleFavourite } = useGifFavourites(client);
   const [aspects, setAspects] = useState<Record<string, number>>({});
-  const [activeTab, setActiveTab] = useState<'trending' | 'favourites'>('trending');
+  const [view, setView] = useState<View>({ kind: 'tiles' });
+  const autoplayGifs = useAtomValue(autoplayGifsAtom);
+  const reducedMotion = useReducedMotion();
+  const gridRef = useRef<HTMLDivElement>(null);
+  const tilesScroll = useRef(0);
   const wrapRef = useRef<HTMLDivElement>(null);
   const toast = useToast();
   const getTimeline = useComposerTimeline(client, roomId, threadId);
@@ -114,25 +144,40 @@ export function GifPicker({
     })();
   }, []);
 
-  // Search on query change
+  const hasQuery = !!query.trim();
+  const category = view.kind === 'category' ? view.name : '';
+  const term = query.trim() || category;
+  const searching = !!term && found?.term !== term;
+  const results = found && found.term === term ? found.gifs : [];
+
   useEffect(() => {
-    if (!query.trim()) {
-      setResults([]);
-      return;
-    }
-    const timer = setTimeout(async () => {
-      setSearching(true);
-      try {
-        const res = await fetch(`${gifApi()}/search?q=${encodeURIComponent(query)}&limit=30`);
-        const data = await res.json();
-        setResults(data.data || []);
-      } catch {
-        // ignore
-      }
-      setSearching(false);
-    }, 400);
-    return () => clearTimeout(timer);
-  }, [query]);
+    if (!term) return undefined;
+    let cancelled = false;
+    const timer = setTimeout(
+      async () => {
+        let gifs: GiphyGif[] = [];
+        try {
+          const res = await fetch(`${gifApi()}/search?q=${encodeURIComponent(term)}&limit=30`);
+          const data = await res.json();
+          gifs = data.data || [];
+        } catch {
+          // ignore
+        }
+        if (!cancelled) setFound({ term, gifs });
+      },
+      hasQuery ? 400 : 0
+    );
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [term, hasQuery]);
+
+  const showTiles = !hasQuery && view.kind === 'tiles';
+
+  useLayoutEffect(() => {
+    if (gridRef.current) gridRef.current.scrollTop = showTiles ? tilesScroll.current : 0;
+  }, [showTiles]);
 
   useEffect(() => {
     if (naked) return;
@@ -315,7 +360,50 @@ export function GifPicker({
     );
   };
 
-  const hasQuery = !!query.trim();
+  const openView = (next: View) => {
+    tilesScroll.current = gridRef.current?.scrollTop ?? 0;
+    setView(next);
+  };
+
+  const renderTile = (label: string, next: View, gifId?: string, version = '200w') => (
+    <button
+      key={label}
+      type="button"
+      className={css.tile}
+      data-favourites={next.kind === 'favourites'}
+      onClick={() => openView(next)}
+    >
+      {gifId && (
+        <img
+          className={css.tileImg}
+          src={`https://media.giphy.com/media/${gifId}/${
+            autoplayGifs && !reducedMotion ? `${version}.webp` : '200w_s.gif'
+          }`}
+          alt=""
+          loading="lazy"
+          draggable={false}
+          onError={(e) => {
+            e.currentTarget.style.visibility = 'hidden';
+          }}
+          onLoad={(e) => {
+            e.currentTarget.style.visibility = 'visible';
+          }}
+        />
+      )}
+      <span className={css.tileLabel}>
+        {next.kind === 'trending' && <TrendUpIcon size={16} weight="bold" />}
+        {next.kind === 'favourites' && <StarIcon size={16} weight="fill" />}
+        {label}
+      </span>
+    </button>
+  );
+
+  const title =
+    view.kind === 'category'
+      ? view.name
+      : view.kind === 'favourites'
+        ? t('nav.favourites')
+        : t('composer.trending');
   const trendingItems = trending.map(apiItem);
   const searchItems = results.map(apiItem);
   const favouriteItems: GridItem[] = favourites.map((url) => ({
@@ -324,75 +412,83 @@ export function GifPicker({
     alt: t('composer.gif'),
     aspect: aspects[url] ?? 1,
   }));
-  const displayItems = hasQuery
-    ? searchItems
-    : activeTab === 'trending'
-      ? trendingItems
-      : favouriteItems;
+  const displayItems =
+    hasQuery || view.kind === 'category'
+      ? searchItems
+      : view.kind === 'trending'
+        ? trendingItems
+        : favouriteItems;
 
   return (
     <div ref={wrapRef} className={naked ? css.popoverNaked : css.popover}>
-      <div className={css.searchWrap}>
-        <div className={css.searchInner}>
-          <input
-            className={css.searchInput}
-            placeholder={t('composer.searchGifs')}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            autoFocus={!coarse}
-          />
-          <button
-            type="button"
-            className={css.searchClearBtn}
-            onClick={() => setQuery('')}
-            aria-label={t('common.clear')}
-            style={{ visibility: query ? 'visible' : 'hidden' }}
-          >
-            <XIcon size={16} />
-          </button>
+      {showTiles || hasQuery ? (
+        <div className={css.searchWrap}>
+          <div className={css.searchInner}>
+            <input
+              className={css.searchInput}
+              placeholder={t('composer.searchGifs')}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              autoFocus={!coarse}
+            />
+            <button
+              type="button"
+              className={css.searchClearBtn}
+              onClick={() => setQuery('')}
+              aria-label={t('common.clear')}
+              style={{ visibility: query ? 'visible' : 'hidden' }}
+            >
+              <XIcon size={16} />
+            </button>
+          </div>
         </div>
-      </div>
-      {!hasQuery && (
-        <div className={css.tabsSub} role="tablist">
+      ) : (
+        <div className={css.viewHeader}>
           <button
             type="button"
-            role="tab"
-            aria-selected={activeTab === 'trending'}
-            className={`${css.tabSub} ${activeTab === 'trending' ? css.tabSubActive : ''}`}
-            onClick={() => setActiveTab('trending')}
+            className={css.backBtn}
+            onClick={() => setView({ kind: 'tiles' })}
+            aria-label={t('common.back')}
+            autoFocus
           >
-            <TrendUpIcon size={16} weight={activeTab === 'trending' ? 'bold' : 'regular'} />
-            {t('composer.trending')}
+            <ArrowLeftIcon size={16} weight="bold" />
           </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'favourites'}
-            className={`${css.tabSub} ${activeTab === 'favourites' ? css.tabSubActive : ''}`}
-            onClick={() => setActiveTab('favourites')}
-          >
-            <StarIcon size={16} weight={activeTab === 'favourites' ? 'fill' : 'regular'} />
-            {t('nav.favourites')}
-            {favourites.length > 0 && <span className={css.tabCount}>{favourites.length}</span>}
-          </button>
+          <span className={css.viewTitle}>{title}</span>
         </div>
       )}
-      <div className={css.gridWrap}>
-        {hasQuery && searching && (
-          <div className={css.loadingState}>
-            <Spinner size="sm" />
+      <div ref={gridRef} className={css.gridWrap}>
+        {showTiles ? (
+          <div className={css.tiles}>
+            {renderTile(
+              t('nav.favourites'),
+              { kind: 'favourites' },
+              favourites[0] && giphyId(favourites[0]),
+              '200w_d'
+            )}
+            {renderTile(t('composer.trending'), { kind: 'trending' }, trending[0]?.id, '200w_d')}
+            {CATEGORIES.map(({ name, gifId }) =>
+              renderTile(name, { kind: 'category', name }, gifId)
+            )}
           </div>
+        ) : (
+          <>
+            {term && searching && (
+              <div className={css.loadingState}>
+                <Spinner size="sm" />
+              </div>
+            )}
+            {term && !searching && results.length === 0 && (
+              <EmptyState>{t('composer.noResults')}</EmptyState>
+            )}
+            {!term && view.kind === 'trending' && trending.length === 0 && (
+              <EmptyState>{t('composer.searchGifsHint')}</EmptyState>
+            )}
+            {!term && view.kind === 'favourites' && favourites.length === 0 && (
+              <EmptyState>{t('composer.noFavourites')}</EmptyState>
+            )}
+            {displayItems.length > 0 && renderMasonry(displayItems)}
+          </>
         )}
-        {hasQuery && !searching && results.length === 0 && (
-          <EmptyState>{t('composer.noResults')}</EmptyState>
-        )}
-        {!hasQuery && activeTab === 'trending' && trending.length === 0 && !searching && (
-          <EmptyState>{t('composer.searchGifsHint')}</EmptyState>
-        )}
-        {!hasQuery && activeTab === 'favourites' && favourites.length === 0 && (
-          <EmptyState>{t('composer.noFavourites')}</EmptyState>
-        )}
-        {displayItems.length > 0 && (hasQuery && searching ? null : renderMasonry(displayItems))}
       </div>
       <div className={css.attribution}>{t('composer.poweredByGiphy')}</div>
     </div>

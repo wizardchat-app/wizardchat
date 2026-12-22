@@ -157,52 +157,96 @@ export const favBtn = style({
   },
 });
 
-export const tabsSub = style({
+export const viewHeader = style({
   display: 'flex',
-  gap: '2px',
-  margin: '8px 8px 0',
-  padding: '3px',
-  borderRadius: vars.radius.md,
-  backgroundColor: vars.color.bgTertiary,
+  alignItems: 'center',
+  gap: '6px',
+  padding: '8px 8px 0',
   flexShrink: 0,
 });
 
-export const tabSub = style({
-  flex: 1,
-  display: 'inline-flex',
+export const backBtn = style({
+  width: '30px',
+  height: '30px',
+  borderRadius: vars.radius.sm,
+  display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
-  gap: '6px',
-  padding: '5px 8px',
-  borderRadius: vars.radius.sm,
-  fontSize: vars.font.size.sm,
-  fontWeight: 500,
   cursor: 'pointer',
   border: 'none',
   background: 'none',
   color: vars.color.textMuted,
-  ':hover': { color: vars.color.textPrimary },
+  ':hover': { backgroundColor: vars.color.bgHover, color: vars.color.textPrimary },
   ':focus-visible': {
     outline: `2px solid ${vars.color.accent}`,
     outlineOffset: 1,
   },
 });
 
-export const tabSubActive = style({
-  backgroundColor: vars.color.bgPrimary,
+export const viewTitle = style({
   color: vars.color.textPrimary,
-  boxShadow: `0 0 0 1px ${vars.color.border}, 0 1px 2px rgba(0, 0, 0, 0.08)`,
+  fontSize: vars.font.size.md,
+  fontWeight: 600,
 });
 
-export const tabCount = style({
-  minWidth: '18px',
-  padding: '0 6px',
-  borderRadius: vars.radius.full,
-  backgroundColor: vars.color.bgHover,
-  color: vars.color.textMuted,
-  fontSize: vars.font.size.xs,
-  lineHeight: '16px',
+export const tiles = style({
+  display: 'grid',
+  gridTemplateColumns: '1fr 1fr',
+  gap: '6px',
+  paddingTop: '6px',
+});
+
+export const tile = style({
+  position: 'relative',
+  height: '88px',
+  minWidth: 0,
+  padding: 0,
+  overflow: 'hidden',
+  border: 'none',
+  borderRadius: vars.radius.sm,
+  backgroundColor: vars.color.bgTertiary,
+  color: '#fff',
+  cursor: 'pointer',
+  ':focus-visible': {
+    outline: `2px solid ${vars.color.accent}`,
+    outlineOffset: 1,
+  },
+  selectors: {
+    '&[data-favourites="true"]': {
+      backgroundColor: vars.color.accent,
+      color: vars.color.onAccent,
+    },
+  },
+});
+
+export const tileImg = style({
+  width: '100%',
+  height: '100%',
+  objectFit: 'cover',
+  display: 'block',
+});
+
+export const tileLabel = style({
+  position: 'absolute',
+  inset: 0,
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: '6px',
+  padding: '0 8px',
+  fontSize: vars.font.size.md,
+  fontWeight: 700,
   textAlign: 'center',
+  backgroundColor: 'rgba(0,0,0,0.5)',
+  selectors: {
+    [`${tile}:hover &`]: { backgroundColor: 'rgba(0,0,0,0.35)' },
+    [`${tile}[data-favourites="true"] &`]: {
+      backgroundColor: `color-mix(in srgb, ${vars.color.accent} 75%, transparent)`,
+    },
+    [`${tile}[data-favourites="true"]:hover &`]: {
+      backgroundColor: `color-mix(in srgb, ${vars.color.accent} 60%, transparent)`,
+    },
+  },
 });
 
 export const loadingState = style({

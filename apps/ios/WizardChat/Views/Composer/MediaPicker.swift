@@ -147,7 +147,6 @@ struct MediaPickerPanel<Drag: Gesture>: View {
 }
 
 struct PickerBar<Items: View, Trailing: View>: View {
-    var fill = false
     @ViewBuilder let items: () -> Items
     @ViewBuilder var trailing: () -> Trailing
 
@@ -155,7 +154,6 @@ struct PickerBar<Items: View, Trailing: View>: View {
         HStack(spacing: WZ.Space.space1) {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: WZ.Space.space1, content: items)
-                    .environment(\.pickerBarFill, fill)
                     .padding(.horizontal, WZ.Space.space1)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: WZ.Space.space1, content: items)
@@ -172,26 +170,9 @@ struct PickerBar<Items: View, Trailing: View>: View {
 }
 
 extension PickerBar where Trailing == EmptyView {
-    init(fill: Bool = false, @ViewBuilder items: @escaping () -> Items) {
-        self.fill = fill
+    init(@ViewBuilder items: @escaping () -> Items) {
         self.items = items
         self.trailing = { EmptyView() }
-    }
-}
-
-extension EnvironmentValues {
-    @Entry var pickerBarFill = false
-}
-
-extension View {
-    @ViewBuilder
-    func legibleBottomBar<Content: View>(@ViewBuilder _ content: @escaping () -> Content) -> some View {
-        if #available(iOS 26, *) {
-            safeAreaBar(edge: .bottom, content: content)
-                .scrollEdgeEffectStyle(.hard, for: .bottom)
-        } else {
-            safeAreaInset(edge: .bottom, content: content)
-        }
     }
 }
 
@@ -201,12 +182,11 @@ struct PickerBarButton<Label: View>: View {
     let action: () -> Void
     @ViewBuilder let content: () -> Label
     @Environment(\.theme) private var theme
-    @Environment(\.pickerBarFill) private var fill
 
     var body: some View {
         Button(action: action) {
             content()
-                .frame(minWidth: WZ.Space.space9, maxWidth: fill ? .infinity : nil, minHeight: WZ.Space.space9)
+                .frame(minWidth: WZ.Space.space9, minHeight: WZ.Space.space9)
                 .background(selected ? theme.textPrimary.opacity(0.2) : .clear, in: Capsule())
                 .contentShape(Capsule())
         }

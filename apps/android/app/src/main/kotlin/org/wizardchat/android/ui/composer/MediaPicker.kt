@@ -445,14 +445,14 @@ private fun PickerNavBar(
 }
 
 @Composable
-internal fun PickerBar(trailing: (@Composable () -> Unit)? = null, scrollable: Boolean = true, content: @Composable RowScope.() -> Unit) {
+internal fun PickerBar(trailing: (@Composable () -> Unit)? = null, content: @Composable RowScope.() -> Unit) {
     Column(Modifier.fillMaxWidth().claimsHorizontalSwipe()) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(theme.border))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Row(
                 Modifier
                     .weight(1f)
-                    .then(if (scrollable) Modifier.horizontalScroll(rememberScrollState()) else Modifier)
+                    .horizontalScroll(rememberScrollState())
                     .padding(horizontal = WZ.Space.space4, vertical = WZ.Space.space2),
                 horizontalArrangement = Arrangement.spacedBy(WZ.Space.space2),
                 verticalAlignment = Alignment.CenterVertically,

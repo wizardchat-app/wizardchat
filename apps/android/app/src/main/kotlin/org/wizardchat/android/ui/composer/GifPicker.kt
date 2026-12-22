@@ -9,10 +9,6 @@ import android.os.Build
 import android.util.LruCache
 import android.widget.ImageView
 import androidx.compose.foundation.background
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.graphics.Color
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
@@ -28,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
@@ -84,6 +81,27 @@ data class GiphyGif(
 )
 
 private const val GIF_API = "https://gifs.wizardchat.org/v1/gifs"
+private const val FAVOURITES = "favourites"
+private const val TRENDING = "trending"
+private val categories = listOf(
+    "hello" to "hand-waving",
+    "lol" to "smiley",
+    "love" to "heart",
+    "happy birthday" to "cake",
+    "thank you" to "hands-praying",
+    "excited" to "confetti",
+    "yes" to "thumbs-up",
+    "no" to "thumbs-down",
+    "good morning" to "sun",
+    "good night" to "moon",
+    "sad" to "smiley-sad",
+    "facepalm" to "smiley-x-eyes",
+    "applause" to "hands-clapping",
+    "hug" to "hand-heart",
+    "sorry" to "smiley-nervous",
+    "shrug" to "smiley-meh",
+)
+
 private val favouritesSerializer = ListSerializer(GiphyGif.serializer())
 
 /** Downloads a URL's bytes (GIFs from Giphy) */
@@ -100,7 +118,7 @@ internal suspend fun download(url: String): ByteArray? = withContext(Dispatchers
     }.getOrNull()
 }
 
-/** Trending and searched GIFs from Giphy (after consent), with favourites */
+/** Trending, category and searched GIFs from Giphy (after consent), with favourites */
 @Composable
 fun GifPicker(search: String? = null, onPick: suspend (GiphyGif) -> Unit) {
     var consented by remember { mutableStateOf(composerDefaults.getBoolean("gifConsent", false)) }
@@ -109,10 +127,15 @@ fun GifPicker(search: String? = null, onPick: suspend (GiphyGif) -> Unit) {
     var favouriteUrls by remember { mutableStateOf(listOf<String>()) }
     var ownSearch by remember { mutableStateOf("") }
     val panel = search != null
-    val query = search ?: ownSearch
-    var showFavourites by remember { mutableStateOf(false) }
-    var results by remember { mutableStateOf(listOf<GiphyGif>()) }
-    var loading by remember { mutableStateOf(false) }
+    val query = (search ?: ownSearch).trim()
+    var section by remember { mutableStateOf(TRENDING) }
+    val endpoint = when {
+        query.isEmpty() && section == FAVOURITES -> null
+        query.isEmpty() && section == TRENDING -> "trending?limit=30"
+        else -> "search?q=${URLEncoder.encode(query.ifEmpty { section }, "UTF-8")}&limit=30"
+    }
+    var loaded by remember { mutableStateOf<Pair<String?, List<GiphyGif>>>(null to emptyList()) }
+    val gridState = remember(endpoint) { LazyGridState() }
     var sending by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
@@ -164,40 +187,21 @@ fun GifPicker(search: String? = null, onPick: suspend (GiphyGif) -> Unit) {
         return
     }
 
-    LaunchedEffect(query) {
-        if (query.isNotEmpty()) {
-            showFavourites = false
-            delay(350)
-        }
-        loading = true
-        loadGifs(query.trim())?.let { results = it }
-        loading = false
+    LaunchedEffect(endpoint) {
+        if (endpoint == null || endpoint == loaded.first) return@LaunchedEffect
+        if (query.isNotEmpty()) delay(350)
+        loaded = endpoint to loadGifs(endpoint).orEmpty()
     }
 
     Column(Modifier.fillMaxSize()) {
-        if (!panel) Row(verticalAlignment = Alignment.CenterVertically) {
-            SearchBar(ownSearch, { ownSearch = it }, tr("composer.searchGifs"), Modifier.weight(1f))
-            Box(
-                Modifier
-                    .padding(end = WZ.Space.space3)
-                    .size(WZ.Space.space10)
-                    .clip(CircleShape)
-                    .clickable { showFavourites = !showFavourites },
-                contentAlignment = Alignment.Center,
-            ) {
-                PhIcon(
-                    "star",
-                    if (showFavourites) PhWeight.fill else PhWeight.regular,
-                    tint = if (showFavourites) theme.accent else theme.textMuted,
-                    contentDescription = tr("nav.favourites"),
-                )
-            }
-        }
+        if (!panel) SearchBar(ownSearch, { ownSearch = it }, tr("composer.searchGifs"))
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            val gifs = if (showFavourites) favourites else results
+            val loading = endpoint != null && endpoint != loaded.first
+            val gifs = if (endpoint == null) favourites else if (loading) emptyList() else loaded.second
             LazyVerticalGrid(
                 GridCells.Fixed(2),
                 Modifier.fillMaxSize(),
+                state = gridState,
                 contentPadding = PaddingValues(horizontal = WZ.Space.space5),
                 horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3),
                 verticalArrangement = Arrangement.spacedBy(WZ.Space.space3),
@@ -245,16 +249,16 @@ fun GifPicker(search: String? = null, onPick: suspend (GiphyGif) -> Unit) {
                     }
                 }
             }
-            if (showFavourites && favourites.isEmpty()) {
+            if (loading) {
+                Spinner()
+            } else if (gifs.isEmpty()) {
                 Text(
-                    tr("composer.noFavourites"),
+                    tr(if (endpoint == null) "composer.noFavourites" else "composer.noResults"),
                     Modifier.padding(WZ.Space.space9),
                     style = wizardFont(WZ.FontSize.md),
                     color = theme.textMuted,
                     textAlign = TextAlign.Center,
                 )
-            } else if (loading && results.isEmpty()) {
-                Spinner()
             }
             if (sending) {
                 Column(
@@ -270,10 +274,19 @@ fun GifPicker(search: String? = null, onPick: suspend (GiphyGif) -> Unit) {
                 }
             }
         }
-        if (panel) {
-            PickerBar(scrollable = false) {
-                GifBarButton(tr("composer.trending"), "trend-up", !showFavourites, Modifier.weight(1f)) { showFavourites = false }
-                GifBarButton(tr("nav.favourites"), "star", showFavourites, Modifier.weight(1f)) { showFavourites = true }
+        if (query.isEmpty()) {
+            PickerBar {
+                PickerBarButton(tr("nav.favourites"), section == FAVOURITES, { section = FAVOURITES }) { tint ->
+                    PhIcon("star", if (section == FAVOURITES) PhWeight.fill else PhWeight.regular, size = WZ.SizeIcon.md, tint = tint)
+                }
+                PickerBarButton(tr("composer.trending"), section == TRENDING, { section = TRENDING }) { tint ->
+                    PhIcon("trend-up", size = WZ.SizeIcon.md, tint = tint)
+                }
+                categories.forEach { (name, icon) ->
+                    PickerBarButton(name, section == name, { section = name }) { tint ->
+                        PhIcon(icon, size = WZ.SizeIcon.md, tint = tint)
+                    }
+                }
             }
         }
         Text(
@@ -285,30 +298,8 @@ fun GifPicker(search: String? = null, onPick: suspend (GiphyGif) -> Unit) {
     }
 }
 
-@Composable
-private fun GifBarButton(label: String, icon: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val tint = if (selected) theme.textPrimary else theme.textMuted
-    Row(
-        modifier
-            .height(WZ.Space.space10)
-            .clip(CircleShape)
-            .background(if (selected) theme.bgActive else Color.Transparent)
-            .selectable(selected, role = Role.Tab, onClick = onClick),
-        horizontalArrangement = Arrangement.spacedBy(WZ.Space.space2, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        PhIcon(icon, if (selected && icon == "star") PhWeight.fill else PhWeight.regular, size = WZ.SizeIcon.md, tint = tint)
-        Text(label, style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold), color = tint)
-    }
-}
-
-private suspend fun loadGifs(query: String): List<GiphyGif>? {
-    val endpoint = if (query.isEmpty()) {
-        "$GIF_API/trending?limit=30"
-    } else {
-        "$GIF_API/search?q=${URLEncoder.encode(query, "UTF-8")}&limit=30"
-    }
-    val data = download(endpoint) ?: return null
+private suspend fun loadGifs(endpoint: String): List<GiphyGif>? {
+    val data = download("$GIF_API/$endpoint") ?: return null
     val json = runCatching { Json.parseToJsonElement(data.decodeToString()) as? JsonObject }.getOrNull() ?: return null
     val items = json["data"] as? JsonArray ?: return null
     fun JsonObject?.string(key: String) = (this?.get(key))?.jsonPrimitive?.contentOrNull
