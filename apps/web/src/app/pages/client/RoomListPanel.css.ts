@@ -1,7 +1,7 @@
 import { style, keyframes } from '@vanilla-extract/css';
 import { backdrop } from '@/theme/backdrop';
 import { vars } from '@/theme/vars.css';
-import { uiZoom } from '@/theme/uiDensity';
+import { uiSize, uiZoom } from '@/theme/uiDensity';
 import { fast } from '@/theme/animations.css';
 import { ROOM_LIST_WIDTH_DEFAULT, ROOM_LIST_WIDTH_MIN } from '@/const/panelWidths';
 
@@ -178,6 +178,32 @@ export const subspaceCategoryHeader = style({
       color: vars.color.textPrimary,
     },
   },
+});
+
+export const spaceCategoryHeader = style([
+  subspaceCategoryHeader,
+  {
+    paddingBlock: `calc((${uiSize('roomRow')} - ${uiSize('roomAvatar')}) / 2)`,
+    marginTop: 0,
+    fontSize: vars.font.size.md,
+    letterSpacing: 'normal',
+    selectors: {
+      '&[data-has-notif="true"]': {
+        color: vars.color.textPrimary,
+      },
+    },
+  },
+]);
+
+export const spaceAvatar = style({
+  position: 'relative',
+  width: uiSize('roomAvatar'),
+  height: uiSize('roomAvatar'),
+  flexShrink: 0,
+  marginInlineEnd: '2px',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
 });
 
 export const subspaceToggle = style({

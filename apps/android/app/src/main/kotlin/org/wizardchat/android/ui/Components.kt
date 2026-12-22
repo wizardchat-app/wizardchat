@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -691,4 +692,21 @@ fun Chip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifie
             selectedBorderWidth = 1.dp,
         ),
     )
+}
+
+@Composable
+fun TypeBadge(icon: String, weight: PhWeight = PhWeight.bold, active: Boolean = false, avatar: @Composable () -> Unit) {
+    Box {
+        avatar()
+        Box(
+            Modifier
+                .align(Alignment.BottomEnd)
+                .offset(WZ.Space.space2, WZ.Space.space2)
+                .size(WZ.Space.space7)
+                .clip(CircleShape)
+                .background(theme.bgPrimary)
+                .border(WZ.BorderWidth.thin, if (active) theme.success else theme.border, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) { PhIcon(icon, weight, size = WZ.SizeIcon.xs, tint = if (active) theme.success else theme.textMuted) }
+    }
 }

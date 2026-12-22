@@ -1510,6 +1510,7 @@ export type SyncedSettings = {
   linkPreviews?: string | null;
   markdown?: boolean | null;
   showRoomAvatars?: boolean | null;
+  showSpaceAvatars?: boolean | null;
   mergeHomeAndDms?: boolean | null;
   sortRoomsByActivity?: boolean | null;
   /**

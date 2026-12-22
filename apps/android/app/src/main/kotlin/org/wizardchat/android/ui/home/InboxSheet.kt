@@ -1,7 +1,6 @@
 package org.wizardchat.android.ui.home
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,7 +11,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -48,6 +46,7 @@ import org.wizardchat.android.ui.PhIcon
 import org.wizardchat.android.ui.PhWeight
 import org.wizardchat.android.ui.RowDivider
 import org.wizardchat.android.ui.Spinner
+import org.wizardchat.android.ui.TypeBadge
 import org.wizardchat.android.ui.SheetTopBar
 import org.wizardchat.android.ui.CloseButton
 import org.wizardchat.android.ui.CountBadge
@@ -281,27 +280,20 @@ private fun Empty(text: String, icon: String) {
 /** The room's avatar with the same type badge the room list shows */
 @Composable
 private fun RoomAvatar(room: RoomSummary) {
-    Box {
-        Avatar(room.displayName, room.avatarUrl, WZ.SizeAvatar.md, initial = !room.isDirect, id = room.avatarId)
-        if (!room.isDirect) {
-            Box(
-                Modifier
-                    .align(Alignment.BottomEnd)
-                    .offset(WZ.Space.space2, WZ.Space.space2)
-                    .size(WZ.Space.space7)
-                    .clip(CircleShape)
-                    .background(theme.bgPrimary)
-                    .border(WZ.BorderWidth.thin, theme.border, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                PhIcon(
-                    if (room.isSpace) "stack" else if (room.isVoice) "speaker-high" else "hash-straight",
-                    if (room.isSpace || room.isVoice) PhWeight.regular else PhWeight.bold,
-                    size = WZ.SizeIcon.xs,
-                    tint = theme.textMuted,
-                )
-            }
-        }
+    @Composable
+    fun Picture() = Avatar(
+        room.displayName, room.avatarUrl, WZ.SizeAvatar.md,
+        cornerRadius = if (room.isSpace) WZ.Radius.md else null,
+        initial = !room.isDirect,
+        id = room.avatarId,
+    )
+    if (room.isDirect) {
+        Picture()
+    } else {
+        TypeBadge(
+            if (room.isSpace) "stack" else if (room.isVoice) "speaker-high" else "hash-straight",
+            if (room.isVoice) PhWeight.regular else PhWeight.bold,
+        ) { Picture() }
     }
 }
 

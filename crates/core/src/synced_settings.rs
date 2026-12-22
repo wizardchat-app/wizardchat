@@ -72,6 +72,9 @@ pub struct SyncedSettings {
     pub show_room_avatars: Option<bool>,
     #[cfg_attr(feature = "typegen", specta(optional))]
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub show_space_avatars: Option<bool>,
+    #[cfg_attr(feature = "typegen", specta(optional))]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub merge_home_and_dms: Option<bool>,
     #[cfg_attr(feature = "typegen", specta(optional))]
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -193,6 +196,7 @@ impl SyncedSettings {
             link_previews: one_of("linkPreviews", &["off", "unencrypted", "all"]),
             markdown: bool_of("markdown"),
             show_room_avatars: bool_of("showRoomAvatars"),
+            show_space_avatars: bool_of("showSpaceAvatars"),
             merge_home_and_dms: bool_of("mergeHomeAndDms"),
             sort_rooms_by_activity: bool_of("sortRoomsByActivity"),
             keep_sections_by_activity: bool_of("keepSectionsByActivity"),

@@ -74,6 +74,7 @@ class AppPreferences(context: Context) {
     var prettifyLinks by pref(defaults.getBoolean("prettifyLinks", false), synced = true) { putBoolean("prettifyLinks", it) }
     var themedAppIcon by pref(defaults.getBoolean("themedAppIcon", false), synced = true) { putBoolean("themedAppIcon", it) }
     var showRoomAvatars by pref(defaults.getBoolean("showRoomAvatars", true), synced = true) { putBoolean("showRoomAvatars", it) }
+    var showSpaceAvatars by pref(defaults.getBoolean("showSpaceAvatars", false), synced = true) { putBoolean("showSpaceAvatars", it) }
     var avatarPlaceholder by pref(enumPref("avatarPlaceholder", AvatarPlaceholderStyle.hat), synced = true) {
         putString("avatarPlaceholder", it.name)
     }
@@ -238,6 +239,7 @@ class AppPreferences(context: Context) {
             prettifyLinks = prettifyLinks,
             linkPreviews = linkPreviews.name,
             showRoomAvatars = showRoomAvatars,
+            showSpaceAvatars = showSpaceAvatars,
             avatarPlaceholder = avatarPlaceholder.name,
             mergeHomeAndDms = mergeHomeAndDms,
             sortRoomsByActivity = sortRoomsByActivity,
@@ -286,6 +288,7 @@ class AppPreferences(context: Context) {
             settings.prettifyLinks?.let { if (it != prettifyLinks) prettifyLinks = it }
             settings.linkPreviews?.let { enumOf<LinkPreviews>(it) }?.let { if (it != linkPreviews) linkPreviews = it }
             settings.showRoomAvatars?.let { if (it != showRoomAvatars) showRoomAvatars = it }
+            settings.showSpaceAvatars?.let { if (it != showSpaceAvatars) showSpaceAvatars = it }
             settings.avatarPlaceholder?.let { enumOf<AvatarPlaceholderStyle>(it) }?.let { if (it != avatarPlaceholder) avatarPlaceholder = it }
             settings.mergeHomeAndDms?.let { if (it != mergeHomeAndDms) mergeHomeAndDms = it }
             settings.sortRoomsByActivity?.let { if (it != sortRoomsByActivity) sortRoomsByActivity = it }

@@ -47,6 +47,7 @@ final class AppPreferences: ObservableObject {
     @Published var showProfileChanges: Bool { didSet { save("showProfileChanges", showProfileChanges); syncIfNeeded() } }
     @Published var themedAppIcon: Bool { didSet { save("themedAppIcon", themedAppIcon); syncIfNeeded() } }
     @Published var showRoomAvatars: Bool { didSet { save("showRoomAvatars", showRoomAvatars); syncIfNeeded() } }
+    @Published var showSpaceAvatars: Bool { didSet { save("showSpaceAvatars", showSpaceAvatars); syncIfNeeded() } }
     @Published var showLastMessage: Bool { didSet { save("showLastMessage", showLastMessage); syncIfNeeded() } }
     @Published var mergeHomeAndDms: Bool { didSet { save("mergeHomeAndDms", mergeHomeAndDms); syncIfNeeded() } }
     @Published var sortRoomsByActivity: Bool { didSet { save("sortRoomsByActivity", sortRoomsByActivity); syncIfNeeded() } }
@@ -108,6 +109,7 @@ final class AppPreferences: ObservableObject {
         showProfileChanges = d.object(forKey: "showProfileChanges") as? Bool ?? false
         themedAppIcon = d.bool(forKey: "themedAppIcon")
         showRoomAvatars = d.object(forKey: "showRoomAvatars") as? Bool ?? true
+        showSpaceAvatars = d.bool(forKey: "showSpaceAvatars")
         showLastMessage = d.bool(forKey: "showLastMessage")
         mergeHomeAndDms = d.bool(forKey: "mergeHomeAndDms")
         sortRoomsByActivity = d.bool(forKey: "sortRoomsByActivity")
@@ -249,6 +251,7 @@ final class AppPreferences: ObservableObject {
             prettifyLinks: prettifyLinks,
             linkPreviews: linkPreviews.rawValue,
             showRoomAvatars: showRoomAvatars,
+            showSpaceAvatars: showSpaceAvatars,
             mergeHomeAndDms: mergeHomeAndDms,
             sortRoomsByActivity: sortRoomsByActivity,
             keepSectionsByActivity: keepSectionsByActivity,
@@ -297,6 +300,7 @@ final class AppPreferences: ObservableObject {
         apply(settings.prettifyLinks, to: \.prettifyLinks)
         apply(settings.linkPreviews.flatMap(LinkPreviews.init(rawValue:)), to: \.linkPreviews)
         apply(settings.showRoomAvatars, to: \.showRoomAvatars)
+        apply(settings.showSpaceAvatars, to: \.showSpaceAvatars)
         apply(settings.mergeHomeAndDms, to: \.mergeHomeAndDms)
         apply(settings.sortRoomsByActivity, to: \.sortRoomsByActivity)
         apply(settings.keepSectionsByActivity, to: \.keepSectionsByActivity)

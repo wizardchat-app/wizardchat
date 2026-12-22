@@ -394,20 +394,25 @@ struct RoomListScreen: View {
         let anchors = groups.filter { if case .favourites = $0.kind { false } else { !$0.isSubspace } }.map(\.id)
         let index = anchors.firstIndex(of: group.id)
         let closed = isCollapsed(group) && !reordering
+        let withAvatar = group.isSubspace && prefs.showSpaceAvatars
         HStack(spacing: WZ.Space.space0) {
             HStack(spacing: WZ.Space.space3) {
+                if withAvatar, case .subspace(let space) = group.kind {
+                    spaceIcon(space).padding(.trailing, WZ.Space.space3)
+                }
+                Text(groupTitle(group))
+                    .font(.wizard(withAvatar ? WZ.FontSize.lg : WZ.FontSize.md, .semibold))
+                    .foregroundStyle(withAvatar && group.rooms.contains(where: \.isUnread) ? theme.textPrimary : theme.textSecondary)
+                    .lineLimit(1)
                 Image("ph-caret-right-bold")
                     .font(.system(size: WZ.SizeIcon.xs))
                     .foregroundStyle(theme.textMuted)
                     .rotationEffect(.degrees(closed ? 0 : 90))
                     .frame(width: WZ.SizeIcon.md)
-                Text(groupTitle(group))
-                    .font(.wizard(WZ.FontSize.md, .semibold))
-                    .foregroundStyle(theme.textSecondary)
-                    .lineLimit(1)
                 if closed { collapsedBadge(group) }
                 Spacer(minLength: WZ.Space.space4)
             }
+            .padding(.vertical, withAvatar ? prefs.roomRowPadding : 0)
             .frame(maxWidth: .infinity, minHeight: WZ.SizeControl.sm + WZ.Space.space1, alignment: .leading)
             .contentShape(Rectangle())
             .onTapGesture { if !reordering { toggle(group) } }
@@ -449,6 +454,13 @@ struct RoomListScreen: View {
             }
         }
         .frame(maxWidth: .infinity)
+    }
+
+    private func spaceIcon(_ space: SpaceSection) -> some View {
+        let size = prefs.roomAvatarSize
+        return AvatarView(name: space.name, url: space.avatarUrl, id: space.spaceId, size: size,
+                          cornerRadius: size > WZ.SizeAvatar.md ? WZ.Radius.lg : WZ.Radius.md, initial: true)
+            .typeBadge("stack")
     }
 
     @ViewBuilder
@@ -666,31 +678,21 @@ struct RoomRow: View {
     }
     private var inCall: Bool { !room.callParticipants.isEmpty }
 
-    private func typeIcon(size: CGFloat) -> some View {
-        Icon(room.isVoice ? "speaker-high" : inCall ? "phone" : "hash-straight",
-             room.isVoice || inCall ? .regular : .bold, size: size)
-            .foregroundStyle(inCall ? theme.success : theme.textMuted)
-    }
+    private var typeIcon: String { room.isVoice ? "speaker-high" : inCall ? "phone" : "hash-straight" }
+    private var typeWeight: PhosphorWeight { room.isVoice || inCall ? .regular : .bold }
     private var hasUnread: Bool { room.isUnread }
 
     var body: some View {
         HStack(spacing: WZ.Space.space5) {
             if showsHashIcon {
-                typeIcon(size: avatarSize * 0.45)
+                Icon(typeIcon, typeWeight, size: avatarSize * 0.45)
+                    .foregroundStyle(inCall ? theme.success : theme.textMuted)
                     .frame(width: avatarSize, height: avatarSize)
             } else {
                 AvatarView(name: room.displayName, url: room.avatarUrl, id: room.avatarId, size: avatarSize, initial: !room.isDirect,
                            presenceOf: room.isDirect && !inCall ? room.dmUserId : nil, presenceRing: theme.bgPrimary,
                            presenceSize: WZ.SizeAvatar.md)
-                    .overlay(alignment: .bottomTrailing) {
-                        if !room.isDirect || inCall {
-                            typeIcon(size: WZ.SizeIcon.xs)
-                                .frame(width: WZ.Space.space7, height: WZ.Space.space7)
-                                .background(theme.bgPrimary, in: Circle())
-                                .overlay(Circle().stroke(inCall ? theme.success : theme.border, lineWidth: WZ.BorderWidth.thin))
-                                .offset(x: WZ.Space.space2, y: WZ.Space.space2)
-                        }
-                    }
+                    .typeBadge(!room.isDirect || inCall ? typeIcon : nil, typeWeight, active: inCall)
             }
             VStack(alignment: .leading, spacing: WZ.Space.space2) {
                 Text(room.title)

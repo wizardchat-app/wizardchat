@@ -92,6 +92,7 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
   ['appearance', 'settings.appearance.prettifyLinks'],
   ['appearance', 'settings.appearance.themedAppIcon'],
   ['appearance', 'settings.appearance.showRoomAvatars'],
+  ['appearance', 'settings.appearance.showSpaceAvatars'],
   ['appearance', 'settings.appearance.mergeHomeAndDms'],
   [
     'appearance',

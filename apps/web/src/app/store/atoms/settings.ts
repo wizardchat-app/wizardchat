@@ -66,6 +66,7 @@ export interface Preferences {
   linkPreviews: LinkPreviews;
   markdown: boolean;
   showRoomAvatars: boolean;
+  showSpaceAvatars: boolean;
   showLastMessage: boolean;
   mergeHomeAndDms: boolean;
   sortRoomsByActivity: boolean;
@@ -148,6 +149,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   linkPreviews: 'unencrypted',
   markdown: true,
   showRoomAvatars: true,
+  showSpaceAvatars: false,
   showLastMessage: false,
   mergeHomeAndDms: false,
   sortRoomsByActivity: false,
@@ -204,6 +206,7 @@ export const prettifyLinksAtom = preferenceFieldAtom('prettifyLinks');
 export const linkPreviewsAtom = preferenceFieldAtom('linkPreviews');
 export const markdownAtom = preferenceFieldAtom('markdown');
 export const showRoomAvatarsAtom = preferenceFieldAtom('showRoomAvatars');
+export const showSpaceAvatarsAtom = preferenceFieldAtom('showSpaceAvatars');
 export const showLastMessageAtom = preferenceFieldAtom('showLastMessage');
 export const mergeHomeAndDmsAtom = preferenceFieldAtom('mergeHomeAndDms');
 export const sortRoomsByActivityAtom = preferenceFieldAtom('sortRoomsByActivity');

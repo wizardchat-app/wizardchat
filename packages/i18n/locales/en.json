@@ -1554,6 +1554,7 @@
       "markdown": "Enable Markdown",
       "markdownNote": "Start messages with /plain to send without markdown.",
       "showRoomAvatars": "Show room avatars",
+      "showSpaceAvatars": "Show space avatars",
       "showPresenceDots": "Show status dots",
       "showPresenceDotsNote": "Online, away and offline dots on avatars, including your own.",
       "themeMode": "Mode",

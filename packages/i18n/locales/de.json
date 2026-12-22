@@ -1554,6 +1554,7 @@
       "markdown": "Markdown aktivieren",
       "markdownNote": "Beginne Nachrichten mit /plain, um sie ohne Markdown zu senden.",
       "showRoomAvatars": "Raum-Avatare anzeigen",
+      "showSpaceAvatars": "Space-Avatare anzeigen",
       "showPresenceDots": "Status-Punkte anzeigen",
       "showPresenceDotsNote": "Online-, Abwesend- und Offline-Punkte an Avataren, auch an deinem.",
       "themeMode": "Modus",

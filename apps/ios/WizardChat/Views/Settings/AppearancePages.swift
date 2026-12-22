@@ -150,6 +150,7 @@ struct AppLayoutSettings: View {
 
             SettingsSection(title: "settings.appearance.roomList") {
                 ToggleRow(label: "settings.appearance.showRoomAvatars", isOn: $prefs.showRoomAvatars)
+                ToggleRow(label: "settings.appearance.showSpaceAvatars", isOn: $prefs.showSpaceAvatars)
                 ToggleRow(label: "settings.appearance.showLastMessage", isOn: $prefs.showLastMessage)
                 ToggleRow(label: "settings.appearance.showPresenceDots", note: "settings.appearance.showPresenceDotsNote",
                           isOn: $prefs.showPresenceDots)

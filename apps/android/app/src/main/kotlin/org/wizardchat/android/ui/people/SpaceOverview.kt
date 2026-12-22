@@ -58,6 +58,7 @@ import org.wizardchat.android.ui.GroupedSection
 import org.wizardchat.android.ui.L10n
 import org.wizardchat.android.ui.PhIcon
 import org.wizardchat.android.ui.PhWeight
+import org.wizardchat.android.ui.TypeBadge
 import org.wizardchat.android.ui.RowDivider
 import org.wizardchat.android.ui.WizardSheet
 import org.wizardchat.android.ui.avatarId
@@ -323,14 +324,20 @@ internal fun SpaceOverviewScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
         ) {
-            Avatar(
-                child.name,
-                child.avatarUrl,
-                WZ.SizeAvatar.sm,
-                cornerRadius = if (child.isSpace) WZ.Radius.md else null,
-                initial = true,
-                id = child.id,
-            )
+            val voice = roomList.room(child.id)?.isVoice == true
+            TypeBadge(
+                if (child.isSpace) "stack" else if (voice) "speaker-high" else "hash-straight",
+                if (voice) PhWeight.regular else PhWeight.bold,
+            ) {
+                Avatar(
+                    child.name,
+                    child.avatarUrl,
+                    WZ.SizeAvatar.md,
+                    cornerRadius = if (child.isSpace) WZ.Radius.md else null,
+                    initial = true,
+                    id = child.id,
+                )
+            }
             Column(Modifier.weight(1f)) {
                 Text(child.name, style = wizardFont(WZ.FontSize.lg), color = theme.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 child.topic?.takeIf { it.isNotBlank() }?.let {

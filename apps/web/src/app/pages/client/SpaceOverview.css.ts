@@ -1,5 +1,6 @@
 import { style, keyframes } from '@vanilla-extract/css';
 import { vars } from '@/theme/vars.css';
+import { roomTypeBadge } from './ChatListItem.css';
 
 export const container = style({
   display: 'flex',
@@ -81,6 +82,18 @@ export const spaceActions = style({
   flexShrink: 0,
   alignItems: 'center',
 });
+
+export const badgedAvatar = style({
+  position: 'relative',
+  display: 'inline-flex',
+  flexShrink: 0,
+  marginInlineEnd: '4px',
+});
+
+export const typeBadge = style([
+  roomTypeBadge,
+  { width: '16px', height: '16px', insetInlineEnd: '-5px', bottom: '-5px' },
+]);
 
 export const roomRow = style({
   display: 'flex',
