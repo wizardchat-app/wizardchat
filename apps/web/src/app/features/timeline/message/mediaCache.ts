@@ -81,6 +81,13 @@ export function retainBlobUrl(key: string): () => void {
   };
 }
 
+export function retainCachedBlobUrl(blobUrl: string): (() => void) | null {
+  for (const [key, entry] of blobUrlCache) {
+    if (entry.blobUrl === blobUrl) return retainBlobUrl(key);
+  }
+  return null;
+}
+
 let dbPromise: Promise<IDBDatabase> | null = null;
 let openDbName: string | null = null;
 

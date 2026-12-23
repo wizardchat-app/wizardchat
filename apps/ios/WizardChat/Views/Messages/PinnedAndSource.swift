@@ -6,6 +6,7 @@ struct PinnedMessagesView: View {
     let canPin: Bool
 
     @StateObject private var timeline: TimelineModel
+    @State private var audioPlaybacks = AudioPlaybacks()
     @Environment(\.dismiss) private var dismiss
     @Environment(\.theme) private var theme
 
@@ -41,6 +42,7 @@ struct PinnedMessagesView: View {
                 }
             }
             .listStyle(.plain)
+            .audioPlaybacks(audioPlaybacks)
             .scrollContentBackground(.hidden)
             .background(theme.bgSecondary)
             .overlay {

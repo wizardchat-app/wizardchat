@@ -707,6 +707,8 @@ export function MessageContent({
     if (isVoiceMessage) {
       return (
         <VoiceMessagePlayer
+          entryId={event.id}
+          eventId={event.eventId}
           src={mediaSrc}
           loadSrc={requestFullRes}
           waveform={waveform}
@@ -718,6 +720,8 @@ export function MessageContent({
     const size = typeof media.size === 'number' && media.size >= 0 ? media.size : undefined;
     return (
       <AudioFilePlayer
+        entryId={event.id}
+        eventId={event.eventId}
         src={mediaSrc}
         loadSrc={requestFullRes}
         fileName={fileName}

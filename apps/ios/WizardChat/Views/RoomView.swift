@@ -95,6 +95,7 @@ struct RoomView: View {
     @State private var highlightedId: String?
     @State private var unreadDividerId: String?
     @State private var expandedMemberGroups: Set<String> = []
+    @State private var audioPlaybacks = AudioPlaybacks()
 
     private static let bottomId = "timeline-bottom"
 
@@ -110,6 +111,8 @@ struct RoomView: View {
                 timelineScroll(proxy)
                     .environment(\.mediaViewerActions, viewerActions)
                     .environment(\.mediaTimeline, timeline)
+                    .audioPlaybacks(audioPlaybacks)
+                    .onReceive(timeline.$entries) { audioPlaybacks.stopDeleted(in: $0) }
                     // Flipped (newest first, at the visual bottom), so history and images
                     // loading in above can't move what you're reading. Safe areas are flipped
                     // too, so they're applied by hand: the composer at the visual bottom, the
@@ -1485,7 +1488,7 @@ struct MessageRow: View {
                 if let caption = media.caption { captionText(caption) }
             }
         case .audio(let media, let isVoice, let waveform):
-            AudioMessageView(media: media, isVoice: isVoice, waveform: waveform)
+            AudioMessageView(entry: entry, media: media, isVoice: isVoice, waveform: waveform)
         case .file(let media):
             VStack(alignment: .leading, spacing: WZ.Space.space2) {
                 FileMessageView(media: media).environment(\.theme, cardTheme)
@@ -1507,7 +1510,7 @@ struct MessageRow: View {
                 ForEach(items.filter { if case .image = $0.kind { false } else { true } }) { item in
                     switch item.kind {
                     case .video(let media): VideoMessageView(media: media, entry: item, spoiler: item.mediaSpoiler)
-                    case .audio(let media, let isVoice, let waveform): AudioMessageView(media: media, isVoice: isVoice, waveform: waveform).environment(\.theme, cardTheme)
+                    case .audio(let media, let isVoice, let waveform): AudioMessageView(entry: item, media: media, isVoice: isVoice, waveform: waveform).environment(\.theme, cardTheme)
                     case .file(let media): FileMessageView(media: media).environment(\.theme, cardTheme)
                     default: EmptyView()
                     }

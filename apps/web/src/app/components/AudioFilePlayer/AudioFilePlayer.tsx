@@ -1,17 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
 import { PlayIcon, PauseIcon } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
 import { Tooltip } from '@/app/components/Tooltip';
+import { useAudioPlayback, type AudioSource } from '@/app/hooks/useAudioPlayback';
 import { formatFileSize } from '@/util/format';
 import * as css from './AudioFilePlayer.css';
 import { inlineRatio } from '@/i18n/direction';
 
-interface Props {
-  src: string | null;
-  loadSrc?: () => Promise<string | null>;
+interface Props extends AudioSource {
   fileName: string;
   size?: number;
-  durationMs?: number;
 }
 
 function formatTime(sec: number): string {
@@ -21,97 +18,16 @@ function formatTime(sec: number): string {
   return `${m}:${s.toString().padStart(2, '0')}`;
 }
 
-export function AudioFilePlayer({ src, loadSrc, fileName, size, durationMs }: Props) {
+export function AudioFilePlayer({ fileName, size, ...source }: Props) {
   const { t } = useTranslation();
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const [playing, setPlaying] = useState(false);
-  const [currentTime, setCurrentTime] = useState(0);
-  const [duration, setDuration] = useState<number>(
-    typeof durationMs === 'number' && durationMs > 0 ? durationMs / 1000 : 0
-  );
+  const playback = useAudioPlayback(source);
+  const { playing, loading, currentTime, toggle } = playback;
+  const duration = playback.duration ?? 0;
 
-  const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const playWhenReadyRef = useRef(false);
-  const effectiveSrc = src ?? loadedSrc;
-
-  useEffect(() => {
-    const audio = new Audio();
-    audioRef.current = audio;
-    audio.preload = 'metadata';
-
-    const onMeta = () => {
-      if (isFinite(audio.duration) && audio.duration > 0) setDuration(audio.duration);
-    };
-    const onTime = () => setCurrentTime(audio.currentTime);
-    const onEnd = () => {
-      setPlaying(false);
-      setCurrentTime(0);
-    };
-    const onPlay = () => setPlaying(true);
-    const onPause = () => setPlaying(false);
-
-    audio.addEventListener('loadedmetadata', onMeta);
-    audio.addEventListener('durationchange', onMeta);
-    audio.addEventListener('timeupdate', onTime);
-    audio.addEventListener('ended', onEnd);
-    audio.addEventListener('play', onPlay);
-    audio.addEventListener('pause', onPause);
-    return () => {
-      audio.pause();
-      audio.removeEventListener('loadedmetadata', onMeta);
-      audio.removeEventListener('durationchange', onMeta);
-      audio.removeEventListener('timeupdate', onTime);
-      audio.removeEventListener('ended', onEnd);
-      audio.removeEventListener('play', onPlay);
-      audio.removeEventListener('pause', onPause);
-      audioRef.current = null;
-    };
-  }, []);
-
-  useEffect(() => {
-    const audio = audioRef.current;
-    if (!audio || !effectiveSrc) return;
-    audio.src = effectiveSrc;
-    if (playWhenReadyRef.current) {
-      playWhenReadyRef.current = false;
-      audio.play().catch(() => {});
-    }
-  }, [effectiveSrc]);
-
-  const togglePlay = useCallback(() => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    if (!effectiveSrc) {
-      if (!loadSrc || loading) return;
-      setLoading(true);
-      playWhenReadyRef.current = true;
-      void loadSrc()
-        .then((url) => {
-          if (url) setLoadedSrc(url);
-          else playWhenReadyRef.current = false;
-        })
-        .finally(() => setLoading(false));
-      return;
-    }
-    if (audio.paused) {
-      audio.play();
-    } else {
-      audio.pause();
-    }
-  }, [effectiveSrc, loadSrc, loading]);
-
-  const handleSeek = useCallback(
-    (e: React.MouseEvent<HTMLDivElement>) => {
-      const audio = audioRef.current;
-      if (!audio || duration <= 0) return;
-      const rect = e.currentTarget.getBoundingClientRect();
-      const ratio = inlineRatio(e.clientX, rect);
-      audio.currentTime = ratio * duration;
-      setCurrentTime(audio.currentTime);
-    },
-    [duration]
-  );
+  const handleSeek = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (duration <= 0) return;
+    playback.seek(inlineRatio(e.clientX, e.currentTarget.getBoundingClientRect()) * duration);
+  };
   const progress = duration > 0 ? Math.min(1, currentTime / duration) : 0;
 
   return (
@@ -119,7 +35,7 @@ export function AudioFilePlayer({ src, loadSrc, fileName, size, durationMs }: Pr
       <button
         type="button"
         className={css.playBtn}
-        onClick={togglePlay}
+        onClick={toggle}
         aria-busy={loading}
         aria-label={playing ? t('common.pause') : t('common.play')}
       >

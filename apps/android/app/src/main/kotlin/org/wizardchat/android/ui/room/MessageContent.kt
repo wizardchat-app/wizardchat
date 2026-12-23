@@ -109,6 +109,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import java.io.File
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -121,6 +122,7 @@ import org.wizardchat.android.matrix.ChatEntry
 import org.wizardchat.android.matrix.MediaFailure
 import org.wizardchat.android.matrix.MediaMetadata
 import org.wizardchat.android.matrix.MediaVisibility
+import org.wizardchat.android.matrix.TimelineModel
 import org.wizardchat.android.matrix.avatar
 import org.wizardchat.android.matrix.colorId
 import org.wizardchat.android.matrix.memberProfile
@@ -638,26 +640,43 @@ fun FileMessageView(media: ChatEntry.MediaContent) {
 }
 
 /** Plays one audio file */
-class AudioPlayback {
+class AudioPlayback(private val scope: CoroutineScope) {
     var isPlaying by mutableStateOf(false)
+        private set
+    var isLoading by mutableStateOf(false)
         private set
     var progress by mutableFloatStateOf(0f)
         private set
     private var player: MediaPlayer? = null
+    private var file: File? = null
 
-    fun toggle(file: File) {
+    fun toggle(load: suspend () -> File?) {
         if (isPlaying) {
             pause()
             return
         }
+        if (isLoading) return
+        file?.let { return play(it) }
+        isLoading = true
+        scope.launch {
+            try {
+                file = load()
+            } finally {
+                isLoading = false
+            }
+            file?.let { play(it) }
+        }
+    }
+
+    private fun play(file: File) {
         val player = player ?: runCatching {
             MediaPlayer().apply {
                 setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
                 setDataSource(file.path)
                 prepare()
                 setOnCompletionListener {
-                    this@AudioPlayback.isPlaying = false
                     progress = 0f
+                    this@AudioPlayback.release()
                 }
             }
         }.getOrNull()?.also { player = it } ?: return
@@ -683,15 +702,48 @@ class AudioPlayback {
     }
 }
 
+/** The audio of an open room. It lives here because the lazy timeline drops rows that scroll away. */
+class AudioPlaybacks(private val scope: CoroutineScope) {
+    private val playbacks = mutableMapOf<String, AudioPlayback>()
+
+    fun of(entry: ChatEntry): AudioPlayback {
+        val galleryIndex = entry.id.indexOf('#').let { if (it < 0) "" else entry.id.substring(it) }
+        val key = entry.eventId?.plus(galleryIndex) ?: entry.id
+        // While it was still sending, the message had no event ID
+        return playbacks.getOrPut(key) { playbacks.remove(entry.id) ?: AudioPlayback(scope) }
+    }
+
+    fun stopDeleted(entries: List<ChatEntry>) {
+        if (playbacks.isEmpty()) return
+        val deleted = entries.mapNotNullTo(HashSet()) { e -> e.eventId.takeIf { e.kind is ChatEntry.Kind.Redacted } }
+        playbacks.keys.filter { it.substringBefore('#') in deleted }.forEach { playbacks.remove(it)?.release() }
+    }
+
+    fun release() {
+        playbacks.values.forEach { it.release() }
+        playbacks.clear()
+    }
+}
+
+internal val LocalAudioPlaybacks = compositionLocalOf<AudioPlaybacks?> { null }
+
 @Composable
-fun AudioMessageView(media: ChatEntry.MediaContent, isVoice: Boolean, waveform: List<Float>) {
+internal fun rememberAudioPlaybacks(timeline: TimelineModel): AudioPlaybacks {
+    val scope = rememberCoroutineScope()
+    val playbacks = remember(timeline) { AudioPlaybacks(scope) }
+    DisposableEffect(playbacks) { onDispose { playbacks.release() } }
+    LaunchedEffect(playbacks, timeline.entries) { playbacks.stopDeleted(timeline.entries) }
+    return playbacks
+}
+
+@Composable
+fun AudioMessageView(entry: ChatEntry, media: ChatEntry.MediaContent, isVoice: Boolean, waveform: List<Float>) {
     val loader = LocalMedia.current
     val scope = rememberCoroutineScope()
-    val playback = remember { AudioPlayback() }
-    var file by remember(media.source) { mutableStateOf<File?>(null) }
-    var loading by remember { mutableStateOf(false) }
-    DisposableEffect(playback) { onDispose { playback.release() } }
-    LaunchedEffect(playback.isPlaying) {
+    val own = remember { AudioPlayback(scope) }
+    val playback = LocalAudioPlaybacks.current?.of(entry) ?: own
+    DisposableEffect(own) { onDispose { own.release() } }
+    LaunchedEffect(playback, playback.isPlaying) {
         while (playback.isPlaying && isActive) {
             playback.tick()
             delay(50)
@@ -706,19 +758,12 @@ fun AudioMessageView(media: ChatEntry.MediaContent, isVoice: Boolean, waveform: 
         Box(
             Modifier.size(WZ.Space.space10).clip(CircleShape).background(theme.accent)
                 .messageTap {
-                    scope.launch {
-                        if (file == null && loader != null) {
-                            loading = true
-                            file = runCatching { loader.file(media.source, media.filename) }.getOrNull()
-                            loading = false
-                        }
-                        file?.let { playback.toggle(it) }
-                    }
+                    playback.toggle { runCatching { loader?.file(media.source, media.filename) }.getOrNull() }
                 }
                 .semantics { contentDescription = label },
             contentAlignment = Alignment.Center,
         ) {
-            if (loading) {
+            if (playback.isLoading) {
                 Spinner(size = WZ.SizeIcon.sm, color = theme.textOnAccent)
             } else {
                 PhIcon(if (playback.isPlaying) "pause" else "play", PhWeight.fill, size = WZ.SizeIcon.sm, tint = theme.textOnAccent)

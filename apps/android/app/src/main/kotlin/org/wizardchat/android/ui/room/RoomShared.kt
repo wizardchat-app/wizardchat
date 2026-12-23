@@ -27,6 +27,7 @@ import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -61,6 +62,7 @@ fun PinnedMessagesScreen(room: RoomSummary, client: WizardClient, canPin: Boolea
     val timeline = remember(room.id) { TimelineModel(client, room.id, pinnedOnly = true) }
     DisposableEffect(timeline) { onDispose { timeline.close() } }
     LaunchedEffect(timeline) { timeline.start() }
+    val audioPlaybacks = rememberAudioPlaybacks(timeline)
     val scope = rememberCoroutineScope()
     val messages = timeline.entries
         .filter { it.kind !is ChatEntry.Kind.DateDivider && it.kind !is ChatEntry.Kind.System && it.kind !is ChatEntry.Kind.Call }
@@ -70,34 +72,36 @@ fun PinnedMessagesScreen(room: RoomSummary, client: WizardClient, canPin: Boolea
     Column(Modifier.fillMaxSize().background(theme.bgSecondary)) {
         WizardTopBar(tr("room.header.pinnedMessages"), onBack = onBack)
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalBottomBarInset.current)) {
-                items(messages, key = { it.id }) { entry ->
-                    if (canPin) {
-                        val state = rememberSwipeToDismissBoxState(
-                            confirmValueChange = { value ->
-                                if (value == SwipeToDismissBoxValue.EndToStart) scope.launch { timeline.togglePin(entry) }
-                                false
-                            },
-                        )
-                        SwipeToDismissBox(
-                            state,
-                            enableDismissFromStartToEnd = false,
-                            backgroundContent = {
-                                Row(
-                                    Modifier.fillMaxSize().background(theme.accent).padding(horizontal = WZ.Space.space8),
-                                    horizontalArrangement = Arrangement.End,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(tr("timeline.unpin"), style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold), color = theme.textOnAccent)
+            CompositionLocalProvider(LocalAudioPlaybacks provides audioPlaybacks) {
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalBottomBarInset.current)) {
+                    items(messages, key = { it.id }) { entry ->
+                        if (canPin) {
+                            val state = rememberSwipeToDismissBoxState(
+                                confirmValueChange = { value ->
+                                    if (value == SwipeToDismissBoxValue.EndToStart) scope.launch { timeline.togglePin(entry) }
+                                    false
+                                },
+                            )
+                            SwipeToDismissBox(
+                                state,
+                                enableDismissFromStartToEnd = false,
+                                backgroundContent = {
+                                    Row(
+                                        Modifier.fillMaxSize().background(theme.accent).padding(horizontal = WZ.Space.space8),
+                                        horizontalArrangement = Arrangement.End,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(tr("timeline.unpin"), style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold), color = theme.textOnAccent)
+                                    }
+                                },
+                            ) {
+                                Box(Modifier.background(theme.bgSecondary).padding(vertical = WZ.Space.space2)) {
+                                    MessageRow(entry, isPrivateRoom = room.isDirect)
                                 }
-                            },
-                        ) {
-                            Box(Modifier.background(theme.bgSecondary).padding(vertical = WZ.Space.space2)) {
-                                MessageRow(entry, isPrivateRoom = room.isDirect)
                             }
+                        } else {
+                            Box(Modifier.padding(vertical = WZ.Space.space2)) { MessageRow(entry, isPrivateRoom = room.isDirect) }
                         }
-                    } else {
-                        Box(Modifier.padding(vertical = WZ.Space.space2)) { MessageRow(entry, isPrivateRoom = room.isDirect) }
                     }
                 }
             }

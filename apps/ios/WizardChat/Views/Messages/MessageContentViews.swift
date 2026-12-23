@@ -293,20 +293,35 @@ struct FileMessageView: View {
 @MainActor
 final class AudioPlayback: NSObject, ObservableObject, AVAudioPlayerDelegate {
     @Published var isPlaying = false
+    @Published var isLoading = false
     @Published var progress: Double = 0
     private var player: AVAudioPlayer?
     private var timer: Timer?
+    private var loading: Task<Void, Never>?
 
-    func toggle(url: URL) {
+    func toggle(load: @escaping () async -> URL?) {
         if isPlaying { pause(); return }
-        if player == nil {
+        if player != nil { play(); return }
+        guard !isLoading else { return }
+        isLoading = true
+        loading = Task { [weak self] in
+            let url = await load()
+            guard let self, !Task.isCancelled else { return }
+            isLoading = false
+            guard let url else { return }
             try? AVAudioSession.sharedInstance().setCategory(.playback)
             player = try? AVAudioPlayer(contentsOf: url)
             player?.delegate = self
+            play()
         }
-        player?.play()
+    }
+
+    private func play() {
+        guard let player else { return }
+        player.play()
         isPlaying = true
-        timer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
+        timer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] timer in
+            guard self != nil else { return timer.invalidate() }
             Task { @MainActor in
                 guard let self, let player = self.player, player.duration > 0 else { return }
                 self.progress = player.currentTime / player.duration
@@ -320,6 +335,14 @@ final class AudioPlayback: NSObject, ObservableObject, AVAudioPlayerDelegate {
         timer?.invalidate()
     }
 
+    func stop() {
+        pause()
+        loading?.cancel()
+        isLoading = false
+        player = nil
+        progress = 0
+    }
+
     nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
         Task { @MainActor in
             self.isPlaying = false
@@ -329,23 +352,89 @@ final class AudioPlayback: NSObject, ObservableObject, AVAudioPlayerDelegate {
     }
 }
 
+/// The audio of an open room. It lives here because the lazy timeline drops rows that scroll away.
+@MainActor
+final class AudioPlaybacks {
+    private var playbacks: [String: AudioPlayback] = [:]
+
+    func playback(for entry: ChatEntry) -> AudioPlayback {
+        let galleryIndex = entry.id.firstIndex(of: "#").map { String(entry.id[$0...]) } ?? ""
+        let key = entry.eventId.map { $0 + galleryIndex } ?? entry.id
+        if let playback = playbacks[key] { return playback }
+        // While it was still sending, the message had no event ID
+        let playback = playbacks.removeValue(forKey: entry.id) ?? AudioPlayback()
+        playbacks[key] = playback
+        return playback
+    }
+
+    func stopDeleted(in entries: [ChatEntry]) {
+        guard !playbacks.isEmpty else { return }
+        for entry in entries {
+            guard case .redacted = entry.kind, let eventId = entry.eventId else { continue }
+            for key in playbacks.keys where key == eventId || key.hasPrefix(eventId + "#") {
+                playbacks.removeValue(forKey: key)?.stop()
+            }
+        }
+    }
+
+    func stopAll() {
+        playbacks.values.forEach { $0.stop() }
+        playbacks = [:]
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var audioPlaybacks: AudioPlaybacks?
+}
+
+extension View {
+    func audioPlaybacks(_ playbacks: AudioPlaybacks) -> some View {
+        environment(\.audioPlaybacks, playbacks).background(AudioStopper(playbacks: playbacks))
+    }
+}
+
+/// Stops the audio once the room is gone. SwiftUI can keep a removed view's state alive, and
+/// `onDisappear` also runs when a thread or the settings cover the room.
+private struct AudioStopper: UIViewRepresentable {
+    let playbacks: AudioPlaybacks
+
+    func makeCoordinator() -> AudioPlaybacks { playbacks }
+    func makeUIView(context: Context) -> UIView { UIView() }
+    func updateUIView(_ view: UIView, context: Context) {}
+    static func dismantleUIView(_ view: UIView, coordinator: AudioPlaybacks) { coordinator.stopAll() }
+}
+
 struct AudioMessageView: View {
+    let entry: ChatEntry
+    let media: ChatEntry.MediaContent
+    let isVoice: Bool
+    let waveform: [Float]
+    @Environment(\.audioPlaybacks) private var audioPlaybacks
+    @StateObject private var ownPlayback = AudioPlayback()
+
+    var body: some View {
+        AudioPlayerView(playback: audioPlaybacks?.playback(for: entry) ?? ownPlayback,
+                        media: media, isVoice: isVoice, waveform: waveform)
+    }
+}
+
+private struct AudioPlayerView: View {
+    @ObservedObject var playback: AudioPlayback
     let media: ChatEntry.MediaContent
     let isVoice: Bool
     let waveform: [Float]
     @Environment(\.mediaLoader) private var mediaLoader
     @Environment(\.theme) private var theme
-    @StateObject private var playback = AudioPlayback()
-    @State private var url: URL?
-    @State private var loading = false
 
     var body: some View {
         HStack(spacing: WZ.Space.space4) {
             Button {
-                Task { await toggle() }
+                playback.toggle { [mediaLoader, media] in
+                    try? await mediaLoader?.file(for: media.source, filename: media.filename, mimetype: media.mimetype)
+                }
             } label: {
                 Group {
-                    if loading { ProgressView().tint(theme.textOnAccent) } else {
+                    if playback.isLoading { ProgressView().tint(theme.textOnAccent) } else {
                         Image(playback.isPlaying ? "ph-pause-fill" : "ph-play-fill")
                             .font(.system(size: WZ.SizeIcon.sm, weight: .bold))
                     }
@@ -377,15 +466,6 @@ struct AudioMessageView: View {
         .padding(WZ.Space.space4)
         .padding(.trailing, WZ.Space.space3)
         .background(theme.fill, in: Capsule())
-    }
-
-    private func toggle() async {
-        if url == nil, let mediaLoader {
-            loading = true
-            url = try? await mediaLoader.file(for: media.source, filename: media.filename, mimetype: media.mimetype)
-            loading = false
-        }
-        if let url { playback.toggle(url: url) }
     }
 }
 

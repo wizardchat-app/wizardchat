@@ -420,6 +420,7 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
         }
     }
     LaunchedEffect(timeline) { timeline.start() }
+    val audioPlaybacks = rememberAudioPlaybacks(timeline)
     LaunchedEffect(timeline) {
         val details = runCatching { client.roomDetails(room.id) }.getOrNull()
         if (details?.isEncrypted == false) linkPreviews = LinkPreviewLoader(client)
@@ -575,7 +576,7 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
         showInChat = if (threadRoot == null) { entry -> entry.eventId?.let { notifier.eventToFocus = room.id to it } } else null,
         openAllMedia = { showMedia = true },
     )
-    CompositionLocalProvider(LocalThreadUnreads provides threadUnreads, LocalMediaViewerActions provides viewerActions, LocalMediaTimeline provides timeline) {
+    CompositionLocalProvider(LocalThreadUnreads provides threadUnreads, LocalMediaViewerActions provides viewerActions, LocalMediaTimeline provides timeline, LocalAudioPlaybacks provides audioPlaybacks) {
     val composerOverlay = remember { ComposerOverlay() }
     Box(Modifier.fillMaxSize()) {
     ChatBackground(Modifier.matchParentSize())
@@ -1468,7 +1469,7 @@ private fun MessageContent(entry: ChatEntry, actions: MessageActions?, isPrivate
                 VideoMessageView(kind.media, entry.mediaSpoiler, entry)
                 kind.media.caption?.let { inBubble { CaptionText(it, entry, captionStyle, linkOnAccent, actions?.openProfile, actions?.openRoomLink) } }
             }
-            is ChatEntry.Kind.Audio -> AudioMessageView(kind.media, kind.isVoice, kind.waveform)
+            is ChatEntry.Kind.Audio -> AudioMessageView(entry, kind.media, kind.isVoice, kind.waveform)
             is ChatEntry.Kind.File -> Column(verticalArrangement = Arrangement.spacedBy(WZ.Space.space2)) {
                 inBubble { FileMessageView(kind.media) }
                 kind.media.caption?.let { inBubble { CaptionText(it, entry, captionStyle, linkOnAccent, actions?.openProfile, actions?.openRoomLink) } }
@@ -1493,7 +1494,7 @@ private fun MessageContent(entry: ChatEntry, actions: MessageActions?, isPrivate
                     kind.items.filter { it.kind !is ChatEntry.Kind.Image }.forEach { item ->
                         when (val itemKind = item.kind) {
                             is ChatEntry.Kind.Video -> VideoMessageView(itemKind.media, item.mediaSpoiler, item)
-                            is ChatEntry.Kind.Audio -> inBubble { AudioMessageView(itemKind.media, itemKind.isVoice, itemKind.waveform) }
+                            is ChatEntry.Kind.Audio -> inBubble { AudioMessageView(item, itemKind.media, itemKind.isVoice, itemKind.waveform) }
                             is ChatEntry.Kind.File -> inBubble { FileMessageView(itemKind.media) }
                             else -> {}
                         }

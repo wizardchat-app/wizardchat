@@ -66,6 +66,7 @@ import { RoomMediaViewerProvider } from './message/RoomMediaViewer';
 import { Composer } from './composer';
 import { RoomHeader } from './RoomHeader';
 import { getErrorMessage } from '@/util/error';
+import { AudioPlaybacks, AudioPlaybacksContext } from '@/app/hooks/useAudioPlayback';
 import { ImagePacksProvider } from '@/app/hooks/useImagePacks';
 import * as css from './Timeline.css';
 import { scrollBehavior } from '@/app/hooks/useReducedMotion';
@@ -216,6 +217,16 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
   }, [events]);
   const eventsRef = useRef(entriesById);
   eventsRef.current = entriesById;
+
+  const [audioPlaybacks] = useState(() => new AudioPlaybacks());
+  useEffect(() => () => audioPlaybacks.stopAll(), [audioPlaybacks, roomId]);
+  useEffect(
+    () =>
+      audioPlaybacks.stopDeleted(
+        (id) => optimisticRedactedIds.has(id) || entriesById.get(id)?.content.type === 'redacted'
+      ),
+    [audioPlaybacks, entriesById, optimisticRedactedIds]
+  );
 
   const callActions = useAtomValue(callActionsAtom);
   const callUi = useAtomValue(callUiAtom);
@@ -1162,9 +1173,11 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
                     </div>
                   )}
 
-                  {isSearching
-                    ? filteredItems.map((timelineItem) => renderMessage(timelineItem))
-                    : getItems().map(eventRenderer)}
+                  <AudioPlaybacksContext.Provider value={audioPlaybacks}>
+                    {isSearching
+                      ? filteredItems.map((timelineItem) => renderMessage(timelineItem))
+                      : getItems().map(eventRenderer)}
+                  </AudioPlaybacksContext.Provider>
 
                   {!isSearching && (!liveTimelineLinked || !rangeAtEnd) && (
                     <div ref={observeFrontAnchor} className={css.timelinePlaceholder}>

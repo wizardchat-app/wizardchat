@@ -1,16 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { PlayIcon, PauseIcon } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
 import { vars } from '@/theme/vars.css';
+import { useAudioPlayback, type AudioSource } from '@/app/hooks/useAudioPlayback';
 import { Waveform } from '../Waveform/Waveform';
 import * as css from './VoiceMessagePlayer.css';
 import { inlineRatio } from '@/i18n/direction';
 
-interface Props {
-  src: string | null;
-  loadSrc?: () => Promise<string | null>;
+interface Props extends AudioSource {
   waveform?: number[];
-  durationMs?: number;
 }
 
 function normalizeWaveform(values: number[]): number[] {
@@ -52,22 +50,22 @@ async function extractWaveform(src: string, bars = 60): Promise<number[]> {
   return result;
 }
 
-export function VoiceMessagePlayer({ src, loadSrc, waveform: waveformProp, durationMs }: Props) {
+export function VoiceMessagePlayer({ waveform: waveformProp, ...source }: Props) {
   const { t } = useTranslation();
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const [playing, setPlaying] = useState(false);
-  const [currentTime, setCurrentTime] = useState(0);
-  const [duration, setDuration] = useState<number | null>(
-    typeof durationMs === 'number' && durationMs > 0 ? durationMs / 1000 : null
-  );
+  const {
+    src: loadedSrc,
+    playing,
+    loading,
+    currentTime,
+    duration,
+    toggle,
+    seek,
+  } = useAudioPlayback(source);
   const [waveformData, setWaveformData] = useState<number[]>(() =>
     waveformProp && waveformProp.length > 0 ? normalizeWaveform(waveformProp) : []
   );
   const progress = duration && duration > 0 ? currentTime / duration : 0;
-  const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const playWhenReadyRef = useRef(false);
-  const effectiveSrc = src ?? loadedSrc;
+  const effectiveSrc = source.src ?? loadedSrc;
 
   useEffect(() => {
     if (waveformProp && waveformProp.length > 0) {
@@ -84,80 +82,10 @@ export function VoiceMessagePlayer({ src, loadSrc, waveform: waveformProp, durat
     };
   }, [effectiveSrc, waveformProp]);
 
-  useEffect(() => {
-    const audio = new Audio();
-    audioRef.current = audio;
-    audio.preload = 'metadata';
-
-    const onMeta = () => setDuration(audio.duration);
-    const onTime = () => setCurrentTime(audio.currentTime);
-    const onEnd = () => {
-      setPlaying(false);
-      setCurrentTime(0);
-    };
-    const onPlay = () => setPlaying(true);
-    const onPause = () => setPlaying(false);
-
-    audio.addEventListener('loadedmetadata', onMeta);
-    audio.addEventListener('timeupdate', onTime);
-    audio.addEventListener('ended', onEnd);
-    audio.addEventListener('play', onPlay);
-    audio.addEventListener('pause', onPause);
-
-    return () => {
-      audio.pause();
-      audio.removeEventListener('loadedmetadata', onMeta);
-      audio.removeEventListener('timeupdate', onTime);
-      audio.removeEventListener('ended', onEnd);
-      audio.removeEventListener('play', onPlay);
-      audio.removeEventListener('pause', onPause);
-      audioRef.current = null;
-    };
-  }, []);
-
-  useEffect(() => {
-    const audio = audioRef.current;
-    if (!audio || !effectiveSrc) return;
-    audio.src = effectiveSrc;
-    if (playWhenReadyRef.current) {
-      playWhenReadyRef.current = false;
-      audio.play().catch(() => {});
-    }
-  }, [effectiveSrc]);
-
-  const togglePlay = useCallback(() => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    if (!effectiveSrc) {
-      if (!loadSrc || loading) return;
-      setLoading(true);
-      playWhenReadyRef.current = true;
-      void loadSrc()
-        .then((url) => {
-          if (url) setLoadedSrc(url);
-          else playWhenReadyRef.current = false;
-        })
-        .finally(() => setLoading(false));
-      return;
-    }
-    if (audio.paused) {
-      audio.play();
-    } else {
-      audio.pause();
-    }
-  }, [effectiveSrc, loadSrc, loading]);
-
-  const handleWaveformClick = useCallback(
-    (e: React.MouseEvent<HTMLDivElement>) => {
-      const audio = audioRef.current;
-      if (!audio || !duration || duration <= 0) return;
-      const rect = e.currentTarget.getBoundingClientRect();
-      const ratio = inlineRatio(e.clientX, rect);
-      audio.currentTime = ratio * duration;
-      setCurrentTime(audio.currentTime);
-    },
-    [duration]
-  );
+  const handleWaveformClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!duration || duration <= 0) return;
+    seek(inlineRatio(e.clientX, e.currentTarget.getBoundingClientRect()) * duration);
+  };
 
   const remaining = duration !== null ? duration - currentTime : 0;
 
@@ -166,7 +94,7 @@ export function VoiceMessagePlayer({ src, loadSrc, waveform: waveformProp, durat
       <button
         type="button"
         className={css.playBtn}
-        onClick={togglePlay}
+        onClick={toggle}
         aria-busy={loading}
         aria-label={playing ? t('common.pause') : t('common.play')}
       >
