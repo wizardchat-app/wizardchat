@@ -274,7 +274,7 @@ export function useComposer({
   }, [replyTo, editor]);
 
   useEffect(() => {
-    if (!mentionInsert) return;
+    if (mentionInsert?.composerKey !== draftKey) return;
     const mentionNode: MentionElement = {
       type: 'mention',
       userId: mentionInsert.userId,
@@ -286,7 +286,7 @@ export function useComposer({
     Transforms.move(editor, { unit: 'offset' });
     Transforms.insertText(editor, ' ');
     setMentionInsert(null);
-  }, [mentionInsert, editor, setMentionInsert]);
+  }, [mentionInsert, draftKey, editor, setMentionInsert]);
 
   const handleEditorChange = useCallback(
     (value: Descendant[]) => {

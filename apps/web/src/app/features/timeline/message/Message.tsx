@@ -100,6 +100,7 @@ import { ReadReceiptsPopover, useReadReceiptsPopover } from './readReceiptsPopov
 import {
   editMessageAtom,
   userProfileAtom,
+  composerDraftKey,
   mentionInsertAtom,
   developerModeAtom,
   hiddenMediaAtom,
@@ -162,6 +163,7 @@ export interface MessageProps {
   onResend?: (event: MatrixEvent) => void;
   onCancel?: (event: MatrixEvent) => void;
   onJumpToEvent?: (eventId: string) => void;
+  threadId?: string;
   hideReplyQuote?: boolean;
   hideThreadBadge?: boolean;
   isHovered: boolean;
@@ -207,6 +209,7 @@ export const Message = memo(function Message({
   onCancel,
   onJumpToEvent,
   onThreadClick,
+  threadId,
   hideReplyQuote = false,
   hideThreadBadge = false,
   isHovered,
@@ -260,8 +263,13 @@ export const Message = memo(function Message({
 
   const handleNameClick = useCallback(() => {
     const name = personaAccountName ?? senderName;
-    setMentionInsert({ text: `@${name} `, displayName: name, userId: senderId });
-  }, [personaAccountName, senderName, senderId, setMentionInsert]);
+    setMentionInsert({
+      composerKey: composerDraftKey(roomId, threadId),
+      text: `@${name} `,
+      displayName: name,
+      userId: senderId,
+    });
+  }, [roomId, threadId, personaAccountName, senderName, senderId, setMentionInsert]);
 
   const handleOpenProfile = useCallback(
     (e: React.MouseEvent) => {
