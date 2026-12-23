@@ -326,7 +326,7 @@ struct MainTabView: View {
     }
 
     private var railShowsConnectionBanner: Bool {
-        guard rail.panel == .chat, let route = rail.path.last ?? rail.room else { return rail.panel == .list }
+        guard rail.settledPanel == .chat, let route = rail.path.last ?? rail.room else { return rail.settledPanel == .list }
         switch route {
         case .chat, .thread: return false
         case .room(let id): return roomList.room(id: id)?.isVoice ?? true

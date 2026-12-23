@@ -56,9 +56,7 @@ struct RoomView: View {
 
     /// Space above the oldest message: the list starts at the top of the window, so it's
     /// where the navigation bar ends.
-    private func visualTopMargin(_ outer: GeometryProxy) -> CGFloat {
-        max(outer.frame(in: .global).minY, 0)
-    }
+    @State private var visualTopMargin: CGFloat = 0
     @State private var replyTo: ChatEntry?
     @State private var editing: ChatEntry?
     @State private var reactingTo: ChatEntry?
@@ -107,7 +105,7 @@ struct RoomView: View {
     }
 
     var body: some View {
-        GeometryReader { outer in
+        GeometryReader { _ in
             ScrollViewReader { proxy in
                 timelineScroll(proxy)
                     .environment(\.mediaViewerActions, viewerActions)
@@ -118,13 +116,13 @@ struct RoomView: View {
                     // navigation bar at the visual top.
                     // Measured on screen (the keyboard moves the composer, not the list).
                     .modifier(PickerLiftMargin(lift: pickerLift, margin: visualBottomMargin))
-                    .contentMargins(.bottom, visualTopMargin(outer) + 8, for: .scrollContent)
-                    .contentMargins(.bottom, visualTopMargin(outer), for: .scrollIndicators)
+                    .contentMargins(.bottom, visualTopMargin + 8, for: .scrollContent)
+                    .contentMargins(.bottom, visualTopMargin, for: .scrollIndicators)
                     .hidingScrollEdgeEffects()
                     .flippedVertically()
                     .overlay(alignment: .top) {
                         BlurredBar()
-                            .frame(height: visualTopMargin(outer))
+                            .frame(height: visualTopMargin)
                             .allowsHitTesting(false)
                     }
                     .ignoresSafeArea(.container, edges: .vertical)
@@ -174,6 +172,7 @@ struct RoomView: View {
                         positioned = true
                         Task {
                             await openAtFirstUnread(proxy)
+                            railRoom?.ready()
                             if !hiddenNow { await timeline.markAsRead(sendReceipts: prefs.sendReadReceipts) }
                         }
                     }
@@ -209,6 +208,7 @@ struct RoomView: View {
                     }
             }
         }
+        .onGeometryChange(for: CGFloat.self) { max($0.frame(in: .global).minY, 0) } action: { visualTopMargin = $0 }
         .safeAreaInset(edge: .bottom, spacing: WZ.Space.space0) {
             VStack(spacing: WZ.Space.space2) {
                 if threadRoot != nil, timeline.reachedStart, timeline.entries.filter(\.isContent).count <= 1 {

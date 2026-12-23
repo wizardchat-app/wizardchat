@@ -94,6 +94,7 @@ final class RoomListModel: ObservableObject {
     private var rooms: [RoomSummary] = []
     private var subscriptions: [Subscription] = []
     private var graphTask: Task<Void, Never>?
+    private var heldDiffs: [ListDiff<RoomSummary>]?
     private var roomsReceived = false
     private var spacesReceived = false
     private var dataLoaded = false
@@ -364,7 +365,20 @@ final class RoomListModel: ObservableObject {
         favouriteOrder = orders
     }
 
+    func holdUpdates(_ hold: Bool) {
+        if hold {
+            heldDiffs = heldDiffs ?? []
+        } else if let diffs = heldDiffs {
+            heldDiffs = nil
+            if !diffs.isEmpty { apply(diffs) }
+        }
+    }
+
     private func apply(_ diffs: [ListDiff<RoomSummary>]) {
+        guard heldDiffs == nil else {
+            heldDiffs?.append(contentsOf: diffs)
+            return
+        }
         diffs.forEach { $0.apply(to: &rooms) }
         joinedRooms = rooms.filter { !$0.isInvite && !$0.isKnocked }
         knockedRoomIds = Set(rooms.filter(\.isKnocked).map(\.id))
@@ -386,7 +400,7 @@ final class RoomListModel: ObservableObject {
             try? await Task.sleep(for: delay)
             guard let self, !Task.isCancelled else { return }
             defer {
-                if self.roomsReceived && self.spacesReceived && (self.dataLoaded || !self.rooms.isEmpty) {
+                if !self.isLoaded && self.roomsReceived && self.spacesReceived && (self.dataLoaded || !self.rooms.isEmpty) {
                     self.isLoaded = true
                 }
             }
@@ -397,13 +411,15 @@ final class RoomListModel: ObservableObject {
                     descendants(of: child, seen: &seen)
                 }
             }
-            self.spaceRooms = Dictionary(uniqueKeysWithValues: self.spaces.map { space in
+            let spaceRooms = Dictionary(uniqueKeysWithValues: self.spaces.map { space in
                 var seen = Set<String>()
                 descendants(of: space.id, seen: &seen)
                 return (space.id, seen)
             })
+            if spaceRooms != self.spaceRooms { self.spaceRooms = spaceRooms }
             guard let sections = try? await self.client.spaceSections(spaceIds: self.spaces.map(\.id)), !Task.isCancelled else { return }
-            self.spaceSections = Dictionary(sections.map { ($0.spaceId, $0.sections) }, uniquingKeysWith: { a, _ in a })
+            let spaceSections = Dictionary(sections.map { ($0.spaceId, $0.sections) }, uniquingKeysWith: { a, _ in a })
+            if spaceSections != self.spaceSections { self.spaceSections = spaceSections }
         }
     }
 }

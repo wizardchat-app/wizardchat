@@ -12,7 +12,11 @@ final class RailNavigator {
         didSet { UserDefaults.standard.set(roomId, forKey: "rail.room") }
     }
     var path: [Route] = []
-    var panel: RailPanel = RailNavigator.savedRoom == nil ? .list : .chat
+    private(set) var panel: RailPanel = RailNavigator.savedRoom == nil ? .list : .chat
+    private(set) var settledPanel: RailPanel = RailNavigator.savedRoom == nil ? .list : .chat
+    var drag: CGFloat = 0
+    @ObservationIgnored var onSliding: ((Bool) -> Void)?
+    @ObservationIgnored private var pendingOpen: Task<Void, Never>?
     private(set) var restoredId = UserDefaults.standard.string(forKey: "rail.room")
 
     var roomId: String? {
@@ -24,15 +28,59 @@ final class RailNavigator {
 
     func open(_ route: Route) {
         restoredId = nil
-        if route != room {
-            room = route
-            path = []
+        guard route != room else { return slide(to: .chat) }
+        room = route
+        path = []
+        guard panel == .list else { return slide(to: .chat) }
+        // Building the room blocks the main thread, so it slides in once its messages are there
+        pendingOpen?.cancel()
+        pendingOpen = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(300))
+            if !Task.isCancelled { self?.slide(to: .chat) }
         }
-        withAnimation(.snappy(duration: WZ.MotionDuration.slow)) { panel = .chat }
+    }
+
+    func roomReady() {
+        if pendingOpen != nil { slide(to: .chat) }
     }
 
     func show(_ next: RailPanel) {
-        withAnimation(.snappy(duration: WZ.MotionDuration.slow)) { panel = room == nil ? .list : next }
+        slide(to: next)
+    }
+
+    func offset(width: CGFloat) -> CGFloat {
+        guard roomId != nil else { return width }
+        return min(max(rest(panel, width: width) + drag, panel == .members ? -width : 0), width)
+    }
+
+    func settle(velocity: CGFloat, width: CGFloat) {
+        let current = offset(width: width)
+        let projected = current + velocity * 0.15
+        let target: RailPanel = projected > width / 2 ? .list : projected < -width / 2 && panel == .members ? .members : .chat
+        let distance = rest(target, width: width) - current
+        slide(to: target, velocity: abs(distance) < 1 ? 0 : min(max(velocity / distance, 0), 12))
+    }
+
+    private func rest(_ panel: RailPanel, width: CGFloat) -> CGFloat {
+        switch panel {
+        case .list: width
+        case .chat: 0
+        case .members: -width
+        }
+    }
+
+    private func slide(to next: RailPanel, velocity: CGFloat = 0) {
+        pendingOpen?.cancel()
+        pendingOpen = nil
+        onSliding?(true)
+        withAnimation(.interpolatingSpring(duration: WZ.MotionDuration.slow, bounce: 0, initialVelocity: velocity), completionCriteria: .removed) {
+            drag = 0
+            panel = room == nil ? .list : next
+        } completion: { [self] in
+            guard drag == 0 else { return }
+            onSliding?(false)
+            if settledPanel != panel { settledPanel = panel }
+        }
     }
 
     private static func key(_ selection: SidebarSelection) -> String {
@@ -101,6 +149,7 @@ struct RouteLink<Label: View>: View {
 
 struct RailRoomActions {
     let showList: () -> Void
+    let ready: () -> Void
 }
 
 private struct RailRoomActionsKey: EnvironmentKey {
@@ -131,7 +180,6 @@ struct RailLayout<RoomContent: View>: View {
     @EnvironmentObject private var prefs: AppPreferences
     @Environment(\.theme) private var theme
     @Environment(\.horizontalSizeClass) private var sizeClass
-    @State private var drag: CGFloat = 0
     @State private var showSettings = false
     @State private var showProfile = false
     @State private var settingsAfterProfile = false
@@ -149,6 +197,7 @@ struct RailLayout<RoomContent: View>: View {
         }
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { safeBottom = $0 }
         .background(theme.bgSecondary.ignoresSafeArea())
+        .onAppear { nav.onSliding = { [weak roomList] in roomList?.holdUpdates($0) } }
         .fullScreenCover(isPresented: $showSettings) { SettingsView().preferredColorScheme(theme.colorScheme) }
         .fullScreenCover(isPresented: $showSearch) { RailSearchView(roomList: roomList, onRoute: onRoute) }
         .sheet(isPresented: $showProfile, onDismiss: {
@@ -170,31 +219,22 @@ struct RailLayout<RoomContent: View>: View {
     }
 
     private func compact(width: CGFloat) -> some View {
-        let base: CGFloat = switch nav.panel {
-        case .list: width
-        case .chat: 0
-        case .members: -width
-        }
-        let offset = nav.roomId == nil ? width : min(max(base + drag, nav.panel == .members ? -width : 0), width)
-        return ZStack(alignment: .leading) {
+        ZStack(alignment: .leading) {
             navigationPane
-                .opacity(offset < 0 ? 0 : 1)
+                .modifier(RailSlide(nav: nav, pane: .list, width: width))
             if let roomId = nav.roomId {
                 membersPane(roomId)
-                    .opacity(offset < 0 ? 1 : 0)
+                    .modifier(RailSlide(nav: nav, pane: .members, width: width))
                 roomPane
-                    .mask { RoundedRectangle(cornerRadius: offset == 0 ? 0 : WZ.Radius.xl).ignoresSafeArea() }
-                    .shadow(color: .black.opacity(offset == 0 ? 0 : 0.25), radius: WZ.Space.space6)
-                    .offset(x: offset)
-                    .allowsHitTesting(nav.panel == .chat)
-                    .environment(\.roomHidden, nav.panel != .chat)
+                    .environment(\.roomHidden, nav.settledPanel != .chat)
                     .environment(\.replySwipesLeft, true)
+                    .modifier(RailSlide(nav: nav, pane: .chat, width: width))
             }
         }
         .gesture(RailPanGesture(
             canBegin: { _, velocity in canPan(velocity: velocity) },
-            onChange: { drag = $0 },
-            onEnd: { translation, velocity in settle(translation: translation, velocity: velocity, travel: width) }
+            onChange: { nav.drag = $0 },
+            onEnd: { _, velocity in nav.settle(velocity: velocity, width: width) }
         ))
     }
 
@@ -258,7 +298,7 @@ struct RailLayout<RoomContent: View>: View {
             .navigationDestination(for: Route.self) { roomContent($0).environment(\.railRoom, nil) }
         }
         .id(nav.room)
-        .environment(\.railRoom, RailRoomActions(showList: { nav.show(.list) }))
+        .environment(\.railRoom, RailRoomActions(showList: { nav.show(.list) }, ready: { nav.roomReady() }))
     }
 
     private func membersPane(_ roomId: String) -> some View {
@@ -283,18 +323,30 @@ struct RailLayout<RoomContent: View>: View {
         case .chat: velocity.x > 0 && nav.path.isEmpty
         }
     }
+}
 
-    private func settle(translation: CGFloat, velocity: CGFloat, travel: CGFloat) {
-        let base: CGFloat = switch nav.panel {
-        case .list: travel
-        case .chat: 0
-        case .members: -travel
-        }
-        let projected = base + translation + velocity * 0.15
-        let target: RailPanel = projected > travel / 2 ? .list : projected < -travel / 2 && nav.panel == .members ? .members : .chat
-        withAnimation(.snappy(duration: WZ.MotionDuration.slow)) {
-            drag = 0
-            nav.panel = target
+private struct RailSlide: ViewModifier {
+    let nav: RailNavigator
+    let pane: RailPanel
+    let width: CGFloat
+    @Environment(\.theme) private var theme
+
+    func body(content: Content) -> some View {
+        let offset = nav.offset(width: width)
+        switch pane {
+        case .list: content.opacity(offset < 0 ? 0 : 1)
+        case .members: content.opacity(offset < 0 ? 1 : 0)
+        case .chat:
+            let shape = RoundedRectangle(cornerRadius: offset == 0 ? 0 : WZ.Radius.xl)
+            content
+                .mask { shape.ignoresSafeArea() }
+                .background {
+                    shape.fill(theme.bgSecondary)
+                        .shadow(color: .black.opacity(offset == 0 ? 0 : 0.25), radius: WZ.Space.space6)
+                        .ignoresSafeArea()
+                }
+                .offset(x: offset)
+                .allowsHitTesting(nav.panel == .chat)
         }
     }
 }
