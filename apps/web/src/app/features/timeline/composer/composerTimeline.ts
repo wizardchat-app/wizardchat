@@ -1,5 +1,14 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import type { RoomTimeline, TimelineKind, WizardClient } from '@wizardchat/core';
+import { openingTimeline } from '@/core/hooks';
 
 export interface ComposerTimeline {
   roomId: string;
@@ -24,7 +33,8 @@ export function useSendTimeline(
   const external = provided !== undefined;
   const ownRef = useRef<{ key: string; promise: Promise<RoomTimeline> } | null>(null);
   const [own, setOwn] = useState<{ key: string; timeline: RoomTimeline } | null>(null);
-  const waitersRef = useRef<((timeline: RoomTimeline) => void)[]>([]);
+  const providedRef = useRef(provided);
+  const openingRef = useRef<Promise<RoomTimeline> | null>(null);
 
   const ensureOwn = useCallback(() => {
     if (ownRef.current?.key === key) return ownRef.current.promise;
@@ -46,17 +56,19 @@ export function useSendTimeline(
     if (!external && eager) void ensureOwn().catch(() => {});
   }, [external, eager, ensureOwn]);
 
-  useEffect(() => {
-    if (provided) waitersRef.current.splice(0).forEach((resolve) => resolve(provided));
+  useLayoutEffect(() => {
+    providedRef.current = provided;
   }, [provided]);
 
+  // Uploads keep calling this after the room has loaded or was left, so it can't depend on `provided`
   const getTimeline = useCallback((): Promise<RoomTimeline> => {
-    if (provided) return Promise.resolve(provided);
-    if (provided === null) {
-      return new Promise((resolve) => waitersRef.current.push(resolve));
+    if (providedRef.current) return Promise.resolve(providedRef.current);
+    if (providedRef.current === null) {
+      openingRef.current = openingTimeline(client, roomId) ?? openingRef.current;
+      if (openingRef.current) return openingRef.current;
     }
     return ensureOwn();
-  }, [provided, ensureOwn]);
+  }, [client, roomId, ensureOwn]);
 
   const timeline = external ? (provided ?? null) : own?.key === key ? own.timeline : null;
   return { timeline, getTimeline };

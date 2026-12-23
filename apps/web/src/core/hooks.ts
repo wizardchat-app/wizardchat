@@ -12,6 +12,24 @@ import { applyDiffs } from './listDiff';
 const PAGE = 30;
 const MAIN: TimelineKind = { type: 'main' };
 
+const opening = new WeakMap<WizardClient, Map<string, Promise<RoomTimeline>>>();
+
+export function openingTimeline(
+  client: WizardClient,
+  roomId: string
+): Promise<RoomTimeline> | undefined {
+  return opening.get(client)?.get(roomId);
+}
+
+function trackOpening(client: WizardClient, roomId: string, promise: Promise<RoomTimeline>) {
+  const rooms = opening.get(client) ?? new Map<string, Promise<RoomTimeline>>();
+  opening.set(client, rooms);
+  rooms.set(roomId, promise);
+  return () => {
+    if (rooms.get(roomId) === promise) rooms.delete(roomId);
+  };
+}
+
 /** The live timeline of a room (or one of its threads, or its pinned messages) */
 export function useTimeline(
   client: WizardClient,
@@ -41,16 +59,23 @@ export function useTimeline(
     setOpenAt(null);
     if (!enabled) return;
     const parsed = JSON.parse(kindKey) as TimelineKind;
-    void client.timelineOf(roomId, parsed).then(async (timeline) => {
-      if (cancelled) return;
+    const promise = client.timelineOf(roomId, parsed);
+    const opened =
+      parsed.type === 'main' || parsed.type === 'unread'
+        ? trackOpening(client, roomId, promise)
+        : () => {};
+    promise.catch(opened);
+    void promise.then(async (timeline) => {
+      if (cancelled) return opened();
       if (displayRef.current) {
         await timeline
           .setDisplay(JSON.parse(displayRef.current) as TimelineDisplay)
           .catch(() => undefined);
-        if (cancelled) return;
+        if (cancelled) return opened();
       }
       timelineRef.current = timeline;
       setTimeline(timeline);
+      opened();
       subscription =
         parsed.type === 'unread'
           ? timeline.watchShown((update) => {
