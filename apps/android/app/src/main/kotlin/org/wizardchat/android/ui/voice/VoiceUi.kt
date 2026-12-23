@@ -153,6 +153,7 @@ fun SwitchCallDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
 fun CallControls(
     onOpenChat: (() -> Unit)? = null,
     onInteraction: () -> Unit = {},
+    onBusy: (Boolean) -> Unit = {},
     watchFocused: Boolean = false,
     onFocusWatch: () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -162,6 +163,12 @@ fun CallControls(
     var showMenu by remember { mutableStateOf(false) }
     var showWatchSheet by remember { mutableStateOf(false) }
     var showSoundboard by remember { mutableStateOf(false) }
+    var showRoutes by remember { mutableStateOf(false) }
+    val busy = showMenu || showWatchSheet || showSoundboard || showRoutes
+    DisposableEffect(busy) {
+        onBusy(busy)
+        onDispose { onBusy(false) }
+    }
     val moreHighlighted = calls.handRaised || calls.screenSharing
     val watch = calls.watch
     val watchState = watch?.state
@@ -195,7 +202,6 @@ fun CallControls(
             }
         }
         Box {
-            var showRoutes by remember { mutableStateOf(false) }
             val routes = rememberAudioRoutes()
             Control(
                 if (calls.deafened) "speaker-slash" else "speaker-high",

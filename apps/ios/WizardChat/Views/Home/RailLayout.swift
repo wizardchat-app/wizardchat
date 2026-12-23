@@ -180,6 +180,7 @@ struct RailLayout<RoomContent: View>: View {
     @EnvironmentObject private var prefs: AppPreferences
     @Environment(\.theme) private var theme
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.verticalSizeClass) private var heightClass
     @State private var showSettings = false
     @State private var showProfile = false
     @State private var settingsAfterProfile = false
@@ -189,7 +190,7 @@ struct RailLayout<RoomContent: View>: View {
 
     var body: some View {
         GeometryReader { geo in
-            if sizeClass == .regular {
+            if sizeClass == .regular, heightClass != .compact {
                 regular(width: geo.size.width)
             } else {
                 compact(width: geo.size.width)

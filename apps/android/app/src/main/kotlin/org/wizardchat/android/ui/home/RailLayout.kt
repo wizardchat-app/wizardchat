@@ -63,6 +63,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import org.wizardchat.android.matrix.displayName
+import org.wizardchat.android.ui.voice.ScreenRotation
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.graphicsLayer
@@ -296,7 +297,7 @@ fun RailLayout(
 
     BoxWithConstraints(Modifier.fillMaxSize().background(theme.bgSecondary)) {
         val available = maxWidth
-        if (available >= 840.dp) {
+        if (available >= 840.dp && !ScreenRotation.watching) {
             Row(Modifier.fillMaxSize()) {
                 navigationPane(Modifier.width(minOf(WZ.Size.panel + railWidth, available * 0.45f)))
                 Box(Modifier.weight(1f).fillMaxHeight().background(theme.bgPrimary)) {

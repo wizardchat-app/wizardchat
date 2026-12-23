@@ -23,7 +23,7 @@ struct VoiceRoomView: View {
     var body: some View {
         VStack(spacing: WZ.Space.space0) {
             if inThisCall, !leftCall {
-                InCallView(room: room, onOpenChat: onOpenChat, onShowSettings: { showSettings = true })
+                InCallView(room: room, onOpenChat: onOpenChat, onShowSettings: { showSettings = true }, settingsOpen: showSettings)
             } else {
                 Spacer()
             }
@@ -79,6 +79,7 @@ struct VoiceRoomView: View {
 
 struct CallControls: View {
     var onOpenChat: (() -> Void)?
+    var onSheet: (Bool) -> Void = { _ in }
     @EnvironmentObject private var calls: CallManager
     @EnvironmentObject private var prefs: AppPreferences
     @Environment(\.theme) private var theme
@@ -109,6 +110,7 @@ struct CallControls: View {
             if let watch = calls.watch { WatchTogetherStartSheet(watch: watch) { startedWatch = true } }
         }
         .sheet(isPresented: $showSoundboard) { SoundboardSheet() }
+        .onChange(of: showWatchSheet || showSoundboard) { _, open in onSheet(open) }
         .onChange(of: calls.soundboardAllowed) { _, allowed in if !allowed { showSoundboard = false } }
         .task { await calls.refreshSoundboardAllowed() }
     }

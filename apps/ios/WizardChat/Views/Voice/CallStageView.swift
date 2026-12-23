@@ -43,10 +43,14 @@ struct InCallView: View {
     var onMinimize: (() -> Void)?
     var onOpenChat: (() -> Void)?
     var onShowSettings: (() -> Void)?
+    var settingsOpen = false
 
     @EnvironmentObject private var prefs: AppPreferences
     @EnvironmentObject private var calls: CallManager
     @Environment(\.theme) private var theme
+    @Environment(\.roomHidden) private var roomHidden
+    @Environment(\.verticalSizeClass) private var heightClass
+    @ObservedObject private var rotation = ScreenRotation.shared
     @State private var pinned: String?
     @State private var preferred: StageLayout?
     @State private var lastSpeaker: String?
@@ -60,6 +64,7 @@ struct InCallView: View {
     @State private var controlsHeight: CGFloat = 0
     @State private var volumeFor: CallParticipantInfo?
     @State private var streamVolumeFor: CallParticipantInfo?
+    @State private var controlsSheetOpen = false
 
     private static let gap = WZ.Space.space4
     private static let autoHide = Duration.seconds(5)
@@ -134,7 +139,10 @@ struct InCallView: View {
         let watchFocused = layout == .spotlight && focused == .watch
         let showMini = watchActive && !watchFocused && (layout == .grid || layout == .spotlight)
         let mainHasVideo = layout == .oneOnOne && (swapped ? local?.cameraTrack : others.first?.cameraTrack) != nil
-        let canHide = mainHasVideo
+        let watchingScreen = layout == .spotlight && !roomHidden && isWatchedScreen(focused)
+        let fullscreen = watchingScreen && (rotation.expanded || heightClass == .compact)
+        let covered = settingsOpen || controlsSheetOpen || volumeFor != nil || streamVolumeFor != nil || watch?.queueOpen == true
+        let canHide = mainHasVideo || fullscreen
         let showToggle = (layout == .grid || layout == .spotlight) && tiles.count > 1
         let speaker = others.first(where: \.speaking)?.identity
         let hasStage = tiles.contains(where: \.isStage)
@@ -147,7 +155,7 @@ struct InCallView: View {
             ZStack {
                 GeometryReader { full in
                     stage(layout, tiles: tiles, focused: focused, watch: watch, showMini: showMini, size: full.size,
-                          safe: safe, insets: insets, chrome: chrome)
+                          safe: safe, insets: insets, chrome: chrome, fullscreen: fullscreen)
                 }
                 .overlayPreferenceValue(WatchPlayerSlotKey.self) { slot in
                     if let watch { WatchPlayerLayer(watch: watch, slot: slot) }
@@ -158,7 +166,7 @@ struct InCallView: View {
                     reconnecting
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight = $0 }
                     Spacer(minLength: 0)
-                    CallControls(onOpenChat: onOpenChat)
+                    CallControls(onOpenChat: onOpenChat.map(leavingFullscreen), onSheet: { controlsSheetOpen = $0 })
                         .padding(.horizontal, WZ.Space.space6)
                         .padding(.bottom, WZ.Space.space4)
                         .padding(.top, WZ.Space.space4)
@@ -173,13 +181,18 @@ struct InCallView: View {
             .toolbar(chrome ? .visible : .hidden, for: .navigationBar)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { barWidth = $0 }
         }
-        .background(theme.bgSecondary.ignoresSafeArea())
+        .background((fullscreen ? Color.black : theme.bgSecondary).ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
+        .toolbarBackgroundVisibility(fullscreen ? .visible : .hidden, for: .navigationBar)
         .toolbar { toolbar(showToggle: showToggle, layout: layout) }
         .statusBarHidden(canHide && !chromeVisible)
-        .task(id: "\(chromeVisible)|\(canHide)|\(chromeTouches)") {
-            guard canHide, chromeVisible else { return }
+        .persistentSystemOverlays(fullscreen && !chromeVisible ? .hidden : .automatic)
+        .onAppear { rotation.update(watching: watchingScreen, covered: covered) }
+        .onDisappear { rotation.update(watching: false, covered: false) }
+        .onChange(of: [watchingScreen, covered]) { _, now in rotation.update(watching: now[0], covered: now[1]) }
+        .onChange(of: fullscreen) { _, now in chromeVisible = !now }
+        .task(id: "\(chromeVisible)|\(canHide)|\(chromeTouches)|\(covered)") {
+            guard canHide, chromeVisible, !covered else { return }
             try? await Task.sleep(for: Self.autoHide)
             guard !Task.isCancelled else { return }
             withAnimation(.easeInOut(duration: WZ.MotionDuration.slow)) { chromeVisible = false }
@@ -208,7 +221,7 @@ struct InCallView: View {
     private func toolbar(showToggle: Bool, layout: StageLayout) -> some ToolbarContent {
         if let onMinimize {
             ToolbarItem(placement: .topBarLeading) {
-                Button(action: onMinimize) { Image("ph-caret-down-regular").foregroundStyle(theme.textPrimary) }
+                Button(action: leavingFullscreen(onMinimize)) { Image("ph-caret-down-regular").foregroundStyle(theme.textPrimary) }
                     .accessibilityLabel(String(localized: "call.minimize"))
             }
         }
@@ -246,7 +259,7 @@ struct InCallView: View {
                 .accessibilityLabel(String(localized: spotlight ? "call.switchToGrid" : "call.switchToSpotlight"))
             }
             if let onOpenChat {
-                Button(action: onOpenChat) { Image("ph-chat-text-regular").foregroundStyle(theme.textPrimary) }
+                Button(action: leavingFullscreen(onOpenChat)) { Image("ph-chat-text-regular").foregroundStyle(theme.textPrimary) }
                     .accessibilityLabel(String(localized: "room.openChat"))
             }
         }
@@ -264,7 +277,7 @@ struct InCallView: View {
 
     @ViewBuilder
     private func stage(_ layout: StageLayout, tiles: [StageTile], focused: StageTile?, watch: WatchTogether?,
-                       showMini: Bool, size: CGSize, safe: EdgeInsets, insets: EdgeInsets, chrome: Bool) -> some View {
+                       showMini: Bool, size: CGSize, safe: EdgeInsets, insets: EdgeInsets, chrome: Bool, fullscreen: Bool) -> some View {
         switch layout {
         case .calling:
             CallingView(room: room, local: local, insets: insets)
@@ -273,7 +286,8 @@ struct InCallView: View {
         case .grid:
             grid(tiles.filter { $0 != .watch }, watch: watch, size: size, insets: insets)
         case .spotlight:
-            spotlight(tiles, focused: focused, watch: watch, size: size, insets: insets)
+            spotlight(tiles, focused: focused, watch: watch, size: size, insets: insets, safe: safe,
+                      chrome: chrome, fullscreen: fullscreen)
         }
         if showMini, let watch {
             FloatingPip(container: size, insets: insets, corner: $miniCorner, fixedSize: WatchMiniPlayer.size,
@@ -379,13 +393,13 @@ struct InCallView: View {
     }
 
     private func spotlight(_ tiles: [StageTile], focused: StageTile?, watch: WatchTogether?, size: CGSize,
-                           insets: EdgeInsets) -> some View {
-        let landscape = size.width - insets.leading - insets.trailing > size.height - insets.top - insets.bottom
+                           insets: EdgeInsets, safe: EdgeInsets, chrome: Bool, fullscreen: Bool) -> some View {
+        let landscape = !fullscreen && size.width - insets.leading - insets.trailing > size.height - insets.top - insets.bottom
         let areaWidth = size.width - insets.leading - insets.trailing - Self.gap * 2
         let areaHeight = size.height - insets.top - insets.bottom - Self.gap * 2
         let stripFits = !(landscape && focused == .watch
                           && !WatchStageView.fits(CGSize(width: areaWidth - 168 - Self.gap, height: areaHeight)))
-        let rest = stripFits ? tiles.filter { $0.id != focused?.id && $0 != .watch } : []
+        let rest = stripFits && !fullscreen ? tiles.filter { $0.id != focused?.id && $0 != .watch } : []
         let strip = GeometryReader { bounds in
             ScrollView(landscape ? .vertical : .horizontal, showsIndicators: false) {
                 let stack = ForEach(rest) { tile in
@@ -409,19 +423,35 @@ struct InCallView: View {
                 }
             } else {
                 VStack(spacing: Self.gap) {
-                    if let focused { focusedView(focused, watch: watch) }
+                    if let focused {
+                        focusedView(focused, watch: watch, fullscreen: fullscreen ? ScreenFullscreen(chrome: chrome, bottom: safe.bottom) : nil)
+                    }
                     if !rest.isEmpty { strip.frame(height: 128) }
                 }
             }
         }
-        .padding(Self.gap)
-        .padding(insets)
+        .padding(fullscreen ? 0 : Self.gap)
+        .padding(fullscreen ? EdgeInsets(top: 0, leading: safe.leading, bottom: 0, trailing: safe.trailing) : insets)
         .frame(width: size.width, height: size.height)
     }
 
-    private func focusedView(_ tile: StageTile, watch: WatchTogether?) -> some View {
-        tileView(tile, watch: watch, style: .focused) {
-            if case .person = tile {
+    private func isWatchedScreen(_ tile: StageTile?) -> Bool {
+        guard case .screen(let participant) = tile else { return false }
+        return !participant.isLocal && participant.watchingScreen
+    }
+
+    private func leavingFullscreen(_ action: @escaping () -> Void) -> () -> Void {
+        {
+            rotation.update(watching: false, covered: false)
+            action()
+        }
+    }
+
+    private func focusedView(_ tile: StageTile, watch: WatchTogether?, fullscreen: ScreenFullscreen? = nil) -> some View {
+        tileView(tile, watch: watch, style: .focused, fullscreen: fullscreen) {
+            if fullscreen != nil {
+                withAnimation(.easeInOut(duration: WZ.MotionDuration.slow)) { chromeVisible.toggle() }
+            } else if case .person = tile {
                 pinned = nil
                 preferred = .grid
             }
@@ -442,7 +472,7 @@ struct InCallView: View {
 
     @ViewBuilder
     private func tileView(_ tile: StageTile, watch: WatchTogether?, style: TileStyle,
-                          onTap: @escaping () -> Void) -> some View {
+                          fullscreen: ScreenFullscreen? = nil, onTap: @escaping () -> Void) -> some View {
         switch tile {
         case .person(let participant):
             PersonTile(roomId: room.id, participant: participant, style: style)
@@ -450,14 +480,14 @@ struct InCallView: View {
                 .onTapGesture(perform: onTap)
                 .contextMenu { if !participant.isLocal { personMenu(participant) } }
         case .screen(let participant):
-            ScreenTile(roomId: room.id, participant: participant, compact: style == .strip,
+            ScreenTile(roomId: room.id, participant: participant, compact: style == .strip, focused: style == .focused, fullscreen: fullscreen,
                        onStreamVolume: { streamVolumeFor = participant }) {
                 calls.setWatchingScreen(participant.identity, true)
                 pinned = tile.id
                 preferred = nil
             }
             .contentShape(RoundedRectangle(cornerRadius: WZ.Radius.xl, style: .continuous))
-            .onTapGesture(perform: style == .focused ? {} : onTap)
+            .onTapGesture(perform: style == .focused && fullscreen == nil ? {} : onTap)
         case .watch:
             if let watch {
                 WatchFocusedTile(watch: watch, room: room)
@@ -717,10 +747,17 @@ private struct PersonTile: View {
     }
 }
 
+private struct ScreenFullscreen {
+    let chrome: Bool
+    let bottom: CGFloat
+}
+
 private struct ScreenTile: View {
     let roomId: String
     let participant: CallParticipantInfo
     let compact: Bool
+    let focused: Bool
+    let fullscreen: ScreenFullscreen?
     let onStreamVolume: () -> Void
     let onWatch: () -> Void
 
@@ -771,10 +808,10 @@ private struct ScreenTile: View {
                 ProgressView().tint(.white)
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: WZ.Radius.xl, style: .continuous))
-        .overlay(alignment: .topLeading) { liveRow }
+        .clipShape(RoundedRectangle(cornerRadius: fullscreen == nil ? WZ.Radius.xl : 0, style: .continuous))
+        .overlay(alignment: .topLeading) { if fullscreen == nil { liveRow } }
         .overlay(alignment: .bottomLeading) {
-            if !compact {
+            if !compact && fullscreen == nil {
                 Label(L10n.format("call.userScreen", "\(name ?? participant.userId)"), image: "ph-monitor-regular")
                     .font(.wizard(WZ.FontSize.sm, .semibold))
                     .foregroundStyle(theme.textPrimary)
@@ -786,11 +823,16 @@ private struct ScreenTile: View {
             }
         }
         .overlay(alignment: .bottomTrailing) {
-            if !compact && hasMenu {
-                Menu { menuItems } label: { TileMenuLabel() }
-                    .menuOrder(.fixed)
-                    .tint(theme.textPrimary)
-                    .padding(WZ.Space.space4)
+            if !compact && hasMenu && fullscreen?.chrome != false {
+                HStack(spacing: WZ.Space.space4) {
+                    if focused && !participant.isLocal { fullscreenButton }
+                    Menu { menuItems } label: { TileMenuLabel() }
+                        .menuOrder(.fixed)
+                        .tint(theme.textPrimary)
+                }
+                .padding(WZ.Space.space4)
+                .padding(.bottom, fullscreen?.bottom ?? 0)
+                .transition(.opacity)
             }
         }
         .contextMenu { if hasMenu { menuItems } }
@@ -801,6 +843,21 @@ private struct ScreenTile: View {
             name = profile.name
             avatarUrl = profile.avatarUrl
         }
+    }
+
+    private var fullscreenButton: some View {
+        Button {
+            if fullscreen == nil { ScreenRotation.shared.expand() } else { ScreenRotation.shared.collapse() }
+        } label: {
+            Image(fullscreen == nil ? "ph-corners-out-regular" : "ph-corners-in-regular")
+                .font(.system(size: 16, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: 28, height: 28)
+                .background(.black.opacity(0.6), in: Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(String(localized: fullscreen == nil ? "common.fullscreen" : "common.exitFullscreen"))
     }
 
     private var hasMenu: Bool { participant.isLocal || participant.watchingScreen }

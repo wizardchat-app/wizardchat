@@ -1,9 +1,7 @@
 package org.wizardchat.android.ui.voice
 
 import android.annotation.SuppressLint
-import android.app.Activity
 import android.content.Context
-import android.content.ContextWrapper
 import android.os.Handler
 import android.os.Looper
 import android.view.View
@@ -108,12 +106,6 @@ private class PlaylistBridge(private val onMessage: (JsonObject) -> Unit) {
 
 private const val PLAYER_WIDTH = 320
 private const val PLAYER_HEIGHT = 180
-
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
-}
 
 private fun playlistHtml(listId: String): String = """
     <!doctype html><html><head><meta charset="utf-8">

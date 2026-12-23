@@ -41,6 +41,8 @@
   ["compass", "regular"],
   ["confetti", "regular"],
   ["copy", "regular"],
+  ["corners-in", "regular"],
+  ["corners-out", "regular"],
   ["desktop", "regular"],
   ["device-mobile", "regular"],
   ["device-mobile-speaker", "regular"],

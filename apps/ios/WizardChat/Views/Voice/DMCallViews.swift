@@ -77,7 +77,7 @@ struct DMCallScreen: View {
             if let room = calls.room {
                 InCallView(room: room, onMinimize: { calls.showCallScreen = false },
                            onOpenChat: onOpenChat.map { open in { calls.showCallScreen = false; open(room.id) } },
-                           onShowSettings: session.roomList == nil ? nil : { showSettings = true })
+                           onShowSettings: session.roomList == nil ? nil : { showSettings = true }, settingsOpen: showSettings)
                     .sheet(isPresented: $showSettings) {
                         if let client = session.roomList?.client {
                             RoomSettingsView(room: room, client: client) { eventId in
