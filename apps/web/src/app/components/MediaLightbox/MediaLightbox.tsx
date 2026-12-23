@@ -17,6 +17,7 @@ import { MediaSpoiler } from '@/app/features/timeline/message/MediaSpoiler';
 import * as css from './MediaLightbox.css';
 import { isRtl } from '@/i18n/direction';
 import { useTimeFormat } from '@/app/hooks/useTimeFormat';
+import { pauseOtherPlayback } from '@/app/hooks/useAudioPlayback';
 
 export interface LightboxMedia {
   key?: string;
@@ -536,8 +537,9 @@ export function MediaLightbox({
             controls
             autoPlay
             playsInline
-            onPlay={() => {
+            onPlay={(e) => {
               hasStartedPlayback.current = true;
+              pauseOtherPlayback(e.currentTarget);
             }}
             onLoadedMetadata={() => {
               const el = videoRef.current;

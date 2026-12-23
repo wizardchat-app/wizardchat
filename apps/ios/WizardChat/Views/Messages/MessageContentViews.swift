@@ -231,15 +231,18 @@ enum NativeVideoPlayer {
             .compactMap({ $0 as? UIWindowScene }).first(where: { $0.activationState == .foregroundActive }),
               var top = scene.keyWindow?.rootViewController else { return }
         while let presented = top.presentedViewController { top = presented }
-        prepareAudioSession()
+        let player = AVPlayer(url: url)
+        prepareToPlay(player)
         let controller = AVPlayerViewController()
-        controller.player = AVPlayer(url: url)
+        controller.player = player
         controller.modalPresentationStyle = .fullScreen
         controller.allowsPictureInPicturePlayback = true
         top.present(controller, animated: true) { controller.player?.play() }
     }
 
-    static func prepareAudioSession() {
+    static func prepareToPlay(_ player: AVPlayer) {
+        AudioPlayback.pauseCurrent()
+        AudioPlayback.currentVideo = player
         // Play sound even in silent mode, but don't touch the audio session during a call.
         let audio = AVAudioSession.sharedInstance()
         if audio.category != .playAndRecord { try? audio.setCategory(.playback, mode: .moviePlayback) }
@@ -292,6 +295,9 @@ struct FileMessageView: View {
 
 @MainActor
 final class AudioPlayback: NSObject, ObservableObject, AVAudioPlayerDelegate {
+    private static weak var current: AudioPlayback?
+    static weak var currentVideo: AVPlayer?
+
     @Published var isPlaying = false
     @Published var isLoading = false
     @Published var progress: Double = 0
@@ -301,8 +307,10 @@ final class AudioPlayback: NSObject, ObservableObject, AVAudioPlayerDelegate {
 
     func toggle(load: @escaping () async -> URL?) {
         if isPlaying { pause(); return }
-        if player != nil { play(); return }
         guard !isLoading else { return }
+        if Self.current !== self { Self.pauseCurrent() }
+        Self.current = self
+        if player != nil { play(); return }
         isLoading = true
         loading = Task { [weak self] in
             let url = await load()
@@ -333,12 +341,19 @@ final class AudioPlayback: NSObject, ObservableObject, AVAudioPlayerDelegate {
         player?.pause()
         isPlaying = false
         timer?.invalidate()
+        loading?.cancel()
+        isLoading = false
+    }
+
+    static func pauseCurrent() {
+        current?.pause()
+        current = nil
+        currentVideo?.pause()
+        currentVideo = nil
     }
 
     func stop() {
         pause()
-        loading?.cancel()
-        isLoading = false
         player = nil
         progress = 0
     }

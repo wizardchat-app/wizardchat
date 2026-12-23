@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Recorder from 'opus-recorder';
 import encoderPath from 'opus-recorder/dist/encoderWorker.min.js?url';
+import { pausePlayback } from '@/app/hooks/useAudioPlayback';
 
 export const VOICE_MAX_DURATION_MS = 15 * 60 * 1000;
 export const VOICE_WARN_REMAINING_MS = 10 * 1000;
@@ -266,6 +267,7 @@ export function useVoiceRecorder(): VoiceRecorderState {
         },
       });
       streamRef.current = stream;
+      pausePlayback();
 
       const context = createAudioContext();
       contextRef.current = context;
@@ -328,6 +330,7 @@ export function useVoiceRecorder(): VoiceRecorderState {
     if (!recorder || statusRef.current !== 'paused') return;
     try {
       recorder.resume();
+      pausePlayback();
     } catch {
       return;
     }

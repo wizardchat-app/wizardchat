@@ -22,6 +22,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import org.wizardchat.android.ui.room.AudioPlayback
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.tokens.WZ
 
@@ -57,6 +58,7 @@ class VoiceRecorder(private val context: Context, private val scope: CoroutineSc
             recorder.setAudioEncodingBitRate(96_000)
             recorder.setOutputFile(file.absolutePath)
             recorder.prepare()
+            AudioPlayback.pauseCurrent()
             recorder.start()
             this.recorder = recorder
             this.file = file
@@ -86,6 +88,7 @@ class VoiceRecorder(private val context: Context, private val scope: CoroutineSc
                 recordedMs += System.currentTimeMillis() - resumedAt
                 state = State.paused
             } else {
+                AudioPlayback.pauseCurrent()
                 recorder.resume()
                 resumedAt = System.currentTimeMillis()
                 state = State.recording

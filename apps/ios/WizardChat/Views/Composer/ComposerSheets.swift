@@ -229,6 +229,7 @@ final class VoiceRecorder: NSObject, ObservableObject {
             state = .denied
             return
         }
+        AudioPlayback.pauseCurrent()
         do {
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker])
@@ -257,7 +258,14 @@ final class VoiceRecorder: NSObject, ObservableObject {
 
     func togglePause() {
         guard let recorder else { return }
-        if state == .recording { recorder.pause(); state = .paused } else { recorder.record(); state = .recording }
+        if state == .recording {
+            recorder.pause()
+            state = .paused
+        } else {
+            AudioPlayback.pauseCurrent()
+            recorder.record()
+            state = .recording
+        }
     }
 
     func finish() -> (url: URL, duration: TimeInterval, waveform: [Float])? {

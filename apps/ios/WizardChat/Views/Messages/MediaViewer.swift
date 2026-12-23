@@ -710,8 +710,8 @@ private struct MediaPage: View {
         loadingVideo = true
         defer { loadingVideo = false }
         guard let url = try? await mediaLoader.file(for: media.source, filename: media.filename, mimetype: media.mimetype) else { return }
-        NativeVideoPlayer.prepareAudioSession()
         let player = AVPlayer(url: url)
+        NativeVideoPlayer.prepareToPlay(player)
         self.player = player
         if isCurrent { player.play() }
     }

@@ -111,7 +111,9 @@ import androidx.media3.ui.PlayerView
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -571,6 +573,7 @@ fun VideoMessageView(media: ChatEntry.MediaContent, spoiler: String? = null, ent
 internal fun InlineVideo(file: File, active: Boolean, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val player = remember(file) {
+        AudioPlayback.pauseCurrent()
         ExoPlayer.Builder(context).build().apply {
             setMediaItem(MediaItem.fromUri(Uri.fromFile(file)))
             prepare()
@@ -649,6 +652,7 @@ class AudioPlayback(private val scope: CoroutineScope) {
         private set
     private var player: MediaPlayer? = null
     private var file: File? = null
+    private var loading: Job? = null
 
     fun toggle(load: suspend () -> File?) {
         if (isPlaying) {
@@ -656,15 +660,16 @@ class AudioPlayback(private val scope: CoroutineScope) {
             return
         }
         if (isLoading) return
+        if (current !== this) pauseCurrent()
+        current = this
         file?.let { return play(it) }
         isLoading = true
-        scope.launch {
-            try {
-                file = load()
-            } finally {
-                isLoading = false
-            }
-            file?.let { play(it) }
+        loading = scope.launch {
+            val loaded = load()
+            ensureActive()
+            isLoading = false
+            file = loaded
+            loaded?.let { play(it) }
         }
     }
 
@@ -687,6 +692,8 @@ class AudioPlayback(private val scope: CoroutineScope) {
     fun pause() {
         player?.pause()
         isPlaying = false
+        loading?.cancel()
+        isLoading = false
     }
 
     /** Called while playing to move the waveform along */
@@ -696,9 +703,19 @@ class AudioPlayback(private val scope: CoroutineScope) {
     }
 
     fun release() {
+        pause()
         player?.release()
         player = null
-        isPlaying = false
+        if (current === this) current = null
+    }
+
+    companion object {
+        private var current: AudioPlayback? = null
+
+        fun pauseCurrent() {
+            current?.pause()
+            current = null
+        }
     }
 }
 

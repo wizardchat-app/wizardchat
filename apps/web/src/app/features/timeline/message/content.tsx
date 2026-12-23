@@ -45,6 +45,7 @@ import {
 } from '@/app/store/atoms';
 import { AudioFilePlayer } from '@/app/components/AudioFilePlayer/AudioFilePlayer';
 import { VoiceMessagePlayer } from '@/app/components/VoiceMessagePlayer/VoiceMessagePlayer';
+import { pauseOtherPlayback } from '@/app/hooks/useAudioPlayback';
 import { PollViewer } from './PollViewer';
 import { LinkPreview } from './LinkPreview';
 import { extractFirstUrl } from '@/util/extractFirstUrl';
@@ -762,7 +763,10 @@ export function MessageContent({
           controls
           playsInline
           autoPlay={!!src && playWhenLoaded}
-          onPlay={src ? undefined : () => setPlayWhenLoaded(true)}
+          onPlay={(e) => {
+            pauseOtherPlayback(e.currentTarget);
+            if (!src) setPlayWhenLoaded(true);
+          }}
           onPause={src ? undefined : () => setPlayWhenLoaded(false)}
           onError={src ? onMediaError : undefined}
           className={css.mediaFill}

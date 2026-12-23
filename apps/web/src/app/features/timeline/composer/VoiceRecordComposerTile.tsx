@@ -13,6 +13,7 @@ import {
   XIcon,
 } from '@phosphor-icons/react';
 import { PaperPlaneRightIcon } from '@/app/components/icons/directional';
+import { pauseOtherPlayback } from '@/app/hooks/useAudioPlayback';
 import { useToast } from '@/app/hooks/useToast';
 import { Tooltip } from '@/app/components/Tooltip';
 import { Spinner } from '@/app/components/Spinner';
@@ -245,7 +246,10 @@ export function VoiceRecordComposerTile({
           ref={audioRef}
           src={previewUrl ?? undefined}
           className={css.hiddenAudio}
-          onPlay={() => setPlaying(true)}
+          onPlay={(e) => {
+            pauseOtherPlayback(e.currentTarget);
+            setPlaying(true);
+          }}
           onPause={() => setPlaying(false)}
           onEnded={() => {
             setPlaying(false);

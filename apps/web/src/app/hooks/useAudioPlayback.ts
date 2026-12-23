@@ -17,6 +17,18 @@ const IDLE: AudioPlaybackState = {
   duration: null,
 };
 
+let current: { pause: () => void } | null = null;
+
+export function pausePlayback(): void {
+  current?.pause();
+  current = null;
+}
+
+export function pauseOtherPlayback(player: { pause: () => void }): void {
+  if (current !== player) pausePlayback();
+  current = player;
+}
+
 class AudioPlayback {
   rows = 0;
   private audio = new Audio();
@@ -37,7 +49,11 @@ class AudioPlayback {
       if (!audio.ended) this.update({ currentTime: audio.currentTime });
     });
     audio.addEventListener('ended', () => this.update({ playing: false, currentTime: 0 }));
-    audio.addEventListener('play', () => this.update({ playing: true }));
+    audio.addEventListener('play', () => {
+      if (audio.paused) return;
+      pauseOtherPlayback(this);
+      this.update({ playing: true });
+    });
     audio.addEventListener('pause', () => this.update({ playing: false }));
   }
 
@@ -67,6 +83,7 @@ class AudioPlayback {
       return;
     }
     if (!loadSrc || this.state.loading) return;
+    pauseOtherPlayback(this);
     const id = ++this.loadId;
     this.update({ loading: true });
     void loadSrc()
@@ -85,9 +102,14 @@ class AudioPlayback {
     this.update({ currentTime: this.audio.currentTime });
   }
 
-  stop(): void {
+  pause(): void {
     this.loadId++;
     this.audio.pause();
+    this.update({ loading: false });
+  }
+
+  stop(): void {
+    this.pause();
     this.audio.removeAttribute('src');
     this.releaseBlob?.();
     this.releaseBlob = null;
