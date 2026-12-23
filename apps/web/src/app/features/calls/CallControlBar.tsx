@@ -40,7 +40,8 @@ import {
   roomChatPanelOpenAtom,
   roomChatRoomIdAtom,
 } from '@/app/store/atoms';
-import { DeviceControl } from './DeviceMenu';
+import { DeviceControl, SplitControl } from './DeviceMenu';
+import { ScreenShareQualityMenu } from './ScreenShareQualityMenu';
 import { PushToTalkDot } from './PushToTalkDot';
 import { useCallSnapshot } from './stage/useCallSnapshot';
 import { useCallContainer } from './CallContainer';
@@ -244,17 +245,23 @@ export function CallControlBar() {
             </Tooltip>
           </DeviceControl>
 
-          <Tooltip content={shareTitle}>
-            <button
-              type="button"
-              className={ui.isScreenSharing ? css.ctrlActive : css.ctrl}
-              onClick={() => actions.toggleScreenshare()}
-              aria-label={shareTitle}
-              aria-pressed={ui.isScreenSharing}
-            >
-              <MonitorArrowUpIcon size={20} weight={ui.isScreenSharing ? 'fill' : 'regular'} />
-            </button>
-          </Tooltip>
+          <SplitControl
+            menu={(close) => <ScreenShareQualityMenu onDone={close} />}
+            label={t('call.shareQuality.title')}
+            variant="bar"
+          >
+            <Tooltip content={shareTitle}>
+              <button
+                type="button"
+                className={ui.isScreenSharing ? css.ctrlActive : css.ctrl}
+                onClick={() => actions.toggleScreenshare()}
+                aria-label={shareTitle}
+                aria-pressed={ui.isScreenSharing}
+              >
+                <MonitorArrowUpIcon size={20} weight={ui.isScreenSharing ? 'fill' : 'regular'} />
+              </button>
+            </Tooltip>
+          </SplitControl>
         </div>
 
         {callSession && view !== 'tile' && (

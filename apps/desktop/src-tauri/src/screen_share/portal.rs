@@ -8,7 +8,7 @@ use pipewire as pw;
 use pw::{properties::properties, spa};
 
 use super::{
-    linux::{fit, scale, MAX_HEIGHT, MAX_WIDTH},
+    linux::{fit, scale},
     Session, Sink,
 };
 
@@ -195,7 +195,8 @@ fn run(
                     return;
                 }
                 frames.last = Instant::now();
-                let (out_width, out_height) = fit(width, height, MAX_WIDTH, MAX_HEIGHT);
+                let (max_width, max_height) = sink.max_size();
+                let (out_width, out_height) = fit(width, height, max_width, max_height);
                 scale(
                     pixels,
                     stride,

@@ -2113,7 +2113,6 @@
     "screens": "Екрани",
     "windows": "Вікна",
     "shareAudio": "Передавати звук",
-    "fps60": "60 FPS",
     "screenNumber": "Екран {{number}}"
   },
   "status": {

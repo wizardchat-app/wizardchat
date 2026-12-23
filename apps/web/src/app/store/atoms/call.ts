@@ -1,6 +1,7 @@
 import { atom } from 'jotai';
 import { atomWithStorage } from 'jotai/utils';
-import type { CallMedia, NoiseFilter, PreferredDevices, ScreenShareFps } from '@/call/media';
+import type { CallMedia, NoiseFilter, PreferredDevices } from '@/call/media';
+import type { ScreenShareSetting } from '@/call/screenShareQuality';
 import { roomsByIdAtom } from '@/app/data/atoms';
 import {
   STORAGE_KEY_CALL_DEVICES,
@@ -8,6 +9,7 @@ import {
   STORAGE_KEY_NOISE_FILTER,
   STORAGE_KEY_SHARE_SCREEN_AUDIO,
   STORAGE_KEY_SCREEN_SHARE_FPS,
+  STORAGE_KEY_SCREEN_SHARE_QUALITY,
   STORAGE_KEY_CALL_SERVER,
   STORAGE_KEY_CALL_USER_AUDIO,
 } from '@/const/storageKeys';
@@ -102,7 +104,15 @@ export const noiseFilterAtom = atomWithStorage<NoiseFilter>(STORAGE_KEY_NOISE_FI
 
 export const shareScreenAudioAtom = atomWithStorage<boolean>(STORAGE_KEY_SHARE_SCREEN_AUDIO, true);
 
-export const screenShareFpsAtom = atomWithStorage<ScreenShareFps>(STORAGE_KEY_SCREEN_SHARE_FPS, 30);
+export const screenShareSettingAtom = atomWithStorage<ScreenShareSetting>(
+  STORAGE_KEY_SCREEN_SHARE_QUALITY,
+  {
+    selected: localStorage.getItem(STORAGE_KEY_SCREEN_SHARE_FPS) === '60' ? 'smooth' : 'standard',
+    custom: { height: 1080, fps: 30, mbps: null },
+  },
+  undefined,
+  { getOnInit: true }
+);
 
 export const isInCallAtom = atom((get) => get(callUiAtom).roomId !== null);
 

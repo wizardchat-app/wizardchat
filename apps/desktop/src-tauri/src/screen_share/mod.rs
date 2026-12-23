@@ -11,7 +11,7 @@ use std::{
 };
 
 use base64::Engine;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::{
     ipc::{Channel, InvokeResponseBody},
     Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder, WindowEvent,
@@ -43,6 +43,22 @@ mod unsupported;
 #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
 use unsupported as platform;
 
+const MIN_HEIGHT: u32 = 720;
+const MAX_HEIGHT: u32 = 1440;
+
+#[derive(Deserialize)]
+pub struct Quality {
+    fps: u32,
+    height: u32,
+}
+
+impl Quality {
+    fn apply(&self, slot: &mut Slot) {
+        slot.fps = self.fps.clamp(1, 60);
+        slot.height = self.height.clamp(MIN_HEIGHT, MAX_HEIGHT);
+    }
+}
+
 /// A screen or window for the picker; `id` is `screen:<n>` or `window:<n>`
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -55,6 +71,8 @@ pub struct Source {
 }
 
 pub(crate) trait Session: Send {
+    /// `Sink::max_size` changed; captures that read it for every frame need nothing here
+    fn resize(&self) {}
     fn stop(self: Box<Self>);
 }
 
@@ -70,6 +88,7 @@ struct Slot {
     frame: Option<Frame>,
     stopped: bool,
     fps: u32,
+    height: u32,
     last: Option<Instant>,
 }
 
@@ -83,6 +102,12 @@ impl Sink {
     #[cfg_attr(target_os = "macos", allow(dead_code))]
     pub(crate) fn interval(&self) -> Duration {
         Duration::from_secs(1) / self.frame.0.lock().unwrap().fps.max(1)
+    }
+
+    /// Shared streams are scaled to fit this
+    pub(crate) fn max_size(&self) -> (usize, usize) {
+        let height = self.frame.0.lock().unwrap().height as usize;
+        (height * 16 / 9, height)
     }
 
     /// A BGRA frame; rows may be padded to `stride` bytes
@@ -223,15 +248,13 @@ pub async fn start_screen_capture(
     capture: State<'_, Capture>,
     id: String,
     audio: bool,
-    fps: u32,
+    quality: Quality,
     frames: Channel<InvokeResponseBody>,
     audio_out: Channel<InvokeResponseBody>,
 ) -> Result<(), String> {
     capture.stop();
-    let slot = Slot {
-        fps: fps.clamp(1, 60),
-        ..Slot::default()
-    };
+    let mut slot = Slot::default();
+    quality.apply(&mut slot);
     let frame = Arc::new((Mutex::new(slot), Condvar::new()));
     let sink = Sink {
         frame: frame.clone(),
@@ -288,15 +311,24 @@ fn end_capture(app: &AppHandle, frame: &FrameSlot) {
 }
 
 #[tauri::command]
-pub fn set_screen_capture_fps(capture: State<'_, Capture>, fps: u32) {
-    if let Some((_, frame)) = &*capture.0.lock().unwrap() {
-        frame.0.lock().unwrap().fps = fps.clamp(1, 60);
+pub fn set_screen_capture_quality(capture: State<'_, Capture>, quality: Quality) {
+    if let Some((session, frame)) = &*capture.0.lock().unwrap() {
+        quality.apply(&mut frame.0.lock().unwrap());
+        session.resize();
     }
 }
 
 #[tauri::command]
 pub fn stop_screen_capture(capture: State<'_, Capture>) {
     capture.stop();
+}
+
+#[tauri::command]
+pub fn open_screen_capture_settings() {
+    #[cfg(target_os = "macos")]
+    let _ = std::process::Command::new("open")
+        .arg("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")
+        .spawn();
 }
 
 const PICKER: &str = "share-picker";

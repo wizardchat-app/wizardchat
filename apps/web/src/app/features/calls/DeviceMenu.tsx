@@ -122,7 +122,7 @@ interface Choice {
   label: string;
 }
 
-function ChoiceRow({
+export function ChoiceRow({
   heading,
   options,
   selected,
@@ -222,7 +222,7 @@ function ChoiceRow({
   );
 }
 
-function useFlyout() {
+export function useFlyout() {
   const [openKey, setOpenKey] = useState<string | null>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cancelClose = () => {
@@ -461,11 +461,18 @@ function DeviceList({ kinds, onDone }: { kinds: DeviceKind[]; onDone: () => void
 
 export function DeviceControl({
   kinds,
+  ...props
+}: Omit<React.ComponentProps<typeof SplitControl>, 'menu'> & { kinds: DeviceKind[] }) {
+  return <SplitControl {...props} menu={(close) => <DeviceList kinds={kinds} onDone={close} />} />;
+}
+
+export function SplitControl({
+  menu,
   label,
   variant,
   children,
 }: {
-  kinds: DeviceKind[];
+  menu: (close: () => void) => React.ReactNode;
   label: string;
   variant: 'bar' | 'panel';
   children: React.ReactElement;
@@ -489,7 +496,7 @@ export function DeviceControl({
         </button>
       </Tooltip>
       <Popover open={open} onClose={close} anchorRef={ref} placement="top-start" role="menu" dense>
-        {open && <DeviceList kinds={kinds} onDone={close} />}
+        {open && menu(close)}
       </Popover>
     </span>
   );

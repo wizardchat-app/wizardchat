@@ -1949,7 +1949,6 @@
     "screens": "Ekraanid",
     "windows": "Aknad",
     "shareAudio": "Jaga heli",
-    "fps60": "60 FPS",
     "screenNumber": "{{number}}. ekraan"
   },
   "status": {

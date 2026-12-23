@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import { useAtomValue, useSetAtom, useStore } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import { CallMedia, type CallSnapshot, type LeaveReason } from '@/call/media';
+import { screenShareQuality } from '@/call/screenShareQuality';
 import {
   callServerOverrideAtom,
   callDevicesAtom,
@@ -14,7 +15,7 @@ import {
   pendingCallRoomIdAtom,
   leavingCallRoomIdAtom,
   noiseFilterAtom,
-  screenShareFpsAtom,
+  screenShareSettingAtom,
   pushToTalkModeAtom,
   showNonVideoParticipantsAtom,
   showOwnScreenShareAtom,
@@ -384,7 +385,10 @@ export function CallController() {
   );
   const toggleVideo = useCallback(() => run((s, snap) => s.setCamera(!snap.camera)), [run]);
   const toggleScreenshare = useCallback(
-    () => run((s, snap) => s.setScreenShare(!snap.screenshare, store.get(screenShareFpsAtom))),
+    () =>
+      run((s, snap) =>
+        s.setScreenShare(!snap.screenshare, screenShareQuality(store.get(screenShareSettingAtom)))
+      ),
     [run, store]
   );
   const setSpotlight = useCallback(

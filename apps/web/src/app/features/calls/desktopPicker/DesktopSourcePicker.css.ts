@@ -75,11 +75,13 @@ export const sourceNameText = style({
   whiteSpace: 'nowrap',
 });
 
-export const toggles = style({
-  marginInlineEnd: 'auto',
+export const options = style({
   display: 'flex',
+  flexWrap: 'wrap',
   alignItems: 'center',
-  gap: '16px',
+  justifyContent: 'space-between',
+  gap: '8px 16px',
+  marginTop: '12px',
 });
 
 export const toggle = style({
@@ -89,6 +91,14 @@ export const toggle = style({
   color: vars.color.textPrimary,
   fontSize: vars.font.size.md,
   cursor: 'pointer',
+});
+
+export const quality = style({
+  display: 'flex',
+  alignItems: 'center',
+  gap: '8px',
+  color: vars.color.textPrimary,
+  fontSize: vars.font.size.md,
 });
 
 export const window = style({

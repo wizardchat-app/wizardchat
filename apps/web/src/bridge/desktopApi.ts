@@ -89,6 +89,7 @@ export const desktopApi: DesktopAPI = {
   onSystemShortcuts: (listener) => onDesktopEvent<SystemShortcuts>('system-shortcuts', listener),
   setKeepAwake: (on) => invoke('keep_awake', { on }),
   getPushToTalkPermission: () => invoke<boolean>('global_keys_permission', { prompt: false }),
+  openScreenCaptureSettings: () => invoke<void>('open_screen_capture_settings'),
   requestPushToTalkPermission: () => invoke<boolean>('global_keys_permission', { prompt: true }),
   onUpdateDownloaded(listener) {
     onDesktopEvent('update-downloaded', listener);

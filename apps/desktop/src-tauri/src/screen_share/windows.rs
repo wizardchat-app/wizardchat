@@ -89,9 +89,6 @@ pub fn supported() -> bool {
     GraphicsCaptureSession::IsSupported().unwrap_or(false)
 }
 
-/// Shared streams are scaled to fit this, like the web's 1080p screen share preset
-const MAX_WIDTH: usize = 1920;
-const MAX_HEIGHT: usize = 1080;
 const MIN_WINDOW_SIZE: i32 = 64;
 const MIN_FRAME_INTERVAL: Duration = Duration::from_micros(16_667);
 const TIMEOUT: Duration = Duration::from_secs(10);
@@ -503,7 +500,8 @@ impl Frames {
         let data = unsafe {
             std::slice::from_raw_parts(mapped.pData.cast::<u8>(), stride * (height - 1) + width * 4)
         };
-        let (w, h) = fit(width, height, MAX_WIDTH, MAX_HEIGHT);
+        let (max_width, max_height) = self.sink.max_size();
+        let (w, h) = fit(width, height, max_width, max_height);
         if (w, h) == (width & !1, height & !1) {
             self.sink.video(w, h, stride, data);
         } else {

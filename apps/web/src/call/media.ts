@@ -3,9 +3,9 @@ import {
   ConnectionState,
   DisconnectReason,
   Encryption_Type,
+  LocalVideoTrack,
   Room as LivekitRoom,
   RoomEvent,
-  ScreenSharePresets,
   Track,
   VideoPresets,
   type AudioCaptureOptions,
@@ -34,6 +34,7 @@ import { createMicAudioContext, DENOISE_SAMPLE_RATE } from './denoise/denoise';
 import { MicProcessor } from './micProcessor';
 import { MatrixKeyProvider } from './keyProvider';
 import { appendLog } from '@/util/appLog';
+import { SCREEN_SHARE_PRESETS, type ScreenShareQuality } from './screenShareQuality';
 import {
   parseSoundboardPlay,
   SOUNDBOARD_TOPIC,
@@ -62,7 +63,6 @@ export type LeaveReason = 'hangup' | 'switch' | 'unload' | 'signedOut' | 'alone'
 export type DeviceKind = 'audioinput' | 'videoinput' | 'audiooutput';
 export type PreferredDevices = Partial<Record<DeviceKind, string>>;
 export type NoiseFilter = 'off' | 'standard' | 'enhanced';
-export type ScreenShareFps = 30 | 60;
 
 /** Something that can show a track: `track.attach(videoElement)` */
 export interface TrackHandle {
@@ -118,7 +118,7 @@ export interface CallSnapshot {
   camera: boolean;
   deafened: boolean;
   screenshare: boolean;
-  screenShareFps: ScreenShareFps;
+  screenShareFps: number;
   handRaised: boolean;
   pushToTalk: boolean;
   participants: CallParticipant[];
@@ -200,12 +200,22 @@ function waitForNetwork(): Promise<void> {
   });
 }
 
-const SCREEN_SHARE_ENCODING: Record<ScreenShareFps, VideoEncoding> = {
-  30: ScreenSharePresets.h1080fps30.encoding,
-  60: { maxBitrate: 8_000_000, maxFramerate: 60, priority: 'medium' },
-};
-const screenShareCapture = (fps: ScreenShareFps): ScreenShareCaptureOptions => ({
-  resolution: { width: 1920, height: 1080, frameRate: fps },
+const screenShareEncoding = ({ fps, mbps }: ScreenShareQuality): VideoEncoding => ({
+  maxBitrate: mbps * 1_000_000,
+  maxFramerate: fps,
+  priority: 'medium',
+});
+const screenShareWidth = ({ height }: ScreenShareQuality) => (height * 16) / 9;
+const screenShareHint = ({ fps }: ScreenShareQuality) => (fps === 60 ? 'motion' : 'detail');
+const screenShareDegradation = ({ fps }: ScreenShareQuality) =>
+  fps === 60 ? 'maintain-framerate' : 'maintain-resolution';
+const screenShareCapture = (quality: ScreenShareQuality): ScreenShareCaptureOptions => ({
+  resolution: {
+    width: screenShareWidth(quality),
+    height: quality.height,
+    frameRate: quality.fps,
+  },
+  contentHint: screenShareHint(quality),
   audio: { restrictOwnAudio: true } as AudioCaptureOptions,
   systemAudio: 'include',
 });
@@ -232,7 +242,6 @@ function roomOptions(
       videoCodec: 'vp8',
       backupCodec: { codec: 'vp8' },
       videoSimulcastLayers: [VideoPresets.h180, VideoPresets.h360],
-      screenShareEncoding: SCREEN_SHARE_ENCODING[30],
       stopMicTrackOnMute: false,
     },
     videoCaptureDefaults: {
@@ -325,11 +334,11 @@ export class CallMedia {
   private nativeShare: {
     video: MediaStreamTrack;
     audio: MediaStreamTrack | null;
-    fps: ScreenShareFps;
-    setFps(fps: ScreenShareFps): void;
+    quality: ScreenShareQuality;
+    setQuality(quality: ScreenShareQuality): void;
     stop(): void;
   } | null = null;
-  private screenShareFps: ScreenShareFps = 30;
+  private screenShareQuality: ScreenShareQuality = SCREEN_SHARE_PRESETS.standard;
 
   constructor(
     private readonly client: WizardClient,
@@ -646,15 +655,16 @@ export class CallMedia {
     this.scheduleUpdate();
   }
 
-  async setScreenShare(enabled: boolean, fps: ScreenShareFps = 30) {
-    if (enabled) this.screenShareFps = fps;
+  async setScreenShare(enabled: boolean, quality = SCREEN_SHARE_PRESETS.standard) {
+    if (enabled) this.screenShareQuality = quality;
     try {
-      if (await this.setNativeScreenShare(enabled, fps)) {
+      if (await this.setNativeScreenShare(enabled, quality)) {
         this.scheduleUpdate();
         return;
       }
-      await this.localParticipant?.setScreenShareEnabled(enabled, screenShareCapture(fps), {
-        screenShareEncoding: SCREEN_SHARE_ENCODING[fps],
+      await this.localParticipant?.setScreenShareEnabled(enabled, screenShareCapture(quality), {
+        screenShareEncoding: screenShareEncoding(quality),
+        degradationPreference: screenShareDegradation(quality),
       });
     } catch (error) {
       const name = error instanceof Error ? error.name : '';
@@ -667,7 +677,10 @@ export class CallMedia {
    * The desktop app's own picker and native capture; false when this platform has none, so the
    * webview's `getDisplayMedia()` picker is used instead
    */
-  private async setNativeScreenShare(enabled: boolean, fps: ScreenShareFps): Promise<boolean> {
+  private async setNativeScreenShare(
+    enabled: boolean,
+    quality: ScreenShareQuality
+  ): Promise<boolean> {
     const start = window.desktopAPI?.startScreenShare;
     if (!start) return false;
     if (!enabled) {
@@ -677,16 +690,18 @@ export class CallMedia {
     }
     const participant = this.localParticipant;
     if (!participant) return true;
-    const share = await start(fps);
+    const share = await start(quality);
     if (share === undefined) return false;
     if (share === null) return true;
     this.stopNativeShare();
     this.nativeShare = share;
-    this.screenShareFps = share.fps;
+    this.screenShareQuality = share.quality;
+    share.video.contentHint = screenShareHint(share.quality);
     share.video.addEventListener('ended', () => void this.setScreenShare(false));
     await participant.publishTrack(share.video, {
       source: Track.Source.ScreenShare,
-      videoEncoding: SCREEN_SHARE_ENCODING[share.fps],
+      screenShareEncoding: screenShareEncoding(share.quality),
+      degradationPreference: screenShareDegradation(share.quality),
       simulcast: false,
     });
     if (share.audio) {
@@ -699,23 +714,32 @@ export class CallMedia {
     return true;
   }
 
-  /** Changes the frame rate of the running screen share */
-  async setScreenShareFps(fps: ScreenShareFps) {
+  /** Changes the quality of the running screen share */
+  async setScreenShareQuality(quality: ScreenShareQuality) {
     const track = this.localParticipant?.getTrackPublication(Track.Source.ScreenShare)?.track;
-    if (!track) return;
-    this.screenShareFps = fps;
+    if (!(track instanceof LocalVideoTrack)) return;
+    this.screenShareQuality = quality;
     this.scheduleUpdate();
-    if (this.nativeShare) this.nativeShare.setFps(fps);
+    if (this.nativeShare) this.nativeShare.setQuality(quality);
     else
       await track.mediaStreamTrack
-        .applyConstraints({ width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: fps })
+        .applyConstraints({
+          width: { ideal: screenShareWidth(quality) },
+          height: { ideal: quality.height },
+          frameRate: quality.fps,
+        })
         .catch(() => {});
+    track.mediaStreamTrack.contentHint = screenShareHint(quality);
     const sender = track.sender;
     if (!sender) return;
     const params = sender.getParameters();
-    const { maxFramerate, maxBitrate } = SCREEN_SHARE_ENCODING[fps];
-    for (const encoding of params.encodings) Object.assign(encoding, { maxFramerate, maxBitrate });
+    const { maxFramerate, maxBitrate = 0 } = screenShareEncoding(quality);
+    for (const encoding of params.encodings) {
+      const scale = encoding.scaleResolutionDownBy ?? 1;
+      Object.assign(encoding, { maxFramerate, maxBitrate: Math.round(maxBitrate / scale ** 2) });
+    }
     await sender.setParameters(params).catch(() => {});
+    await track.setDegradationPreference(screenShareDegradation(quality));
   }
 
   private stopNativeShare() {
@@ -1339,7 +1363,7 @@ export class CallMedia {
         microphone: !!local?.isMicrophoneEnabled,
         camera: !!local?.isCameraEnabled,
         screenshare: !!local?.isScreenShareEnabled,
-        screenShareFps: this.screenShareFps,
+        screenShareFps: this.screenShareQuality.fps,
         deafened: this.deafened,
         participants: this.readParticipants(),
       });

@@ -18,7 +18,7 @@ export function SharePickerWindow() {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') finish(null);
+      if (event.key === 'Escape' && !event.defaultPrevented) finish(null);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);

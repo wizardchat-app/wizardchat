@@ -2081,7 +2081,6 @@
     "screens": "Экраны",
     "windows": "Окна",
     "shareAudio": "Передавать звук",
-    "fps60": "60 кадр/с",
     "screenNumber": "Экран {{number}}"
   },
   "status": {

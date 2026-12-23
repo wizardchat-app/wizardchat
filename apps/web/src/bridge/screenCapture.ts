@@ -7,6 +7,7 @@
 import { Channel, invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import i18n from '@/i18n';
+import type { ScreenShareQuality } from '@/call/screenShareQuality';
 
 interface NativeSource {
   id: string;
@@ -15,7 +16,7 @@ interface NativeSource {
   appName: string | null;
 }
 
-type Choice = { id: string; name: string; audio: boolean; fps?: number } | null;
+type Choice = { id: string; name: string; audio: boolean; quality?: ScreenShareQuality } | null;
 
 export const SHARE_PICKER_EVENT = 'share-picker-choice';
 const CAPTURE_ENDED_EVENT = 'screen-capture-ended';
@@ -114,8 +115,8 @@ function videoTrack(channel: Channel<ArrayBuffer>) {
 export interface NativeScreenShare {
   video: MediaStreamTrack;
   audio: MediaStreamTrack | null;
-  fps: 30 | 60;
-  setFps(fps: number): void;
+  quality: ScreenShareQuality;
+  setQuality(quality: ScreenShareQuality): void;
   stop(): void;
 }
 
@@ -131,14 +132,16 @@ export async function screenShareAudioSupported(): Promise<boolean> {
   return (await support()).audio;
 }
 
-export async function startScreenShare(fps: number): Promise<NativeScreenShare | null | undefined> {
+export async function startScreenShare(
+  preferred: ScreenShareQuality
+): Promise<NativeScreenShare | null | undefined> {
   const supported = await support();
   if (!supported.video) return undefined;
   const choice: Choice = supported.portal
     ? { id: 'portal', name: '', audio: true }
     : await pickSource();
   if (!choice) return null;
-  const chosenFps = (choice.fps ?? fps) === 60 ? 60 : 30;
+  const quality = choice.quality ?? preferred;
   const frames = new Channel<ArrayBuffer>();
   const audioChunks = new Channel<ArrayBuffer>();
   const video = videoTrack(frames);
@@ -148,7 +151,7 @@ export async function startScreenShare(fps: number): Promise<NativeScreenShare |
     await invoke('start_screen_capture', {
       id: choice.id,
       audio: withAudio,
-      fps: chosenFps,
+      quality,
       frames,
       audioOut: audioChunks,
     });
@@ -167,9 +170,9 @@ export async function startScreenShare(fps: number): Promise<NativeScreenShare |
   return {
     video,
     audio: audio?.track ?? null,
-    fps: chosenFps,
-    setFps(next) {
-      if (!stopped) void invoke('set_screen_capture_fps', { fps: next });
+    quality,
+    setQuality(next) {
+      if (!stopped) void invoke('set_screen_capture_quality', { quality: next });
     },
     stop() {
       if (stopped) return;

@@ -1375,6 +1375,18 @@
     "streamQuality": "{{height}}p · {{fps}} FPS",
     "streamFrameRate": "Frame rate",
     "streamFps": "{{fps}} FPS",
+    "shareQuality": {
+      "title": "Stream quality",
+      "dataSaver": "Data saver",
+      "standard": "Standard",
+      "text": "Sharp text",
+      "smooth": "Smooth video",
+      "custom": "Custom",
+      "resolution": "Resolution",
+      "maxBitrate": "Maximum bitrate",
+      "automatic": "Automatic ({{bitrate}})",
+      "mbps": "{{value}} Mbps"
+    },
     "micPermission": "Microphone access is needed to join calls. Turn it on in the Settings app.",
     "disconnected": "Disconnected from the call.",
     "callingShort": "Calling...",
@@ -2122,12 +2134,14 @@
     "website": "Website"
   },
   "desktopPicker": {
+    "noPermission": "WizardChat can't record your screen",
+    "noPermissionHint": "Allow it in System Settings, then restart WizardChat.",
+    "openSettings": "Open System Settings",
     "title": "Share your screen",
     "share": "Share",
     "screens": "Screens",
     "windows": "Windows",
     "shareAudio": "Share audio",
-    "fps60": "60 FPS",
     "screenNumber": "Screen {{number}}"
   },
   "status": {

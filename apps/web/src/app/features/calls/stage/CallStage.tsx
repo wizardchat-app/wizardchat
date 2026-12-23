@@ -34,7 +34,12 @@ import {
 import { themeAtom } from '@/app/store/atoms/settings';
 import { buildCallBackground } from '@/app/features/calls/callBackground';
 import { shownParticipants, useCallSnapshot } from './useCallSnapshot';
-import { StreamCallMenu, StreamFpsMenu, UserCallMenu, type UserMenuAnchor } from './UserCallMenu';
+import {
+  StreamCallMenu,
+  StreamQualityMenu,
+  UserCallMenu,
+  type UserMenuAnchor,
+} from './UserCallMenu';
 import { useDismiss } from './useDismiss';
 import { useStreamStats } from './useStreamStats';
 import { SoundboardPanel } from './SoundboardPanel';
@@ -139,7 +144,9 @@ function Tile({
   const videoHidden = !screen && participant.cameraHidden;
   const sendingFps = useCallSnapshot()?.screenShareFps ?? 30;
   const streamStats = useStreamStats(track, screen && !compact && !unwatched, sendingFps);
-  const [fpsMenu, setFpsMenu] = useState<{ x: number; y: number } | null>(null);
+  const qualityRef = useRef<HTMLButtonElement>(null);
+  const [qualityOpen, setQualityOpen] = useState(false);
+  const closeQuality = useCallback(() => setQualityOpen(false), []);
 
   const classes = [
     css.tile,
@@ -214,14 +221,14 @@ function Tile({
           {streamStats &&
             (participant.isLocal ? (
               <button
+                ref={qualityRef}
                 type="button"
                 className={css.qualityChipButton}
                 aria-haspopup="menu"
-                aria-expanded={!!fpsMenu}
+                aria-expanded={qualityOpen}
                 onClick={(e) => {
                   e.stopPropagation();
-                  const rect = e.currentTarget.getBoundingClientRect();
-                  setFpsMenu(fpsMenu ? null : { x: rect.left, y: rect.bottom + 4 });
+                  setQualityOpen((open) => !open);
                 }}
               >
                 {t('call.streamQuality', { height: streamStats.height, fps: streamStats.fps })}
@@ -232,7 +239,7 @@ function Tile({
                 {t('call.streamQuality', { height: streamStats.height, fps: streamStats.fps })}
               </span>
             ))}
-          {fpsMenu && <StreamFpsMenu anchor={fpsMenu} onClose={() => setFpsMenu(null)} />}
+          {qualityOpen && <StreamQualityMenu anchorRef={qualityRef} onClose={closeQuality} />}
           {participant.isLocal && participant.screenWatchers.length > 0 && (
             <Tooltip content={participant.screenWatchers.map((uid) => lookup(uid).name).join(', ')}>
               <span

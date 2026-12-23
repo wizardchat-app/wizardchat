@@ -49,17 +49,18 @@ interface DesktopAPI {
     types: string[];
     thumbnailSize?: { width: number; height: number };
   }) => Promise<DesktopSource[]>;
+  openScreenCaptureSettings?: () => Promise<void>;
   onOpenDesktopPicker?: (cb: () => void) => () => void;
   selectDesktopSource?: (source: Record<string, unknown> | null) => void;
   /** Whether the in-app picker offers sharing system audio */
   screenShareAudioSupported?: () => Promise<boolean>;
   /** Native capture with the in-app picker; undefined when this platform has none */
-  startScreenShare?: (fps: number) => Promise<
+  startScreenShare?: (quality: import('@/call/screenShareQuality').ScreenShareQuality) => Promise<
     | {
         video: MediaStreamTrack;
         audio: MediaStreamTrack | null;
-        fps: 30 | 60;
-        setFps(fps: number): void;
+        quality: import('@/call/screenShareQuality').ScreenShareQuality;
+        setQuality(quality: import('@/call/screenShareQuality').ScreenShareQuality): void;
         stop(): void;
       }
     | null

@@ -358,9 +358,10 @@ pub fn run() {
             screen_share::screen_capture_supported,
             screen_share::desktop_sources,
             screen_share::start_screen_capture,
-            screen_share::set_screen_capture_fps,
+            screen_share::set_screen_capture_quality,
             screen_share::stop_screen_capture,
             screen_share::open_share_picker,
+            screen_share::open_screen_capture_settings,
         ])
         .build(tauri::generate_context!())
         .expect("error while running WizardChat");

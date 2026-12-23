@@ -15,7 +15,8 @@ use objc2::{
 use objc2_core_audio_types::{AudioBuffer, AudioBufferList};
 use objc2_core_foundation::{CFRetained, CGPoint, CGRect, CGSize};
 use objc2_core_graphics::{
-    CGBitmapContextCreate, CGColorSpace, CGContext, CGImage, CGImageAlphaInfo, CGImageByteOrderInfo,
+    CGBitmapContextCreate, CGColorSpace, CGContext, CGImage, CGImageAlphaInfo,
+    CGImageByteOrderInfo, CGPreflightScreenCaptureAccess,
 };
 use objc2_core_media::{CMBlockBuffer, CMSampleBuffer, CMTime};
 use objc2_core_video::{
@@ -38,9 +39,8 @@ pub fn supported() -> bool {
     true
 }
 
-/// Shared streams are scaled to fit this, like the web's 1080p screen share preset
-const MAX_WIDTH: f64 = 1920.0;
-const MAX_HEIGHT: f64 = 1080.0;
+/// The picker shows how to allow screen recording for this error
+const NO_PERMISSION: &str = "no-permission";
 const MIN_WINDOW_SIZE: f64 = 64.0;
 const TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -157,7 +157,13 @@ fn snapshot(filter: &SCContentFilter, width: usize, height: usize) -> Option<Str
 }
 
 pub fn sources(width: usize, height: usize) -> Result<Vec<Source>, String> {
-    let content = content()?;
+    let content = content().map_err(|error| {
+        if CGPreflightScreenCaptureAccess() {
+            error
+        } else {
+            NO_PERMISSION.into()
+        }
+    })?;
     let mut sources = Vec::new();
     for display in unsafe { content.displays() }.iter() {
         let frame = unsafe { display.frame() };
@@ -310,7 +316,11 @@ struct Stream {
 }
 
 struct Capture {
+    /// The video first, then the audio of a shared window
     streams: Vec<Stream>,
+    config: Retained<SCStreamConfiguration>,
+    source: CGSize,
+    sink: Sink,
     _queue: DispatchRetained<DispatchQueue>,
 }
 
@@ -318,10 +328,34 @@ struct Capture {
 unsafe impl Send for Capture {}
 
 impl Session for Capture {
+    fn resize(&self) {
+        set_size(&self.config, self.source, &self.sink);
+        unsafe {
+            self.streams[0]
+                .stream
+                .updateConfiguration_completionHandler(&self.config, None)
+        };
+    }
+
     fn stop(self: Box<Self>) {
         for stream in &self.streams {
             unsafe { stream.stream.stopCaptureWithCompletionHandler(None) };
         }
+    }
+}
+
+/// Frames come in at the screen's pixel density; scale them down to the shared size
+fn set_size(config: &SCStreamConfiguration, source: CGSize, sink: &Sink) {
+    let (max_width, max_height) = sink.max_size();
+    let (width, height) = fit(
+        source.width * 2.0,
+        source.height * 2.0,
+        max_width as f64,
+        max_height as f64,
+    );
+    unsafe {
+        config.setWidth(width);
+        config.setHeight(height);
     }
 }
 
@@ -443,17 +477,9 @@ pub fn start(id: &str, with_audio: bool, sink: Sink) -> Result<Box<dyn Session>,
         }
         _ => return Err("unknown source".into()),
     };
-    // Frames come in at the screen's pixel density; scale them down to the shared size
-    let (width, height) = fit(
-        frame.size.width * 2.0,
-        frame.size.height * 2.0,
-        MAX_WIDTH,
-        MAX_HEIGHT,
-    );
     let config = unsafe { SCStreamConfiguration::new() };
+    set_size(&config, frame.size, &sink);
     unsafe {
-        config.setWidth(width);
-        config.setHeight(height);
         config.setPixelFormat(kCVPixelFormatType_32BGRA);
         config.setMinimumFrameInterval(CMTime::new(1, 60));
         config.setShowsCursor(true);
@@ -481,10 +507,20 @@ pub fn start(id: &str, with_audio: bool, sink: Sink) -> Result<Box<dyn Session>,
             config.setShowsCursor(false);
         }
         audio_config(&config);
-        streams.push(open(&audio_filter, &config, sink, false, true, &queue)?);
+        streams.push(open(
+            &audio_filter,
+            &config,
+            sink.clone(),
+            false,
+            true,
+            &queue,
+        )?);
     }
     Ok(Box::new(Capture {
         streams,
+        config,
+        source: frame.size,
+        sink,
         _queue: queue,
     }))
 }

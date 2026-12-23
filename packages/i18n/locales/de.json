@@ -1375,6 +1375,18 @@
     "streamQuality": "{{height}}p · {{fps}} FPS",
     "streamFrameRate": "Bildrate",
     "streamFps": "{{fps}} FPS",
+    "shareQuality": {
+      "title": "Übertragungsqualität",
+      "dataSaver": "Datensparend",
+      "standard": "Standard",
+      "text": "Scharfer Text",
+      "smooth": "Flüssiges Video",
+      "custom": "Benutzerdefiniert",
+      "resolution": "Auflösung",
+      "maxBitrate": "Maximale Bitrate",
+      "automatic": "Automatisch ({{bitrate}})",
+      "mbps": "{{value}} Mbit/s"
+    },
     "micPermission": "Für Anrufe braucht WizardChat Zugriff auf das Mikrofon. Du kannst ihn in den Einstellungen erlauben.",
     "disconnected": "Die Verbindung zum Anruf wurde getrennt.",
     "callingShort": "Ruft an...",
@@ -2122,12 +2134,14 @@
     "website": "Website"
   },
   "desktopPicker": {
+    "noPermission": "WizardChat darf deinen Bildschirm nicht aufnehmen",
+    "noPermissionHint": "Erlaube es in den Systemeinstellungen und starte WizardChat dann neu.",
+    "openSettings": "Systemeinstellungen öffnen",
     "title": "Bildschirm teilen",
     "share": "Teilen",
     "screens": "Bildschirme",
     "windows": "Fenster",
     "shareAudio": "Audio teilen",
-    "fps60": "60 FPS",
     "screenNumber": "Bildschirm {{number}}"
   },
   "status": {
