@@ -169,6 +169,8 @@ impl WizardClient {
         let role_tags = crate::role_tags::RoleTagsCache::default();
         crate::role_tags::watch_role_tags(&client, role_tags.clone());
         crate::send_recovery::watch_send_errors(client.clone());
+        #[cfg(not(target_arch = "wasm32"))]
+        client.send_queue().enable_upload_progress(true);
         Self {
             client,
             restored: false,

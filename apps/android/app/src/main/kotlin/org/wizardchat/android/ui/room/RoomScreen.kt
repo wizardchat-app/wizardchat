@@ -1360,7 +1360,7 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
                         }
                         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3)) {
                             val sending = entry.isSending && !entry.sendFailed
-                            Box(Modifier.weight(1f, fill = false).alpha(if (sending) 0.5f else 1f), contentAlignment = Alignment.Center) {
+                            Box(Modifier.weight(1f, fill = false).alpha(if (sending && !entry.showsUpload) 0.5f else 1f), contentAlignment = Alignment.Center) {
                                 ForwardedFrame(entry.isForwarded && entry.allowsActions) {
                                     MessageContent(entry, actions, isPrivateRoom, isText)
                                 }
@@ -1471,7 +1471,7 @@ private fun MessageContent(entry: ChatEntry, actions: MessageActions?, isPrivate
             }
             is ChatEntry.Kind.Audio -> AudioMessageView(entry, kind.media, kind.isVoice, kind.waveform)
             is ChatEntry.Kind.File -> Column(verticalArrangement = Arrangement.spacedBy(WZ.Space.space2)) {
-                inBubble { FileMessageView(kind.media) }
+                inBubble { FileMessageView(kind.media, entry.upload) }
                 kind.media.caption?.let { inBubble { CaptionText(it, entry, captionStyle, linkOnAccent, actions?.openProfile, actions?.openRoomLink) } }
             }
             is ChatEntry.Kind.Location -> LocationMessageView(kind.geoUri, kind.description)

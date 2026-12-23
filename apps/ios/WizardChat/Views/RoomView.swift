@@ -1194,7 +1194,7 @@ struct MessageRow: View {
                     }
                     HStack(alignment: .bottom, spacing: WZ.Space.space3) {
                         forwardedFrame
-                            .opacity(entry.isSending && !entry.sendFailed ? 0.5 : 1)
+                            .opacity(entry.isSending && !entry.sendFailed && !entry.showsUpload ? 0.5 : 1)
                         if entry.sendFailed {
                             Button { showFailed = true } label: {
                                 Image("ph-warning-circle-regular")
@@ -1491,7 +1491,7 @@ struct MessageRow: View {
             AudioMessageView(entry: entry, media: media, isVoice: isVoice, waveform: waveform)
         case .file(let media):
             VStack(alignment: .leading, spacing: WZ.Space.space2) {
-                FileMessageView(media: media).environment(\.theme, cardTheme)
+                FileMessageView(media: media, upload: entry.upload).environment(\.theme, cardTheme)
                 if let caption = media.caption { captionText(caption) }
             }
         case .location(_, let geoUri, let description):

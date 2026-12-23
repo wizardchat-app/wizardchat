@@ -434,6 +434,7 @@ export type GroupedImage = {
   timestamp: number;
   media: MediaInfo;
   sendState: SendState | null;
+  upload: number | null;
   sendError: string | null;
   edited: boolean;
   isEditable: boolean;
@@ -1703,6 +1704,10 @@ export type TimelineEntry =
       forwarded: boolean;
       reactions: Array<Reaction>;
       sendState: SendState | null;
+      /**
+       * Percent of the media uploaded while sending
+       */
+      upload: number | null;
       /**
        * Who has read up to here (their latest receipt is on this message)
        */

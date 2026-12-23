@@ -77,6 +77,7 @@ data class ChatEntry(
     val readBy: List<String> = emptyList(),
     val readAt: Map<String, Instant> = emptyMap(),
     val sendFailed: Boolean = false,
+    val upload: Int? = null,
     val replyTo: ReplyQuote? = null,
     val isForwarded: Boolean = false,
     val isEditable: Boolean = false,
@@ -98,6 +99,8 @@ data class ChatEntry(
     val memberGroup: String? = null,
     val memberSummary: MemberSummary? = null,
 ) {
+    val showsUpload: Boolean get() = upload != null || galleryItems.any { it.upload != null }
+
     data class SystemLink(val start: Int, val end: Int, val userId: String)
 
     sealed interface Kind {
@@ -954,6 +957,7 @@ class TimelineModel(
                 eventId = event.eventId,
                 contentType = contentType,
                 sendFailed = event.sendState == SendState.failed,
+                upload = event.upload?.toInt(),
                 masked = masked,
                 markedText = markedText,
                 mentions = mentions,
@@ -992,6 +996,7 @@ class TimelineModel(
                 eventId = image.eventId,
                 contentType = ChatEntry.ContentType.image,
                 sendFailed = image.sendState == SendState.failed,
+                upload = image.upload?.toInt(),
                 isEditable = image.isEditable,
                 mediaSpoiler = if (image.media.spoiler) image.media.spoilerReason ?: "" else null,
                 reactions = reactionGroups(image.reactions),

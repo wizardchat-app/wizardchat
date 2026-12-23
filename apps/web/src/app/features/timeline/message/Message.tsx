@@ -747,6 +747,7 @@ export const Message = memo(function Message({
       forwarded: false,
       reactions: [],
       sendState: null,
+      upload: null,
       readBy: [],
       mentions: null,
       sendError: null,

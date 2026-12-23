@@ -5,6 +5,64 @@ import WizardChatCore
 import QuickLook
 import SwiftUI
 
+struct UploadRing: View {
+    let percent: Int
+    var size: CGFloat = WZ.SizeIcon.lg
+    let color: Color
+
+    var body: some View {
+        ZStack {
+            Circle().stroke(color.opacity(0.3), lineWidth: 3)
+            Circle()
+                .trim(from: 0, to: CGFloat(percent) / 100)
+                .stroke(color, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .animation(.linear(duration: 0.2), value: percent)
+        }
+        .frame(width: size, height: size)
+        .accessibilityElement()
+        .accessibilityValue((Double(percent) / 100).formatted(.percent))
+        .accessibilityAddTraits(.updatesFrequently)
+    }
+}
+
+/// Passes on the upload once it has taken long enough to be worth showing
+struct SlowUpload<Content: View>: View {
+    let upload: Int?
+    @ViewBuilder let content: (Int?) -> Content
+    @State private var slow = false
+
+    var body: some View {
+        ZStack { content(slow ? upload : nil) }
+            .task(id: upload != nil) {
+                slow = false
+                guard upload != nil else { return }
+                try? await Task.sleep(for: .milliseconds(500))
+                if !Task.isCancelled { withAnimation { slow = true } }
+            }
+    }
+}
+
+struct UploadOverlay: View {
+    let upload: Int?
+    var covered = false
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        SlowUpload(upload: upload) { percent in
+            Color.clear
+            if let percent {
+                UploadRing(percent: percent, color: theme.textOnAccent)
+                    .padding(WZ.Space.space4)
+                    .background(theme.overlay, in: Circle())
+                    .padding(WZ.Space.space3)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: covered ? .bottomLeading : .center)
+            }
+        }
+        .allowsHitTesting(false)
+    }
+}
+
 struct ImageMessageView: View {
     let media: ChatEntry.MediaContent
     var entry: ChatEntry?
@@ -87,6 +145,7 @@ struct ImageMessageView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     .allowsHitTesting(false)
             }
+            if hidden || image != nil { UploadOverlay(upload: entry?.upload, covered: hidden) }
         }
         .frame(width: displaySize.width, height: displaySize.height)
         .clipShape(RoundedRectangle(cornerRadius: isSticker ? 0 : 14, style: .continuous))
@@ -174,9 +233,15 @@ struct VideoMessageView: View {
             } else if loading {
                 ProgressView().tint(theme.textOnAccent)
             } else {
-                Image("ph-play-fill")
-                    .font(.system(size: WZ.SizeIcon.lg, weight: .semibold))
-                    .foregroundStyle(theme.textOnAccent)
+                SlowUpload(upload: entry?.upload) { percent in
+                    if let percent {
+                        UploadRing(percent: percent, color: theme.textOnAccent)
+                    } else {
+                        Image("ph-play-fill")
+                            .font(.system(size: WZ.SizeIcon.lg, weight: .semibold))
+                            .foregroundStyle(theme.textOnAccent)
+                    }
+                }
                     .frame(width: WZ.Space.space11, height: WZ.Space.space11)
                     .background(.ultraThinMaterial, in: Circle())
             }
@@ -189,6 +254,7 @@ struct VideoMessageView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                     .padding(WZ.Space.space4)
             }
+            if spoiler != nil && !revealed { UploadOverlay(upload: entry?.upload, covered: true) }
         }
         .frame(width: width, height: min(width * ratio, 340))
         .clipShape(RoundedRectangle(cornerRadius: WZ.Radius.lg, style: .continuous))
@@ -251,6 +317,7 @@ enum NativeVideoPlayer {
 
 struct FileMessageView: View {
     let media: ChatEntry.MediaContent
+    var upload: Int?
     @Environment(\.mediaLoader) private var mediaLoader
     @Environment(\.theme) private var theme
     @State private var previewURL: URL?
@@ -258,9 +325,15 @@ struct FileMessageView: View {
 
     var body: some View {
         HStack(spacing: WZ.Space.space5) {
-                Image("ph-file-regular")
-                    .font(.system(size: WZ.SizeIcon.lg))
-                    .foregroundStyle(theme.accent)
+                SlowUpload(upload: upload) { percent in
+                    if let percent {
+                        UploadRing(percent: percent, color: theme.accent)
+                    } else {
+                        Image("ph-file-regular")
+                            .font(.system(size: WZ.SizeIcon.lg))
+                            .foregroundStyle(theme.accent)
+                    }
+                }
                     .frame(width: WZ.Space.space10, height: WZ.Space.space10)
                     .background(theme.accent.opacity(0.14), in: RoundedRectangle(cornerRadius: WZ.Radius.lg, style: .continuous))
                 VStack(alignment: .leading, spacing: WZ.Space.space1) {
@@ -429,7 +502,7 @@ struct AudioMessageView: View {
 
     var body: some View {
         AudioPlayerView(playback: audioPlaybacks?.playback(for: entry) ?? ownPlayback,
-                        media: media, isVoice: isVoice, waveform: waveform)
+                        media: media, isVoice: isVoice, waveform: waveform, upload: entry.upload)
     }
 }
 
@@ -438,6 +511,7 @@ private struct AudioPlayerView: View {
     let media: ChatEntry.MediaContent
     let isVoice: Bool
     let waveform: [Float]
+    let upload: Int?
     @Environment(\.mediaLoader) private var mediaLoader
     @Environment(\.theme) private var theme
 
@@ -448,8 +522,10 @@ private struct AudioPlayerView: View {
                     try? await mediaLoader?.file(for: media.source, filename: media.filename, mimetype: media.mimetype)
                 }
             } label: {
-                Group {
-                    if playback.isLoading { ProgressView().tint(theme.textOnAccent) } else {
+                SlowUpload(upload: upload) { percent in
+                    if let percent, !playback.isPlaying {
+                        UploadRing(percent: percent, size: WZ.SizeIcon.md, color: theme.textOnAccent)
+                    } else if playback.isLoading { ProgressView().tint(theme.textOnAccent) } else {
                         Image(playback.isPlaying ? "ph-pause-fill" : "ph-play-fill")
                             .font(.system(size: WZ.SizeIcon.sm, weight: .bold))
                     }

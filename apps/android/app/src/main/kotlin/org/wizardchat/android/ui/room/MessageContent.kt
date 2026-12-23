@@ -15,6 +15,7 @@ import android.os.Environment
 import android.provider.MediaStore
 import android.view.View
 import android.widget.ImageView
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -57,6 +58,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -267,6 +269,44 @@ internal fun AnimatedDrawable(drawable: Drawable, fit: Boolean, modifier: Modifi
     )
 }
 
+/** The upload's percent once it has taken long enough to be worth showing */
+@Composable
+internal fun slowUpload(upload: Int?): Int? {
+    var slow by remember { mutableStateOf(false) }
+    LaunchedEffect(upload != null) {
+        slow = false
+        if (upload != null) {
+            delay(500)
+            slow = true
+        }
+    }
+    return upload.takeIf { slow }
+}
+
+@Composable
+internal fun UploadRing(percent: Int, color: Color, size: Dp = WZ.SizeIcon.lg) {
+    val progress by animateFloatAsState(percent / 100f, label = "upload")
+    CircularProgressIndicator(
+        progress = { progress },
+        modifier = Modifier.size(size),
+        color = color,
+        strokeWidth = 3.dp,
+        trackColor = color.copy(alpha = 0.3f),
+    )
+}
+
+@Composable
+internal fun BoxScope.UploadOverlay(upload: Int?, covered: Boolean = false) {
+    val percent = slowUpload(upload) ?: return
+    Box(
+        Modifier
+            .align(if (covered) Alignment.BottomStart else Alignment.Center)
+            .padding(WZ.Space.space3)
+            .background(theme.overlay, CircleShape)
+            .padding(WZ.Space.space4),
+    ) { UploadRing(percent, theme.textOnAccent) }
+}
+
 @Composable
 fun ImageMessageView(
     media: ChatEntry.MediaContent,
@@ -384,6 +424,7 @@ fun ImageMessageView(
                 color = theme.textOnAccent,
             )
         }
+        if (hidden || bitmap != null || drawable != null) UploadOverlay(entry?.upload, covered = hidden)
     }
     if (showViewer) {
         RoomMediaViewer(
@@ -545,9 +586,15 @@ fun VideoMessageView(media: ChatEntry.MediaContent, spoiler: String? = null, ent
                 Modifier.size(WZ.Space.space11).background(theme.overlay, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
-                PhIcon("play", PhWeight.fill, size = WZ.SizeIcon.lg, tint = theme.textOnAccent)
+                val percent = slowUpload(entry?.upload)
+                if (percent != null) {
+                    UploadRing(percent, theme.textOnAccent)
+                } else {
+                    PhIcon("play", PhWeight.fill, size = WZ.SizeIcon.lg, tint = theme.textOnAccent)
+                }
             }
         }
+        if (covered) UploadOverlay(entry?.upload, covered = true)
         media.duration?.let { duration ->
             Text(
                 Formats.duration(duration),
@@ -589,7 +636,7 @@ internal fun InlineVideo(file: File, active: Boolean, modifier: Modifier = Modif
 }
 
 @Composable
-fun FileMessageView(media: ChatEntry.MediaContent) {
+fun FileMessageView(media: ChatEntry.MediaContent, upload: Int? = null) {
     val loader = LocalMedia.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -623,7 +670,8 @@ fun FileMessageView(media: ChatEntry.MediaContent) {
             Modifier.size(WZ.Space.space10).background(theme.accent.copy(alpha = 0.14f), RoundedCornerShape(WZ.Radius.lg)),
             contentAlignment = Alignment.Center,
         ) {
-            PhIcon("file", size = WZ.SizeIcon.lg, tint = theme.accent)
+            val percent = slowUpload(upload)
+            if (percent != null) UploadRing(percent, theme.accent) else PhIcon("file", size = WZ.SizeIcon.lg, tint = theme.accent)
         }
         Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(WZ.Space.space1)) {
             Text(
@@ -780,7 +828,10 @@ fun AudioMessageView(entry: ChatEntry, media: ChatEntry.MediaContent, isVoice: B
                 .semantics { contentDescription = label },
             contentAlignment = Alignment.Center,
         ) {
-            if (playback.isLoading) {
+            val percent = slowUpload(entry.upload)
+            if (percent != null && !playback.isPlaying) {
+                UploadRing(percent, theme.textOnAccent, WZ.SizeIcon.md)
+            } else if (playback.isLoading) {
                 Spinner(size = WZ.SizeIcon.sm, color = theme.textOnAccent)
             } else {
                 PhIcon(if (playback.isPlaying) "pause" else "play", PhWeight.fill, size = WZ.SizeIcon.sm, tint = theme.textOnAccent)

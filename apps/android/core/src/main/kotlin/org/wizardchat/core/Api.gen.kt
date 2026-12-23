@@ -563,6 +563,7 @@ data class GroupedImage(
     val timestamp: Long,
     val media: MediaInfo,
     val sendState: SendState? = null,
+    val upload: Long? = null,
     val sendError: String? = null,
     val edited: Boolean,
     val isEditable: Boolean,
@@ -2040,6 +2041,8 @@ sealed interface TimelineEntry {
         val forwarded: Boolean,
         val reactions: List<Reaction>,
         val sendState: SendState? = null,
+        /** Percent of the media uploaded while sending */
+        val upload: Long? = null,
         /** Who has read up to here (their latest receipt is on this message) */
         val readBy: List<ReadReceiptView>,
         /** Intentional mentions (`m.mentions`) */

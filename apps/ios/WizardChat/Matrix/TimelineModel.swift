@@ -173,6 +173,8 @@ struct ChatEntry: Identifiable {
     var readBy: [String] = []
     var readAt: [String: Date] = [:]
     var sendFailed = false
+    var upload: Int?
+    var showsUpload: Bool { upload != nil || galleryItems.contains { $0.upload != nil } }
     var replyTo: ReplyQuote?
     var isForwarded = false
     var isEditable = false
@@ -841,6 +843,7 @@ final class TimelineModel: ObservableObject {
         entry.eventId = event.eventId
         entry.contentType = contentType
         entry.sendFailed = event.sendState == .failed
+        entry.upload = event.upload
         entry.masked = masked
         entry.markedText = markedText
         entry.mentions = mentions
@@ -902,6 +905,7 @@ final class TimelineModel: ObservableObject {
         entry.eventId = image.eventId
         entry.contentType = .image
         entry.sendFailed = image.sendState == .failed
+        entry.upload = image.upload
         entry.isEditable = image.isEditable
         entry.mediaSpoiler = image.media.spoiler ? image.media.spoilerReason ?? "" : nil
         entry.reactions = reactionGroups(image.reactions)

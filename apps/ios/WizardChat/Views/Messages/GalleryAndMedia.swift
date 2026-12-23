@@ -58,12 +58,13 @@ struct GalleryGridView: View {
                 HStack(spacing: spacing) {
                     ForEach(start..<min(start + columns, visible.count), id: \.self) { index in
                         let item = visible[index]
-                        GalleryTile(media: item.media, spoiler: item.entry.mediaSpoiler, isPrivateRoom: isPrivateRoom,
+                        GalleryTile(media: item.media, upload: item.entry.upload, spoiler: item.entry.mediaSpoiler, isPrivateRoom: isPrivateRoom,
                                     moreCount: index == visible.count - 1 && extra > 0 ? extra : 0) {
                             openId = item.entry.id
                         }
                         .frame(width: tile, height: tile)
                         .clipped()
+                        .opacity(item.entry.isSending && !item.entry.sendFailed && item.entry.upload == nil && items.contains { $0.upload != nil } ? 0.5 : 1)
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [tileFrames] in
                             tileFrames?.frames[item.entry.id] = $0
                         }
@@ -95,6 +96,7 @@ extension EnvironmentValues {
 
 private struct GalleryTile: View {
     let media: ChatEntry.MediaContent
+    let upload: Int?
     let spoiler: String?
     let isPrivateRoom: Bool
     let moreCount: Int
@@ -136,6 +138,7 @@ private struct GalleryTile: View {
                     .font(.wizard(WZ.FontSize.xxl, .bold))
                     .foregroundStyle(theme.textOnAccent)
             }
+            if moreCount == 0 || hidden { UploadOverlay(upload: upload, covered: hidden) }
         }
         .clipped()
         .contentShape(Rectangle())

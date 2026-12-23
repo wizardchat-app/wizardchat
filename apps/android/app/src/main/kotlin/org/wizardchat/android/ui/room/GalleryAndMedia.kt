@@ -72,6 +72,7 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -191,9 +192,11 @@ fun GalleryGridView(items: List<ChatEntry>, isPrivateRoom: Boolean = true) {
                     key(entry.id) {
                         val longPress = galleryLongPress?.let { { it(entry) } } ?: LocalMessageLongPress.current
                         CompositionLocalProvider(LocalMessageLongPress provides longPress) {
-                            Box(Modifier.size(tile)) {
+                            val waiting = entry.isSending && !entry.sendFailed && entry.upload == null && items.any { it.upload != null }
+                            Box(Modifier.size(tile).alpha(if (waiting) 0.5f else 1f)) {
                                 GalleryTile(
                                     media,
+                                    entry.upload,
                                     entry.mediaSpoiler,
                                     isPrivateRoom,
                                     moreCount = if (index == visible.size - 1 && extra > 0) extra else 0,
@@ -218,7 +221,7 @@ private const val MAX_VISIBLE = 8
 internal val LocalGalleryLongPress = compositionLocalOf<((ChatEntry) -> Unit)?> { null }
 
 @Composable
-private fun GalleryTile(media: ChatEntry.MediaContent, spoiler: String?, isPrivateRoom: Boolean, moreCount: Int, onOpen: () -> Unit) {
+private fun GalleryTile(media: ChatEntry.MediaContent, upload: Int?, spoiler: String?, isPrivateRoom: Boolean, moreCount: Int, onOpen: () -> Unit) {
     val loader = LocalMedia.current
     var image by remember { mutableStateOf<Bitmap?>(null) }
     var failure by remember(media.source) { mutableStateOf<MediaFailure?>(null) }
@@ -247,6 +250,7 @@ private fun GalleryTile(media: ChatEntry.MediaContent, spoiler: String?, isPriva
             Box(Modifier.matchParentSize().background(theme.overlay))
             Text("+$moreCount", style = wizardFont(WZ.FontSize.xxl, FontWeight.Bold), color = theme.textOnAccent)
         }
+        if (moreCount == 0 || hidden) UploadOverlay(upload, covered = hidden)
     }
 }
 

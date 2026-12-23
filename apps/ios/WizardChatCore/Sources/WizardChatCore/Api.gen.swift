@@ -879,19 +879,21 @@ public struct GroupedImage: Codable, Hashable, Sendable {
     public var timestamp: Int
     public var media: MediaInfo
     public var sendState: SendState?
+    public var upload: Int?
     public var sendError: String?
     public var edited: Bool
     public var isEditable: Bool
     public var reactions: [Reaction]
     public var readBy: [ReadReceiptView]
 
-    public init(id: String, itemKey: String, eventId: String? = nil, timestamp: Int, media: MediaInfo, sendState: SendState? = nil, sendError: String? = nil, edited: Bool, isEditable: Bool, reactions: [Reaction], readBy: [ReadReceiptView]) {
+    public init(id: String, itemKey: String, eventId: String? = nil, timestamp: Int, media: MediaInfo, sendState: SendState? = nil, upload: Int? = nil, sendError: String? = nil, edited: Bool, isEditable: Bool, reactions: [Reaction], readBy: [ReadReceiptView]) {
         self.id = id
         self.itemKey = itemKey
         self.eventId = eventId
         self.timestamp = timestamp
         self.media = media
         self.sendState = sendState
+        self.upload = upload
         self.sendError = sendError
         self.edited = edited
         self.isEditable = isEditable
@@ -3171,6 +3173,8 @@ public enum TimelineEntry: Codable, Hashable, Sendable {
         public var forwarded: Bool
         public var reactions: [Reaction]
         public var sendState: SendState?
+        /// Percent of the media uploaded while sending
+        public var upload: Int?
         /// Who has read up to here (their latest receipt is on this message)
         public var readBy: [ReadReceiptView]
         /// Intentional mentions (`m.mentions`)
@@ -3190,7 +3194,7 @@ public enum TimelineEntry: Codable, Hashable, Sendable {
         /// Set on a run's first entry: what the run is about, for its summary line
         public var memberSummary: MemberSummary?
 
-        public init(id: String, itemKey: String, eventId: String? = nil, sender: String, senderName: String? = nil, senderAvatar: String? = nil, persona: PersonaView? = nil, timestamp: Int, isOwn: Bool, isEditable: Bool, content: EntryContent, inReplyTo: ReplyPreview? = nil, threadRoot: String? = nil, thread: ThreadSummaryView? = nil, edited: Bool, forwarded: Bool, reactions: [Reaction], sendState: SendState? = nil, readBy: [ReadReceiptView], mentions: MentionsView? = nil, sendError: String? = nil, linkPreviews: [UrlPreview]? = nil, group: ImageGroup? = nil, grouped: Bool, memberGroup: String? = nil, memberSummary: MemberSummary? = nil) {
+        public init(id: String, itemKey: String, eventId: String? = nil, sender: String, senderName: String? = nil, senderAvatar: String? = nil, persona: PersonaView? = nil, timestamp: Int, isOwn: Bool, isEditable: Bool, content: EntryContent, inReplyTo: ReplyPreview? = nil, threadRoot: String? = nil, thread: ThreadSummaryView? = nil, edited: Bool, forwarded: Bool, reactions: [Reaction], sendState: SendState? = nil, upload: Int? = nil, readBy: [ReadReceiptView], mentions: MentionsView? = nil, sendError: String? = nil, linkPreviews: [UrlPreview]? = nil, group: ImageGroup? = nil, grouped: Bool, memberGroup: String? = nil, memberSummary: MemberSummary? = nil) {
             self.id = id
             self.itemKey = itemKey
             self.eventId = eventId
@@ -3209,6 +3213,7 @@ public enum TimelineEntry: Codable, Hashable, Sendable {
             self.forwarded = forwarded
             self.reactions = reactions
             self.sendState = sendState
+            self.upload = upload
             self.readBy = readBy
             self.mentions = mentions
             self.sendError = sendError

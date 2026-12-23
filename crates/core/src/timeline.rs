@@ -67,6 +67,8 @@ pub enum TimelineEntry {
         forwarded: bool,
         reactions: Vec<Reaction>,
         send_state: Option<SendState>,
+        /// Percent of the media uploaded while sending
+        upload: Option<u8>,
         /// Who has read up to here (their latest receipt is on this message)
         read_by: Vec<ReadReceiptView>,
         /// Intentional mentions (`m.mentions`)
@@ -339,6 +341,7 @@ fn event_entry(
         EventSendState::SendingFailed { .. } => SendState::Failed,
         EventSendState::Sent { .. } => SendState::Sent,
     });
+    let upload = upload_percent(event);
     let send_error = match event.send_state() {
         Some(EventSendState::SendingFailed { error, .. }) => Some(send_error_text(error)),
         _ => None,
@@ -440,6 +443,7 @@ fn event_entry(
             .unwrap_or(false),
         reactions,
         send_state,
+        upload,
         read_by,
         mentions,
         send_error,
@@ -449,6 +453,38 @@ fn event_entry(
         member_group: None,
         member_summary: None,
     }
+}
+
+const UPLOAD_STEP: usize = 2;
+
+fn upload_percent(event: &EventTimelineItem) -> Option<u8> {
+    match event.send_state() {
+        Some(EventSendState::NotSentYet {
+            progress: Some(media),
+        }) => Some(percent(media.progress.current, media.progress.total)),
+        _ => None,
+    }
+}
+
+fn percent(current: usize, total: usize) -> u8 {
+    let percent = current.min(total).saturating_mul(100) / total.max(1);
+    (percent - percent % UPLOAD_STEP) as u8
+}
+
+/// The SDK reports every 8 KB; redrawing the row that often is too much
+fn only_repeats_progress(
+    diffs: &[VectorDiff<Arc<TimelineItem>>],
+    shown: &Vector<Arc<TimelineItem>>,
+) -> bool {
+    let progress = |item: &Arc<TimelineItem>| item.as_event().and_then(upload_percent);
+    diffs.iter().all(|diff| match diff {
+        VectorDiff::Set { index, value } => shown.get(*index).is_some_and(|old| {
+            item_id(old) == item_id(value)
+                && progress(value).is_some()
+                && progress(old) == progress(value)
+        }),
+        _ => false,
+    })
 }
 
 /// The homeserver's explanation when it has one
@@ -1490,6 +1526,7 @@ impl RoomTimeline {
                     grouping = self.groupable && display.group_images;
                 }
                 Some(None) => return,
+                Some(Some(diffs)) if only_repeats_progress(&diffs, &shown) => continue,
                 Some(Some(diffs)) => {
                     for diff in &diffs {
                         reset |= matches!(diff, VectorDiff::Reset { .. } | VectorDiff::Clear);
@@ -2574,5 +2611,19 @@ mod unshadowed_tests {
             unreachable!()
         };
         assert!(unshadowed(&content, extra).is_none());
+    }
+}
+
+#[cfg(test)]
+mod upload_tests {
+    use super::percent;
+
+    #[test]
+    fn counts_in_steps_and_stays_in_range() {
+        assert_eq!(percent(0, 0), 0);
+        assert_eq!(percent(39, 1000), 2);
+        assert_eq!(percent(999, 1000), 98);
+        assert_eq!(percent(1000, 1000), 100);
+        assert_eq!(percent(1200, 1000), 100);
     }
 }
