@@ -23,7 +23,7 @@ The core ([`synced_settings.rs`](../crates/core/src/synced_settings.rs)) picks t
 
 **Device only:** light/dark/system mode, UI zoom, notification sounds and banners, own presence (mobile), audio and
 video devices, volumes, noise filter, push-to-talk, keybinds, developer mode, panel widths, collapsed sections,
-YouTube and GIF consent, whether settings sync is on, GIF autoplay, drafts.
+YouTube and GIF consent, whether settings sync is on, blocking screen capture (Windows), GIF autoplay, drafts.
 
 **Turned off:** "Sync settings across devices" in the privacy settings (`setSettingsSyncEnabled`) is per account and
 device, and stored only in the device's state store. While it is off, the core keeps this device's own copy of the

@@ -28,6 +28,7 @@ import { getErrorMessage } from '@/util/error';
 import { getMatrixClientOrNull } from '@/client/initMatrix';
 import { useProfile } from '@/app/data';
 import { formatUserId } from '@/util/matrix';
+import { IS_WINDOWS_DESKTOP } from '@/app/util/platform';
 import { RevealButton } from '@/app/components/Secret';
 import { EmptyState } from '@/app/components/EmptyState';
 import * as css from '../Settings.css';
@@ -150,6 +151,7 @@ export function Privacy() {
           />
         </div>
 
+        {IS_WINDOWS_DESKTOP && <BlockCaptureToggle />}
         <BlockInvitesToggle />
         <SyncSettingsToggle />
       </div>
@@ -158,6 +160,37 @@ export function Privacy() {
 
       <IgnoredUsers />
     </div>
+  );
+}
+
+function BlockCaptureToggle() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const queryKey = ['desktop-window-settings'];
+  const { data: settings } = useQuery({
+    queryKey,
+    queryFn: () => window.desktopAPI!.getWindowSettings!(),
+    staleTime: 0,
+  });
+
+  if (!settings) return null;
+
+  return (
+    <ToggleRow
+      label={t('settings.privacy.blockCapture')}
+      description={t('settings.privacy.blockCaptureNote')}
+      checked={settings.blockCapture}
+      onChange={async (next) => {
+        queryClient.setQueryData(queryKey, { ...settings, blockCapture: next });
+        try {
+          await window.desktopAPI!.setWindowSettings!({ blockCapture: next });
+        } catch (err) {
+          toast.error(t('common.error', { error: getErrorMessage(err) }));
+          void queryClient.invalidateQueries({ queryKey });
+        }
+      }}
+    />
   );
 }
 

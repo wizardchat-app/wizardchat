@@ -101,6 +101,7 @@ type SystemShortcuts = Record<string, string>;
 interface DesktopWindowSettings {
   closeToTray: boolean;
   startMinimized: boolean;
+  blockCapture: boolean;
   launchAtLogin: boolean;
 }
 

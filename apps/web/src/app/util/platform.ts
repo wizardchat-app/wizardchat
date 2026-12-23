@@ -16,3 +16,6 @@ export const ALT_KEY = isMac() ? '⌥' : 'Alt';
 export const SHIFT_KEY = isMac() ? '⇧' : 'Shift';
 
 export const MOD_MODIFIER = isMac() ? 'Meta' : 'Ctrl';
+
+export const IS_WINDOWS_DESKTOP =
+  '__TAURI_INTERNALS__' in window && /Win/.test(navigator.userAgent);

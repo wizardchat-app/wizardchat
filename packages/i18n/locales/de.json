@@ -1645,6 +1645,8 @@
       "compressImages": "Bilder komprimieren",
       "compressImagesNote": "Verkleinert große Bilder vor dem Senden.",
       "other": "Andere",
+      "blockCapture": "Bildschirmaufnahmen blockieren",
+      "blockCaptureNote": "WizardChat erscheint nicht in Screenshots, Aufnahmen und Bildschirmübertragungen.",
       "blockInvites": "Alle Einladungen blockieren",
       "blockInvitesNote": "Niemand kann dich in Räume einladen oder DMs mit dir starten. Dein Homeserver lehnt die Einladungen ab.",
       "syncSettings": "Einstellungen zwischen Geräten synchronisieren",

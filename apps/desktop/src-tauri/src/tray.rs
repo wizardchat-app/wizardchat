@@ -18,6 +18,7 @@ const PREFS_FILE: &str = "window.json";
 pub struct WindowPrefs {
     pub close_to_tray: bool,
     pub start_minimized: bool,
+    pub block_capture: bool,
 }
 
 impl Default for WindowPrefs {
@@ -25,6 +26,7 @@ impl Default for WindowPrefs {
         Self {
             close_to_tray: true,
             start_minimized: false,
+            block_capture: true,
         }
     }
 }
@@ -34,6 +36,7 @@ impl Default for WindowPrefs {
 pub struct WindowSettings {
     close_to_tray: bool,
     start_minimized: bool,
+    block_capture: bool,
     launch_at_login: bool,
 }
 
@@ -42,6 +45,7 @@ pub struct WindowSettings {
 pub struct WindowSettingsPatch {
     close_to_tray: Option<bool>,
     start_minimized: Option<bool>,
+    block_capture: Option<bool>,
     launch_at_login: Option<bool>,
 }
 
@@ -322,9 +326,19 @@ pub fn show_unread(app: &AppHandle, unread: bool, _icon: Option<Image<'static>>)
     });
 }
 
+#[cfg(windows)]
+fn block_capture(app: &AppHandle, on: bool) -> tauri::Result<()> {
+    match app.get_webview_window("main") {
+        Some(window) => window.set_content_protected(on),
+        None => Ok(()),
+    }
+}
+
 pub fn setup(app: &AppHandle) -> tauri::Result<bool> {
     let path = app.path().app_data_dir()?.join(PREFS_FILE);
     let prefs = load(&path);
+    #[cfg(windows)]
+    block_capture(app, prefs.block_capture)?;
     let menu = build_menu(app, &TrayState::default())?;
     let mut tray = TrayIconBuilder::with_id("main")
         .tooltip("WizardChat")
@@ -369,6 +383,7 @@ pub fn window_settings(app: AppHandle, tray: State<'_, Tray>) -> WindowSettings 
     WindowSettings {
         close_to_tray: prefs.close_to_tray,
         start_minimized: prefs.start_minimized,
+        block_capture: prefs.block_capture,
         launch_at_login: app.autolaunch().is_enabled().unwrap_or(false),
     }
 }
@@ -396,8 +411,15 @@ pub fn set_window_settings(
         if let Some(on) = patch.start_minimized {
             prefs.start_minimized = on;
         }
+        if let Some(on) = patch.block_capture {
+            prefs.block_capture = on;
+        }
         let json = serde_json::to_vec_pretty(&*prefs).map_err(|e| e.to_string())?;
         std::fs::write(&tray.path, json).map_err(|e| e.to_string())?;
+    }
+    #[cfg(windows)]
+    if let Some(on) = patch.block_capture {
+        block_capture(&app, on).map_err(|e| e.to_string())?;
     }
     Ok(window_settings(app, tray))
 }

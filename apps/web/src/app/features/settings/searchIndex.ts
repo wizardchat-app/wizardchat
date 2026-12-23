@@ -1,6 +1,7 @@
 import type { SettingsPage } from '@/app/store/atoms';
 import { SHORTCUT_GROUPS } from '@/app/features/keyboardShortcuts/shortcuts';
 import type { SettingsIndexEntry as Entry } from '@/app/components/Settings/SettingsSearch';
+import { IS_WINDOWS_DESKTOP } from '@/app/util/platform';
 
 type SettingsIndexEntry = Entry<SettingsPage>;
 
@@ -34,6 +35,11 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
   ['privacy', 'settings.privacy.linkPreviews', 'settings.privacy.linkPreviewsNote'],
   ['privacy', 'settings.privacy.mediaVisibility'],
   ['privacy', 'settings.privacy.streamerMode'],
+  ...(IS_WINDOWS_DESKTOP
+    ? ([
+        ['privacy', 'settings.privacy.blockCapture', 'settings.privacy.blockCaptureNote'],
+      ] satisfies SettingsIndexEntry[])
+    : []),
   ['privacy', 'settings.privacy.blockInvites', 'settings.privacy.blockInvitesNote'],
   ['privacy', 'settings.privacy.syncSettings', 'settings.privacy.syncSettingsNote'],
   ['privacy', 'settings.privacy.ignoredUsers'],

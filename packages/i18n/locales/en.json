@@ -1645,6 +1645,8 @@
       "compressImages": "Compress images",
       "compressImagesNote": "Shrinks large images before they are sent.",
       "other": "Other",
+      "blockCapture": "Block screen capture",
+      "blockCaptureNote": "Keeps WizardChat out of screenshots, recordings and screen shares.",
       "blockInvites": "Block all invites",
       "blockInvitesNote": "Nobody can invite you to rooms or start DMs with you. Your homeserver rejects the invites.",
       "syncSettings": "Sync settings across devices",
