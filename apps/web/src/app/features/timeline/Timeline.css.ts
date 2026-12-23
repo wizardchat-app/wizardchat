@@ -1940,61 +1940,7 @@ globalStyle('.spoiler-reason', {
   marginBottom: '2px',
 });
 
-// Prettified link
-globalStyle('a.prettified-link', {
-  display: 'inline-grid',
-  gridTemplateColumns: 'minmax(0, auto)',
-  position: 'relative',
-  backgroundColor: `color-mix(in srgb, ${vars.color.link} 12%, transparent)`,
-  color: vars.color.link,
-  borderRadius: vars.radius.sm,
-  padding: '0 6px',
-  fontSize: '0.85em',
-  fontWeight: 500,
-  textDecoration: 'none',
-  lineHeight: '1.6',
-  maxWidth: '100%',
-  transition: `background-color ${fast}, color ${fast}, text-decoration ${fast}`,
-});
-
-globalStyle('a.prettified-link .pretty-text', {
-  gridArea: '1 / 1',
-  whiteSpace: 'nowrap',
-});
-
-globalStyle('a.prettified-link .full-text', {
-  gridArea: '1 / 1',
-  display: 'none',
-});
-
-globalStyle('a.prettified-link:hover', {
-  backgroundColor: 'transparent',
-  color: vars.color.link,
-  textDecoration: 'underline',
-});
-
-globalStyle('a.prettified-link:hover .pretty-text', {
-  display: 'none',
-});
-
-globalStyle('a.prettified-link:hover .full-text', {
-  display: 'block',
-  whiteSpace: 'normal',
-  wordBreak: 'break-all',
-  textDecoration: 'underline',
-});
-
 globalStyle(bubbleSelector('a'), {
-  color: vars.color.link,
-  textDecoration: 'underline',
-});
-globalStyle(bubbleSelector('a.prettified-link'), {
-  border: `1px solid color-mix(in srgb, ${vars.color.accent} 25%, transparent)`,
-  color: vars.color.link,
-  textDecoration: 'none',
-});
-globalStyle(bubbleSelector('a.prettified-link:hover'), {
-  backgroundColor: 'transparent',
   color: vars.color.link,
   textDecoration: 'underline',
 });

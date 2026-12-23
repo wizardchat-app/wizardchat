@@ -2,6 +2,7 @@ import { marked, Renderer } from 'marked';
 import DOMPurify from 'dompurify';
 import i18n from '@/i18n';
 import { MATRIX_URI_RE, matrixUriToMatrixTo, parseMatrixToUrl } from './matrixTo';
+import { bareLink, prettifyUrl } from './prettifyUrl';
 
 // Set before each parse call to pass current user context into the renderer.
 let currentMyUserId: string | null = null;
@@ -10,22 +11,6 @@ let currentMyUserId: string | null = null;
 let currentAllowedImgOrigins: ReadonlySet<string> = new Set();
 
 const EMPTY_ORIGINS: ReadonlySet<string> = new Set();
-
-function prettifyUrl(href: string): string | null {
-  try {
-    const url = new URL(href);
-    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
-    return url.hostname.replace(/^www\./, '') || null;
-  } catch {
-    return null;
-  }
-}
-
-function bareLink(link: string): string {
-  const text = link.trim().toLowerCase();
-  const scheme = text.indexOf('://');
-  return (scheme >= 0 ? text.slice(scheme + 3) : text).replace(/\/+$/, '');
-}
 
 const renderer = new Renderer();
 
@@ -241,20 +226,12 @@ function prettifyAnchors(html: string): string {
     // Links with their own text (Markdown `[text](url)`) keep it
     if (bareLink(a.textContent ?? '') !== bareLink(href)) return;
     const pretty = prettifyUrl(href);
-    if (!pretty || pretty === a.textContent) return;
+    if (!pretty) return;
 
-    const fullText = a.textContent ?? href;
-    const prettySpan = document.createElement('span');
-    prettySpan.className = 'pretty-text';
-    prettySpan.textContent = pretty;
-    const fullSpan = document.createElement('span');
-    fullSpan.className = 'full-text';
-    fullSpan.textContent = fullText;
-
-    a.textContent = '';
-    a.appendChild(prettySpan);
-    a.appendChild(fullSpan);
-    a.classList.add('prettified-link');
+    a.textContent = pretty;
+    a.dataset.prettified = 'true';
+    // Empty rather than removed: it also blocks a title the sender put around the link
+    a.title = '';
   });
 
   return tmp.innerHTML;

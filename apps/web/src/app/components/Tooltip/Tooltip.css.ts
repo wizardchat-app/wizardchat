@@ -32,6 +32,19 @@ export const tooltipMultiline = style({
   maxWidth: '260px',
 });
 
+export const tooltipLink = style({
+  whiteSpace: 'normal',
+  maxWidth: 'min(480px, calc(100vw - 16px))',
+});
+
+export const linkUrl = style({
+  display: '-webkit-box',
+  WebkitBoxOrient: 'vertical',
+  WebkitLineClamp: 6,
+  overflow: 'hidden',
+  overflowWrap: 'anywhere',
+});
+
 export const arrow = style({
   position: 'absolute',
   width: 0,

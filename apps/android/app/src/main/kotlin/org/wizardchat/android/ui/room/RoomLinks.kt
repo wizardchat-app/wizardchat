@@ -44,6 +44,10 @@ object RoomLinks {
     fun isBare(url: String, text: String): Boolean =
         text == url || text.startsWith("http") || text.startsWith("matrix.to") || text.startsWith("matrix:")
 
+    fun isWeb(link: String): Boolean =
+        (link.startsWith("https://", ignoreCase = true) || link.startsWith("http://", ignoreCase = true)) &&
+            permalink(link) == null && userId(link) == null
+
     fun userId(link: String): String? {
         val url = matrixTo(link) ?: link
         if (!url.startsWith(PREFIX)) return null

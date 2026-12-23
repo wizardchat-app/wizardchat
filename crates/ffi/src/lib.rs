@@ -32,6 +32,12 @@ pub fn log_line(category: String, warning: bool, message: String) {
     wizardchat_core::logging::app_line(&category, warning, &message);
 }
 
+/// The short label for a link whose text is just its address; none keeps the text
+#[uniffi::export]
+pub fn link_label(text: String, link: String) -> Option<String> {
+    wizardchat_core::link_label(&text, &link)
+}
+
 #[uniffi::export(with_foreign)]
 pub trait EventSink: Send + Sync {
     fn event(&self, listener: u64, json: String);

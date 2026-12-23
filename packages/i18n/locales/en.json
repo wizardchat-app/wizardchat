@@ -1104,6 +1104,7 @@
     "linkCopied": "Link copied",
     "twoTyping": "{{names}} and {{names2}} are typing...",
     "opensTheLink": "Opens the link",
+    "openLink": "Open link",
     "finalResultsVotes_one": "Final results · {{count}} vote",
     "finalResultsVotes_other": "Final results · {{count}} votes",
     "originalMessage": "Original message",

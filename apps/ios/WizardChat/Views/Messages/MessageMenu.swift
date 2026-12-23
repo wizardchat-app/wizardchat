@@ -4,6 +4,7 @@ struct MessageMenuTarget: Identifiable {
     let entry: ChatEntry
     let frame: CGRect
     let drag: MessageMenuDrag
+    var link: URL?
     var id: String { entry.id }
 }
 
@@ -42,6 +43,7 @@ struct MessageMenuOverlay: View {
     @State private var capsuleHeight: CGFloat = 0
     @State private var contentHeight: CGFloat = 0
     @State private var previewHeight: CGFloat = 0
+    @State private var optionsHeight: CGFloat = 0
     @State private var rowFrames: [Int: CGRect] = [:]
     @State private var hoveredRow: Int?
     @State private var optionsOrigin: CGPoint = .zero
@@ -77,11 +79,12 @@ struct MessageMenuOverlay: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { previewHeight = $0 }
                         // A long message is cut off so the options still fit on screen
-                        .frame(height: min(previewHeight, geo.size.height * 0.45), alignment: .top)
+                        .frame(height: min(previewHeight, maxPreviewHeight(in: geo.size.height)), alignment: .top)
                         .background(theme.bgSecondary)
                         .clipShape(RoundedRectangle(cornerRadius: WZ.Radius.xl, style: .continuous))
                         .padding(.leading, WZ.Space.space6)
                     options
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { optionsHeight = $0 }
                         .padding(.leading, WZ.Space.space6)
                 }
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
@@ -104,6 +107,13 @@ struct MessageMenuOverlay: View {
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
             withAnimation(.spring(duration: WZ.MotionDuration.slow)) { shown = true }
         }
+    }
+
+    private func maxPreviewHeight(in height: CGFloat) -> CGFloat {
+        let limit = height * 0.45
+        guard target.link != nil else { return limit }
+        let others = optionsHeight + (showsReactions ? capsuleHeight + WZ.Space.space4 : 0) + WZ.Space.space4 * 3
+        return min(limit, max(height - others, WZ.Size.touchTarget))
     }
 
     private var reactions: some View {
@@ -143,6 +153,16 @@ struct MessageMenuOverlay: View {
     private var options: some View {
         let sections = sections
         return VStack(spacing: WZ.Space.space0) {
+            if let link = target.link {
+                Text(verbatim: link.absoluteString)
+                    .font(.wizard(WZ.FontSize.sm))
+                    .foregroundStyle(theme.textMuted)
+                    .lineLimit(3)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, WZ.Space.space4)
+                    .padding(.vertical, WZ.Space.space2)
+            }
             ForEach(Array(sections.enumerated()), id: \.offset) { index, section in
                 if index > 0 { Divider().padding(.vertical, WZ.Space.space2).padding(.horizontal, WZ.Space.space4) }
                 let offset = sections[..<index].reduce(0) { $0 + $1.count }
@@ -212,9 +232,16 @@ struct MessageMenuOverlay: View {
     }
 
     private var sections: [[MessageMenuItem]] {
+        var links: [MessageMenuItem] = []
         var main: [MessageMenuItem] = []
         var middle: [MessageMenuItem] = []
         var danger: [MessageMenuItem] = []
+        if let link = target.link {
+            links.append(.init(title: String(localized: "timeline.openLink"), icon: "ph-arrow-square-out-regular") { UIApplication.shared.open(link) })
+            links.append(.init(title: String(localized: "timeline.copyLinkAddress"), icon: "ph-copy-regular") {
+                copyToClipboard(link.absoluteString, message: String(localized: "timeline.linkCopied"))
+            })
+        }
         if canReact, entry.canBeRepliedTo {
             main.append(.init(title: String(localized: "timeline.reply"), icon: "ph-arrow-bend-up-left-regular") { actions.reply(entry) })
         }
@@ -264,7 +291,7 @@ struct MessageMenuOverlay: View {
                 danger.append(.init(title: String(localized: "common.delete"), icon: "ph-trash-regular", destructive: true) { actions.delete(entry) })
             }
         }
-        return [main, middle, danger].filter { !$0.isEmpty }
+        return [links, main, middle, danger].filter { !$0.isEmpty }
     }
 
     private var preview: ChatEntry {

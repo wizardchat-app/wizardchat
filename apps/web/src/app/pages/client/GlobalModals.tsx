@@ -17,6 +17,7 @@ import {
 } from '@/app/features/keybackup';
 import { ContextMenu } from '@/app/features/contextMenu/ContextMenu';
 import { SpaceSettings, CreateSpaceModal } from '@/app/features/space';
+import { LinkTooltip } from '@/app/components/Tooltip';
 import { UserProfilePopup } from '@/app/features/profile';
 import { Settings } from '@/app/features/settings';
 import { RoomSwitcher } from '@/app/features/roomSwitcher/RoomSwitcher';
@@ -54,6 +55,7 @@ export function GlobalModals() {
       <EnterRecoveryKeyModal />
       <CrossSigningUiaModal />
       <ContextMenu />
+      <LinkTooltip />
       <UserProfilePopup />
       <RoomSwitcher />
       <GlobalSearch />

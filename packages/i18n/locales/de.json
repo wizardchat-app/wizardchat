@@ -1104,6 +1104,7 @@
     "linkCopied": "Link kopiert",
     "twoTyping": "{{names}} und {{names2}} schreiben...",
     "opensTheLink": "Öffnet den Link",
+    "openLink": "Link öffnen",
     "finalResultsVotes_one": "Endergebnis · {{count}} Stimme",
     "finalResultsVotes_other": "Endergebnis · {{count}} Stimmen",
     "originalMessage": "Ursprüngliche Nachricht",

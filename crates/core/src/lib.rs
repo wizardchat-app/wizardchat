@@ -27,6 +27,7 @@ mod extras;
 mod features;
 mod image_groups;
 mod joining;
+mod link_label;
 mod link_previews;
 pub mod logging;
 #[cfg(not(target_arch = "wasm32"))]
@@ -87,6 +88,7 @@ pub use image_groups::{
     GroupedImage, ImageGroup, MemberChange, MemberChangeKind, MemberRef, MemberSummary,
     MemberSummaryPart, TimelineDisplay,
 };
+pub use link_label::link_label;
 pub use link_previews::LinkPreviewChoice;
 #[cfg(not(target_arch = "wasm32"))]
 pub use media_stream::MediaStream;

@@ -529,11 +529,11 @@ struct RoomView: View {
             },
             linkPreviews: linkPreviews,
             retry: { timeline.retrySending() },
-            openMenu: { entry, frame, drag in
+            openMenu: { entry, frame, drag, link in
                 // The menu fades in by itself; the cover's own slide-up would fight it
                 var transaction = Transaction()
                 transaction.disablesAnimations = true
-                withTransaction(transaction) { menuTarget = MessageMenuTarget(entry: entry, frame: frame, drag: drag) }
+                withTransaction(transaction) { menuTarget = MessageMenuTarget(entry: entry, frame: frame, drag: drag, link: link) }
             }
         )
     }
@@ -1398,7 +1398,7 @@ struct MessageRow: View {
             })
             .spoilerCover(entry.masked, revealed: $spoilersRevealed)
         case .message(let body, let isEmote, let isNotice):
-            (compactPrefix + Text(
+            (compactPrefix + MessageText.text(
                 MessageText.withRoomPills(MessageText.withMentions(
                     MessageText.attributed(isEmote ? "* \(entry.senderName) \(body)" : body,
                                            prettifyLinks: prefs.prettifyLinks),
@@ -1409,6 +1409,7 @@ struct MessageRow: View {
              + Text(entry.isEdited ? editedLink : "")
                 .font(.wizard(WZ.FontSize.xs * scale))
                 .foregroundColor(textTheme.textMuted))
+                .tracksLinks(body.contains("://"))
                 .contentDirection(of: isEmote ? entry.senderName + body : body)
                 .environment(\.openURL, OpenURLAction { url in
                     if url == Self.editedURL {
@@ -1450,13 +1451,15 @@ struct MessageRow: View {
                     emojiSize: WZ.FontSize.lg * scale * 1.2, onAccent: onAccent))
                     .spoilerCover(entry.masked, revealed: $spoilersRevealed)
             } else {
-                Text(MessageText.withRoomPills(MessageText.withMentions(MessageText.attributed(caption, prettifyLinks: prefs.prettifyLinks),
+                MessageText.text(MessageText.withRoomPills(MessageText.withMentions(MessageText.attributed(caption, prettifyLinks: prefs.prettifyLinks),
                                                                         entry.mentions, theme: textTheme, onAccent: onAccent),
                                                theme: textTheme, onAccent: onAccent, roomName: actions?.roomName ?? { _, _ in nil }))
+                    .tracksLinks(caption.contains("://"))
             }
         }
         .font(.wizard(WZ.FontSize.lg * scale))
         .foregroundStyle(textTheme.textPrimary)
+        .tint(textTheme.linkColor)
         .environment(\.openURL, OpenURLAction { url in
             if RoomLinks.permalink(url.absoluteString) != nil, let actions {
                 actions.openRoomLink(url.absoluteString)
@@ -1679,17 +1682,19 @@ private struct MessageContextMenu: ViewModifier {
     let actions: MessageActions
     @State private var frame = FrameBox()
     @State private var tileFrames = GalleryTileFrames()
+    @State private var linkFrames = LinkFrames()
 
     func body(content: Content) -> some View {
         if entry.isContent && entry.allowsActions {
             content
+                .environment(\.linkFrames, linkFrames)
                 .environment(\.galleryTileFrames, entry.galleryItems.count >= 2 ? tileFrames : nil)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [frame] in frame.value = $0 }
-                .gesture(MenuPressGesture { [frame, tileFrames] drag in
+                .gesture(MenuPressGesture { [frame, tileFrames, linkFrames] drag in
                     let target = tileFrames.entry(at: drag.start, in: entry.galleryItems) ?? entry
-                    actions.openMenu(target, frame.value, drag)
+                    actions.openMenu(target, frame.value, drag, linkFrames.link(at: drag.start))
                 })
         } else {
             content
@@ -1726,7 +1731,7 @@ struct MessageActions {
     /// Set only in unencrypted rooms (see `LinkPreviewLoader`).
     var linkPreviews: LinkPreviewLoader?
     var retry: () -> Void = {}
-    var openMenu: (ChatEntry, CGRect, MessageMenuDrag) -> Void = { _, _, _ in }
+    var openMenu: (ChatEntry, CGRect, MessageMenuDrag, URL?) -> Void = { _, _, _, _ in }
 }
 
 enum MessageText {
@@ -1829,7 +1834,7 @@ enum MessageText {
                 result += AttributedString(ns.substring(with: NSRange(location: cursor, length: match.range.location - cursor)))
             }
             let original = ns.substring(with: match.range)
-            var link = AttributedString(prettifyLinks ? prettified(url) ?? original : original)
+            var link = AttributedString(prettifyLinks ? linkLabel(text: url.absoluteString, link: url.absoluteString) ?? original : original)
             link.link = url
             result += link
             cursor = match.range.location + match.range.length
@@ -1909,24 +1914,6 @@ enum MessageText {
     static func mentionedUser(_ url: URL) -> String? {
         guard url.host() == "matrix.to", let fragment = url.fragment(), fragment.hasPrefix("/@") else { return nil }
         return String(fragment.dropFirst())
-    }
-
-    private static func prettified(_ url: URL) -> String? {
-        guard url.scheme == "http" || url.scheme == "https", var host = url.host() else { return nil }
-        if host.hasPrefix("www.") { host.removeFirst(4) }
-        return host
-    }
-
-    static func prettifiedLink(_ text: String, link: String) -> String? {
-        guard let url = URL(string: link), bare(text) == bare(link) else { return nil }
-        return prettified(url)
-    }
-
-    private static func bare(_ link: String) -> String {
-        var text = link.trimmingCharacters(in: .whitespaces).lowercased()
-        if let scheme = text.range(of: "://") { text = String(text[scheme.upperBound...]) }
-        while text.hasSuffix("/") { text.removeLast() }
-        return text
     }
 }
 
@@ -2056,6 +2043,10 @@ struct RichText: View {
     @EnvironmentObject private var prefs: AppPreferences
     @State private var images: [String: UIImage] = [:]
 
+    private var hasLinks: Bool {
+        spans.contains { $0.link != nil || $0.text.contains("://") }
+    }
+
     private var urls: [String] {
         var seen = Set<String>()
         return spans.compactMap(\.emoticon).filter { seen.insert($0).inserted }
@@ -2063,7 +2054,7 @@ struct RichText: View {
 
     var body: some View {
         if urls.isEmpty {
-            Text(MessageText.rich(spans, style: style))
+            MessageText.text(MessageText.rich(spans, style: style)).tracksLinks(hasLinks)
         } else {
             Group {
                 if prefs.autoplayGifs, images.values.contains(where: { $0.images != nil }) {
@@ -2074,6 +2065,7 @@ struct RichText: View {
                     text(at: nil)
                 }
             }
+            .tracksLinks(hasLinks)
             .task(id: "\(urls)|\(style.emojiSize)|\(prefs.autoplayGifs)") { await load() }
         }
     }
@@ -2082,7 +2074,7 @@ struct RichText: View {
         var result = Text(verbatim: "")
         var run: [RichSpan] = []
         func flush() {
-            if !run.isEmpty { result = result + Text(MessageText.rich(run, style: style)) }
+            if !run.isEmpty { result = result + MessageText.text(MessageText.rich(run, style: style)) }
             run = []
         }
         for span in spans {
@@ -2182,7 +2174,7 @@ extension MessageText {
         var result = AttributedString()
         for span in spans {
             let pretty = style.prettifyLinks && span.mention == nil
-                ? span.link.flatMap { RoomLinks.permalink($0) == nil ? prettifiedLink(span.text, link: $0) : nil }
+                ? span.link.flatMap { RoomLinks.permalink($0) == nil ? linkLabel(text: span.text, link: $0) : nil }
                 : nil
             var part = span.link == nil && span.mention == nil && !span.code
                 ? attributed(span.text, prettifyLinks: style.prettifyLinks)
