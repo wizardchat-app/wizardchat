@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=WizardChat
-Comment=Simple, secure, magical Matrix client
+Comment=Simple, Secure, Magical Matrix client
 Exec=wizardchat-desktop %u
 Icon=org.wizardchat.WizardChat
 Terminal=false

@@ -102,3 +102,4 @@ simulator. For core changes, also run the example for the area you changed (see 
   section's note; a toggle that shares a box with others gets it inside its row. A picker never has a description in
   its row (the row shows only its label and current value), so a picker that needs one goes in its own box. A note
   below a shared box describes the whole box. The web always shows descriptions inside the row.
+- In user-facing text, the brandline is always written "Simple, Secure, Magical", with all three words capitalized.

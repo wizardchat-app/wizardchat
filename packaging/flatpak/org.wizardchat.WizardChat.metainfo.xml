@@ -5,7 +5,7 @@
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>AGPL-3.0-only</project_license>
   <name>WizardChat</name>
-  <summary>Simple, secure, magical Matrix client</summary>
+  <summary>Simple, Secure, Magical Matrix client</summary>
   <developer id="org.wizardchat">
     <name>WizardChat</name>
   </developer>
@@ -26,6 +26,10 @@
       <li>A range of dark and light themes</li>
     </ul>
   </description>
+  <branding>
+    <color type="primary" scheme_preference="light">#d9c8ff</color>
+    <color type="primary" scheme_preference="dark">#2c1b4f</color>
+  </branding>
   <launchable type="desktop-id">org.wizardchat.WizardChat.desktop</launchable>
   <screenshots>
     <screenshot type="default">
