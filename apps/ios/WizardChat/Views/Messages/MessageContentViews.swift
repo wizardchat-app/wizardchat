@@ -9,16 +9,19 @@ struct UploadRing: View {
     let percent: Int
     var size: CGFloat = WZ.SizeIcon.lg
     let color: Color
+    @State private var spinning = false
 
     var body: some View {
         ZStack {
             Circle().stroke(color.opacity(0.3), lineWidth: 3)
             Circle()
-                .trim(from: 0, to: CGFloat(percent) / 100)
+                .trim(from: 0, to: percent >= 100 ? 0.75 : CGFloat(percent) / 100)
                 .stroke(color, style: StrokeStyle(lineWidth: 3, lineCap: .round))
-                .rotationEffect(.degrees(-90))
                 .animation(.linear(duration: 0.2), value: percent)
+                .rotationEffect(.degrees(spinning ? 270 : -90))
+                .animation(spinning ? .linear(duration: 1).repeatForever(autoreverses: false) : .default, value: spinning)
         }
+        .onChange(of: percent >= 100, initial: true) { spinning = $1 }
         .frame(width: size, height: size)
         .accessibilityElement()
         .accessibilityValue((Double(percent) / 100).formatted(.percent))

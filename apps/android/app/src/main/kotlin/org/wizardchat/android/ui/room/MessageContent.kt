@@ -286,6 +286,10 @@ internal fun slowUpload(upload: Int?): Int? {
 @Composable
 internal fun UploadRing(percent: Int, color: Color, size: Dp = WZ.SizeIcon.lg) {
     val progress by animateFloatAsState(percent / 100f, label = "upload")
+    if (percent >= 100 && progress >= 1f) {
+        CircularProgressIndicator(Modifier.size(size), color, strokeWidth = 3.dp, trackColor = color.copy(alpha = 0.3f))
+        return
+    }
     CircularProgressIndicator(
         progress = { progress },
         modifier = Modifier.size(size),

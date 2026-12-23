@@ -1,3 +1,5 @@
+use std::{collections::VecDeque, sync::Mutex};
+
 use matrix_sdk::ruma::{
     events::{
         poll::start::PollKind,
@@ -230,6 +232,40 @@ fn enrich_media(media: &mut MediaInfo, raw: Option<&Value>) {
             .map(sanitize);
     }
     enrich_image(media, raw);
+}
+
+type SentSpoiler = ((String, u64), Option<String>);
+
+const SENT_SPOILERS_KEPT: usize = 64;
+
+static SENT_SPOILERS: Mutex<VecDeque<SentSpoiler>> = Mutex::new(VecDeque::new());
+
+/// Pending messages don't carry the extra fields they are sent with
+pub(crate) fn remember_spoiler(filename: &str, size: u64, spoiler: bool, reason: Option<&str>) {
+    let mut sent = SENT_SPOILERS.lock().expect("sent spoilers");
+    sent.retain(|((name, bytes), _)| name != filename || *bytes != size);
+    if !spoiler {
+        return;
+    }
+    let reason = reason.filter(|r| !r.trim().is_empty());
+    sent.push_back(((filename.to_owned(), size), reason.map(ToOwned::to_owned)));
+    while sent.len() > SENT_SPOILERS_KEPT {
+        sent.pop_front();
+    }
+}
+
+pub(crate) fn restore_sent_spoiler(content: &mut EntryContent) {
+    let (EntryContent::Image { media } | EntryContent::Video { media }) = content else {
+        return;
+    };
+    let sent = SENT_SPOILERS.lock().expect("sent spoilers");
+    let found = sent
+        .iter()
+        .find(|((name, size), _)| *name == media.filename && Some(*size) == media.size);
+    if let Some((_, reason)) = found {
+        media.spoiler = true;
+        media.spoiler_reason = reason.clone();
+    }
 }
 
 fn read_caption(media: &mut MediaInfo) {
@@ -878,6 +914,27 @@ mod tests {
         UnstableVoiceContentBlock,
     };
     use matrix_sdk::ruma::{events::room::MediaSource, mxc_uri};
+
+    #[test]
+    fn pending_media_keeps_its_spoiler() {
+        let pending = |size: u32| {
+            let mut content = serde_json::json!({ "msgtype": "m.image", "body": "pending-spoiler.png",
+                "url": "mxc://x/y", "info": { "size": size } });
+            content["filename"] = content["body"].clone();
+            let msgtype: MessageType = serde_json::from_value(content).unwrap();
+            let mut content = message_content(&msgtype, "pending-spoiler.png", None, None);
+            restore_sent_spoiler(&mut content);
+            match content {
+                EntryContent::Image { media } => (media.spoiler, media.spoiler_reason),
+                _ => panic!("not an image"),
+            }
+        };
+        remember_spoiler("pending-spoiler.png", 10, true, Some("the ending"));
+        assert_eq!(pending(10), (true, Some("the ending".into())));
+        assert_eq!(pending(11), (false, None));
+        remember_spoiler("pending-spoiler.png", 10, false, None);
+        assert_eq!(pending(10), (false, None));
+    }
 
     fn gallery_json(msgtype: &str) -> Value {
         serde_json::json!({

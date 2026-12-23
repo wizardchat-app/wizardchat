@@ -353,12 +353,15 @@ fn event_entry(
         Some(raw) => persona_in(raw.get("content")),
         None => local_body(event).and_then(crate::personas::sent_persona),
     };
-    let content = content_with_fallback(
+    let mut content = content_with_fallback(
         event.content(),
         own_user.map(|u| u.as_ref()),
         raw.as_ref(),
         persona.as_ref().and_then(PersonaView::fallback_name),
     );
+    if raw.is_none() {
+        crate::content::restore_sent_spoiler(&mut content);
+    }
     let link_previews = match &content {
         EntryContent::Text { .. } | EntryContent::Notice { .. } | EntryContent::Emote { .. }
             if event.is_local_echo() =>
@@ -2156,6 +2159,12 @@ impl RoomTimeline {
             };
             return self.send_uploaded(uploaded, reply_to).await;
         }
+        crate::content::remember_spoiler(
+            &attachment.filename,
+            attachment.bytes.len() as u64,
+            attachment.spoiler,
+            attachment.spoiler_reason.as_deref(),
+        );
         let mut config = AttachmentConfig {
             info: Some(AttachmentInfo::File(matrix_sdk::attachment::BaseFileInfo {
                 size: UInt::new(attachment.bytes.len() as u64),
@@ -2347,6 +2356,12 @@ impl RoomTimeline {
             }
             None => crate::personas::outgoing_default(room).await,
         };
+        crate::content::remember_spoiler(
+            &attachment.filename,
+            attachment.size,
+            attachment.spoiler,
+            attachment.spoiler_reason.as_deref(),
+        );
         let mut json = attachment.content();
         if let Some(persona) = persona {
             let outgoing = crate::personas::Outgoing::new(room, &persona, true).await;
