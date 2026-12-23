@@ -53,7 +53,7 @@ pub enum RichBlock {
 }
 
 /// Elements that mean the message has formatting worth drawing; without them the plain body
-/// (with its mentions and spoilers) shows the same
+/// (with its mentions) shows the same
 const FORMATTING: [&str; 21] = [
     "b",
     "strong",
@@ -134,18 +134,42 @@ pub(crate) fn first_line(blocks: &[RichBlock]) -> Option<String> {
         .map(str::to_owned)
 }
 
-/// The blocks' text without formatting, one block per line
+/// The blocks' text without formatting and with spoilers masked, one block per line
 pub(crate) fn plain_text(blocks: &[RichBlock]) -> String {
     let mut text = String::new();
     push_plain(blocks, &mut text);
     text
 }
 
+/// The blocks' text with spoilers masked, or `None` when nothing in it is one
+pub(crate) fn masked_text(blocks: &[RichBlock]) -> Option<String> {
+    has_spoiler(blocks).then(|| plain_text(blocks).trim().to_owned())
+}
+
+fn has_spoiler(blocks: &[RichBlock]) -> bool {
+    blocks.iter().any(|block| match block {
+        RichBlock::Paragraph { spans } | RichBlock::Heading { spans, .. } => {
+            spans.iter().any(|span| span.spoiler)
+        }
+        RichBlock::Quote { blocks } => has_spoiler(blocks),
+        RichBlock::ItemList { items, .. } => items.iter().any(|item| has_spoiler(item)),
+        RichBlock::Code { .. } | RichBlock::Rule => false,
+    })
+}
+
 fn push_plain(blocks: &[RichBlock], out: &mut String) {
     for block in blocks {
         match block {
             RichBlock::Paragraph { spans } | RichBlock::Heading { spans, .. } => {
-                out.extend(spans.iter().map(|span| span.text.as_str()));
+                let mut masked = false;
+                for span in spans {
+                    if !span.spoiler {
+                        out.push_str(&span.text);
+                    } else if !masked {
+                        out.push_str("[Spoiler]");
+                    }
+                    masked = span.spoiler;
+                }
             }
             RichBlock::Quote { blocks } => push_plain(blocks, out),
             RichBlock::ItemList { items, .. } => {
@@ -179,6 +203,9 @@ fn has_formatting(node: &NodeRef) -> bool {
         return true;
     }
     if tag.as_deref() == Some("img") && emoticon_url(node).is_some() {
+        return true;
+    }
+    if tag.as_deref() == Some("span") && attr(node, "data-mx-spoiler").is_some() {
         return true;
     }
     // A named link ("[text](url)"); mentions are links too but the plain body shows them
@@ -595,6 +622,45 @@ mod tests {
                 text: "let a = 1;".into()
             }
         );
+    }
+
+    #[test]
+    fn spoilers_count_as_formatting() {
+        let blocks = rich_blocks("he <span data-mx-spoiler>did it</span>").unwrap();
+        let RichBlock::Paragraph { spans } = &blocks[0] else {
+            panic!("{blocks:?}")
+        };
+        assert_eq!(spans[0], span("he "));
+        assert_eq!(
+            spans[1],
+            RichSpan {
+                spoiler: true,
+                ..span("did it")
+            }
+        );
+    }
+
+    #[test]
+    fn previews_mask_spoilers() {
+        let blocks =
+            rich_blocks("he <span data-mx-spoiler=\"why\">did <b>it</b></span> again").unwrap();
+        assert_eq!(first_line(&blocks).as_deref(), Some("he [Spoiler] again"));
+    }
+
+    #[test]
+    fn masks_spoilers_in_and_around_blocks() {
+        for html in [
+            "<span data-mx-spoiler><pre><code>secret</code></pre></span>",
+            "<span data-mx-spoiler><ul><li>secret</li></ul></span>",
+            "<span data-mx-spoiler>a <span>b</span> secret</span>",
+            "<blockquote><span data-mx-spoiler>secret</span></blockquote>",
+            "<ul><li><a href=\"https://a.b\"><span data-mx-spoiler>secret</span></a></li></ul>",
+            "<span data-mx-spoiler>\u{1f600}</span>",
+        ] {
+            let masked = masked_text(&rich_blocks(html).unwrap());
+            assert_eq!(masked.as_deref(), Some("[Spoiler]"), "{html}");
+        }
+        assert_eq!(masked_text(&rich_blocks("<b>hi</b>").unwrap()), None);
     }
 
     #[test]

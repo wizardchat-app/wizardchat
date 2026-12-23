@@ -84,7 +84,10 @@ data class ChatEntry(
     /** The account's own name when the message shows a per-message profile's (MSC4144) */
     val personaAccountName: String? = null,
     val colorId: String = sender,
-    val spoilers: List<String> = emptyList(),
+    /** The text with its spoilers masked, when it has some */
+    val masked: String? = null,
+    /** Markdown with `||` around its spoilers, to edit */
+    val markedText: String? = null,
     val mentions: List<MessageMention> = emptyList(),
     /** The message's formatting (headings, lists, code...) to draw instead of the plain body */
     val rich: List<RichBlock>? = null,
@@ -139,15 +142,17 @@ data class ChatEntry(
             else -> null
         }
 
-    val editableText: String?
+    val editableText: String? get() = markedText ?: plainText
+
+    private val plainText: String?
         get() = (kind as? Kind.Message)?.body
             ?: editableMedia?.let { media -> media.caption?.takeIf { it.isNotBlank() && it != media.filename } ?: "" }
 
     val copyableText: String?
         get() = when (val kind = kind) {
-            is Kind.Message -> summary.ifEmpty { null }
+            is Kind.Message -> kind.body.ifEmpty { null }
             is Kind.Gallery -> kind.caption
-            else -> editableText?.ifEmpty { null }
+            else -> plainText?.ifEmpty { null }
         }
 
     val attachment: MediaContent?
@@ -164,6 +169,7 @@ data class ChatEntry(
         val source: MediaSource,
         val body: String,
         val caption: String?,
+        val shownCaption: String?,
         val filename: String,
         val mimetype: String?,
         val width: Float?,
@@ -176,8 +182,9 @@ data class ChatEntry(
     ) {
         constructor(media: MediaInfo, body: String? = null, caption: String? = null) : this(
             source = media.source,
-            body = body ?: media.caption ?: media.filename,
+            body = body ?: media.captionMasked ?: media.caption ?: media.filename,
             caption = caption ?: media.caption,
+            shownCaption = media.captionMasked ?: caption ?: media.caption,
             filename = media.filename,
             mimetype = media.mimetype,
             width = media.width?.toFloat(),
@@ -224,28 +231,28 @@ data class ChatEntry(
 
     val summary: String
         get() = when (val kind = kind) {
-            is Kind.Message -> kind.body
-            is Kind.Image -> kind.media.caption ?: L10n.format("media.image")
+            is Kind.Message -> masked ?: kind.body
+            is Kind.Image -> kind.media.shownCaption ?: L10n.format("media.image")
             is Kind.Sticker -> kind.media.body
             is Kind.Video -> L10n.format("media.video")
             is Kind.Audio -> if (kind.isVoice) L10n.format("composer.voice.record") else L10n.format("timeline.audioFile")
             is Kind.File -> kind.media.filename
             is Kind.Location -> L10n.format("timeline.locationShared")
             is Kind.Poll -> kind.poll.question
-            is Kind.Gallery -> kind.caption ?: L10n.format("media.image")
+            is Kind.Gallery -> masked ?: kind.caption ?: L10n.format("media.image")
             else -> ""
         }
 
     val replySummary: String
         get() = when (val kind = kind) {
-            is Kind.Image -> mediaLabel("image", kind.media.caption)
-            is Kind.Video -> mediaLabel("video", kind.media.caption)
-            is Kind.Audio -> if (kind.isVoice) mediaLabel("voice") else kind.media.caption ?: kind.media.filename
-            is Kind.File -> kind.media.caption ?: kind.media.filename
+            is Kind.Image -> mediaLabel("image", kind.media.shownCaption)
+            is Kind.Video -> mediaLabel("video", kind.media.shownCaption)
+            is Kind.Audio -> if (kind.isVoice) mediaLabel("voice") else kind.media.shownCaption ?: kind.media.filename
+            is Kind.File -> kind.media.shownCaption ?: kind.media.filename
             is Kind.Sticker -> mediaLabel("sticker")
             is Kind.Location -> mediaLabel("location")
             is Kind.Poll -> L10n.format("media.poll", kind.poll.question)
-            is Kind.Gallery -> mediaLabel("image", kind.caption)
+            is Kind.Gallery -> mediaLabel("image", masked ?: kind.caption)
             else -> summary
         }
 
@@ -807,7 +814,8 @@ class TimelineModel(
                 is TimelineEntry.Event -> item
             }
             var contentType: ChatEntry.ContentType? = null
-            var spoilers = emptyList<String>()
+            var masked: String? = null
+            var markedText: String? = null
             var mentions = emptyList<MessageMention>()
             var rich: List<RichBlock>? = null
             var mediaSpoiler: String? = null
@@ -815,7 +823,8 @@ class TimelineModel(
                 is EntryContent.Text -> {
                     contentType = ChatEntry.ContentType.text
                     rich = content.rich
-                    spoilers = spoilers(content.html)
+                    masked = content.masked
+                    markedText = content.editable
                     val mentioned = mentionText(content.html, ownUserId)
                     mentions = mentioned?.second ?: emptyList()
                     ChatEntry.Kind.Message(mentioned?.first ?: content.body, isEmote = false, isNotice = false)
@@ -823,14 +832,17 @@ class TimelineModel(
                 is EntryContent.Notice -> {
                     contentType = ChatEntry.ContentType.notice
                     rich = content.rich
-                    spoilers = spoilers(content.html)
+                    masked = content.masked
+                    markedText = content.editable
                     val mentioned = mentionText(content.html, ownUserId)
                     mentions = mentioned?.second ?: emptyList()
                     ChatEntry.Kind.Message(mentioned?.first ?: content.body, isEmote = false, isNotice = true)
                 }
                 is EntryContent.Emote -> {
                     contentType = ChatEntry.ContentType.emote
-                    spoilers = spoilers(content.html)
+                    rich = content.rich
+                    masked = content.masked
+                    markedText = content.editable
                     val mentioned = mentionText(content.html, ownUserId)
                     mentions = mentioned?.second ?: emptyList()
                     ChatEntry.Kind.Message(mentioned?.first ?: content.body, isEmote = true, isNotice = false)
@@ -840,14 +852,20 @@ class TimelineModel(
                     mediaSpoiler = if (content.media.spoiler) content.media.spoilerReason ?: "" else null
                     val mentioned = mentionText(content.media.captionHtml, ownUserId)
                     mentions = mentioned?.second ?: emptyList()
-                    ChatEntry.Kind.Image(ChatEntry.MediaContent(content.media, caption = mentioned?.first))
+                    rich = content.media.captionRich
+                    masked = content.media.captionMasked
+                    markedText = content.media.captionEditable
+                    ChatEntry.Kind.Image(ChatEntry.MediaContent(content.media, caption = mentioned?.first.takeIf { masked == null }))
                 }
                 is EntryContent.Video -> {
                     contentType = ChatEntry.ContentType.video
                     mediaSpoiler = if (content.media.spoiler) content.media.spoilerReason ?: "" else null
                     val mentioned = mentionText(content.media.captionHtml, ownUserId)
                     mentions = mentioned?.second ?: emptyList()
-                    ChatEntry.Kind.Video(ChatEntry.MediaContent(content.media, caption = mentioned?.first))
+                    rich = content.media.captionRich
+                    masked = content.media.captionMasked
+                    markedText = content.media.captionEditable
+                    ChatEntry.Kind.Video(ChatEntry.MediaContent(content.media, caption = mentioned?.first.takeIf { masked == null }))
                 }
                 is EntryContent.Audio -> {
                     contentType = ChatEntry.ContentType.audio
@@ -858,7 +876,10 @@ class TimelineModel(
                     contentType = ChatEntry.ContentType.file
                     val mentioned = mentionText(content.media.captionHtml, ownUserId)
                     mentions = mentioned?.second ?: emptyList()
-                    ChatEntry.Kind.File(ChatEntry.MediaContent(content.media, caption = mentioned?.first))
+                    rich = content.media.captionRich
+                    masked = content.media.captionMasked
+                    markedText = content.media.captionEditable
+                    ChatEntry.Kind.File(ChatEntry.MediaContent(content.media, caption = mentioned?.first.takeIf { masked == null }))
                 }
                 is EntryContent.Sticker -> ChatEntry.Kind.Sticker(ChatEntry.MediaContent(content.media, content.body))
                 is EntryContent.Location -> {
@@ -882,7 +903,7 @@ class TimelineModel(
                 }
                 is EntryContent.Gallery -> {
                     rich = content.rich
-                    spoilers = spoilers(content.html)
+                    masked = content.masked
                     val mentioned = mentionText(content.html, ownUserId)
                     mentions = mentioned?.second ?: emptyList()
                     ChatEntry.Kind.Gallery((mentioned?.first ?: content.body).takeIf { it.isNotBlank() }, galleryItems(content.items, event))
@@ -933,7 +954,8 @@ class TimelineModel(
                 eventId = event.eventId,
                 contentType = contentType,
                 sendFailed = event.sendState == SendState.failed,
-                spoilers = spoilers,
+                masked = masked,
+                markedText = markedText,
                 mentions = mentions,
                 rich = rich,
                 mediaSpoiler = mediaSpoiler,
@@ -1011,19 +1033,6 @@ class TimelineModel(
                 )
             }
 
-        private val spoilerPattern = Regex(
-            "<span[^>]*data-mx-spoiler[^>]*>(.*?)</span>",
-            setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL),
-        )
-
-        private fun spoilers(html: String?): List<String> {
-            if (html == null || !html.contains("data-mx-spoiler")) return emptyList()
-            return spoilerPattern.findAll(html).mapNotNull { match ->
-                val inner = match.groupValues[1].replace(Regex("<[^>]+>"), "")
-                decodeEntities(inner).trim().ifEmpty { null }
-            }.toList()
-        }
-
         private val mentionLink = Regex(
             """<a\s[^>]*href=["']https://matrix\.to/#/((?:@|%40)[^"'?]+)[^"']*["'][^>]*>(.*?)</a>""",
             setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL),
@@ -1085,13 +1094,13 @@ class TimelineModel(
         }
 
         private fun quoteText(content: EntryContent): String? = when (content) {
-            is EntryContent.Image -> mediaLabel("image", content.media.caption)
-            is EntryContent.Video -> mediaLabel("video", content.media.caption)
+            is EntryContent.Image -> mediaLabel("image", content.media.captionMasked ?: content.media.caption)
+            is EntryContent.Video -> mediaLabel("video", content.media.captionMasked ?: content.media.caption)
             is EntryContent.Audio -> if (content.media.voice) mediaLabel("voice") else null
             is EntryContent.Sticker -> mediaLabel("sticker")
             is EntryContent.Location -> mediaLabel("location")
             is EntryContent.Poll -> L10n.format("media.poll", content.poll.question)
-            is EntryContent.Gallery -> mediaLabel("image", content.body.ifBlank { null })
+            is EntryContent.Gallery -> mediaLabel("image", content.masked ?: content.body.ifBlank { null })
             else -> null
         }
 

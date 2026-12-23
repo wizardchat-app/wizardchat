@@ -108,7 +108,7 @@ struct EditHistoryView: View {
                             Text(meta(index: index, of: newestFirst.count, timestamp: version.timestamp))
                                 .font(.wizard(WZ.FontSize.sm, .medium))
                                 .foregroundStyle(theme.textMuted)
-                            Text(version.body)
+                            Text(version.masked ?? version.body)
                                 .font(.wizard(WZ.FontSize.md))
                                 .foregroundStyle(theme.textPrimary)
                                 .textSelection(.enabled)

@@ -63,7 +63,7 @@ internal fun ForwardSheet(fromRoomId: String, eventId: String, preview: String, 
         eligible.sortedWith(
             compareByDescending<RoomSummary> { it.unreadMentions > 0 }
                 .thenByDescending { it.unreadMessages }
-                .thenByDescending { it.latestEventTs ?: it.lastActivity ?: 0 },
+                .thenByDescending { it.latestEventTs ?: it.lastActivity ?: 0L },
         )
     } else {
         eligible.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.displayName })

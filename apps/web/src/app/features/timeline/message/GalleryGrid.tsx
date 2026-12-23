@@ -8,6 +8,7 @@ import { getMediaInfoSpoiler } from './spoiler';
 import {
   entryEventId,
   entryMedia,
+  mediaLabel,
   personaAvatar,
   personaColorId,
   type EventEntry as MatrixEvent,
@@ -68,7 +69,7 @@ function GalleryImage({
     targetRef: eager ? undefined : tileRef,
   });
   const src = isCovered ? null : mediaSrc;
-  const body = media?.caption ?? media?.filename ?? 'image';
+  const body = media ? mediaLabel(media) : 'image';
 
   useEffect(() => {
     onReady?.(index, { src: mediaSrc, requestFullRes });
@@ -197,7 +198,7 @@ export function MessageGallery({
         const covered = isTileCovered(i);
         return {
           src: covered ? null : (srcsRef.current[i]?.src ?? null),
-          filename: (media?.caption ?? media?.filename ?? 'image') || 'image',
+          filename: (media ? mediaLabel(media) : 'image') || 'image',
           isSpoiler: covered,
           spoilerReason: spoiler.reason,
           label:
@@ -420,7 +421,14 @@ export function GalleryContent({
       ? renderEntry(
           {
             ...event,
-            content: { type: 'text', body: content.body, html: content.html, rich: content.rich },
+            content: {
+              type: 'text',
+              body: content.body,
+              html: content.html,
+              rich: content.rich,
+              masked: content.masked,
+              editable: null,
+            },
           },
           null
         )

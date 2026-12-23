@@ -51,7 +51,7 @@ import { extractFirstUrl } from '@/util/extractFirstUrl';
 import { linkPreviewSource } from '@/util/linkPreviewSource';
 import { formatFileSize } from '@/util/format';
 import { fetchMediaBlobUrl } from '@/app/components/Avatar';
-import type { EventEntry } from './entry';
+import { mediaLabel, type EventEntry } from './entry';
 import type { MediaFailure } from './encryption';
 import { GalleryContent } from './GalleryGrid';
 import { useRoomMediaViewer } from './RoomMediaViewer';
@@ -188,6 +188,7 @@ function Spoiler({
   revealed: boolean;
   onReveal: () => void;
 }) {
+  const { t } = useTranslation();
   const reason = element.getAttribute('data-mx-spoiler');
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' || e.key === ' ') {
@@ -203,6 +204,7 @@ function Spoiler({
         data-mx-spoiler-revealed={revealed ? 'true' : undefined}
         role="button"
         tabIndex={0}
+        aria-label={revealed ? undefined : t('timeline.containsASpoilerTap')}
         onClick={onReveal}
         onKeyDown={handleKeyDown}
         dangerouslySetInnerHTML={{ __html: element.innerHTML }}
@@ -614,7 +616,7 @@ export function MessageContent({
 
   if (content.type === 'image') {
     const { media } = content;
-    const body = media.caption ?? media.filename;
+    const body = mediaLabel(media);
 
     // File types that should not be rendered inline (SVG, TIFF, etc.)
     const mimetype = media.mimetype ?? '';
@@ -712,7 +714,7 @@ export function MessageContent({
         />
       );
     }
-    const fileName = (media.caption ?? media.filename) || t('timeline.audioFile');
+    const fileName = mediaLabel(media) || t('timeline.audioFile');
     const size = typeof media.size === 'number' && media.size >= 0 ? media.size : undefined;
     return (
       <AudioFilePlayer
@@ -727,7 +729,7 @@ export function MessageContent({
 
   if (content.type === 'video') {
     const { media } = content;
-    const body = media.caption ?? media.filename;
+    const body = mediaLabel(media);
     const isCovered = mediaCover != null;
     const src = isCovered ? null : mediaSrc;
     const vidW = media.width;
@@ -979,7 +981,8 @@ export function MessageContent({
     );
   }
 
-  const body = textBody;
+  const masked = optimisticBody === null ? content.masked : null;
+  const body = masked ?? textBody;
   if (searchQuery && body) {
     const parts = highlightQuery(body, searchQuery);
     return (
@@ -1002,7 +1005,7 @@ export function MessageContent({
     linkPreviews,
     roomId ? room?.isEncrypted : undefined,
     optimisticBody === null ? event.linkPreviews : null,
-    extractFirstUrl(textBody, textHtml ?? undefined)
+    masked !== null ? extractFirstUrl(masked) : extractFirstUrl(textBody, textHtml ?? undefined)
   );
   const emojiOnlyMsg = largeEmoji && isRenderedEmojiOnly(html);
 

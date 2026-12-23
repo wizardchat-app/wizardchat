@@ -345,7 +345,7 @@ private struct MediaViewerContent: View {
             }
             Spacer()
             if let selection, let image = loaded[selection] {
-                let title = current?.media.caption ?? current?.media.filename ?? ""
+                let title = current?.media.shownCaption ?? current?.media.filename ?? ""
                 ShareLink(item: Image(uiImage: image), preview: SharePreview(title, image: Image(uiImage: image))) {
                     controlIcon(Image(systemName: "square.and.arrow.up"))
                 }

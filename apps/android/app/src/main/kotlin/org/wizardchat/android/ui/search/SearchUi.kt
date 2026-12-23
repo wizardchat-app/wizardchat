@@ -308,10 +308,10 @@ private data class SearchEntry(val event: TimelineEntry.Event, val summary: Stri
 }
 
 private fun summary(content: EntryContent): String? = when (content) {
-    is EntryContent.Text -> content.body
-    is EntryContent.Notice -> content.body
-    is EntryContent.Emote -> content.body
-    is EntryContent.Image -> content.media.caption ?: L10n.format("media.image")
+    is EntryContent.Text -> content.masked ?: content.body
+    is EntryContent.Notice -> content.masked ?: content.body
+    is EntryContent.Emote -> content.masked ?: content.body
+    is EntryContent.Image -> content.media.captionMasked ?: content.media.caption ?: L10n.format("media.image")
     is EntryContent.Video -> L10n.format("media.video")
     is EntryContent.Audio -> if (content.media.voice) L10n.format("composer.voice.record") else L10n.format("timeline.audioFile")
     is EntryContent.File -> content.media.filename

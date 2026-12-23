@@ -1922,6 +1922,10 @@ globalStyle('[data-mx-spoiler]', {
   transition: 'filter 0.2s ease',
 });
 
+globalStyle('[data-mx-spoiler]:not([data-mx-spoiler-revealed]) *', {
+  pointerEvents: 'none',
+});
+
 globalStyle('[data-mx-spoiler-revealed="true"]', {
   filter: 'none',
   cursor: 'default',

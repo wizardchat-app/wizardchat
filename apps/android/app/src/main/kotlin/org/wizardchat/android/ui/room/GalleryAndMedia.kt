@@ -1042,7 +1042,7 @@ private fun LinksList(model: TimelineModel, actions: MediaViewerActions) {
     val seen = HashSet<String>()
     val items = model.entries.asReversed().flatMap { entry ->
         val body = (entry.kind as? ChatEntry.Kind.Message)?.body ?: return@flatMap emptyList()
-        MessageText.allWebURLs(body).mapNotNull { url ->
+        MessageText.allWebURLs(entry.masked ?: body).mapNotNull { url ->
             val id = "${entry.id}|$url"
             if (seen.add(id)) Triple(id, url, entry) else null
         }

@@ -113,15 +113,12 @@ object MessageText {
 
     /**
      * The text with tappable links (shortened to their host when [prettifyLinks] is on), [mentions] and
-     * whole-room mentions as pills when [mentionColors] is set (tapping one calls [onMention], else opens matrix.to),
-     * and [spoilers] covered by [cover] (their links removed).
+     * whole-room mentions as pills when [mentionColors] is set (tapping one calls [onMention], else opens matrix.to).
      */
     fun attributed(
         text: String,
         prettifyLinks: Boolean,
         linkColor: Color,
-        spoilers: List<String> = emptyList(),
-        cover: Color = Color.Unspecified,
         mentions: List<MessageMention> = emptyList(),
         mentionColors: MentionColors? = null,
         onMention: ((String) -> Unit)? = null,
@@ -145,14 +142,13 @@ object MessageText {
         }
         if (cursor < text.length) parts += text.substring(cursor) to null
         val shown = parts.joinToString("") { it.first }
-        val hidden = spoilerRanges(shown, spoilers)
         val linked = mutableListOf<IntRange>()
         return buildAnnotatedString {
             var offset = 0
             for ((index, part) in parts.withIndex()) {
                 val (segment, url) = part
                 val range = offset until offset + segment.length
-                if (url != null && hidden.none { it.overlaps(range) }) {
+                if (url != null) {
                     val styles = if (index in pills && mentionColors != null) {
                         TextLinkStyles(mentionColors.pill(isOwn = false))
                     } else {
@@ -178,7 +174,7 @@ object MessageText {
             }
             if (mentionColors != null) {
                 for ((range, mention) in mentionRanges(shown, mentions)) {
-                    if ((hidden + linked).any { it.overlaps(range) }) continue
+                    if (linked.any { it.overlaps(range) }) continue
                     val pill = mentionColors.pill(mention?.isOwn != false)
                     if (mention == null) {
                         addStyle(pill, range.first, range.last + 1)
@@ -191,9 +187,6 @@ object MessageText {
                         addLink(LinkAnnotation.Url("https://matrix.to/#/${mention.userId}", styles), range.first, range.last + 1)
                     }
                 }
-            }
-            for (range in hidden) {
-                addStyle(SpanStyle(color = Color.Transparent, background = cover), range.first, range.last + 1)
             }
         }
     }
@@ -215,19 +208,6 @@ object MessageText {
     }
 
     private fun IntRange.overlaps(other: IntRange) = first <= other.last && other.first <= last
-
-    private fun spoilerRanges(text: String, spoilers: List<String>): List<IntRange> {
-        val ranges = mutableListOf<IntRange>()
-        for (spoiler in spoilers) {
-            if (spoiler.isEmpty()) continue
-            var start = text.indexOf(spoiler)
-            while (start >= 0) {
-                ranges += start until start + spoiler.length
-                start = text.indexOf(spoiler, start + spoiler.length)
-            }
-        }
-        return ranges
-    }
 
     private fun prettified(url: String): String? {
         val uri = Uri.parse(url)

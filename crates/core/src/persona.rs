@@ -101,7 +101,7 @@ pub(crate) fn strip_body_fallback(body: &str, name: Option<&str>) -> String {
         .to_owned()
 }
 
-fn escape_html(text: &str) -> String {
+pub(crate) fn escape_html(text: &str) -> String {
     text.replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")
@@ -142,12 +142,12 @@ pub(crate) fn strip_html_fallback(html: &str, name: Option<&str>) -> String {
 }
 
 pub(crate) fn authored_body(event: &Value) -> Option<String> {
-    let body = event.pointer("/content/body")?.as_str()?;
-    let persona = persona_in(event.get("content"));
-    Some(strip_body_fallback(
-        body,
+    let content = event.get("content")?;
+    let persona = persona_in(Some(content));
+    crate::content::preview_body(
+        content,
         persona.as_ref().and_then(PersonaView::fallback_name),
-    ))
+    )
 }
 
 #[cfg(test)]

@@ -773,6 +773,9 @@ mod tests {
             blurhash: None,
             is_animated: false,
             caption_html: None,
+            caption_rich: None,
+            caption_masked: None,
+            caption_editable: None,
         }
     }
 
@@ -820,6 +823,8 @@ mod tests {
                 body: "hi".into(),
                 html: None,
                 rich: None,
+                masked: None,
+                editable: None,
             },
         )
     }

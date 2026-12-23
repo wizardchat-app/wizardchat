@@ -266,10 +266,10 @@ impl WizardClient {
                     room_id: event.get("room_id")?.as_str()?.to_owned(),
                     event_id: event.get("event_id")?.as_str()?.to_owned(),
                     sender: event.get("sender")?.as_str()?.to_owned(),
-                    body: crate::persona::strip_body_fallback(
-                        content.get("body")?.as_str()?,
+                    body: crate::content::preview_body(
+                        content,
                         persona.as_ref().and_then(crate::PersonaView::fallback_name),
-                    ),
+                    )?,
                     persona,
                     timestamp: event.get("origin_server_ts")?.as_u64()?,
                 })

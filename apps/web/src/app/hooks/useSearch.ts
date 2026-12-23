@@ -1,6 +1,6 @@
 import { useState, useMemo, useCallback, useRef, useEffect } from 'react';
 import type { TimelineItem } from './useTimeline';
-import { entryBody, entryHtml } from '@/app/features/timeline/message/entry';
+import { entryBody, entryHtml, entryMasked } from '@/app/features/timeline/message/entry';
 
 export interface SearchState {
   query: string;
@@ -14,7 +14,7 @@ export function itemMatchesQuery(item: TimelineItem, query: string): boolean {
   if (!query) return false;
   const q = query.toLowerCase();
   const body = entryBody(item.event);
-  const formattedBody = entryHtml(item.event) ?? '';
+  const formattedBody = entryMasked(item.event) === null ? (entryHtml(item.event) ?? '') : '';
   if (
     body.toLowerCase().includes(q) ||
     formattedBody.toLowerCase().includes(q) ||

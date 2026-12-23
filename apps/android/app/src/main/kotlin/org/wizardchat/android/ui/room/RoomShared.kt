@@ -222,7 +222,7 @@ fun EditHistorySheet(versions: List<MessageVersion>, onDismiss: () -> Unit) {
                             color = theme.textMuted,
                         )
                         SelectionContainer {
-                            Text(version.body, style = wizardFont(WZ.FontSize.md), color = theme.textPrimary)
+                            Text(version.masked ?: version.body, style = wizardFont(WZ.FontSize.md), color = theme.textPrimary)
                         }
                     }
                 }

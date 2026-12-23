@@ -249,6 +249,7 @@ internal fun ViewableAvatar(url: String?, name: String, shape: Shape = CircleSha
             source = buildJsonObject { put("url", url) },
             body = name,
             caption = null,
+            shownCaption = null,
             filename = name,
             mimetype = null,
             width = null,

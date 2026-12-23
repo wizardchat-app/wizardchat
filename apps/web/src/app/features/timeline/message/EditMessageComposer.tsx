@@ -269,12 +269,27 @@ export function EditMessageComposer({ client, editState, onClose }: EditMessageC
         return;
       }
 
-      setOptimisticEditBodies((prev) => new Map([...prev, [editState.eventId, newBody]]));
+      const originalHtml = (originalRef.current && entryHtml(originalRef.current)) ?? '';
+      const shownBody = originalHtml.includes('data-mx-spoiler')
+        ? newBody.replace(/\|\|[\s\S]+?\|\|/g, '[Spoiler]')
+        : newBody;
+      setOptimisticEditBodies((prev) => new Map([...prev, [editState.eventId, shownBody]]));
       onClose();
 
       const built = buildTextContent(prepare(value, markdownEnabled, emoticonsToEmoji), {
         myId: client.userId() ?? undefined,
       });
+
+      const edited = await client.keepSpoilers(
+        built.body,
+        typeof built.content.formatted_body === 'string' ? built.content.formatted_body : null,
+        originalHtml
+      );
+      built.content.body = edited.body;
+      if (edited.html) {
+        built.content.format = 'org.matrix.custom.html';
+        built.content.formatted_body = edited.html;
+      }
 
       const currentMentions = originalRef.current?.mentions ?? null;
       const previouslyMentioned = new Set(currentMentions?.userIds ?? []);
@@ -297,7 +312,7 @@ export function EditMessageComposer({ client, editState, onClose }: EditMessageC
       const targetId = await resolveRelationTarget(client, editState.roomId, editState.eventId);
       const replaceContent: Record<string, unknown> = {
         msgtype: editState.msgtype,
-        body: `* ${built.body}`,
+        body: `* ${edited.body}`,
         'm.new_content': newContent,
         'm.relates_to': {
           rel_type: 'm.replace',

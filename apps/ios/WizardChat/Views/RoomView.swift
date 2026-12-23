@@ -1208,7 +1208,7 @@ struct MessageRow: View {
                     }
                     if case .message(let body, _, _) = entry.kind,
                        let pick = LinkPreviewPick.pick(prefs.linkPreviews, canFetch: actions?.linkPreviews != nil,
-                                                       attached: entry.linkPreviews, body: body) {
+                                                       attached: entry.linkPreviews, body: entry.masked ?? body) {
                         LinkPreviewCard(pick: pick, loader: actions?.linkPreviews)
                     }
                     if !entry.reactions.isEmpty && entry.allowsActions {
@@ -1367,14 +1367,15 @@ struct MessageRow: View {
     @ViewBuilder
     private var textContent: some View {
         switch entry.kind {
-        case .message(_, false, let isNotice) where entry.rich != nil:
+        case .message(_, let isEmote, let isNotice) where entry.rich != nil:
             VStack(alignment: .leading, spacing: WZ.Space.space3 * scale) {
                 if isCompact { compactPrefix }
-                RichBlocksView(blocks: entry.rich ?? [], style: RichStyle(
-                    mentions: entry.mentions, revealSpoilers: spoilersRevealed || entry.spoilers.isEmpty,
+                RichBlocksView(blocks: (entry.rich ?? []).prefixed(isEmote ? "* \(entry.senderName) " : ""), style: RichStyle(
+                    mentions: entry.mentions, revealSpoilers: spoilersRevealed || entry.masked == nil,
                     prettifyLinks: prefs.prettifyLinks, scale: scale, theme: textTheme,
                     roomName: actions?.roomName ?? { _, _ in nil },
                     emojiSize: WZ.FontSize.lg * (isEmojiOnly ? 2.5 : 1) * scale * 1.2, onAccent: onAccent))
+                    .italic(isEmote)
                 if entry.isEdited {
                     Text(String(localized: "timeline.edited"))
                         .font(.wizard(WZ.FontSize.xs * scale))
@@ -1392,16 +1393,14 @@ struct MessageRow: View {
                 actions?.openProfile(userId)
                 return .handled
             })
-            .onTapGesture { if !entry.spoilers.isEmpty { withAnimation { spoilersRevealed.toggle() } } }
-            .accessibilityHint(entry.spoilers.isEmpty || spoilersRevealed ? "" : String(localized: "timeline.containsASpoilerTap"))
+            .spoilerCover(entry.masked, revealed: $spoilersRevealed)
         case .message(let body, let isEmote, let isNotice):
-            (compactPrefix + Text(MessageText.hidingSpoilers(
+            (compactPrefix + Text(
                 MessageText.withRoomPills(MessageText.withMentions(
                     MessageText.attributed(isEmote ? "* \(entry.senderName) \(body)" : body,
                                            prettifyLinks: prefs.prettifyLinks),
                     entry.mentions, theme: textTheme, onAccent: onAccent),
-                    theme: textTheme, onAccent: onAccent, roomName: actions?.roomName ?? { _, _ in nil }),
-                spoilers: spoilersRevealed ? [] : entry.spoilers, cover: textTheme.textMuted))
+                    theme: textTheme, onAccent: onAccent, roomName: actions?.roomName ?? { _, _ in nil }))
                 .foregroundColor(isNotice ? textTheme.textMuted : textTheme.textPrimary)
                 .italic(isEmote)
              + Text(entry.isEdited ? editedLink : "")
@@ -1421,8 +1420,6 @@ struct MessageRow: View {
                     actions?.openProfile(userId)
                     return .handled
                 })
-                .onTapGesture { if !entry.spoilers.isEmpty { withAnimation { spoilersRevealed.toggle() } } }
-                .accessibilityHint(entry.spoilers.isEmpty || spoilersRevealed ? "" : String(localized: "timeline.containsASpoilerTap"))
         case .redacted:
             tombstone(String(localized: "timeline.messageDeleted"), icon: "ph-trash-regular")
         case .undecryptable:
@@ -1441,22 +1438,32 @@ struct MessageRow: View {
     }
 
     private func captionText(_ caption: String) -> some View {
-        Text(MessageText.withRoomPills(MessageText.withMentions(MessageText.attributed(caption, prettifyLinks: prefs.prettifyLinks),
-                                                                entry.mentions, theme: textTheme, onAccent: onAccent),
-                                       theme: textTheme, onAccent: onAccent, roomName: actions?.roomName ?? { _, _ in nil }))
-            .font(.wizard(WZ.FontSize.lg * scale))
-            .foregroundStyle(textTheme.textPrimary)
-            .environment(\.openURL, OpenURLAction { url in
-                if RoomLinks.permalink(url.absoluteString) != nil, let actions {
-                    actions.openRoomLink(url.absoluteString)
-                    return .handled
-                }
-                guard let userId = MessageText.mentionedUser(url) else { return .systemAction }
-                actions?.openProfile(userId)
+        Group {
+            if let rich = entry.rich {
+                RichBlocksView(blocks: rich, style: RichStyle(
+                    mentions: entry.mentions, revealSpoilers: spoilersRevealed || entry.masked == nil,
+                    prettifyLinks: prefs.prettifyLinks, scale: scale, theme: textTheme,
+                    roomName: actions?.roomName ?? { _, _ in nil },
+                    emojiSize: WZ.FontSize.lg * scale * 1.2, onAccent: onAccent))
+                    .spoilerCover(entry.masked, revealed: $spoilersRevealed)
+            } else {
+                Text(MessageText.withRoomPills(MessageText.withMentions(MessageText.attributed(caption, prettifyLinks: prefs.prettifyLinks),
+                                                                        entry.mentions, theme: textTheme, onAccent: onAccent),
+                                               theme: textTheme, onAccent: onAccent, roomName: actions?.roomName ?? { _, _ in nil }))
+            }
+        }
+        .font(.wizard(WZ.FontSize.lg * scale))
+        .foregroundStyle(textTheme.textPrimary)
+        .environment(\.openURL, OpenURLAction { url in
+            if RoomLinks.permalink(url.absoluteString) != nil, let actions {
+                actions.openRoomLink(url.absoluteString)
                 return .handled
-            })
+            }
+            guard let userId = MessageText.mentionedUser(url) else { return .systemAction }
+            actions?.openProfile(userId)
+            return .handled
+        })
     }
-
 
     @ViewBuilder
     private var mediaContent: some View {
@@ -1505,18 +1512,7 @@ struct MessageRow: View {
                     default: EmptyView()
                     }
                 }
-                if let rich = entry.rich {
-                    RichBlocksView(blocks: rich, style: RichStyle(
-                        mentions: entry.mentions, revealSpoilers: spoilersRevealed || entry.spoilers.isEmpty,
-                        prettifyLinks: prefs.prettifyLinks, scale: scale, theme: textTheme,
-                        roomName: actions?.roomName ?? { _, _ in nil },
-                        emojiSize: WZ.FontSize.lg * scale * 1.2, onAccent: onAccent))
-                        .font(.wizard(WZ.FontSize.lg * scale))
-                        .foregroundStyle(textTheme.textPrimary)
-                        .onTapGesture { if !entry.spoilers.isEmpty { withAnimation { spoilersRevealed.toggle() } } }
-                } else if let caption {
-                    captionText(caption)
-                }
+                if let caption { captionText(caption) }
             }
         default:
             EmptyView()
@@ -1528,6 +1524,21 @@ struct MessageRow: View {
             ? AnyLayout(MediaWidthStack(spacing: WZ.Space.space2))
             : AnyLayout(VStackLayout(alignment: .leading, spacing: WZ.Space.space2))
         return layout(content)
+    }
+}
+
+private extension View {
+    @ViewBuilder
+    func spoilerCover(_ masked: String?, revealed: Binding<Bool>) -> some View {
+        if let masked {
+            onTapGesture { withAnimation { revealed.wrappedValue.toggle() } }
+                .accessibilityElement(children: revealed.wrappedValue ? .contain : .ignore)
+                .accessibilityLabel(revealed.wrappedValue ? "" : masked)
+                .accessibilityHint(revealed.wrappedValue ? "" : String(localized: "timeline.containsASpoilerTap"))
+                .accessibilityAction { revealed.wrappedValue.toggle() }
+        } else {
+            self
+        }
     }
 }
 
@@ -1941,6 +1952,15 @@ extension RichBlock {
     }
 }
 
+extension [RichBlock] {
+    func prefixed(_ prefix: String) -> [RichBlock] {
+        guard !prefix.isEmpty else { return self }
+        let span = RichSpan(text: prefix, bold: false, italic: false, strike: false, underline: false, code: false, spoiler: false)
+        guard case .paragraph(let paragraph) = first else { return [.paragraph(.init(spans: [span]))] + self }
+        return [.paragraph(.init(spans: [span] + paragraph.spans))] + dropFirst()
+    }
+}
+
 /// A formatted message as the web shows it: paragraphs, headings, quotes, lists and code blocks
 struct RichBlocksView: View {
     let blocks: [RichBlock]
@@ -2187,13 +2207,22 @@ extension MessageText {
                 part.link = URL(string: "https://matrix.to/#/\(userId)")
             }
             if span.spoiler && !style.revealSpoilers {
+                part = AttributedString(coverable(span.text))
                 part.foregroundColor = theme.textMuted
                 part.backgroundColor = theme.textMuted
-                part.link = nil
             }
             result += part
         }
         return withMentions(result, [], theme: theme, onAccent: style.onAccent)
+    }
+
+    // Emoji ignore the text colour and "@room" would become a pill, so both would show through
+    private static func coverable(_ text: String) -> String {
+        String(text.map { character in
+            if character == "@" { return "a" }
+            let isEmoji = character.unicodeScalars.contains { !$0.isASCII && ($0.properties.isEmoji || $0.value == 0xFE0F) }
+            return isEmoji ? "M" : character
+        })
     }
 }
 

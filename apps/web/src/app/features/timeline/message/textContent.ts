@@ -4,6 +4,7 @@ import {
   entryBody,
   entryEventId,
   entryHtml,
+  entryMasked,
   entryMedia,
   entryText,
   type EventEntry,
@@ -26,7 +27,7 @@ export function extractReplyMxcUrl(event: EventEntry): string | undefined {
     return 'url' in source && typeof source.url === 'string' ? source.url : undefined;
   }
   const formattedBody = entryHtml(event);
-  if (formattedBody) {
+  if (formattedBody && entryMasked(event) === null) {
     const match = formattedBody.match(/<img[^>]+data-mx-emoticon[^>]+src="([^"]+)"/);
     if (match) return match[1];
   }
@@ -51,9 +52,9 @@ export function isEditableEvent(event: EventEntry): boolean {
 
 export function editableBody(event: EventEntry): string {
   const text = entryText(event);
-  if (text) return text.body;
+  if (text) return text.editable ?? text.body;
   const media = entryMedia(event);
-  return media ? (getMediaCaption(media) ?? '') : '';
+  return media ? (media.captionEditable ?? getMediaCaption(media) ?? '') : '';
 }
 
 export function stripReplyFallback(body: string): string {

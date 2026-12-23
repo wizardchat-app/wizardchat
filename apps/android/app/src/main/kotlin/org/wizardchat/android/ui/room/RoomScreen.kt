@@ -95,6 +95,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
@@ -1384,7 +1385,7 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
                         val loader = actions?.linkPreviews
                         val body = (entry.kind as? ChatEntry.Kind.Message)?.body
                         if (body != null) {
-                            LinkPreviewPick.pick(LocalPrefs.current.linkPreviews, loader != null, entry.linkPreviews, body)
+                            LinkPreviewPick.pick(LocalPrefs.current.linkPreviews, loader != null, entry.linkPreviews, entry.masked ?: body)
                                 ?.let { LinkPreviewCard(it, loader) }
                         }
                         if (entry.reactions.isNotEmpty() && entry.allowsActions) {
@@ -1460,17 +1461,17 @@ private fun MessageContent(entry: ChatEntry, actions: MessageActions?, isPrivate
                 } else {
                     ImageMessageView(kind.media, entry, isPrivateRoom = isPrivateRoom, spoiler = entry.mediaSpoiler)
                 }
-                kind.media.caption?.let { inBubble { CaptionText(it, entry, captionStyle, linkOnAccent, actions?.openProfile) } }
+                kind.media.caption?.let { inBubble { CaptionText(it, entry, captionStyle, linkOnAccent, actions?.openProfile, actions?.openRoomLink) } }
             }
             is ChatEntry.Kind.Sticker -> ImageMessageView(kind.media, isSticker = true, isPrivateRoom = isPrivateRoom)
             is ChatEntry.Kind.Video -> MediaStack(framed) {
                 VideoMessageView(kind.media, entry.mediaSpoiler, entry)
-                kind.media.caption?.let { inBubble { CaptionText(it, entry, captionStyle, linkOnAccent, actions?.openProfile) } }
+                kind.media.caption?.let { inBubble { CaptionText(it, entry, captionStyle, linkOnAccent, actions?.openProfile, actions?.openRoomLink) } }
             }
             is ChatEntry.Kind.Audio -> AudioMessageView(kind.media, kind.isVoice, kind.waveform)
             is ChatEntry.Kind.File -> Column(verticalArrangement = Arrangement.spacedBy(WZ.Space.space2)) {
                 inBubble { FileMessageView(kind.media) }
-                kind.media.caption?.let { inBubble { CaptionText(it, entry, captionStyle, linkOnAccent, actions?.openProfile) } }
+                kind.media.caption?.let { inBubble { CaptionText(it, entry, captionStyle, linkOnAccent, actions?.openProfile, actions?.openRoomLink) } }
             }
             is ChatEntry.Kind.Location -> LocationMessageView(kind.geoUri, kind.description)
             is ChatEntry.Kind.Poll -> PollMessageView(
@@ -1554,8 +1555,41 @@ private fun CaptionText(
     style: TextStyle,
     linkOnAccent: Boolean,
     onMention: ((String) -> Unit)?,
+    onRoomLink: ((String) -> Unit)?,
 ) {
     val prefs = LocalPrefs.current
+    val rich = entry.rich
+    if (rich != null) {
+        val session = LocalSession.current
+        var spoilersRevealed by remember { mutableStateOf(false) }
+        val hint = if (entry.masked == null || spoilersRevealed) null else tr("timeline.containsASpoilerTap")
+        Box(
+            Modifier
+                .then(if (entry.masked != null) Modifier.messageTap { spoilersRevealed = !spoilersRevealed } else Modifier)
+                .then(if (hint != null) Modifier.clearAndSetSemantics { contentDescription = "${entry.masked} $hint" } else Modifier),
+        ) {
+            RichBlocks(
+                rich,
+                RichStyle(
+                    text = style,
+                    color = theme.textPrimary,
+                    linkColor = theme.linkColor,
+                    mentionColors = MentionColors(theme.danger, if (linkOnAccent) theme.onBubblePill else theme.accent),
+                    mentions = entry.mentions,
+                    revealSpoilers = spoilersRevealed || entry.masked == null,
+                    prettifyLinks = prefs.prettifyLinks,
+                    scale = prefs.chatScale,
+                    onMention = onMention,
+                    onRoomLink = onRoomLink,
+                    roomName = { link, text -> RoomLinks.knownName(link, text, session.roomList) },
+                    codeBackground = theme.fill,
+                    cover = theme.textMuted,
+                    underlineLinks = linkOnAccent,
+                ),
+            )
+        }
+        return
+    }
     Text(
         MessageText.attributed(
             caption,
@@ -1595,14 +1629,14 @@ private fun TextContent(
     val fillWidth = prefs.messageLayout != MessageLayout.classic
     val rich = entry.rich
     val message = entry.kind as? ChatEntry.Kind.Message
-    if (rich != null && message != null && !message.isEmote) {
+    if (rich != null && message != null) {
         val kind = message
-        val hint = if (entry.spoilers.isEmpty() || spoilersRevealed) null else tr("timeline.containsASpoilerTap")
+        val hint = if (entry.masked == null || spoilersRevealed) null else tr("timeline.containsASpoilerTap")
         Column(
             Modifier
                 .then(if (fillWidth && rich.any { readsAgainstLayout(it.plainText) }) Modifier.fillMaxWidth() else Modifier)
-                .then(if (entry.spoilers.isNotEmpty()) Modifier.messageTap { spoilersRevealed = !spoilersRevealed } else Modifier)
-                .then(if (hint != null) Modifier.semantics { contentDescription = "${kind.body} $hint" } else Modifier),
+                .then(if (entry.masked != null) Modifier.messageTap { spoilersRevealed = !spoilersRevealed } else Modifier)
+                .then(if (hint != null) Modifier.clearAndSetSemantics { contentDescription = "${entry.masked} $hint" } else Modifier),
             verticalArrangement = Arrangement.spacedBy(WZ.Space.space3),
         ) {
             if (prefs.messageLayout == MessageLayout.compact) {
@@ -1620,14 +1654,14 @@ private fun TextContent(
                 )
             }
             RichBlocks(
-                rich,
+                if (kind.isEmote) rich.prefixed("* ${entry.senderName} ") else rich,
                 RichStyle(
-                    text = style,
+                    text = if (kind.isEmote) style.copy(fontStyle = FontStyle.Italic) else style,
                     color = if (kind.isNotice) theme.textMuted else theme.textPrimary,
                     linkColor = theme.linkColor,
                     mentionColors = MentionColors(theme.danger, if (linkOnAccent) theme.onBubblePill else theme.accent),
                     mentions = entry.mentions,
-                    revealSpoilers = spoilersRevealed || entry.spoilers.isEmpty(),
+                    revealSpoilers = spoilersRevealed || entry.masked == null,
                     prettifyLinks = prefs.prettifyLinks,
                     scale = scale,
                     onMention = onMention,
@@ -1657,8 +1691,6 @@ private fun TextContent(
                 body,
                 prefs.prettifyLinks,
                 linkColor,
-                if (spoilersRevealed) emptyList() else entry.spoilers,
-                theme.textMuted,
                 entry.mentions,
                 MentionColors(theme.danger, if (linkOnAccent) theme.onBubblePill else theme.accent),
                 onMention,
@@ -1667,7 +1699,6 @@ private fun TextContent(
                 roomName = { link, text -> RoomLinks.knownName(link, text, session.roomList) },
             )
             val edited = tr("timeline.edited")
-            val hint = if (entry.spoilers.isEmpty() || spoilersRevealed) null else tr("timeline.containsASpoilerTap")
             val compact = prefs.messageLayout == MessageLayout.compact
             val sender = senderStyle(entry.sender, colorId = entry.colorId)
             val personaVia = entry.personaAccountName?.let { tr("timeline.personaVia", it) }
@@ -1693,10 +1724,7 @@ private fun TextContent(
             }
             Text(
                 full,
-                Modifier
-                    .then(if (fillWidth && readsAgainstLayout(body)) Modifier.fillMaxWidth() else Modifier)
-                    .then(if (entry.spoilers.isNotEmpty()) Modifier.messageTap { spoilersRevealed = !spoilersRevealed } else Modifier)
-                    .then(if (hint != null) Modifier.semantics { contentDescription = "${text.text} $hint" } else Modifier),
+                if (fillWidth && readsAgainstLayout(body)) Modifier.fillMaxWidth() else Modifier,
                 style = style,
                 color = if (kind.isNotice) theme.textMuted else theme.textPrimary,
                 inlineContent = if (compact) roleInlineContent(listOf(sender)) else emptyMap(),
@@ -1740,6 +1768,12 @@ internal fun RichBlocks(blocks: List<RichBlock>, style: RichStyle, horizontalAli
             }
         }
     }
+}
+
+private fun List<RichBlock>.prefixed(prefix: String): List<RichBlock> {
+    val span = RichSpan(prefix, bold = false, italic = false, strike = false, underline = false, code = false, spoiler = false)
+    val first = firstOrNull() as? RichBlock.Paragraph ?: return listOf(RichBlock.Paragraph(listOf(span))) + this
+    return listOf(RichBlock.Paragraph(listOf(span) + first.spans)) + drop(1)
 }
 
 private val RichBlock.plainText: String

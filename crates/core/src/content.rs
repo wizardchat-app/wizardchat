@@ -26,18 +26,30 @@ pub enum EntryContent {
         html: Option<String>,
         /// The formatting in `html` as blocks to draw; `None` when it has none
         rich: Option<Vec<crate::rich_text::RichBlock>>,
+        /// The text with its spoilers masked; `None` when it has none
+        masked: Option<String>,
+        /// Markdown with `||` around its spoilers, to edit; `None` when it has none
+        editable: Option<String>,
     },
     Notice {
         body: String,
         html: Option<String>,
         /// The formatting in `html` as blocks to draw; `None` when it has none
         rich: Option<Vec<crate::rich_text::RichBlock>>,
+        /// The text with its spoilers masked; `None` when it has none
+        masked: Option<String>,
+        /// Markdown with `||` around its spoilers, to edit; `None` when it has none
+        editable: Option<String>,
     },
     Emote {
         body: String,
         html: Option<String>,
         /// The formatting in `html` as blocks to draw; `None` when it has none
         rich: Option<Vec<crate::rich_text::RichBlock>>,
+        /// The text with its spoilers masked; `None` when it has none
+        masked: Option<String>,
+        /// Markdown with `||` around its spoilers, to edit; `None` when it has none
+        editable: Option<String>,
     },
     Image {
         media: MediaInfo,
@@ -64,6 +76,8 @@ pub enum EntryContent {
         html: Option<String>,
         /// The formatting in `html` as blocks to draw; `None` when it has none
         rich: Option<Vec<crate::rich_text::RichBlock>>,
+        /// The text with its spoilers masked; `None` when it has none
+        masked: Option<String>,
         items: Vec<GalleryItem>,
     },
     #[serde(rename_all = "camelCase")]
@@ -150,6 +164,11 @@ pub struct MediaInfo {
     pub is_animated: bool,
     /// The caption as sanitised HTML, if it was formatted
     pub caption_html: Option<String>,
+    pub caption_rich: Option<Vec<crate::rich_text::RichBlock>>,
+    /// The caption with its spoilers masked; `None` when it has none
+    pub caption_masked: Option<String>,
+    /// The caption's Markdown with `||` around its spoilers, to edit; `None` when it has none
+    pub caption_editable: Option<String>,
 }
 
 /// Fills in what typed contents drop: spoilers, voice and waveform, blurhash
@@ -211,6 +230,43 @@ fn enrich_media(media: &mut MediaInfo, raw: Option<&Value>) {
             .map(sanitize);
     }
     enrich_image(media, raw);
+}
+
+fn read_caption(media: &mut MediaInfo) {
+    (media.caption_rich, media.caption_masked) = rich_and_masked(media.caption_html.as_deref());
+    media.caption_editable = editable(
+        media.caption_rich.as_deref(),
+        media.caption_masked.as_deref(),
+    );
+}
+
+fn editable(rich: Option<&[crate::rich_text::RichBlock]>, masked: Option<&str>) -> Option<String> {
+    masked.and(rich).map(crate::spoilers::editable)
+}
+
+fn rich_and_masked(
+    html: Option<&str>,
+) -> (Option<Vec<crate::rich_text::RichBlock>>, Option<String>) {
+    let rich = html.and_then(crate::rich_text::rich_blocks);
+    let masked = rich.as_deref().and_then(crate::rich_text::masked_text);
+    (rich, masked)
+}
+
+/// A raw message content's text for showing outside the message, with spoilers masked
+pub(crate) fn preview_body(content: &Value, fallback: Option<&str>) -> Option<String> {
+    masked_body(content, fallback).or_else(|| {
+        let body = content.get("body")?.as_str()?;
+        Some(crate::persona::strip_body_fallback(body, fallback))
+    })
+}
+
+pub(crate) fn masked_body(content: &Value, fallback: Option<&str>) -> Option<String> {
+    let html = content.get("formatted_body")?.as_str()?;
+    if !html.contains("data-mx-spoiler") {
+        return None;
+    }
+    let html = crate::persona::strip_html_fallback(&sanitize(html), fallback);
+    rich_and_masked(Some(&html)).1
 }
 
 fn enrich_image(media: &mut MediaInfo, raw: &Value) {
@@ -373,6 +429,9 @@ fn media_info(msgtype: &MessageType) -> Option<MediaInfo> {
         blurhash: None,
         is_animated: false,
         caption_html,
+        caption_rich: None,
+        caption_masked: None,
+        caption_editable: None,
     })
 }
 
@@ -385,6 +444,7 @@ fn gallery_item(item: &Value) -> Option<GalleryItem> {
     let msgtype: MessageType = serde_json::from_value(json).ok()?;
     let mut media = media_info(&msgtype)?;
     enrich_media(&mut media, Some(item));
+    read_caption(&mut media);
     let kind = match msgtype {
         MessageType::Image(_) if is_svg(&media) => GalleryItemKind::File,
         MessageType::Image(_) => {
@@ -405,11 +465,12 @@ fn gallery_content(content: &Value, body: &str, html: Option<String>) -> EntryCo
         .and_then(Value::as_array)
         .map(|items| items.iter().filter_map(gallery_item).collect())
         .unwrap_or_default();
-    let rich = html.as_deref().and_then(crate::rich_text::rich_blocks);
+    let (rich, masked) = rich_and_masked(html.as_deref());
     EntryContent::Gallery {
         body: body.to_owned(),
         html,
         rich,
+        masked,
         items,
     }
 }
@@ -445,24 +506,43 @@ fn message_content(
                     .filter(|caption| !caption.is_empty());
                 media.caption_html = media.caption_html.map(|html| strip_html(&html));
             }
+            read_caption(&mut media);
             media
         })
     };
     match msgtype {
         MessageType::Text(c) => {
             let (body, html) = text(c.formatted.as_ref());
-            let rich = html.as_deref().and_then(crate::rich_text::rich_blocks);
-            EntryContent::Text { body, html, rich }
+            let (rich, masked) = rich_and_masked(html.as_deref());
+            EntryContent::Text {
+                body,
+                html,
+                editable: editable(rich.as_deref(), masked.as_deref()),
+                rich,
+                masked,
+            }
         }
         MessageType::Notice(c) => {
             let (body, html) = text(c.formatted.as_ref());
-            let rich = html.as_deref().and_then(crate::rich_text::rich_blocks);
-            EntryContent::Notice { body, html, rich }
+            let (rich, masked) = rich_and_masked(html.as_deref());
+            EntryContent::Notice {
+                body,
+                html,
+                editable: editable(rich.as_deref(), masked.as_deref()),
+                rich,
+                masked,
+            }
         }
         MessageType::Emote(c) => {
             let (body, html) = text(c.formatted.as_ref());
-            let rich = html.as_deref().and_then(crate::rich_text::rich_blocks);
-            EntryContent::Emote { body, html, rich }
+            let (rich, masked) = rich_and_masked(html.as_deref());
+            EntryContent::Emote {
+                body,
+                html,
+                editable: editable(rich.as_deref(), masked.as_deref()),
+                rich,
+                masked,
+            }
         }
         MessageType::Image(_) => media().map_or(EntryContent::Other, |media| {
             if is_svg(&media) {
@@ -513,6 +593,8 @@ fn message_content(
             body: body.to_owned(),
             html: None,
             rich: None,
+            masked: None,
+            editable: None,
         },
     }
 }
@@ -576,6 +658,9 @@ pub(crate) fn content_with_fallback(
                             blurhash: None,
                             is_animated: false,
                             caption_html: None,
+                            caption_rich: None,
+                            caption_masked: None,
+                            caption_editable: None,
                         };
                         enrich_image(&mut media, raw_content.unwrap_or(&json));
                         EntryContent::Sticker {
@@ -638,6 +723,8 @@ pub(crate) fn content_with_fallback(
                     body,
                     html: None,
                     rich: None,
+                    masked: None,
+                    editable: None,
                 })
             }
             _ => EntryContent::Other,
@@ -871,6 +958,43 @@ mod tests {
             panic!("not an image");
         };
         assert_eq!(media.caption.as_deref(), Some("look"));
+    }
+
+    #[test]
+    fn caption_spoilers_are_formatting() {
+        let raw = serde_json::json!({
+            "msgtype": "m.image", "body": "[Spoiler]", "filename": "a.png", "url": "mxc://x/a",
+            "format": "org.matrix.custom.html",
+            "formatted_body": "<span data-mx-spoiler>secret</span>"
+        });
+        let image: MessageType = serde_json::from_value(raw.clone()).expect("msgtype");
+        let EntryContent::Image { media } = message_content(&image, image.body(), Some(&raw), None)
+        else {
+            panic!("not an image");
+        };
+        assert_eq!(media.caption_masked.as_deref(), Some("[Spoiler]"));
+        let rich = media.caption_rich.expect("rich caption");
+        let crate::rich_text::RichBlock::Paragraph { spans } = &rich[0] else {
+            panic!("{rich:?}");
+        };
+        assert!(spans[0].spoiler && spans[0].text == "secret");
+    }
+
+    #[test]
+    fn previews_mask_both_ways_of_sending_spoilers() {
+        for body in ["it was [Spoiler]", "it was secret"] {
+            let content = serde_json::json!({
+                "msgtype": "m.text", "body": body, "format": "org.matrix.custom.html",
+                "formatted_body": "it was <span data-mx-spoiler>secret</span>"
+            });
+            assert_eq!(
+                preview_body(&content, None).as_deref(),
+                Some("it was [Spoiler]")
+            );
+        }
+        let plain = serde_json::json!({ "msgtype": "m.text", "body": "hi" });
+        assert_eq!(preview_body(&plain, None).as_deref(), Some("hi"));
+        assert_eq!(masked_body(&plain, None), None);
     }
 
     #[test]

@@ -16,7 +16,7 @@ import { getMediaAnimates } from './media';
 import { AnimatedImage } from './AnimatedImage';
 import { getMediaInfoSpoiler } from './spoiler';
 import { useMediaCoveredByPreference } from './privacy';
-import { entryEventId, entryMedia, type EventEntry as MatrixEvent } from './entry';
+import { entryEventId, entryMedia, mediaLabel, type EventEntry as MatrixEvent } from './entry';
 import { getMediaCaption } from './textContent';
 import * as css from '../Timeline.css';
 
@@ -80,7 +80,7 @@ export function ReplyMediaThumb({
   const text = isVoice
     ? t('media.voice')
     : isImage || isVideo
-      ? ((media && getMediaCaption(media)) ?? '')
+      ? (media?.captionMasked ?? (media && getMediaCaption(media)) ?? '')
       : isSticker
         ? ''
         : body.trim();
@@ -88,7 +88,7 @@ export function ReplyMediaThumb({
     text ||
     (isSticker && event.content.type === 'sticker'
       ? event.content.body
-      : (media?.caption ?? media?.filename)) ||
+      : media && mediaLabel(media)) ||
     '';
 
   let visual: ReactNode;

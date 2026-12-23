@@ -231,6 +231,11 @@ rpc_methods! {
             Ok(crate::content::markdown_to_html(&body))
         }
 
+        /// An edited message's text with `||text||` as spoilers again, if the original had some
+        call fn keepSpoilers(body: String, html: Option<String>, original: String) -> crate::spoilers::EditedText {
+            Ok(crate::spoilers::restore(&body, html.as_deref(), Some(&original)))
+        }
+
         call fn topicPreview(markdown: String) -> Vec<crate::rich_text::RichBlock> {
             Ok(crate::rich_text::topic_preview(&markdown))
         }

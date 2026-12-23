@@ -279,7 +279,7 @@ internal object RecentPeople {
     fun suggestions(context: Context, session: MatrixSession): List<UserResult> {
         val dms = (session.roomList?.joinedRooms ?: emptyList())
             .filter { it.dmUserId != null }
-            .sortedByDescending { it.lastActivity ?: 0 }
+            .sortedByDescending { it.lastActivity ?: 0L }
             .map { UserResult(it.dmUserId!!, it.dmUserName ?: it.name, it.dmUserAvatar ?: it.avatarUrl) }
         return (stored(context, session) + dms).distinctBy { it.userId }
     }

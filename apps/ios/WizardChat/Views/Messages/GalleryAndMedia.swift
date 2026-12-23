@@ -28,24 +28,6 @@ struct SpoilerCover: View {
     }
 }
 
-extension MessageText {
-    static func hidingSpoilers(_ text: AttributedString, spoilers: [String], cover: Color) -> AttributedString {
-        guard !spoilers.isEmpty else { return text }
-        var result = text
-        for spoiler in spoilers {
-            var searchStart = result.startIndex
-            while searchStart < result.endIndex,
-                  let range = result[searchStart...].range(of: spoiler) {
-                result[range].foregroundColor = .clear
-                result[range].backgroundColor = cover
-                result[range].link = nil
-                searchStart = range.upperBound
-            }
-        }
-        return result
-    }
-}
-
 struct GalleryGridView: View {
     let items: [ChatEntry]
     var isPrivateRoom = true
@@ -549,7 +531,7 @@ private struct LinksList: View {
         var seen = Set<String>()
         return model.entries.reversed().flatMap { entry -> [(id: String, url: URL, entry: ChatEntry)] in
             guard case .message(let body, _, _) = entry.kind else { return [] }
-            return MessageText.allWebURLs(in: body).compactMap { url in
+            return MessageText.allWebURLs(in: entry.masked ?? body).compactMap { url in
                 let id = "\(entry.id)|\(url.absoluteString)"
                 guard seen.insert(id).inserted else { return nil }
                 return (id, url, entry)

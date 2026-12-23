@@ -137,6 +137,8 @@ pub struct MessageVersion {
     pub timestamp: u64,
     pub body: String,
     pub html: Option<String>,
+    /// The text with its spoilers masked; `None` when it has none
+    pub masked: Option<String>,
 }
 
 fn message_version(event: &Value, content: &Value) -> Option<MessageVersion> {
@@ -144,6 +146,7 @@ fn message_version(event: &Value, content: &Value) -> Option<MessageVersion> {
         event_id: str_of(event, "/event_id")?,
         timestamp: event.get("origin_server_ts")?.as_u64()?,
         body: content.get("body")?.as_str()?.to_owned(),
+        masked: crate::content::masked_body(content, None),
         html: (content.get("format").and_then(Value::as_str) == Some("org.matrix.custom.html"))
             .then(|| {
                 content

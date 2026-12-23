@@ -362,10 +362,11 @@ fn event_entry(
         {
             Some(vec![])
         }
-        EntryContent::Text { body, .. }
-        | EntryContent::Notice { body, .. }
-        | EntryContent::Emote { body, .. } => {
-            crate::link_previews::bundled(raw.as_ref(), original.as_ref(), body)
+        EntryContent::Text { body, masked, .. }
+        | EntryContent::Notice { body, masked, .. }
+        | EntryContent::Emote { body, masked, .. } => {
+            let shown = masked.as_ref().unwrap_or(body);
+            crate::link_previews::bundled(raw.as_ref(), original.as_ref(), shown)
         }
         _ => None,
     };
@@ -1858,9 +1859,10 @@ impl RoomTimeline {
         html: Option<&str>,
         mentions: Option<MentionsInput>,
     ) -> Result<()> {
-        let mut content = match html.filter(|h| !h.trim().is_empty()) {
-            Some(html) => RoomMessageEventContentWithoutRelation::text_html(body, html),
-            None => RoomMessageEventContentWithoutRelation::text_markdown(body),
+        let edited = self.with_spoilers(item_key, body, html).await;
+        let mut content = match edited.html.filter(|h| !h.trim().is_empty()) {
+            Some(html) => RoomMessageEventContentWithoutRelation::text_html(edited.body, html),
+            None => RoomMessageEventContentWithoutRelation::text_markdown(edited.body),
         };
         if let Some(mentions) = mentions {
             content = content.add_mentions(mentions_of(mentions));
@@ -1889,7 +1891,9 @@ impl RoomTimeline {
         mentions: Option<MentionsInput>,
     ) -> Result<()> {
         use matrix_sdk::ruma::events::room::message::FormattedBody;
-        let caption = Some(caption.trim()).filter(|c| !c.is_empty());
+        let edited = self.with_spoilers(item_key, caption, html).await;
+        let html = edited.html.as_deref();
+        let caption = Some(edited.body.trim()).filter(|c| !c.is_empty());
         let formatted_caption = caption.and_then(|c| match html.filter(|h| !h.trim().is_empty()) {
             Some(html) => Some(FormattedBody::html(html)),
             None => FormattedBody::markdown(c),
@@ -2005,6 +2009,31 @@ impl RoomTimeline {
         let original: serde_json::Value = item.original_json()?.deserialize_as_unchecked().ok()?;
         let profile = crate::personas::profile_of(original.get("content")?)?;
         Some(crate::personas::Outgoing::kept(profile))
+    }
+
+    async fn with_spoilers(
+        &self,
+        item_key: &str,
+        body: &str,
+        html: Option<&str>,
+    ) -> crate::spoilers::EditedText {
+        let original = match parse_item_key(item_key) {
+            Ok(TimelineEventItemId::EventId(id)) => self.shown().item_by_event_id(&id).await,
+            Ok(id) => self
+                .shown()
+                .items()
+                .await
+                .iter()
+                .filter_map(|item| item.as_event())
+                .find(|event| event.identifier() == id)
+                .cloned(),
+            Err(_) => None,
+        }
+        .and_then(|event| serde_json::to_value(event.content().as_message()?.msgtype()).ok());
+        let original = original
+            .as_ref()
+            .and_then(|content| content.get("formatted_body")?.as_str());
+        crate::spoilers::restore(body, html, original)
     }
 
     async fn persona_edit(
