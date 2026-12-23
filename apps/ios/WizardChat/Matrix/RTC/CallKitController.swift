@@ -12,6 +12,10 @@ final class CallKitController: NSObject {
 
     private let provider: CXProvider
     private let controller = CXCallController()
+    private static let activationWait: Duration = .seconds(3)
+    private var awaitingAudio: UUID?
+    private var activationTimeout: Task<Void, Never>?
+    private var startedWithoutActivation = false
 
     override init() {
         let configuration = CXProviderConfiguration()
@@ -57,7 +61,12 @@ final class CallKitController: NSObject {
         let action = CXStartCallAction(call: id, handle: CXHandle(type: .generic, value: name))
         action.isVideo = video
         action.contactIdentifier = name
-        controller.request(CXTransaction(action: action)) { _ in }
+        holdAudio(for: id)
+        controller.request(CXTransaction(action: action)) { @Sendable [weak self] error in
+            guard let error else { return }
+            Runtime.log("calls", "CallKit refused to start a call: \(error)", warning: true)
+            Task { @MainActor in self?.releaseAudio(for: id) }
+        }
     }
 
     func update(_ id: UUID, name: String, video: Bool) {
@@ -88,11 +97,53 @@ final class CallKitController: NSObject {
 
     func reportEnded(_ id: UUID, reason: CXCallEndedReason) {
         provider.reportCall(with: id, endedAt: nil, reason: reason)
+        releaseAudio(for: id)
+    }
+
+    // Only audio that iOS activates itself counts as a phone call; if the app starts it first,
+    // other apps can take it over
+    private func holdAudio(for id: UUID) {
+        awaitingAudio = id
+        startedWithoutActivation = false
+        Self.setAudio(available: false)
+        activationTimeout?.cancel()
+        activationTimeout = Task { [weak self] in
+            try? await Task.sleep(for: Self.activationWait)
+            guard !Task.isCancelled, let self, awaitingAudio == id else { return }
+            Runtime.log("calls", "iOS didn't activate the call audio, starting it anyway", warning: true)
+            releaseAudio(for: id)
+            startedWithoutActivation = true
+        }
+    }
+
+    private func releaseAudio(for id: UUID) {
+        guard awaitingAudio == id else { return }
+        awaitingAudio = nil
+        activationTimeout?.cancel()
         Self.setAudio(available: true)
     }
 
-    // An answered call only gets its audio from iOS a moment later; starting the mic before that fails
-    nonisolated static func setAudio(available: Bool) {
+    private func audioActivated() {
+        if let awaitingAudio {
+            releaseAudio(for: awaitingAudio)
+        } else if startedWithoutActivation {
+            startedWithoutActivation = false
+            Self.setAudio(available: false)
+            Self.setAudio(available: true)
+        }
+    }
+
+    private static func configureAudioSession() {
+        let configuration = AudioSessionConfiguration.playAndRecordSpeaker
+        do {
+            try AVAudioSession.sharedInstance().setCategory(configuration.category, mode: configuration.mode,
+                                                            options: configuration.categoryOptions)
+        } catch {
+            Runtime.log("calls", "couldn't configure the call audio: \(error)", warning: true)
+        }
+    }
+
+    private static func setAudio(available: Bool) {
         do {
             try AudioManager.shared.setEngineAvailability(available ? .default : .none)
         } catch {
@@ -105,26 +156,32 @@ extension CallKitController: CXProviderDelegate {
     nonisolated func providerDidReset(_ provider: CXProvider) {}
 
     nonisolated func provider(_ provider: CXProvider, perform action: CXStartCallAction) {
+        MainActor.assumeIsolated { Self.configureAudioSession() }
         provider.reportOutgoingCall(with: action.callUUID, startedConnectingAt: nil)
         action.fulfill()
     }
 
     nonisolated func provider(_ provider: CXProvider, perform action: CXAnswerCallAction) {
         let id = action.callUUID
-        Self.setAudio(available: false)
-        MainActor.assumeIsolated { onAnswer?(id) }
+        MainActor.assumeIsolated {
+            holdAudio(for: id)
+            Self.configureAudioSession()
+            onAnswer?(id)
+        }
         action.fulfill()
     }
 
     nonisolated func provider(_ provider: CXProvider, perform action: CXEndCallAction) {
         let id = action.callUUID
-        MainActor.assumeIsolated { onEnd?(id) }
+        MainActor.assumeIsolated {
+            onEnd?(id)
+            releaseAudio(for: id)
+        }
         action.fulfill()
-        Self.setAudio(available: true)
     }
 
     nonisolated func provider(_ provider: CXProvider, didActivate audioSession: AVAudioSession) {
-        Self.setAudio(available: true)
+        MainActor.assumeIsolated { audioActivated() }
     }
 
     nonisolated func provider(_ provider: CXProvider, perform action: CXSetMutedCallAction) {
