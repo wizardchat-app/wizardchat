@@ -237,6 +237,8 @@ struct PrivacySettings: View {
     @State private var inviteBlockingType: String?
     @State private var blocksInvites = false
     @State private var blockInvitesError: String?
+    @State private var syncsSettings: Bool?
+    @State private var syncSettingsError: String?
 
     var body: some View {
         SettingsPage(title: "settings.privacy.title") {
@@ -260,6 +262,12 @@ struct PrivacySettings: View {
                               isOn: Binding(get: { blocksInvites }, set: { blocked in Task { await setBlocksInvites(blocked) } }))
                 }
             }
+            if let syncsSettings {
+                SettingsSection(note: "settings.privacy.syncSettingsNote", status: syncSettingsError.map { ($0, true) }) {
+                    ToggleRow(label: "settings.privacy.syncSettings",
+                              isOn: Binding(get: { syncsSettings }, set: { enabled in Task { await setSyncsSettings(enabled) } }))
+                }
+            }
             SettingsSection(title: "settings.privacy.ignoredUsers", status: ignoreError.map { ($0, true) }) {
                 if !ignoredLoaded {
                     ProgressView().tint(theme.accent).frame(maxWidth: .infinity)
@@ -273,6 +281,7 @@ struct PrivacySettings: View {
         }
         .task { await loadIgnored() }
         .task { await loadInviteBlocking() }
+        .task { syncsSettings = try? await session.client?.settingsSyncEnabled() }
         .alert(L10n.format("profile.unignoreUserConfirmTitle", unignoring.map(Self.name) ?? ""),
                isPresented: Binding(get: { unignoring != nil }, set: { if !$0 { unignoring = nil } }), presenting: unignoring) { user in
             Button(String(localized: "profile.unignoreUser")) { Task { await unignore(user) } }
@@ -316,6 +325,18 @@ struct PrivacySettings: View {
         }
         ignored = profiles
         ignoredLoaded = true
+    }
+
+    private func setSyncsSettings(_ enabled: Bool) async {
+        guard let client = session.client else { return }
+        syncsSettings = enabled
+        do {
+            try await client.setSettingsSyncEnabled(enabled: enabled)
+            syncSettingsError = nil
+        } catch {
+            syncsSettings = !enabled
+            syncSettingsError = L10n.format("common.error", error.localizedDescription)
+        }
     }
 
     private func loadInviteBlocking() async {

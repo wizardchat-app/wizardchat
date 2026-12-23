@@ -23,7 +23,13 @@ The core ([`synced_settings.rs`](../crates/core/src/synced_settings.rs)) picks t
 
 **Device only:** light/dark/system mode, UI zoom, notification sounds and banners, own presence (mobile), audio and
 video devices, volumes, noise filter, push-to-talk, keybinds, developer mode, panel widths, collapsed sections,
-YouTube and GIF consent, GIF autoplay, drafts.
+YouTube and GIF consent, whether settings sync is on, GIF autoplay, drafts.
+
+**Turned off:** "Sync settings across devices" in the privacy settings (`setSettingsSyncEnabled`) is per account and
+device, and stored only in the device's state store. While it is off, the core keeps this device's own copy of the
+synced settings above: `updateSyncedSettings` changes only that copy, and changes from other devices are ignored. The
+account events stay as they are. Turning it on again drops the copy, so every setting the account has replaces the
+device's. The other synced data below isn't affected.
 
 Not every app has every setting; an app leaves the keys it doesn't have untouched.
 
@@ -77,5 +83,5 @@ For the settings events, recent emoji, frequent sounds, GIF favourites, the Home
   applied as changes, so uses on two devices add up.
 - The web app saves settings 500 ms after the last change; keys changed since its last save win over echoes.
 
-`cargo run -p wizardchat-core --example synced_settings` checks quick toggles and the form factor events against a
-local homeserver.
+`cargo run -p wizardchat-core --example synced_settings` checks quick toggles, the form factor events and turning
+settings sync off and on between two devices against a local homeserver.

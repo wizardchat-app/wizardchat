@@ -4558,6 +4558,17 @@ public final class WizardClient: Remote, @unchecked Sendable {
         _ = try await call("WizardClient.updateSyncedSettings", [.value(changes)]) as Empty
     }
 
+    /// Whether this device syncs its settings with the account (on unless turned off here)
+    public func settingsSyncEnabled() async throws -> Bool {
+        try await call("WizardClient.settingsSyncEnabled", [])
+    }
+
+    /// Off: this device keeps its own settings and leaves the account's alone. On again: the
+    /// account's settings replace this device's.
+    public func setSettingsSyncEnabled(enabled: Bool) async throws {
+        _ = try await call("WizardClient.setSettingsSyncEnabled", [.value(enabled)]) as Empty
+    }
+
     public func roomTags(roomId: String) async throws -> [RoomTag] {
         try await call("WizardClient.roomTags", [.value(roomId)])
     }

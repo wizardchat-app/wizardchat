@@ -35,6 +35,7 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
   ['privacy', 'settings.privacy.mediaVisibility'],
   ['privacy', 'settings.privacy.streamerMode'],
   ['privacy', 'settings.privacy.blockInvites', 'settings.privacy.blockInvitesNote'],
+  ['privacy', 'settings.privacy.syncSettings', 'settings.privacy.syncSettingsNote'],
   ['privacy', 'settings.privacy.ignoredUsers'],
 
   [

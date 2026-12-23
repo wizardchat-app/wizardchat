@@ -490,6 +490,7 @@ internal fun PrivacySettings(onBack: () -> Unit) {
             )
         }
         BlockInvitesSection()
+        SyncSettingsSection()
         IgnoredUsersSection()
     }
 }
@@ -521,6 +522,31 @@ private fun BlockInvitesSection() {
                     error = null
                 } catch (e: Exception) {
                     blocked = !next
+                    error = L10n.format("common.error", e.message ?: e.toString())
+                }
+            }
+        })
+    }
+    error?.let { StatusText(it) }
+}
+
+@Composable
+private fun SyncSettingsSection() {
+    val client = LocalSession.current.client ?: return
+    val scope = rememberCoroutineScope()
+    var enabled by remember { mutableStateOf<Boolean?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(client) { enabled = runCatching { client.settingsSyncEnabled() }.getOrNull() }
+    val checked = enabled ?: return
+    SettingsSection(note = tr("settings.privacy.syncSettingsNote")) {
+        ToggleRow(tr("settings.privacy.syncSettings"), checked, { next ->
+            enabled = next
+            scope.launch {
+                try {
+                    client.setSettingsSyncEnabled(next)
+                    error = null
+                } catch (e: Exception) {
+                    enabled = !next
                     error = L10n.format("common.error", e.message ?: e.toString())
                 }
             }

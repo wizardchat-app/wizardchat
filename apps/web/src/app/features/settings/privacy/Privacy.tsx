@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAtom, useAtomValue } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import {
@@ -20,6 +21,7 @@ import { ArrowCounterClockwiseIcon } from '@phosphor-icons/react';
 import { Avatar } from '@/app/components/Avatar';
 import { IconButton } from '@/app/components/Button';
 import { useIgnoredUsers, useUnignoreUser } from '@/app/hooks/useIgnoredUsers';
+import { flushSettings } from '@/app/hooks/useSettingsSync';
 import { useInviteBlocking } from '@/app/hooks/useInviteBlocking';
 import { useToast } from '@/app/hooks/useToast';
 import { getErrorMessage } from '@/util/error';
@@ -149,6 +151,7 @@ export function Privacy() {
         </div>
 
         <BlockInvitesToggle />
+        <SyncSettingsToggle />
       </div>
 
       <div className={css.divider} />
@@ -179,6 +182,40 @@ function BlockInvitesToggle() {
           toast.error(t('common.error', { error: getErrorMessage(err) }));
         } finally {
           setPending(null);
+        }
+      }}
+    />
+  );
+}
+
+function SyncSettingsToggle() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const client = getMatrixClientOrNull();
+  const queryKey = ['settings-sync-enabled', client?.userId()];
+  const { data: enabled } = useQuery({
+    queryKey,
+    queryFn: () => client!.settingsSyncEnabled(),
+    enabled: !!client,
+    staleTime: 0,
+  });
+
+  if (!client || enabled === undefined) return null;
+
+  return (
+    <ToggleRow
+      label={t('settings.privacy.syncSettings')}
+      description={t('settings.privacy.syncSettingsNote')}
+      checked={enabled}
+      onChange={async (next) => {
+        queryClient.setQueryData(queryKey, next);
+        try {
+          await flushSettings();
+          await client.setSettingsSyncEnabled(next);
+        } catch (err) {
+          queryClient.setQueryData(queryKey, !next);
+          toast.error(t('common.error', { error: getErrorMessage(err) }));
         }
       }}
     />

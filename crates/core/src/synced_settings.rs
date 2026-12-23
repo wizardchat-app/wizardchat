@@ -15,6 +15,9 @@ const FORM_FACTOR_EVENT: &str = "org.wizardchat.settings.mobile";
 #[cfg(not(any(target_os = "ios", target_os = "android")))]
 const FORM_FACTOR_EVENT: &str = "org.wizardchat.settings.desktop";
 
+/// This device's own copy of the settings, stored while settings sync is off
+const LOCAL_SETTINGS_KEY: &[u8] = b"wizardchat.local_settings";
+
 const FORM_FACTOR_KEYS: [&str; 10] = [
     "messageLayout",
     "groupImages",
@@ -237,6 +240,22 @@ impl SyncedSettings {
 pub(crate) struct SyncedSettingsState {
     write: futures_util::lock::Mutex<()>,
     pending: Mutex<std::collections::HashMap<&'static str, Pending>>,
+    listeners: Mutex<Vec<futures_channel::mpsc::UnboundedSender<Update>>>,
+}
+
+impl SyncedSettingsState {
+    fn notify(&self) {
+        self.listeners
+            .lock()
+            .unwrap()
+            .retain(|listener| listener.unbounded_send(Update::Local).is_ok());
+    }
+}
+
+enum Update {
+    Account(Map<String, Value>),
+    FormFactor(Map<String, Value>),
+    Local,
 }
 
 #[derive(Default)]
@@ -273,7 +292,7 @@ impl Pending {
         }
     }
 
-    fn failed(&mut self, unsent: &[(String, Value, u64)]) {
+    fn discard(&mut self, unsent: &[(String, Value, u64)]) {
         for (key, _, change) in unsent {
             if self.owners.get(key).is_some_and(|o| o.0 == *change) {
                 self.owners.remove(key);
@@ -345,42 +364,117 @@ impl WizardClient {
 
     pub async fn synced_settings(&self) -> Result<SyncedSettings> {
         let _write = self.synced_settings.write.lock().await;
+        if let Some(local) = self.local_settings().await? {
+            return Ok(SyncedSettings::from_content(&local));
+        }
         let account = self.stored_account_data(ACCOUNT_EVENT).await?;
         let form_factor = self.stored_account_data(FORM_FACTOR_EVENT).await?;
         Ok(self.with_pending(as_map(account), as_map(form_factor)))
     }
 
+    /// Read from the store every time, because browser tabs share the store but not the client.
+    async fn local_settings(&self) -> Result<Option<Map<String, Value>>> {
+        self.sdk()
+            .state_store()
+            .get_custom_value(LOCAL_SETTINGS_KEY)
+            .await
+            .map_err(|e| Error::Sdk(e.to_string()))?
+            .map(|bytes| serde_json::from_slice(&bytes).map_err(|e| Error::Sdk(e.to_string())))
+            .transpose()
+    }
+
+    async fn save_local_settings(&self, settings: &Map<String, Value>) -> Result<()> {
+        let bytes = serde_json::to_vec(settings).map_err(|e| Error::Sdk(e.to_string()))?;
+        self.sdk()
+            .state_store()
+            .set_custom_value(LOCAL_SETTINGS_KEY, bytes)
+            .await
+            .map_err(|e| Error::Sdk(e.to_string()))?;
+        Ok(())
+    }
+
+    pub async fn settings_sync_enabled(&self) -> Result<bool> {
+        Ok(self.local_settings().await?.is_none())
+    }
+
+    /// While off, this device reads and changes its own copy of the settings and leaves the
+    /// account's alone. Turning it on again drops that copy, so the account's settings win.
+    pub async fn set_settings_sync_enabled(&self, enabled: bool) -> Result<()> {
+        let _write = self.synced_settings.write.lock().await;
+        if enabled == self.settings_sync_enabled().await? {
+            return Ok(());
+        }
+        if enabled {
+            self.sdk()
+                .state_store()
+                .remove_custom_value(LOCAL_SETTINGS_KEY)
+                .await
+                .map_err(|e| Error::Sdk(e.to_string()))?;
+        } else {
+            let account = as_map(self.cached_account_data(ACCOUNT_EVENT).await?);
+            let form_factor = as_map(self.cached_account_data(FORM_FACTOR_EVENT).await?);
+            let current = serde_json::to_value(self.with_pending(account, form_factor))
+                .map_err(|e| Error::Sdk(e.to_string()))?;
+            self.save_local_settings(&as_map(Some(current))).await?;
+        }
+        self.synced_settings.notify();
+        Ok(())
+    }
+
     /// Calls `on_change` with the settings now and whenever they change.
-    pub async fn watch_synced_settings(&self, on_change: impl FnMut(SyncedSettings)) -> Result<()> {
-        let state = Mutex::new((None, None, on_change));
-        let changed = |account: Option<Map<String, Value>>,
-                       form_factor: Option<Map<String, Value>>| {
-            let mut state = state.lock().unwrap();
-            let (known_account, known_form_factor, on_change) = &mut *state;
-            if let Some(account) = account {
-                *known_account = Some(account);
-            }
-            if let Some(form_factor) = form_factor {
-                *known_form_factor = Some(form_factor);
-            }
-            if let (Some(account), Some(form_factor)) = (known_account, known_form_factor) {
-                on_change(self.with_pending(account.clone(), form_factor.clone()));
-            }
-        };
-        let (account, form_factor) = futures_util::future::join(
+    pub async fn watch_synced_settings(
+        &self,
+        mut on_change: impl FnMut(SyncedSettings),
+    ) -> Result<()> {
+        use futures_util::{future, StreamExt};
+        let (sender, mut updates) = futures_channel::mpsc::unbounded();
+        let _ = sender.unbounded_send(Update::Local);
+        self.synced_settings
+            .listeners
+            .lock()
+            .unwrap()
+            .push(sender.clone());
+        let synced = future::join(
             self.watch_account_data(ACCOUNT_EVENT, |content| {
-                changed(Some(as_map(content)), None)
+                let _ = sender.unbounded_send(Update::Account(as_map(content)));
             }),
             self.watch_account_data(FORM_FACTOR_EVENT, |content| {
-                changed(None, Some(as_map(content)))
+                let _ = sender.unbounded_send(Update::FormFactor(as_map(content)));
             }),
-        )
-        .await;
-        account.and(form_factor)
+        );
+        let emit = async {
+            let (mut account, mut form_factor) = (None, None);
+            while let Some(update) = updates.next().await {
+                let local_update = matches!(update, Update::Local);
+                match update {
+                    Update::Account(content) => account = Some(content),
+                    Update::FormFactor(content) => form_factor = Some(content),
+                    Update::Local => {}
+                }
+                match self.local_settings().await {
+                    Ok(Some(local)) => {
+                        if local_update {
+                            on_change(SyncedSettings::from_content(&local));
+                        }
+                    }
+                    Ok(None) => {
+                        if let (Some(account), Some(form_factor)) = (&account, &form_factor) {
+                            on_change(self.with_pending(account.clone(), form_factor.clone()));
+                        }
+                    }
+                    Err(error) => tracing::warn!("couldn't read the local settings: {error}"),
+                }
+            }
+        };
+        futures_util::pin_mut!(synced, emit);
+        match future::select(synced, emit).await {
+            future::Either::Left(((account, form_factor), _)) => account.and(form_factor),
+            future::Either::Right(_) => Ok(()),
+        }
     }
 
     /// Writes the fields that are set and keeps the rest, including keys this version doesn't
-    /// know.
+    /// know. While settings sync is off, they only change on this device.
     pub async fn update_synced_settings(&self, changes: SyncedSettings) -> Result<()> {
         let Value::Object(changes) =
             serde_json::to_value(changes).map_err(|e| Error::Sdk(e.to_string()))?
@@ -427,6 +521,23 @@ impl WizardClient {
         if unsent.is_empty() {
             return Ok(());
         }
+        let local = match self.local_settings().await {
+            Ok(Some(mut local)) => {
+                for (key, value, _) in &unsent {
+                    local.insert(key.clone(), value.clone());
+                }
+                Some(self.save_local_settings(&local).await)
+            }
+            Ok(None) => None,
+            Err(error) => Some(Err(error)),
+        };
+        if let Some(result) = local {
+            if let Some(pending) = self.synced_settings.pending.lock().unwrap().get_mut(event) {
+                pending.discard(&unsent);
+            }
+            self.synced_settings.notify();
+            return result;
+        }
         let device = self.device_key();
         let result = async {
             let mut content = as_map(self.account_data(event).await?);
@@ -447,7 +558,7 @@ impl WizardClient {
                 Ok(())
             }
             Err(error) => {
-                pending.failed(&unsent);
+                pending.discard(&unsent);
                 Err(error)
             }
         }
@@ -584,7 +695,7 @@ mod tests {
         pending.add(&map(json!({ "typingIndicators": false })));
         let first = pending.unsent();
         pending.add(&map(json!({ "typingIndicators": true })));
-        pending.failed(&first);
+        pending.discard(&first);
         assert_eq!(
             pending.overlay(map(json!({})), "D")["typingIndicators"],
             json!(true)

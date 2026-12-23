@@ -145,6 +145,17 @@ rpc_methods! {
             this.update_synced_settings(changes).await
         }
 
+        /// Whether this device syncs its settings with the account (on unless turned off here)
+        call fn settingsSyncEnabled() -> bool {
+            this.settings_sync_enabled().await
+        }
+
+        /// Off: this device keeps its own settings and leaves the account's alone. On again: the
+        /// account's settings replace this device's.
+        call fn setSettingsSyncEnabled(enabled: bool) -> () {
+            this.set_settings_sync_enabled(enabled).await
+        }
+
         call fn roomTags(room_id: String) -> Vec<RoomTag> {
             this.room_tags(&room_id).await
         }

@@ -3144,6 +3144,18 @@ class WizardClient(handle: Long, props: JsonObject) : Remote(handle, props) {
         Runtime.callUnit("WizardClient.updateSyncedSettings", handle, listOf(Arg.value<SyncedSettings>(changes)))
     }
 
+    /** Whether this device syncs its settings with the account (on unless turned off here) */
+    suspend fun settingsSyncEnabled(): Boolean =
+        Runtime.call("WizardClient.settingsSyncEnabled", handle, listOf())
+
+    /**
+     * Off: this device keeps its own settings and leaves the account's alone. On again: the
+     * account's settings replace this device's.
+     */
+    suspend fun setSettingsSyncEnabled(enabled: Boolean) {
+        Runtime.callUnit("WizardClient.setSettingsSyncEnabled", handle, listOf(Arg.value<Boolean>(enabled)))
+    }
+
     suspend fun roomTags(roomId: String): List<RoomTag> =
         Runtime.call("WizardClient.roomTags", handle, listOf(Arg.value<String>(roomId)))
 

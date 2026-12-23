@@ -1635,6 +1635,8 @@
       "other": "Other",
       "blockInvites": "Block all invites",
       "blockInvitesNote": "Nobody can invite you to rooms or start DMs with you. Your homeserver rejects the invites.",
+      "syncSettings": "Sync settings across devices",
+      "syncSettingsNote": "When off, this device keeps its own settings. When turned back on, your account's settings replace them.",
       "readReceiptsNote": "Let other users know when you have read their messages.",
       "streamerMode": "Streamer mode",
       "streamerModeNote": "Hides your email addresses, session details and ignored users.",

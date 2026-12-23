@@ -137,9 +137,165 @@ async fn reset(client: &WizardClient, echoes: &mut Echoes) -> Result<(), BoxErro
     Ok(())
 }
 
+type Latest = Arc<std::sync::Mutex<SyncedSettings>>;
+
+fn watch(client: &Arc<WizardClient>) -> (Latest, tokio::task::JoinHandle<()>) {
+    let latest = Latest::default();
+    let (watcher, seen) = (client.clone(), latest.clone());
+    let task = tokio::spawn(async move {
+        let _ = watcher
+            .watch_synced_settings(|settings| *seen.lock().unwrap() = settings)
+            .await;
+    });
+    (latest, task)
+}
+
+async fn set(client: &WizardClient, key: &str, value: Value) -> Result<(), BoxError> {
+    let map = [(key.to_string(), value)].into_iter().collect();
+    Ok(client.update_synced_settings(changes(map)).await?)
+}
+
+async fn expect(what: &str, latest: &Latest, key: &str, value: Value) -> bool {
+    for _ in 0..50 {
+        if as_map(&latest.lock().unwrap()).get(key) == Some(&value) {
+            println!("  ok: {what}");
+            return true;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    println!(
+        "  WRONG: {what}, got {:?}",
+        as_map(&latest.lock().unwrap()).get(key)
+    );
+    false
+}
+
+/// `a` turns settings sync off and on again while `b` keeps syncing
+async fn sync_switch(
+    a: Arc<WizardClient>,
+    session: wizardchat_core::Session,
+    account: &common::Account,
+) -> Result<bool, BoxError> {
+    let mut ok = true;
+    let (b, _) = common::sign_in("syncedsettings", "b", account).await?;
+    let b = Arc::new(b);
+    b.start_sync().await?;
+    let (seen_a, task_a) = watch(&a);
+    let (seen_b, _) = watch(&b);
+
+    set(&a, "timeFormat", json!("12h")).await?;
+    set(&a, "messageLayout", json!("compact")).await?;
+    ok &= expect("on: a -> b", &seen_b, "timeFormat", json!("12h")).await;
+    ok &= expect(
+        "on: a -> b, layout",
+        &seen_b,
+        "messageLayout",
+        json!("compact"),
+    )
+    .await;
+    set(&b, "markdown", json!(false)).await?;
+    ok &= expect("on: b -> a", &seen_a, "markdown", json!(false)).await;
+
+    a.set_settings_sync_enabled(false).await?;
+    ok &= expect(
+        "off keeps the settings",
+        &seen_a,
+        "timeFormat",
+        json!("12h"),
+    )
+    .await;
+    let before = server_settings(&a).await;
+    set(&a, "timeFormat", json!("24h")).await?;
+    set(&a, "messageLayout", json!("classic")).await?;
+    ok &= expect("off: a changes", &seen_a, "timeFormat", json!("24h")).await;
+    let untouched = server_settings(&a).await == before;
+    println!(
+        "  {}: off leaves the account alone",
+        if untouched { "ok" } else { "WRONG" }
+    );
+    ok &= untouched;
+    set(&b, "markdown", json!(true)).await?;
+    ok &= expect("off: b still syncs", &seen_b, "markdown", json!(true)).await;
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    ok &= expect(
+        "off: b's change stays away from a",
+        &seen_a,
+        "markdown",
+        json!(false),
+    )
+    .await;
+    ok &= expect(
+        "off: a's change stays away from b",
+        &seen_b,
+        "timeFormat",
+        json!("12h"),
+    )
+    .await;
+
+    task_a.abort();
+    a.stop_sync().await;
+    drop(a);
+    let store = common::store("syncedsettings", "a");
+    let a = Arc::new(WizardClient::restore(session, store).await?);
+    let still_off = !a.settings_sync_enabled().await?;
+    println!(
+        "  {}: off after a restart",
+        if still_off { "ok" } else { "WRONG" }
+    );
+    ok &= still_off;
+    let stored: Latest = Arc::new(std::sync::Mutex::new(a.synced_settings().await?));
+    ok &= expect(
+        "restart keeps a's own value",
+        &stored,
+        "timeFormat",
+        json!("24h"),
+    )
+    .await;
+    ok &= expect(
+        "restart keeps a's own layout",
+        &stored,
+        "messageLayout",
+        json!("classic"),
+    )
+    .await;
+    a.start_sync().await?;
+    let (seen_a, _) = watch(&a);
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    ok &= expect("still off while syncing", &seen_a, "markdown", json!(false)).await;
+
+    a.set_settings_sync_enabled(true).await?;
+    ok &= expect(
+        "on again: the account wins",
+        &seen_a,
+        "timeFormat",
+        json!("12h"),
+    )
+    .await;
+    ok &= expect(
+        "on again: layout too",
+        &seen_a,
+        "messageLayout",
+        json!("compact"),
+    )
+    .await;
+    ok &= expect(
+        "on again: b's change arrives",
+        &seen_a,
+        "markdown",
+        json!(true),
+    )
+    .await;
+    ok &= expect("on again: b unchanged", &seen_b, "timeFormat", json!("12h")).await;
+    set(&a, "timeFormat", json!("auto")).await?;
+    ok &= expect("on again: a -> b", &seen_b, "timeFormat", json!("auto")).await;
+    set(&b, "timeFormat", json!("24h")).await?;
+    ok &= expect("on again: b -> a", &seen_a, "timeFormat", json!("24h")).await;
+    Ok(ok)
+}
+
 #[tokio::main]
 async fn main() -> Result<(), BoxError> {
-    let (client, _, _) = common::register("syncedsettings", "a").await?;
+    let (client, session, owner) = common::register("syncedsettings", "a").await?;
     let client = Arc::new(client);
     client.start_sync().await?;
 
@@ -267,6 +423,9 @@ async fn main() -> Result<(), BoxError> {
         account.get("messageLayout").unwrap_or(&Value::Null)
     );
     failed |= !routed;
+
+    println!("\n== settings sync off and on again, two devices ==");
+    failed |= !sync_switch(client, session, &owner).await?;
 
     if failed {
         return Err("a tapped setting was reverted or landed in the wrong event".into());

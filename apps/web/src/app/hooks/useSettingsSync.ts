@@ -27,6 +27,13 @@ type Key = keyof SyncedSettings;
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
+let pushPending: (() => Promise<void>) | null = null;
+
+/** Saves a change still waiting for the debounce, so it counts under the current sync setting */
+export async function flushSettings(): Promise<void> {
+  await pushPending?.();
+}
+
 export function useSettingsSync(client: MatrixClient | null): void {
   const [messageLayout, setMessageLayout] = useAtom(messageLayoutAtom);
   const [language, setLanguage] = useAtom(languageAtom);
@@ -105,7 +112,9 @@ export function useSettingsSync(client: MatrixClient | null): void {
 
   useEffect(() => {
     if (!client || !syncReady || !remoteKnown) return;
-    const timer = setTimeout(() => {
+    const push = async () => {
+      clearTimeout(timer);
+      if (pushPending === push) pushPending = null;
       const next: SyncedSettings = { messageLayout, language, ...syncedPreferences };
       const current = remoteRef.current;
       const keys = (Object.keys(next) as Key[]).filter(
@@ -114,10 +123,18 @@ export function useSettingsSync(client: MatrixClient | null): void {
       unsavedRef.current.clear();
       if (keys.length === 0) return;
       const changed = Object.fromEntries(keys.map((key) => [key, next[key]])) as CoreSyncedSettings;
-      client.updateSyncedSettings(changed).catch(() => {
+      try {
+        await client.updateSyncedSettings(changed);
+        Object.assign(remoteRef.current, changed);
+      } catch {
         // Non-fatal - the local value stays applied and the next change retries
-      });
-    }, PUSH_DEBOUNCE_MS);
-    return () => clearTimeout(timer);
+      }
+    };
+    const timer = setTimeout(() => void push(), PUSH_DEBOUNCE_MS);
+    pushPending = push;
+    return () => {
+      clearTimeout(timer);
+      if (pushPending === push) pushPending = null;
+    };
   }, [client, syncReady, remoteKnown, messageLayout, language, syncedPreferences]);
 }

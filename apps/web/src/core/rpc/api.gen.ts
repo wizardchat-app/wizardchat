@@ -2981,6 +2981,19 @@ export class WizardClient extends Remote {
     return runtime.call('WizardClient.updateSyncedSettings', this, [changes]) as Promise<void>;
   }
 
+  /** Whether this device syncs its settings with the account (on unless turned off here) */
+  settingsSyncEnabled(): Promise<boolean> {
+    return runtime.call('WizardClient.settingsSyncEnabled', this, []) as Promise<boolean>;
+  }
+
+  /**
+   * Off: this device keeps its own settings and leaves the account's alone. On again: the
+   * account's settings replace this device's.
+   */
+  setSettingsSyncEnabled(enabled: boolean): Promise<void> {
+    return runtime.call('WizardClient.setSettingsSyncEnabled', this, [enabled]) as Promise<void>;
+  }
+
   roomTags(roomId: string): Promise<Array<RoomTag>> {
     return runtime.call('WizardClient.roomTags', this, [roomId]) as Promise<Array<RoomTag>>;
   }
