@@ -582,6 +582,13 @@ private fun StickerGrid(packs: List<ImagePack>, loading: Boolean, search: String
                 Spinner()
                 Text(tr("composer.loadingStickers"), style = wizardFont(WZ.FontSize.md), color = theme.textMuted)
             }
+        } else if (stickerPacks.isEmpty() && packs.any { pack -> pack.images.any { it.sticker } }) {
+            Text(
+                tr("composer.noResults"),
+                Modifier.fillMaxSize().padding(top = WZ.Space.space8),
+                color = theme.textMuted,
+                textAlign = TextAlign.Center,
+            )
         } else if (stickerPacks.isEmpty()) {
             Column(
                 Modifier.fillMaxSize().padding(WZ.Space.space8),

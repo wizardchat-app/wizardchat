@@ -884,7 +884,10 @@ fun ComposerView(
                 // Sending closes the search sheet, so it can't run in the sheet's own scope
                 onGif = { gif -> scope.launch { sendGif(gif) }.join() },
                 searching = searching,
-                onSearchingChange = { pickerSearching = it },
+                onSearchingChange = { searching ->
+                    if (searching) focus(false)
+                    pickerSearching = searching
+                },
                 onBackspace = ::deleteBackward,
                 onManage = { showPacks = true },
                 modifier = modifier,

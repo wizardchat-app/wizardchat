@@ -290,7 +290,12 @@ struct EmojiGrid: View {
                             ForEach(custom) { image in customCell(image) }
                             ForEach(searchResults) { emoji in cell(emoji.u) }
                             if custom.isEmpty && searchResults.isEmpty {
-                                Text(String(localized: "composer.noEmojiFound")).foregroundStyle(theme.textMuted).padding(.top, WZ.Space.space8)
+                                Section {} header: {
+                                    Text(String(localized: "composer.noEmojiFound"))
+                                        .foregroundStyle(theme.textMuted)
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.top, WZ.Space.space8)
+                                }
                             }
                         }
                     }
@@ -444,6 +449,11 @@ private struct StickerGrid: View {
                 ProgressView(String(localized: "composer.loadingStickers"))
                     .tint(theme.accent)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if stickerPacks.isEmpty && packs.contains(where: { $0.images.contains(where: \.isSticker) }) {
+                Text(String(localized: "composer.noResults"))
+                    .foregroundStyle(theme.textMuted)
+                    .padding(.top, WZ.Space.space8)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             } else if stickerPacks.isEmpty {
                 ContentUnavailableView(String(localized: "composer.noStickers"), image: "ph-smiley-regular",
                                        description: Text(String(localized: "composer.noPackImagesHint")))

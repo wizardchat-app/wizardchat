@@ -348,7 +348,7 @@ fun RoomListScreen(
                 } else if (!reordering && !embedded) {
                     Box(
                         Modifier.align(Alignment.BottomEnd)
-                            .padding(end = WZ.Space.space6, bottom = LocalBottomBarInset.current + WZ.Space.space4),
+                            .padding(end = WZ.Space.space6, bottom = LocalBottomBarInset.current + WZ.Space.space6),
                     ) {
                         NewFab(tr("nav.new")) { menuOpen = true }
                         WizardMenu(menuOpen, { menuOpen = false }, newItems)
