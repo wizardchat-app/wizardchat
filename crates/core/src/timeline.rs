@@ -2458,8 +2458,12 @@ impl RoomTimeline {
         Ok(())
     }
 
-    /// Tells the room the user is (or stopped) typing.
+    /// Tells the room the user is (or stopped) typing. Does nothing in a thread, as typing
+    /// notifications can't name one.
     pub async fn set_typing(&self, typing: bool) -> Result<()> {
+        if self.thread_root.is_some() {
+            return Ok(());
+        }
         self.timeline.room().typing_notice(typing).await?;
         Ok(())
     }
