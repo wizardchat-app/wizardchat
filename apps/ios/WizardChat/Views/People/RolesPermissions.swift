@@ -196,10 +196,8 @@ struct RolesPermissionsView: View {
     @Environment(\.theme) private var theme
     @State private var levels: [String: JSONValue]?
     @State private var isSpace = false
-    @State private var staff: [Member] = []
     @State private var memberLevels: Set<Int64> = []
     @State private var rights = RoleRights(ownLevel: 0, canEditLevels: false)
-    @State private var selected: String?
     @State private var error: String?
     @State private var pending: (row: PermissionRow, level: Int64)?
     @State private var customRow: PermissionRow?
@@ -232,25 +230,8 @@ struct RolesPermissionsView: View {
         ThemedForm {
             RoleTagsSections(roomId: roomId, isSpace: isSpace, model: tagsModel)
             Section {
-                if staff.isEmpty {
-                    Text(String(localized: "room.members.noAdminsOrModerators")).foregroundStyle(theme.textMuted)
-                }
                 if let levels, let defaultRole = PermissionGroup.all.first?.rows.first {
                     permissionRow(defaultRole, current: defaultRole.effective(in: levels))
-                }
-                ForEach(staff, id: \.userId) { member in
-                    Button { selected = member.userId } label: {
-                        HStack(spacing: WZ.Space.space5) {
-                            AvatarView(name: member.displayName ?? member.userId, url: member.avatarUrl, id: member.userId, size: WZ.SizeAvatar.sm)
-                            Text(member.displayName ?? member.userId)
-                                .foregroundStyle(theme.textPrimary)
-                                .lineLimit(1)
-                            Spacer()
-                            Text(roleStore.role(of: member.userId, in: roomId)?.label ?? RoleMenu.defaultName(for: member.level))
-                                .font(.wizard(WZ.FontSize.sm))
-                                .foregroundStyle(theme.textMuted)
-                        }
-                    }
                 }
             } footer: {
                 Text(String(localized: "room.members.changeRoleHint"))
@@ -304,9 +285,6 @@ struct RolesPermissionsView: View {
             Button(String(localized: "common.cancel"), role: .cancel) {}
         } message: {
             Text(String(localized: "room.settings.permissions.confirmMessage"))
-        }
-        .sheet(item: Binding(get: { selected.map(IdentifiedString.init) }, set: { selected = $0?.id })) { item in
-            UserProfileSheet(userId: item.id, roomId: roomId) { Task { await load() } }
         }
     }
 
@@ -364,7 +342,6 @@ struct RolesPermissionsView: View {
         isSpace = (try? await client.roomDetails(roomId: roomId))?.isSpace ?? false
         levels = (try? await client.stateEvent(roomId: roomId, eventType: "m.room.power_levels", stateKey: ""))??.object ?? [:]
         let members = (try? await client.members(roomId: roomId)) ?? []
-        staff = members.filter { !$0.isInvite && $0.level >= 50 }.sorted { $0.level > $1.level }
         memberLevels = Set(members.compactMap { $0.powerLevel.map(Int64.init) }.filter { $0 >= 0 })
     }
 

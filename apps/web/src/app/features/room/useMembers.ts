@@ -3,7 +3,12 @@ import { useAtomValue } from 'jotai';
 import type { Member, MemberEntry as CoreMemberEntry, WizardClient } from '@wizardchat/core';
 import { presenceMapAtom } from '@/app/store/atoms';
 import type { PresenceState } from '@/app/store/atoms';
-import { useMembers as useCoreMembers, useMembersIn } from '@/app/data';
+import {
+  useMembers as useCoreMembers,
+  useMembersIn,
+  useProfiles,
+  useRoleHoldersOutside,
+} from '@/app/data';
 
 export interface MemberEntry {
   userId: string;
@@ -62,6 +67,33 @@ export function useMembers(_client: WizardClient | null, roomId: string | null) 
   );
 
   return { members, invited, loading: isLoading };
+}
+
+/** Leaving a room drops the name from its member list, so missing ones come from the profiles */
+export function useNonMembers(roomId: string | null, enabled: boolean) {
+  const presenceMap = useAtomValue(presenceMapAtom);
+  const { data } = useRoleHoldersOutside(roomId, enabled);
+  const nonMembers = useMemo(() => (enabled ? (data ?? []) : []), [data, enabled]);
+  const nameless = useMemo(
+    () => nonMembers.filter((m) => !m.displayName).map((m) => m.userId),
+    [nonMembers]
+  );
+  const profiles = useProfiles(nameless);
+  return useMemo(
+    () =>
+      nonMembers.map((m) => {
+        const profile = profiles[nameless.indexOf(m.userId)];
+        return fromMember(
+          {
+            ...m,
+            displayName: m.displayName ?? profile?.displayName ?? null,
+            avatarUrl: m.avatarUrl ?? profile?.avatarUrl ?? null,
+          },
+          presenceMap
+        );
+      }),
+    [nonMembers, nameless, profiles, presenceMap]
+  );
 }
 
 export function useKnockRequests(_client: WizardClient | null, roomId: string | null) {

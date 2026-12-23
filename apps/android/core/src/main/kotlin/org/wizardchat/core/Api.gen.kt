@@ -2580,6 +2580,10 @@ class WizardClient(handle: Long, props: JsonObject) : Remote(handle, props) {
     suspend fun members(roomId: String): List<Member> =
         Runtime.call("WizardClient.members", handle, listOf(Arg.value<String>(roomId)))
 
+    /** People with a role who left the room or never joined it, highest power level first. */
+    suspend fun roleHoldersOutside(roomId: String): List<Member> =
+        Runtime.call("WizardClient.roleHoldersOutside", handle, listOf(Arg.value<String>(roomId)))
+
     suspend fun kick(roomId: String, userId: String, reason: String? = null) {
         Runtime.callUnit("WizardClient.kick", handle, listOf(Arg.value<String>(roomId), Arg.value<String>(userId), Arg.value<String?>(reason)))
     }

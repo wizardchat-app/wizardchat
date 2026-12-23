@@ -273,6 +273,7 @@
       "unbanConfirmMessage": "{{name}} kann dem Raum wieder beitreten.",
       "role": "Rolle",
       "invited": "Eingeladen",
+      "nonMembers": "Nichtmitglieder",
       "invite": "Personen einladen",
       "admins": "Admins",
       "moderators": "Moderatoren",
@@ -287,7 +288,6 @@
       "selfDemoteTitle": "Deine eigene Rolle herabsetzen?",
       "equalLevelTitle": "Deine Stufe vergeben?",
       "customLevel": "Eigene ({{level}})",
-      "noAdminsOrModerators": "Keine Admins oder Moderatoren",
       "changeRoleHint": "Die Rolle einer Person änderst du in ihrem Profil unter Mitglieder.",
       "everyone": "Alle"
     },

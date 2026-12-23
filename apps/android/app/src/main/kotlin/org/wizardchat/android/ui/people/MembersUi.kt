@@ -19,6 +19,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -37,9 +38,11 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import org.wizardchat.android.ui.CloseButton
 import org.wizardchat.android.LocalSession
+import org.wizardchat.android.matrix.MemberDirectory
 import org.wizardchat.android.matrix.StatusDirectory
 import org.wizardchat.android.matrix.StatusEmoji
 import org.wizardchat.android.matrix.ignore
+import org.wizardchat.android.matrix.memberProfile
 import org.wizardchat.android.matrix.profile
 import org.wizardchat.android.matrix.pronouns
 import org.wizardchat.android.matrix.startDirectMessage
@@ -91,6 +94,8 @@ internal fun MembersScreen(roomId: String, onBack: () -> Unit) {
     var members by remember { mutableStateOf(listOf<Member>()) }
     var knocking by remember { mutableStateOf(listOf<MemberEntry>()) }
     var banned by remember { mutableStateOf(listOf<MemberEntry>()) }
+    var nonMembers by remember { mutableStateOf(listOf<Member>()) }
+    val nonMemberProfiles = remember { mutableStateMapOf<String, MemberDirectory.Profile>() }
     var loaded by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<String?>(null) }
@@ -106,6 +111,7 @@ internal fun MembersScreen(roomId: String, onBack: () -> Unit) {
         canInvite = permissions?.invite ?: false
         knocking = if (canInvite) runCatching { client.membersInState(roomId, "knock") }.getOrDefault(emptyList()) else emptyList()
         banned = if (permissions?.ban == true) runCatching { client.membersInState(roomId, "ban") }.getOrDefault(emptyList()) else emptyList()
+        nonMembers = if (permissions?.changePermissions == true) runCatching { client.roleHoldersOutside(roomId) }.getOrDefault(emptyList()) else emptyList()
         loaded = true
     }
     LaunchedEffect(roomId) {
@@ -122,19 +128,26 @@ internal fun MembersScreen(roomId: String, onBack: () -> Unit) {
         }
     }
 
-    val filtered = if (search.isEmpty()) {
-        members
-    } else {
-        members.filter { (it.displayName ?: "").contains(search, ignoreCase = true) || it.userId.contains(search, ignoreCase = true) }
+    LaunchedEffect(nonMembers) {
+        nonMembers.filter { it.displayName == null && it.userId !in nonMemberProfiles }.forEach { member ->
+            launch { nonMemberProfiles[member.userId] = session.memberProfile(member.userId, null) }
+        }
     }
+
+    fun matching(list: List<Member>) = if (search.isEmpty()) {
+        list
+    } else {
+        list.filter { (it.displayName ?: "").contains(search, ignoreCase = true) || it.userId.contains(search, ignoreCase = true) }
+    }
+    val filtered = matching(members)
     val joined = filtered.filter { !it.isInvite }
-    fun matching(entries: List<MemberEntry>) = if (search.isEmpty()) {
+    fun matchingEntries(entries: List<MemberEntry>) = if (search.isEmpty()) {
         entries
     } else {
         entries.filter { (it.displayName ?: "").contains(search, ignoreCase = true) || it.userId.contains(search, ignoreCase = true) }
     }
-    val pending = matching(knocking)
-    val bannedMatches = matching(banned)
+    val pending = matchingEntries(knocking)
+    val bannedMatches = matchingEntries(banned)
     fun sorted(list: List<Member>) = list.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
     val roleGroups = roles?.let { current ->
         joined.groupBy { current.roleOf(it.userId) }
@@ -142,6 +155,12 @@ internal fun MembersScreen(roomId: String, onBack: () -> Unit) {
             .sortedByDescending { (role, _) -> role.level ?: Long.MAX_VALUE }
             .map { (role, list) -> role to sorted(list) }
     }.orEmpty()
+    // Leaving a room drops the name from its member list
+    val namedNonMembers = nonMembers.map { member ->
+        val profile = nonMemberProfiles[member.userId]
+        member.copy(displayName = member.displayName ?: profile?.name, avatarUrl = member.avatarUrl ?: profile?.avatarUrl)
+    }
+    val nonMemberMatches = sorted(matching(namedNonMembers)).sortedByDescending { it.level }
     val invited = sorted(filtered.filter { it.isInvite })
 
     SheetPage {
@@ -182,6 +201,22 @@ internal fun MembersScreen(roomId: String, onBack: () -> Unit) {
                             invited.forEachIndexed { index, member ->
                                 if (index > 0) RowDivider()
                                 MemberRow(member, roles) { selected = member.userId }
+                            }
+                        }
+                    }
+                }
+                if (nonMemberMatches.isNotEmpty()) {
+                    item(key = "nonMembers") {
+                        GroupedSection(header = "${tr("room.members.nonMembers")}  ${nonMemberMatches.size}") {
+                            nonMemberMatches.forEachIndexed { index, member ->
+                                if (index > 0) RowDivider()
+                                PersonRow(
+                                    member.displayName,
+                                    member.userId,
+                                    member.avatarUrl,
+                                    { selected = member.userId },
+                                    subtitle = roles?.roleOf(member.userId)?.let { roleLabel(it) } ?: roleName(member.level),
+                                )
                             }
                         }
                     }
@@ -273,6 +308,8 @@ fun UserProfileSheet(userId: String, roomId: String?, onDismiss: () -> Unit, onC
     var rights by remember { mutableStateOf(RoleRights(0, false)) }
     var level by remember { mutableStateOf(0L) }
     var isMember by remember { mutableStateOf(false) }
+    var isNonMember by remember { mutableStateOf(false) }
+    var canInvite by remember { mutableStateOf(false) }
     var canKick by remember { mutableStateOf(false) }
     var canBan by remember { mutableStateOf(false) }
     var canRemoveMessages by remember { mutableStateOf(false) }
@@ -313,6 +350,8 @@ fun UserProfileSheet(userId: String, roomId: String?, onDismiss: () -> Unit, onC
 
     LaunchedEffect(userId, roomId, reloads) {
         val client = session.client
+        isNonMember = false
+        canInvite = false
         val member = if (roomId != null && client != null) {
             runCatching { client.members(roomId) }.getOrNull()?.firstOrNull { it.userId == userId }
         } else {
@@ -345,6 +384,23 @@ fun UserProfileSheet(userId: String, roomId: String?, onDismiss: () -> Unit, onC
                     canUnban = permissions.ban
                 }
             }
+            val nonMember = if (knocking == null && banned == null) {
+                runCatching { client.roleHoldersOutside(roomId) }.getOrNull()?.firstOrNull { it.userId == userId }
+            } else {
+                null
+            }
+            if (nonMember != null) {
+                name = nonMember.displayName
+                avatarUrl = nonMember.avatarUrl
+                level = nonMember.level
+                rights = RoleRights.load(client, roomId)
+                isNonMember = true
+                runCatching { client.roomDetails(roomId) }.getOrNull()?.permissions?.let { permissions ->
+                    canInvite = permissions.invite
+                    canBan = permissions.ban && level < rights.ownLevel
+                    canRemoveMessages = permissions.redactOthers && level < rights.ownLevel
+                }
+            }
         }
         run {
             session.profile(userId)?.let { profile ->
@@ -365,6 +421,22 @@ fun UserProfileSheet(userId: String, roomId: String?, onDismiss: () -> Unit, onC
                 navigator.openRoom(room)
             } catch (e: Exception) {
                 error = errorText(e)
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    fun invite() {
+        val room = roomId ?: return
+        scope.launch {
+            busy = true
+            try {
+                session.requireClient.invite(room, userId)
+                onChanged()
+                onDismiss()
+            } catch (e: Exception) {
+                error = L10n.format("common.error", errorText(e))
             } finally {
                 busy = false
             }
@@ -482,19 +554,26 @@ fun UserProfileSheet(userId: String, roomId: String?, onDismiss: () -> Unit, onC
                             textAlign = TextAlign.Center,
                         )
                     }
-                    if (isMember) roles?.let { RoleBadge(it.roleOf(userId)) }
+                    if (isMember || isNonMember) roles?.let { RoleBadge(it.roleOf(userId)) }
                 }
             }
             if (isMe) {
                 item { GroupedSection { PresenceStatusMenu() } }
             }
-            if (roomId != null && isMember && rights.canChange(level, isMe)) {
+            if (roomId != null && (isMember || isNonMember) && rights.canChange(level, isMe)) {
                 item {
                     GroupedSection {
                         RoleMenu(roomId, userId, level, rights, roles) {
                             reloads++
                             onChanged()
                         }
+                    }
+                }
+            }
+            if (canInvite) {
+                item {
+                    GroupedSection {
+                        ActionRow(tr("common.invite"), "user-plus", ::invite, enabled = !busy)
                     }
                 }
             }

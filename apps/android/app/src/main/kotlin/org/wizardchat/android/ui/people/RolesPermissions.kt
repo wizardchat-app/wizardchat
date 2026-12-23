@@ -1,16 +1,9 @@
 package org.wizardchat.android.ui.people
 
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -21,33 +14,25 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.wizardchat.android.LocalSession
-import org.wizardchat.android.ui.Avatar
 import org.wizardchat.android.ui.ConfirmDialog
 import org.wizardchat.android.ui.GroupedRow
 import org.wizardchat.android.ui.GroupedSection
 import org.wizardchat.android.ui.L10n
-import org.wizardchat.android.ui.PhIcon
 import org.wizardchat.android.ui.RowDivider
 import org.wizardchat.android.ui.WizardTopBar
 import org.wizardchat.android.ui.theme.levelName
 import org.wizardchat.android.ui.theme.rememberRoomRoles
-import org.wizardchat.android.ui.theme.roleLabel
-import org.wizardchat.android.ui.theme.roleOf
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
 import org.wizardchat.android.ui.tr
-import org.wizardchat.core.Member
 import org.wizardchat.tokens.WZ
 
 private enum class RowKind { Scalar, State, Message, Nested }
@@ -155,10 +140,8 @@ internal fun RolesPermissionsScreen(roomId: String, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var levels by remember { mutableStateOf<JsonObject?>(null) }
     var isSpace by remember { mutableStateOf(false) }
-    var staff by remember { mutableStateOf(listOf<Member>()) }
     var memberLevels by remember { mutableStateOf(setOf<Long>()) }
     var rights by remember { mutableStateOf(RoleRights(0, false)) }
-    var selected by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var pending by remember { mutableStateOf<Pair<PermissionRow, Long>?>(null) }
     var customRow by remember { mutableStateOf<PermissionRow?>(null) }
@@ -171,7 +154,6 @@ internal fun RolesPermissionsScreen(roomId: String, onBack: () -> Unit) {
         isSpace = runCatching { client.roomDetails(roomId) }.getOrNull()?.isSpace ?: false
         levels = runCatching { client.stateEvent(roomId, "m.room.power_levels", "") }.getOrNull() as? JsonObject ?: JsonObject(emptyMap())
         val members = runCatching { client.members(roomId) }.getOrDefault(emptyList())
-        staff = members.filter { !it.isInvite && it.level >= 50 }.sortedByDescending { it.level }
         memberLevels = members.mapNotNull { it.powerLevel?.toLong() }.filter { it >= 0 }.toSet()
     }
     LaunchedEffect(roomId) { load() }
@@ -223,33 +205,6 @@ internal fun RolesPermissionsScreen(roomId: String, onBack: () -> Unit) {
                 GroupedSection(footer = tr("room.members.changeRoleHint")) {
                     levels?.let { current ->
                         row(defaultRoleRow, current)
-                        RowDivider()
-                    }
-                    if (staff.isEmpty()) {
-                        GroupedRow(tr("room.members.noAdminsOrModerators"), titleColor = theme.textMuted)
-                    }
-                    staff.forEachIndexed { index, member ->
-                        if (index > 0) RowDivider()
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = WZ.Space.space11)
-                                .clickable { selected = member.userId }
-                                .padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space4),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
-                        ) {
-                            Avatar(member.name, member.avatarUrl, WZ.SizeAvatar.sm, id = member.userId)
-                            Text(
-                                member.name,
-                                Modifier.weight(1f),
-                                style = wizardFont(WZ.FontSize.lg),
-                                color = theme.textPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(roles?.roleOf(member.userId)?.let { roleLabel(it) } ?: roleName(member.level), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
-                        }
                     }
                 }
             }
@@ -272,9 +227,6 @@ internal fun RolesPermissionsScreen(roomId: String, onBack: () -> Unit) {
         }
     }
 
-    selected?.let { userId ->
-        UserProfileSheet(userId, roomId, onDismiss = { selected = null }, onChanged = { scope.launch { load() } })
-    }
     pending?.let { (permission, level) ->
         ConfirmDialog(
             title = tr("room.settings.permissions.confirmTitle"),

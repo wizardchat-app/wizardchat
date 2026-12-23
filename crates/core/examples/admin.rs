@@ -267,6 +267,45 @@ async fn main() -> Result<(), BoxError> {
     }
     println!("space roles copied into its room, kept room-only levels, skipped without permission");
 
+    let guest = common::register("admin", "guest").await?.0;
+    guest.start_sync().await?;
+    let guest_id = guest.user_id().unwrap();
+    let outside = async |expected: Option<i64>, what: &str| {
+        eventually(what, async || {
+            let list = me.role_holders_outside(&room).await.ok()?;
+            let found = list.iter().find(|m| m.user_id == guest_id);
+            (found.and_then(|m| m.power_level) == expected).then_some(())
+        })
+        .await
+    };
+    me.set_power_level(&room, &guest_id, 25).await?;
+    outside(Some(25), "a role holder who never joined").await?;
+    me.invite(&room, &guest_id).await?;
+    outside(None, "an invited role holder to drop out").await?;
+    eventually("the guest's invite", async || {
+        guest.accept_invite(&room).await.ok()
+    })
+    .await?;
+    eventually("the guest to join", async || {
+        let members = me.members(&room).await.ok()?;
+        members
+            .iter()
+            .any(|m| m.user_id == guest_id && !m.is_invite)
+            .then_some(())
+    })
+    .await?;
+    outside(None, "a joined role holder to stay out").await?;
+    guest.leave(&room).await?;
+    outside(Some(25), "a role holder who left").await?;
+    me.ban(&room, &guest_id, None).await?;
+    outside(None, "a banned role holder to drop out").await?;
+    me.unban(&room, &guest_id, None).await?;
+    outside(Some(25), "an unbanned role holder").await?;
+    me.set_power_level(&room, &guest_id, 0).await?;
+    outside(None, "someone without a role to drop out").await?;
+    guest.logout().await.ok();
+    println!("role holders outside the room listed");
+
     let newer = caps
         .room_versions
         .iter()

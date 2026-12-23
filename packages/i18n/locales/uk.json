@@ -290,7 +290,6 @@
       "selfDemoteTitle": "Понизити власну роль?",
       "equalLevelTitle": "Надати ваш рівень?",
       "customLevel": "Власний ({{level}})",
-      "noAdminsOrModerators": "Немає адміністраторів чи модераторів",
       "changeRoleHint": "Роль людини можна змінити в її профілі в списку учасників.",
       "everyone": "Усі"
     },

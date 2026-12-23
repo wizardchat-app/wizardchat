@@ -197,6 +197,11 @@ rpc_methods! {
             this.members(&room_id).await
         }
 
+        /// People with a role who left the room or never joined it, highest power level first.
+        call fn roleHoldersOutside(room_id: String) -> Vec<Member> {
+            this.role_holders_outside(&room_id).await
+        }
+
         call fn kick(room_id: String, user_id: String, reason: Option<String>) -> () {
             this.kick(&room_id, &user_id, reason.as_deref()).await
         }

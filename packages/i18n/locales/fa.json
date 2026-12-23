@@ -279,7 +279,6 @@
       "selfDemoteTitle": "نقش خودتان را پایین می‌آورید؟",
       "equalLevelTitle": "سطح خودتان را به او می‌دهید؟",
       "customLevel": "سفارشی ({{level}})",
-      "noAdminsOrModerators": "مدیر یا ناظری نیست",
       "changeRoleHint": "نقش افراد را از نمایهٔ آن‌ها در بخش اعضا تغییر دهید.",
       "everyone": "همه"
     },

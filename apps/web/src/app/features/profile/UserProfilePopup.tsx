@@ -25,6 +25,7 @@ import {
   DotsThreeIcon,
   ShieldCheckIcon,
   FlagIcon,
+  UserPlusIcon,
 } from '@phosphor-icons/react';
 import { SignOutIcon, CaretRightIcon } from '@/app/components/icons/directional';
 import { Tooltip } from '@/app/components/Tooltip';
@@ -80,7 +81,16 @@ import { MutualRooms } from './MutualRooms';
 import { useUserPronouns } from './pronouns';
 
 import { makeUserPermalink } from '@/util/matrix';
-import { powerLevelOf, queryKeys, useMembersIn, useRoomRoles, useRoomSettings } from '@/app/data';
+import {
+  powerLevelOf,
+  queryKeys,
+  useMember,
+  useMembersIn,
+  useRoleHoldersOutside,
+  useRoomDetails,
+  useRoomRoles,
+  useRoomSettings,
+} from '@/app/data';
 import { getRoleKey, getRoleOf, getRoomCreators } from '@/app/features/room/memberRoles';
 import { roleLabel as labelOfRole, shownRoleColor, tagName } from '@/app/features/room/roles';
 import { RoleIcon } from '@/app/features/room/RoleBits';
@@ -107,6 +117,9 @@ export function UserProfilePopup() {
   const { data: roomRoles } = useRoomRoles(profileState?.roomId);
   const themeColors = useAtomValue(appliedThemeColorsAtom);
   const { data: knocking } = useMembersIn(profileState?.roomId, 'knock');
+  const member = useMember(profileState?.roomId, profileState?.userId);
+  const { data: nonMembers } = useRoleHoldersOutside(profileState?.roomId);
+  const roomDetails = useRoomDetails(profileState?.roomId);
   const isOwn = profileState?.userId === myId;
   const userVerification = useUserVerification(client, isOwn ? null : profileState?.userId);
   const setEmojiModal = useSetAtom(emojiVerificationAtom);
@@ -207,6 +220,16 @@ export function UserProfilePopup() {
       setRejecting(false);
     }
   }, [client, profileState, handleClose, toast, t, queryClient]);
+
+  const handleInvite = useCallback(async () => {
+    if (!client || !profileState?.roomId || !profileState.userId) return;
+    handleClose();
+    try {
+      await client.invite(profileState.roomId, profileState.userId);
+    } catch (err) {
+      toast.error(t('common.error', { error: getErrorMessage(err) }));
+    }
+  }, [client, profileState, handleClose, toast, t]);
 
   const handleKick = useCallback(async () => {
     if (!client || !profileState || !profile) return;
@@ -443,8 +466,10 @@ export function UserProfilePopup() {
   const kickThreshold = plContent.kick ?? 50;
   const banThreshold = plContent.ban ?? 50;
   const targetPowerLevel = profile?.powerLevel ?? 0;
+  const canInvite =
+    !!roomDetails?.permissions.invite && !!nonMembers?.some((m) => m.userId === profile.userId);
   const canKick =
-    !isOwn && !isKnock && myPowerLevel >= kickThreshold && myPowerLevel > targetPowerLevel;
+    !isOwn && !!member && myPowerLevel >= kickThreshold && myPowerLevel > targetPowerLevel;
   const canBan =
     !isOwn && !isKnock && myPowerLevel >= banThreshold && myPowerLevel > targetPowerLevel;
   const redactThreshold = plContent.redact ?? 50;
@@ -453,7 +478,7 @@ export function UserProfilePopup() {
 
   const bannerClickable = !!banner?.mxc;
 
-  const hasModActions = canRedactAny || canKick || canBan;
+  const hasModActions = canInvite || canRedactAny || canKick || canBan;
 
   const openUserMenu = () => {
     const userId = profile.userId;
@@ -489,6 +514,13 @@ export function UserProfilePopup() {
 
   const openModMenu = () => {
     const items: ContextMenuItem[] = [];
+    if (canInvite) {
+      items.push({
+        label: t('common.invite'),
+        icon: <UserPlusIcon size={16} />,
+        onClick: handleInvite,
+      });
+    }
     if (canRedactAny) {
       items.push({
         label: t('profile.removeMessages'),
@@ -721,6 +753,9 @@ export function UserProfilePopup() {
                       await client.setPowerLevel(profileState.roomId, profile.userId, newLevel);
                       void queryClient.invalidateQueries({
                         queryKey: queryKeys.members(profileState.roomId),
+                      });
+                      void queryClient.invalidateQueries({
+                        queryKey: queryKeys.roleHoldersOutside(profileState.roomId),
                       });
                       void queryClient.invalidateQueries({
                         queryKey: queryKeys.roomSettings(profileState.roomId),

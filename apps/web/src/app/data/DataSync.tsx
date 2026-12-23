@@ -24,9 +24,11 @@ const STOPPED_STATES = new Set<SyncState>(['error', 'offline']);
 function staleQueries(roomId: string, eventType: string): unknown[][] {
   const keys: unknown[][] = [['roomSettings', roomId]];
   if (eventType === 'm.room.member') {
-    keys.push(['members', roomId], ['membersIn', roomId]);
+    keys.push(['members', roomId], ['membersIn', roomId], ['roleHoldersOutside', roomId]);
   }
-  if (eventType === 'm.room.power_levels') keys.push(['members', roomId], ['roomRoles', roomId]);
+  if (eventType === 'm.room.power_levels') {
+    keys.push(['members', roomId], ['roomRoles', roomId], ['roleHoldersOutside', roomId]);
+  }
   if (eventType === 'in.cinny.room.power_level_tags') keys.push(['roomRoles', roomId]);
   if (eventType === 'm.widget' || eventType === 'im.vector.modular.widgets')
     keys.push(['widgets', roomId]);

@@ -1,10 +1,15 @@
 use matrix_sdk::{
     deserialized_responses::RawAnySyncOrStrippedState,
     ruma::events::{
-        room::{power_levels::UserPowerLevel, topic::RoomTopicEventContent},
+        room::{
+            member::MembershipState,
+            power_levels::{RoomPowerLevels, UserPowerLevel},
+            topic::RoomTopicEventContent,
+        },
         MessageLikeEventType, StateEventType,
     },
-    EncryptionState, Room, RoomMemberships,
+    ruma::OwnedUserId,
+    EncryptionState, Room, RoomMemberships, RoomState,
 };
 use serde::Serialize;
 
@@ -70,6 +75,27 @@ fn level(level: UserPowerLevel) -> Option<i64> {
         UserPowerLevel::Int(value) => Some(value.into()),
         _ => None,
     }
+}
+
+/// Creators and everyone above the room's default level, highest first
+fn role_holders(power_levels: &RoomPowerLevels) -> Vec<(OwnedUserId, Option<i64>)> {
+    let creators = power_levels.rules.privileged_creators.iter().flatten();
+    let mut holders: Vec<_> = creators
+        .chain(
+            power_levels
+                .users
+                .iter()
+                .filter(|(_, level)| **level > power_levels.users_default)
+                .map(|(id, _)| id),
+        )
+        .map(|id| (id.clone(), level(power_levels.for_user(id))))
+        .collect();
+    holders.sort_by(|a, b| {
+        let rank = |level: Option<i64>| std::cmp::Reverse(level.unwrap_or(i64::MAX));
+        rank(a.1).cmp(&rank(b.1)).then_with(|| a.0.cmp(&b.0))
+    });
+    holders.dedup_by(|a, b| a.0 == b.0);
+    holders
 }
 
 async fn details_of(room: &Room) -> RoomDetails {
@@ -227,6 +253,38 @@ impl WizardClient {
         Ok(members)
     }
 
+    /// People with a role who left the room or never joined it, highest power level first.
+    pub async fn role_holders_outside(&self, room_id: &str) -> Result<Vec<Member>> {
+        let room = self.room(room_id)?;
+        if room.state() != RoomState::Joined {
+            return Ok(Vec::new());
+        }
+        room.sync_members().await?;
+        let power_levels = room.power_levels().await.map_err(matrix_sdk::Error::from)?;
+        let mut outside = Vec::new();
+        for (user_id, power_level) in role_holders(&power_levels) {
+            let member = room.get_member_no_sync(&user_id).await?;
+            if member
+                .as_ref()
+                .is_some_and(|m| *m.membership() != MembershipState::Leave)
+            {
+                continue;
+            }
+            outside.push(Member {
+                user_id: user_id.to_string(),
+                display_name: member
+                    .as_ref()
+                    .and_then(|m| m.display_name().map(ToOwned::to_owned)),
+                avatar_url: member
+                    .as_ref()
+                    .and_then(|m| m.avatar_url().map(ToString::to_string)),
+                power_level,
+                is_invite: false,
+            });
+        }
+        Ok(outside)
+    }
+
     pub async fn kick(&self, room_id: &str, user_id: &str, reason: Option<&str>) -> Result<()> {
         Ok(self
             .room(room_id)?
@@ -262,7 +320,56 @@ impl WizardClient {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use matrix_sdk::ruma::{
+        events::room::power_levels::RoomPowerLevelsEventContent,
+        room_version_rules::AuthorizationRules,
+    };
+
     use crate::rich_text::{topic_blocks, RichBlock};
+
+    fn holders(
+        content: serde_json::Value,
+        rules: &AuthorizationRules,
+    ) -> Vec<(String, Option<i64>)> {
+        let content: RoomPowerLevelsEventContent = serde_json::from_value(content).unwrap();
+        let creator = OwnedUserId::try_from("@creator:example.org").unwrap();
+        role_holders(&RoomPowerLevels::new(content.into(), rules, [creator]))
+            .into_iter()
+            .map(|(id, level)| (id.to_string(), level))
+            .collect()
+    }
+
+    #[test]
+    fn role_holders_are_above_the_default_level() {
+        let content = serde_json::json!({
+            "users_default": 10,
+            "users": {
+                "@admin:example.org": 100,
+                "@custom:example.org": 25,
+                "@default:example.org": 10,
+                "@muted:example.org": -1,
+            },
+        });
+        assert_eq!(
+            holders(content, &AuthorizationRules::V11),
+            [
+                ("@admin:example.org".to_owned(), Some(100)),
+                ("@custom:example.org".to_owned(), Some(25)),
+            ]
+        );
+    }
+
+    #[test]
+    fn role_holders_start_with_the_creators() {
+        let content = serde_json::json!({ "users": { "@admin:example.org": 100 } });
+        assert_eq!(
+            holders(content, &AuthorizationRules::V12),
+            [
+                ("@creator:example.org".to_owned(), None),
+                ("@admin:example.org".to_owned(), Some(100)),
+            ]
+        );
+    }
 
     #[test]
     fn markdown_topic_reads_back_formatted() {

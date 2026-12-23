@@ -15,6 +15,8 @@ struct MembersView: View {
     @State private var members: [Member] = []
     @State private var knocking: [MemberEntry] = []
     @State private var banned: [MemberEntry] = []
+    @State private var nonMembers: [Member] = []
+    @State private var nonMemberProfiles: [String: MemberDirectory.Profile] = [:]
     @State private var loaded = false
     @State private var search = ""
     @State private var selected: String?
@@ -29,9 +31,7 @@ struct MembersView: View {
     }
 
     private var groups: [Group] {
-        let filtered = search.isEmpty ? members : members.filter {
-            ($0.displayName ?? "").localizedCaseInsensitiveContains(search) || $0.userId.localizedCaseInsensitiveContains(search)
-        }
+        let filtered = matching(members)
         let sorted = { (list: [Member]) in
             list.sorted { ($0.displayName ?? $0.userId).localizedCaseInsensitiveCompare($1.displayName ?? $1.userId) == .orderedAscending }
         }
@@ -53,6 +53,27 @@ struct MembersView: View {
 
     private var pending: [MemberEntry] { matching(knocking) }
     private var bannedMatches: [MemberEntry] { matching(banned) }
+
+    private func matching(_ list: [Member]) -> [Member] {
+        guard !search.isEmpty else { return list }
+        return list.filter {
+            ($0.displayName ?? "").localizedCaseInsensitiveContains(search) || $0.userId.localizedCaseInsensitiveContains(search)
+        }
+    }
+
+    private var nonMemberMatches: [Member] {
+        // Leaving a room drops the name from its member list
+        let named = nonMembers.map { member in
+            var member = member
+            member.displayName = member.displayName ?? nonMemberProfiles[member.userId]?.name
+            member.avatarUrl = member.avatarUrl ?? nonMemberProfiles[member.userId]?.avatarUrl
+            return member
+        }
+        return matching(named).sorted {
+            if $0.level != $1.level { return $0.level > $1.level }
+            return ($0.displayName ?? $0.userId).localizedCaseInsensitiveCompare($1.displayName ?? $1.userId) == .orderedAscending
+        }
+    }
 
     private func matching(_ entries: [MemberEntry]) -> [MemberEntry] {
         guard !search.isEmpty else { return entries }
@@ -94,6 +115,19 @@ struct MembersView: View {
                     }
                 }
             }
+            if !nonMemberMatches.isEmpty {
+                Section {
+                    ForEach(nonMemberMatches, id: \.userId) { member in
+                        Button { selected = member.userId } label: {
+                            EntryRow(entry: MemberEntry(userId: member.userId, displayName: member.displayName, avatarUrl: member.avatarUrl,
+                                                        reason: roleStore.role(of: member.userId, in: roomId)?.label ?? RoleMenu.defaultName(for: member.level)))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                } header: {
+                    Text(String(localized: "room.members.nonMembers")) + Text("  \(nonMemberMatches.count)").foregroundStyle(theme.textMuted.opacity(0.7))
+                }
+            }
             if !bannedMatches.isEmpty {
                 Section {
                     ForEach(bannedMatches, id: \.userId) { entry in
@@ -122,6 +156,15 @@ struct MembersView: View {
         .sheet(item: Binding(get: { selected.map(IdentifiedString.init) }, set: { selected = $0?.id })) { item in
             UserProfileSheet(userId: item.id, roomId: roomId) { Task { await load() } }
         }
+        .task(id: nonMembers.map(\.userId)) {
+            await withTaskGroup(of: (String, MemberDirectory.Profile).self) { group in
+                for member in nonMembers where member.displayName == nil && nonMemberProfiles[member.userId] == nil {
+                    let userId = member.userId
+                    group.addTask { (userId, await session.memberProfile(userId, in: nil)) }
+                }
+                for await (userId, profile) in group { nonMemberProfiles[userId] = profile }
+            }
+        }
         .sheet(isPresented: $showInvite) {
             UserPickerView(mode: .invite(roomId)) { Task { await load() } }
         }
@@ -138,6 +181,7 @@ struct MembersView: View {
         canInvite = permissions?.invite ?? false
         knocking = canInvite ? (try? await client.membersInState(roomId: roomId, membership: "knock")) ?? [] : []
         banned = permissions?.ban == true ? (try? await client.membersInState(roomId: roomId, membership: "ban")) ?? [] : []
+        nonMembers = permissions?.changePermissions == true ? (try? await client.roleHoldersOutside(roomId: roomId)) ?? [] : []
         loaded = true
     }
 }
@@ -219,6 +263,8 @@ struct UserProfileSheet: View {
     @State private var rights = RoleRights(ownLevel: 0, canEditLevels: false)
     @State private var level: Int64 = 0
     @State private var isMember = false
+    @State private var isNonMember = false
+    @State private var canInvite = false
     @State private var canKick = false
     @State private var canBan = false
     @State private var canRemoveMessages = false
@@ -238,7 +284,7 @@ struct UserProfileSheet: View {
     enum Action: Identifiable { case kick, ban, unban, ignore, report; var id: Self { self } }
 
     private var isMe: Bool { userId == session.userId }
-    private var role: MemberRole? { isMember ? roleStore.role(of: userId, in: roomId) : nil }
+    private var role: MemberRole? { isMember || isNonMember ? roleStore.role(of: userId, in: roomId) : nil }
 
     private var mutualGroups: [(title: String, rooms: [MutualRoom])] {
         [
@@ -296,11 +342,19 @@ struct UserProfileSheet: View {
                         PresenceStatusMenu()
                     }
                 }
-                if let roomId, isMember, rights.canChange(targetLevel: level, isSelf: isMe) {
+                if let roomId, isMember || isNonMember, rights.canChange(targetLevel: level, isSelf: isMe) {
                     Section {
                         RoleMenu(roomId: roomId, userId: userId, currentLevel: level, rights: rights) {
                             Task { await load(); onChange?() }
                         }
+                    }
+                }
+                if canInvite {
+                    Section {
+                        Button { Task { await invite() } } label: {
+                            Label(String(localized: "common.invite"), image: "ph-user-plus-regular")
+                        }
+                        .disabled(busy)
                     }
                 }
                 if let knock, canApprove || canReject {
@@ -470,6 +524,8 @@ struct UserProfileSheet: View {
     }
 
     private func load() async {
+        isNonMember = false
+        canInvite = false
         if let roomId, let client = session.client,
            let member = (try? await client.members(roomId: roomId))?.first(where: { $0.userId == userId }) {
             name = member.displayName
@@ -497,6 +553,18 @@ struct UserProfileSheet: View {
             name = entry.displayName
             avatarUrl = entry.avatarUrl
             canUnban = (try? await client.roomDetails(roomId: roomId))?.permissions.ban ?? false
+        } else if let roomId, let client = session.client, !isMe,
+                  let member = (try? await client.roleHoldersOutside(roomId: roomId))?.first(where: { $0.userId == userId }) {
+            name = member.displayName
+            avatarUrl = member.avatarUrl
+            level = member.level
+            rights = await RoleRights.load(client: client, roomId: roomId)
+            isNonMember = true
+            if let permissions = (try? await client.roomDetails(roomId: roomId))?.permissions {
+                canInvite = permissions.invite
+                canBan = permissions.ban && level < rights.ownLevel
+                canRemoveMessages = permissions.redactOthers && level < rights.ownLevel
+            }
         }
         pronouns = await session.pronouns(of: userId)
         if !isMe, let rooms = try? await session.client?.mutualRooms(userId: userId) {
@@ -545,6 +613,19 @@ struct UserProfileSheet: View {
             dismiss()
         } catch {
             self.error = L10n.format(approve ? "common.error" : "common.error", error.localizedDescription)
+        }
+    }
+
+    private func invite() async {
+        guard let roomId else { return }
+        busy = true
+        defer { busy = false }
+        do {
+            try await session.requireClient.invite(roomId: roomId, userId: userId)
+            onChange?()
+            dismiss()
+        } catch {
+            self.error = L10n.format("common.error", error.localizedDescription)
         }
     }
 

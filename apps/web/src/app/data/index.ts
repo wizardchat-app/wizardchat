@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { atom, useAtomValue, useSetAtom, useStore } from 'jotai';
-import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useQueries, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type {
   Member,
   MemberEntry,
@@ -149,6 +149,7 @@ export function useRoomDetails(roomId: string | null | undefined): RoomDetails |
 export const queryKeys = {
   roomSettings: (roomId: string) => ['roomSettings', roomId] as const,
   members: (roomId: string) => ['members', roomId] as const,
+  roleHoldersOutside: (roomId: string) => ['roleHoldersOutside', roomId] as const,
   roomRoles: (roomId: string) => ['roomRoles', roomId] as const,
   membersIn: (roomId: string, membership: string) => ['membersIn', roomId, membership] as const,
   profile: (userId: string) => ['profile', userId] as const,
@@ -239,6 +240,15 @@ export function useRoomRoles(roomId: string | null | undefined) {
   );
 }
 
+/** People with a role who left the room or never joined it */
+export function useRoleHoldersOutside(roomId: string | null | undefined, enabled = true) {
+  return useCoreQuery<Member[]>(
+    queryKeys.roleHoldersOutside(roomId ?? ''),
+    (c) => c.roleHoldersOutside(roomId!),
+    !!roomId && enabled
+  );
+}
+
 /** Banned, knocking or invited people */
 export function useMembersIn(
   roomId: string | null | undefined,
@@ -258,6 +268,21 @@ export function useProfile(userId: string | null | undefined) {
     !!userId,
     60_000
   );
+}
+
+const profilesOf = (results: { data?: UserProfile }[]) => results.map((r) => r.data);
+
+/** Global profiles, in the order of `userIds`; `undefined` until loaded */
+export function useProfiles(userIds: string[]) {
+  return useQueries({
+    queries: userIds.map((userId) => ({
+      queryKey: queryKeys.profile(userId),
+      queryFn: () => getMatrixClientOrNull()!.userProfile(userId),
+      enabled: !!getMatrixClientOrNull(),
+      staleTime: 60_000,
+    })),
+    combine: profilesOf,
+  });
 }
 
 export function useServerCapabilities() {

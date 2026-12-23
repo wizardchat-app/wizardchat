@@ -2103,6 +2103,13 @@ export class WizardClient extends Remote {
     return runtime.call('WizardClient.members', this, [roomId]) as Promise<Array<Member>>;
   }
 
+  /** People with a role who left the room or never joined it, highest power level first. */
+  roleHoldersOutside(roomId: string): Promise<Array<Member>> {
+    return runtime.call('WizardClient.roleHoldersOutside', this, [roomId]) as Promise<
+      Array<Member>
+    >;
+  }
+
   kick(roomId: string, userId: string, reason?: string | null): Promise<void> {
     return runtime.call('WizardClient.kick', this, [roomId, userId, reason]) as Promise<void>;
   }
