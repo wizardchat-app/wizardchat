@@ -199,7 +199,8 @@ class RoomListModel(val client: WizardClient, private val scope: CoroutineScope)
         if (selection == SidebarSelection.Home && showsFlatHome) {
             return buildList {
                 if (favourites.isNotEmpty()) add(RoomGroup(RoomGroup.Kind.Favourites, favourites))
-                add(RoomGroup(if (mergesDms) RoomGroup.Kind.Recent else RoomGroup.Kind.Rooms, rooms.filter { !it.isFavourite }))
+                val others = rooms.filter { !it.isFavourite }
+                if (others.isNotEmpty()) add(RoomGroup(if (mergesDms) RoomGroup.Kind.Recent else RoomGroup.Kind.Rooms, others))
             }
         }
         val bySection = mutableMapOf<String, MutableList<RoomSummary>>()
@@ -225,7 +226,7 @@ class RoomListModel(val client: WizardClient, private val scope: CoroutineScope)
                 for (anchor in order) {
                     when (anchor) {
                         PEOPLE_ANCHOR -> add(RoomGroup(RoomGroup.Kind.Dms, dms))
-                        ROOMS_ANCHOR -> add(RoomGroup(RoomGroup.Kind.Rooms, others))
+                        ROOMS_ANCHOR -> if (others.isNotEmpty()) add(RoomGroup(RoomGroup.Kind.Rooms, others))
                         else -> visible.firstOrNull { it.tag == anchor }?.let {
                             add(RoomGroup(RoomGroup.Kind.Section(it), bySection[it.tag].orEmpty()))
                         }
@@ -246,7 +247,7 @@ class RoomListModel(val client: WizardClient, private val scope: CoroutineScope)
         return buildList {
             if (favourites.isNotEmpty()) add(RoomGroup(RoomGroup.Kind.Favourites, favourites))
             addAll(block(above = true))
-            add(RoomGroup(RoomGroup.Kind.Rooms, rest))
+            if (rest.isNotEmpty()) add(RoomGroup(RoomGroup.Kind.Rooms, rest))
             addAll(block(above = false))
             addAll(subspaces)
         }

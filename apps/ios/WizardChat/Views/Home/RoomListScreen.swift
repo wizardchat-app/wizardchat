@@ -89,22 +89,8 @@ struct RoomListScreen: View {
                 ForEach(0..<8, id: \.self) { _ in
                     SkeletonRow().listRowBackground(Color.clear).listRowSeparator(.hidden)
                 }
-            } else if rooms.isEmpty {
-                if search.isEmpty, selection != .dms {
-                    if !groups.contains(where: { if case .rooms = $0.kind { true } else { false } }) {
-                        let group = RoomGroup(kind: .rooms, rooms: [])
-                        Section {
-                            if !isCollapsed(group) {
-                                emptyNote(emptyText, padding: WZ.Space.space6)
-                            }
-                        } header: {
-                            groupHeader(group, in: [group])
-                                .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 8))
-                        }
-                    }
-                } else {
-                    emptyNote(search.isEmpty ? emptyText : "nav.noMatches", padding: WZ.Space.space9)
-                }
+            } else if rooms.isEmpty, !search.isEmpty || selection == .dms || groups.isEmpty {
+                emptyNote(search.isEmpty ? emptyText : "nav.noMatches", padding: WZ.Space.space9)
             }
             let groups = groups
             if selection == .dms, groups.count == 1, case .rooms = groups[0].kind {
@@ -114,9 +100,6 @@ struct RoomListScreen: View {
                 ForEach(groups) { group in
                     Section {
                         if !isCollapsed(group) || reordering {
-                            if group.rooms.isEmpty, search.isEmpty, group.id == RoomListModel.roomsAnchor || group.id == "recent" {
-                                emptyNote(emptyText, padding: WZ.Space.space6)
-                            }
                             if case .dms = group.kind, group.rooms.isEmpty, search.isEmpty {
                                 emptyNote("nav.noDirectMessagesYet", padding: WZ.Space.space6)
                             }

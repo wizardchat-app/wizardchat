@@ -260,7 +260,8 @@ final class RoomListModel: ObservableObject {
         if selection == .home, showsFlatHome {
             var groups: [RoomGroup] = []
             if !favourites.isEmpty { groups.append(RoomGroup(kind: .favourites, rooms: favourites)) }
-            groups.append(RoomGroup(kind: mergesDms ? .recent : .rooms, rooms: rooms.filter { !$0.isFavourite }))
+            let others = rooms.filter { !$0.isFavourite }
+            if !others.isEmpty { groups.append(RoomGroup(kind: mergesDms ? .recent : .rooms, rooms: others)) }
             return groups
         }
         var bySection: [String: [RoomSummary]] = [:]
@@ -287,7 +288,9 @@ final class RoomListModel: ObservableObject {
             for anchor in order {
                 switch anchor {
                 case Self.peopleAnchor: groups.append(RoomGroup(kind: .dms, rooms: rest.filter(\.isDirect)))
-                case Self.roomsAnchor: groups.append(RoomGroup(kind: .rooms, rooms: rest.filter { !$0.isDirect }))
+                case Self.roomsAnchor:
+                    let others = rest.filter { !$0.isDirect }
+                    if !others.isEmpty { groups.append(RoomGroup(kind: .rooms, rooms: others)) }
                 default:
                     if let section = visible.first(where: { $0.tag == anchor }) {
                         groups.append(RoomGroup(kind: .section(section), rooms: bySection[section.tag] ?? []))
@@ -311,7 +314,7 @@ final class RoomListModel: ObservableObject {
         var groups: [RoomGroup] = []
         if !favourites.isEmpty { groups.append(RoomGroup(kind: .favourites, rooms: favourites)) }
         groups += block(above: true)
-        groups.append(RoomGroup(kind: .rooms, rooms: rest))
+        if !rest.isEmpty { groups.append(RoomGroup(kind: .rooms, rooms: rest)) }
         groups += block(above: false)
         return groups + subspaces
     }

@@ -270,30 +270,12 @@ fun RoomListScreen(
                     }
                     if (!roomList.isLoaded) {
                         items(8) { Box(Modifier.padding(horizontal = WZ.Space.space6)) { SkeletonRow() } }
-                    } else if (rooms.isEmpty()) {
-                        val emptyRooms = RoomGroup(RoomGroup.Kind.Rooms, emptyList())
-                        val sectioned = selection != SidebarSelection.Dms && search.isBlank()
-                        val hasRoomsGroup = groups.any { it.kind == RoomGroup.Kind.Rooms }
-                        if (sectioned && !hasRoomsGroup) {
-                            item(key = "header-empty") {
-                                GroupHeader(
-                                    emptyRooms,
-                                    listOf(emptyRooms.id),
-                                    closed = collapseKey(emptyRooms) in collapsed,
-                                    onToggle = { toggle(emptyRooms) },
-                                    onRename = {},
-                                    onMove = {},
-                                    onDelete = {},
-                                )
-                            }
-                        }
-                        if (!sectioned || (!hasRoomsGroup && collapseKey(emptyRooms) !in collapsed)) {
-                            item(key = "empty") {
-                                Note(
-                                    tr(if (selection == SidebarSelection.Dms) "nav.noDirectMessagesYet" else "nav.noRoomsHereYet"),
-                                    Modifier.padding(vertical = if (sectioned) WZ.Space.space6 else WZ.Space.space9),
-                                )
-                            }
+                    } else if (rooms.isEmpty() && (selection == SidebarSelection.Dms || search.isNotBlank() || groups.isEmpty())) {
+                        item(key = "empty") {
+                            Note(
+                                tr(if (selection == SidebarSelection.Dms) "nav.noDirectMessagesYet" else "nav.noRoomsHereYet"),
+                                Modifier.padding(vertical = WZ.Space.space9),
+                            )
                         }
                     }
                     val headers = selection != SidebarSelection.Dms
@@ -312,14 +294,9 @@ fun RoomListScreen(
                             }
                         }
                         val closed = headers && collapseKey(group) in collapsed && !reordering
-                        val builtIn = group.kind == RoomGroup.Kind.Rooms || group.kind == RoomGroup.Kind.Dms ||
-                            group.kind == RoomGroup.Kind.Recent
-                        if (headers && !closed && builtIn && group.rooms.isEmpty() && search.isBlank()) {
+                        if (headers && !closed && group.kind == RoomGroup.Kind.Dms && group.rooms.isEmpty() && search.isBlank()) {
                             item(key = "empty-${group.id}") {
-                                Note(
-                                    tr(if (group.kind == RoomGroup.Kind.Dms) "nav.noDirectMessagesYet" else "nav.noRoomsHereYet"),
-                                    Modifier.padding(vertical = WZ.Space.space6),
-                                )
+                                Note(tr("nav.noDirectMessagesYet"), Modifier.padding(vertical = WZ.Space.space6))
                             }
                         }
                         val shown = if (closed) emptyList() else group.rooms

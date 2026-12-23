@@ -122,7 +122,7 @@ import {
 import { usePrompt } from '@/app/hooks/usePrompt';
 import { useConfirm } from '@/app/hooks/useConfirm';
 import { isVoiceRoom } from '@/util/matrix';
-import { NO_UNREAD, sumUnread, type UnreadState } from '@/util/mentions';
+import { sumUnread, type UnreadState } from '@/util/mentions';
 
 const LIST_OVERSCAN = 5;
 
@@ -808,23 +808,6 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
 
     items.push(...sectionBlock(true));
 
-    const hasRootSection = rest.some((i) => i.kind === 'space' && i.isRoot);
-    if (!hasRootSection) {
-      items.push({
-        kind: 'header',
-        item: {
-          kind: 'space',
-          roomId: currentSpaceId,
-          categoryKey: `${currentSpaceId}::${currentSpaceId}`,
-          name: '',
-          avatarMxc: null,
-          unread: NO_UNREAD,
-          isRoot: true,
-          depth: 0,
-        },
-      });
-    }
-
     const filterRoom = (h: HierarchyItem): boolean => {
       if (h.kind !== 'room') return true;
       return keepVisible(h.roomId);
@@ -862,7 +845,10 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
       return out;
     };
 
-    const collected = collect(rest);
+    const hasRootRoom = rest.some((i) => i.kind === 'room' && i.parentSpaceId === currentSpaceId);
+    const collected = collect(
+      hasRootRoom ? rest : rest.filter((i) => i.kind !== 'space' || !i.isRoot)
+    );
     const split = collected.findIndex((it) => it.kind === 'header' && !it.item.isRoot);
     const roomsPart = split === -1 ? collected : collected.slice(0, split);
     const subspacePart = split === -1 ? [] : collected.slice(split);
@@ -990,12 +976,10 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
         );
       }
       if (flatHome) {
-        pushHeader(
-          HOME_RECENT_CATEGORY,
-          t('nav.recent'),
-          all.filter((r) => !favSet.has(r.entry.roomId)),
-          true
-        );
+        const recentRows = all.filter((r) => !favSet.has(r.entry.roomId));
+        if (recentRows.length > 0) {
+          pushHeader(HOME_RECENT_CATEGORY, t('nav.recent'), recentRows, true);
+        }
         return items;
       }
       const grouped = groupBySection(
@@ -1015,12 +999,10 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
             true
           );
         } else if (anchor === ROOMS_ANCHOR) {
-          pushHeader(
-            HOME_ROOMS_CATEGORY,
-            t('nav.rooms'),
-            grouped.rest.filter((r) => r.kind === 'room'),
-            true
-          );
+          const roomRows = grouped.rest.filter((r) => r.kind === 'room');
+          if (roomRows.length > 0) {
+            pushHeader(HOME_ROOMS_CATEGORY, t('nav.rooms'), roomRows, true);
+          }
         } else {
           const sec = visible.get(anchor);
           if (!sec) continue;
@@ -1065,6 +1047,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
 
     const items: HomeListItem[] = [];
     const pushSection = (itemKey: string, entries: RoomEntry[]) => {
+      if (entries.length === 0) return;
       items.push({
         kind: 'header',
         itemKey,
@@ -1079,18 +1062,16 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
       }
     };
 
-    if (favEntries.length > 0) {
-      pushSection(
-        HOME_FAVOURITES_CATEGORY,
-        byActivity
-          ? favEntries
-          : sortFavourites(
-              favEntries,
-              (e) => e.roomId,
-              (e) => e.name
-            )
-      );
-    }
+    pushSection(
+      HOME_FAVOURITES_CATEGORY,
+      byActivity
+        ? favEntries
+        : sortFavourites(
+            favEntries,
+            (e) => e.roomId,
+            (e) => e.name
+          )
+    );
     if (flatHome) {
       pushSection(
         HOME_ROOMS_CATEGORY,
