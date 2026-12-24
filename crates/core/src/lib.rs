@@ -17,6 +17,7 @@ mod avatar_color;
 mod call_history;
 mod call_log;
 mod calls;
+mod catch_up;
 mod client;
 mod content;
 mod diff;

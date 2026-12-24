@@ -504,6 +504,8 @@ struct MainTabView: View {
         showCreateSpace = false; showExplore = false; preview = nil
         let invite = notifier.inviteToOpen
         notifier.inviteToOpen = false
+        let chat = notifier.opensChat
+        notifier.opensChat = false
         if invite || roomList.invites.contains(where: { $0.id == roomId }) {
             notifier.threadToOpen = nil
             notifier.eventToFocus = nil
@@ -516,7 +518,7 @@ struct MainTabView: View {
             notifier.threadToOpen = nil
             showThread(roomId, root: root)
         } else {
-            show(roomId, chat: notifier.eventToFocus?.0 == roomId)
+            show(roomId, chat: chat)
         }
     }
 }

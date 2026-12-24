@@ -10,7 +10,10 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
     var threadToOpen: String?
     var inviteToOpen = false
     @Published var eventToFocus: (roomId: String, eventId: String)?
+    var opensChat = false
     @Published var accountToOpen: String?
+    private var arriving: (userId: String?, roomId: String, eventId: String)?
+    private var tapped: (roomId: String, at: Date, mention: Bool)?
     private weak var prefs: AppPreferences?
     private weak var roomList: RoomListModel?
     private var subscription: Subscription?
@@ -52,6 +55,7 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
                 }
             }
         }
+        if let arriving { Task { await catchUp(roomList.client, roomId: arriving.roomId) } }
         if prefs.notificationBanners || prefs.notificationSounds {
             Task { _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) }
         }
@@ -65,9 +69,26 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
         roomList = nil
     }
 
+    func catchUp(_ client: WizardClient, roomId: String) async {
+        guard let arriving, arriving.roomId == roomId, arriving.userId == nil || arriving.userId == client.userId
+        else { return }
+        do {
+            try await client.catchUpRoom(roomId: roomId, eventId: arriving.eventId)
+        } catch {
+            Runtime.log("notifications", "couldn't catch up with the room: \(error)", warning: true)
+        }
+        if self.arriving?.eventId == arriving.eventId { self.arriving = nil }
+    }
+
+    func opensAtMention(_ roomId: String) -> Bool { isOpening(roomId) && tapped?.mention == true }
+
+    private func isOpening(_ roomId: String) -> Bool {
+        tapped.map { $0.roomId == roomId && Date().timeIntervalSince($0.at) < 10 } ?? false
+    }
+
     private func notify(_ notification: WizardChatCore.Notification) async {
         guard let prefs, prefs.notificationBanners || prefs.notificationSounds,
-              notification.roomId != activeRoomId,
+              notification.roomId != activeRoomId, !isOpening(notification.roomId),
               UIApplication.shared.applicationState != .background else { return }
         let delivered = await UNUserNotificationCenter.current().deliveredNotifications()
         guard !delivered.contains(where: { $0.request.content.userInfo["eventId"] as? String == notification.eventId })
@@ -165,7 +186,14 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
                     if let otherAccount { accountToOpen = otherAccount }
                     threadToOpen = info["threadId"] as? String
                     inviteToOpen = info["invite"] != nil
-                    if threadToOpen == nil, let eventId = info["eventId"] as? String { eventToFocus = (roomId, eventId) }
+                    let eventId = info["eventId"] as? String
+                    opensChat = threadToOpen == nil && eventId != nil
+                    tapped = (roomId, .now, mention: opensChat && info["mention"] != nil)
+                    arriving = inviteToOpen ? nil : eventId.map { (userId, roomId, $0) }
+                    if tapped?.mention == true, let eventId { eventToFocus = (roomId, eventId) }
+                    if otherAccount == nil, let client = roomList?.client {
+                        Task { await catchUp(client, roomId: roomId) }
+                    }
                     roomToOpen = roomId
                 }
             }

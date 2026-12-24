@@ -3952,6 +3952,16 @@ public final class WizardClient: Remote, @unchecked Sendable {
         try await call("WizardClient.timelineOf", [.value(roomId), .value(kind)])
     }
 
+    /// Loads a tapped notification's message into its room, waiting a few seconds at most.
+    public func catchUpRoom(roomId: String, eventId: String) async throws {
+        _ = try await call("WizardClient.catchUpRoom", [.value(roomId), .value(eventId)]) as Empty
+    }
+
+    /// Loads a pushed message into its room ahead of opening its notification.
+    public func preloadRoom(roomId: String, eventId: String) async throws {
+        _ = try await call("WizardClient.preloadRoom", [.value(roomId), .value(eventId)]) as Empty
+    }
+
     /// Loads a thread's newest replies ahead of opening it (when its summary is hovered).
     public func prefetchThread(roomId: String, rootEventId: String) async throws {
         _ = try await call("WizardClient.prefetchThread", [.value(roomId), .value(rootEventId)]) as Empty

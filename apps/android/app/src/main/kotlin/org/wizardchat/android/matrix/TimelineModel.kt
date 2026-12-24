@@ -325,6 +325,7 @@ class TimelineModel(
     }
 
     suspend fun start() {
+        MessageNotifier.shared.catchUp(client, roomId)
         if (timeline != null || starting) return
         starting = true
         scope.launch { loadPinned() }
@@ -332,6 +333,7 @@ class TimelineModel(
             val timeline = if (kind == TimelineKind.Main) client.timeline(roomId) else client.timelineOf(roomId, kind)
             this.timeline = timeline
             runCatching { timeline.setDisplay(display) }
+            if (kind == TimelineKind.Unread && MessageNotifier.shared.opensAtMention(roomId)) runCatching { timeline.goLive() }
             subscriptions += if (kind == TimelineKind.Unread) {
                 timeline.watchShown { update ->
                     if (update.live != isLive) {

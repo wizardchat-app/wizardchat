@@ -2167,6 +2167,16 @@ export class WizardClient extends Remote {
     return runtime.call('WizardClient.timelineOf', this, [roomId, kind]) as Promise<RoomTimeline>;
   }
 
+  /** Loads a tapped notification's message into its room, waiting a few seconds at most. */
+  catchUpRoom(roomId: string, eventId: string): Promise<void> {
+    return runtime.call('WizardClient.catchUpRoom', this, [roomId, eventId]) as Promise<void>;
+  }
+
+  /** Loads a pushed message into its room ahead of opening its notification. */
+  preloadRoom(roomId: string, eventId: string): Promise<void> {
+    return runtime.call('WizardClient.preloadRoom', this, [roomId, eventId]) as Promise<void>;
+  }
+
   /** Loads a thread's newest replies ahead of opening it (when its summary is hovered). */
   prefetchThread(roomId: string, rootEventId: string): Promise<void> {
     return runtime.call('WizardClient.prefetchThread', this, [

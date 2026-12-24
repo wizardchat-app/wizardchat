@@ -4,7 +4,9 @@ import android.content.Context
 import android.util.Log
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -20,6 +22,7 @@ import org.wizardchat.android.matrix.MessageNotifier
 import org.wizardchat.android.matrix.SessionClients
 import org.wizardchat.android.matrix.SessionStore
 import org.wizardchat.android.matrix.StoredSession
+import org.wizardchat.core.NotificationKind
 import org.wizardchat.core.PushedEvent
 import org.wizardchat.core.PusherConfig
 import org.wizardchat.core.SyncState
@@ -38,6 +41,7 @@ object Push {
     private const val RULES_VERSION = 2
 
     private val mutex = Mutex()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val registered
         get() = WizardApplication.instance.getSharedPreferences("push", Context.MODE_PRIVATE)
 
@@ -109,14 +113,30 @@ object Push {
         try {
             val client = SessionClients.restore(stored)
             when (val event = withTimeout(FETCH_TIMEOUT_MS) { client.pushedEvent(roomId, eventId) }) {
-                is PushedEvent.Message -> MessageNotifier.shared.show(event.notification, client)
+                is PushedEvent.Message -> {
+                    MessageNotifier.shared.show(event.notification, client)
+                    if (event.notification.kind != NotificationKind.invite) preload(stored, roomId, eventId)
+                }
                 is PushedEvent.Call -> withContext(Dispatchers.Main) { CallManager.shared.ringPushed(userId, event.call) }
                 null -> {}
             }
         } catch (_: Exception) {
             MessageNotifier.shared.showPlaceholder(userId, roomId, eventId)
+            preload(stored, roomId, eventId)
         }
         clearRead(stored, except = roomId)
+    }
+
+    // Pushes are handled one at a time, so this mustn't hold up the next one
+    private fun preload(stored: StoredSession, roomId: String, eventId: String) {
+        scope.launch {
+            try {
+                SessionClients.restore(stored).preloadRoom(roomId, eventId)
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                Log.w(TAG, "couldn't load the pushed message ahead", error)
+            }
+        }
     }
 
     private suspend fun clearRead(stored: StoredSession, except: String?) {

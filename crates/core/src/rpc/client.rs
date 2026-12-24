@@ -246,6 +246,16 @@ rpc_methods! {
             Ok(Handle::new(this.timeline_of(&room_id, kind.into()).await?))
         }
 
+        /// Loads a tapped notification's message into its room, waiting a few seconds at most.
+        call fn catchUpRoom(room_id: String, event_id: String) -> () {
+            this.catch_up_room(&room_id, &event_id).await
+        }
+
+        /// Loads a pushed message into its room ahead of opening its notification.
+        call fn preloadRoom(room_id: String, event_id: String) -> () {
+            this.preload_room(&room_id, &event_id).await
+        }
+
         /// Loads a thread's newest replies ahead of opening it (when its summary is hovered).
         call fn prefetchThread(room_id: String, root_event_id: String) -> () {
             this.prefetch_thread(&room_id, &root_event_id).await

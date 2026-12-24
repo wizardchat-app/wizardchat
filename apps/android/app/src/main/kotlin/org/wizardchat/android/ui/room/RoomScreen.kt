@@ -398,6 +398,7 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
 
     suspend fun jump(eventId: String) {
         timeline.start()
+        if (notifier.opensAtMention(room.id)) timeline.goLive()
         val found = timeline.loadUntil(eventId)
         val entry = timeline.entries.firstOrNull { e -> e.eventId == eventId || e.galleryItems.any { it.eventId == eventId } }
         if (!found || entry == null) {
@@ -2135,7 +2136,7 @@ private fun MessageMenu(entry: ChatEntry, link: String?, actions: MessageActions
                 }
             }
             if (actions != null && eventId != null) {
-                item(tr("common.copyLink"), "link-simple") {
+                item(tr("timeline.copyMessageLink"), "link-simple") {
                     copyToClipboard(RoomLinks.eventLink(actions.roomId, eventId, entry.sender), L10n.format("timeline.linkCopied"))
                 }
                 val forward = actions.forward

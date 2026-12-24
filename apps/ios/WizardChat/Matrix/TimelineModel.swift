@@ -303,6 +303,7 @@ final class TimelineModel: ObservableObject {
     }
 
     func start() async {
+        await AppServices.notifier.catchUp(client, roomId: roomId)
         guard !started else { return }
         started = true
         Task { await loadPinned() }
@@ -313,6 +314,7 @@ final class TimelineModel: ObservableObject {
             self.timeline = timeline
             try? await timeline.setDisplay(display: display)
             if kind == .unread {
+                if AppServices.notifier.opensAtMention(roomId) { try? await timeline.goLive() }
                 subscriptions.append(timeline.watchShown { [weak self] update in
                     MainActor.assumeIsolated {
                         guard let self else { return }

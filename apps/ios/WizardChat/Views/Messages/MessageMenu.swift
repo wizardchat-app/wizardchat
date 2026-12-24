@@ -270,7 +270,7 @@ struct MessageMenuOverlay: View {
         }
         if let eventId = entry.eventId {
             let link = RoomLinks.eventLink(roomId: actions.roomId, eventId: eventId, sender: entry.sender)
-            middle.append(.init(title: String(localized: "common.copyLink"), icon: "ph-link-simple-regular") {
+            middle.append(.init(title: String(localized: "timeline.copyMessageLink"), icon: "ph-link-simple-regular") {
                 copyToClipboard(link, message: String(localized: "timeline.linkCopied"))
             })
             if let forward = actions.forward, entry.isForwardable {

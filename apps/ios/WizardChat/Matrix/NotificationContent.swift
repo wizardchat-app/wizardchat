@@ -103,6 +103,7 @@ enum NotificationContent {
         if let userId { info["userId"] = userId }
         if let threadId = notification.threadId { info["threadId"] = threadId }
         if notification.kind == .invite { info["invite"] = "1" }
+        if notification.highlight { info["mention"] = "1" }
         content.userInfo = info
         if notification.highlight { content.interruptionLevel = .timeSensitive }
     }

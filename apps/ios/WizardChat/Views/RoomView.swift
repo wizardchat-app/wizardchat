@@ -683,6 +683,7 @@ struct RoomView: View {
 
     private func jump(to eventId: String, _ proxy: ScrollViewProxy) async {
         await timeline.start()
+        if notifier.opensAtMention(room.id) { await timeline.goLive() }
         guard await timeline.loadUntil(eventId: eventId),
               let entry = timeline.entries.first(where: { $0.eventId == eventId || $0.galleryItems.contains { $0.eventId == eventId } })
         else {

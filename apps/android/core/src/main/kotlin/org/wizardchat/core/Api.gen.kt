@@ -2627,6 +2627,16 @@ class WizardClient(handle: Long, props: JsonObject) : Remote(handle, props) {
     suspend fun timelineOf(roomId: String, kind: TimelineKind): RoomTimeline =
         Runtime.call("WizardClient.timelineOf", handle, listOf(Arg.value<String>(roomId), Arg.value<TimelineKind>(kind)))
 
+    /** Loads a tapped notification's message into its room, waiting a few seconds at most. */
+    suspend fun catchUpRoom(roomId: String, eventId: String) {
+        Runtime.callUnit("WizardClient.catchUpRoom", handle, listOf(Arg.value<String>(roomId), Arg.value<String>(eventId)))
+    }
+
+    /** Loads a pushed message into its room ahead of opening its notification. */
+    suspend fun preloadRoom(roomId: String, eventId: String) {
+        Runtime.callUnit("WizardClient.preloadRoom", handle, listOf(Arg.value<String>(roomId), Arg.value<String>(eventId)))
+    }
+
     /** Loads a thread's newest replies ahead of opening it (when its summary is hovered). */
     suspend fun prefetchThread(roomId: String, rootEventId: String) {
         Runtime.callUnit("WizardClient.prefetchThread", handle, listOf(Arg.value<String>(roomId), Arg.value<String>(rootEventId)))
