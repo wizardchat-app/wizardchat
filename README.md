@@ -34,14 +34,20 @@ macOS and Linux, and as a native app for iOS and Android. All apps share one Rus
 | Platform              | Get it                                                                                               |
 | --------------------- | ---------------------------------------------------------------------------------------------------- |
 | Web                   | [![Open in your browser][b-web]][web]                                                                |
-| Windows, macOS, Linux | [![Download][b-desktop]][desktop]                                                                    |
+| Windows, macOS, Linux | [![Download][b-desktop]][desktop] [![Flathub][b-flathub]][flathub]                                   |
 | Android               | [![Google Play][b-play]][play] [![F-Droid][b-fdroid]][fdroid] [![Obtainium][b-obtainium]][obtainium] |
 | iOS                   | [![TestFlight beta][b-ios]][ios-beta]                                                                |
 
 ### Desktop
 
 Download the installer for your system from [wizardchat.org][desktop]: Windows, macOS (Apple Silicon or Intel) and Linux
-(`.deb`, `.rpm` or Flatpak bundle; `.deb`, `.rpm` and tarball for arm64 are on the [releases page][releases]). Arch and Gentoo users can also install a [community package](#community-packages).
+(`.deb`, `.rpm`, Arch package or tarball; `.deb`, `.rpm` and tarball for arm64 are on the [releases page][releases]). Arch and Gentoo users can also install a [community package](#community-packages).
+
+On Linux, you can also get it from [Flathub][flathub], for x86_64 and arm64:
+
+```sh
+flatpak install flathub org.wizardchat.WizardChat
+```
 
 ### Android
 
@@ -139,6 +145,7 @@ arrive there:
 
 [web]: https://app.wizardchat.org
 [desktop]: https://wizardchat.org
+[flathub]: https://flathub.org/apps/org.wizardchat.WizardChat
 [fdroid]: https://fdroid.wizardchat.org/repo
 [ios-beta]: https://wizardchat.org/ios-beta/
 [releases]: https://gitlab.com/wizardchat/wizardchat/-/releases
@@ -148,6 +155,7 @@ arrive there:
 [obtainium-next-firebase]: https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22org.wizardchat.android%22%2C%22url%22%3A%22https%3A%2F%2Fgitlab.com%2Fwizardchat%2Fwizardchat%22%2C%22author%22%3A%22WizardChat%22%2C%22name%22%3A%22WizardChat%20Next%22%2C%22preferredApkIndex%22%3A0%2C%22additionalSettings%22%3A%22%7B%5C%22about%5C%22%3A%5C%22A%20Matrix%20chat%20app%20for%20communities%5C%22%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22_arm64%5C%5C%5C%5C.apk%24%5C%22%2C%5C%22fallbackToOlderReleases%5C%22%3Atrue%2C%5C%22includePrereleases%5C%22%3Atrue%7D%22%2C%22overrideSource%22%3A%22GitLab%22%7D
 [b-web]: https://img.shields.io/badge/Web-5865F2?style=for-the-badge&logo=firefoxbrowser&logoColor=white
 [b-desktop]: https://img.shields.io/badge/Desktop-0078D6?style=for-the-badge&logo=tauri&logoColor=white
+[b-flathub]: https://img.shields.io/badge/Flathub-000000?style=for-the-badge&logo=flathub&logoColor=white
 [play]: https://play.google.com/store/apps/details?id=org.wizardchat.android
 [play-testing]: https://play.google.com/apps/testing/org.wizardchat.android
 [b-play]: https://img.shields.io/badge/Google_Play-414141?style=for-the-badge&logo=googleplay&logoColor=white

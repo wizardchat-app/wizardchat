@@ -2053,7 +2053,7 @@
     "deb": ".deb",
     "rpm": ".rpm",
     "arch": "Arch-Paket",
-    "flatpak": "Flatpak",
+    "flathub": "Flathub",
     "tarball": ".tar.gz",
     "androidNote": "Hol dir WizardChat auf Google Play.",
     "googlePlay": "Jetzt bei Google Play",

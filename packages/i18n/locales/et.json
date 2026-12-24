@@ -1868,7 +1868,7 @@
     "deb": ".deb",
     "rpm": ".rpm",
     "arch": "",
-    "flatpak": "Flatpak",
+    "flathub": "Flathub",
     "tarball": ".tar.gz",
     "androidNote": "Laadi WizardChat Google Play rakendustepoest.",
     "googlePlay": "Laadi Google Play rakendustepoest",

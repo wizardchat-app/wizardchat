@@ -2017,7 +2017,7 @@
     "deb": ".deb",
     "rpm": ".rpm",
     "arch": "Пакунок Arch",
-    "flatpak": "Flatpak",
+    "flathub": "Flathub",
     "tarball": ".tar.gz",
     "androidNote": "Установіть WizardChat із Google Play.",
     "googlePlay": "Доступно в Google Play",

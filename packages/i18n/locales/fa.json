@@ -1865,7 +1865,7 @@
     "deb": ".deb",
     "rpm": ".rpm",
     "arch": "بستهٔ Arch",
-    "flatpak": "Flatpak",
+    "flathub": "Flathub",
     "tarball": ".tar.gz",
     "androidNote": "WizardChat را از Google Play دریافت کنید.",
     "googlePlay": "دریافت از Google Play",

@@ -54,7 +54,9 @@ with the GitLab release. A next release:
   package copies it into `/usr` and the Flatpak copies it into `/app` as is. The manifest has one source per arch (`only-arches`): `package-linux.mjs` fills in the url and sha256 of the
   tarball it built, which that arch's Flatpak is built from, and `publish-desktop.mjs` fills in the arm64 one before
   publishing the manifest with the release as the one for Flathub. Both sources' `x-checker-data` follow the stable
-  update feed, so Flathub's bot opens a pull request for every stable release
+  update feed, so Flathub's bot opens a pull request for every stable release in
+  [flathub/org.wizardchat.WizardChat](https://github.com/flathub/org.wizardchat.WizardChat). Stable releases reach users
+  through Flathub, which also updates them; the bundle is for next releases and for testing
 - builds two signed Android APKs (arm64) and lists them with the installers, for people who don't use Google Play: the
   `gplay` flavor (`WizardChat_<version>_arm64.apk`) and the `fdroid` flavor without Google code
   (`WizardChat_<version>_arm64_foss.apk`). Both also go to a fixed link per channel

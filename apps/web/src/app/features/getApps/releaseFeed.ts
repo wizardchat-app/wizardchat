@@ -7,12 +7,12 @@ const FEED_URL =
 export const RELEASES_URL = `${GITLAB_URL}/-/releases`;
 export const GOOGLE_PLAY_URL =
   'https://play.google.com/store/apps/details?id=org.wizardchat.android';
+export const FLATHUB_URL = 'https://flathub.org/apps/org.wizardchat.WizardChat';
 export const WEB_APP_URL = 'https://app.wizardchat.org';
 export const ANDROID_OPTIONS_URL = `${GITLAB_URL}#android`;
 export const IOS_BETA_URL = 'https://wizardchat.org/ios-beta/';
 
-export type DesktopAsset =
-  'windows' | 'mac-arm' | 'mac-intel' | 'deb' | 'rpm' | 'arch' | 'flatpak' | 'tarball';
+export type DesktopAsset = 'windows' | 'mac-arm' | 'mac-intel' | 'deb' | 'rpm' | 'arch' | 'tarball';
 
 export interface ReleaseAssets {
   version: string;
@@ -40,7 +40,6 @@ function assetsFrom(feed: Feed): ReleaseAssets {
       deb: url('linux-x86_64-deb') ?? RELEASES_URL,
       rpm: url('linux-x86_64-rpm') ?? RELEASES_URL,
       arch: `${dir}wizardchat-bin-${v.replace(/-/g, '_')}-1-x86_64.pkg.tar.zst`,
-      flatpak: `${dir}wizardchat-${v}-linux-x86_64.flatpak`,
       tarball: `${dir}wizardchat-${v}-linux-x86_64.tar.gz`,
     },
   };

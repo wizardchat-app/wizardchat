@@ -18,6 +18,7 @@ import { getAppsOpenAtom } from '@/app/store/atoms';
 import { isDesktop } from '@/bridge/desktop';
 import { displayVersion } from '@/util/versionCheck';
 import {
+  FLATHUB_URL,
   IOS_BETA_URL,
   RELEASES_URL,
   WEB_APP_URL,
@@ -30,10 +31,7 @@ import { GooglePlayBadge } from './GooglePlayBadge';
 import { WithoutGoogleLink } from './WithoutGoogleLink';
 import * as css from './GetAppsModal.css';
 
-interface Variant {
-  asset: DesktopAsset;
-  labelKey: string;
-}
+type Variant = { labelKey: string } & ({ asset: DesktopAsset } | { href: string });
 
 const DESKTOP: {
   platform: DesktopPlatform;
@@ -64,7 +62,7 @@ const DESKTOP: {
       { asset: 'deb', labelKey: 'getApps.deb' },
       { asset: 'rpm', labelKey: 'getApps.rpm' },
       { asset: 'arch', labelKey: 'getApps.arch' },
-      { asset: 'flatpak', labelKey: 'getApps.flatpak' },
+      { href: FLATHUB_URL, labelKey: 'getApps.flathub' },
       { asset: 'tarball', labelKey: 'getApps.tarball' },
     ],
   },
@@ -97,7 +95,7 @@ function DownloadButton({
   primary,
 }: {
   variants: Variant[];
-  link: (asset: DesktopAsset) => string;
+  link: (variant: Variant) => string;
   primary: boolean;
 }) {
   const { t } = useTranslation();
@@ -106,7 +104,7 @@ function DownloadButton({
 
   if (variants.length === 1) {
     return (
-      <ExternalButton href={link(variants[0].asset)} primary={primary}>
+      <ExternalButton href={link(variants[0])} primary={primary}>
         <DownloadSimpleIcon size={16} />
         {t('common.download')}
       </ExternalButton>
@@ -137,17 +135,17 @@ function DownloadButton({
         dense
       >
         <div className={css.menu}>
-          {variants.map(({ asset, labelKey }) => (
+          {variants.map((variant) => (
             <a
-              key={asset}
+              key={variant.labelKey}
               role="menuitem"
-              href={link(asset)}
+              href={link(variant)}
               target="_blank"
               rel="noopener noreferrer"
               className={css.menuItem}
               onClick={() => setOpen(false)}
             >
-              {t(labelKey)}
+              {t(variant.labelKey)}
             </a>
           ))}
         </div>
@@ -161,7 +159,8 @@ function DesktopSection() {
   const [open] = useAtom(getAppsOpenAtom);
   const { data } = useReleaseAssets(open);
   const current = detectDesktopPlatform();
-  const link = (asset: DesktopAsset) => data?.links[asset] ?? RELEASES_URL;
+  const link = (variant: Variant) =>
+    'href' in variant ? variant.href : (data?.links[variant.asset] ?? RELEASES_URL);
   const desktop = [...DESKTOP].sort(
     (a, b) => Number(b.platform === current) - Number(a.platform === current)
   );

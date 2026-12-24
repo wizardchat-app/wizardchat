@@ -1988,7 +1988,7 @@
     "deb": ".deb",
     "rpm": ".rpm",
     "arch": "Пакет для Arch",
-    "flatpak": "Flatpak",
+    "flathub": "Flathub",
     "tarball": ".tar.gz",
     "androidNote": "Скачайте WizardChat в Google Play.",
     "googlePlay": "Скачать в Google Play",
