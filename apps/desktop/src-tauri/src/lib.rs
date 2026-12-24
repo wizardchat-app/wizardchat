@@ -112,10 +112,16 @@ fn hide_on_close<R: Runtime>(window: &tauri::Window<R>, event: &tauri::WindowEve
 }
 
 #[cfg(target_os = "linux")]
-fn sandbox_args() -> Vec<(String, Option<String>)> {
+fn chromium_args() -> Vec<(String, Option<String>)> {
     use std::os::unix::fs::MetadataExt;
     if std::path::Path::new("/.flatpak-info").exists() {
-        return vec![("--no-sandbox".into(), None)];
+        return vec![
+            ("--no-sandbox".into(), None),
+            (
+                "--enable-features".into(),
+                Some("WebRtcPipeWireCamera".into()),
+            ),
+        ];
     }
     let helper = std::env::current_exe()
         .ok()
@@ -196,7 +202,7 @@ fn start_cef() -> bool {
             .map(String::from)
             .into(),
         deep_link_schemes: vec!["org.wizardchat.desktop".into()],
-        command_line_args: sandbox_args(),
+        command_line_args: chromium_args(),
         linux_windowing: if wayland {
             LinuxWindowing::Wayland
         } else {
