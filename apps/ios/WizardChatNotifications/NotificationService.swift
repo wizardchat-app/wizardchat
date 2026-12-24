@@ -38,6 +38,7 @@ final class NotificationService: UNNotificationServiceExtension {
         let accounts = AppGroup.isShared ? SessionStore.all() : []
         if Self.canDrop, let userId, !accounts.isEmpty, !accounts.contains(where: { $0.session.userId == userId }) {
             Self.log("push dropped: its account isn't signed in here")
+            if let eventId { EmptyNotifications.dropped(eventId: eventId, userId: userId) }
             finish(UNMutableNotificationContent())
             return
         }
@@ -49,7 +50,7 @@ final class NotificationService: UNNotificationServiceExtension {
                 }
                 await stores.close()
                 if Self.canDrop {
-                    await self?.drop(reason: "count only", unread: unread, userId: userId)
+                    await self?.drop(nil, reason: "count only", unread: unread, userId: userId)
                 } else {
                     self?.finish(fallback)
                 }
@@ -73,7 +74,7 @@ final class NotificationService: UNNotificationServiceExtension {
                         Self.log("ring \(eventId) handed to CallKit")
                         await closing.value
                         if Self.canDrop {
-                            await self?.drop(reason: "ringing", unread: unread, userId: call.userId)
+                            await self?.drop(eventId, reason: "ringing", unread: unread, userId: call.userId)
                         } else {
                             self?.finish(Self.quiet(fallback))
                         }
@@ -87,7 +88,7 @@ final class NotificationService: UNNotificationServiceExtension {
                 self?.finish(Self.callContent(call.call, userId: call.userId, ringing: true, unread: unread))
             case .skip(let reason):
                 if Self.canDrop {
-                    await self?.drop(reason: reason, unread: unread, userId: userId)
+                    await self?.drop(eventId, reason: reason, unread: unread, userId: userId)
                 } else {
                     Self.log("push \(eventId) shown quietly, filtering isn't in effect: \(reason)")
                     self?.finish(Self.quiet(fallback))
@@ -120,8 +121,9 @@ final class NotificationService: UNNotificationServiceExtension {
         case skip(String)
     }
 
-    private func drop(reason: String, unread: Int?, userId: String?) async {
+    private func drop(_ eventId: String?, reason: String, unread: Int?, userId: String?) async {
         Self.log("push dropped: \(reason)")
+        if let eventId { EmptyNotifications.dropped(eventId: eventId, userId: userId) }
         if let unread {
             try? await UNUserNotificationCenter.current()
                 .setBadgeCount(userId.map { Badge.set(unread, for: $0) } ?? unread)
@@ -157,6 +159,7 @@ final class NotificationService: UNNotificationServiceExtension {
     }
 
     private static let quietKey = "quiet"
+    private static let readCheckWait = Duration.seconds(1)
 
     private static func quiet(_ content: UNNotificationContent) -> UNNotificationContent {
         let quiet = (content.mutableCopy() as? UNMutableNotificationContent) ?? UNMutableNotificationContent()
@@ -195,12 +198,15 @@ final class NotificationService: UNNotificationServiceExtension {
             let others = Set(mine.compactMap { $0.request.content.userInfo["roomId"] as? String }).subtracting([roomId])
             // One request for both: APNs holds low-priority pushes, so this room may have been read by the time
             // this one arrives, and the other delivered rooms may have been read since
-            // Not async let: leaving the scope would wait for it, and a ring mustn't
-            let read = Task { try? await client.readRooms(roomIds: [roomId] + Array(others)) }
+            // Nothing waits for the request itself: it can't be cancelled, and it often takes seconds or fails
+            let (reads, answer) = AsyncStream<[String]?>.makeStream()
+            Task {
+                answer.yield((try? await client.readRooms(roomIds: [roomId] + Array(others))) ?? [])
+                answer.finish()
+            }
             let notification: WizardChatCore.Notification?
             switch try await client.pushedEvent(roomId: roomId, eventId: eventId) {
             case .call(let pushed):
-                read.cancel()
                 return pushed.call.ring
                     ? .ring(PushedCall(userId: ownUserId, call: pushed.call))
                     : .show(callContent(pushed.call, userId: ownUserId, ringing: false, unread: unread))
@@ -209,7 +215,15 @@ final class NotificationService: UNNotificationServiceExtension {
             }
             var content: UNNotificationContent?
             if let notification { content = await build(notification, client: client, userId: ownUserId, unread: unread) }
-            let readRooms = Set(await read.value ?? [])
+            let limit = Task {
+                try await Task.sleep(for: readCheckWait)
+                answer.yield(nil)
+                answer.finish()
+            }
+            let answered = await reads.first { _ in true } ?? nil
+            limit.cancel()
+            if answered == nil { log("push \(eventId) didn't wait for the read check") }
+            let readRooms = Set(answered ?? [])
             let stale = mine
                 .filter { readRooms.contains($0.request.content.userInfo["roomId"] as? String ?? "") }
                 .map(\.request.identifier)

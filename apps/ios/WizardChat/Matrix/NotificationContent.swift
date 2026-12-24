@@ -6,16 +6,53 @@ import UserNotifications
 import WizardChatCore
 
 enum EmptyNotifications {
-    // Dropped pushes should never show, but if iOS shows one anyway it has no title or text
+    private static let droppedKey = "droppedPushes"
+    private static let unhandledKey = "unhandledPushes"
+
+    static func dropped(eventId: String, userId: String?) {
+        _ = remember("\(userId ?? "")|\(eventId)", key: droppedKey)
+    }
+
+    // Dropped pushes should never show. If iOS shows one anyway, it's either blank or still has the push's own
+    // payload, which the extension replaces in everything it shows itself
     static func remove() async {
         let center = UNUserNotificationCenter.current()
-        let ids = await center.deliveredNotifications()
-            .filter { $0.request.content.title.isEmpty && $0.request.content.subtitle.isEmpty
-                && $0.request.content.body.isEmpty }
-            .map(\.request.identifier)
-        guard !ids.isEmpty else { return }
-        center.removeDeliveredNotifications(withIdentifiers: ids)
-        Runtime.log("notifications", "removed \(ids.count) empty notifications", warning: true)
+        let dropped = Set(UserDefaults(suiteName: AppGroup.id)?.stringArray(forKey: droppedKey) ?? [])
+        var blank: [String] = []
+        var shown: [String] = []
+        for request in await center.deliveredNotifications().map(\.request) {
+            let content = request.content
+            if content.title.isEmpty && content.subtitle.isEmpty && content.body.isEmpty {
+                blank.append(request.identifier)
+            } else if let userId = content.userInfo["user_id"] as? String {
+                guard let eventId = content.userInfo["event_id"] as? String else {
+                    shown.append(request.identifier)
+                    continue
+                }
+                let push = "\(userId)|\(eventId)"
+                if dropped.contains(push) {
+                    shown.append(request.identifier)
+                } else if remember(push, key: unhandledKey) {
+                    // Stays: it may be the only sign of a message
+                    Runtime.log("notifications", "iOS showed push \(eventId) without the extension", warning: true)
+                }
+            }
+        }
+        if !blank.isEmpty {
+            Runtime.log("notifications", "removed \(blank.count) empty notifications", warning: true)
+        }
+        if !shown.isEmpty {
+            Runtime.log("notifications", "removed \(shown.count) dropped pushes iOS showed anyway", warning: true)
+        }
+        if !(blank + shown).isEmpty { center.removeDeliveredNotifications(withIdentifiers: blank + shown) }
+    }
+
+    private static func remember(_ push: String, key: String) -> Bool {
+        let defaults = UserDefaults(suiteName: AppGroup.id)
+        let known = defaults?.stringArray(forKey: key) ?? []
+        guard !known.contains(push) else { return false }
+        defaults?.set(Array((known + [push]).suffix(200)), forKey: key)
+        return true
     }
 }
 
