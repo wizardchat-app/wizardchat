@@ -5,6 +5,7 @@ import android.Manifest
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -287,12 +288,14 @@ fun ComposerView(
     val navBottom = WindowInsets.navigationBars.getBottom(density)
     val imeTarget = WindowInsets.imeAnimationTarget.getBottom(density)
     val keyboardSettled by rememberUpdatedState(imeTarget > navBottom && imeBottom == imeTarget)
-    var keyboardHeight by remember { mutableIntStateOf(composerDefaults.getInt("keyboardHeight", 0)) }
-    LaunchedEffect(imeBottom, navBottom) {
+    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val keyboardHeightKey = if (landscape) "keyboardHeightLandscape" else "keyboardHeight"
+    var keyboardHeight by remember(landscape) { mutableIntStateOf(composerDefaults.getInt(keyboardHeightKey, 0)) }
+    LaunchedEffect(imeBottom, imeTarget, navBottom, landscape) {
         val height = imeBottom - navBottom
-        if (height > keyboardHeight) {
+        if (keyboardSettled && height != keyboardHeight) {
             keyboardHeight = height
-            composerDefaults.edit().putInt("keyboardHeight", height).apply()
+            composerDefaults.edit().putInt(keyboardHeightKey, height).apply()
         }
     }
     val keyboardUp by rememberUpdatedState(imeBottom > navBottom)
@@ -690,7 +693,7 @@ fun ComposerView(
         }
     }
 
-    val pickerBase = if (keyboardHeight > 0) with(density) { keyboardHeight.toDp() } else 300.dp
+    val pickerBase = if (keyboardHeight > 0) with(density) { keyboardHeight.toDp() }.coerceAtLeast(MIN_PICKER_HEIGHT) else 300.dp
     val pickerMaxExtra = (LocalConfiguration.current.screenHeightDp.dp * 0.6f - pickerBase).coerceAtLeast(0.dp)
     Column(Modifier.fillMaxWidth()) {
         Column(
@@ -1040,6 +1043,7 @@ private suspend fun thumbnail(data: ByteArray): Bitmap? = withContext(Dispatcher
 }
 
 private val COMPOSER_HEIGHT = 48.dp
+private val MIN_PICKER_HEIGHT = 200.dp
 
 @Composable
 private fun Bubble(icon: String, label: String, iconSize: Dp = WZ.SizeIcon.md, onClick: () -> Unit) {
