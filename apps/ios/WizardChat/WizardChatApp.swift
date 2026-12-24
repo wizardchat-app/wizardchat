@@ -95,7 +95,7 @@ struct WizardChatApp: App {
                     await session.applyPresence(prefs.ownPresence(active: false))
                     work.end()
                 }
-                BackgroundSync.leave { calls.isInCall }
+                BackgroundSync.leave()
             case .active:
                 BackgroundSync.returnToApp()
                 Task {
@@ -216,11 +216,17 @@ private struct ThemedRoot<Content: View>: View {
 final class BackgroundWork {
     private var id = UIBackgroundTaskIdentifier.invalid
 
-    init(_ name: String, onExpire: (() -> Void)? = nil) {
+    init(_ name: String, onExpire: (() async -> Void)? = nil) {
         id = UIApplication.shared.beginBackgroundTask(withName: name) { [weak self] in
             MainActor.assumeIsolated {
-                onExpire?()
-                self?.end()
+                guard let onExpire else {
+                    self?.end()
+                    return
+                }
+                Task {
+                    await onExpire()
+                    self?.end()
+                }
             }
         }
     }

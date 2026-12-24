@@ -1991,6 +1991,19 @@ export class WizardClient extends Remote {
     return runtime.call('WizardClient.stopSync', this, []) as Promise<void>;
   }
 
+  /**
+   * Stops the sync and closes the stores until `resume`, before iOS suspends the app.
+   * `finishSending` first gives messages on their way out a few seconds.
+   */
+  pause(finishSending: boolean): Promise<void> {
+    return runtime.call('WizardClient.pause', this, [finishSending]) as Promise<void>;
+  }
+
+  /** Reopens the stores after `pause`; the sync has to be started again. */
+  resume(): Promise<void> {
+    return runtime.call('WizardClient.resume', this, []) as Promise<void>;
+  }
+
   /** Calls `listener` with the sync state now and on every change. */
   watchSyncState(listener: (value: SyncState) => void): Subscription {
     return runtime.watch('WizardClient.watchSyncState', this, [listener], Subscription);

@@ -129,44 +129,45 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
         let done = Unchecked(value: completionHandler)
         Task { @MainActor in
             defer { done.value() }
-            guard let roomId = info["roomId"] as? String else { return }
-            let current = roomList?.client.userId ?? SessionStore.active()?.session.userId
-            let userId = info["userId"] as? String
-            let otherAccount = userId.flatMap { $0 != current ? $0 : nil }
-            switch action {
-            case "reply":
-                guard let text = text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return }
-                if let otherAccount {
-                    await Self.withClient(otherAccount) { client in
-                        let timeline = try await client.timeline(roomId: roomId)
-                        try await timeline.sendText(body: text)
-                        try? await timeline.markAsRead(_private: self.prefs?.sendReadReceipts == false)
-                        try? await Task.sleep(for: .seconds(2))
+            await BackgroundSync.use("notification") {
+                guard let roomId = info["roomId"] as? String else { return }
+                let current = roomList?.client.userId ?? SessionStore.active()?.session.userId
+                let userId = info["userId"] as? String
+                let otherAccount = userId.flatMap { $0 != current ? $0 : nil }
+                switch action {
+                case "reply":
+                    guard let text = text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return }
+                    if let otherAccount {
+                        await Self.withClient(otherAccount) { client in
+                            let timeline = try await client.timeline(roomId: roomId)
+                            try await timeline.sendText(body: text)
+                            try? await timeline.markAsRead(_private: self.prefs?.sendReadReceipts == false)
+                        }
+                    } else {
+                        await reply(text, in: roomId)
                     }
-                } else {
-                    await reply(text, in: roomId)
-                }
-                if let userId { await Self.remove(userId: userId, roomId: roomId) }
-            case "markRead":
-                if let otherAccount {
-                    await Self.withClient(otherAccount) { client in
-                        try? await client.timeline(roomId: roomId).markAsRead(_private: self.prefs?.sendReadReceipts == false)
-                        try? await client.setMarkedUnread(roomId: roomId, unread: false)
+                    if let userId { await Self.remove(userId: userId, roomId: roomId) }
+                case "markRead":
+                    if let otherAccount {
+                        await Self.withClient(otherAccount) { client in
+                            try? await client.timeline(roomId: roomId).markAsRead(_private: self.prefs?.sendReadReceipts == false)
+                            try? await client.setMarkedUnread(roomId: roomId, unread: false)
+                        }
+                    } else if let room = await room(roomId) {
+                        await roomList?.setRead(room, read: true)
                     }
-                } else if let room = await room(roomId) {
-                    await roomList?.setRead(room, read: true)
+                    if let userId {
+                        await Self.remove(userId: userId, roomId: roomId)
+                    } else {
+                        center.removeDeliveredNotifications(withIdentifiers: [identifier])
+                    }
+                default:
+                    if let otherAccount { accountToOpen = otherAccount }
+                    threadToOpen = info["threadId"] as? String
+                    inviteToOpen = info["invite"] != nil
+                    if threadToOpen == nil, let eventId = info["eventId"] as? String { eventToFocus = (roomId, eventId) }
+                    roomToOpen = roomId
                 }
-                if let userId {
-                    await Self.remove(userId: userId, roomId: roomId)
-                } else {
-                    center.removeDeliveredNotifications(withIdentifiers: [identifier])
-                }
-            default:
-                if let otherAccount { accountToOpen = otherAccount }
-                threadToOpen = info["threadId"] as? String
-                inviteToOpen = info["invite"] != nil
-                if threadToOpen == nil, let eventId = info["eventId"] as? String { eventToFocus = (roomId, eventId) }
-                roomToOpen = roomId
             }
         }
     }
@@ -174,16 +175,16 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
     private static func withClient(_ userId: String, _ body: (WizardClient) async throws -> Void) async {
         guard let stored = SessionStore.all().first(where: { $0.session.userId == userId }) else { return }
         do {
-            let client = try await WizardClient.restore(session: stored.session,
-                                                        store: stored.store(process: SessionStore.pushProcess))
-            let saving = client.watchSession { event in
-                guard case .refreshed(let refreshed) = event,
-                      var latest = SessionStore.all().first(where: { $0.session.userId == userId }) else { return }
-                latest.session = refreshed.session
-                SessionStore.save(latest)
+            try await stored.withClient { client in
+                let saving = client.watchSession { event in
+                    guard case .refreshed(let refreshed) = event,
+                          var latest = SessionStore.all().first(where: { $0.session.userId == userId }) else { return }
+                    latest.session = refreshed.session
+                    SessionStore.save(latest)
+                }
+                defer { saving.cancel() }
+                try await body(client)
             }
-            defer { saving.cancel() }
-            try await body(client)
         } catch {
             Push.log.error("couldn't act on the notification for \(userId, privacy: .private): \(error)")
         }
@@ -201,8 +202,6 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
         guard await room(roomId) != nil, let timeline = try? await roomList?.client.timeline(roomId: roomId) else { return }
         try? await timeline.sendText(body: text)
         try? await timeline.markAsRead(_private: prefs?.sendReadReceipts == false)
-        // Give the send queue a moment before iOS suspends the app again.
-        try? await Task.sleep(for: .seconds(2))
     }
 
     static func removeDelivered(userId: String) {

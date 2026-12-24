@@ -11,7 +11,9 @@ enum ShareSender {
         guard !busy else { return }
         busy = true
         defer { busy = false }
-        for item in ShareInbox.pending() {
+        let pending = ShareInbox.pending()
+        if !pending.isEmpty { await BackgroundSync.openStores() }
+        for item in pending {
             let rooms = item.targets.compactMap { roomList.room(id: $0) }
             guard !rooms.isEmpty else { continue }
             if rooms.count == 1 { openRoom(rooms[0].id, notifier: notifier) }

@@ -21,6 +21,19 @@ struct StoredSession: Codable {
                     pushRoom: pushRoom)
     }
 
+    /// A client next to the one the app has open; its stores are closed when `body` is done
+    func withClient<T>(_ body: (WizardClient) async throws -> T) async throws -> T {
+        let client = try await WizardClient.restore(session: session, store: store(process: SessionStore.pushProcess))
+        do {
+            let result = try await body(client)
+            try? await client.pause(finishSending: true)
+            return result
+        } catch {
+            try? await client.pause(finishSending: false)
+            throw error
+        }
+    }
+
     static func newStore() -> (folder: String, config: StoreConfig) {
         var bytes = [UInt8](repeating: 0, count: 32)
         _ = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)

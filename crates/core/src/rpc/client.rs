@@ -60,6 +60,17 @@ rpc_methods! {
             Ok(())
         }
 
+        /// Stops the sync and closes the stores until `resume`, before iOS suspends the app.
+        /// `finishSending` first gives messages on their way out a few seconds.
+        call fn pause(finish_sending: bool) -> () {
+            this.pause(finish_sending).await
+        }
+
+        /// Reopens the stores after `pause`; the sync has to be started again.
+        call fn resume() -> () {
+            this.resume().await
+        }
+
         /// Calls `listener` with the sync state now and on every change.
         watch fn watchSyncState(listener: Listener<SyncState>) -> Subscription {
             let client = this.clone();

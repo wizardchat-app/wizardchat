@@ -33,7 +33,9 @@ pub(crate) fn watch_send_errors(client: Client) {
             let error = match error {
                 Ok(error) => error,
                 Err(RecvError::Lagged(_)) => {
-                    client.send_queue().set_enabled(true).await;
+                    if client.send_queue().is_enabled() {
+                        client.send_queue().set_enabled(true).await;
+                    }
                     continue;
                 }
                 Err(RecvError::Closed) => break,
@@ -59,7 +61,10 @@ pub(crate) fn watch_send_errors(client: Client) {
             entry.0 += 1;
             spawn(async move {
                 sleep(Duration::from_secs(delay)).await;
-                room.send_queue().set_enabled(true);
+                // Off for all rooms while the stores are closed; resuming turns them back on
+                if room.client().send_queue().is_enabled() {
+                    room.send_queue().set_enabled(true);
+                }
             });
         }
     });

@@ -2495,6 +2495,19 @@ class WizardClient(handle: Long, props: JsonObject) : Remote(handle, props) {
         Runtime.callUnit("WizardClient.stopSync", handle, listOf())
     }
 
+    /**
+     * Stops the sync and closes the stores until `resume`, before iOS suspends the app.
+     * `finishSending` first gives messages on their way out a few seconds.
+     */
+    suspend fun pause(finishSending: Boolean) {
+        Runtime.callUnit("WizardClient.pause", handle, listOf(Arg.value<Boolean>(finishSending)))
+    }
+
+    /** Reopens the stores after `pause`; the sync has to be started again. */
+    suspend fun resume() {
+        Runtime.callUnit("WizardClient.resume", handle, listOf())
+    }
+
     /** Calls `listener` with the sync state now and on every change. */
     fun watchSyncState(listener: (SyncState) -> Unit): Subscription =
         Runtime.watch("WizardClient.watchSyncState", handle, listOf(Arg.listener<SyncState>(listener)), ::Subscription)

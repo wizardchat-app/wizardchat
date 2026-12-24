@@ -57,6 +57,10 @@ final class MatrixSession: ObservableObject {
     }
 
     func restore() async {
+        await BackgroundSync.use("restore") { await restoreStored() }
+    }
+
+    private func restoreStored() async {
         // The screen and a background refresh can both ask; only restore once
         guard client == nil, !isRestoring else {
             while isRestoring { try? await Task.sleep(for: .milliseconds(100)) }
@@ -200,16 +204,9 @@ final class MatrixSession: ObservableObject {
         SessionStore.removeStore(pending.folder)
     }
 
-    /// Leaving the app (after `BackgroundSync` kept it going a little longer): stop syncing so coming back
-    /// starts a fresh connection (iOS freezes the app and its open connection goes stale). Calls keep syncing,
-    /// they need room events.
-    func pauseSync(keepRunning: Bool) async {
-        guard !keepRunning, let client, syncState == .running else { return }
-        try? await client.stopSync()
-    }
-
     func resumeSync() async {
-        guard let client, syncState != .running else { return }
+        guard let client else { return }
+        await BackgroundSync.openStores()
         await adoptRefreshedSession(client)
         try? await client.startSync()
     }
@@ -223,7 +220,6 @@ final class MatrixSession: ObservableObject {
     }
 
     init() {
-        BackgroundSync.session = self
         pathMonitor.pathUpdateHandler = { [weak self] path in
             Task { @MainActor in self?.networkChanged(path.status == .satisfied) }
         }
@@ -400,7 +396,7 @@ final class MatrixSession: ObservableObject {
         needsEncryptionSetup = false
         needsVerification = false
         syncState = .idle
-        try? await client?.stopSync()
+        try? await client?.pause(finishSending: false)
     }
 
     private func start(_ client: WizardClient, stored: StoredSession) {
@@ -413,7 +409,7 @@ final class MatrixSession: ObservableObject {
         media = MediaLoader(client: client)
         Push.activeClient = client
         Push.start()
-        Task { await Push.registerAll() }
+        Task { await BackgroundSync.use("register-push") { await Push.registerAll() } }
         Task { try? await client.ensureDeviceName(name: Self.deviceName) }
         subscriptions = [
             client.watchSession { [weak self] event in

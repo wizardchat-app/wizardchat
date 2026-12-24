@@ -53,6 +53,7 @@ mod soundboard;
 mod space_sections;
 mod spaces;
 pub(crate) mod spoilers;
+mod store_pause;
 mod synced_data;
 mod synced_settings;
 mod timeline;

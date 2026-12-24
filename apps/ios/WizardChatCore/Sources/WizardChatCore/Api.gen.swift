@@ -3798,6 +3798,17 @@ public final class WizardClient: Remote, @unchecked Sendable {
         _ = try await call("WizardClient.stopSync", []) as Empty
     }
 
+    /// Stops the sync and closes the stores until `resume`, before iOS suspends the app.
+    /// `finishSending` first gives messages on their way out a few seconds.
+    public func pause(finishSending: Bool) async throws {
+        _ = try await call("WizardClient.pause", [.value(finishSending)]) as Empty
+    }
+
+    /// Reopens the stores after `pause`; the sync has to be started again.
+    public func resume() async throws {
+        _ = try await call("WizardClient.resume", []) as Empty
+    }
+
     /// Calls `listener` with the sync state now and on every change.
     @discardableResult
     public func watchSyncState(listener: @escaping @Sendable (SyncState) -> Void) -> Subscription {

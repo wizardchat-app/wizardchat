@@ -31,7 +31,7 @@ enum Push {
     static func received(token data: Data) {
         token = data.base64EncodedString()
         log.info("got a push token")
-        Task { await registerAll() }
+        Task { await BackgroundSync.use("register-push") { await registerAll() } }
     }
 
     static func registerAll() async {
@@ -59,35 +59,40 @@ enum Push {
         guard previous != current || active != nil else { return }
         if active == nil, SessionStore.active()?.session.userId == userId { return }
         do {
-            let client: WizardClient
             if let active {
-                client = active
+                try await register(active, userId: userId, pushkey: pushkey, current: current, previous: previous)
             } else {
-                client = try await WizardClient.restore(session: stored.session,
-                                                        store: stored.store(process: SessionStore.pushProcess))
-            }
-            let saving = active != nil ? nil : client.watchSession { event in
-                guard case .refreshed(let refreshed) = event,
-                      var latest = SessionStore.all().first(where: { $0.session.userId == userId }) else { return }
-                latest.session = refreshed.session
-                SessionStore.save(latest)
-            }
-            defer { saving?.cancel() }
-            try await client.setPusher(config: PusherConfig(
-                appId: appId, pushkey: pushkey, gatewayUrl: gateway, appName: "WizardChat",
-                deviceName: MatrixSession.deviceName, lang: Locale.preferredLanguages.first ?? "en",
-                alertKey: "common.newMessage"
-            ))
-            registered.set(current, forKey: userId)
-            log.info("registered the pusher for \(userId, privacy: .private)")
-            if let parts = previous?.components(separatedBy: "|"), let oldKey = parts.first {
-                let oldAppId = parts.count > 2 ? parts[2] : appId
-                if oldKey != pushkey || oldAppId != appId {
-                    try? await client.removePusher(appId: oldAppId, pushkey: oldKey)
+                try await stored.withClient { client in
+                    let saving = client.watchSession { event in
+                        guard case .refreshed(let refreshed) = event,
+                              var latest = SessionStore.all().first(where: { $0.session.userId == userId })
+                        else { return }
+                        latest.session = refreshed.session
+                        SessionStore.save(latest)
+                    }
+                    defer { saving.cancel() }
+                    try await register(client, userId: userId, pushkey: pushkey, current: current, previous: previous)
                 }
             }
         } catch {
             log.error("couldn't register the pusher for \(userId, privacy: .private): \(error)")
+        }
+    }
+
+    private static func register(_ client: WizardClient, userId: String, pushkey: String, current: String,
+                                 previous: String?) async throws {
+        try await client.setPusher(config: PusherConfig(
+            appId: appId, pushkey: pushkey, gatewayUrl: gateway, appName: "WizardChat",
+            deviceName: MatrixSession.deviceName, lang: Locale.preferredLanguages.first ?? "en",
+            alertKey: "common.newMessage"
+        ))
+        registered.set(current, forKey: userId)
+        log.info("registered the pusher for \(userId, privacy: .private)")
+        if let parts = previous?.components(separatedBy: "|"), let oldKey = parts.first {
+            let oldAppId = parts.count > 2 ? parts[2] : appId
+            if oldKey != pushkey || oldAppId != appId {
+                try? await client.removePusher(appId: oldAppId, pushkey: oldKey)
+            }
         }
     }
 

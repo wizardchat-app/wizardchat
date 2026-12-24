@@ -54,6 +54,9 @@ final class CallManager: NSObject, ObservableObject {
         didSet {
             UIApplication.shared.isIdleTimerDisabled = state == .joining || state == .joined
             updateAlone()
+            if !isInCall, oldValue == .joining || oldValue == .joined {
+                Task { await BackgroundSync.use("call-ended") {} }
+            }
         }
     }
     @Published private(set) var room: RoomSummary? { didSet { updateAlone() } }
@@ -1052,7 +1055,10 @@ extension CallManager {
                 }
                 return
             }
-            await followPushedRing(pushed, id: id, received: received)
+            await BackgroundSync.use("pushed-ring") {
+                await followPushedRing(pushed, id: id, received: received)
+                while incomingCallId == id { try? await Task.sleep(for: .milliseconds(250)) }
+            }
         }
     }
 
@@ -1071,8 +1077,6 @@ extension CallManager {
             dismissIncoming()
             AppServices.notifier.notifyMissedCall(call, userId: pushed.userId)
         }
-        let work = BackgroundWork("pushed-ring")
-        defer { work.end() }
         let session = AppServices.session
         await session.restore()
         ringLog("session \(session.state) \(Int(Date().timeIntervalSince(received) * 1000)) ms after the push")
@@ -1094,12 +1098,10 @@ extension CallManager {
         let userId = ringAccount
         incomingCallId = nil
         dismissIncoming()
-        Task { await answer(call, userId: userId, id: id) }
+        Task { await BackgroundSync.use("answer-call") { await answer(call, userId: userId, id: id) } }
     }
 
     private func answer(_ call: RingingCall, userId: String?, id: UUID) async {
-        let work = BackgroundWork("answer-call")
-        defer { work.end() }
         let started = Date()
         ringLog("answering ring \(call.eventId)")
         let session = AppServices.session
@@ -1133,8 +1135,6 @@ extension CallManager {
     }
 
     private func decline(_ call: RingingCall, userId: String?) async {
-        let work = BackgroundWork("decline-call")
-        defer { work.end() }
         let session = AppServices.session
         await session.restore()
         do {
@@ -1145,9 +1145,9 @@ extension CallManager {
                 guard let stored = SessionStore.all().first(where: { $0.session.userId == userId }) else {
                     throw WizardError.notSignedIn
                 }
-                let client = try await WizardClient.restore(session: stored.session,
-                                                            store: stored.store(process: SessionStore.pushProcess))
-                try await client.declineCall(roomId: call.roomId, eventId: call.eventId)
+                try await stored.withClient { client in
+                    try await client.declineCall(roomId: call.roomId, eventId: call.eventId)
+                }
             }
             ringLog("declined ring \(call.eventId)")
         } catch {
@@ -1189,7 +1189,7 @@ extension CallManager {
             guard let call = incoming else { return }
             ringLog("ring \(call.eventId) declined on this device")
             dismissIncoming()
-            if call.ring { Task { await decline(call, userId: userId) } }
+            if call.ring { Task { await BackgroundSync.use("decline-call") { await decline(call, userId: userId) } } }
         } else if id == callId {
             callId = nil
             leave()

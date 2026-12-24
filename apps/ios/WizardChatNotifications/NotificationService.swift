@@ -8,6 +8,7 @@ final class NotificationService: UNNotificationServiceExtension {
     private var contentHandler: ((UNNotificationContent) -> Void)?
     private var fallback: UNNotificationContent?
     private var task: Task<Void, Never>?
+    private let stores = OpenStores()
 
     override func didReceive(_ request: UNNotificationRequest,
                              withContentHandler contentHandler: @escaping (UNNotificationContent) -> Void) {
@@ -41,11 +42,12 @@ final class NotificationService: UNNotificationServiceExtension {
             return
         }
         guard let roomId, let eventId else {
-            task = Task { [weak self] in
-                _ = await Self.withClient(userId: userId, roomId: nil) { client, ownUserId -> Bool? in
+            task = Task { [weak self, stores] in
+                _ = await Self.withClient(userId: userId, roomId: nil, stores: stores) { client, ownUserId -> Bool? in
                     await Self.clearRead(client: client, userId: ownUserId)
                     return nil
                 }
+                await stores.close()
                 if Self.canDrop {
                     await self?.drop(reason: "count only", unread: unread, userId: userId)
                 } else {
@@ -54,16 +56,22 @@ final class NotificationService: UNNotificationServiceExtension {
             }
             return
         }
-        task = Task { [weak self] in
+        task = Task { [weak self, stores] in
             await Self.removeQuiet()
             await EmptyNotifications.remove()
-            switch await Self.message(userId: userId, roomId: roomId, eventId: eventId, unread: unread) {
+            let outcome = await Self.message(userId: userId, roomId: roomId, eventId: eventId, unread: unread,
+                                             stores: stores)
+            // iOS suspends the extension once it's finished; a ring goes to CallKit before the stores close
+            let closing = Task { await stores.close() }
+            if case .ring = outcome {} else { await closing.value }
+            switch outcome {
             case .show(let content): self?.finish(content)
             case .ring(let call):
                 if Self.handsOffCalls {
                     do {
                         try await CXProvider.reportNewIncomingVoIPPushPayload(call.payload)
                         Self.log("ring \(eventId) handed to CallKit")
+                        await closing.value
                         if Self.canDrop {
                             await self?.drop(reason: "ringing", unread: unread, userId: call.userId)
                         } else {
@@ -75,6 +83,7 @@ final class NotificationService: UNNotificationServiceExtension {
                                  warning: true)
                     }
                 }
+                await closing.value
                 self?.finish(Self.callContent(call.call, userId: call.userId, ringing: true, unread: unread))
             case .skip(let reason):
                 if Self.canDrop {
@@ -138,6 +147,12 @@ final class NotificationService: UNNotificationServiceExtension {
         task?.cancel()
         guard let fallback = lock.withLock({ contentHandler == nil ? nil : fallback }) else { return }
         Self.log("ran out of time, showing the fallback", warning: true)
+        let closed = DispatchSemaphore(value: 0)
+        Task.detached { [stores] in
+            await stores.close()
+            closed.signal()
+        }
+        _ = closed.wait(timeout: .now() + 0.5)
         finish(fallback)
     }
 
@@ -168,8 +183,8 @@ final class NotificationService: UNNotificationServiceExtension {
     }
 
     private static func message(userId: String?, roomId: String, eventId: String,
-                                unread: Int?) async -> Outcome? {
-        await withClient(userId: userId, roomId: roomId) { client, ownUserId -> Outcome? in
+                                unread: Int?, stores: OpenStores) async -> Outcome? {
+        await withClient(userId: userId, roomId: roomId, stores: stores) { client, ownUserId -> Outcome? in
             let center = UNUserNotificationCenter.current()
             // The app may have notified it already while it was going to the background
             let delivered = await center.deliveredNotifications()
@@ -216,7 +231,7 @@ final class NotificationService: UNNotificationServiceExtension {
                                                   roomAvatar: roomAvatar)
     }
 
-    private static func withClient<T>(userId: String?, roomId: String?,
+    private static func withClient<T>(userId: String?, roomId: String?, stores: OpenStores,
                                       _ body: (WizardClient, String) async throws -> T?) async -> T? {
         // Without a shared store, a token refresh here would sign the app out
         guard AppGroup.isShared else { return nil }
@@ -229,6 +244,7 @@ final class NotificationService: UNNotificationServiceExtension {
             let client = try await WizardClient.restore(session: session,
                                                         store: stored.store(process: SessionStore.extensionProcess,
                                                                             pushRoom: roomId))
+            await stores.opened(client)
             let saving = session.oauthClientId == nil ? nil : client.watchSession { event in
                 guard case .refreshed(let refreshed) = event,
                       var latest = SessionStore.all().first(where: { $0.session.userId == stored.session.userId })
@@ -259,5 +275,20 @@ final class NotificationService: UNNotificationServiceExtension {
     private static func avatar(_ mxc: String?, client: WizardClient) async -> Data? {
         guard let mxc else { return nil }
         return try? await client.thumbnail(mxc: mxc, width: 192, height: 192, crop: true)
+    }
+}
+
+private actor OpenStores {
+    private var client: WizardClient?
+    private var closed = false
+
+    func opened(_ client: WizardClient) async {
+        self.client = client
+        if closed { await close() }
+    }
+
+    func close() async {
+        closed = true
+        try? await client?.pause(finishSending: false)
     }
 }

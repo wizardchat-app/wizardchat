@@ -497,6 +497,7 @@ impl WizardClient {
         // before the change reaches us, so that cache can't tell what the app still shows.
         let mut sent_modes: HashMap<OwnedRoomId, Option<RoomNotificationMode>> = HashMap::new();
         while let Some(update) = updates.next().await {
+            let _open = self.stores.open().await;
             match update {
                 Update::PushRules => {
                     let mut changed = Vec::new();
