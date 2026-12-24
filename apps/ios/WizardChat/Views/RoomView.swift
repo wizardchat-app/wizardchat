@@ -1904,11 +1904,6 @@ enum MessageText {
             text[lower..<upper].backgroundColor = theme.danger.opacity(0.16)
             text[lower..<upper].inlinePresentationIntent = .stronglyEmphasized
         }
-        if onAccent {
-            for run in text.runs where run.link != nil && run.backgroundColor == nil {
-                text[run.range].underlineStyle = .single
-            }
-        }
         return text
     }
 
@@ -2054,6 +2049,11 @@ struct RichText: View {
     }
 
     var body: some View {
+        content.boxesInlineCode(spans.contains(where: \.code), fill: style.theme.codeFill, border: style.theme.codeBorder)
+    }
+
+    @ViewBuilder
+    private var content: some View {
         if urls.isEmpty {
             MessageText.text(MessageText.rich(spans, style: style)).tracksLinks(hasLinks)
         } else {
@@ -2180,6 +2180,11 @@ extension MessageText {
             var part = span.link == nil && span.mention == nil && !span.code
                 ? attributed(span.text, prettifyLinks: style.prettifyLinks)
                 : AttributedString(pretty ?? span.text)
+            if span.code {
+                var padding = AttributedString("\u{202F}")
+                padding.font = .system(size: 7 * style.scale)
+                part = padding + part + padding
+            }
             var intent: InlinePresentationIntent = []
             if span.bold { intent.insert(.stronglyEmphasized) }
             if span.italic { intent.insert(.emphasized) }
@@ -2187,7 +2192,6 @@ extension MessageText {
             if !intent.isEmpty { part.inlinePresentationIntent = intent }
             if span.strike { part.strikethroughStyle = .single }
             if span.underline { part.underlineStyle = .single }
-            if span.code { part.backgroundColor = theme.fill }
             if let link = span.link, let url = URL(string: link) { part.link = url }
             if span.mention == nil, let link = span.link,
                let label = RoomLinks.pillLabel(link, text: span.text, name: style.roomName(link, span.text)) {

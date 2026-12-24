@@ -13,7 +13,6 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
@@ -123,7 +122,6 @@ object MessageText {
         mentions: List<MessageMention> = emptyList(),
         mentionColors: MentionColors? = null,
         onMention: ((String) -> Unit)? = null,
-        underlineLinks: Boolean = false,
         onRoomLink: ((String) -> Unit)? = null,
         roomName: ((link: String, text: String) -> String?)? = null,
     ): AnnotatedString {
@@ -153,7 +151,7 @@ object MessageText {
                     val styles = if (index in pills && mentionColors != null) {
                         TextLinkStyles(mentionColors.pill(isOwn = false))
                     } else {
-                        TextLinkStyles(SpanStyle(color = linkColor, textDecoration = if (underlineLinks) TextDecoration.Underline else null))
+                        TextLinkStyles(SpanStyle(color = linkColor))
                     }
                     val user = users[index]
                     pushLink(

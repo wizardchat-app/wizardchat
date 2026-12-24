@@ -30,7 +30,11 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalUriHandler
@@ -93,6 +97,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
@@ -1606,9 +1611,7 @@ private fun CaptionText(
                     onMention = onMention,
                     onRoomLink = onRoomLink,
                     roomName = { link, text -> RoomLinks.knownName(link, text, session.roomList) },
-                    codeBackground = theme.fill,
                     cover = theme.textMuted,
-                    underlineLinks = linkOnAccent,
                 ),
             )
         }
@@ -1622,7 +1625,6 @@ private fun CaptionText(
             mentions = entry.mentions,
             mentionColors = MentionColors(theme.danger, if (linkOnAccent) theme.onBubblePill else theme.accent),
             onMention = onMention,
-            underlineLinks = linkOnAccent,
         ),
         style = style,
         color = theme.textPrimary,
@@ -1691,9 +1693,7 @@ private fun TextContent(
                     onMention = onMention,
                     onRoomLink = onRoomLink,
                     roomName = { link, text -> RoomLinks.knownName(link, text, session.roomList) },
-                    codeBackground = theme.fill,
                     cover = theme.textMuted,
-                    underlineLinks = linkOnAccent,
                 ),
             )
             if (entry.isEdited) {
@@ -1718,7 +1718,6 @@ private fun TextContent(
                 entry.mentions,
                 MentionColors(theme.danger, if (linkOnAccent) theme.onBubblePill else theme.accent),
                 onMention,
-                underlineLinks = linkOnAccent,
                 onRoomLink = onRoomLink,
                 roomName = { link, text -> RoomLinks.knownName(link, text, session.roomList) },
             )
@@ -1773,9 +1772,7 @@ internal data class RichStyle(
     val onMention: ((String) -> Unit)?,
     val onRoomLink: ((String) -> Unit)? = null,
     val roomName: (link: String, text: String) -> String? = { _, _ -> null },
-    val codeBackground: Color,
     val cover: Color,
-    val underlineLinks: Boolean = false,
 )
 
 /** A formatted message as the web shows it: paragraphs, headings, quotes, lists and code blocks */
@@ -1912,10 +1909,14 @@ private fun LinkText(
     val onLongPress by rememberUpdatedState(LocalMessageLongPress.current)
     val shownText by rememberUpdatedState(text)
     val layout = remember { arrayOfNulls<TextLayoutResult>(1) }
+    val codeFill = theme.codeFill
+    val codeBorder = theme.codeBorder
+    val hasCode = text.hasStringAnnotations(INLINE_CODE, 0, text.length)
+    val boxed = if (hasCode) modifier.drawBehind { layout[0]?.let { drawInlineCode(it, codeFill, codeBorder) } } else modifier
     val pressable = onLinkLongPress != null && text.hasLinkAnnotations(0, text.length)
     Text(
         text,
-        if (!pressable) modifier else modifier.pointerInput(Unit) {
+        if (!pressable) boxed else boxed.pointerInput(Unit) {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                 val ended = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
@@ -1940,6 +1941,25 @@ private fun LinkText(
     )
 }
 
+private const val INLINE_CODE = "inlineCode"
+
+private fun DrawScope.drawInlineCode(layout: TextLayoutResult, fill: Color, border: Color) {
+    val text = layout.layoutInput.text
+    val fontSize = layout.layoutInput.style.fontSize.toPx()
+    val radius = CornerRadius(5.dp.toPx())
+    for (code in text.getStringAnnotations(INLINE_CODE, 0, text.length)) {
+        for ((line, offsets) in (code.start until code.end).groupBy(layout::getLineForOffset)) {
+            val boxes = offsets.map(layout::getBoundingBox).filter { it.width > 0 }
+            if (boxes.isEmpty()) continue
+            val baseline = layout.getLineBaseline(line)
+            val topLeft = Offset(boxes.minOf { it.left }, baseline - fontSize * 0.95f)
+            val size = Size(boxes.maxOf { it.right } - topLeft.x, fontSize * 1.2f)
+            drawRoundRect(fill, topLeft, size, radius)
+            drawRoundRect(border, topLeft, size, radius, Stroke(1.dp.toPx()))
+        }
+    }
+}
+
 private fun TextLayoutResult.linkAt(position: Offset, text: AnnotatedString): LinkAnnotation? =
     text.getLinkAnnotations(0, text.length).firstOrNull { link ->
         (link.start until link.end).any { getBoundingBox(it).contains(position) }
@@ -1957,7 +1977,6 @@ private fun richText(spans: List<RichSpan>, style: RichStyle): AnnotatedString =
             fontStyle = if (span.italic) FontStyle.Italic else null,
             textDecoration = if (decorations.isEmpty()) null else TextDecoration.combine(decorations),
             fontFamily = if (span.code) FontFamily.Monospace else null,
-            background = if (span.code) style.codeBackground else Color.Unspecified,
         )
         val hidden = span.spoiler && !style.revealSpoilers
         if (hidden) spanStyle = spanStyle.copy(color = Color.Transparent, background = style.cover)
@@ -1990,17 +2009,21 @@ private fun richText(spans: List<RichSpan>, style: RichStyle): AnnotatedString =
             }
             link != null && style.onRoomLink != null && RoomLinks.permalink(link) != null -> {
                 val onRoomLink = style.onRoomLink
-                pushLink(LinkAnnotation.Clickable(link, TextLinkStyles(SpanStyle(color = style.linkColor, textDecoration = if (style.underlineLinks) TextDecoration.Underline else null))) { onRoomLink(link) })
+                pushLink(LinkAnnotation.Clickable(link, TextLinkStyles(SpanStyle(color = style.linkColor))) { onRoomLink(link) })
                 withStyle(spanStyle) { append(span.text) }
                 pop()
             }
             link != null -> {
-                pushLink(LinkAnnotation.Url(link, TextLinkStyles(SpanStyle(color = style.linkColor, textDecoration = if (style.underlineLinks) TextDecoration.Underline else null))))
+                pushLink(LinkAnnotation.Url(link, TextLinkStyles(SpanStyle(color = style.linkColor))))
                 val pretty = if (style.prettifyLinks) linkLabel(span.text, link) else null
                 withStyle(spanStyle) { append(pretty ?: span.text) }
                 pop()
             }
-            span.code -> withStyle(spanStyle) { append(span.text) }
+            span.code -> {
+                pushStringAnnotation(INLINE_CODE, "")
+                withStyle(spanStyle) { append("\u202F${span.text}\u202F") }
+                pop()
+            }
             else -> withStyle(spanStyle) { append(MessageText.attributed(span.text, style.prettifyLinks, style.linkColor, onRoomLink = style.onRoomLink)) }
         }
     }

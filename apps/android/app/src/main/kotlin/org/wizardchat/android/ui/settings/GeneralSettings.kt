@@ -371,7 +371,6 @@ private fun PreviewMessage(
         mentions = listOf(MessageMention(mention, "", isOwn = mentionsMe)),
         mentionColors = MentionColors(bubble.danger, if (onAccent) bubble.onBubblePill else bubble.accent),
         onMention = {},
-        underlineLinks = onAccent,
     )
     Row(
         Modifier

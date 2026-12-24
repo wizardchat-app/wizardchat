@@ -274,7 +274,6 @@ private fun topicRichStyle(align: TextAlign = TextAlign.Start) = RichStyle(
     prettifyLinks = false,
     scale = 1f,
     onMention = null,
-    codeBackground = theme.fill,
     cover = theme.textMuted,
 )
 

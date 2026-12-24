@@ -187,31 +187,57 @@ function serializeBlock(el: CustomElement): string {
   }
 }
 
+const MARKS = [
+  ['strikethrough', '~~'],
+  ['italic', '*'],
+  ['bold', '**'],
+] as const;
+type Mark = (typeof MARKS)[number][0];
+
+function hasMark(node: Descendant, mark: Mark): boolean {
+  if (isText(node)) return !!(node as CustomText)[mark];
+  return (node as CustomElement).children.every((c) => isText(c) && (c as CustomText)[mark]);
+}
+
+function withoutMark(node: Descendant, mark: Mark): Descendant {
+  if (isText(node)) return { ...node, [mark]: undefined } as Descendant;
+  const el = node as CustomElement;
+  return { ...el, children: el.children.map((c) => ({ ...c, [mark]: undefined })) } as Descendant;
+}
+
+// The mark that covers the most neighbours goes outside, so `**a `b` c**` keeps one pair of stars
 function serializeInlineChildren(children: Descendant[]): string {
-  return children
-    .map((child) => {
-      if (isText(child)) return serializeLeaf(child as CustomText);
-      const el = child as CustomElement;
-      if (el.type === 'mention') {
-        const m = el as MentionElement;
-        return `@${m.displayName}`;
+  let out = '';
+  let i = 0;
+  while (i < children.length) {
+    let end = i;
+    let outer: (typeof MARKS)[number] | null = null;
+    for (const entry of MARKS) {
+      let j = i;
+      while (j < children.length && hasMark(children[j], entry[0])) j++;
+      if (j > end) {
+        end = j;
+        outer = entry;
       }
-      if (el.type === 'room-mention') {
-        const rm = el as RoomMentionElement;
-        return rm.label;
-      }
-      if (el.type === 'link') {
-        const linkEl = el as LinkElement;
-        const label = serializeInlineChildren(linkEl.children);
-        return `[${label}](${linkEl.url})`;
-      }
-      if (el.type === 'emoticon') {
-        const e = el as EmoticonElement;
-        return `:${e.shortcode}:`;
-      }
-      return serializeBlock(el);
-    })
-    .join('');
+    }
+    if (outer) {
+      const [mark, sign] = outer;
+      const inner = serializeInlineChildren(
+        children.slice(i, end).map((node) => withoutMark(node, mark))
+      );
+      out += inner && sign + inner + sign;
+      i = end;
+    } else {
+      out += serializeUnmarked(children[i]);
+      i++;
+    }
+  }
+  return out;
+}
+
+function serializeUnmarked(node: Descendant): string {
+  if (isText(node)) return serializeLeaf(node as CustomText);
+  return serializeBlock(node as CustomElement);
 }
 
 function serializeLeaf(leaf: CustomText): string {

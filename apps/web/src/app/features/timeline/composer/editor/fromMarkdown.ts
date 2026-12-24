@@ -132,9 +132,9 @@ type InlineNode =
 const FORMAT_RE = new RegExp(
   [
     String.raw`\*\*\*(?!\s)(.+?)(?<!\s)\*\*\*`,
-    String.raw`\*\*(?!\s)(.+?)(?<!\s)\*\*`,
+    String.raw`\*\*(?!\s)(.+?)(?<!\s)\*\*(?!\*)`,
     String.raw`(?<!\w)__(?!\s)(.+?)(?<!\s)__(?!\w)`,
-    String.raw`\*(?!\s)(.+?)(?<!\s)\*`,
+    String.raw`\*(?![\s*])(.+?)(?<![\s*])\*(?!\*)`,
     String.raw`(?<!\w)_(?!\s)(.+?)(?<!\s)_(?!\w)`,
     String.raw`~~(?!\s)(.+?)(?<!\s)~~`,
     '`(.+?)`',
@@ -263,24 +263,30 @@ function isRoomLink(label: string, url: string): boolean {
   return target?.kind === 'room' && !target.eventId;
 }
 
+export function parseMarked(text: string, marks: Partial<FormattedText>): InlineNode[] {
+  return parseFormatting(text).map((node) =>
+    'text' in node
+      ? { ...marks, ...node }
+      : ({ ...node, children: node.children.map((c) => ({ ...marks, ...c })) } as InlineNode)
+  );
+}
+
 export function parseFormatting(text: string): InlineNode[] {
   const nodes: InlineNode[] = [];
 
   let last = 0;
-  let match: RegExpExecArray | null;
-  FORMAT_RE.lastIndex = 0;
 
-  while ((match = FORMAT_RE.exec(text)) !== null) {
+  for (const match of text.matchAll(FORMAT_RE)) {
     if (match.index > last) nodes.push({ text: text.slice(last, match.index) });
 
     if (match[1] !== undefined) {
-      nodes.push({ text: match[1], bold: true, italic: true });
+      nodes.push(...parseMarked(match[1], { bold: true, italic: true }));
     } else if (match[2] !== undefined || match[3] !== undefined) {
-      nodes.push({ text: (match[2] ?? match[3])!, bold: true });
+      nodes.push(...parseMarked(match[2] ?? match[3], { bold: true }));
     } else if (match[4] !== undefined || match[5] !== undefined) {
-      nodes.push({ text: (match[4] ?? match[5])!, italic: true });
+      nodes.push(...parseMarked(match[4] ?? match[5], { italic: true }));
     } else if (match[6] !== undefined) {
-      nodes.push({ text: match[6], strikethrough: true });
+      nodes.push(...parseMarked(match[6], { strikethrough: true }));
     } else if (match[7] !== undefined) {
       nodes.push({ text: match[7], code: true });
     } else if (match[8] !== undefined) {

@@ -1,5 +1,5 @@
 import type { Descendant, Text } from 'slate';
-import { BULLET_RE, HEADING_RE, NUMBERED_RE, parseFormatting } from './fromMarkdown';
+import { BULLET_RE, HEADING_RE, NUMBERED_RE, parseMarked } from './fromMarkdown';
 import { isFenceLineParagraph } from './toMarkdown';
 import type { CustomElement, CustomText, HeadingLevel } from './types';
 
@@ -11,14 +11,7 @@ function markLeaf(leaf: CustomText): Descendant[] {
   if (leaf.code || !leaf.text) return [leaf];
   const marks: Partial<CustomText> = { ...leaf };
   delete marks.text;
-  return parseFormatting(leaf.text).map((node) =>
-    isText(node as Descendant)
-      ? ({ ...marks, ...(node as CustomText) } as Descendant)
-      : ({
-          ...(node as CustomElement),
-          children: (node as CustomElement).children.map((c) => ({ ...marks, ...c })),
-        } as Descendant)
-  );
+  return parseMarked(leaf.text, marks);
 }
 
 function transform(node: Descendant): Descendant {

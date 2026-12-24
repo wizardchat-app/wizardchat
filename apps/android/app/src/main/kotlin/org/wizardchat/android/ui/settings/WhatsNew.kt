@@ -187,7 +187,7 @@ private fun inline(text: String): AnnotatedString {
             append(text.substring(last, match.range.first))
             val (bold, label, url) = match.destructured
             if (bold.isNotEmpty()) {
-                withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(bold) }
+                withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(inline(bold)) }
             } else {
                 withLink(LinkAnnotation.Url(url, linkStyle)) { append(label) }
             }

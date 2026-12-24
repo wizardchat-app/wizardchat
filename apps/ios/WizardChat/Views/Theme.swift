@@ -326,6 +326,8 @@ struct WizardTheme {
     var textOnAccent: Color { isOwnBubble ? colors.messageMineOnAccent : colors.textOnAccent }
     var control: Color { colors.textPrimary }
     var border: Color { isOwnBubble ? colors.messageMineBorder : colors.borderDefault }
+    var codeFill: Color { textPrimary.opacity(0.08) }
+    var codeBorder: Color { textPrimary.opacity(0.22) }
     var msgMineBg: Color { colors.messageMine }
     var msgOtherBg: Color { colors.messageOther }
     var mention: Color { colors.statusMention }

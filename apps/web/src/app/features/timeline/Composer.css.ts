@@ -292,7 +292,6 @@ globalStyle(`${richEditor} code`, {
 });
 globalStyle(`${richEditor} a`, {
   color: vars.color.link,
-  textDecoration: 'underline',
   cursor: 'pointer',
 });
 globalStyle(`${richEditor} [data-slate-placeholder]`, {

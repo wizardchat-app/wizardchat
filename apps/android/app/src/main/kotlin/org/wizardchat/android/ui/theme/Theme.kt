@@ -288,6 +288,8 @@ class WizardTheme(val id: WZ.Theme, val custom: CustomTheme? = null, private val
     val isDark get() = id.isDark
 
     val fill get() = bgHover
+    val codeFill get() = textPrimary.copy(alpha = 0.08f)
+    val codeBorder get() = textPrimary.copy(alpha = 0.22f)
     val groupedBackground get() = if (isDark) bgPrimary else bgSecondary
     val groupedRow get() = if (isDark) bgSecondary else bgPrimary
 

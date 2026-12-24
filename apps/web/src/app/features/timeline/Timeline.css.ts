@@ -1352,7 +1352,6 @@ globalStyle(`${editRichEditor} code`, {
 });
 globalStyle(`${editRichEditor} a`, {
   color: vars.color.link,
-  textDecoration: 'underline',
   cursor: 'pointer',
 });
 globalStyle(`${editRichEditor} [data-slate-placeholder]`, {
@@ -1767,6 +1766,13 @@ globalStyle('code', {
   fontFamily: "'SF Mono', 'Fira Code', 'JetBrains Mono', monospace",
 });
 
+globalStyle(':not(pre) > code:not([class])', {
+  backgroundColor: `color-mix(in srgb, ${vars.color.textPrimary} 8%, transparent)`,
+  border: `1px solid color-mix(in srgb, ${vars.color.textPrimary} 22%, transparent)`,
+  WebkitBoxDecorationBreak: 'clone',
+  boxDecorationBreak: 'clone',
+});
+
 globalStyle('pre', {
   backgroundColor: vars.color.bgTertiary,
   borderRadius: vars.radius.md,
@@ -1926,7 +1932,6 @@ globalStyle('.spoiler-reason', {
 
 globalStyle(bubbleSelector('a'), {
   color: vars.color.link,
-  textDecoration: 'underline',
 });
 
 export const readReceiptRow = style({
