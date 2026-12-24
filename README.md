@@ -63,6 +63,32 @@ so you can switch between them without losing your data.
 
 </details>
 
+<details>
+<summary>Verify the app</summary>
+
+Compare the app's signing certificate with these SHA-256 fingerprints. The package name is `org.wizardchat.android`.
+
+F-Droid, Obtainium and the releases page:
+
+```
+37:96:D8:C2:98:6E:8F:5B:91:29:A5:D5:E6:32:18:BC:00:50:CC:0F:AB:74:E0:A8:1E:F9:1C:0D:3D:A0:55:C2
+```
+
+Google Play, on Android 16 and older:
+
+```
+17:AE:F5:74:0A:19:76:2C:4D:4A:90:85:AE:C9:01:0D:9F:C4:DE:79:83:61:75:5D:1C:61:23:0B:9D:3F:6D:4B
+```
+
+Google Play, on Android 17 and newer (classical and post-quantum key; either one is genuine):
+
+```
+F7:37:82:2D:BE:D4:A6:33:16:D9:48:61:8C:23:9F:94:5E:2E:23:A0:2D:B1:3C:17:82:DC:BA:82:61:30:2B:AD
+72:A6:2B:06:37:F7:17:D8:E9:D3:AD:F6:CF:E3:32:60:E0:CF:48:3D:63:6D:F1:DD:3C:F1:9F:8F:CB:80:63:DD
+```
+
+</details>
+
 ### iOS
 
 Not in the App Store yet, but you can [join the beta on TestFlight][ios-beta].
