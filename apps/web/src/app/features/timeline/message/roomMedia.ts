@@ -1,5 +1,5 @@
 import type { EntryContent, MediaInfo } from '@wizardchat/core';
-import type { BuildContext } from '@/app/hooks/useTimeline';
+import { galleryEntries, type BuildContext } from '@/app/hooks/useTimeline';
 import { formatUserId } from '@/util/matrix';
 import { entryEventId, personaAvatar, personaColorId, type EventEntry } from './entry';
 
@@ -41,7 +41,8 @@ export function collectRoomMedia(
   redactedIds: ReadonlySet<string>
 ): RoomMediaItem[] {
   const out: RoomMediaItem[] = [];
-  for (const event of events) {
+  const shown = events.flatMap((e) => (e.group ? galleryEntries(e, e.group) : e));
+  for (const event of shown) {
     const { content } = event;
     if (content.type !== 'image' && content.type !== 'video' && content.type !== 'gallery') {
       continue;

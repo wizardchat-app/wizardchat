@@ -462,8 +462,16 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
 
   const [focusItem, setFocusItem] = useState<{ index: number; scrollTo: boolean } | undefined>();
 
+  const [roomSearch, setRoomSearch] = useAtom(roomSearchAtom);
+  const [pendingJump, setPendingJump] = useAtom(pendingEventJumpAtom);
+
   const handleJumpToEvent = useCallback(
     async (eventId: string, flash: boolean = true) => {
+      if (isSearching) {
+        setRoomSearch(null);
+        setPendingJump({ roomId, eventId });
+        return;
+      }
       stickToBottomRef.current = false;
       pinnedEventIdRef.current = eventId;
       const absIndex = getEventIndex(eventId);
@@ -492,10 +500,17 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
         () => {}
       );
     },
-    [getEventIndex, scrollToItem, loadEventTimeline]
+    [
+      isSearching,
+      setRoomSearch,
+      setPendingJump,
+      roomId,
+      getEventIndex,
+      scrollToItem,
+      loadEventTimeline,
+    ]
   );
 
-  const [pendingJump, setPendingJump] = useAtom(pendingEventJumpAtom);
   useEffect(() => {
     if (!pendingJump || pendingJump.roomId !== roomId) return;
     const timer = setTimeout(() => {
@@ -532,7 +547,6 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
     handleJumpToLatest();
   }, [clearSearch, handleJumpToLatest]);
 
-  const [roomSearch, setRoomSearch] = useAtom(roomSearchAtom);
   const setRoomSearchResults = useSetAtom(roomSearchResultsAtom);
   const setGlobalSearchOpen = useSetAtom(globalSearchOpenAtom);
   const searchQueryForRoom = roomSearch?.roomId === roomId ? roomSearch.query : null;
@@ -677,7 +691,10 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
     let lastTop = scrollEl.scrollTop;
     const pinnedElement = () => {
       const id = pinnedEventIdRef.current;
-      return id ? body.querySelector<HTMLElement>(`[data-event-id="${CSS.escape(id)}"]`) : null;
+      const index = id ? getEventIndex(id) : undefined;
+      return index === undefined
+        ? null
+        : body.querySelector<HTMLElement>(`[data-message-item="${index}"]`);
     };
     const updateAnchoring = () => {
       scrollEl.style.overflowAnchor =
@@ -717,7 +734,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
       scrollEl.removeEventListener('scroll', onScroll);
       userScrollEvents.forEach((type) => scrollEl.removeEventListener(type, unpin));
     };
-  }, [isInvite]);
+  }, [isInvite, getEventIndex]);
 
   const liveIdsRef = useRef(new Set<string>());
   const lastEventRef = useRef<string | null>(null);
@@ -921,7 +938,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
     const showUnreadDivider =
       !isSearching && !!firstUnreadEventId && itemContainsEvent(timelineItem, firstUnreadEventId);
     const isLive = liveIdsRef.current.has(timelineItem.event.id);
-    const isFlashing = flashEventId === eventId;
+    const isFlashing = flashEventId !== null && itemContainsEvent(timelineItem, flashEventId);
     const memberSummary =
       !isSearching && timelineItem.event.memberGroup === timelineItem.event.id
         ? timelineItem.event.memberSummary
@@ -1057,6 +1074,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
         <RoomMediaViewerProvider
           client={client}
           roomId={roomId}
+          onJumpToEvent={handleJumpToEvent}
           events={events}
           buildContext={buildContext}
           redactedIds={optimisticRedactedIds}

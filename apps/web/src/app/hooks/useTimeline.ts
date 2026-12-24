@@ -122,7 +122,7 @@ export type BuildItemsSeed = {
 
 const galleryCache = new WeakMap<ImageGroup, EventEntry[]>();
 
-function galleryEntries(host: EventEntry, group: ImageGroup): EventEntry[] {
+export function galleryEntries(host: EventEntry, group: ImageGroup): EventEntry[] {
   const cached = galleryCache.get(group);
   if (cached) return cached;
   const entries = group.images.map((image): EventEntry => ({
@@ -389,7 +389,9 @@ function indexOfEventId(
   eventId: string,
   collapsedHeads?: ReadonlyMap<string, string>
 ): number {
-  const index = events.findIndex((e) => entryEventId(e) === eventId);
+  const index = events.findIndex(
+    (e) => entryEventId(e) === eventId || e.group?.images.some((image) => image.eventId === eventId)
+  );
   if (index !== -1 || !collapsedHeads) return index;
   return indexById(events, collapsedHeads.get(eventId));
 }

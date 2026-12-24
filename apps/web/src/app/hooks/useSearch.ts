@@ -97,7 +97,7 @@ export function useSearch(items: TimelineItem[]) {
 
   const filteredItems = useMemo(() => {
     if (!search.query.trim()) return items;
-    return search.matchIndices.map((i) => items[i]);
+    return search.matchIndices.flatMap((i) => items[i] ?? []);
   }, [items, search.query, search.matchIndices]);
 
   const activeItemIndex = search.matchIndices[search.activeMatch] ?? null;

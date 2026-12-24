@@ -320,6 +320,7 @@ export function MessageGallery({
           avatarId={senderColorId}
           client={client}
           onRevealItem={handleRevealTile}
+          onShowInChat={mediaViewer?.showInChat(events[lightboxIndex])}
           loadingFull={loadingFullIndex === lightboxIndex}
           onClose={closeLightbox}
         />

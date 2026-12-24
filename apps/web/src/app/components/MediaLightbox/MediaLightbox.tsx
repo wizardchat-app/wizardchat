@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import type { WizardClient as MatrixClient } from '@wizardchat/core';
 import {
   XIcon,
+  ChatCircleIcon,
   DownloadSimpleIcon,
   PlusIcon,
   MinusIcon,
@@ -87,6 +88,7 @@ interface MediaLightboxProps {
   onClose: () => void;
   onReplace?: () => void;
   onRemove?: () => void;
+  onShowInChat?: () => void;
   items?: LightboxMedia[];
   itemIndex?: number;
   onPrev?: () => void;
@@ -108,6 +110,7 @@ export function MediaLightbox({
   onClose,
   onReplace,
   onRemove,
+  onShowInChat,
   items,
   itemIndex = 0,
   onPrev,
@@ -488,6 +491,18 @@ export function MediaLightbox({
       {onRemove && (
         <button type="button" className={css.actionBtn} onClick={onRemove}>
           <TrashIcon size={16} /> {t('common.remove')}
+        </button>
+      )}
+      {onShowInChat && (
+        <button
+          type="button"
+          className={css.actionBtn}
+          onClick={() => {
+            onClose();
+            onShowInChat();
+          }}
+        >
+          <ChatCircleIcon size={16} /> {t('settings.appearance.showInChat')}
         </button>
       )}
       {curSrc && (
