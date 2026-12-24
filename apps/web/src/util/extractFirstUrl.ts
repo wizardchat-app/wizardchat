@@ -24,26 +24,24 @@ export function withoutCode(markdown: string): string {
   return unfenced.join('\n').replace(INLINE_CODE_RE, blank);
 }
 
-export function extractFirstUrl(body?: string, formattedBody?: string): string | null {
+export function extractUrls(body?: string, formattedBody?: string): string[] {
   const sources = [
     body && withoutCode(body),
-    formattedBody && formattedBody.replace(HTML_CODE_RE, ' '),
+    formattedBody && formattedBody.replace(HTML_CODE_RE, ' ').replace(/&amp;/g, '&'),
   ];
   for (const src of sources) {
     if (!src) continue;
-    const matches = src.match(URL_RE);
-    if (!matches) continue;
-    for (const match of matches) {
+    const urls = new Set<string>();
+    for (const match of src.match(URL_RE) ?? []) {
       // Strip trailing punctuation that is commonly not part of the URL.
       const url = match.replace(/[.,!?;:)"'\]]+$/, '');
-      if (url.startsWith(MATRIX_TO)) continue;
-      try {
-        new URL(url);
-        return url;
-      } catch {
-        // not a valid URL, skip
-      }
+      if (!url.startsWith(MATRIX_TO) && URL.canParse(url)) urls.add(url);
     }
+    if (urls.size > 0) return [...urls];
   }
-  return null;
+  return [];
+}
+
+export function extractFirstUrl(body?: string, formattedBody?: string): string | null {
+  return extractUrls(body, formattedBody)[0] ?? null;
 }

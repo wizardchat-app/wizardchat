@@ -12,6 +12,8 @@ import {
   membersPanelOpenAtom,
   spaceMembersPanelOpenAtom,
   widgetsPanelOpenAtom,
+  mediaPanelOpenAtom,
+  pendingEventJumpAtom,
   threadsPanelViewAtom,
   themeEditorAtom,
   threadPanelExpandedAtom,
@@ -77,6 +79,7 @@ import * as threadPanelCss from './ThreadPanel.css';
 import * as sidePanelCss from './SidePanel.css';
 import { ThreadPanel } from './ThreadPanel';
 import { ThreadListPanel } from './ThreadListPanel';
+import { MediaPanel } from './MediaPanel';
 import { VoiceRoomChatPanel } from './VoiceRoomChatPanel';
 import { WidgetsPanel } from '@/app/features/widget/WidgetsPanel';
 import { VoiceRoomStage } from '@/app/features/calls/VoiceRoomStage';
@@ -362,6 +365,8 @@ export function ClientLayout() {
   const setMembersVisible = spaceOverviewSpaceId ? setSpaceMembersPanelOpen : setMembersPanelOpen;
   const [threadsPanelView, setThreadsPanelView] = useAtom(threadsPanelViewAtom);
   const [widgetsPanelOpen, setWidgetsPanelOpen] = useAtom(widgetsPanelOpenAtom);
+  const [mediaPanelOpen, setMediaPanelOpen] = useAtom(mediaPanelOpenAtom);
+  const currentRoom = currentRoomId ? roomsById.get(currentRoomId) : null;
   const themeEditorOpen = useAtomValue(themeEditorAtom) !== null;
   const threadPanelExpanded = useAtomValue(threadPanelExpandedAtom);
 
@@ -401,6 +406,16 @@ export function ClientLayout() {
   const openRoomChat = useSetAtom(openRoomChatAtom);
   const callRoomId = useAtomValue(callRoomIdAtom);
   const callView = useAtomValue(callEffectiveViewAtom);
+  const setPendingJump = useSetAtom(pendingEventJumpAtom);
+  const jumpFromMediaPanel = useCallback(
+    (eventId: string) => {
+      if (!currentRoomId) return;
+      setPendingJump({ roomId: currentRoomId, eventId });
+      const callCoversChat = callRoomId === currentRoomId && callView === 'fullscreen';
+      if (inVoiceRoom || callCoversChat) openRoomChat(currentRoomId);
+    },
+    [currentRoomId, setPendingJump, callRoomId, callView, inVoiceRoom, openRoomChat]
+  );
   const [roomChatClosing, setRoomChatClosing] = useState(false);
   const roomChatCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -555,6 +570,17 @@ export function ClientLayout() {
                 roomId={currentRoomId}
                 className={sidePanelCss.sidePanelOpen}
                 onClose={() => setWidgetsPanelOpen(false)}
+              />
+            )}
+
+            {mediaPanelOpen && currentRoom && !currentRoom.isInvite && client && (
+              <MediaPanel
+                key={currentRoom.id}
+                client={client}
+                roomId={currentRoom.id}
+                className={sidePanelCss.sidePanelOpen}
+                onJumpToEvent={jumpFromMediaPanel}
+                onClose={() => setMediaPanelOpen(false)}
               />
             )}
 

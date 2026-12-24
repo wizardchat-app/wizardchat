@@ -22,6 +22,7 @@ import {
   messageLayoutAtom,
   editMessageAtom,
   emojiPickerAtom,
+  mediaPanelOpenAtom,
   threadsPanelViewAtom,
   optimisticRedactedIdsAtom,
   optimisticEditBodiesAtom,
@@ -136,6 +137,8 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
   const [, setEditMessage] = useAtom(editMessageAtom);
   const [, setEmojiPicker] = useAtom(emojiPickerAtom);
   const setThreadsPanelView = useSetAtom(threadsPanelViewAtom);
+  const setMediaPanelOpen = useSetAtom(mediaPanelOpenAtom);
+  const openAllMedia = useCallback(() => setMediaPanelOpen(true), [setMediaPanelOpen]);
   const setReport = useSetAtom(reportMessageAtom);
 
   const [optimisticRedactedIds, setOptimisticRedactedIds] = useAtom(optimisticRedactedIdsAtom);
@@ -1075,6 +1078,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
           client={client}
           roomId={roomId}
           onJumpToEvent={handleJumpToEvent}
+          onOpenAllMedia={openAllMedia}
           events={events}
           buildContext={buildContext}
           redactedIds={optimisticRedactedIds}

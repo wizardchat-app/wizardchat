@@ -1,21 +1,50 @@
 import type { EntryContent, MediaInfo } from '@wizardchat/core';
 import { galleryEntries, type BuildContext } from '@/app/hooks/useTimeline';
+import { extractUrls } from '@/util/extractFirstUrl';
 import { formatUserId } from '@/util/matrix';
-import { entryEventId, personaAvatar, personaColorId, type EventEntry } from './entry';
+import { entryEventId, entryText, personaAvatar, personaColorId, type EventEntry } from './entry';
 
 export type RoomMediaKind = 'image' | 'video';
 
-export interface RoomMediaItem {
+export interface SharedItem {
   key: string;
   eventId: string;
   entry: EventEntry;
-  kind: RoomMediaKind;
-  media: MediaInfo;
   senderName: string;
   senderAvatar: string | null;
   senderColorId: string;
   timestamp: number;
 }
+
+export interface RoomMediaItem extends SharedItem {
+  kind: RoomMediaKind;
+  media: MediaInfo;
+}
+
+export interface RoomFileItem extends SharedItem {
+  media: MediaInfo;
+}
+
+export interface RoomLinkItem extends SharedItem {
+  url: string;
+}
+
+type CollectArgs = [
+  events: readonly EventEntry[],
+  ctx: Pick<BuildContext, 'myId' | 'ignoredUsers' | 'lookupMember'>,
+  redactedIds: ReadonlySet<string>,
+];
+
+const SHARED_TYPES = new Set<EntryContent['type']>([
+  'image',
+  'video',
+  'audio',
+  'file',
+  'gallery',
+  'text',
+  'notice',
+  'emote',
+]);
 
 function isBrowsable(kind: string, media: MediaInfo): kind is RoomMediaKind {
   if (kind === 'video') return true;
@@ -35,25 +64,19 @@ export function mediaKeysOf(events: readonly EventEntry[]): string[] {
   return keys;
 }
 
-export function collectRoomMedia(
-  events: readonly EventEntry[],
-  ctx: Pick<BuildContext, 'myId' | 'ignoredUsers' | 'lookupMember'>,
-  redactedIds: ReadonlySet<string>
-): RoomMediaItem[] {
-  const out: RoomMediaItem[] = [];
-  const shown = events.flatMap((e) => (e.group ? galleryEntries(e, e.group) : e));
-  for (const event of shown) {
+function sharedItems(...[events, ctx, redactedIds]: CollectArgs): SharedItem[] {
+  const out: SharedItem[] = [];
+  for (const event of events.flatMap((e) => (e.group ? galleryEntries(e, e.group) : e))) {
     const { content } = event;
-    if (content.type !== 'image' && content.type !== 'video' && content.type !== 'gallery') {
-      continue;
-    }
-    if (event.sendState === 'failed') continue;
+    if (!SHARED_TYPES.has(content.type) || event.sendState === 'failed') continue;
     const eventId = entryEventId(event);
     if (redactedIds.has(eventId)) continue;
     if (event.sender !== ctx.myId && ctx.ignoredUsers.has(event.sender)) continue;
     const member = ctx.lookupMember?.(event.sender);
-    const base = {
+    const item: SharedItem = {
+      key: event.id,
       eventId,
+      entry: event,
       senderName:
         event.persona?.displayName ??
         event.senderName ??
@@ -63,26 +86,47 @@ export function collectRoomMedia(
       senderColorId: personaColorId(event.persona, event.sender),
       timestamp: event.timestamp,
     };
-    if (content.type === 'gallery') {
-      content.items.forEach((item, i) => {
-        if (!isBrowsable(item.kind, item.media)) return;
-        const key = `${event.id}#${i}`;
-        out.push({
-          ...base,
-          key,
-          entry: {
-            ...event,
-            id: key,
-            content: { type: item.kind, media: item.media } as EntryContent,
-          },
-          kind: item.kind,
-          media: item.media,
-        });
-      });
+    if (content.type !== 'gallery') {
+      out.push(item);
       continue;
     }
-    if (!isBrowsable(content.type, content.media)) continue;
-    out.push({ ...base, key: event.id, entry: event, kind: content.type, media: content.media });
+    content.items.forEach(({ kind, media }, i) => {
+      const key = `${event.id}#${i}`;
+      out.push({
+        ...item,
+        key,
+        entry: { ...event, id: key, content: { type: kind, media } as EntryContent },
+      });
+    });
   }
   return out;
+}
+
+export function collectRoomMedia(...args: CollectArgs): RoomMediaItem[] {
+  return sharedItems(...args).flatMap((item) => {
+    const { content } = item.entry;
+    if (content.type !== 'image' && content.type !== 'video') return [];
+    if (!isBrowsable(content.type, content.media)) return [];
+    return { ...item, kind: content.type, media: content.media };
+  });
+}
+
+export function collectRoomFiles(...args: CollectArgs): RoomFileItem[] {
+  return sharedItems(...args).flatMap((item) => {
+    const { content } = item.entry;
+    if (content.type !== 'file' && content.type !== 'audio') return [];
+    if (content.media.voice || (content.type === 'audio' && content.media.waveform)) return [];
+    return { ...item, media: content.media };
+  });
+}
+
+export function collectRoomLinks(...args: CollectArgs): RoomLinkItem[] {
+  return sharedItems(...args).flatMap((item) => {
+    const text = entryText(item.entry);
+    if (!text) return [];
+    const urls = text.masked
+      ? extractUrls(text.masked)
+      : extractUrls(text.body, text.html ?? undefined);
+    return urls.reverse().map((url) => ({ ...item, key: `${item.key}|${url}`, url }));
+  });
 }

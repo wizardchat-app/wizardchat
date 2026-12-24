@@ -10,7 +10,6 @@ import type {
 } from '@wizardchat/core';
 import {
   FileTextIcon,
-  DownloadSimpleIcon,
   ProhibitIcon,
   LockIcon,
   ShieldCheckIcon,
@@ -18,12 +17,10 @@ import {
   MapPinIcon,
   ArrowsOutSimpleIcon,
   StickerIcon,
-  EyeIcon,
   WarningIcon,
 } from '@phosphor-icons/react';
-import { FilePreviewModal, previewKind } from './FilePreview';
+import { FileCard } from './FileCard';
 import { CopyButton } from '@/app/components/Button';
-import { Tooltip } from '@/app/components/Tooltip';
 import { highlightQuery } from '@/app/hooks/useSearch';
 import { isDesktop } from '@/bridge/desktop';
 import { useRoom } from '@/app/data';
@@ -50,7 +47,6 @@ import { PollViewer } from './PollViewer';
 import { LinkPreview } from './LinkPreview';
 import { extractFirstUrl } from '@/util/extractFirstUrl';
 import { linkPreviewSource } from '@/util/linkPreviewSource';
-import { formatFileSize } from '@/util/format';
 import { fetchMediaBlobUrl } from '@/app/components/Avatar';
 import { mediaLabel, type EventEntry } from './entry';
 import type { MediaFailure } from './encryption';
@@ -538,7 +534,6 @@ export function MessageContent({
   const [mediaReadyAtMount] = useState(() => mediaSrc !== null);
   const [playWhenLoaded, setPlayWhenLoaded] = useState(false);
   const [revealedSpoilers, setRevealedSpoilers] = useState<ReadonlySet<number>>(() => new Set());
-  const [previewOpen, setPreviewOpen] = useState(false);
   const handleRevealSpoiler = useCallback((index: number) => {
     setRevealedSpoilers((prev) => new Set(prev).add(index));
   }, []);
@@ -817,62 +812,8 @@ export function MessageContent({
 
   if (content.type === 'file') {
     const { media } = content;
-    const filename = media.filename || 'file';
     const captionHtml = renderCaptionHtml(media);
-    const size = typeof media.size === 'number' && media.size >= 0 ? media.size : undefined;
-    const kind = previewKind(filename, media.mimetype);
-    const handleDownload = () => {
-      void requestFullRes?.().then((url) => {
-        if (!url) return;
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = filename;
-        link.click();
-      });
-    };
-    const mediaEl = (
-      <div className={css.fileCard}>
-        <span className={css.fileIcon}>
-          <FileTextIcon size={20} />
-        </span>
-        <span className={css.fileInfo}>
-          <Tooltip content={filename} multiline>
-            <span className={css.fileName}>{filename}</span>
-          </Tooltip>
-          {size !== undefined && <span className={css.fileSize}>{formatFileSize(size)}</span>}
-        </span>
-        {kind && (
-          <Tooltip content={t('timeline.preview')}>
-            <button
-              type="button"
-              className={css.fileDownload}
-              aria-label={t('timeline.preview')}
-              onClick={() => setPreviewOpen(true)}
-            >
-              <EyeIcon size={16} />
-            </button>
-          </Tooltip>
-        )}
-        <Tooltip content={t('common.download')}>
-          <button
-            type="button"
-            className={css.fileDownload}
-            aria-label={t('common.download')}
-            onClick={handleDownload}
-          >
-            <DownloadSimpleIcon size={16} />
-          </button>
-        </Tooltip>
-        {kind && previewOpen && requestFullRes && (
-          <FilePreviewModal
-            load={requestFullRes}
-            filename={filename}
-            kind={kind}
-            onClose={() => setPreviewOpen(false)}
-          />
-        )}
-      </div>
-    );
+    const mediaEl = <FileCard media={media} requestFullRes={requestFullRes} />;
     return captionHtml ? (
       <div className={css.mediaWrap}>
         {mediaEl}

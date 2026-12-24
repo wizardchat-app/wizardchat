@@ -5,6 +5,7 @@ import {
   XIcon,
   ChatCircleIcon,
   DownloadSimpleIcon,
+  ImagesIcon,
   PlusIcon,
   MinusIcon,
   UploadSimpleIcon,
@@ -89,6 +90,7 @@ interface MediaLightboxProps {
   onReplace?: () => void;
   onRemove?: () => void;
   onShowInChat?: () => void;
+  onShowAll?: () => void;
   items?: LightboxMedia[];
   itemIndex?: number;
   onPrev?: () => void;
@@ -111,6 +113,7 @@ export function MediaLightbox({
   onReplace,
   onRemove,
   onShowInChat,
+  onShowAll,
   items,
   itemIndex = 0,
   onPrev,
@@ -503,6 +506,18 @@ export function MediaLightbox({
           }}
         >
           <ChatCircleIcon size={16} /> {t('settings.appearance.showInChat')}
+        </button>
+      )}
+      {onShowAll && (
+        <button
+          type="button"
+          className={css.actionBtn}
+          onClick={() => {
+            onClose();
+            onShowAll();
+          }}
+        >
+          <ImagesIcon size={16} /> {t('timeline.allMedia')}
         </button>
       )}
       {curSrc && (

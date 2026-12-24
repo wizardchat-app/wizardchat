@@ -677,22 +677,6 @@ export const fileSize = style({
   whiteSpace: 'nowrap',
 });
 
-export const fileDownload = style({
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  width: '28px',
-  height: '28px',
-  flexShrink: 0,
-  borderRadius: vars.radius.sm,
-  color: vars.color.textMuted,
-  transition: `background-color ${fast}, color ${fast}`,
-  ':hover': {
-    backgroundColor: vars.color.bgHover,
-    color: vars.color.textPrimary,
-  },
-});
-
 globalStyle(`${fileCard} a, ${fileCard} a:hover`, {
   textDecoration: 'none',
 });

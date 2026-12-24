@@ -321,6 +321,7 @@ export function MessageGallery({
           client={client}
           onRevealItem={handleRevealTile}
           onShowInChat={mediaViewer?.showInChat(events[lightboxIndex])}
+          onShowAll={mediaViewer?.openAllMedia}
           loadingFull={loadingFullIndex === lightboxIndex}
           onClose={closeLightbox}
         />

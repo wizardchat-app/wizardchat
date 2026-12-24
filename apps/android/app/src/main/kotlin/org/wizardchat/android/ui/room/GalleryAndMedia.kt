@@ -1059,15 +1059,15 @@ private fun LinksList(model: TimelineModel, actions: MediaViewerActions) {
                     Modifier
                         .fillMaxWidth()
                         .combinedClickable(onLongClick = { menu = true }) { runCatching { uriHandler.openUri(url) } }
-                        .padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space4),
+                        .padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space3),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
                 ) {
                     Box(
-                        Modifier.size(WZ.Space.space10).background(theme.fill, RoundedCornerShape(WZ.Radius.lg)),
+                        Modifier.size(WZ.Space.space12).background(theme.fill, RoundedCornerShape(WZ.Radius.lg)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        PhIcon("link-simple", PhWeight.regular, size = WZ.SizeIcon.sm, tint = theme.linkColor)
+                        PhIcon("link-simple", PhWeight.regular, size = WZ.SizeIcon.lg, tint = theme.accent)
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(WZ.Space.space1)) {
                         Text(
@@ -1080,7 +1080,7 @@ private fun LinksList(model: TimelineModel, actions: MediaViewerActions) {
                         Text(url, style = wizardFont(WZ.FontSize.sm), color = theme.linkColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
                             "${entry.senderName} · ${Formats.abbreviatedDate(entry.timestamp)}",
-                            style = wizardFont(WZ.FontSize.sm),
+                            style = wizardFont(WZ.FontSize.xs),
                             color = theme.textMuted,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,

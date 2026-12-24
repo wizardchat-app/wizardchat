@@ -551,9 +551,9 @@ private struct LinksList: View {
                         Button { openURL(item.url) } label: {
                             HStack(spacing: WZ.Space.space5) {
                                 Image("ph-link-simple-regular")
-                                    .font(.system(size: WZ.SizeIcon.sm, weight: .semibold))
-                                    .foregroundStyle(theme.linkColor)
-                                    .frame(width: WZ.Space.space10, height: WZ.Space.space10)
+                                    .font(.system(size: WZ.SizeIcon.lg))
+                                    .foregroundStyle(theme.accent)
+                                    .frame(width: WZ.Space.space12, height: WZ.Space.space12)
                                     .background(theme.fill, in: RoundedRectangle(cornerRadius: WZ.Radius.lg, style: .continuous))
                                 VStack(alignment: .leading, spacing: WZ.Space.space1) {
                                     Text(item.url.host?.replacingOccurrences(of: "^www\\.", with: "", options: .regularExpression) ?? item.url.absoluteString)
@@ -563,7 +563,7 @@ private struct LinksList: View {
                                         .font(.wizard(WZ.FontSize.sm))
                                         .foregroundStyle(theme.linkColor)
                                     Text("\(item.entry.senderName) · \(item.entry.timestamp.formatted(date: .abbreviated, time: .omitted))")
-                                        .font(.wizard(WZ.FontSize.sm))
+                                        .font(.wizard(WZ.FontSize.xs))
                                         .foregroundStyle(theme.textMuted)
                                 }
                                 .lineLimit(1)

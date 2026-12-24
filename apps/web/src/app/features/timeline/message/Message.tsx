@@ -34,7 +34,8 @@ import { useImagePacksContext } from '@/app/hooks/useImagePacks';
 import { emojiToShortcode } from '@/app/features/timeline/emojiData';
 import { togglePin } from './pinning';
 import { clickedLinkHref, openMessageContextMenu } from './contextMenu';
-import { copyMediaImage, saveMedia } from './mediaActions';
+import { copyMediaImage } from './mediaActions';
+import { useSaveMedia } from './useSaveMedia';
 import type { ImagePackImage } from '@/app/hooks/useImagePacks';
 import { MessageContent } from './content';
 import { MessageGallery } from './GalleryGrid';
@@ -219,6 +220,7 @@ export const Message = memo(function Message({
   const timeFormat = useTimeFormat();
   const msgRowRef = useRef<HTMLDivElement>(null);
   const toast = useToast();
+  const saveMedia = useSaveMedia(client);
   const emojiPicker = useAtomValue(emojiPickerAtom);
   const contextMenu = useAtomValue(contextMenuAtom);
   const alignRight = useAtomValue(alignOwnRightAtom) && isOwn && variant === 'classic';
@@ -629,18 +631,8 @@ export const Message = memo(function Message({
 
   const handleSaveMedia = useCallback(() => {
     if (!media) return;
-    saveMedia(client, media)
-      .then((saved) => {
-        const reveal = window.desktopAPI?.revealFile;
-        if (!saved?.path || !reveal) return;
-        const { path } = saved;
-        toast.success(t('timeline.mediaSaved', { name: saved.name }), {
-          actionLabel: t('timeline.showInFolder'),
-          onClick: () => void reveal(path).catch(() => {}),
-        });
-      })
-      .catch((err) => toast.error(t('common.error', { error: getErrorMessage(err) })));
-  }, [client, media, toast, t]);
+    saveMedia(media);
+  }, [media, saveMedia]);
 
   const handleCopyImage = useCallback(() => {
     if (!media) return;
@@ -1392,6 +1384,7 @@ export const Message = memo(function Message({
           avatarMxc={senderAvatar}
           avatarId={senderColorId}
           onShowInChat={mediaViewer?.showInChat(event)}
+          onShowAll={mediaViewer?.openAllMedia}
           onClose={handleLightboxClose}
         />
       )}
