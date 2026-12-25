@@ -445,7 +445,7 @@ fn media_info(msgtype: &MessageType) -> Option<MediaInfo> {
         .filter(|_| json.get("format").and_then(Value::as_str) == Some("org.matrix.custom.html"))
         .and_then(|_| json.get("formatted_body").and_then(Value::as_str))
         .map(sanitize);
-    Some(MediaInfo {
+    let mut media = MediaInfo {
         source: media_source(&json, "url", "file")?,
         thumbnail_source: media_source(&info, "thumbnail_url", "thumbnail_file"),
         filename: filename.unwrap_or(body),
@@ -468,7 +468,10 @@ fn media_info(msgtype: &MessageType) -> Option<MediaInfo> {
         caption_rich: None,
         caption_masked: None,
         caption_editable: None,
-    })
+    };
+    // Pending messages have no raw event to read this from
+    enrich_image(&mut media, &json);
+    Some(media)
 }
 
 fn gallery_item(item: &Value) -> Option<GalleryItem> {
@@ -934,6 +937,22 @@ mod tests {
         assert_eq!(pending(11), (false, None));
         remember_spoiler("pending-spoiler.png", 10, false, None);
         assert_eq!(pending(10), (false, None));
+    }
+
+    #[test]
+    fn a_gif_is_animated_while_it_is_sending() {
+        let animated = |info: Value| {
+            let msgtype: MessageType = serde_json::from_value(serde_json::json!({
+                "msgtype": "m.image", "body": "a", "url": "mxc://x/y", "info": info,
+            }))
+            .unwrap();
+            media_info(&msgtype).unwrap().is_animated
+        };
+        assert!(animated(serde_json::json!({ "mimetype": "image/gif" })));
+        assert!(!animated(serde_json::json!({ "mimetype": "image/jpeg" })));
+        assert!(!animated(
+            serde_json::json!({ "mimetype": "image/webp", "is_animated": false })
+        ));
     }
 
     fn gallery_json(msgtype: &str) -> Value {

@@ -185,6 +185,7 @@ fn can_start(entry: &TimelineEntry) -> bool {
     !matches!(send_state, Some(SendState::Failed))
         && thread.is_none()
         && thread_root.is_none()
+        && !media.is_animated
         && media.caption.as_deref().is_none_or(|c| c.trim().is_empty())
 }
 
@@ -952,6 +953,29 @@ mod tests {
         let svg = event("s", "@a:x", MIN, EntryContent::File { media: media(None) });
         let entries = [image("a", "@a:x", 0), svg, image("b", "@a:x", 2 * MIN)];
         assert_eq!(shown(&entries, &on()), ids(&[&["a"], &["s"], &["b"]]));
+    }
+
+    fn gif(id: &str, sender: &str, ts: u64) -> TimelineEntry {
+        let media = MediaInfo {
+            is_animated: true,
+            ..media(None)
+        };
+        event(id, sender, ts, EntryContent::Image { media })
+    }
+
+    #[test]
+    fn gifs_stay_out_of_groups() {
+        let entries = [
+            image("1", "@a:x", 0),
+            image("2", "@a:x", 1),
+            gif("3", "@a:x", 2),
+            gif("4", "@a:x", 3),
+            image("5", "@a:x", 4),
+        ];
+        assert_eq!(
+            shown(&entries, &on()),
+            ids(&[&["1", "2"], &["3"], &["4"], &["5"]])
+        );
     }
 
     #[test]
