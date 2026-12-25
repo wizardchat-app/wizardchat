@@ -28,7 +28,16 @@ export interface RoomEntry {
   hasVoiceRoom: boolean;
 }
 
-export function buildRoomEntry(room: RoomSummary, invite?: InviteInfo | null): RoomEntry {
+const entryCache = new WeakMap<RoomSummary, RoomEntry>();
+
+// Reused for an unchanged room, so its memoized row doesn't render again
+export function roomEntry(room: RoomSummary): RoomEntry {
+  let entry = entryCache.get(room);
+  if (!entry) entryCache.set(room, (entry = buildRoomEntry(room)));
+  return entry;
+}
+
+function buildRoomEntry(room: RoomSummary, invite?: InviteInfo | null): RoomEntry {
   const hasVoiceRoom = isVoiceRoom(room);
 
   let inviterUserId: string | null = null;
@@ -67,7 +76,7 @@ export function useRooms() {
         // Home: rooms not in any space.
         return !isInAnySpace(graph, room.id);
       })
-      .map((room) => buildRoomEntry(room));
+      .map(roomEntry);
     if (byActivity) {
       return sortByActivity(
         entries,

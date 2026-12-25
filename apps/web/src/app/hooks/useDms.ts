@@ -15,6 +15,25 @@ export interface DmEntry {
   unread: UnreadState;
 }
 
+const entryCache = new WeakMap<RoomSummary, DmEntry>();
+
+function dmEntry(room: RoomSummary): DmEntry {
+  let entry = entryCache.get(room);
+  if (!entry) {
+    entry = {
+      room,
+      roomId: room.id,
+      partnerId: room.dmUserId ?? '',
+      partnerName: room.dmUserName ?? formatUserId(room.dmUserId ?? room.id),
+      partnerAvatarMxc: room.dmUserAvatar,
+      avatarMxc: room.avatarUrl ?? room.dmUserAvatar,
+      unread: roomUnreadState(room),
+    };
+    entryCache.set(room, entry);
+  }
+  return entry;
+}
+
 /** Joined direct chats, most recently active first */
 export function useDms(): DmEntry[] {
   const rooms = useAllRooms();
@@ -22,15 +41,7 @@ export function useDms(): DmEntry[] {
     () =>
       rooms
         .filter((r) => r.isDirect && !r.isInvite && !r.isSpace && !r.isTombstoned)
-        .map((room) => ({
-          room,
-          roomId: room.id,
-          partnerId: room.dmUserId ?? '',
-          partnerName: room.dmUserName ?? formatUserId(room.dmUserId ?? room.id),
-          partnerAvatarMxc: room.dmUserAvatar,
-          avatarMxc: room.avatarUrl ?? room.dmUserAvatar,
-          unread: roomUnreadState(room),
-        }))
+        .map(dmEntry)
         .sort((a, b) => {
           const at = a.room.lastActivity ?? 0;
           const bt = b.room.lastActivity ?? 0;

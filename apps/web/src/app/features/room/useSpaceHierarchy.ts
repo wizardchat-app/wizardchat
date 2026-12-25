@@ -4,7 +4,7 @@ import type { SpaceSection } from '@wizardchat/core';
 import { getMatrixClientOrNull } from '@/client/initMatrix';
 import { useAllRooms, useSpaceGraph } from '@/app/data';
 import { roomUnreadState, sumUnread, type UnreadState } from '@/util/mentions';
-import { buildRoomEntry, type RoomEntry } from './useRooms';
+import { roomEntry, type RoomEntry } from './useRooms';
 import { useJoinedSpaceInfo } from '@/app/features/space/spaceHierarchy';
 
 export interface HierarchySpaceItem {
@@ -123,7 +123,7 @@ export function useSpaceHierarchy(
           roomId: room.id,
           parentSpaceId: section.spaceId,
           categoryKey,
-          entry: buildRoomEntry(room),
+          entry: roomEntry(room),
           depth: section.depth + 1,
         });
       }

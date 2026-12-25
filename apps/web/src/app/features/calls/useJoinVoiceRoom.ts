@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAtomValue } from 'jotai';
+import { useAtomValue, useStore } from 'jotai';
 import type { WizardClient } from '@wizardchat/core';
 import { callActionsAtom, isInCallAtom } from '@/app/store/atoms/call';
 import { roomsByIdAtom } from '@/app/data';
@@ -11,12 +11,12 @@ export function useJoinVoiceRoom(client: WizardClient | null): (roomId: string) 
   const confirmDialog = useConfirm();
   const isInCall = useAtomValue(isInCallAtom);
   const startCall = useAtomValue(callActionsAtom)?.start;
-  const roomsById = useAtomValue(roomsByIdAtom);
+  const store = useStore();
 
   return useCallback(
     async (roomId: string) => {
       if (!client || !startCall) return;
-      if (!roomsById.has(roomId)) return;
+      if (!store.get(roomsByIdAtom).has(roomId)) return;
 
       if (isInCall) {
         const confirmed = await confirmDialog({
@@ -31,6 +31,6 @@ export function useJoinVoiceRoom(client: WizardClient | null): (roomId: string) 
 
       await startCall(roomId, { voiceOnly: true, presentation: 'room' });
     },
-    [client, roomsById, isInCall, startCall, confirmDialog, t]
+    [client, store, isInCall, startCall, confirmDialog, t]
   );
 }

@@ -10,7 +10,7 @@ import {
   TrashIcon,
   StackIcon,
 } from '@phosphor-icons/react';
-import { useAtom, useAtomValue, useSetAtom } from 'jotai';
+import { useAtom, useAtomValue, useSetAtom, useStore } from 'jotai';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useQueries } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -385,6 +385,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
   const allRooms = useAllRooms();
   const spaceGraph = useSpaceGraph();
   const roomsById = useAtomValue(roomsByIdAtom);
+  const store = useStore();
 
   const handleMarkSpaceAsRead = useCallback(
     (spaceId: string) => {
@@ -1507,7 +1508,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
 
   const selectRoom = useCallback(
     (roomId: string, isDm = false) => {
-      const room = roomsById.get(roomId);
+      const room = store.get(roomsByIdAtom).get(roomId);
       const navigateToRoom = () => {
         setCurrentRoomId(roomId);
         navigate(`/${isDm ? 'dm' : 'r'}/${encodeURIComponent(roomId)}`, {
@@ -1531,7 +1532,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
       navigate,
       sidebarView,
       currentSpaceId,
-      roomsById,
+      store,
       callUi.roomId,
       callActions,
       onVoiceJoin,
@@ -1616,7 +1617,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
         state: { sidebarView, currentSpaceId },
       });
       if (client && callUi.roomId !== roomId) {
-        const room = roomsById.get(roomId);
+        const room = store.get(roomsByIdAtom).get(roomId);
         if (room && !room.isInvite && isVoiceRoom(room)) onVoiceJoin(roomId);
       }
     },
@@ -1626,7 +1627,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
       sidebarView,
       currentSpaceId,
       client,
-      roomsById,
+      store,
       callUi.roomId,
       onVoiceJoin,
     ]

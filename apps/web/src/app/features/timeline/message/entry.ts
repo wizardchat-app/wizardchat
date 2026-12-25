@@ -1,4 +1,5 @@
-import { createContext, useContext } from 'react';
+import { createContext, useContext, useMemo } from 'react';
+import { atom, useAtomValue, type PrimitiveAtom } from 'jotai';
 import type { EntryContent, MediaInfo, PersonaView, TimelineEntry } from '@wizardchat/core';
 
 export type EventEntry = Extract<TimelineEntry, { kind: 'event' }>;
@@ -100,9 +101,17 @@ export function entryMsgtype(entry: EventEntry): string | null {
   }
 }
 
-export const TimelineEntriesContext = createContext<ReadonlyMap<string, EventEntry>>(new Map());
+export type TimelineEntriesAtom = PrimitiveAtom<ReadonlyMap<string, EventEntry>>;
+
+export const TimelineEntriesContext = createContext<TimelineEntriesAtom>(
+  atom<ReadonlyMap<string, EventEntry>>(new Map())
+);
 
 export function useTimelineEntry(eventId: string | null | undefined): EventEntry | null {
-  const entries = useContext(TimelineEntriesContext);
-  return (eventId && entries.get(eventId)) || null;
+  const entriesAtom = useContext(TimelineEntriesContext);
+  const entryAtom = useMemo(
+    () => atom((get) => (eventId && get(entriesAtom).get(eventId)) || null),
+    [entriesAtom, eventId]
+  );
+  return useAtomValue(entryAtom);
 }

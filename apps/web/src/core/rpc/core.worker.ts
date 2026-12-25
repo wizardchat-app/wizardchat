@@ -25,6 +25,28 @@ function ownBuffers(blobs: Uint8Array[]): Transferable[] {
   return [...buffers];
 }
 
+const TIME_ZONE_TTL_MS = 60_000;
+
+// SDK workaround: the SDK's date library can't cache the time zone in wasm and reads it for every message on each timeline update
+function cacheTimeZone() {
+  let options: Intl.ResolvedDateTimeFormatOptions | null = null;
+  let expires = 0;
+  Intl.DateTimeFormat = new Proxy(Intl.DateTimeFormat, {
+    construct(target, args: ConstructorParameters<typeof Intl.DateTimeFormat>) {
+      const isDefault = args[0]?.toString() === '' && Object.keys(args[1] ?? {}).length === 0;
+      if (!isDefault) return new target(...args);
+      const now = Date.now();
+      if (!options || now >= expires || now < expires - TIME_ZONE_TTL_MS) {
+        options = new target().resolvedOptions();
+        expires = now + TIME_ZONE_TTL_MS;
+      }
+      const resolved = options;
+      return { resolvedOptions: () => resolved };
+    },
+  });
+}
+cacheTimeZone();
+
 const ready = initWasm().then(() => {
   setLogSink((line) => reply({ type: 'log', line }));
   return new Core((listener, json) => reply({ type: 'event', listener, json }));

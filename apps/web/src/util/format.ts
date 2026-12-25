@@ -6,11 +6,31 @@ export function setSystemUses12Hour(value: boolean | null): void {
   osUses12Hour = value;
 }
 
+let browserUses12Hour: { language: string; value: boolean } | null = null;
+
 export function systemUses12Hour(): boolean {
-  return (
-    osUses12Hour ??
-    new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hour12 === true
-  );
+  if (osUses12Hour !== null) return osUses12Hour;
+  const { language } = navigator;
+  if (browserUses12Hour?.language !== language) {
+    const { hour12 } = new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions();
+    browserUses12Hour = { language, value: hour12 === true };
+  }
+  return browserUses12Hour.value;
+}
+
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
+// A formatter keeps the time zone it was created in, so the UTC offset is part of the key
+function format(ts: number, locale: string | undefined, options: Intl.DateTimeFormatOptions) {
+  const date = new Date(ts);
+  if (Number.isNaN(date.getTime())) return String(date);
+  const key = `${locale}|${new Date().getTimezoneOffset()}|${JSON.stringify(options)}`;
+  let formatter = formatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale ? [locale] : [], options);
+    formatters.set(key, formatter);
+  }
+  return formatter.format(date);
 }
 
 export function hourCycleOptions(format: TimeFormat = 'auto'): Intl.DateTimeFormatOptions {
@@ -18,26 +38,26 @@ export function hourCycleOptions(format: TimeFormat = 'auto'): Intl.DateTimeForm
   return use12Hour ? { hour12: true } : { hourCycle: 'h23' };
 }
 
-export function formatTime(ts: number, locale?: string, format?: TimeFormat): string {
-  return new Date(ts).toLocaleTimeString(locale ? [locale] : [], {
+export function formatTime(ts: number, locale?: string, timeFormat?: TimeFormat): string {
+  return format(ts, locale, {
     hour: 'numeric',
     minute: '2-digit',
-    ...hourCycleOptions(format),
+    ...hourCycleOptions(timeFormat),
   });
 }
 
 export function formatDateTime(
   ts: number,
   locale?: string,
-  format?: TimeFormat,
+  timeFormat?: TimeFormat,
   styles: Pick<Intl.DateTimeFormatOptions, 'dateStyle' | 'timeStyle'> = {
     dateStyle: 'medium',
     timeStyle: 'short',
   }
 ): string {
-  return new Date(ts).toLocaleString(locale ? [locale] : [], {
+  return format(ts, locale, {
     ...styles,
-    ...hourCycleOptions(format),
+    ...hourCycleOptions(timeFormat),
   });
 }
 

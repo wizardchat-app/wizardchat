@@ -52,8 +52,23 @@ export const useSyncState = () => useAtomValue(syncStateAtom);
 export const useAllRooms = () => useAtomValue(roomsAtom);
 
 export function useRoom(roomId: string | null | undefined): RoomSummary | null {
-  const byId = useAtomValue(roomsByIdAtom);
-  return (roomId && byId.get(roomId)) || null;
+  // Selected in an atom, so only a change of this room renders the component again
+  const roomAtom = useMemo(
+    () => atom((get) => (roomId && get(roomsByIdAtom).get(roomId)) || null),
+    [roomId]
+  );
+  return useAtomValue(roomAtom);
+}
+
+export function useRoomField<K extends keyof RoomSummary>(
+  roomId: string | null | undefined,
+  field: K
+): RoomSummary[K] | undefined {
+  const fieldAtom = useMemo(
+    () => atom((get) => (roomId ? get(roomsByIdAtom).get(roomId)?.[field] : undefined)),
+    [roomId, field]
+  );
+  return useAtomValue(fieldAtom);
 }
 
 /** The room list sections in list order, live */

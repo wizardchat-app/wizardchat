@@ -23,7 +23,7 @@ import { FileCard } from './FileCard';
 import { CopyButton } from '@/app/components/Button';
 import { highlightQuery } from '@/app/hooks/useSearch';
 import { isDesktop } from '@/bridge/desktop';
-import { useRoom } from '@/app/data';
+import { useRoomField } from '@/app/data';
 import {
   renderTextContent,
   isRenderedEmojiOnly,
@@ -492,7 +492,7 @@ export function MessageContent({
   const linkPreviews = useAtomValue(linkPreviewsAtom);
   const largeEmoji = useAtomValue(largeEmojiAtom);
   const sessionVerified = useAtomValue(sessionVerificationAtom).status !== 'unverified';
-  const room = useRoom(roomId);
+  const isEncrypted = useRoomField(roomId, 'isEncrypted');
 
   const handleContentClick = useCallback(
     (e: React.MouseEvent) => {
@@ -952,7 +952,7 @@ export function MessageContent({
   const html = renderRichTextHtml(textContent, myId, prettifyLinks);
   const previewSource = linkPreviewSource(
     linkPreviews,
-    roomId ? room?.isEncrypted : undefined,
+    isEncrypted,
     optimisticBody === null ? event.linkPreviews : null,
     masked !== null ? extractFirstUrl(masked) : extractFirstUrl(textBody, textHtml ?? undefined)
   );

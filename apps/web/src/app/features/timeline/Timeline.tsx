@@ -16,7 +16,7 @@ import {
   ChatTeardropTextIcon,
   XIcon,
 } from '@phosphor-icons/react';
-import { useAtom, useAtomValue, useSetAtom } from 'jotai';
+import { atom, useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import { Tooltip } from '@/app/components/Tooltip';
 import { SkeletonRow } from './SkeletonRow';
@@ -242,6 +242,9 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
     for (const event of events) map.set(entryEventId(event), event);
     return map;
   }, [events]);
+  const [entriesAtom] = useState(() => atom<ReadonlyMap<string, EventEntry>>(entriesById));
+  const setEntries = useSetAtom(entriesAtom);
+  useLayoutEffect(() => setEntries(entriesById), [entriesById, setEntries]);
   const eventsRef = useRef(entriesById);
   eventsRef.current = entriesById;
 
@@ -1133,7 +1136,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
 
   return (
     <ImagePacksProvider client={client} roomId={roomId}>
-      <TimelineEntriesContext.Provider value={entriesById}>
+      <TimelineEntriesContext.Provider value={entriesAtom}>
         <RoomMediaViewerProvider
           client={client}
           roomId={roomId}

@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useSetAtom } from 'jotai';
-import { useQueryClient } from '@tanstack/react-query';
+import { replaceEqualDeep, useQueryClient } from '@tanstack/react-query';
 import type { SyncState, WizardClient } from '@wizardchat/core';
 import { applyDiffs } from '@/core/listDiff';
 import { invalidateImagePacks } from '@/app/hooks/useUserPacks';
@@ -58,7 +58,7 @@ export function DataSync({ client }: { client: WizardClient }) {
         () =>
           void client
             .spaceGraph()
-            .then(setGraph)
+            .then((graph) => setGraph((prev) => replaceEqualDeep(prev, graph)))
             .catch(() => {}),
         150
       );
