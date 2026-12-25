@@ -8,7 +8,7 @@ use std::{
 
 const FILE_NAME: &str = "opening.lock";
 const POLL: Duration = Duration::from_millis(20);
-const MAX_POLLS: usize = 500;
+const MAX_POLLS: usize = 1500;
 
 /// Held until the file is dropped. Gives up after a while, so a stuck process can't block sign-in.
 pub(crate) async fn lock(location: &str) -> Option<File> {

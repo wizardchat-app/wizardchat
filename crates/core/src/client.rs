@@ -756,8 +756,12 @@ mod tests {
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
     async fn opens_a_store_that_others_are_migrating() {
+        // Slow disks, like on CI, can take longer than the lock waits
+        let temp_dir = Some(std::path::PathBuf::from("/dev/shm"))
+            .filter(|dir| dir.is_dir())
+            .unwrap_or_else(std::env::temp_dir);
         for round in 0..10 {
-            let dir = std::env::temp_dir().join(format!(
+            let dir = temp_dir.join(format!(
                 "wizardchat-migrating-{}-{round}",
                 std::process::id()
             ));
