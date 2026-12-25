@@ -107,6 +107,10 @@ enum class MediaPickerTab { emoji, stickers, gif }
 internal val composerDefaults
     get() = WizardApplication.instance.getSharedPreferences("composer", Context.MODE_PRIVATE)
 
+internal var lastPickerTab: MediaPickerTab
+    get() = MediaPickerTab.entries.find { it.name == composerDefaults.getString("pickerTab", null) } ?: MediaPickerTab.stickers
+    set(tab) = composerDefaults.edit().putString("pickerTab", tab.name).apply()
+
 /** The floating "liquid glass" background of the composer's bubbles */
 internal fun Modifier.floatingGlass(shape: Shape, color: androidx.compose.ui.graphics.Color) =
     clip(shape).background(color)

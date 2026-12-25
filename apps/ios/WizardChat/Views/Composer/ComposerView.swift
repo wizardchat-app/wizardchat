@@ -38,6 +38,7 @@ struct ComposerView: View {
     @State private var pickerSearching = false
     @State private var pickerKeyboard = PickerKeyboard()
     @Environment(PickerLift.self) private var sharedLift: PickerLift?
+    @AppStorage("composer.pickerTab") private var lastPickerTab = MediaPicker.Tab.stickers
     @AppStorage("composer.keyboardHeight") private var keyboardHeight: Double = 0
     @State private var showPhotos = false
     @State private var photoItems: [PhotosPickerItem] = []
@@ -88,7 +89,7 @@ struct ComposerView: View {
     }
 
     private func pickerContent(_ tab: MediaPicker.Tab, searching: Bool) -> some View {
-        MediaPickerPanel(tab: Binding(get: { tab }, set: { pickerTab = $0 }),
+        MediaPickerPanel(tab: Binding(get: { tab }, set: { pickerTab = $0; lastPickerTab = $0 }),
                          searching: Binding(get: { searching }, set: setSearching),
                          store: packStore,
                          onEmoji: insertEmoji,
@@ -347,7 +348,7 @@ struct ComposerView: View {
                 pickerTab = nil
                 focused = true
             } else {
-                openPicker(.stickers)
+                openPicker(lastPickerTab)
             }
         } label: {
             Group {

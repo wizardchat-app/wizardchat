@@ -805,7 +805,7 @@ fun ComposerView(
                                     .padding(end = WZ.Space.space2)
                                     .size(COMPOSER_HEIGHT)
                                     .clip(CircleShape)
-                                    .clickable { if (pickerOpen) showKeyboard() else openPicker(MediaPickerTab.stickers) }
+                                    .clickable { if (pickerOpen) showKeyboard() else openPicker(lastPickerTab) }
                                     .semantics { contentDescription = toggleLabel },
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -880,7 +880,10 @@ fun ComposerView(
             @Composable
             fun picker(searching: Boolean, modifier: Modifier) = MediaPickerPanel(
                 tab = tab,
-                onTabChange = { pickerTab = it },
+                onTabChange = {
+                    pickerTab = it
+                    lastPickerTab = it
+                },
                 store = packStore,
                 onEmoji = ::insertEmoji,
                 onSticker = { sticker -> scope.launch { sendSticker(sticker) } },
