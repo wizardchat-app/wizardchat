@@ -15,6 +15,7 @@ const NOT_KEYS = new Set([
   'calendar.google.com',
   'call.pictureInPicture',
   'composer.keyboardHeight',
+  'composer.pickerTab',
   'loading.messages',
   'media.connect',
   'media.subscriber',

@@ -1,5 +1,6 @@
 package org.wizardchat.android.ui.composer
 
+import org.wizardchat.android.ui.home.LocalRoomHidden
 import org.wizardchat.android.ui.people.RoomPacksSheet
 import android.Manifest
 import android.content.ClipboardManager
@@ -323,6 +324,14 @@ fun ComposerView(
             pickerExtra = 0.dp
             pickerDrop = 0f
         }
+    }
+
+    val roomHidden = LocalRoomHidden.current
+    LaunchedEffect(roomHidden) {
+        if (!roomHidden) return@LaunchedEffect
+        focusManager.clearFocus()
+        pickerTab = null
+        attachOpen = false
     }
 
     fun openPicker(tab: MediaPickerTab) {
