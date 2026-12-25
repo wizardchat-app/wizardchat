@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -16,10 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -65,6 +61,8 @@ import org.wizardchat.android.ui.avatarId
 import org.wizardchat.android.ui.home.LocalNavigator
 import org.wizardchat.android.ui.home.RoomPreviewRequest
 import org.wizardchat.android.ui.home.RoomPreviewSheet
+import org.wizardchat.android.ui.home.SwipeAction
+import org.wizardchat.android.ui.home.SwipeActionRow
 import org.wizardchat.android.ui.home.joinTarget
 import org.wizardchat.android.ui.home.knockTarget
 import org.wizardchat.android.ui.home.needsKnock
@@ -464,27 +462,10 @@ internal fun SpaceOverviewScreen(
 
 @Composable
 private fun LeaveSwipeRow(onLeave: () -> Unit, content: @Composable () -> Unit) {
-    val state = rememberSwipeToDismissBoxState(
-        confirmValueChange = { value ->
-            if (value == SwipeToDismissBoxValue.EndToStart) onLeave()
-            false
-        },
-    )
-    SwipeToDismissBox(
-        state,
-        enableDismissFromStartToEnd = false,
-        backgroundContent = {
-            Row(
-                Modifier.fillMaxSize().background(theme.danger).padding(horizontal = WZ.Space.space8),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                PhIcon("sign-out", tint = theme.textOnAccent, size = WZ.SizeIcon.lg, contentDescription = tr("common.leave"))
-            }
-        },
-    ) {
-        content()
+    val action = SwipeAction(theme.danger, onLeave) {
+        PhIcon("sign-out", tint = theme.textOnAccent, size = WZ.SizeIcon.lg, contentDescription = tr("common.leave"))
     }
+    SwipeActionRow(end = action) { content() }
 }
 
 private data class Candidate(val id: String, val name: String, val avatarUrl: String?, val avatarId: String)

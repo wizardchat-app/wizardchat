@@ -3,6 +3,8 @@ package org.wizardchat.android.ui.room
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
 import java.time.Instant
+import org.wizardchat.android.ui.home.SwipeAction
+import org.wizardchat.android.ui.home.SwipeActionRow
 import org.wizardchat.core.MessageVersion
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -10,7 +12,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,10 +23,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -76,23 +74,9 @@ fun PinnedMessagesScreen(room: RoomSummary, client: WizardClient, canPin: Boolea
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalBottomBarInset.current)) {
                     items(messages, key = { it.id }) { entry ->
                         if (canPin) {
-                            val state = rememberSwipeToDismissBoxState(
-                                confirmValueChange = { value ->
-                                    if (value == SwipeToDismissBoxValue.EndToStart) scope.launch { timeline.togglePin(entry) }
-                                    false
-                                },
-                            )
-                            SwipeToDismissBox(
-                                state,
-                                enableDismissFromStartToEnd = false,
-                                backgroundContent = {
-                                    Row(
-                                        Modifier.fillMaxSize().background(theme.accent).padding(horizontal = WZ.Space.space8),
-                                        horizontalArrangement = Arrangement.End,
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Text(tr("timeline.unpin"), style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold), color = theme.textOnAccent)
-                                    }
+                            SwipeActionRow(
+                                end = SwipeAction(theme.accent, { scope.launch { timeline.togglePin(entry) } }) {
+                                    Text(tr("timeline.unpin"), style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold), color = theme.textOnAccent)
                                 },
                             ) {
                                 Box(Modifier.background(theme.bgSecondary).padding(vertical = WZ.Space.space2)) {

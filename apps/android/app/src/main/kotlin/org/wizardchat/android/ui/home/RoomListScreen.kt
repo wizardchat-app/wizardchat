@@ -25,10 +25,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,7 +34,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -450,36 +446,12 @@ private fun SwipeableRoomRow(
     val unread = room.canMarkRead
     var menuOpen by remember { mutableStateOf(false) }
     var notificationsOpen by remember { mutableStateOf(false) }
-    val currentUnread by rememberUpdatedState(unread)
-    val currentToggleRead by rememberUpdatedState(onToggleRead)
-    val currentLeave by rememberUpdatedState(onLeave)
-    val state = rememberSwipeToDismissBoxState(
-        confirmValueChange = { value ->
-            when (value) {
-                SwipeToDismissBoxValue.StartToEnd -> currentToggleRead(currentUnread)
-                SwipeToDismissBoxValue.EndToStart -> currentLeave()
-                SwipeToDismissBoxValue.Settled -> {}
-            }
-            false
+    SwipeActionRow(
+        start = if (!swipeable) null else SwipeAction(theme.accent, { onToggleRead(unread) }) {
+            PhIcon(if (unread) "envelope-simple-open" else "envelope-simple", tint = theme.textOnAccent, size = WZ.SizeIcon.lg)
         },
-    )
-    SwipeToDismissBox(
-        state,
-        enableDismissFromStartToEnd = swipeable,
-        enableDismissFromEndToStart = swipeable,
-        backgroundContent = {
-            val leading = state.dismissDirection == SwipeToDismissBoxValue.StartToEnd
-            Row(
-                Modifier.fillMaxSize().background(if (leading) theme.accent else theme.danger).padding(horizontal = WZ.Space.space8),
-                horizontalArrangement = if (leading) Arrangement.Start else Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                PhIcon(
-                    if (!leading) "sign-out" else if (unread) "envelope-simple-open" else "envelope-simple",
-                    tint = theme.textOnAccent,
-                    size = WZ.SizeIcon.lg,
-                )
-            }
+        end = if (!swipeable) null else SwipeAction(theme.danger, onLeave) {
+            PhIcon("sign-out", tint = theme.textOnAccent, size = WZ.SizeIcon.lg)
         },
     ) {
         Box(
