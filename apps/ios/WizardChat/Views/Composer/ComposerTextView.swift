@@ -43,6 +43,7 @@ struct ComposerTextView: UIViewRepresentable {
 
     func updateUIView(_ view: PastingTextView, context: Context) {
         context.coordinator.parent = self
+        view.roomHidden = context.environment.roomHidden
         if view.font != font { view.font = font }
         if view.textColor != textColor { view.textColor = textColor }
         if view.tintColor != tintColor { view.tintColor = tintColor }
@@ -289,6 +290,7 @@ extension ComposerTextView {
 
 final class PastingTextView: UITextView {
     var onPasteItems: (([NSItemProvider]) -> Void)?
+    var roomHidden = false
     let placeholderLabel = UILabel()
 
     private static let mediaTypes: [UTType] = [.image, .movie, .fileURL, .pdf]
@@ -301,6 +303,9 @@ final class PastingTextView: UITextView {
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    // SwiftUI focuses the field again when its room slides back in, which would open the keyboard
+    override var canBecomeFirstResponder: Bool { !roomHidden && super.canBecomeFirstResponder }
 
     override func layoutSubviews() {
         super.layoutSubviews()

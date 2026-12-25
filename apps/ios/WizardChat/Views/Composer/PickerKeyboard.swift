@@ -163,8 +163,7 @@ struct PickerLiftOffset: ViewModifier {
 }
 
 
-// The list's newest message follows the composer while the picker is dragged. The list ends at the top of the
-// keyboard area, so once the drag down passes the margin it stretches down instead. It's flipped, so its top is
+// The list's newest message follows the composer while the picker is dragged. The list is flipped, so its top is
 // the visual bottom.
 struct PickerLiftMargin: ViewModifier {
     let lift: PickerLift
@@ -172,10 +171,8 @@ struct PickerLiftMargin: ViewModifier {
 
     func body(content: Content) -> some View {
         let margin = max(margin - lift.offset, 0)
-        let stretch = max(lift.offset - self.margin, 0)
         content
             .contentMargins(.top, margin + 8, for: .scrollContent)
             .contentMargins(.top, margin, for: .scrollIndicators)
-            .padding(.top, -stretch)
     }
 }

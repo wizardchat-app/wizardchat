@@ -39,14 +39,12 @@ struct RoomView: View {
     @State private var positioned = false
     @State private var stickToBottomForKeyboard = false
     @State private var composerTop: CGFloat = .infinity
-    @State private var keyboardTop: CGFloat = .infinity
     @State private var pickerLift = PickerLift()
-    /// Space under the newest message. The list runs under the composer down to the bottom of
-    /// the window, or to the top of the keyboard while it's open, so it's the distance from the
-    /// composer's top to there.
+    /// Space under the newest message. The list runs under the composer and the keyboard down to
+    /// the bottom of the window, so it's the distance from the composer's top to there.
     private var visualBottomMargin: CGFloat {
         guard composerTop.isFinite, composerTop > 0 else { return 0 }
-        return max(min(Self.windowHeight, keyboardTop) - composerTop, 0)
+        return max(Self.windowHeight - composerTop, 0)
     }
 
     private static var windowHeight: CGFloat {
@@ -136,18 +134,21 @@ struct RoomView: View {
                     // too, so they're applied by hand: the composer at the visual bottom, the
                     // navigation bar at the visual top.
                     // Measured on screen (the keyboard moves the composer, not the list).
+                    // The list ignores them inside the flip, and gets the whole window outside it:
+                    // SwiftUI mirrors the keyboard's area around the list, so in the space left by a
+                    // tall composer it would land in the wrong place and add a gap.
                     .modifier(PickerLiftMargin(lift: pickerLift, margin: visualBottomMargin))
                     .contentMargins(.bottom, visualTopMargin + 8, for: .scrollContent)
                     .contentMargins(.bottom, visualTopMargin, for: .scrollIndicators)
                     .hidingScrollEdgeEffects()
+                    .ignoresSafeArea(edges: .vertical)
                     .flippedVertically()
                     .overlay(alignment: .top) {
                         BlurredBar()
                             .frame(height: visualTopMargin)
                             .allowsHitTesting(false)
                     }
-                    .ignoresSafeArea(.container, edges: .vertical)
-                    .ignoresSafeArea(.keyboard)
+                    .fillingWindow()
                     .opacity(positioned && opening ? 0 : 1)
 
                     .overlay(alignment: .top) { unreadBar(proxy) }
@@ -170,11 +171,6 @@ struct RoomView: View {
                     }
                     .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
                         keyboardMoving = true
-                        keyboardTop = .infinity
-                    }
-                    .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
-                        guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
-                        keyboardTop = frame.minY >= Self.windowHeight - 1 ? .infinity : frame.minY
                     }
                     .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) { _ in
                         keyboardMoving = false
@@ -2545,4 +2541,6 @@ extension View {
     }
 
     func flippedVertically() -> some View { scaleEffect(x: 1, y: -1, anchor: .center) }
+
+    func fillingWindow() -> some View { GeometryReader { _ in self }.ignoresSafeArea(edges: .vertical) }
 }
