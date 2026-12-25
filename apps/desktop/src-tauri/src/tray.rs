@@ -334,6 +334,86 @@ fn block_capture(app: &AppHandle, on: bool) -> tauri::Result<()> {
     }
 }
 
+/// Clicking the tray can take the focus first, so this goes by the window order instead
+#[cfg(windows)]
+fn is_in_front(window: &crate::rt::WebviewWindow) -> bool {
+    use windows::{
+        core::BOOL,
+        Win32::{
+            Foundation::{HWND, LPARAM, RECT},
+            Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED},
+            UI::WindowsAndMessaging::{
+                EnumWindows, GetWindowLongW, GetWindowRect, IsIconic, IsWindowVisible, GWL_EXSTYLE,
+                WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
+            },
+        },
+    };
+
+    unsafe extern "system" fn find_front(window: HWND, front: LPARAM) -> BOOL {
+        let skipped = (WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE).0;
+        let mut cloaked = 0u32;
+        let mut rect = RECT::default();
+        unsafe {
+            if !IsWindowVisible(window).as_bool()
+                || IsIconic(window).as_bool()
+                || GetWindowLongW(window, GWL_EXSTYLE) as u32 & skipped != 0
+            {
+                return true.into();
+            }
+            let _ = DwmGetWindowAttribute(
+                window,
+                DWMWA_CLOAKED,
+                (&raw mut cloaked).cast(),
+                size_of::<u32>() as u32,
+            );
+            let _ = GetWindowRect(window, &mut rect);
+            if cloaked != 0 || rect.right <= rect.left || rect.bottom <= rect.top {
+                return true.into();
+            }
+            *(front.0 as *mut HWND) = window;
+        }
+        false.into()
+    }
+
+    let mut front = HWND::default();
+    let _ = unsafe { EnumWindows(Some(find_front), LPARAM(&raw mut front as isize)) };
+    window.hwnd().is_ok_and(|own| own.0 == front.0)
+}
+
+#[cfg(windows)]
+fn tray_click(
+    tray: &tauri::tray::TrayIcon<Rt>,
+    event: &tauri::tray::TrayIconEvent,
+    pressed: &std::sync::atomic::AtomicBool,
+) {
+    use std::sync::atomic::Ordering;
+    use tauri::tray::{MouseButton, MouseButtonState, TrayIconEvent};
+
+    let TrayIconEvent::Click {
+        button: MouseButton::Left,
+        button_state,
+        ..
+    } = event
+    else {
+        return;
+    };
+    if matches!(button_state, MouseButtonState::Down) {
+        pressed.store(true, Ordering::Relaxed);
+        return;
+    }
+    // The second release of a double click comes without a press
+    if !pressed.swap(false, Ordering::Relaxed) {
+        return;
+    }
+    let app = tray.app_handle();
+    match app.get_webview_window("main") {
+        Some(window) if is_in_front(&window) => {
+            let _ = window.hide();
+        }
+        _ => crate::focus_main(app),
+    }
+}
+
 pub fn setup(app: &AppHandle) -> tauri::Result<bool> {
     let path = app.path().app_data_dir()?.join(PREFS_FILE);
     let prefs = load(&path);
@@ -343,7 +423,7 @@ pub fn setup(app: &AppHandle) -> tauri::Result<bool> {
     let mut tray = TrayIconBuilder::with_id("main")
         .tooltip("WizardChat")
         .menu(&menu)
-        .show_menu_on_left_click(true)
+        .show_menu_on_left_click(!cfg!(windows))
         .on_menu_event(|app, event| menu_event(app, event.id().as_ref()));
     if let Some(icon) = tray_icon(app, &Badge::default()) {
         tray = tray.icon(icon);
@@ -351,6 +431,11 @@ pub fn setup(app: &AppHandle) -> tauri::Result<bool> {
     #[cfg(target_os = "macos")]
     {
         tray = tray.icon_as_template(true);
+    }
+    #[cfg(windows)]
+    {
+        let pressed = std::sync::atomic::AtomicBool::new(false);
+        tray = tray.on_tray_icon_event(move |tray, event| tray_click(tray, &event, &pressed));
     }
     #[cfg(target_os = "linux")]
     if let (Some(id), Some(runtime)) = (
