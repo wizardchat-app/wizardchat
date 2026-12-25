@@ -104,6 +104,7 @@ pub struct WizardClient {
     pub(crate) room_link_names: crate::room_links::RoomLinkNames,
     pub(crate) stores: crate::store_pause::StoreGate,
     pub(crate) catch_ups: crate::catch_up::CatchUps,
+    pub(crate) counted_unreads: crate::rooms::CountedUnreadsByRoom,
 }
 
 impl WizardClient {
@@ -197,6 +198,7 @@ impl WizardClient {
             room_link_names: Default::default(),
             stores: Default::default(),
             catch_ups: Default::default(),
+            counted_unreads: Default::default(),
         }
     }
 

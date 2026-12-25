@@ -123,7 +123,18 @@ pub(crate) struct RoomExtras {
     latest_event_ts: Option<u64>,
     last_message: Option<LastMessage>,
     call: crate::calls::RoomCallState,
+    counted: Option<std::sync::Arc<CountedUnreads>>,
 }
+
+/// Kept for the inbox, because the counted events may have left memory since
+#[derive(Debug, Default)]
+pub(crate) struct CountedUnreads {
+    mentions: Vec<(Value, u64)>,
+    threads: Vec<ThreadScan>,
+}
+
+pub(crate) type CountedUnreadsByRoom =
+    std::sync::Mutex<HashMap<OwnedRoomId, std::sync::Arc<CountedUnreads>>>;
 
 #[derive(Clone, Copy, Debug, Default)]
 struct UnreadCounts {
@@ -334,6 +345,13 @@ impl WizardClient {
 
     fn summary_of(&self, room: &Room, extras: Option<&RoomExtras>) -> RoomSummary {
         let mut summary = RoomSummary::with_extras(room, extras);
+        if let Some(extras) = extras {
+            let mut counted = self.counted_unreads.lock().unwrap();
+            match &extras.counted {
+                Some(unreads) => counted.insert(room.room_id().to_owned(), unreads.clone()),
+                None => counted.remove(room.room_id()),
+            };
+        }
         self.apply_joined_here(room, &mut summary);
         summary
     }
@@ -1006,6 +1024,7 @@ pub struct ThreadUnread {
     pub mentions: u64,
 }
 
+#[derive(Debug)]
 struct ThreadScan {
     root: String,
     root_event: Option<Value>,
@@ -1367,7 +1386,10 @@ fn is_muted(room: &Room) -> bool {
 /// (none for muted rooms) and mentions, whatever the room's notification mode. The server can't
 /// read encrypted messages and counts poll votes and other references there, so its count only
 /// stands in when the marker isn't loaded.
-async fn unread_counts(room: &Room, threads: &[ThreadScan]) -> Option<UnreadCounts> {
+async fn unread_counts(
+    room: &Room,
+    threads: &[ThreadScan],
+) -> Option<(UnreadCounts, Vec<(Value, u64)>)> {
     if room.state() != RoomState::Joined {
         return None;
     }
@@ -1387,14 +1409,15 @@ async fn unread_counts(room: &Room, threads: &[ThreadScan]) -> Option<UnreadCoun
     let server = server_counts.notification_count;
     let fallback = server.max(room.num_unread_notifications());
     if room.num_unread_messages() == 0 && room.read_receipts().latest_active.is_some() {
-        return Some(UnreadCounts {
+        let counts = UnreadCounts {
             notifications: if muted { 0 } else { thread_notifying },
             mentions: thread_mentions,
             messages: 0,
-        });
+        };
+        return Some((counts, Vec::new()));
     }
     let scan = scan_unread(room, MAX_SCANNED_EVENTS).await?;
-    Some(UnreadCounts {
+    let counts = UnreadCounts {
         notifications: match (muted, scan.boundary_found) {
             (true, _) => 0,
             (false, true) => scan.count + thread_notifying,
@@ -1412,7 +1435,8 @@ async fn unread_counts(room: &Room, threads: &[ThreadScan]) -> Option<UnreadCoun
                 .highlight_count
                 .max(scan.mentions.len() as u64 + thread_mentions)
         },
-    })
+    };
+    Some((counts, scan.mentions))
 }
 
 fn member_name(member: &matrix_sdk::room::RoomMember) -> String {
@@ -1483,11 +1507,15 @@ pub(crate) async fn room_extras(room: &Room) -> RoomExtras {
     } else {
         Vec::new()
     };
-    extras.unread = unread_counts(room, &threads).await;
+    let unread = unread_counts(room, &threads).await;
     extras.unread_threads = threads
         .iter()
         .filter(|thread| thread.involves_user())
         .count() as u64;
+    if let Some((counts, mentions)) = unread {
+        extras.unread = Some(counts);
+        extras.counted = Some(std::sync::Arc::new(CountedUnreads { mentions, threads }));
+    }
     extras.call = crate::calls::room_call_state(room).await;
     if let Ok((cache, _handles)) = crate::rooms::room_event_cache(room).await {
         let is_direct = !room.direct_targets().is_empty();
@@ -1760,16 +1788,32 @@ fn strip_reply_fallback(body: &str) -> &str {
 }
 
 impl WizardClient {
-    /// The unread messages in a room that mention the user, newest first (from the loaded
-    /// events).
+    async fn counted_unreads(&self, room: &Room) -> std::sync::Arc<CountedUnreads> {
+        let counted = self
+            .counted_unreads
+            .lock()
+            .unwrap()
+            .get(room.room_id())
+            .cloned();
+        match counted {
+            Some(counted) => counted,
+            None => std::sync::Arc::new(CountedUnreads {
+                mentions: scan_unread(room, MAX_SCANNED_EVENTS)
+                    .await
+                    .map(|scan| scan.mentions)
+                    .unwrap_or_default(),
+                threads: scan_threads(room).await,
+            }),
+        }
+    }
+
+    /// The unread messages in a room that mention the user, newest first
     pub async fn unread_mentions(&self, room_id: &str, limit: u32) -> Result<Vec<UnreadMention>> {
         let room = self.room(room_id)?;
-        let Some(scan) = scan_unread(&room, limit as usize).await else {
-            return Ok(Vec::new());
-        };
-        let mut found = scan.mentions;
-        for thread in scan_threads(&room).await {
-            found.extend(thread.mention_events);
+        let counted = self.counted_unreads(&room).await;
+        let mut found = counted.mentions.clone();
+        for thread in &counted.threads {
+            found.extend(thread.mention_events.iter().cloned());
         }
         found.sort_by_key(|(_, ts)| std::cmp::Reverse(*ts));
         found.truncate(limit as usize);
@@ -1820,11 +1864,8 @@ impl WizardClient {
     pub async fn unread_threads(&self, room_id: &str) -> Result<Vec<UnreadThread>> {
         let room = self.room(room_id)?;
         let mut threads = Vec::new();
-        for thread in scan_threads(&room)
-            .await
-            .into_iter()
-            .filter(ThreadScan::involves_user)
-        {
+        let counted = self.counted_unreads(&room).await;
+        for thread in counted.threads.iter().filter(|t| t.involves_user()) {
             let latest = &thread.latest;
             let sender = str_at(latest, "/sender").unwrap_or_default().to_owned();
             let sender_name = match parse_user_id(&sender) {
@@ -1837,7 +1878,7 @@ impl WizardClient {
                 Err(_) => None,
             };
             threads.push(UnreadThread {
-                root_event_id: thread.root,
+                root_event_id: thread.root.clone(),
                 root_body: thread
                     .root_event
                     .as_ref()
