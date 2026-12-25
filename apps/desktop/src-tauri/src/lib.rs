@@ -16,6 +16,8 @@ mod screen_share;
 mod time_format;
 mod tray;
 mod update;
+#[cfg(target_os = "linux")]
+mod window_visibility;
 
 #[cfg(not(target_os = "linux"))]
 use tauri::webview::{PermissionKind, PermissionResponse};
@@ -319,6 +321,7 @@ pub fn run() {
                 window.set_icon(tauri::image::Image::from_bytes(include_bytes!(
                     "../icons/128x128.png"
                 ))?)?;
+                window_visibility::follow(&window);
             }
             let start_hidden = tray::setup(app.handle())?;
             if !start_hidden {

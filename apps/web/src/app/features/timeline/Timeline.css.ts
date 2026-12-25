@@ -59,6 +59,10 @@ export const skeletonRow = style({
   flexShrink: 0,
 });
 
+export const skeletonRowPaused = style({});
+
+globalStyle(`${skeletonRowPaused} *`, { animationPlayState: 'paused' });
+
 export const skeletonAvatar = style({
   width: '36px',
   height: '36px',
