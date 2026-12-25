@@ -168,7 +168,8 @@ impl WizardClient {
         for room in self.sdk().joined_space_rooms() {
             let id = room.room_id().to_string();
             links.insert(id.clone(), child_links(&room).await);
-            spaces.insert(id, room);
+            let avatar_url = crate::rooms::room_avatar(&room).await;
+            spaces.insert(id, (room, avatar_url));
         }
         let sdk = self.sdk();
         let kind = |id: &str| {
@@ -195,9 +196,9 @@ impl WizardClient {
                         let room = spaces.get(&section.space_id);
                         SpaceSection {
                             name: room
-                                .and_then(crate::rooms::room_name)
+                                .and_then(|(room, _)| crate::rooms::room_name(room))
                                 .unwrap_or_else(|| section.space_id.clone()),
-                            avatar_url: room.and_then(|r| r.avatar_url()).map(|u| u.to_string()),
+                            avatar_url: room.and_then(|(_, avatar_url)| avatar_url.clone()),
                             space_id: section.space_id,
                             parent_id: section.parent_id,
                             depth: section.depth,

@@ -131,17 +131,18 @@ impl WizardClient {
                 None => (true, String::new()),
             });
         }
-        spaces
-            .into_iter()
-            .map(|(room, children)| SpaceSummary {
+        let mut summaries = Vec::with_capacity(spaces.len());
+        for (room, children) in spaces {
+            summaries.push(SpaceSummary {
                 id: room.room_id().to_string(),
                 name: crate::rooms::room_name(room).unwrap_or_else(|| room.room_id().to_string()),
-                avatar_url: room.avatar_url().map(|u| u.to_string()),
+                avatar_url: crate::rooms::room_avatar(room).await,
                 children_count: children.len() as u64,
                 member_count: room.joined_members_count(),
                 topic: room.topic(),
-            })
-            .collect()
+            });
+        }
+        summaries
     }
 
     async fn watch_space_summaries(

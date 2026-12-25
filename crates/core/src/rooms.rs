@@ -4,6 +4,7 @@ use eyeball_im::VectorDiff;
 use futures_util::{pin_mut, stream, Stream, StreamExt};
 use matrix_sdk::ruma::events::room::message::{OriginalSyncRoomMessageEvent, Relation};
 use matrix_sdk::{
+    deserialized_responses::RawAnySyncOrStrippedState,
     ruma::RoomVersionId,
     ruma::{
         api::client::room::{
@@ -14,7 +15,7 @@ use matrix_sdk::{
             receipt::{ReceiptThread, SyncReceiptEvent},
             room::encryption::RoomEncryptionEventContent,
             space::{child::SpaceChildEventContent, parent::SpaceParentEventContent},
-            InitialStateEvent,
+            InitialStateEvent, StateEventType,
         },
         room::RoomType,
         serde::Raw,
@@ -110,10 +111,30 @@ fn dm_avatar(room: &Room) -> Option<matrix_sdk::ruma::OwnedMxcUri> {
         .and_then(|hero| hero.avatar_url.clone())
 }
 
+/// Some servers sync the other member's picture as the picture of a room with two members, so
+/// outside DMs only the room's own avatar event counts
+pub(crate) async fn room_avatar(room: &Room) -> Option<String> {
+    let synced = room.avatar_url().map(|url| url.to_string());
+    if synced.is_none() || room.state() != RoomState::Joined || room.direct_targets_length() > 0 {
+        return synced;
+    }
+    let Ok(event) = room.get_state_event(StateEventType::RoomAvatar, "").await else {
+        return synced;
+    };
+    let event: Value = match event? {
+        RawAnySyncOrStrippedState::Sync(raw) => raw.deserialize_as_unchecked().ok()?,
+        RawAnySyncOrStrippedState::Stripped(raw) => raw.deserialize_as_unchecked().ok()?,
+    };
+    str_at(&event, "/content/url")
+        .filter(|url| !url.is_empty())
+        .map(ToOwned::to_owned)
+}
+
 /// What a room list row needs beyond the room's cached info, read from the store and the event
 /// cache (see [`room_extras`])
 #[derive(Clone, Debug, Default)]
 pub(crate) struct RoomExtras {
+    avatar_url: Option<String>,
     dm_user_id: Option<String>,
     dm_user_name: Option<String>,
     dm_user_avatar: Option<String>,
@@ -161,10 +182,9 @@ impl RoomSummary {
                 room.cached_display_name(),
                 Some(RoomDisplayName::EmptyWas(_))
             ),
-            avatar_url: room
-                .avatar_url()
-                .or_else(|| dm_avatar(room))
-                .map(|url| url.to_string()),
+            avatar_url: extras
+                .and_then(|e| e.avatar_url.clone())
+                .or_else(|| dm_avatar(room).map(|url| url.to_string())),
             is_direct,
             is_invite: room.state() == RoomState::Invited,
             is_favourite: room.is_favourite(),
@@ -1451,12 +1471,8 @@ fn member_name(member: &matrix_sdk::room::RoomMember) -> String {
 /// The user's own membership event in an invited room: who sent it, whether it's a DM invite and
 /// when (stripped state often has no timestamp)
 async fn own_invite(room: &Room) -> Option<Value> {
-    use matrix_sdk::deserialized_responses::RawAnySyncOrStrippedState;
     let raw = room
-        .get_state_event(
-            matrix_sdk::ruma::events::StateEventType::RoomMember,
-            room.own_user_id().as_str(),
-        )
+        .get_state_event(StateEventType::RoomMember, room.own_user_id().as_str())
         .await
         .ok()??;
     match raw {
@@ -1469,7 +1485,10 @@ async fn own_invite(room: &Room) -> Option<Value> {
 /// `is_direct` counts as a DM from its inviter), their name and picture, the unread counts and
 /// the time of the latest loaded event of any kind.
 pub(crate) async fn room_extras(room: &Room) -> RoomExtras {
-    let mut extras = RoomExtras::default();
+    let mut extras = RoomExtras {
+        avatar_url: room_avatar(room).await,
+        ..Default::default()
+    };
     let partner = if room.state() == RoomState::Invited {
         own_invite(room).await.and_then(|invite| {
             (invite

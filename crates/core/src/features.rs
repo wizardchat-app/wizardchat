@@ -621,7 +621,7 @@ pub(crate) async fn notification_for(
     let mut notification = Notification {
         room_id: room.room_id().to_string(),
         room_name: crate::rooms::room_name(room),
-        room_avatar_url: room.avatar_url().map(|url| url.to_string()),
+        room_avatar_url: crate::rooms::room_avatar(room).await,
         event_id: event.get("event_id")?.as_str()?.to_owned(),
         sender: sender.to_owned(),
         sender_name,

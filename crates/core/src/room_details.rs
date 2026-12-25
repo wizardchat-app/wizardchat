@@ -137,7 +137,7 @@ async fn details_of(room: &Room) -> RoomDetails {
         topic,
         topic_html,
         topic_blocks,
-        avatar_url: room.avatar_url().map(|u| u.to_string()),
+        avatar_url: crate::rooms::room_avatar(room).await,
         canonical_alias: room.canonical_alias().map(|a| a.to_string()),
         is_encrypted,
         is_public: room.is_public().unwrap_or(false),
