@@ -1,63 +1,101 @@
 import SwiftUI
 import WizardChatCore
 
+private enum ThreadSort: String {
+    case activity, newest
+}
+
 struct ThreadListView: View {
     let room: RoomSummary
     let client: WizardClient
     var unreads: [String: ThreadUnread] = [:]
+    let onMarkRead: (String) -> Void
     let onOpen: (String) -> Void
 
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
+    @AppStorage("threadSort") private var sort = ThreadSort.activity
     @State private var mine = false
     @State private var threads: [ThreadInfo] = []
     @State private var next: String?
     @State private var loading = true
     @State private var error: String?
 
+    private var sorted: [ThreadInfo] {
+        threads.sorted { time(of: $0) > time(of: $1) }
+    }
+
+    private func time(of thread: ThreadInfo) -> Int {
+        sort == .newest ? thread.timestamp : thread.latestTimestamp ?? thread.timestamp
+    }
+
     var body: some View {
         NavigationStack {
             List {
-                Picker("", selection: $mine) {
-                    Text(String(localized: "timeline.threadsAll")).tag(false)
-                    Text(String(localized: "timeline.threadsMy")).tag(true)
+                Section {
+                    Picker("", selection: $mine) {
+                        Text(String(localized: "timeline.threadsAll")).tag(false)
+                        Text(String(localized: "timeline.threadsMy")).tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
                 }
-                .pickerStyle(.segmented)
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets())
 
-                if let error {
-                    StatusText(text: error).listRowBackground(Color.clear)
-                } else if threads.isEmpty && !loading {
-                    Text(String(localized: mine ? "timeline.threadListEmptyMy" : "timeline.threadListEmpty"))
-                        .font(.wizard(WZ.FontSize.md))
-                        .foregroundStyle(theme.textMuted)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, WZ.Space.space8)
-                        .listRowBackground(Color.clear)
-                }
-                ForEach(threads, id: \.rootEventId) { thread in
-                    Button { onOpen(thread.rootEventId) } label: {
-                        ThreadRow(thread: thread, roomId: room.id, unread: unreads[thread.rootEventId])
+                Section {
+                    if let error {
+                        StatusText(text: error).listRowBackground(Color.clear)
+                    } else if threads.isEmpty && !loading {
+                        Text(String(localized: mine ? "timeline.threadListEmptyMy" : "timeline.threadListEmpty"))
+                            .font(.wizard(WZ.FontSize.md))
+                            .foregroundStyle(theme.textMuted)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, WZ.Space.space8)
+                            .listRowBackground(Color.clear)
                     }
-                    .buttonStyle(.plain)
-                    .listRowBackground(theme.groupedRow)
-                    .onAppear {
-                        if thread.rootEventId == threads.last?.rootEventId, next != nil { Task { await load(more: true) } }
+                    ForEach(sorted, id: \.rootEventId) { thread in
+                        Button { onOpen(thread.rootEventId) } label: {
+                            ThreadRow(thread: thread, roomId: room.id, time: time(of: thread), unread: unreads[thread.rootEventId])
+                        }
+                        .buttonStyle(.plain)
+                        .listRowBackground(theme.groupedRow)
+                        .contextMenu {
+                            if unreads[thread.rootEventId] != nil {
+                                Button { onMarkRead(thread.rootEventId) } label: {
+                                    Label(menu: String(localized: "common.markRead"), icon: "ph-envelope-simple-open-regular")
+                                }
+                            }
+                        }
                     }
-                }
-                if loading {
-                    ProgressView().tint(theme.accent)
-                        .frame(maxWidth: .infinity)
-                        .listRowBackground(Color.clear)
+                    if loading || (next != nil && error == nil) {
+                        ProgressView().tint(theme.accent)
+                            .frame(maxWidth: .infinity)
+                            .listRowBackground(Color.clear)
+                            .task(id: next) {
+                                if next != nil, !loading { Task { await load(more: true) } }
+                            }
+                    }
                 }
             }
             .listStyle(.insetGrouped)
+            .listSectionSpacing(WZ.Space.space5)
             .scrollContentBackground(.hidden)
             .background(theme.groupedBackground.ignoresSafeArea())
             .navigationTitle(String(localized: "timeline.threads"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Menu {
+                        Picker(String(localized: "nav.sortBy"), selection: $sort) {
+                            Text(String(localized: "nav.sortActivity")).tag(ThreadSort.activity)
+                            Text(String(localized: "timeline.threadsSortNewest")).tag(ThreadSort.newest)
+                        }
+                        .pickerStyle(.inline)
+                    } label: {
+                        Image("ph-sort-ascending-regular")
+                    }
+                    .accessibilityLabel(String(localized: "nav.sortBy"))
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(String(localized: "common.done")) { dismiss() }
                 }
@@ -65,6 +103,18 @@ struct ThreadListView: View {
             .tint(theme.control)
         }
         .task(id: mine) { await load(more: false) }
+        .onChange(of: room.lastActivity) { Task { await refresh() } }
+    }
+
+    private func refresh() async {
+        if threads.isEmpty {
+            await load(more: false)
+            return
+        }
+        let requested = mine
+        guard let page = try? await client.threads(roomId: room.id, mine: requested, from: nil), requested == mine else { return }
+        let fresh = Set(page.threads.map(\.rootEventId))
+        threads = page.threads + threads.filter { !fresh.contains($0.rootEventId) }
     }
 
     private func load(more: Bool) async {
@@ -88,48 +138,57 @@ struct ThreadListView: View {
 private struct ThreadRow: View {
     let thread: ThreadInfo
     let roomId: String
+    let time: Int
     let unread: ThreadUnread?
     @EnvironmentObject private var session: MatrixSession
+    @EnvironmentObject private var roles: RoleStore
+    @EnvironmentObject private var prefs: AppPreferences
     @Environment(\.theme) private var theme
     @State private var name: String?
     @State private var avatarUrl: String?
     @State private var latestName: String?
 
     var body: some View {
-        HStack(alignment: .top, spacing: WZ.Space.space5) {
-            AvatarView(name: rootName, url: thread.persona.avatar(or: avatarUrl), id: thread.persona.colorId(or: thread.sender), size: WZ.SizeAvatar.sm)
-            VStack(alignment: .leading, spacing: WZ.Space.space1) {
-                HStack(spacing: WZ.Space.space3) {
-                    Text(rootName)
-                        .font(.wizard(WZ.FontSize.md, .semibold))
-                        .foregroundStyle(theme.textPrimary)
-                        .lineLimit(1)
-                    Spacer(minLength: WZ.Space.space0)
-                    Text(Self.date(thread.latestTimestamp ?? thread.timestamp), format: .relative(presentation: .named))
-                        .font(.wizard(WZ.FontSize.xs))
-                        .foregroundStyle(theme.textMuted)
-                    if let unread { UnreadDot(mention: unread.mentions > 0) }
-                }
-                Text(thread.body)
-                    .font(.wizard(WZ.FontSize.md))
+        VStack(alignment: .leading, spacing: WZ.Space.space2) {
+            HStack(alignment: .firstTextBaseline, spacing: WZ.Space.space3) {
+                Text(thread.title.isEmpty ? String(localized: "timeline.threadPanel") : thread.title)
+                    .font(.wizard(WZ.FontSize.lg, unread == nil ? .medium : .bold))
                     .foregroundStyle(theme.textPrimary)
-                    .lineLimit(2)
-                HStack(spacing: WZ.Space.space2) {
-                    Text(L10n.format("timeline.threadReplies", thread.replies))
-                        .font(.wizard(WZ.FontSize.sm, .semibold))
-                        .foregroundStyle(theme.accent)
-                    if let latest = thread.latestBody?.split(separator: "\n").first {
-                        Text((thread.latestPersona?.displayName ?? latestName).map { "\($0): \(latest)" } ?? String(latest))
-                            .font(.wizard(WZ.FontSize.sm))
-                            .foregroundStyle(theme.textMuted)
-                            .lineLimit(1)
-                    }
+                    .lineLimit(thread.preview.isEmpty ? 2 : 1)
+                Spacer(minLength: WZ.Space.space0)
+                Text(Date(timeIntervalSince1970: Double(time) / 1000), format: .relative(presentation: .named))
+                    .font(.wizard(WZ.FontSize.xs))
+                    .foregroundStyle(theme.textMuted)
+                    .lineLimit(1)
+                    .fixedSize()
+                if let unread { UnreadDot(mention: unread.mentions > 0) }
+            }
+            if !thread.preview.isEmpty {
+                Text(thread.preview)
+                    .font(.wizard(WZ.FontSize.md))
+                    .foregroundStyle(theme.textMuted)
+                    .lineLimit(1)
+            }
+            HStack(spacing: WZ.Space.space4) {
+                HStack(spacing: WZ.Space.space3) {
+                    AvatarView(name: rootName, url: thread.persona.avatar(or: avatarUrl), id: thread.persona.colorId(or: thread.sender), size: WZ.SizeAvatar.xs)
+                    RoleNameLabel(name: rootName, role: roles.role(of: thread.sender, in: roomId), userId: thread.persona.colorId(or: thread.sender),
+                                  font: .wizard(WZ.FontSize.sm, .semibold), size: WZ.FontSize.sm, showIcon: false)
                 }
+                HStack(spacing: WZ.Space.space2) {
+                    Image("ph-chat-dots-regular").resizable().frame(width: WZ.SizeIcon.sm, height: WZ.SizeIcon.sm)
+                    Text(verbatim: "\(thread.replies)").font(.wizard(WZ.FontSize.sm))
+                }
+                .fixedSize()
+                .foregroundStyle(theme.textMuted)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(L10n.format("timeline.threadReplies", thread.replies))
+                latest
             }
         }
         .padding(.vertical, WZ.Space.space2)
         .contentShape(Rectangle())
-        .task(id: thread.rootEventId) {
+        .task(id: [thread.rootEventId, thread.latestSender]) {
             let profile = await session.memberProfile(thread.sender, in: roomId)
             name = profile.name
             avatarUrl = profile.avatarUrl
@@ -139,11 +198,21 @@ private struct ThreadRow: View {
         }
     }
 
-    private var rootName: String {
-        thread.persona?.displayName ?? name ?? thread.sender
+    @ViewBuilder
+    private var latest: some View {
+        if let sender = thread.latestSender, let text = thread.latestTitle {
+            let style = NameStyle(
+                color: theme.nameColor(roles.role(of: sender, in: roomId), mode: prefs.roleColors, userId: thread.latestPersona.colorId(or: sender)),
+                dot: nil, emoji: nil
+            )
+            let font = Font.wizard(WZ.FontSize.sm, .semibold)
+            (theme.nameText(thread.latestPersona?.displayName ?? latestName ?? sender, style: style, font: font, size: WZ.FontSize.sm)
+                + Text(verbatim: ": \(text)").font(.wizard(WZ.FontSize.sm)).foregroundColor(theme.textMuted))
+                .lineLimit(1)
+        }
     }
 
-    private static func date(_ milliseconds: Int) -> Date {
-        Date(timeIntervalSince1970: Double(milliseconds) / 1000)
+    private var rootName: String {
+        thread.persona?.displayName ?? name ?? thread.sender
     }
 }

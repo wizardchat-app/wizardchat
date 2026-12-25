@@ -16,7 +16,10 @@ final class MemberDirectory {
     func profile(_ userId: String, in roomId: String?, client: WizardClient) async -> Profile {
         if let roomId {
             let task = rooms[roomId] ?? Task {
-                let members = (try? await client.members(roomId: roomId)) ?? []
+                guard let members = try? await client.members(roomId: roomId) else {
+                    rooms[roomId] = nil
+                    return [:]
+                }
                 return Dictionary(members.map { ($0.userId, $0) }, uniquingKeysWith: { a, _ in a })
             }
             rooms[roomId] = task
@@ -25,8 +28,11 @@ final class MemberDirectory {
             }
         }
         let task = users[userId] ?? Task {
-            let profile = try? await client.userProfile(userId: userId)
-            return Profile(name: profile?.displayName, avatarUrl: profile?.avatarUrl)
+            guard let profile = try? await client.userProfile(userId: userId) else {
+                users[userId] = nil
+                return Profile(name: nil, avatarUrl: nil)
+            }
+            return Profile(name: profile.displayName, avatarUrl: profile.avatarUrl)
         }
         users[userId] = task
         return await task.value

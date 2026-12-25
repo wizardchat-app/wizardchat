@@ -1,7 +1,11 @@
 import { style } from '@vanilla-extract/css';
 import { backdrop } from '@/theme/backdrop';
 import { vars } from '@/theme/vars.css';
-import { THREAD_PANEL_WIDTH_DEFAULT, THREAD_PANEL_WIDTH_MIN } from '@/const/panelWidths';
+import {
+  READING_INSET,
+  THREAD_PANEL_WIDTH_DEFAULT,
+  THREAD_PANEL_WIDTH_MIN,
+} from '@/const/panelWidths';
 
 const base = {
   width: `${THREAD_PANEL_WIDTH_DEFAULT}px`,
@@ -40,15 +44,17 @@ export const threadPanelHeader = style({
   flexShrink: 0,
 });
 
-export const threadPanelLabel = style({
-  fontSize: 'inherit',
-  flexShrink: 0,
-});
-
 export const threadPanelTitle = style({
-  flex: 1,
+  fontSize: 'inherit',
+  color: vars.color.textPrimary,
+  minWidth: 0,
   overflow: 'hidden',
   textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+});
+
+export const threadPanelReplies = style({
+  flex: '1 0 auto',
   whiteSpace: 'nowrap',
 });
 
@@ -105,6 +111,8 @@ export const threadReplyList = style({
   padding: '8px 0',
   minHeight: 0,
 });
+
+export const threadReplyListExpanded = style([threadReplyList, { paddingInline: READING_INSET }]);
 
 export const dateSeparator = style({
   display: 'flex',
@@ -164,4 +172,9 @@ export const threadEmpty = style({
 
 export const threadComposerBg = style({
   ...backdrop('secondary'),
+});
+
+export const threadComposerExpanded = style({
+  ...backdrop('secondary'),
+  paddingInline: `max(8px, ${READING_INSET})`,
 });

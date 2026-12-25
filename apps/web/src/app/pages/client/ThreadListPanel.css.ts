@@ -1,5 +1,8 @@
 import { style } from '@vanilla-extract/css';
 import { vars } from '@/theme/vars.css';
+import { fast } from '@/theme/animations.css';
+import { reactionChip } from '@/app/features/timeline/Timeline.css';
+import { CARDS_INSET } from '@/const/panelWidths';
 
 export const headerAction = style({
   display: 'flex',
@@ -18,6 +21,17 @@ export const headerAction = style({
     backgroundColor: vars.color.bgHover,
     color: vars.color.textPrimary,
   },
+});
+
+export const headerActionActive = style([
+  headerAction,
+  { color: vars.color.accent, ':hover': { color: vars.color.accent } },
+]);
+
+export const threadListTitle = style({
+  display: 'flex',
+  alignItems: 'center',
+  gap: '8px',
 });
 
 export const threadTabs = style({
@@ -55,33 +69,17 @@ export const threadTabActive = style([
   },
 ]);
 
-export const threadTabCount = style({
+export const threadMentionCount = style({
   minWidth: '16px',
   padding: '0 5px',
   borderRadius: vars.radius.md,
-  backgroundColor: vars.color.bgTertiary,
-  color: vars.color.textMuted,
+  backgroundColor: vars.color.danger,
+  color: '#fff',
   fontSize: vars.font.size.xs,
   fontWeight: 700,
   lineHeight: '16px',
   textAlign: 'center',
 });
-
-export const threadTabCountAccent = style([
-  threadTabCount,
-  {
-    backgroundColor: vars.color.accent,
-    color: vars.color.onAccent,
-  },
-]);
-
-export const threadTabCountDanger = style([
-  threadTabCount,
-  {
-    backgroundColor: vars.color.danger,
-    color: '#fff',
-  },
-]);
 
 export const threadListBody = style({
   flex: 1,
@@ -89,6 +87,32 @@ export const threadListBody = style({
   display: 'flex',
   flexDirection: 'column',
   minHeight: 0,
+});
+
+export const threadCards = style([
+  threadListBody,
+  { gap: '10px', paddingBlock: '4px 16px', paddingInline: CARDS_INSET },
+]);
+
+export const threadGrid = style({
+  flex: 1,
+  minHeight: 0,
+  overflowY: 'auto',
+  display: 'grid',
+  gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
+  gridAutoRows: 'max-content',
+  gap: '12px',
+  paddingBlock: '4px 16px',
+  paddingInline: CARDS_INSET,
+});
+
+export const threadSearch = style({
+  display: 'flex',
+  alignItems: 'center',
+  gap: '8px',
+  padding: '12px',
+  paddingInline: CARDS_INSET,
+  flexShrink: 0,
 });
 
 export const threadListEmpty = style({
@@ -126,11 +150,6 @@ export const threadListItem = style({
   },
 });
 
-export const threadItemAvatar = style({
-  flexShrink: 0,
-  marginTop: '2px',
-});
-
 export const threadItemContent = style({
   flex: 1,
   minWidth: 0,
@@ -141,12 +160,13 @@ export const threadItemContent = style({
 
 export const threadItemMeta = style({
   display: 'flex',
-  alignItems: 'center',
+  alignItems: 'baseline',
   gap: '6px',
 });
 
 export const threadItemSender = style({
-  fontSize: vars.font.size.sm,
+  maxWidth: '24ch',
+  fontSize: vars.font.size.xs,
   fontWeight: 600,
   color: vars.color.textPrimary,
   overflow: 'hidden',
@@ -161,10 +181,68 @@ export const threadItemTime = style({
   whiteSpace: 'nowrap',
 });
 
-export const threadItemBody = style({
-  fontSize: vars.font.size.sm,
+export const threadItemTitle = style({
+  flex: 1,
+  minWidth: 0,
+  fontSize: vars.font.size.md,
+  fontWeight: 500,
   color: vars.color.textPrimary,
   lineHeight: '1.4',
+  overflow: 'hidden',
+  display: '-webkit-box',
+  WebkitLineClamp: 1,
+  WebkitBoxOrient: 'vertical',
+  wordBreak: 'break-word',
+});
+
+export const threadItemTitleUnread = style([threadItemTitle, { fontWeight: 700 }]);
+
+export const threadItemTitleAlone = style({ WebkitLineClamp: 2 });
+
+export const threadItemDot = style({
+  width: '8px',
+  height: '8px',
+  borderRadius: '50%',
+  backgroundColor: vars.color.accent,
+  flexShrink: 0,
+});
+
+export const threadItemDotDanger = style([threadItemDot, { backgroundColor: vars.color.danger }]);
+
+export const threadItemPreview = style({
+  fontSize: vars.font.size.sm,
+  color: vars.color.textMuted,
+  lineHeight: '1.4',
+  overflow: 'hidden',
+  display: '-webkit-box',
+  WebkitLineClamp: 1,
+  WebkitBoxOrient: 'vertical',
+  wordBreak: 'break-word',
+});
+
+export const threadItemLatestName = style({ fontWeight: 600 });
+
+export const threadCard = style({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '6px',
+  flexShrink: 0,
+  minWidth: 0,
+  padding: '14px 16px',
+  borderRadius: vars.radius.md,
+  backgroundColor: vars.color.bgTertiary,
+  border: `1px solid ${vars.color.border}`,
+  transition: `border-color ${fast}`,
+  cursor: 'pointer',
+  ':hover': { borderColor: vars.color.accent },
+  ':focus-visible': { outline: `2px solid ${vars.color.accent}`, outlineOffset: '1px' },
+});
+
+export const threadCardTitle = style({
+  fontSize: vars.font.size.lg,
+  fontWeight: 600,
+  color: vars.color.textPrimary,
+  lineHeight: '1.35',
   overflow: 'hidden',
   display: '-webkit-box',
   WebkitLineClamp: 2,
@@ -172,13 +250,63 @@ export const threadItemBody = style({
   wordBreak: 'break-word',
 });
 
-export const threadItemBodyUndecryptable = style({
-  display: 'inline-flex',
+export const threadCardTitleUnread = style([threadCardTitle, { fontWeight: 700 }]);
+
+export const threadItemAuthor = style({
+  flexShrink: 0,
+  display: 'flex',
+  alignItems: 'center',
+  gap: '6px',
+  minWidth: 0,
+});
+
+export const threadCardPreview = style([threadItemPreview, { WebkitLineClamp: 2 }]);
+
+export const threadCardPreviewGrid = style([threadItemPreview, { WebkitLineClamp: 5 }]);
+
+export const threadReactions = style({
+  display: 'flex',
+  flexWrap: 'wrap',
   alignItems: 'center',
   gap: '4px',
-  fontStyle: 'italic',
-  color: vars.color.textMuted,
+});
+
+export const threadReactionChip = style([
+  reactionChip,
+  { backgroundColor: vars.color.bgSecondary },
+]);
+
+export const threadReactionsMore = style({
+  padding: '2px 6px',
   fontSize: vars.font.size.sm,
+  color: vars.color.textMuted,
+});
+
+export const threadCardFooter = style({
+  display: 'flex',
+  alignItems: 'center',
+  gap: '10px',
+  minHeight: '22px',
+  marginTop: 'auto',
+  paddingTop: '4px',
+});
+
+export const threadCardEnd = style({
+  display: 'flex',
+  alignItems: 'center',
+  gap: '8px',
+  flexShrink: 0,
+  marginInlineStart: 'auto',
+});
+
+export const threadItemLatest = style({
+  flex: 1,
+  minWidth: 0,
+  fontSize: vars.font.size.xs,
+  color: vars.color.textMuted,
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
 });
 
 export const threadItemFooter = style({
@@ -203,7 +331,7 @@ export const markReadButton = style({
   flexShrink: 0,
   marginInlineStart: 'auto',
   ':hover': {
-    backgroundColor: vars.color.bgTertiary,
+    backgroundColor: vars.color.bgHover,
     color: vars.color.textPrimary,
   },
 });
@@ -214,4 +342,5 @@ export const threadItemReplyCount = style({
   display: 'flex',
   alignItems: 'center',
   gap: '4px',
+  flexShrink: 0,
 });

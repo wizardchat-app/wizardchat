@@ -103,10 +103,24 @@ struct RoomView: View {
 
     private static let bottomId = "timeline-bottom"
 
+    private func loadThreadUnreads() async {
+        guard threadRoot == nil,
+              let unreads = try? await timeline.client.threadUnreads(roomId: room.id) else { return }
+        threadUnreads = Dictionary(unreads.map { ($0.rootEventId, $0) }, uniquingKeysWith: { a, _ in a })
+    }
+
+    private func markThreadRead(_ root: String) {
+        Task {
+            let thread = try? await timeline.client.timelineOf(roomId: room.id, kind: .thread(.init(rootEventId: root)))
+            try? await thread?.markAsRead(_private: !prefs.sendReadReceipts)
+            await loadThreadUnreads()
+        }
+    }
+
     private var threadSignature: [String] {
         timeline.entries.compactMap { entry in
             entry.thread.map { "\(entry.id)|\($0.replies)|\($0.latestEventId ?? "")" }
-        } + [openThread?.id ?? "", showThreads ? "list" : ""]
+        } + [openThread?.id ?? "", showThreads ? "list|\(room.lastActivity ?? 0)" : ""]
     }
 
     var body: some View {
@@ -259,7 +273,7 @@ struct RoomView: View {
             }
             ToolbarItem(placement: .topBarLeading) {
                 if threadRoot != nil {
-                    ThreadTitle(room: room)
+                    ThreadTitle(room: room, title: timeline.entries.first { $0.threadTitle != nil }?.threadTitle)
                         .fixedSize()
                         .padding(.trailing, WZ.Space.space2)
                         .padding(.leading, -WZ.Space.space2)
@@ -310,9 +324,7 @@ struct RoomView: View {
         }
         .environment(\.threadUnreads, threadUnreads)
         .task(id: threadSignature) {
-            guard threadRoot == nil,
-                  let unreads = try? await timeline.client.threadUnreads(roomId: room.id) else { return }
-            threadUnreads = Dictionary(unreads.map { ($0.rootEventId, $0) }, uniquingKeysWith: { a, _ in a })
+            await loadThreadUnreads()
         }
         .navigationDestination(item: $openThread) { root in
             RoomView(room: room, client: timeline.client, threadRoot: root.id)
@@ -321,7 +333,7 @@ struct RoomView: View {
             RoomView(room: old, client: timeline.client).id(old.id)
         }
         .sheet(isPresented: $showThreads) {
-            ThreadListView(room: room, client: timeline.client, unreads: threadUnreads) { root in
+            ThreadListView(room: room, client: timeline.client, unreads: threadUnreads, onMarkRead: markThreadRead) { root in
                 showThreads = false
                 openThread = IdentifiedString(id: root)
             }
@@ -1044,11 +1056,12 @@ private struct TimelinePlaceholder: View {
 
 private struct ThreadTitle: View {
     let room: RoomSummary
+    let title: String?
     @Environment(\.theme) private var theme
 
     var body: some View {
         VStack(alignment: .leading, spacing: WZ.Space.space0) {
-            Text(String(localized: "timeline.threadPanel"))
+            Text(title ?? String(localized: "timeline.threadPanel"))
                 .font(.wizard(WZ.FontSize.lg, .semibold))
                 .foregroundStyle(theme.textPrimary)
             Text(room.displayName)

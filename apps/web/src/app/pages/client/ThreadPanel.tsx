@@ -147,6 +147,7 @@ export function ThreadPanel({
     if (firstShown === null && allItems[start]) setFirstShown(itemKeyOf(allItems[start]));
   }, [firstShown, allItems, start]);
   const rootItem = allItems.find((item) => item.event.eventId === rootId);
+  const title = rootItem?.event.threadTitle;
   const loadedReplies = allItems.length - (rootItem ? 1 : 0);
   const replyCount = Math.max(loadedReplies, rootItem?.event.thread?.replies ?? 0);
   const olderMissing = hiddenOlder > 0 || !atStart;
@@ -363,6 +364,7 @@ export function ThreadPanel({
           defaultWidth={THREAD_PANEL_WIDTH_DEFAULT}
           min={THREAD_PANEL_WIDTH_MIN}
           max={THREAD_PANEL_WIDTH_MAX}
+          onSnap={() => setExpanded(true)}
         />
       )}
       <div className={css.threadPanelHeader}>
@@ -376,9 +378,9 @@ export function ThreadPanel({
             <ArrowLeftIcon size={16} />
           </button>
         ) : null}
-        <h2 className={css.threadPanelLabel}>{t('timeline.threadPanel')}</h2>
+        <h2 className={css.threadPanelTitle}>{title || t('timeline.threadPanel')}</h2>
         <span className={css.threadPanelDivider} />
-        <span className={css.threadPanelTitle}>
+        <span className={css.threadPanelReplies}>
           {t('timeline.threadReplies', { count: replyCount })}
         </span>
         <Tooltip content={expanded ? t('common.collapse') : t('common.expand')}>
@@ -412,7 +414,11 @@ export function ThreadPanel({
         </div>
       ) : (
         <ImagePacksProvider client={client} roomId={roomId}>
-          <div ref={replyListRef} className={css.threadReplyList} onScroll={onReplyListScroll}>
+          <div
+            ref={replyListRef}
+            className={expanded ? css.threadReplyListExpanded : css.threadReplyList}
+            onScroll={onReplyListScroll}
+          >
             {starter && starterName && (
               <div className={css.threadStartedBy}>
                 <ChatDotsIcon size={16} />
@@ -506,7 +512,7 @@ export function ThreadPanel({
         threadId={rootId}
         replyTo={replyTo}
         onClearReply={() => setReplyTo(null)}
-        className={css.threadComposerBg}
+        className={expanded ? css.threadComposerExpanded : css.threadComposerBg}
         onSent={() => {}}
         droppedFile={droppedFile}
         onDroppedFileConsumed={clearDroppedFile}

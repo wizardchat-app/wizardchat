@@ -42,21 +42,24 @@ async fn watch(
     room: &str,
 ) -> Result<(Arc<wizardchat_core::RoomTimeline>, Entries), BoxError> {
     let timeline = Arc::new(client.timeline(room).await?);
-    let entries: Entries = Arc::default();
-    {
-        let (timeline, entries) = (timeline.clone(), entries.clone());
-        tokio::spawn(async move {
-            timeline
-                .watch(|diffs: Vec<ListDiff<TimelineEntry>>| {
-                    let mut list = entries.lock().unwrap();
-                    for diff in diffs {
-                        diff.apply(&mut list);
-                    }
-                })
-                .await
-        });
-    }
+    let entries = watch_entries(&timeline);
     Ok((timeline, entries))
+}
+
+fn watch_entries(timeline: &Arc<wizardchat_core::RoomTimeline>) -> Entries {
+    let entries: Entries = Arc::default();
+    let (timeline, shown) = (timeline.clone(), entries.clone());
+    tokio::spawn(async move {
+        timeline
+            .watch(|diffs: Vec<ListDiff<TimelineEntry>>| {
+                let mut list = shown.lock().unwrap();
+                for diff in diffs {
+                    diff.apply(&mut list);
+                }
+            })
+            .await
+    });
+    entries
 }
 
 fn find(entries: &Entries, pred: impl Fn(&TimelineEntry) -> bool) -> Option<TimelineEntry> {
@@ -188,15 +191,63 @@ async fn main() -> Result<(), BoxError> {
             },
         )
         .await?;
-    thread.send_text("in a thread", None).await?;
+    let thread = Arc::new(thread);
+    let thread_entries = watch_entries(&thread);
+    thread.send_text("**in** a thread\nand more", None).await?;
     let page = eventually("the thread list", async || {
         let page = me.threads(&room, false, None).await.ok()?;
         page.threads
             .iter()
-            .any(|t| t.root_event_id == root && t.replies >= 1)
+            .any(|t| {
+                t.root_event_id == root
+                    && t.replies >= 1
+                    && t.title == "waves"
+                    && t.latest_title.as_deref() == Some("in a thread")
+            })
             .then_some(page)
     })
     .await?;
+    thread.paginate_back(30).await?;
+    eventually("the open thread's title", async || {
+        find(&thread_entries, |e| matches!(e, TimelineEntry::Event { thread_title: Some(title), .. } if title == "waves"))
+    })
+    .await?;
+    println!("thread titles in the list and on the open thread");
+    me.set_message_reaction(&room, &root, "👍", true).await?;
+    other.set_message_reaction(&room, &root, "👍", true).await?;
+    other.set_message_reaction(&room, &root, "👍", true).await?;
+    other.set_message_reaction(&room, &root, "🎉", true).await?;
+    let reactions = me.message_reactions(&room, &root).await?;
+    if reactions.len() != 2 || reactions[0].count != 2 || !reactions[0].mine || reactions[1].mine {
+        return Err(format!("wrong reactions on the thread: {reactions:?}").into());
+    }
+    me.set_message_reaction(&room, &root, "👍", false).await?;
+    let reactions = me.message_reactions(&room, &root).await?;
+    if reactions.len() != 2 || reactions.iter().any(|r| r.count != 1 || r.mine) {
+        return Err(format!("the reaction wasn't removed: {reactions:?}").into());
+    }
+    println!("reactions on a thread's first message, added and removed");
+    eventually("the unread thread", async || {
+        let unreads = me.thread_unreads(&room).await.ok()?;
+        unreads
+            .iter()
+            .any(|t| t.root_event_id == root)
+            .then_some(())
+    })
+    .await?;
+    me.timeline_of(
+        &room,
+        wizardchat_core::TimelineKind::Thread {
+            root_event_id: root.clone(),
+        },
+    )
+    .await?
+    .mark_as_read(false)
+    .await?;
+    if !me.thread_unreads(&room).await?.is_empty() {
+        return Err("the thread is still unread after marking it read".into());
+    }
+    println!("a thread is marked read without opening it");
     let mine_only = me.threads(&room, true, None).await?;
     println!(
         "thread list ({} thread, {} I took part in)",
@@ -276,6 +327,31 @@ async fn main() -> Result<(), BoxError> {
     })
     .await?;
     println!("previews attached to encrypted messages are read with their encrypted image");
+    let locked_root = find(&locked_entries, |e| body_is(e, "look https://example.org"))
+        .and_then(|e| match e {
+            TimelineEntry::Event { event_id, .. } => event_id,
+            _ => None,
+        })
+        .ok_or("no encrypted root")?;
+    let locked_thread = me
+        .timeline_of(
+            &locked,
+            wizardchat_core::TimelineKind::Thread {
+                root_event_id: locked_root.clone(),
+            },
+        )
+        .await?;
+    locked_thread.send_text("locked reply", None).await?;
+    eventually("titles of an encrypted thread", async || {
+        let page = me.threads(&locked, false, None).await.ok()?;
+        page.threads
+            .into_iter()
+            .find(|t| t.root_event_id == locked_root)
+            .filter(|t| t.title == "look https://example.org")
+            .filter(|t| t.latest_title.as_deref() == Some("locked reply"))
+    })
+    .await?;
+    println!("thread titles in an encrypted room");
 
     let space = me
         .create_room_with(CreateRoomOptions {

@@ -39,3 +39,19 @@ export const handleEnd = style({
   insetInlineEnd: 0,
   selectors: { '&::after': { insetInlineEnd: 0 } },
 });
+
+const ghostEase = '220ms cubic-bezier(0.2, 0, 0, 1)';
+
+export const ghost = style({
+  position: 'fixed',
+  zIndex: 5000,
+  borderRadius: vars.radius.md,
+  border: `1px solid ${vars.color.accent}`,
+  backgroundColor: `rgba(${vars.color.accentRgb}, 0.18)`,
+  boxShadow: '0 8px 32px rgba(0, 0, 0, 0.3)',
+  opacity: 0,
+  pointerEvents: 'none',
+  transition: `left ${ghostEase}, width ${ghostEase}, opacity ${ghostEase}`,
+});
+
+export const ghostOpen = style([ghost, { opacity: 1 }]);

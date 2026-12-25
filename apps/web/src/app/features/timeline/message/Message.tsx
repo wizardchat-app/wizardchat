@@ -29,6 +29,7 @@ import {
   useGalleryReactionHandler,
   getReactionSenderIds,
 } from './reactions';
+import { ReactionKey } from './ReactionKey';
 import { ReactionDetails, type Reactor } from './ReactionDetails';
 import { useImagePacksContext } from '@/app/hooks/useImagePacks';
 import { emojiToShortcode } from '@/app/features/timeline/emojiData';
@@ -485,48 +486,6 @@ export const Message = memo(function Message({
 
   const imagePacks = useImagePacksContext();
 
-  const [failedReactions, setFailedReactions] = useState<Set<string>>(new Set());
-  const markFailed = useCallback((key: string) => {
-    setFailedReactions((prev) => new Set(prev).add(key));
-  }, []);
-
-  const renderReactionKey = useCallback(
-    (key: string) => {
-      if (failedReactions.has(key)) return <>{key}</>;
-
-      let imgUrl: string | null = null;
-
-      const shortcode = key.replace(/^:/, '').replace(/:$/, '');
-      const pack = imagePacks.get(shortcode);
-
-      if (pack) {
-        imgUrl = pack.url;
-      } else if (key.startsWith('mxc://')) {
-        for (const img of imagePacks.values()) {
-          if (img.url === key) {
-            imgUrl = key;
-            break;
-          }
-        }
-        if (!imgUrl) imgUrl = key;
-      }
-
-      if (imgUrl) {
-        return (
-          <AuthMediaImg
-            client={client}
-            mxcUrl={imgUrl}
-            alt={key}
-            className={css.reactionImg}
-            onError={() => markFailed(key)}
-          />
-        );
-      }
-      return <>{key}</>;
-    },
-    [client, imagePacks, failedReactions, markFailed]
-  );
-
   const threadSummary = event.thread;
   const threadBadge = useMemo(() => {
     if (hideThreadBadge || isRedacted || isUndecryptable) return null;
@@ -743,6 +702,7 @@ export const Message = memo(function Message({
       inReplyTo: null,
       threadRoot: null,
       thread: null,
+      threadTitle: null,
       edited: false,
       forwarded: false,
       reactions: [],
@@ -952,9 +912,9 @@ export const Message = memo(function Message({
                   <ReactionDetails
                     client={client}
                     emoji={
-                      shortcode === r.key && !r.key.startsWith('mxc://')
-                        ? null
-                        : renderReactionKey(r.key)
+                      shortcode === r.key && !r.key.startsWith('mxc://') ? null : (
+                        <ReactionKey client={client} value={r.key} />
+                      )
                     }
                     shortcode={shortcode}
                     reactors={reactors}
@@ -971,7 +931,9 @@ export const Message = memo(function Message({
                     count: reactors.length,
                   })}
                 >
-                  <span className={css.reactionChipLabel}>{renderReactionKey(r.key)}</span>
+                  <span className={css.reactionChipLabel}>
+                    <ReactionKey client={client} value={r.key} />
+                  </span>
                   {r.count > 1 ? ` ${r.count}` : ''}
                 </button>
               </Tooltip>

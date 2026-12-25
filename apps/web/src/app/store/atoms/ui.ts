@@ -6,6 +6,7 @@ import {
   STORAGE_KEY_CLOSED_NAV_CATEGORIES,
   STORAGE_KEY_OPEN_LOBBY_CATEGORIES,
   STORAGE_KEY_THREAD_LAST_SEEN,
+  STORAGE_KEY_THREAD_VIEW,
   STORAGE_KEY_THREAD_PANEL_WIDTH,
   STORAGE_KEY_ROOM_LIST_WIDTH,
   STORAGE_KEY_MEMBERS_PANEL_WIDTH,
@@ -463,6 +464,12 @@ export const threadsPanelViewAtom = atom<ThreadsPanelView | null, [ThreadsUpdate
 );
 
 export const threadFilterAtom = atom<'all' | 'my'>('all');
+
+export const threadSearchAtom = atom<{ roomId: string; query: string } | null>(null);
+
+export const threadSortAtom = atom<'activity' | 'newest'>('activity');
+
+export const threadViewAtom = atomWithStorage<'list' | 'grid'>(STORAGE_KEY_THREAD_VIEW, 'list');
 
 export const openRoomChatAtom = atom(null, (get, set, roomId: string) => {
   setRoomChat(get, set, roomId);

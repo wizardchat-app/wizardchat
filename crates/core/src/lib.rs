@@ -59,6 +59,7 @@ mod store_lock;
 mod store_pause;
 mod synced_data;
 mod synced_settings;
+mod thread_title;
 mod timeline;
 #[cfg(not(target_arch = "wasm32"))]
 mod token_file;

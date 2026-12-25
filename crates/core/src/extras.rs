@@ -3,12 +3,18 @@
 use std::time::Duration;
 
 use matrix_sdk::{
-    room::ListThreadsOptions, ruma::api::client::threads::get_threads::v1::IncludeThreads,
+    room::{IncludeRelations, ListThreadsOptions, RelationsOptions},
+    ruma::{
+        api::client::threads::get_threads::v1::IncludeThreads, events::relation::RelationType,
+        EventId, OwnedEventId,
+    },
+    Room,
 };
 use serde::Serialize;
 use serde_json::{json, Value};
 
-use crate::{Error, Result, WizardClient};
+use crate::thread_title::thread_title;
+use crate::{Error, Reaction, Result, WizardClient};
 
 /// What the homeserver found at a link (OpenGraph)
 #[derive(Clone, Debug, Serialize)]
@@ -36,11 +42,17 @@ pub struct ThreadInfo {
     pub sender: String,
     pub persona: Option<crate::PersonaView>,
     pub body: String,
+    /// The first line of `body`, without Markdown
+    pub title: String,
+    /// The rest of `body` on one line
+    pub preview: String,
     pub timestamp: u64,
     pub replies: u64,
     pub latest_sender: Option<String>,
     pub latest_persona: Option<crate::PersonaView>,
     pub latest_body: Option<String>,
+    /// The first line of `latest_body`, without Markdown
+    pub latest_title: Option<String>,
     pub latest_timestamp: Option<u64>,
     /// The user wrote in it or started it
     pub participated: bool,
@@ -55,6 +67,83 @@ pub struct ThreadPage {
     pub next: Option<String>,
 }
 
+const MAX_REACTION_PAGES: usize = 10;
+
+struct SentReaction {
+    event_id: OwnedEventId,
+    sender: String,
+    key: String,
+    timestamp: u64,
+}
+
+fn sent_reaction(event: &Value) -> Option<SentReaction> {
+    Some(SentReaction {
+        event_id: text(event, "/event_id")?.try_into().ok()?,
+        sender: text(event, "/sender")?,
+        key: text(event, "/content/m.relates_to/key").filter(|key| !key.is_empty())?,
+        timestamp: event
+            .get("origin_server_ts")
+            .and_then(Value::as_u64)
+            .unwrap_or_default(),
+    })
+}
+
+fn grouped_reactions(mut sent: Vec<SentReaction>, own: &str) -> Vec<Reaction> {
+    sent.sort_by_key(|reaction| reaction.timestamp);
+    let mut grouped: Vec<Reaction> = Vec::new();
+    for SentReaction { sender, key, .. } in sent {
+        let index = grouped
+            .iter()
+            .position(|r| r.key == key)
+            .unwrap_or_else(|| {
+                grouped.push(Reaction {
+                    key,
+                    count: 0,
+                    mine: false,
+                    senders: vec![],
+                });
+                grouped.len() - 1
+            });
+        let reaction = &mut grouped[index];
+        if !reaction.senders.contains(&sender) {
+            reaction.count += 1;
+            reaction.mine |= sender == own;
+            reaction.senders.push(sender);
+        }
+    }
+    grouped.sort_by_key(|reaction| std::cmp::Reverse(reaction.count));
+    grouped
+}
+
+async fn sent_reactions(room: &Room, event_id: &EventId) -> Result<Vec<SentReaction>> {
+    let mut sent = Vec::new();
+    let mut from = None;
+    for _ in 0..MAX_REACTION_PAGES {
+        let page = room
+            .relations(
+                event_id.to_owned(),
+                RelationsOptions {
+                    from,
+                    limit: Some(100u32.into()),
+                    include_relations: IncludeRelations::RelationsOfType(RelationType::Annotation),
+                    ..Default::default()
+                },
+            )
+            .await?;
+        sent.extend(
+            page.chunk
+                .iter()
+                .filter_map(|event| event.raw().deserialize_as_unchecked::<Value>().ok())
+                .filter_map(|event| sent_reaction(&event)),
+        );
+        from = page.next_batch_token;
+        if from.is_none() {
+            break;
+        }
+    }
+    Ok(sent)
+}
+
 fn text(value: &Value, pointer: &str) -> Option<String> {
     value
         .pointer(pointer)
@@ -66,6 +155,45 @@ impl WizardClient {
     /// A preview of a link, if the server can make one.
     pub async fn url_preview(&self, url: &str) -> Result<Option<UrlPreview>> {
         crate::link_previews::fetch(self.sdk(), url).await
+    }
+
+    /// A message's reactions from the server, most used first, for messages outside a timeline.
+    pub async fn message_reactions(&self, room_id: &str, event_id: &str) -> Result<Vec<Reaction>> {
+        let room = self.room(room_id)?;
+        let event_id = EventId::parse(event_id).map_err(|e| Error::InvalidId(e.to_string()))?;
+        let sent = sent_reactions(&room, &event_id).await?;
+        Ok(grouped_reactions(sent, room.own_user_id().as_str()))
+    }
+
+    /// Adds or removes the user's reaction with `key`. Does nothing if it's already that way.
+    pub async fn set_message_reaction(
+        &self,
+        room_id: &str,
+        event_id: &str,
+        key: &str,
+        on: bool,
+    ) -> Result<()> {
+        let room = self.room(room_id)?;
+        let event_id = EventId::parse(event_id).map_err(|e| Error::InvalidId(e.to_string()))?;
+        let own: Vec<OwnedEventId> = sent_reactions(&room, &event_id)
+            .await?
+            .into_iter()
+            .filter(|r| r.key == key && r.sender == room.own_user_id().as_str())
+            .map(|r| r.event_id)
+            .collect();
+        if !on {
+            for reaction in &own {
+                room.redact(reaction, None, None)
+                    .await
+                    .map_err(|e| Error::Sdk(e.to_string()))?;
+            }
+        } else if own.is_empty() {
+            let content = json!({
+                "m.relates_to": { "rel_type": "m.annotation", "event_id": event_id, "key": key },
+            });
+            room.send_raw("m.reaction", content).await?;
+        }
+        Ok(())
     }
 
     /// The room's threads, newest activity first; `mine` only those the user took part in.
@@ -95,6 +223,9 @@ impl WizardClient {
                 let summary = root.pointer("/unsigned/m.relations/m.thread");
                 let latest = summary.and_then(|s| s.get("latest_event"));
                 let sender = text(&root, "/sender")?;
+                let body = crate::persona::authored_body(&root).unwrap_or_default();
+                let (title, preview) = thread_title(&body);
+                let latest_body = latest.and_then(crate::persona::authored_body);
                 Some(ThreadInfo {
                     root_event_id: text(&root, "/event_id")?,
                     participated: sender == own
@@ -104,7 +235,9 @@ impl WizardClient {
                             .unwrap_or(false),
                     sender,
                     persona: crate::persona::persona_in(root.get("content")),
-                    body: crate::persona::authored_body(&root).unwrap_or_default(),
+                    body,
+                    title,
+                    preview,
                     timestamp: root
                         .get("origin_server_ts")
                         .and_then(Value::as_u64)
@@ -116,7 +249,11 @@ impl WizardClient {
                     latest_sender: latest.and_then(|l| text(l, "/sender")),
                     latest_persona: latest
                         .and_then(|l| crate::persona::persona_in(l.get("content"))),
-                    latest_body: latest.and_then(crate::persona::authored_body),
+                    latest_title: latest_body
+                        .as_deref()
+                        .map(|body| thread_title(body).0)
+                        .filter(|title| !title.is_empty()),
+                    latest_body,
                     latest_timestamp: latest
                         .and_then(|l| l.get("origin_server_ts"))
                         .and_then(Value::as_u64),
@@ -186,5 +323,42 @@ impl WizardClient {
             }
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn reaction(id: &str, sender: &str, key: &str, ts: u64) -> SentReaction {
+        sent_reaction(&json!({
+            "event_id": id, "sender": sender, "origin_server_ts": ts,
+            "content": { "m.relates_to": { "rel_type": "m.annotation", "event_id": "$m", "key": key } },
+        }))
+        .expect("a reaction")
+    }
+
+    #[test]
+    fn groups_reactions_by_key_most_used_first() {
+        let grouped = grouped_reactions(
+            vec![
+                reaction("$4", "@me:x", "👍", 4),
+                reaction("$3", "@b:x", "👍", 3),
+                reaction("$2", "@a:x", "👍", 2),
+                reaction("$5", "@a:x", "👍", 5),
+                reaction("$1", "@a:x", "🎉", 1),
+            ],
+            "@me:x",
+        );
+        assert_eq!(grouped.len(), 2);
+        assert_eq!((grouped[0].key.as_str(), grouped[0].count), ("👍", 3));
+        assert_eq!(grouped[0].senders, ["@a:x", "@b:x", "@me:x"]);
+        assert!(grouped[0].mine && !grouped[1].mine);
+    }
+
+    #[test]
+    fn skips_redacted_reactions() {
+        let redacted = json!({ "event_id": "$1", "sender": "@a:x", "content": {} });
+        assert!(sent_reaction(&redacted).is_none());
     }
 }

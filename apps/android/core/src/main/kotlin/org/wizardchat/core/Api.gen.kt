@@ -1962,11 +1962,17 @@ data class ThreadInfo(
     val sender: String,
     val persona: PersonaView? = null,
     val body: String,
+    /** The first line of `body`, without Markdown */
+    val title: String,
+    /** The rest of `body` on one line */
+    val preview: String,
     val timestamp: Long,
     val replies: Long,
     val latestSender: String? = null,
     val latestPersona: PersonaView? = null,
     val latestBody: String? = null,
+    /** The first line of `latest_body`, without Markdown */
+    val latestTitle: String? = null,
     val latestTimestamp: Long? = null,
     /** The user wrote in it or started it */
     val participated: Boolean,
@@ -2036,6 +2042,8 @@ sealed interface TimelineEntry {
         val threadRoot: String? = null,
         /** Set on messages that started a thread */
         val thread: ThreadSummaryView? = null,
+        /** Set on the first message of an open thread */
+        val threadTitle: String? = null,
         val edited: Boolean,
         /** Sent with "Forward" */
         val forwarded: Boolean,
@@ -3454,6 +3462,15 @@ class WizardClient(handle: Long, props: JsonObject) : Remote(handle, props) {
     /** The room's threads; `mine` only those the user took part in. */
     suspend fun threads(roomId: String, mine: Boolean, from: String? = null): ThreadPage =
         Runtime.call("WizardClient.threads", handle, listOf(Arg.value<String>(roomId), Arg.value<Boolean>(mine), Arg.value<String?>(from)))
+
+    /** A message's reactions from the server, most used first, for messages outside a timeline. */
+    suspend fun messageReactions(roomId: String, eventId: String): List<Reaction> =
+        Runtime.call("WizardClient.messageReactions", handle, listOf(Arg.value<String>(roomId), Arg.value<String>(eventId)))
+
+    /** Adds or removes the user's reaction with `key`. Does nothing if it's already that way. */
+    suspend fun setMessageReaction(roomId: String, eventId: String, key: String, on: Boolean) {
+        Runtime.callUnit("WizardClient.setMessageReaction", handle, listOf(Arg.value<String>(roomId), Arg.value<String>(eventId), Arg.value<String>(key), Arg.value<Boolean>(on)))
+    }
 
     suspend fun addToSpace(spaceId: String, childId: String, suggested: Boolean) {
         Runtime.callUnit("WizardClient.addToSpace", handle, listOf(Arg.value<String>(spaceId), Arg.value<String>(childId), Arg.value<Boolean>(suggested)))

@@ -41,6 +41,7 @@ enum class TimeFormat { automatic, twelveHour, twentyFourHour }
 enum class RoleColorMode { names, dot, user, off }
 enum class AvatarPlaceholderStyle { hat, letter }
 enum class ChatBackgroundStyle { default, hats, photo }
+enum class ThreadSort { activity, newest }
 
 /** Settings on this device, and the ones synced through account data */
 class AppPreferences(context: Context) {
@@ -92,6 +93,7 @@ class AppPreferences(context: Context) {
     var mediaVisibility by pref(enumPref("mediaVisibility", MediaVisibility.always), synced = true) { putString("mediaVisibility", it.name) }
     var linkPreviews by pref(enumPref("linkPreviews", LinkPreviews.unencrypted), synced = true) { putString("linkPreviews", it.name) }
     var presenceOverride by pref(enumPref("presenceOverride", PresenceOverride.auto)) { putString("presenceOverride", it.name) }
+    var threadSort by pref(enumPref("threadSort", ThreadSort.activity)) { putString("threadSort", it.name) }
     var showPresenceDots by pref(defaults.getBoolean("showPresenceDots", true), synced = true) { putBoolean("showPresenceDots", it) }
     var notificationSounds by pref(defaults.getBoolean("notificationSounds", true)) { putBoolean("notificationSounds", it) }
     var notificationBanners by pref(defaults.getBoolean("notificationBanners", true)) { putBoolean("notificationBanners", it) }

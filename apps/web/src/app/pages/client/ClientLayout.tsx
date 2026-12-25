@@ -588,6 +588,7 @@ export function ClientLayout() {
               <>
                 {threadsPanelView.type === 'list' ? (
                   <ThreadListPanel
+                    key={currentRoomId}
                     client={client}
                     roomId={currentRoomId}
                     className={threadsClosing ? undefined : sidePanelCss.sidePanelOpen}

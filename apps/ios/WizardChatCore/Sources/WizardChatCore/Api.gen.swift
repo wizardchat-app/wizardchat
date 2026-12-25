@@ -3058,25 +3058,34 @@ public struct ThreadInfo: Codable, Hashable, Sendable {
     public var sender: String
     public var persona: PersonaView?
     public var body: String
+    /// The first line of `body`, without Markdown
+    public var title: String
+    /// The rest of `body` on one line
+    public var preview: String
     public var timestamp: Int
     public var replies: Int
     public var latestSender: String?
     public var latestPersona: PersonaView?
     public var latestBody: String?
+    /// The first line of `latest_body`, without Markdown
+    public var latestTitle: String?
     public var latestTimestamp: Int?
     /// The user wrote in it or started it
     public var participated: Bool
 
-    public init(rootEventId: String, sender: String, persona: PersonaView? = nil, body: String, timestamp: Int, replies: Int, latestSender: String? = nil, latestPersona: PersonaView? = nil, latestBody: String? = nil, latestTimestamp: Int? = nil, participated: Bool) {
+    public init(rootEventId: String, sender: String, persona: PersonaView? = nil, body: String, title: String, preview: String, timestamp: Int, replies: Int, latestSender: String? = nil, latestPersona: PersonaView? = nil, latestBody: String? = nil, latestTitle: String? = nil, latestTimestamp: Int? = nil, participated: Bool) {
         self.rootEventId = rootEventId
         self.sender = sender
         self.persona = persona
         self.body = body
+        self.title = title
+        self.preview = preview
         self.timestamp = timestamp
         self.replies = replies
         self.latestSender = latestSender
         self.latestPersona = latestPersona
         self.latestBody = latestBody
+        self.latestTitle = latestTitle
         self.latestTimestamp = latestTimestamp
         self.participated = participated
     }
@@ -3168,6 +3177,8 @@ public enum TimelineEntry: Codable, Hashable, Sendable {
         public var threadRoot: String?
         /// Set on messages that started a thread
         public var thread: ThreadSummaryView?
+        /// Set on the first message of an open thread
+        public var threadTitle: String?
         public var edited: Bool
         /// Sent with "Forward"
         public var forwarded: Bool
@@ -3194,7 +3205,7 @@ public enum TimelineEntry: Codable, Hashable, Sendable {
         /// Set on a run's first entry: what the run is about, for its summary line
         public var memberSummary: MemberSummary?
 
-        public init(id: String, itemKey: String, eventId: String? = nil, sender: String, senderName: String? = nil, senderAvatar: String? = nil, persona: PersonaView? = nil, timestamp: Int, isOwn: Bool, isEditable: Bool, content: EntryContent, inReplyTo: ReplyPreview? = nil, threadRoot: String? = nil, thread: ThreadSummaryView? = nil, edited: Bool, forwarded: Bool, reactions: [Reaction], sendState: SendState? = nil, upload: Int? = nil, readBy: [ReadReceiptView], mentions: MentionsView? = nil, sendError: String? = nil, linkPreviews: [UrlPreview]? = nil, group: ImageGroup? = nil, grouped: Bool, memberGroup: String? = nil, memberSummary: MemberSummary? = nil) {
+        public init(id: String, itemKey: String, eventId: String? = nil, sender: String, senderName: String? = nil, senderAvatar: String? = nil, persona: PersonaView? = nil, timestamp: Int, isOwn: Bool, isEditable: Bool, content: EntryContent, inReplyTo: ReplyPreview? = nil, threadRoot: String? = nil, thread: ThreadSummaryView? = nil, threadTitle: String? = nil, edited: Bool, forwarded: Bool, reactions: [Reaction], sendState: SendState? = nil, upload: Int? = nil, readBy: [ReadReceiptView], mentions: MentionsView? = nil, sendError: String? = nil, linkPreviews: [UrlPreview]? = nil, group: ImageGroup? = nil, grouped: Bool, memberGroup: String? = nil, memberSummary: MemberSummary? = nil) {
             self.id = id
             self.itemKey = itemKey
             self.eventId = eventId
@@ -3209,6 +3220,7 @@ public enum TimelineEntry: Codable, Hashable, Sendable {
             self.inReplyTo = inReplyTo
             self.threadRoot = threadRoot
             self.thread = thread
+            self.threadTitle = threadTitle
             self.edited = edited
             self.forwarded = forwarded
             self.reactions = reactions
@@ -4919,6 +4931,16 @@ public final class WizardClient: Remote, @unchecked Sendable {
     /// The room's threads; `mine` only those the user took part in.
     public func threads(roomId: String, mine: Bool, from: String? = nil) async throws -> ThreadPage {
         try await call("WizardClient.threads", [.value(roomId), .value(mine), .value(from)])
+    }
+
+    /// A message's reactions from the server, most used first, for messages outside a timeline.
+    public func messageReactions(roomId: String, eventId: String) async throws -> [Reaction] {
+        try await call("WizardClient.messageReactions", [.value(roomId), .value(eventId)])
+    }
+
+    /// Adds or removes the user's reaction with `key`. Does nothing if it's already that way.
+    public func setMessageReaction(roomId: String, eventId: String, key: String, on: Bool) async throws {
+        _ = try await call("WizardClient.setMessageReaction", [.value(roomId), .value(eventId), .value(key), .value(on)]) as Empty
     }
 
     public func addToSpace(spaceId: String, childId: String, suggested: Bool) async throws {

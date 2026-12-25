@@ -62,6 +62,8 @@ pub enum TimelineEntry {
         thread_root: Option<String>,
         /// Set on messages that started a thread
         thread: Option<ThreadSummaryView>,
+        /// Set on the first message of an open thread
+        thread_title: Option<String>,
         edited: bool,
         /// Sent with "Forward"
         forwarded: bool,
@@ -439,6 +441,7 @@ fn event_entry(
                     }),
                 }
             }),
+        thread_title: None,
         edited,
         forwarded: original
             .as_ref()
@@ -647,6 +650,21 @@ impl TimelineEntry {
         }
         self
     }
+
+    fn with_thread_title(mut self, root: Option<&EventId>) -> Self {
+        if let TimelineEntry::Event {
+            event_id: Some(id),
+            content,
+            thread_title,
+            ..
+        } = &mut self
+        {
+            if root.is_some_and(|root| root == id.as_str()) {
+                *thread_title = crate::thread_title::content_title(content);
+            }
+        }
+        self
+    }
 }
 
 const MIN_NEW_ITEMS: usize = 10;
@@ -655,6 +673,8 @@ const MAX_MAIN_BATCH: u16 = 200;
 const THREAD_ROUNDS: usize = 40;
 const THREAD_PAGE: u16 = 30;
 const PREFETCHED_ITEMS: usize = 20;
+const RECEIPT_CHECK: std::time::Duration = std::time::Duration::from_millis(100);
+const RECEIPT_CHECKS: usize = 50;
 
 /// A live timeline of one room. Keep it alive as long as the room is shown.
 pub struct RoomTimeline {
@@ -1617,7 +1637,9 @@ impl RoomTimeline {
         let mut flat: Vec<TimelineEntry> = items
             .iter()
             .map(|item| {
-                TimelineEntry::from_item(item, own, &personas).with_call(calls.get(item_id(item)))
+                TimelineEntry::from_item(item, own, &personas)
+                    .with_call(calls.get(item_id(item)))
+                    .with_thread_title(self.thread_root.as_deref())
             })
             .collect();
         echoes.pair(&shown, &mut flat);
@@ -1668,7 +1690,9 @@ impl RoomTimeline {
                         .into_iter()
                         .map(|diff| {
                             ListDiff::map(diff, |item: &Arc<TimelineItem>| {
-                                echoes.entry(item, own, &personas)
+                                echoes
+                                    .entry(item, own, &personas)
+                                    .with_thread_title(self.thread_root.as_deref())
                             })
                         })
                         .collect();
@@ -1681,7 +1705,10 @@ impl RoomTimeline {
                             let id = item_id(item);
                             let tile = fresh.get(id);
                             if tile != calls.get(id) || (tile.is_some() && touched.contains(id)) {
-                                let value = echoes.entry(item, own, &personas).with_call(tile);
+                                let value = echoes
+                                    .entry(item, own, &personas)
+                                    .with_call(tile)
+                                    .with_thread_title(self.thread_root.as_deref());
                                 flat[index] = value.clone();
                                 touched.insert(id.to_owned());
                                 mapped.push(ListDiff::Set { index, value });
@@ -2626,14 +2653,32 @@ impl RoomTimeline {
             (ReceiptType::Read, StoredReceiptType::Read)
         };
         let thread = ReceiptThread::Thread(root.clone());
-        let current = room
-            .load_user_receipt(stored, &thread, room.own_user_id())
-            .await?
-            .map(|(id, _)| id);
-        if current.as_ref() != Some(&event_id) {
-            room.send_single_receipt(receipt, thread, event_id).await?;
+        if self.is_receipt_at(&stored, &thread, &event_id).await? {
+            return Ok(());
+        }
+        room.send_single_receipt(receipt, thread.clone(), event_id.clone())
+            .await?;
+        // Unread counts only change once the receipt comes back with the sync
+        for _ in 0..RECEIPT_CHECKS {
+            if self.is_receipt_at(&stored, &thread, &event_id).await? {
+                break;
+            }
+            matrix_sdk::sleep::sleep(RECEIPT_CHECK).await;
         }
         Ok(())
+    }
+
+    async fn is_receipt_at(
+        &self,
+        kind: &matrix_sdk::ruma::events::receipt::ReceiptType,
+        thread: &matrix_sdk::ruma::events::receipt::ReceiptThread,
+        event_id: &EventId,
+    ) -> Result<bool> {
+        let room = self.timeline.room();
+        let receipt = room
+            .load_user_receipt(kind.clone(), thread, room.own_user_id())
+            .await?;
+        Ok(receipt.is_some_and(|(id, _)| id == event_id))
     }
 
     /// Tells the room the user is (or stopped) typing. Does nothing in a thread, as typing

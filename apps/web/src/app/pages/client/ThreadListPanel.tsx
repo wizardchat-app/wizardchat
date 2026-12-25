@@ -7,20 +7,30 @@ import { sendReadReceiptsAtom } from '@/app/store/atoms/settings';
 import {
   ChatDotsIcon,
   XIcon,
-  LockIcon,
+  MagnifyingGlassIcon,
+  FunnelSimpleIcon,
+  SortAscendingIcon,
+  RowsIcon,
+  SquaresFourIcon,
   EnvelopeSimpleOpenIcon,
   ArrowsInSimpleIcon,
   ArrowsOutSimpleIcon,
 } from '@phosphor-icons/react';
 import { Avatar } from '@/app/components/Avatar';
 import { Tooltip } from '@/app/components/Tooltip';
-import { Button } from '@/app/components/Button';
+import { Button, IconButton } from '@/app/components/Button';
+import { Input } from '@/app/components/Input';
+import { Select } from '@/app/components/Select';
 import { SkeletonRow } from '@/app/features/timeline/SkeletonRow';
 import { formatUserId } from '@/util/matrix';
-import { useMembers, useRoom } from '@/app/data';
+import { computeRoomPermissions } from '@/app/features/timeline/message/permissions';
+import { useMembers, useRoom, useRoomDetails, useRoomSettings } from '@/app/data';
 import {
   threadFilterAtom,
   threadLastSeenAtom,
+  threadSearchAtom,
+  threadSortAtom,
+  threadViewAtom,
   threadPanelWidthAtom,
   threadPanelExpandedAtom,
   THREAD_PANEL_WIDTH_MIN,
@@ -28,12 +38,17 @@ import {
   THREAD_PANEL_WIDTH_DEFAULT,
 } from '@/app/store/atoms';
 import { PanelResizer } from '@/app/components/PanelResizer/PanelResizer';
+import { ThreadReactions } from './ThreadReactions';
 import * as css from './ThreadListPanel.css';
 import * as panelCss from './SidePanel.css';
+import { anchorFromElement, isMenuOpenKey, useContextMenu } from '@/app/hooks/useContextMenu';
+import { ImagePacksProvider } from '@/app/hooks/useImagePacks';
 import { useUsernameColor } from '@/app/hooks/useUsernameColor';
 import { useQueryClient } from '@tanstack/react-query';
 import { useThreadUnreads } from '@/app/hooks/useHasUnreadThreads';
 import { personaAvatar, personaColorId } from '@/app/features/timeline/message/entry';
+
+const MAX_FILL_PAGES = 20;
 
 interface ThreadListPanelProps {
   client: WizardClient;
@@ -69,12 +84,20 @@ export function ThreadListPanel({
   const { t, i18n } = useTranslation();
   const colorFor = useUsernameColor(roomId);
   const [filter, setFilter] = useAtom(threadFilterAtom);
+  const [sort, setSort] = useAtom(threadSortAtom);
+  const [view, setView] = useAtom(threadViewAtom);
+  const [savedSearch, setSavedSearch] = useAtom(threadSearchAtom);
+  const query = savedSearch?.roomId === roomId ? savedSearch.query : '';
+  const { openContextMenu, openContextMenuAt } = useContextMenu();
   const [threadLastSeen, setThreadLastSeen] = useAtom(threadLastSeenAtom);
   const [threadPanelWidth, setThreadPanelWidth] = useAtom(threadPanelWidthAtom);
   const [expanded, setExpanded] = useAtom(threadPanelExpandedAtom);
   const [allThreads, setAllThreads] = useState<ThreadInfo[]>([]);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [retryTick, setRetryTick] = useState(0);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const fillPagesRef = useRef(0);
   const nextRef = useRef<string | null>(null);
   const paginatingRef = useRef(false);
   const { data: members } = useMembers(roomId);
@@ -84,30 +107,7 @@ export function ThreadListPanel({
 
   const threadUnreads = useThreadUnreads(roomId);
   const queryClient = useQueryClient();
-  const threadCounts = useMemo(() => {
-    const counts = { all: 0, my: 0, allMention: false, myMention: false };
-    for (const th of allThreads) {
-      const unread = threadUnreads.get(th.rootEventId);
-      if (!unread) continue;
-      const mention = unread.mentions > 0;
-      counts.all += 1;
-      counts.allMention ||= mention;
-      if (th.participated) {
-        counts.my += 1;
-        counts.myMention ||= mention;
-      }
-    }
-    return counts;
-  }, [allThreads, threadUnreads]);
-
-  const hasAnyUnread = threadCounts.all > 0;
-
-  useEffect(() => {
-    setAllThreads([]);
-    setStatus('loading');
-    nextRef.current = null;
-    paginatingRef.current = false;
-  }, [roomId]);
+  const hasAnyUnread = allThreads.some((th) => threadUnreads.has(th.rootEventId));
 
   useEffect(() => {
     let cancelled = false;
@@ -139,6 +139,7 @@ export function ThreadListPanel({
     const from = nextRef.current;
     if (!from || paginatingRef.current) return;
     paginatingRef.current = true;
+    setLoadingMore(true);
     try {
       const page = await client.threads(roomId, false, from);
       nextRef.current = page.next;
@@ -150,13 +151,78 @@ export function ThreadListPanel({
       console.error('[ThreadListPanel] failed to paginate thread list', err);
     } finally {
       paginatingRef.current = false;
+      setLoadingMore(false);
     }
   }, [client, roomId]);
 
+  const nameOf = useCallback(
+    (userId: string, persona?: ThreadInfo['persona']) =>
+      persona?.displayName ?? memberById.get(userId)?.displayName ?? formatUserId(userId),
+    [memberById]
+  );
+
+  const details = useRoomDetails(roomId);
+  const { data: settings } = useRoomSettings(roomId);
+  const { canReact } = computeRoomPermissions(details, settings, client.userId() ?? '');
+
+  const search = expanded ? query.trim().toLocaleLowerCase() : '';
   const threads = useMemo(() => {
-    const list = filter === 'my' ? allThreads.filter((th) => th.participated) : allThreads;
-    return [...list].sort((a, b) => latestTs(b) - latestTs(a));
-  }, [allThreads, filter]);
+    const words = search.split(/\s+/).filter(Boolean);
+    const sortTs = sort === 'newest' ? (th: ThreadInfo) => th.timestamp : latestTs;
+    return allThreads
+      .filter((th) => {
+        if (filter === 'my' && !th.participated) return false;
+        if (words.length === 0) return true;
+        const text = [th.body, nameOf(th.sender, th.persona), th.latestBody ?? '']
+          .join('\n')
+          .toLocaleLowerCase();
+        return words.every((word) => text.includes(word));
+      })
+      .sort((a, b) => sortTs(b) - sortTs(a));
+  }, [allThreads, filter, search, sort, nameOf]);
+
+  useEffect(() => {
+    fillPagesRef.current = 0;
+  }, [filter, search]);
+
+  useEffect(() => {
+    const el = bodyRef.current;
+    if (!el || status !== 'ready' || loadingMore || !nextRef.current) return;
+    if (el.scrollHeight > el.clientHeight || fillPagesRef.current >= MAX_FILL_PAGES) return;
+    fillPagesRef.current += 1;
+    void loadMore();
+  }, [allThreads, threads, status, loadingMore, expanded, view, loadMore]);
+
+  const filterOptions = [
+    { value: 'all', label: t('timeline.threadsAll') },
+    { value: 'my', label: t('timeline.threadsMy') },
+  ] as const;
+  const sortOptions = [
+    { value: 'activity', label: t('nav.sortActivity') },
+    { value: 'newest', label: t('timeline.threadsSortNewest') },
+  ] as const;
+
+  const openChoices = <T extends string>(
+    el: HTMLElement,
+    options: readonly { value: T; label: string }[],
+    current: T,
+    onPick: (value: T) => void
+  ) =>
+    openContextMenuAt(
+      options.map(({ value, label }) => ({
+        label,
+        checked: current === value,
+        onClick: () => onPick(value),
+      })),
+      anchorFromElement(el),
+      el
+    );
+
+  const viewToggleLabel =
+    view === 'grid' ? t('timeline.threadsListView') : t('timeline.threadsGridView');
+  const mentionCount = allThreads
+    .filter((th) => filter === 'all' || th.participated)
+    .reduce((sum, th) => sum + Number(threadUnreads.get(th.rootEventId)?.mentions ?? 0), 0);
 
   const sendReadReceipts = useAtomValue(sendReadReceiptsAtom);
   const sendThreadReceipt = useCallback(
@@ -201,10 +267,18 @@ export function ThreadListPanel({
           defaultWidth={THREAD_PANEL_WIDTH_DEFAULT}
           min={THREAD_PANEL_WIDTH_MIN}
           max={THREAD_PANEL_WIDTH_MAX}
+          onSnap={() => setExpanded(true)}
         />
       )}
       <div className={panelCss.sidePanelHeader}>
-        <h2 className={panelCss.sidePanelTitle}>{t('timeline.threads')}</h2>
+        <h2 className={`${panelCss.sidePanelTitle} ${css.threadListTitle}`}>
+          {t('timeline.threads')}
+          {mentionCount > 0 && (
+            <span className={css.threadMentionCount}>
+              {mentionCount > 99 ? '99+' : mentionCount}
+            </span>
+          )}
+        </h2>
         {hasAnyUnread && (
           <Tooltip content={t('common.markAllRead')}>
             <button
@@ -216,6 +290,32 @@ export function ThreadListPanel({
               <EnvelopeSimpleOpenIcon size={16} />
             </button>
           </Tooltip>
+        )}
+        {!expanded && (
+          <>
+            <Tooltip content={t('explore.filterLabel')}>
+              <button
+                type="button"
+                className={filter === 'my' ? css.headerActionActive : css.headerAction}
+                onClick={(e) => openChoices(e.currentTarget, filterOptions, filter, setFilter)}
+                aria-label={t('explore.filterLabel')}
+                aria-haspopup="menu"
+              >
+                <FunnelSimpleIcon size={16} />
+              </button>
+            </Tooltip>
+            <Tooltip content={t('nav.sortBy')}>
+              <button
+                type="button"
+                className={css.headerAction}
+                onClick={(e) => openChoices(e.currentTarget, sortOptions, sort, setSort)}
+                aria-label={t('nav.sortBy')}
+                aria-haspopup="menu"
+              >
+                <SortAscendingIcon size={16} />
+              </button>
+            </Tooltip>
+          </>
         )}
         <Tooltip content={expanded ? t('common.collapse') : t('common.expand')}>
           <button
@@ -240,166 +340,265 @@ export function ThreadListPanel({
         </Tooltip>
       </div>
 
-      <div className={css.threadTabs} role="tablist">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={filter === 'all'}
-          className={filter === 'all' ? css.threadTabActive : css.threadTab}
-          onClick={() => setFilter('all')}
-        >
-          {t('timeline.threadsAll')}
-          {threadCounts.all > 0 && (
-            <span
-              className={
-                threadCounts.allMention ? css.threadTabCountDanger : css.threadTabCountAccent
-              }
-            >
-              {threadCounts.all > 99 ? '99+' : threadCounts.all}
-            </span>
-          )}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={filter === 'my'}
-          className={filter === 'my' ? css.threadTabActive : css.threadTab}
-          onClick={() => setFilter('my')}
-        >
-          {t('timeline.threadsMy')}
-          {threadCounts.my > 0 && (
-            <span
-              className={
-                threadCounts.myMention ? css.threadTabCountDanger : css.threadTabCountAccent
-              }
-            >
-              {threadCounts.my > 99 ? '99+' : threadCounts.my}
-            </span>
-          )}
-        </button>
-      </div>
+      {expanded && (
+        <div className={css.threadSearch}>
+          <Input
+            type="search"
+            value={query}
+            onChange={(e) => setSavedSearch({ roomId, query: e.target.value })}
+            placeholder={t('timeline.threadsSearch')}
+            aria-label={t('timeline.threadsSearch')}
+            leadingIcon={<MagnifyingGlassIcon size={16} />}
+          />
+          <Select
+            value={filter}
+            onChange={setFilter}
+            options={filterOptions}
+            icon={<FunnelSimpleIcon size={16} />}
+            aria-label={t('explore.filterLabel')}
+          />
+          <Select
+            value={sort}
+            onChange={setSort}
+            options={sortOptions}
+            icon={<SortAscendingIcon size={16} />}
+            aria-label={t('nav.sortBy')}
+          />
+          <IconButton
+            type="button"
+            size="lg"
+            bordered
+            tooltip={viewToggleLabel}
+            aria-label={viewToggleLabel}
+            onClick={() => setView(view === 'grid' ? 'list' : 'grid')}
+          >
+            {view === 'grid' ? <RowsIcon size={20} /> : <SquaresFourIcon size={20} />}
+          </IconButton>
+        </div>
+      )}
 
-      <div
-        className={css.threadListBody}
-        onScroll={(e) => {
-          const el = e.currentTarget;
-          if (el.scrollTop + el.clientHeight >= el.scrollHeight - 48) {
-            loadMore();
+      <ImagePacksProvider client={client} roomId={roomId}>
+        <div
+          ref={bodyRef}
+          className={
+            !expanded
+              ? css.threadListBody
+              : view === 'grid' && threads.length > 0
+                ? css.threadGrid
+                : css.threadCards
           }
-        }}
-      >
-        {threads.length === 0 && status === 'loading' ? (
-          <>
-            <SkeletonRow width1="55%" width2="35%" />
-            <SkeletonRow width1="70%" width2="50%" />
-            <SkeletonRow width1="45%" width2="60%" />
-          </>
-        ) : threads.length === 0 && status === 'error' ? (
-          <div className={css.threadListError}>
-            {t('timeline.threadListLoadFailed')}
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                setStatus('loading');
-                setRetryTick((n) => n + 1);
-              }}
-            >
-              {t('common.retry')}
-            </Button>
-          </div>
-        ) : threads.length === 0 ? (
-          <div className={css.threadListEmpty}>
-            {filter === 'my' ? t('timeline.threadListEmptyMy') : t('timeline.threadListEmpty')}
-          </div>
-        ) : (
-          threads.map((thread) => {
-            const rootId = thread.rootEventId;
-            const senderId = thread.sender;
-            const member = memberById.get(senderId);
-            const persona = thread.persona;
-            const senderName =
-              persona?.displayName ?? member?.displayName ?? formatUserId(senderId);
-            const senderAvatar = personaAvatar(persona, member?.avatarUrl);
-            const colorId = personaColorId(persona, senderId);
-            const body = thread.body;
-            const rootIsUndecryptable = false;
-            const lastTs = latestTs(thread);
-            const unread = threadUnreads.has(rootId);
-
-            return (
-              <div
-                key={rootId}
-                className={css.threadListItem}
-                role="button"
-                tabIndex={0}
-                onClick={() => onSelectThread(rootId)}
-                {...prefetchThreadOnHover(client, roomId, rootId)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    onSelectThread(rootId);
-                  }
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            if (el.scrollTop + el.clientHeight >= el.scrollHeight - 48) {
+              loadMore();
+            }
+          }}
+        >
+          {threads.length === 0 && (status === 'loading' || loadingMore) ? (
+            <>
+              <SkeletonRow width1="55%" width2="35%" />
+              <SkeletonRow width1="70%" width2="50%" />
+              <SkeletonRow width1="45%" width2="60%" />
+            </>
+          ) : threads.length === 0 && status === 'error' ? (
+            <div className={css.threadListError}>
+              {t('timeline.threadListLoadFailed')}
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setStatus('loading');
+                  setRetryTick((n) => n + 1);
                 }}
               >
-                <div className={css.threadItemAvatar}>
+                {t('common.retry')}
+              </Button>
+            </div>
+          ) : threads.length === 0 ? (
+            <div className={css.threadListEmpty}>
+              {search
+                ? t('common.noResults')
+                : filter === 'my'
+                  ? t('timeline.threadListEmptyMy')
+                  : t('timeline.threadListEmpty')}
+            </div>
+          ) : (
+            threads.map((thread) => {
+              const rootId = thread.rootEventId;
+              const senderId = thread.sender;
+              const member = memberById.get(senderId);
+              const persona = thread.persona;
+              const senderName = nameOf(senderId, persona);
+              const senderAvatar = personaAvatar(persona, member?.avatarUrl);
+              const colorId = personaColorId(persona, senderId);
+              const { title, preview, latestTitle: latestText } = thread;
+              const lastTs = latestTs(thread);
+              const unread = threadUnreads.get(rootId);
+              const shownTitle = title || t('timeline.threadPanel');
+              const time = (
+                <span className={css.threadItemTime}>
+                  {relativeTime(sort === 'newest' ? thread.timestamp : lastTs, i18n.language)}
+                </span>
+              );
+              const dot = unread && (
+                <span
+                  className={unread.mentions > 0 ? css.threadItemDotDanger : css.threadItemDot}
+                />
+              );
+              const author = (
+                <div className={css.threadItemAuthor}>
                   <Avatar
                     name={senderName}
                     id={colorId}
                     mxcUrl={senderAvatar}
                     client={client}
-                    size="sm"
+                    size="xs"
                     placeholder="logo"
                   />
+                  <span
+                    className={css.threadItemSender}
+                    style={{ color: colorFor(senderId, colorId) }}
+                  >
+                    {senderName}
+                  </span>
                 </div>
-                <div className={css.threadItemContent}>
-                  <div className={css.threadItemMeta}>
-                    <span
-                      className={css.threadItemSender}
-                      style={{ color: colorFor(senderId, colorId) }}
-                    >
-                      {senderName}
-                    </span>
-                    <span className={css.threadItemTime}>
-                      {relativeTime(lastTs, i18n.language)}
-                    </span>
-                  </div>
-                  <div className={css.threadItemBody}>
-                    {rootIsUndecryptable ? (
-                      <span className={css.threadItemBodyUndecryptable}>
-                        <LockIcon size={12} /> {body}
-                      </span>
-                    ) : (
-                      body
-                    )}
-                  </div>
-                  <div className={css.threadItemFooter}>
-                    <span className={css.threadItemReplyCount}>
-                      <ChatDotsIcon size={12} />
-                      {thread.replies}
-                    </span>
-                    {unread && (
-                      <Tooltip placement="left" content={t('common.markRead')}>
-                        <button
-                          type="button"
-                          className={css.markReadButton}
-                          aria-label={t('common.markRead')}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            markThreadRead(thread);
-                          }}
+              );
+              const replyCount = (
+                <span
+                  className={css.threadItemReplyCount}
+                  aria-label={t('timeline.threadReplies', { count: thread.replies })}
+                >
+                  <ChatDotsIcon size={12} />
+                  {thread.replies}
+                </span>
+              );
+              const latest = thread.latestSender && latestText && (
+                <span className={css.threadItemLatest}>
+                  <span
+                    className={css.threadItemLatestName}
+                    style={{
+                      color: colorFor(
+                        thread.latestSender,
+                        personaColorId(thread.latestPersona, thread.latestSender)
+                      ),
+                    }}
+                  >
+                    <bdi>{nameOf(thread.latestSender, thread.latestPersona)}</bdi>:
+                  </span>{' '}
+                  <bdi>{latestText}</bdi>
+                </span>
+              );
+              const markReadButton = unread && (
+                <Tooltip placement="left" content={t('common.markRead')}>
+                  <button
+                    type="button"
+                    className={css.markReadButton}
+                    aria-label={t('common.markRead')}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      markThreadRead(thread);
+                    }}
+                  >
+                    <EnvelopeSimpleOpenIcon size={16} />
+                  </button>
+                </Tooltip>
+              );
+
+              const menuItems = [
+                {
+                  label: t('common.markRead'),
+                  icon: <EnvelopeSimpleOpenIcon size={16} />,
+                  disabled: !unread,
+                  onClick: () => markThreadRead(thread),
+                },
+              ];
+
+              return (
+                <div
+                  key={rootId}
+                  className={expanded ? css.threadCard : css.threadListItem}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => onSelectThread(rootId)}
+                  onContextMenu={(e) => openContextMenu(e, menuItems)}
+                  {...prefetchThreadOnHover(client, roomId, rootId)}
+                  onKeyDown={(e) => {
+                    if (e.target !== e.currentTarget) return;
+                    if (isMenuOpenKey(e)) {
+                      e.preventDefault();
+                      openContextMenuAt(
+                        menuItems,
+                        anchorFromElement(e.currentTarget),
+                        e.currentTarget
+                      );
+                      return;
+                    }
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      onSelectThread(rootId);
+                    }
+                  }}
+                >
+                  {expanded ? (
+                    <>
+                      <div className={unread ? css.threadCardTitleUnread : css.threadCardTitle}>
+                        {shownTitle}
+                      </div>
+                      {author}
+                      {preview && (
+                        <div
+                          className={
+                            view === 'grid' ? css.threadCardPreviewGrid : css.threadCardPreview
+                          }
                         >
-                          <EnvelopeSimpleOpenIcon size={16} />
-                        </button>
-                      </Tooltip>
-                    )}
-                  </div>
+                          {preview}
+                        </div>
+                      )}
+                      <ThreadReactions
+                        client={client}
+                        roomId={roomId}
+                        rootEventId={rootId}
+                        canReact={canReact}
+                        nameOf={nameOf}
+                      />
+                      <div className={css.threadCardFooter}>
+                        {replyCount}
+                        {view === 'list' && latest}
+                        <span className={css.threadCardEnd}>
+                          {markReadButton}
+                          {time}
+                          {dot}
+                        </span>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className={css.threadItemContent}>
+                        <div className={css.threadItemMeta}>
+                          <span
+                            className={`${unread ? css.threadItemTitleUnread : css.threadItemTitle}${preview ? '' : ` ${css.threadItemTitleAlone}`}`}
+                          >
+                            {shownTitle}
+                          </span>
+                          {time}
+                          {dot}
+                        </div>
+                        {preview && <div className={css.threadItemPreview}>{preview}</div>}
+                        <div className={css.threadItemFooter}>
+                          {author}
+                          {replyCount}
+                          {latest}
+                          {markReadButton}
+                        </div>
+                      </div>
+                    </>
+                  )}
                 </div>
-              </div>
-            );
-          })
-        )}
-      </div>
+              );
+            })
+          )}
+        </div>
+      </ImagePacksProvider>
     </aside>
   );
 }

@@ -797,6 +797,7 @@ mod tests {
             in_reply_to: None,
             thread_root: None,
             thread: None,
+            thread_title: None,
             edited: false,
             forwarded: false,
             reactions: vec![],

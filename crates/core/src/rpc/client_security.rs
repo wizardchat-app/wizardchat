@@ -3,8 +3,9 @@
 
 use super::{Handle, Listener, Subscription};
 use crate::{
-    DeviceInfo, EncryptionStatus, IdentityChange, PublicRoom, PublicRoomsPage, SessionEvent,
-    ThreadPage, UiaAuth, UiaOutcome, UrlPreview, UserTrust, VerificationFlow, WizardClient,
+    DeviceInfo, EncryptionStatus, IdentityChange, PublicRoom, PublicRoomsPage, Reaction,
+    SessionEvent, ThreadPage, UiaAuth, UiaOutcome, UrlPreview, UserTrust, VerificationFlow,
+    WizardClient,
 };
 
 rpc_methods! {
@@ -107,6 +108,16 @@ rpc_methods! {
         /// The room's threads; `mine` only those the user took part in.
         call fn threads(room_id: String, mine: bool, from: Option<String>) -> ThreadPage {
             this.threads(&room_id, mine, from.as_deref()).await
+        }
+
+        /// A message's reactions from the server, most used first, for messages outside a timeline.
+        call fn messageReactions(room_id: String, event_id: String) -> Vec<Reaction> {
+            this.message_reactions(&room_id, &event_id).await
+        }
+
+        /// Adds or removes the user's reaction with `key`. Does nothing if it's already that way.
+        call fn setMessageReaction(room_id: String, event_id: String, key: String, on: bool) -> () {
+            this.set_message_reaction(&room_id, &event_id, &key, on).await
         }
 
         call fn addToSpace(space_id: String, child_id: String, suggested: bool) -> () {

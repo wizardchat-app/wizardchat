@@ -50,7 +50,8 @@ Notification settings (all messages, mentions only, mute, keywords) decide only 
 
 - Inbox button: red if you have unread mentions (including in threads), otherwise accent for invites or unread threads.
 - Inbox tab counts: Invites accent; Mentions red; Threads red if any listed thread mentions you, otherwise accent.
-- Web Threads panel: All threads and My threads counts follow the same accent/red rule. The mobile thread lists show an accent or red dot on each row instead.
+- Web Threads panel: the red badge next to the title counts the unread mentions in the threads the filter shows (all or yours). Other unread threads only get the dot on their row.
+- Thread lists: every unread thread has an accent or red dot on its row. Right-click a thread (web) or hold an unread one (iOS, Android) to mark it as read. Matrix has no way to mark a thread unread, so that isn't offered.
 
 ## App icon and system badges
 

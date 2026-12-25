@@ -199,6 +199,7 @@ struct ChatEntry: Identifiable {
     var mediaSpoiler: String?
     var galleryItems: [ChatEntry] = []
     var thread: ThreadSummaryView?
+    var threadTitle: String?
     var linkPreviews: [UrlPreview]?
     var memberGroup: String?
     var memberSummary: MemberRunSummary?
@@ -868,6 +869,7 @@ final class TimelineModel: ObservableObject {
         entry.mediaSpoiler = mediaSpoiler
         entry.isEditable = event.isEditable
         entry.thread = event.thread
+        entry.threadTitle = event.threadTitle
         entry.replyTo = event.inReplyTo.map(Self.quote)
         entry.isForwarded = event.forwarded
         entry.isGrouped = event.grouped

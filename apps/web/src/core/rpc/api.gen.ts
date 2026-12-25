@@ -1614,11 +1614,23 @@ export type ThreadInfo = {
   sender: string;
   persona: PersonaView | null;
   body: string;
+  /**
+   * The first line of `body`, without Markdown
+   */
+  title: string;
+  /**
+   * The rest of `body` on one line
+   */
+  preview: string;
   timestamp: number;
   replies: number;
   latestSender: string | null;
   latestPersona: PersonaView | null;
   latestBody: string | null;
+  /**
+   * The first line of `latest_body`, without Markdown
+   */
+  latestTitle: string | null;
   latestTimestamp: number | null;
   /**
    * The user wrote in it or started it
@@ -1697,6 +1709,10 @@ export type TimelineEntry =
        * Set on messages that started a thread
        */
       thread: ThreadSummaryView | null;
+      /**
+       * Set on the first message of an open thread
+       */
+      threadTitle: string | null;
       edited: boolean;
       /**
        * Sent with "Forward"
@@ -3429,6 +3445,23 @@ export class WizardClient extends Remote {
   /** The room's threads; `mine` only those the user took part in. */
   threads(roomId: string, mine: boolean, from?: string | null): Promise<ThreadPage> {
     return runtime.call('WizardClient.threads', this, [roomId, mine, from]) as Promise<ThreadPage>;
+  }
+
+  /** A message's reactions from the server, most used first, for messages outside a timeline. */
+  messageReactions(roomId: string, eventId: string): Promise<Array<Reaction>> {
+    return runtime.call('WizardClient.messageReactions', this, [roomId, eventId]) as Promise<
+      Array<Reaction>
+    >;
+  }
+
+  /** Adds or removes the user's reaction with `key`. Does nothing if it's already that way. */
+  setMessageReaction(roomId: string, eventId: string, key: string, on: boolean): Promise<void> {
+    return runtime.call('WizardClient.setMessageReaction', this, [
+      roomId,
+      eventId,
+      key,
+      on,
+    ]) as Promise<void>;
   }
 
   addToSpace(spaceId: string, childId: string, suggested: boolean): Promise<void> {

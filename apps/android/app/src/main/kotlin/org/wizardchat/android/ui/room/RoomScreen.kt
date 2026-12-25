@@ -213,6 +213,7 @@ import org.wizardchat.core.WizardClient
 import org.wizardchat.tokens.WZ
 import org.wizardchat.android.matrix.title
 import org.wizardchat.core.ThreadUnread
+import org.wizardchat.core.TimelineKind
 import org.wizardchat.core.UnreadStart
 import org.wizardchat.android.matrix.UnreadState
 import org.wizardchat.android.ui.UnreadDot
@@ -631,9 +632,17 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
     var threadUnreads by remember(room.id) { mutableStateOf(emptyMap<String, ThreadUnread>()) }
     val threadSignature = timeline.entries.mapNotNull { e -> e.thread?.let { "${e.id}|${it.replies}|${it.latestEventId}" } } +
         listOf("${room.unreadMessages}|${room.unreadMentions}|${room.unreadThreads}|$showThreads")
-    LaunchedEffect(threadSignature) {
-        if (threadRoot != null) return@LaunchedEffect
+    suspend fun loadThreadUnreads() {
         runCatching { client.threadUnreads(room.id) }.onSuccess { list -> threadUnreads = list.associateBy { it.rootEventId } }
+    }
+    fun markThreadRead(root: String) {
+        scope.launch {
+            runCatching { client.timelineOf(room.id, TimelineKind.Thread(root)).markAsRead(!prefs.sendReadReceipts) }
+            loadThreadUnreads()
+        }
+    }
+    LaunchedEffect(threadSignature) {
+        if (threadRoot == null) loadThreadUnreads()
     }
     val viewerActions = MediaViewerActions(
         reply = actions.reply.takeIf { canSendMessage },
@@ -650,7 +659,7 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
     Column(Modifier.fillMaxSize()) {
         RoomTopBar(room, onBack, onShowSettings = { showSettings = true }, onCall = ::startCall,
             inCall = room.inCall || calls.isInCall(room.id),
-            inThread = threadRoot != null, onShowThreads = { showThreads = true },
+            inThread = threadRoot != null, threadTitle = timeline.entries.firstNotNullOfOrNull { it.threadTitle }, onShowThreads = { showThreads = true },
             threadsUnread = threadUnreads.values.fold(UnreadState()) { s, t -> s + UnreadState(t.unread > 0, t.mentions.toInt()) })
         Box(Modifier.weight(1f).fillMaxWidth()) {
             LazyColumn(
@@ -834,7 +843,7 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
         )
     }
     if (showThreads) {
-        ThreadListSheet(room, client, threadUnreads, onDismiss = { showThreads = false }) { root ->
+        ThreadListSheet(room, client, threadUnreads, onDismiss = { showThreads = false }, onMarkRead = ::markThreadRead) { root ->
             showThreads = false
             navigator.push(Route.Thread(room.id, root))
         }
@@ -899,6 +908,7 @@ private fun RoomTopBar(
     onCall: (Boolean) -> Unit,
     inCall: Boolean,
     inThread: Boolean,
+    threadTitle: String?,
     onShowThreads: () -> Unit,
     threadsUnread: UnreadState,
 ) {
@@ -906,7 +916,7 @@ private fun RoomTopBar(
         room,
         onBack,
         onShowSettings = if (inThread) null else onShowSettings,
-        title = { if (inThread) ThreadTitle(room) else RoomTitle(room) },
+        title = { if (inThread) ThreadTitle(room, threadTitle) else RoomTitle(room) },
     ) {
         if (!inThread) {
             BarButton(
@@ -959,9 +969,15 @@ internal fun RoomHeader(
 }
 
 @Composable
-private fun ThreadTitle(room: RoomSummary) {
+private fun ThreadTitle(room: RoomSummary, title: String?) {
     Column(horizontalAlignment = Alignment.Start) {
-        Text(tr("timeline.threadPanel"), style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold), color = theme.textPrimary, maxLines = 1)
+        Text(
+            title ?: tr("timeline.threadPanel"),
+            style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold),
+            color = theme.textPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
         Text(
             room.displayName,
             style = wizardFont(WZ.FontSize.xs),

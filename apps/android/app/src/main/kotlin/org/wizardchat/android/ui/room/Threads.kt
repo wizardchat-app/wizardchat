@@ -1,7 +1,7 @@
 package org.wizardchat.android.ui.room
 
 import android.text.format.DateUtils
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
@@ -23,20 +24,34 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import kotlinx.coroutines.launch
+import org.wizardchat.android.LocalPrefs
 import org.wizardchat.android.LocalSession
+import org.wizardchat.android.matrix.ThreadSort
 import org.wizardchat.android.matrix.avatar
 import org.wizardchat.android.matrix.colorId
 import org.wizardchat.android.matrix.memberProfile
+import org.wizardchat.android.ui.ActionSheetHeader
 import org.wizardchat.android.ui.Avatar
-import org.wizardchat.android.ui.BarTextButton
+import org.wizardchat.android.ui.BarButton
 import org.wizardchat.android.ui.CloseButton
+import org.wizardchat.android.ui.MenuItem
+import org.wizardchat.android.ui.PhIcon
 import org.wizardchat.android.ui.SegmentedPicker
 import org.wizardchat.android.ui.Spinner
+import org.wizardchat.android.ui.WizardActionSheet
+import org.wizardchat.android.ui.WizardMenu
 import org.wizardchat.android.ui.WizardSheet
+import org.wizardchat.android.ui.theme.SenderName
+import org.wizardchat.android.ui.theme.senderStyle
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
 import org.wizardchat.android.ui.tr
@@ -54,14 +69,21 @@ fun ThreadListSheet(
     client: WizardClient,
     unreads: Map<String, ThreadUnread>,
     onDismiss: () -> Unit,
+    onMarkRead: (String) -> Unit,
     onOpen: (String) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val prefs = LocalPrefs.current
+    var sortOpen by remember { mutableStateOf(false) }
     var mine by remember { mutableStateOf(false) }
     var threads by remember { mutableStateOf<List<ThreadInfo>>(emptyList()) }
     var next by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
+
+    fun timeOf(thread: ThreadInfo) =
+        if (prefs.threadSort == ThreadSort.newest) thread.timestamp else thread.latestTimestamp ?: thread.timestamp
+    val sorted = threads.sortedByDescending(::timeOf)
 
     suspend fun load(more: Boolean) {
         if (!more) {
@@ -79,7 +101,22 @@ fun ThreadListSheet(
         loading = false
     }
 
+    suspend fun refresh() {
+        if (threads.isEmpty()) {
+            load(more = false)
+            return
+        }
+        val requested = mine
+        runCatching { client.threads(room.id, requested, null) }.onSuccess { page ->
+            if (requested != mine) return@onSuccess
+            val fresh = page.threads.map { it.rootEventId }.toSet()
+            threads = page.threads + threads.filter { it.rootEventId !in fresh }
+        }
+    }
+
     LaunchedEffect(mine) { load(more = false) }
+    val openedAt = remember { room.lastActivity }
+    LaunchedEffect(room.lastActivity) { if (room.lastActivity != openedAt) refresh() }
 
     WizardSheet(onDismiss) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f)) {
@@ -91,6 +128,17 @@ fun ThreadListSheet(
                     color = theme.textPrimary,
                 )
                 Box(Modifier.align(Alignment.CenterStart)) { CloseButton(onDismiss) }
+                Box(Modifier.align(Alignment.CenterEnd)) {
+                    BarButton("sort-ascending", tr("nav.sortBy"), { sortOpen = true })
+                    WizardMenu(
+                        sortOpen,
+                        { sortOpen = false },
+                        listOf(
+                            MenuItem(tr("nav.sortActivity"), checked = prefs.threadSort == ThreadSort.activity) { prefs.threadSort = ThreadSort.activity },
+                            MenuItem(tr("timeline.threadsSortNewest"), checked = prefs.threadSort == ThreadSort.newest) { prefs.threadSort = ThreadSort.newest },
+                        ),
+                    )
+                }
             }
             SegmentedPicker(
                 listOf(false to tr("timeline.threadsAll"), true to tr("timeline.threadsMy")),
@@ -113,14 +161,18 @@ fun ThreadListSheet(
                         )
                     }
                 }
-                items(threads, key = { it.rootEventId }) { thread ->
-                    ThreadRow(thread, room.id, unreads[thread.rootEventId]) { onOpen(thread.rootEventId) }
-                    if (thread.rootEventId == threads.lastOrNull()?.rootEventId && next != null && !loading) {
-                        LaunchedEffect(thread.rootEventId) { scope.launch { load(more = true) } }
-                    }
+                items(sorted, key = { it.rootEventId }) { thread ->
+                    ThreadRow(
+                        thread,
+                        room.id,
+                        timeOf(thread),
+                        unreads[thread.rootEventId],
+                        onMarkRead = { onMarkRead(thread.rootEventId) },
+                    ) { onOpen(thread.rootEventId) }
                 }
-                if (loading) {
+                if (loading || (next != null && error == null)) {
                     item {
+                        LaunchedEffect(next) { if (next != null && !loading) scope.launch { load(more = true) } }
                         Box(Modifier.fillMaxWidth().padding(WZ.Space.space6), contentAlignment = Alignment.Center) { Spinner() }
                     }
                 }
@@ -130,60 +182,100 @@ fun ThreadListSheet(
 }
 
 @Composable
-private fun ThreadRow(thread: ThreadInfo, roomId: String, unread: ThreadUnread?, onClick: () -> Unit) {
+private fun ThreadRow(
+    thread: ThreadInfo,
+    roomId: String,
+    time: Long,
+    unread: ThreadUnread?,
+    onMarkRead: () -> Unit,
+    onClick: () -> Unit,
+) {
     val session = LocalSession.current
     var name by remember(thread.sender) { mutableStateOf<String?>(null) }
     var avatarUrl by remember(thread.sender) { mutableStateOf<String?>(null) }
     var latestName by remember(thread.latestSender) { mutableStateOf<String?>(null) }
-    LaunchedEffect(thread.rootEventId) {
+    LaunchedEffect(thread.rootEventId, thread.latestSender) {
         val profile = session.memberProfile(thread.sender, roomId)
         name = profile.name
         avatarUrl = profile.avatarUrl
         thread.latestSender?.let { latestName = session.memberProfile(it, roomId).name }
     }
     val rootName = thread.persona?.displayName ?: name ?: thread.sender
-    val time = thread.latestTimestamp ?: thread.timestamp
-    Row(
+    val title = thread.title.ifEmpty { tr("timeline.threadPanel") }
+    val replies = trPlural("timeline.threadReplies", thread.replies.toInt(), thread.replies.toInt())
+    var menuOpen by remember { mutableStateOf(false) }
+    if (menuOpen) {
+        WizardActionSheet(
+            { menuOpen = false },
+            listOf(MenuItem(tr("common.markRead"), "envelope-simple-open", onClick = onMarkRead)),
+        ) { ActionSheetHeader(title, rootName) }
+    }
+    Column(
         Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = if (unread != null) ({ menuOpen = true }) else null,
+            )
             .padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space4),
-        horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
+        verticalArrangement = Arrangement.spacedBy(WZ.Space.space2),
     ) {
-        Avatar(rootName, thread.persona.avatar(avatarUrl), WZ.SizeAvatar.sm, id = thread.persona.colorId(thread.sender))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(WZ.Space.space1)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3)) {
+            Text(
+                title,
+                Modifier.weight(1f),
+                style = wizardFont(WZ.FontSize.lg, if (unread == null) FontWeight.Medium else FontWeight.Bold),
+                color = theme.textPrimary,
+                maxLines = if (thread.preview.isEmpty()) 2 else 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                DateUtils.getRelativeTimeSpanString(time, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString(),
+                style = wizardFont(WZ.FontSize.xs),
+                color = theme.textMuted,
+                maxLines = 1,
+            )
+            if (unread != null) UnreadDot(unread.mentions > 0)
+        }
+        if (thread.preview.isNotEmpty()) {
+            Text(thread.preview, style = wizardFont(WZ.FontSize.md), color = theme.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4)) {
+            val colorId = thread.persona.colorId(thread.sender)
+            Avatar(rootName, thread.persona.avatar(avatarUrl), WZ.SizeAvatar.xs, id = colorId)
+            SenderName(
+                rootName,
+                thread.sender,
+                wizardFont(WZ.FontSize.sm, FontWeight.SemiBold),
+                Modifier.widthIn(max = WZ.Size.sidebar / 2),
+                icon = false,
+                sender = senderStyle(thread.sender, colorId = colorId),
+            )
+            Row(
+                Modifier.clearAndSetSemantics { contentDescription = replies },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(WZ.Space.space2),
+            ) {
+                PhIcon("chat-dots", size = WZ.SizeIcon.sm, tint = theme.textMuted)
+                Text("${thread.replies}", style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
+            }
+            val latestSender = thread.latestSender
+            val latestTitle = thread.latestTitle
+            if (latestSender != null && latestTitle != null) {
+                val latestColor = senderStyle(latestSender, colorId = thread.latestPersona.colorId(latestSender)).color
                 Text(
-                    rootName,
+                    buildAnnotatedString {
+                        withStyle(SpanStyle(color = latestColor, fontWeight = FontWeight.SemiBold)) {
+                            append(thread.latestPersona?.displayName ?: latestName ?: latestSender)
+                        }
+                        append(": $latestTitle")
+                    },
                     Modifier.weight(1f),
-                    style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold),
-                    color = theme.textPrimary,
+                    style = wizardFont(WZ.FontSize.sm),
+                    color = theme.textMuted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text(
-                    DateUtils.getRelativeTimeSpanString(time, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString(),
-                    style = wizardFont(WZ.FontSize.xs),
-                    color = theme.textMuted,
-                )
-                if (unread != null) UnreadDot(unread.mentions > 0, Modifier.padding(start = WZ.Space.space3))
-            }
-            Text(thread.body, style = wizardFont(WZ.FontSize.md), color = theme.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Row(horizontalArrangement = Arrangement.spacedBy(WZ.Space.space2)) {
-                Text(
-                    trPlural("timeline.threadReplies", thread.replies.toInt(), thread.replies.toInt()),
-                    style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold),
-                    color = theme.accent,
-                )
-                thread.latestBody?.lineSequence()?.firstOrNull()?.let { latest ->
-                    Text(
-                        (thread.latestPersona?.displayName ?: latestName)?.let { "$it: $latest" } ?: latest,
-                        style = wizardFont(WZ.FontSize.sm),
-                        color = theme.textMuted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
             }
         }
     }
