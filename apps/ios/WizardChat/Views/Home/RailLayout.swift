@@ -36,12 +36,27 @@ final class RailNavigator {
         pendingOpen?.cancel()
         pendingOpen = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .milliseconds(300))
-            if !Task.isCancelled { self?.slide(to: .chat) }
+            if !Task.isCancelled { self?.slideWhenDrawn() }
+        }
+    }
+
+    /// Waits until the main thread keeps up again, as drawing the messages would stall the slide
+    private func slideWhenDrawn() {
+        pendingOpen?.cancel()
+        pendingOpen = Task { @MainActor [weak self] in
+            for _ in 0..<10 {
+                let start = ContinuousClock.now
+                try? await Task.sleep(for: .milliseconds(16))
+                if Task.isCancelled { return }
+                if ContinuousClock.now - start < .milliseconds(30) { break }
+            }
+            self?.slide(to: .chat)
         }
     }
 
     func roomReady() {
-        if pendingOpen != nil { slide(to: .chat) }
+        guard pendingOpen != nil else { return }
+        slideWhenDrawn()
     }
 
     func show(_ next: RailPanel) {
@@ -148,7 +163,7 @@ struct RouteLink<Label: View>: View {
 }
 
 struct RailRoomActions {
-    let showList: () -> Void
+    var showList: (() -> Void)?
     let ready: () -> Void
 }
 
@@ -226,7 +241,7 @@ struct RailLayout<RoomContent: View>: View {
             if let roomId = nav.roomId {
                 membersPane(roomId)
                     .modifier(RailSlide(nav: nav, pane: .members, width: width))
-                roomPane
+                roomPane(besideList: false)
                     .environment(\.roomHidden, nav.settledPanel != .chat)
                     .environment(\.replySwipesLeft, true)
                     .modifier(RailSlide(nav: nav, pane: .chat, width: width))
@@ -244,7 +259,7 @@ struct RailLayout<RoomContent: View>: View {
             navigationPane.frame(width: min(WZ.Size.panel + WZ.Space.space12 + WZ.Space.space6, width * 0.45))
             ZStack(alignment: .trailing) {
                 if nav.roomId != nil {
-                    roomPane
+                    roomPane(besideList: true)
                         .mask { UnevenRoundedRectangle(topLeadingRadius: WZ.Radius.xl).ignoresSafeArea(edges: .bottom) }
                         .gesture(RailPanGesture(
                             canBegin: { _, velocity in velocity.x < 0 ? nav.panel != .members : nav.panel == .members },
@@ -291,7 +306,7 @@ struct RailLayout<RoomContent: View>: View {
         }
     }
 
-    private var roomPane: some View {
+    private func roomPane(besideList: Bool) -> some View {
         NavigationStack(path: Binding(get: { nav.path }, set: { nav.path = $0 })) {
             Group {
                 if let room = nav.room { roomContent(room) }
@@ -299,7 +314,7 @@ struct RailLayout<RoomContent: View>: View {
             .navigationDestination(for: Route.self) { roomContent($0).environment(\.railRoom, nil) }
         }
         .id(nav.room)
-        .environment(\.railRoom, RailRoomActions(showList: { nav.show(.list) }, ready: { nav.roomReady() }))
+        .environment(\.railRoom, RailRoomActions(showList: besideList ? nil : { nav.show(.list) }, ready: { nav.roomReady() }))
     }
 
     private func membersPane(_ roomId: String) -> some View {
@@ -335,8 +350,8 @@ private struct RailSlide: ViewModifier {
     func body(content: Content) -> some View {
         let offset = nav.offset(width: width)
         switch pane {
-        case .list: content.opacity(offset < 0 ? 0 : 1)
-        case .members: content.opacity(offset < 0 ? 1 : 0)
+        case .list: content.opacity(offset < 0 ? 0 : 1).accessibilityHidden(nav.panel != .list)
+        case .members: content.opacity(offset < 0 ? 1 : 0).accessibilityHidden(nav.panel != .members)
         case .chat:
             let shape = RoundedRectangle(cornerRadius: offset == 0 ? 0 : WZ.Radius.xl)
             content
@@ -348,6 +363,7 @@ private struct RailSlide: ViewModifier {
                 }
                 .offset(x: offset)
                 .allowsHitTesting(nav.panel == .chat)
+                .accessibilityHidden(nav.panel != .chat)
         }
     }
 }

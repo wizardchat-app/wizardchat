@@ -11,6 +11,7 @@ use matrix_sdk::{
         SessionTokens,
     },
     config::RequestConfig,
+    cross_process_lock::CrossProcessLockConfig,
     encryption::{BackupDownloadStrategy, EncryptionSettings},
     media::{MediaFormat, MediaRequestParameters, MediaThumbnailSettings},
     ruma::{
@@ -155,12 +156,11 @@ impl WizardClient {
         } else {
             builder
         };
-        let builder = match &store.process_name {
-            Some(name) => builder.cross_process_store_config(
-                matrix_sdk::cross_process_lock::CrossProcessLockConfig::multi_process(name.clone()),
-            ),
-            None => builder,
-        };
+        // The lock is renewed 20 times a second, so only apps with a second process take it
+        let builder = builder.cross_process_store_config(match &store.process_name {
+            Some(name) => CrossProcessLockConfig::multi_process(name.clone()),
+            None => CrossProcessLockConfig::SingleProcess,
+        });
         #[cfg(target_arch = "wasm32")]
         let builder = builder.indexeddb_store(&store.location, store.passphrase.as_deref());
         #[cfg(not(target_arch = "wasm32"))]

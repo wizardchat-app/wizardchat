@@ -294,53 +294,56 @@ struct RoomListScreen: View {
         .listRowBackground(theme.bgPrimary)
         .listRowSeparator(.hidden)
         .modifier(RoomSwipeActions(enabled: !embedded, room: room, roomList: roomList, leaving: $leaving))
-        .contextMenu {
-            let unread = room.canMarkRead
-            if room.isVoice {
-                Button { roomOpener.openChat(room.id) } label: {
-                    Label(menu: String(localized: "room.openChat"), icon: "ph-chat-text-regular")
-                }
+        .contextMenu { DeferredMenu { roomMenu(room) } }
+    }
+
+    @ViewBuilder
+    private func roomMenu(_ room: RoomSummary) -> some View {
+        let unread = room.canMarkRead
+        if room.isVoice {
+            Button { roomOpener.openChat(room.id) } label: {
+                Label(menu: String(localized: "room.openChat"), icon: "ph-chat-text-regular")
             }
-            Button { Task { await roomList.setRead(room, read: unread) } } label: {
-                Label(menu: String(localized: unread ? "common.markRead" : "nav.markAsUnread"),
-                      icon: unread ? "ph-envelope-simple-open-regular" : "ph-envelope-simple-regular")
-            }
-            Button { settingsRoom = room } label: {
-                Label(menu: String(localized: "common.settings"), icon: "ph-gear-regular")
-            }
-            Menu {
-                Picker(selection: Binding(get: { roomList.notificationMode(of: room) },
-                                          set: { mode in Task { await roomList.setNotificationMode(room, mode) } })) {
-                    Label(menu: String(localized: "room.notifications.default"), icon: "ph-bell-regular").tag(NotificationMode?.none)
-                    Label(menu: String(localized: "room.notifications.all"), icon: "ph-bell-ringing-regular").tag(NotificationMode?.some(.all))
-                    Label(menu: String(localized: "room.notifications.mentions"), icon: "ph-bell-simple-regular").tag(NotificationMode?.some(.mentions))
-                    Label(menu: String(localized: "room.notifications.mute"), icon: "ph-bell-slash-regular").tag(NotificationMode?.some(.mute))
-                } label: {
-                    EmptyView()
-                }
-                .pickerStyle(.inline)
+        }
+        Button { Task { await roomList.setRead(room, read: unread) } } label: {
+            Label(menu: String(localized: unread ? "common.markRead" : "nav.markAsUnread"),
+                  icon: unread ? "ph-envelope-simple-open-regular" : "ph-envelope-simple-regular")
+        }
+        Button { settingsRoom = room } label: {
+            Label(menu: String(localized: "common.settings"), icon: "ph-gear-regular")
+        }
+        Menu {
+            Picker(selection: Binding(get: { roomList.notificationMode(of: room) },
+                                      set: { mode in Task { await roomList.setNotificationMode(room, mode) } })) {
+                Label(menu: String(localized: "room.notifications.default"), icon: "ph-bell-regular").tag(NotificationMode?.none)
+                Label(menu: String(localized: "room.notifications.all"), icon: "ph-bell-ringing-regular").tag(NotificationMode?.some(.all))
+                Label(menu: String(localized: "room.notifications.mentions"), icon: "ph-bell-simple-regular").tag(NotificationMode?.some(.mentions))
+                Label(menu: String(localized: "room.notifications.mute"), icon: "ph-bell-slash-regular").tag(NotificationMode?.some(.mute))
             } label: {
-                Label(menu: String(localized: "settings.notifications.title"), icon: "ph-bell-regular")
+                EmptyView()
             }
-            if selection != .dms {
-                Button {
-                    sectionTask { try await roomList.client.setFavourite(roomId: room.id, favourite: !room.isFavourite) }
-                } label: {
-                    Label(menu: String(localized: room.isFavourite ? "room.removeFavourite" : "room.addFavourite"),
-                          icon: room.isFavourite ? "ph-star-fill" : "ph-star-regular")
-                }
-                sectionMenu(for: room)
+            .pickerStyle(.inline)
+        } label: {
+            Label(menu: String(localized: "settings.notifications.title"), icon: "ph-bell-regular")
+        }
+        if selection != .dms {
+            Button {
+                sectionTask { try await roomList.client.setFavourite(roomId: room.id, favourite: !room.isFavourite) }
+            } label: {
+                Label(menu: String(localized: room.isFavourite ? "room.removeFavourite" : "room.addFavourite"),
+                      icon: room.isFavourite ? "ph-star-fill" : "ph-star-regular")
             }
-            Button { invitingRoom = room } label: {
-                Label(menu: String(localized: "common.invite"), icon: "ph-user-plus-regular")
-            }
-            Button { copyToClipboard("https://matrix.to/#/\(room.id)", message: String(localized: "timeline.linkCopied")) } label: {
-                Label(menu: String(localized: "common.copyLink"), icon: "ph-link-simple-regular")
-            }
-            Divider()
-            Button(role: .destructive) { leaving = room } label: {
-                Label(menu: room.isDirect ? String(localized: "room.dm.leaveDm") : String(localized: "room.leaveRoom"), icon: "ph-sign-out-regular", destructive: true)
-            }
+            sectionMenu(for: room)
+        }
+        Button { invitingRoom = room } label: {
+            Label(menu: String(localized: "common.invite"), icon: "ph-user-plus-regular")
+        }
+        Button { copyToClipboard("https://matrix.to/#/\(room.id)", message: String(localized: "timeline.linkCopied")) } label: {
+            Label(menu: String(localized: "common.copyLink"), icon: "ph-link-simple-regular")
+        }
+        Divider()
+        Button(role: .destructive) { leaving = room } label: {
+            Label(menu: room.isDirect ? String(localized: "room.dm.leaveDm") : String(localized: "room.leaveRoom"), icon: "ph-sign-out-regular", destructive: true)
         }
     }
 

@@ -615,6 +615,13 @@ extension Image {
     }
 }
 
+/// Builds a row's menu when it opens instead of every time the row appears
+struct DeferredMenu<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+
+    var body: some View { content() }
+}
+
 private struct TabTitle: ViewModifier {
     let title: String
 

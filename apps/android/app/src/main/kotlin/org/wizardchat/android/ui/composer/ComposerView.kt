@@ -1263,10 +1263,12 @@ private fun ContextBar(icon: String, title: String, text: String, emotes: Map<St
 
 @Composable
 private fun AttachmentTray(attachments: List<PendingAttachment>, preparing: Int, onRemove: (PendingAttachment) -> Unit) {
+    val scroll = rememberScrollState()
     Row(
         Modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
+            .claimsHorizontalSwipe(scroll)
+            .horizontalScroll(scroll)
             .padding(horizontal = WZ.Space.space5)
             .padding(top = WZ.Space.space5),
         horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4),

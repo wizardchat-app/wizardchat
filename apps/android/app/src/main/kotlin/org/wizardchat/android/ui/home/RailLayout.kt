@@ -14,6 +14,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -47,7 +48,9 @@ import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -58,10 +61,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import org.wizardchat.android.matrix.displayName
 import org.wizardchat.android.ui.voice.ScreenRotation
 import androidx.compose.ui.focus.FocusRequester
@@ -143,6 +148,8 @@ enum class RailPanel { list, chat, members }
 
 val LocalRoomHidden = compositionLocalOf { false }
 val LocalReplySwipesLeft = compositionLocalOf { false }
+val LocalRoomBesideList = compositionLocalOf { false }
+val LocalRoomSliding = staticCompositionLocalOf { { false } }
 
 class RailNavigator(context: Context) {
     private val store = context.getSharedPreferences("rail", Context.MODE_PRIVATE)
@@ -165,15 +172,28 @@ class RailNavigator(context: Context) {
         }
     var path by mutableStateOf(listOf<Route>())
     var panel by mutableStateOf(if (restoredId == null) RailPanel.list else RailPanel.chat)
+    var isWide by mutableStateOf(false)
+    var slidingIn by mutableStateOf(false)
+    val showsOnlyList: Boolean
+        get() = panel == RailPanel.list && !isWide
 
     val roomId: String?
         get() = roomOf(room)
 
     fun open(route: Route) {
         restoredId = null
+        val isNew = room != route
         room = route
         path = emptyList()
-        panel = RailPanel.chat
+        slidingIn = isNew && showsOnlyList
+        show(RailPanel.chat)
+    }
+
+    fun close(roomId: String) {
+        if (this.roomId != roomId) return
+        room = null
+        path = emptyList()
+        show(RailPanel.list)
     }
 
     fun show(target: RailPanel) {
@@ -231,14 +251,32 @@ fun RailLayout(
     }
 
     BackHandler(enabled = nav.panel == RailPanel.members) { nav.show(RailPanel.chat) }
-    BackHandler(enabled = nav.panel == RailPanel.chat && nav.path.isEmpty()) { nav.show(RailPanel.list) }
+    BackHandler(enabled = nav.panel == RailPanel.chat && nav.path.isEmpty() && !nav.isWide) { nav.show(RailPanel.list) }
+
+    val navigator = LocalNavigator.current
+    val listNavigator = remember(navigator) {
+        Navigator(
+            openRoom = navigator.openRoom,
+            openSpace = navigator.openSpace,
+            push = { route ->
+                when (route) {
+                    is Route.Room -> navigator.openRoom(route.id)
+                    is Route.Chat -> nav.open(route)
+                    else -> navigator.push(route)
+                }
+            },
+            pop = navigator.pop,
+            preview = navigator.preview,
+            close = navigator.close,
+        )
+    }
 
     val navBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val listInset = panelHeight + navBar + WZ.Space.space2
 
     val navigationPane: @Composable (Modifier) -> Unit = { modifier ->
         Box(modifier.fillMaxSize().background(theme.bgPrimary)) {
-            CompositionLocalProvider(LocalBottomBarInset provides listInset) {
+            CompositionLocalProvider(LocalBottomBarInset provides listInset, LocalNavigator provides listNavigator) {
                 Row(Modifier.fillMaxSize()) {
                     RailSidebar(roomList, nav, onCreateSpace, onJoin, onExplore)
                     Box(Modifier.weight(1f)) {
@@ -279,10 +317,12 @@ fun RailLayout(
         if (room != null) {
             key(room) {
                 val holder = rememberSaveableStateHolder()
-                CompositionLocalProvider(LocalRoomHidden provides hidden) {
+                CompositionLocalProvider(LocalRoomHidden provides hidden, LocalRoomSliding provides { nav.slidingIn }) {
                     PredictiveBackStack(nav.path, { nav.path = nav.path.dropLast(1) }, "rail", enabled = !hidden) { stack ->
                         val route = stack.lastOrNull() ?: room
-                        holder.SaveableStateProvider("${stack.size}:$route") { roomContent(route) }
+                        CompositionLocalProvider(LocalRoomBesideList provides (nav.isWide && stack.isEmpty())) {
+                            holder.SaveableStateProvider("${stack.size}:$route") { roomContent(route) }
+                        }
                     }
                 }
             }
@@ -297,7 +337,12 @@ fun RailLayout(
 
     BoxWithConstraints(Modifier.fillMaxSize().background(theme.bgSecondary)) {
         val available = maxWidth
-        if (available >= 840.dp && !ScreenRotation.watching) {
+        val isWide = available >= 840.dp && !ScreenRotation.watching
+        SideEffect {
+            nav.isWide = isWide
+            if (isWide) nav.slidingIn = false
+        }
+        if (isWide) {
             Row(Modifier.fillMaxSize()) {
                 navigationPane(Modifier.width(minOf(WZ.Size.panel + railWidth, available * 0.45f)))
                 Box(Modifier.weight(1f).fillMaxHeight().background(theme.bgPrimary)) {
@@ -350,8 +395,12 @@ private fun CompactRail(
     val offset = remember { Animatable(target(nav.panel)) }
     var dragging by remember { mutableStateOf(false) }
     val motion = spring<Float>(dampingRatio = 1f, stiffness = Spring.StiffnessMediumLow)
+    suspend fun settle() {
+        offset.animateTo(target(nav.panel), motion) { if (abs(value - targetValue) < widthPx / 200) nav.slidingIn = false }
+        nav.slidingIn = false
+    }
     LaunchedEffect(nav.panel, widthPx) {
-        if (!dragging) offset.animateTo(target(nav.panel), motion)
+        if (!dragging) settle()
     }
     val hasRoom = nav.room != null
     val panel by rememberUpdatedState(nav.panel)
@@ -361,7 +410,7 @@ private fun CompactRail(
             .fillMaxSize()
             .railPan(
                 canBegin = { dx ->
-                    hasRoom && !RoomSwipe.touchClaimed && when (panel) {
+                    hasRoom && !RoomSwipe.claims(dx) && when (panel) {
                         RailPanel.list -> dx < 0
                         RailPanel.chat -> dx > 0 && nav.path.isEmpty()
                         RailPanel.members -> dx > 0
@@ -380,29 +429,30 @@ private fun CompactRail(
                         .filter { abs(target(it) - base) <= widthPx && (it != RailPanel.members || panel == RailPanel.members) }
                         .minBy { abs(target(it) - projected) }
                     nav.show(next)
-                    scope.launch { offset.animateTo(target(nav.panel), motion) }
+                    scope.launch { settle() }
                 },
             ),
     ) {
-        val off = offset.value
+        val pastChat by remember { derivedStateOf { offset.value < 0 } }
         val roomId = nav.roomId
-        navigationPane(Modifier.zIndex(if (off < 0) 0f else 1f))
-        if (roomId != null && (off < 0 || nav.panel == RailPanel.members)) {
-            membersPane(roomId, Modifier.zIndex(if (off < 0) 1f else 0f))
+        navigationPane(Modifier.zIndex(if (pastChat) 0f else 1f).hiddenFromAccessibility(nav.panel != RailPanel.list))
+        if (roomId != null && (pastChat || nav.panel == RailPanel.members)) {
+            membersPane(roomId, Modifier.zIndex(if (pastChat) 1f else 0f))
         }
         if (hasRoom) {
-            val corner = if (off == 0f) 0.dp else WZ.Radius.xl
             Box(
                 Modifier
                     .zIndex(2f)
                     .fillMaxSize()
-                    .offset { IntOffset(off.roundToInt(), 0) }
+                    .offset { IntOffset(offset.value.roundToInt(), 0) }
                     .graphicsLayer {
-                        shadowElevation = if (off == 0f) 0f else 16.dp.toPx()
-                        shape = RoundedCornerShape(corner)
+                        val resting = offset.value == 0f
+                        shadowElevation = if (resting) 0f else 16.dp.toPx()
+                        shape = RoundedCornerShape(if (resting) 0.dp else WZ.Radius.xl)
                         clip = true
                     }
                     .background(theme.bgPrimary)
+                    .hiddenFromAccessibility(nav.panel != RailPanel.chat)
                     .blocksTouches(),
             ) {
                 CompositionLocalProvider(LocalReplySwipesLeft provides true) {
@@ -416,21 +466,25 @@ private fun CompactRail(
 // A background alone lets taps on empty spots through to the room list behind it.
 private fun Modifier.blocksTouches() = pointerInput(Unit) {}
 
+private fun Modifier.hiddenFromAccessibility(hidden: Boolean) = if (hidden) clearAndSetSemantics {} else this
+
 object RoomSwipe {
     var paused by mutableStateOf(false)
-    internal var touchClaimed = false
+    internal var claim: ((Float) -> Boolean)? = null
+
+    fun claims(dx: Float) = claim?.invoke(dx) == true
 }
 
-fun Modifier.claimsHorizontalSwipe(): Modifier = pointerInput(Unit) {
+fun Modifier.claimsHorizontalSwipe(scroll: ScrollableState? = null): Modifier = pointerInput(scroll) {
     awaitEachGesture {
         awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-        RoomSwipe.touchClaimed = true
+        RoomSwipe.claim = { dx -> scroll == null || if (dx > 0) scroll.canScrollBackward else scroll.canScrollForward }
         try {
             do {
                 val event = awaitPointerEvent(PointerEventPass.Initial)
             } while (event.changes.any { it.pressed })
         } finally {
-            RoomSwipe.touchClaimed = false
+            RoomSwipe.claim = null
         }
     }
 }

@@ -21,12 +21,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
@@ -41,6 +38,11 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.TextLayoutResult
+import org.wizardchat.android.ui.home.LocalRoomBesideList
+import org.wizardchat.android.ui.home.LocalRoomSliding
+import org.wizardchat.android.ui.home.RoomSwipe
+import org.wizardchat.android.ui.home.claimsHorizontalSwipe
+import org.wizardchat.android.ui.home.railPan
 import org.wizardchat.android.ui.settings.ChatBackground
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -338,8 +340,11 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
     val fillsScreen by remember { derivedStateOf { listState.canScrollForward || listState.canScrollBackward } }
 
     var expandedGroups by remember(room.id) { mutableStateOf(emptySet<String>()) }
+    val slidingIn = LocalRoomSliding.current
     val shownEntries by remember(timeline) {
         derivedStateOf {
+            // Building the messages drops frames, so they wait for the slide
+            if (!positioned && slidingIn()) return@derivedStateOf emptyList()
             val entries = timeline.entries
             val heads = entries.mapNotNullTo(HashSet()) { e -> e.id.takeIf { e.memberSummary != null && e.memberGroup == it } }
             if (heads.isEmpty()) {
@@ -497,8 +502,8 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
             }
         }
     }
-    LaunchedEffect(timeline.entries.isEmpty()) {
-        if (timeline.entries.isEmpty() || positioned) return@LaunchedEffect
+    LaunchedEffect(shownEntries.isEmpty()) {
+        if (shownEntries.isEmpty() || positioned) return@LaunchedEffect
         positioned = true
         openAtFirstUnread()
     }
@@ -952,7 +957,7 @@ internal fun RoomHeader(
         Modifier.fillMaxWidth().background(theme.bgSecondary).statusBarsPadding().height(WZ.Space.space12).padding(horizontal = WZ.Space.space2),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BarButton("arrow-left", tr("common.back"), onBack, tint = theme.textPrimary)
+        if (!LocalRoomBesideList.current) BarButton("arrow-left", tr("common.back"), onBack, tint = theme.textPrimary)
         Box(
             Modifier
                 .weight(1f)
@@ -1420,17 +1425,17 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
                     .offset { IntOffset((animatedSwipe * density.density * if (swipesLeft) -1 else 1).roundToInt(), 0) }
                     .then(
                         if (canSwipe) {
-                            Modifier.draggable(
-                                rememberDraggableState { delta ->
-                                    val dx = delta / density.density
+                            Modifier.railPan(
+                                canBegin = { dx -> (dx < 0) == swipesLeft && !RoomSwipe.claims(dx) },
+                                onStart = {},
+                                onDrag = { delta ->
+                                    val dx = delta / density.density * if (swipesLeft) -1 else 1
                                     swipe = (swipe + dx * 0.6f).coerceIn(0f, replyThreshold + 20f)
                                     val over = swipe >= replyThreshold
                                     if (over && !crossed) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                     crossed = over
                                 },
-                                Orientation.Horizontal,
-                                reverseDirection = (LocalLayoutDirection.current == LayoutDirection.Rtl) != swipesLeft,
-                                onDragStopped = {
+                                onEnd = {
                                     if (swipe >= replyThreshold) actions?.reply?.invoke(entry)
                                     swipe = 0f
                                     crossed = false
@@ -1977,20 +1982,24 @@ private fun RichBlockView(block: RichBlock, style: RichStyle, modifier: Modifier
                 }
             }
         }
-        is RichBlock.Code -> Box(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(WZ.Radius.md))
-                .background(theme.fill)
-                .horizontalScroll(rememberScrollState())
-                .padding(WZ.Space.space4),
-        ) {
-            Text(
-                block.text,
-                style = style.text.copy(fontFamily = FontFamily.Monospace, fontSize = WZ.FontSize.md * style.scale),
-                color = style.color,
-                softWrap = false,
-            )
+        is RichBlock.Code -> {
+            val scroll = rememberScrollState()
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(WZ.Radius.md))
+                    .background(theme.fill)
+                    .claimsHorizontalSwipe(scroll)
+                    .horizontalScroll(scroll)
+                    .padding(WZ.Space.space4),
+            ) {
+                Text(
+                    block.text,
+                    style = style.text.copy(fontFamily = FontFamily.Monospace, fontSize = WZ.FontSize.md * style.scale),
+                    color = style.color,
+                    softWrap = false,
+                )
+            }
         }
         RichBlock.Rule -> Box(Modifier.fillMaxWidth().height(WZ.BorderWidth.thin).background(theme.border))
     }

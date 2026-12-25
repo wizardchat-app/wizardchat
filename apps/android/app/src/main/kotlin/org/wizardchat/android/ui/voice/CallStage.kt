@@ -1,5 +1,6 @@
 package org.wizardchat.android.ui.voice
 
+import androidx.compose.foundation.lazy.rememberLazyListState
 import org.wizardchat.android.ui.ActionSheetHeader
 import org.wizardchat.android.ui.BarButton
 import org.wizardchat.android.ui.WizardActionSheet
@@ -94,6 +95,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import org.wizardchat.android.ui.home.LocalRoomBesideList
+import org.wizardchat.android.ui.home.claimsHorizontalSwipe
 import org.wizardchat.android.ui.room.RoomTitle
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
@@ -528,7 +531,7 @@ private fun StageHeader(
         Row(Modifier.height(WZ.Space.space12), verticalAlignment = Alignment.CenterVertically) {
             when {
                 onMinimize != null -> BarButton("caret-down", tr("call.minimize"), onMinimize, tint = theme.textPrimary)
-                onBack != null -> BarButton("arrow-left", tr("common.back"), onBack, tint = theme.textPrimary)
+                onBack != null && !LocalRoomBesideList.current -> BarButton("arrow-left", tr("common.back"), onBack, tint = theme.textPrimary)
             }
             Box(
                 Modifier
@@ -676,8 +679,10 @@ private fun StageSpotlight(
                 }
             }
         } else {
+            val strip = rememberLazyListState()
             LazyRow(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(128.dp),
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(128.dp).claimsHorizontalSwipe(strip),
+                state = strip,
                 horizontalArrangement = Arrangement.spacedBy(Gap, Alignment.CenterHorizontally),
             ) {
                 items(rest, key = { it.key }) { tile ->
@@ -723,7 +728,7 @@ private fun FloatingPip(
     LaunchedEffect(goal) {
         if (!dragging) offset.animateTo(goal, spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow))
     }
-    val drag = Modifier.pointerInput(width, height, insets, pipW, pipH, rtl) {
+    val drag = Modifier.claimsHorizontalSwipe().pointerInput(width, height, insets, pipW, pipH, rtl) {
         detectDragGestures(
             onDragStart = { dragging = true },
             onDrag = { change, amount ->

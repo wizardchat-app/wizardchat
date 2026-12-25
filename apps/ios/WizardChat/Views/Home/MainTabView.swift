@@ -34,6 +34,7 @@ struct MainTabView: View {
     @AppStorage(EncryptionSetupScreen.skippedKey) private var skippedVerificationDevice = ""
 
     @State private var rail = RailNavigator()
+    @State private var openedRooms = OpenedRooms()
     @ObservedObject private var layoutHold = LayoutHold.shared
 
     private var navigation: NavigationStyle { layoutHold.held ?? prefs.navigation }
@@ -268,6 +269,7 @@ struct MainTabView: View {
                                     VoiceRoomView(room: room, client: roomList.client) { paths[item, default: []].append(.chat(id)) }
                                 } else {
                                     RoomView(room: room, client: roomList.client).id(room.id)
+                                        .onAppear { openedRooms.ids.insert(id) }
                                 }
                             } else {
                                 ProgressView().tint(theme.accent)
@@ -369,6 +371,7 @@ struct MainTabView: View {
                     VoiceRoomView(room: room, client: roomList.client) { rail.path.append(.chat(id)) }
                 } else {
                     RoomView(room: room, client: roomList.client).id(room.id)
+                        .onAppear { openedRooms.ids.insert(id) }
                 }
             } else {
                 ProgressView().tint(theme.accent)
@@ -390,12 +393,13 @@ struct MainTabView: View {
     }
 
     private func railPreviewIfUnknown(_ id: String) async {
-        try? await Task.sleep(for: .seconds(8))
+        let wasLeft = openedRooms.ids.remove(id) != nil
+        try? await Task.sleep(for: wasLeft ? .milliseconds(300) : .seconds(8))
         guard !Task.isCancelled, roomList.isLoaded, roomList.room(id: id) == nil, rail.roomId == id else { return }
         rail.room = nil
         rail.path = []
         rail.show(.list)
-        if rail.restoredId != id { preview = RoomPreviewRequest(id) }
+        if rail.restoredId != id, !wasLeft { preview = RoomPreviewRequest(id) }
     }
 
     private func binding(for item: Tab) -> Binding<[Route]> {
@@ -465,11 +469,12 @@ struct MainTabView: View {
     }
 
     private func previewIfUnknown(_ id: String, route: Route, in item: Tab) async {
-        try? await Task.sleep(for: .seconds(8))
+        let wasLeft = openedRooms.ids.remove(id) != nil
+        try? await Task.sleep(for: wasLeft ? .milliseconds(300) : .seconds(8))
         guard !Task.isCancelled, roomList.isLoaded, roomList.room(id: id) == nil,
               let index = paths[item]?.lastIndex(of: route) else { return }
         paths[item]?.removeSubrange(index...)
-        preview = RoomPreviewRequest(id)
+        if !wasLeft { preview = RoomPreviewRequest(id) }
     }
 
     private func showThread(_ roomId: String, root: String) {
@@ -557,4 +562,8 @@ private struct MinimizeTabBarOnScroll: ViewModifier {
             content
         }
     }
+}
+
+private final class OpenedRooms {
+    var ids: Set<String> = []
 }

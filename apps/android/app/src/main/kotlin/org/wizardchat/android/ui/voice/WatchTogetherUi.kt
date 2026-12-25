@@ -124,6 +124,7 @@ import org.wizardchat.android.ui.PhWeight
 import org.wizardchat.android.ui.RowDivider
 import org.wizardchat.android.ui.Spinner
 import org.wizardchat.android.ui.WizardSheet
+import org.wizardchat.android.ui.home.claimsHorizontalSwipe
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
 import org.wizardchat.android.ui.tr
@@ -978,6 +979,7 @@ private fun SeekBar(
             .then(
                 if (enabled) {
                     Modifier
+                        .claimsHorizontalSwipe()
                         .pointerInput(duration) { detectTapGestures { onCommit(at(it.x)) } }
                         .pointerInput(duration) {
                             detectHorizontalDragGestures(

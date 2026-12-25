@@ -45,9 +45,9 @@ struct VoiceRoomView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
         .toolbar {
-            if let railRoom {
+            if let showList = railRoom?.showList {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button(action: railRoom.showList) { Image("ph-caret-left-bold").foregroundStyle(theme.textPrimary) }
+                    Button(action: showList) { Image("ph-caret-left-bold").foregroundStyle(theme.textPrimary) }
                         .accessibilityLabel(String(localized: "common.back"))
                 }
             }
@@ -73,7 +73,7 @@ struct VoiceRoomView: View {
     private func leave() {
         guard !leftCall else { return }
         leftCall = true
-        if let railRoom { railRoom.showList() } else { dismiss() }
+        if let railRoom { railRoom.showList?() } else { dismiss() }
     }
 }
 

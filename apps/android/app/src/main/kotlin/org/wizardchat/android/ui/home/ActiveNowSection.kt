@@ -91,9 +91,11 @@ fun ActiveNowSection(roomList: RoomListModel) {
             }
             else -> BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val width = (maxWidth - WZ.Space.space6 * 2 - WZ.Space.space4) / 2
+                val scroll = rememberScrollState()
                 Row(
                     Modifier
-                        .horizontalScroll(rememberScrollState())
+                        .claimsHorizontalSwipe(scroll)
+                        .horizontalScroll(scroll)
                         .padding(horizontal = WZ.Space.space6)
                         .height(IntrinsicSize.Min),
                     horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4),

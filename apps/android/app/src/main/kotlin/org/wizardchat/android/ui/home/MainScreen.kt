@@ -1,5 +1,6 @@
 package org.wizardchat.android.ui.home
 
+import androidx.compose.runtime.SideEffect
 import org.wizardchat.android.ui.PredictiveBackStack
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
@@ -127,6 +128,15 @@ sealed interface Route {
     data class Members(val id: String) : Route
 }
 
+internal val Route.shownRoomId: String?
+    get() = when (this) {
+        is Route.Room -> id
+        is Route.Chat -> id
+        is Route.Thread -> roomId
+        is Route.Members -> id
+        is Route.Space -> null
+    }
+
 /** Opens rooms and spaces from anywhere in the main screen (inbox, search, links, notifications) */
 class Navigator(
     val openRoom: (String) -> Unit,
@@ -134,6 +144,7 @@ class Navigator(
     val push: (Route) -> Unit,
     val pop: () -> Unit,
     val preview: (RoomPreviewRequest) -> Unit,
+    val close: (String) -> Unit,
 )
 
 val LocalNavigator = staticCompositionLocalOf<Navigator> { error("no navigator") }
@@ -255,7 +266,7 @@ fun MainScreen(roomList: RoomListModel) {
                         route is Route.Room && opensVoiceSheet(route.id) -> Unit
                         route is Route.Space -> showSpace(route.id)
                         route is Route.Members -> rail.show(RailPanel.members)
-                        rail.panel == RailPanel.list || rail.room == null -> rail.open(route)
+                        rail.showsOnlyList || rail.room == null -> rail.open(route)
                         rail.path.lastOrNull() != route -> rail.path = rail.path + route
                     }
                 },
@@ -263,6 +274,7 @@ fun MainScreen(roomList: RoomListModel) {
                 preview = {
                     if (it.idOrAlias == rail.restoredId && it.idOrAlias == rail.roomId) rail.room = null else preview = it
                 },
+                close = rail::close,
             )
         } else {
             Navigator(
@@ -275,6 +287,12 @@ fun MainScreen(roomList: RoomListModel) {
                 },
                 pop = { paths[tab] = paths[tab].orEmpty().dropLast(1) },
                 preview = { preview = it },
+                close = { roomId ->
+                    for ((item, path) in paths.toMap()) {
+                        val index = path.indexOfFirst { it.shownRoomId == roomId }
+                        if (index >= 0) paths[item] = path.take(index)
+                    }
+                },
             )
         }
     }
@@ -527,7 +545,7 @@ private fun TabContent(
                     var dragged by remember { mutableFloatStateOf(0f) }
                     Box(
                         Modifier.fillMaxSize().railPan(
-                            canBegin = { it < 0 && !RoomSwipe.paused && !RoomSwipe.touchClaimed },
+                            canBegin = { it < 0 && !RoomSwipe.paused && !RoomSwipe.claims(it) },
                             onStart = { dragged = 0f },
                             onDrag = { dragged += it },
                             onEnd = { velocity -> if (dragged < -threshold || velocity < -1000f) navigator.push(Route.Members(id)) },
@@ -577,6 +595,8 @@ private fun RouteScreen(route: Route, roomList: RoomListModel) {
             val id = if (route is Route.Room) route.id else (route as Route.Chat).id
             var replaced by remember(id) { mutableStateOf<RoomSummary?>(null) }
             val room = roomList.room(id) ?: replaced
+            var wasThere by remember(id) { mutableStateOf(false) }
+            if (room != null) SideEffect { wasThere = true }
             if (room == null) {
                 LaunchedEffect(id, roomList.isLoaded) {
                     if (!roomList.isLoaded) return@LaunchedEffect
@@ -586,6 +606,11 @@ private fun RouteScreen(route: Route, roomList: RoomListModel) {
                             replaced = replacedRoomSummary(it)
                             return@LaunchedEffect
                         }
+                    }
+                    if (wasThere) {
+                        delay(300)
+                        navigator.close(id)
+                        return@LaunchedEffect
                     }
                     delay(5000)
                     navigator.pop()

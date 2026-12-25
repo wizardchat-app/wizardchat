@@ -265,9 +265,9 @@ struct RoomView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
         .toolbar {
-            if threadRoot == nil, let railRoom {
+            if threadRoot == nil, let showList = railRoom?.showList {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button(action: railRoom.showList) { Image("ph-caret-left-bold").foregroundStyle(theme.textPrimary) }
+                    Button(action: showList) { Image("ph-caret-left-bold").foregroundStyle(theme.textPrimary) }
                         .accessibilityLabel(String(localized: "common.back"))
                 }
             }

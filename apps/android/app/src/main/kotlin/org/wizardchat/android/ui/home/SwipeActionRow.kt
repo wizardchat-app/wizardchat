@@ -47,7 +47,8 @@ fun SwipeActionRow(
 
     Box(
         Modifier.railPan(
-            canBegin = { actionAt(it) != null },
+            // Even without an action, so that a sideways swipe doesn't count as a tap
+            canBegin = { true },
             onStart = {},
             onDrag = { delta ->
                 val target = (offset.value + delta).let { if (actionAt(it) == null) 0f else it }

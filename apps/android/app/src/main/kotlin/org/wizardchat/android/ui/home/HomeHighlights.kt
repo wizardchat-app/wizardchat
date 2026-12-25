@@ -59,8 +59,9 @@ fun JumpBackInSection(rooms: List<RoomSummary>) {
             style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold),
             color = theme.textMuted,
         )
+        val scroll = rememberScrollState()
         Row(
-            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = WZ.Space.space6),
+            Modifier.claimsHorizontalSwipe(scroll).horizontalScroll(scroll).padding(horizontal = WZ.Space.space6),
             horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
         ) {
             rooms.forEach { room ->
