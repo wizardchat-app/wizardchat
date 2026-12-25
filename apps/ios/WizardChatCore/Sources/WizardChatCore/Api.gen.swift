@@ -3446,18 +3446,39 @@ public enum UiaOutcome: Codable, Hashable, Sendable {
 /// A message that mentions the user and hasn't been read yet
 public struct UnreadMention: Codable, Hashable, Sendable {
     public var eventId: String
+    /// The thread the message is in
+    public var threadRoot: String?
     public var sender: String
     public var senderName: String?
     /// Per-message profile (MSC4144) the message was sent with
     public var persona: PersonaView?
     public var timestamp: Int
 
-    public init(eventId: String, sender: String, senderName: String? = nil, persona: PersonaView? = nil, timestamp: Int) {
+    public init(eventId: String, threadRoot: String? = nil, sender: String, senderName: String? = nil, persona: PersonaView? = nil, timestamp: Int) {
         self.eventId = eventId
+        self.threadRoot = threadRoot
         self.sender = sender
         self.senderName = senderName
         self.persona = persona
         self.timestamp = timestamp
+    }
+}
+
+/// Where the unread messages started when the room was opened
+public struct UnreadStart: Codable, Hashable, Sendable {
+    /// The first unread message; missing if it couldn't be loaded yet
+    public var eventId: String?
+    public var timestamp: Int?
+    /// How many messages from others are unread
+    public var count: Int
+    /// There may be more than `count`, as not all of them are loaded
+    public var more: Bool
+
+    public init(eventId: String? = nil, timestamp: Int? = nil, count: Int, more: Bool) {
+        self.eventId = eventId
+        self.timestamp = timestamp
+        self.count = count
+        self.more = more
     }
 }
 
@@ -5090,6 +5111,16 @@ public final class RoomTimeline: Remote, @unchecked Sendable {
     /// Shows the live timeline instead of the messages around the read marker.
     public func goLive() async throws {
         _ = try await call("RoomTimeline.goLive", []) as Empty
+    }
+
+    /// Where the unread messages started when the room was opened (`unread` timelines only).
+    public func unreadStart() async throws -> UnreadStart? {
+        try await call("RoomTimeline.unreadStart", [])
+    }
+
+    /// Shows the first message that was unread when the room was opened, and returns its ID.
+    public func showUnread() async throws -> String? {
+        try await call("RoomTimeline.showUnread", [])
     }
 
     /// Loads older events until a few more items show (or the start); `events` is the page size.

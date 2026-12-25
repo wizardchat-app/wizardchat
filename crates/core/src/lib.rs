@@ -54,6 +54,8 @@ mod soundboard;
 mod space_sections;
 mod spaces;
 pub(crate) mod spoilers;
+#[cfg(not(target_arch = "wasm32"))]
+mod store_lock;
 mod store_pause;
 mod synced_data;
 mod synced_settings;
@@ -129,6 +131,7 @@ pub use synced_settings::SyncedSettings;
 pub use timeline::{
     Attachment, MentionsInput, MentionsView, MessageKind, Reaction, ReadReceiptView, RoomTimeline,
     SendState, ShownUpdate, ThreadSummaryView, TimelineEntry, TimelineKind, TypingUser,
+    UnreadStart,
 };
 pub use timeline::{UploadProgress, UploadedAttachment};
 pub use trust::{IdentityChange, UserTrust};

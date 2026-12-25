@@ -9,7 +9,13 @@ import {
 } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { WizardClient } from '@wizardchat/core';
-import { CaretDownIcon, UploadIcon, ChatTeardropTextIcon, XIcon } from '@phosphor-icons/react';
+import {
+  ArrowUpIcon,
+  CaretDownIcon,
+  UploadIcon,
+  ChatTeardropTextIcon,
+  XIcon,
+} from '@phosphor-icons/react';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import { Tooltip } from '@/app/components/Tooltip';
@@ -39,6 +45,8 @@ import {
 import type { RoomMessageMatch } from '@/app/store/atoms';
 import { useRoomReceipts } from '@/app/hooks/useRoomReceipts';
 import type { ReceiptUser } from '@/app/hooks/useRoomReceipts';
+import { sendReadReceiptsAtom } from '@/app/store/atoms/settings';
+import { markRoomAsRead } from '@/app/pages/client/markAsRead';
 import { useTimeline, itemContainsEvent, buildItems } from '@/app/hooks/useTimeline';
 import type { TimelineItem } from '@/app/hooks/useTimeline';
 import { itemMatchesQuery, useSearch } from '@/app/hooks/useSearch';
@@ -85,7 +93,19 @@ const STICK_TO_BOTTOM_PX = 4;
 const EMPTY_SEARCH_ITEMS: TimelineItem[] = [];
 const NO_EXPANDED_GROUPS: ReadonlySet<string> = new Set();
 
-function UnreadDivider({ onDismiss, label }: { onDismiss: () => void; label: string }) {
+type LinePosition = 'above' | 'visible' | 'below' | null;
+
+function UnreadDivider({
+  onDismiss,
+  onPassed,
+  onPosition,
+  label,
+}: {
+  onDismiss: () => void;
+  onPassed: () => void;
+  onPosition: (position: LinePosition) => void;
+  label: string;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const hasBeenVisibleRef = useRef(false);
 
@@ -94,18 +114,21 @@ function UnreadDivider({ onDismiss, label }: { onDismiss: () => void; label: str
     if (!el) return;
     const observer = new IntersectionObserver(
       ([entry]) => {
+        const above = entry.boundingClientRect.bottom <= (entry.rootBounds?.top ?? 0);
+        onPosition(entry.isIntersecting ? 'visible' : above ? 'above' : 'below');
         if (entry.isIntersecting) {
           hasBeenVisibleRef.current = true;
-        } else if (hasBeenVisibleRef.current && entry.boundingClientRect.bottom < 0) {
+        } else if (hasBeenVisibleRef.current && above) {
           // Divider has scrolled above the viewport - dismiss
-          onDismiss();
+          onPassed();
         }
       },
-      { threshold: 0 }
+      { root: el.closest(`.${css.timelineContainer}`), threshold: 0 }
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, [onDismiss]);
+  }, [onPassed, onPosition]);
+  useEffect(() => () => onPosition(null), [onPosition]);
 
   return (
     <div ref={ref} className={css.unreadDivider}>
@@ -183,6 +206,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
     firstUnreadEventId,
     readUpToEventId,
     clearUnreadDivider,
+    unreadStart,
     setRange,
     handlePaginate,
     getEventAtIndex,
@@ -343,7 +367,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
   const pinnedEventIdRef = useRef<string | null>(null);
   const atBottomAnchorRef = useRef<HTMLElement>(null);
   const [atBottom, setAtBottom] = useState(true);
-  atBottomRef.current = atBottom;
+  atBottomRef.current = atBottom && !jumped;
   const handlePaginateRef = useRef(handlePaginate);
   handlePaginateRef.current = handlePaginate;
   const atLiveEndRef = useRef(liveTimelineLinked && rangeAtEnd);
@@ -405,8 +429,8 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
   const sendReadReceiptIfAtBottom = useRoomReadReceipts(
     client,
     roomId,
-    jumped ? null : timeline,
-    jumped || liveTimelineLinked ? latestEventId : null
+    timeline,
+    liveTimelineLinked ? latestEventId : null
   );
 
   useEffect(() => {
@@ -494,6 +518,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
       loadEventTimeline(
         eventId,
         (idx) => {
+          setAtBottom(false);
           setFocusItem({ index: idx, scrollTo: true });
           if (flash) {
             setFlashEventId(eventId);
@@ -536,6 +561,39 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
     }, 2000);
     return () => clearTimeout(timer);
   }, [focusItem, scrollToItem]);
+
+  const [unreadSeen, setUnreadSeen] = useState(false);
+  const [unreadLine, setUnreadLine] = useState<LinePosition>(null);
+  useEffect(() => () => setUnreadSeen(false), [roomId]);
+  const handleUnreadLine = useCallback((position: LinePosition) => {
+    setUnreadLine(position);
+    if (position === 'visible') setUnreadSeen(true);
+  }, []);
+  const unreadIndex = unreadStart?.eventId ? getEventIndex(unreadStart.eventId) : undefined;
+  const unreadAbove = unreadLine
+    ? unreadLine === 'above'
+    : unreadIndex !== undefined
+      ? unreadIndex < range.start
+      : events.length > 0 && events[0].timestamp > (unreadStart?.timestamp ?? 0);
+  const showUnreadBar = !!unreadStart && !unreadSeen && !isSearching && unreadAbove;
+
+  const handleJumpToUnread = useCallback(async () => {
+    const eventId =
+      unreadStart?.eventId ??
+      (await client
+        .timelineOf(roomId, { type: 'unread' })
+        .then((opened) => opened.unreadStart())
+        .then((start) => start?.eventId)
+        .catch(() => null));
+    if (eventId) await handleJumpToEvent(eventId, false);
+    else toast.error(t('timeline.loadFailed'));
+  }, [client, roomId, unreadStart, handleJumpToEvent, toast, t]);
+
+  const sendReadReceipts = useAtomValue(sendReadReceiptsAtom);
+  const handleDismissUnread = useCallback(() => {
+    setUnreadSeen(true);
+    void markRoomAsRead(client, roomId, sendReadReceipts);
+  }, [client, roomId, sendReadReceipts]);
 
   const handleJumpToLatest = useCallback(() => {
     setInitialTimeline();
@@ -1014,8 +1072,10 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
           <UnreadDivider
             onDismiss={() => {
               clearUnreadDivider();
-              sendReadReceiptIfAtBottom();
+              handleDismissUnread();
             }}
+            onPassed={clearUnreadDivider}
+            onPosition={handleUnreadLine}
             label={t('timeline.unreadMessages')}
           />
         )}
@@ -1157,6 +1217,42 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
                   })}
                 </div>
               )}
+
+              <div className={css.unreadBarAnchor}>
+                {showUnreadBar && (
+                  <div className={css.unreadBar}>
+                    <Tooltip content={t('timeline.jumpToUnread')} placement="bottom">
+                      <button
+                        type="button"
+                        className={css.unreadBarJump}
+                        onClick={() => void handleJumpToUnread()}
+                      >
+                        <ArrowUpIcon size={14} weight="bold" />
+                        {unreadStart.count > 0
+                          ? t(
+                              unreadStart.more
+                                ? 'timeline.newMessagesOver'
+                                : 'timeline.newMessages',
+                              {
+                                count: unreadStart.count,
+                              }
+                            )
+                          : t('timeline.unreadMessages')}
+                      </button>
+                    </Tooltip>
+                    <Tooltip content={t('common.markRead')} placement="bottom">
+                      <button
+                        type="button"
+                        className={css.unreadBarDismiss}
+                        onClick={handleDismissUnread}
+                        aria-label={t('common.markRead')}
+                      >
+                        <XIcon size={14} weight="bold" />
+                      </button>
+                    </Tooltip>
+                  </div>
+                )}
+              </div>
 
               <div ref={scrollRef} className={css.timelineContainer}>
                 <div ref={bodyRef} className={css.timelineBody}>

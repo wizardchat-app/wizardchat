@@ -10,6 +10,8 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
@@ -142,7 +144,9 @@ import java.time.Instant
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.wizardchat.android.LocalPrefs
 import org.wizardchat.android.LocalSession
 import org.wizardchat.android.LocalMedia
@@ -209,6 +213,7 @@ import org.wizardchat.core.WizardClient
 import org.wizardchat.tokens.WZ
 import org.wizardchat.android.matrix.title
 import org.wizardchat.core.ThreadUnread
+import org.wizardchat.core.UnreadStart
 import org.wizardchat.android.matrix.UnreadState
 import org.wizardchat.android.ui.UnreadDot
 import uniffi.wizardchat_core_ffi.linkLabel
@@ -292,7 +297,9 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
     var linkPreviews by remember { mutableStateOf<LinkPreviewLoader?>(null) }
     var profileUserId by remember { mutableStateOf<String?>(null) }
     var highlightedId by remember { mutableStateOf<String?>(null) }
-    var unreadDividerId by remember { mutableStateOf<String?>(null) }
+    var unreadEventId by remember { mutableStateOf<String?>(null) }
+    var unreadSeen by remember { mutableStateOf(false) }
+    var jumping by remember { mutableStateOf(false) }
 
     var positioned by remember { mutableStateOf(false) }
     var userScrolledAway by remember { mutableStateOf(false) }
@@ -373,19 +380,41 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
         }
     }
 
+    suspend fun scrollToTop(target: Int) {
+        listState.scrollToItem(target)
+        val item = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == target }
+        if (item != null) listState.scrollBy(-(viewport - item.size - item.offset - 16 * density.density).coerceAtLeast(0f))
+    }
+
     suspend fun openAtFirstUnread() {
         try {
             if (threadRoot != null) return
-            timeline.firstUnreadId?.let { unreadDividerId = it }
-            val id = timeline.openAt ?: return
+            unreadEventId = timeline.unreadStart?.eventId
+            val id = timeline.openAt?.takeIf { !jumping } ?: return
             userScrolledAway = true
             delay(80)
             val target = listIndex(id) ?: return
-            listState.scrollToItem(target)
-            val item = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == target }
-            if (item != null) listState.scrollBy(-(viewport - item.size - item.offset - 16 * density.density).coerceAtLeast(0f))
+            scrollToTop(target)
         } finally {
             opening = false
+        }
+    }
+
+    suspend fun jumpToUnread() {
+        jumping = true
+        try {
+            val entry = timeline.showUnread()
+            if (entry == null) {
+                CopyToast.show(L10n.format("timeline.messageNotFound"))
+                return
+            }
+            unreadEventId = entry.eventId
+            userScrolledAway = true
+            delay(100)
+            scrollToTop(listIndex(entry.id) ?: return)
+            unreadSeen = true
+        } finally {
+            jumping = false
         }
     }
 
@@ -403,13 +432,15 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
 
     suspend fun jump(eventId: String) {
         timeline.start()
-        if (notifier.opensAtMention(room.id)) timeline.goLive()
+        withTimeoutOrNull(5000) { snapshotFlow { opening }.first { !it } }
+        if (notifier.opensAtMention(room.id) || timeline.entries.none { it.shows(eventId) }) timeline.goLive()
         val found = timeline.loadUntil(eventId)
         val entry = timeline.entries.firstOrNull { e -> e.eventId == eventId || e.galleryItems.any { it.eventId == eventId } }
         if (!found || entry == null) {
             CopyToast.show(L10n.format("timeline.messageNotFound"))
             return
         }
+        timeline.unreadStart?.timestamp?.let { if (entry.timestamp.toEpochMilli() < it) unreadSeen = true }
         userScrolledAway = true
         entry.memberGroup?.let { expandedGroups = expandedGroups + it }
         if (timeline.entries.indexOf(entry) < 15) timeline.paginateBackwards()
@@ -424,7 +455,6 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
     }
 
     val hidden = org.wizardchat.android.ui.home.LocalRoomHidden.current
-    val hiddenNow by rememberUpdatedState(hidden)
     DisposableEffect(timeline) {
         notifier.clear(room.id)
         if (threadRoot == null && !hidden) notifier.activeRoomId = room.id
@@ -457,13 +487,19 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
         val (roomId, eventId) = notifier.eventToFocus ?: return@LaunchedEffect
         if (threadRoot != null || roomId != room.id) return@LaunchedEffect
         notifier.eventToFocus = null
-        scope.launch { jump(eventId) }
+        jumping = true
+        scope.launch {
+            try {
+                jump(eventId)
+            } finally {
+                jumping = false
+            }
+        }
     }
     LaunchedEffect(timeline.entries.isEmpty()) {
         if (timeline.entries.isEmpty() || positioned) return@LaunchedEffect
         positioned = true
         openAtFirstUnread()
-        if (!hiddenNow) timeline.markAsRead(prefs.sendReadReceipts)
     }
     LaunchedEffect(hidden) {
         if (threadRoot != null) return@LaunchedEffect
@@ -473,7 +509,24 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
         }
         notifier.activeRoomId = room.id
         notifier.clear(room.id)
-        if (positioned) timeline.markAsRead(prefs.sendReadReceipts)
+    }
+    // The newest message while it's on screen, which is when the room counts as read
+    val readUpTo = timeline.entries.lastOrNull()?.id
+        ?.takeIf { positioned && !opening && !jumping && !hidden && isAtBottom && timeline.isLive }
+    LaunchedEffect(readUpTo) {
+        if (readUpTo != null) timeline.markAsRead(prefs.sendReadReceipts)
+    }
+    val unreadLine by remember(timeline) {
+        derivedStateOf { unreadEventId?.let { id -> timeline.entries.firstOrNull { it.shows(id) } }?.let { listIndex(it.id) } }
+    }
+    LaunchedEffect(listState) {
+        snapshotFlow {
+            val line = unreadLine
+            val oldest = listState.layoutInfo.visibleItemsInfo.lastOrNull()
+            val top = listState.layoutInfo.viewportEndOffset
+            !opening && !jumping && line != null && oldest != null &&
+                (oldest.index > line || oldest.index == line && oldest.offset + oldest.size <= top)
+        }.collect { if (it) unreadSeen = true }
     }
     var previousLastId by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(timeline.entries.lastOrNull()?.id) {
@@ -492,7 +545,6 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
         } else {
             newWhileAway += 1
         }
-        if (!hidden) timeline.markAsRead(prefs.sendReadReceipts)
     }
     LaunchedEffect(listState) {
         var dragStartGap: Float? = null
@@ -615,7 +667,12 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
                         label = "highlight",
                     )
                     Column(Modifier.fillMaxWidth()) {
-                        if (entry.id == unreadDividerId) NewMessagesDivider { unreadDividerId = null }
+                        if (unreadEventId?.let(entry::shows) == true) {
+                            NewMessagesDivider {
+                                unreadEventId = null
+                                unreadSeen = true
+                            }
+                        }
                         val summary = entry.memberSummary?.takeIf { entry.memberGroup == entry.id }
                         val expanded = summary == null || entry.id in expandedGroups
                         if (summary != null) {
@@ -642,8 +699,24 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
                 }
             }
             val callElsewhere = room.inCallElsewhere || room.callParticipants.any { it != session.userId }
-            if (threadRoot == null && !calls.isInCall(room.id) && !room.inCall && callElsewhere) {
-                JoinCallBar(room, Modifier.align(Alignment.TopCenter).padding(top = WZ.Space.space3))
+            Column(Modifier.align(Alignment.TopCenter), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (threadRoot == null && !calls.isInCall(room.id) && !room.inCall && callElsewhere) {
+                    JoinCallBar(room, Modifier.padding(top = WZ.Space.space3))
+                }
+                androidx.compose.animation.AnimatedVisibility(
+                    positioned && !opening && !jumping && !unreadSeen && timeline.unreadStart != null,
+                    enter = slideInVertically { -it } + fadeIn(),
+                    exit = slideOutVertically { -it } + fadeOut(),
+                ) {
+                    UnreadBar(
+                        timeline.unreadStart,
+                        onJump = { scope.launch { jumpToUnread() } },
+                        onDismiss = {
+                            unreadSeen = true
+                            scope.launch { session.roomList?.markAsRead(listOf(room)) }
+                        },
+                    )
+                }
             }
             androidx.compose.animation.AnimatedVisibility(
                 !isAtBottom && (!timeline.isLive || (userScrolledAway && (farFromBottom || newWhileAway > 0))),
@@ -967,6 +1040,52 @@ private fun NewMessagesDivider(onDismiss: () -> Unit) {
             contentAlignment = Alignment.Center,
         ) {
             PhIcon("x", PhWeight.bold, size = 9.dp, tint = Color.White)
+        }
+    }
+}
+
+@Composable
+private fun UnreadBar(start: UnreadStart?, onJump: () -> Unit, onDismiss: () -> Unit) {
+    val count = start?.count?.toInt() ?: 0
+    val jumpLabel = tr("timeline.jumpToUnread")
+    val markRead = tr("common.markRead")
+    Row(
+        Modifier
+            .padding(WZ.Space.space3)
+            .shadow(4.dp, CircleShape)
+            .clip(CircleShape)
+            .background(theme.accent)
+            .height(WZ.Space.space10),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            Modifier
+                .fillMaxHeight()
+                .clickable(onClickLabel = jumpLabel, onClick = onJump)
+                .padding(start = WZ.Space.space6, end = WZ.Space.space3),
+            horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PhIcon("arrow-up", size = WZ.SizeIcon.xs, tint = theme.textOnAccent)
+            Text(
+                when {
+                    count == 0 -> tr("timeline.unreadMessages")
+                    start?.more == true -> L10n.format("timeline.newMessagesOver", count)
+                    else -> L10n.plural("timeline.newMessages", count, count)
+                },
+                style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold),
+                color = theme.textOnAccent,
+                maxLines = 1,
+            )
+        }
+        Box(
+            Modifier
+                .size(WZ.Space.space10)
+                .clickable(onClick = onDismiss)
+                .semantics { contentDescription = markRead },
+            contentAlignment = Alignment.Center,
+        ) {
+            PhIcon("x", size = WZ.SizeIcon.xs, tint = theme.textOnAccent)
         }
     }
 }

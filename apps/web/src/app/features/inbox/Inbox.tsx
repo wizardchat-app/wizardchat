@@ -13,7 +13,7 @@ import { Spinner } from '@/app/components/Spinner';
 import { Avatar } from '@/app/components/Avatar';
 import { EmptyState } from '@/app/components/EmptyState';
 import { Popover } from '@/app/components/Popover/Popover';
-import { inboxOpenAtom, openRoomThreadAtom } from '@/app/store/atoms';
+import { inboxOpenAtom, openRoomThreadAtom, pendingEventJumpAtom } from '@/app/store/atoms';
 import { sendReadReceiptsAtom } from '@/app/store/atoms/settings';
 import { getMatrixClientOrNull } from '@/client/initMatrix';
 import { useToast } from '@/app/hooks/useToast';
@@ -24,7 +24,7 @@ import { roomHasUnreadMention } from '@/util/mentions';
 import { useAllRooms } from '@/app/data';
 import { useOpenRoomPreview } from '@/app/features/roomPreview';
 import { useInvites, type Invite } from './useInvites';
-import { useMentions, useHasUnreadMentions } from './useMentions';
+import { useMentions, useHasUnreadMentions, type Mention } from './useMentions';
 import { useUnreadThreads, useHasUnreadThreads } from './useUnreadThreads';
 import * as css from './Inbox.css';
 import { vars } from '@/theme/vars.css';
@@ -54,6 +54,7 @@ function InboxContent() {
   const hasUnreadMentions = useHasUnreadMentions();
   const { threads } = useUnreadThreads(true);
   const openRoomThread = useSetAtom(openRoomThreadAtom);
+  const setPendingJump = useSetAtom(pendingEventJumpAtom);
   const withVia = (name: string, account: string | null) =>
     account ? `${name} (${t('timeline.personaVia', { name: account })})` : name;
   const openRoomPreview = useOpenRoomPreview();
@@ -68,6 +69,15 @@ function InboxContent() {
 
   const openThread = (kind: Invite['kind'], roomId: string, rootEventId: string) => {
     openRoomThread({ roomId, rootEventId });
+    openRoom(kind, roomId);
+  };
+
+  const openMention = ({ kind, roomId, eventId, threadRoot }: Mention) => {
+    if (threadRoot) {
+      openThread(kind, roomId, threadRoot);
+      return;
+    }
+    setPendingJump({ roomId, eventId });
     openRoom(kind, roomId);
   };
 
@@ -324,11 +334,11 @@ function InboxContent() {
               className={css.item}
               role="button"
               tabIndex={0}
-              onClick={() => openRoom(mention.kind, mention.roomId)}
+              onClick={() => openMention(mention)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault();
-                  openRoom(mention.kind, mention.roomId);
+                  openMention(mention);
                 }
               }}
             >

@@ -665,6 +665,29 @@ pub struct RoomTimeline {
     thread_root: Option<OwnedEventId>,
     groupable: bool,
     display: Arc<tokio::sync::watch::Sender<TimelineDisplay>>,
+    unread: Option<UnreadSince>,
+    /// Shows the messages around one event, not the live timeline
+    around_event: bool,
+}
+
+#[derive(Clone)]
+struct UnreadSince {
+    marker: OwnedEventId,
+    start: UnreadStart,
+}
+
+/// Where the unread messages started when the room was opened
+#[derive(Clone, Debug, Default, Serialize)]
+#[cfg_attr(feature = "typegen", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct UnreadStart {
+    /// The first unread message; missing if it couldn't be loaded yet
+    pub event_id: Option<String>,
+    pub timestamp: Option<u64>,
+    /// How many messages from others are unread
+    pub count: u64,
+    /// There may be more than `count`, as not all of them are loaded
+    pub more: bool,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -792,25 +815,43 @@ impl WizardClient {
                     },
                 )
                 .await?;
-                let focused = match read_up_to(&room).await {
-                    Ok(Some(marker))
-                        if !has_event(&live, &marker).await
-                            && unread_after(&room, &marker).await =>
-                    {
-                        build_timeline(&room, event_focus(marker, UNREAD_CONTEXT))
-                            .await
-                            .ok()
-                            .map(Arc::new)
-                    }
+                let marker = match read_up_to(&room).await {
+                    Ok(Some(marker)) if unread_after(&room, &marker).await => Some(marker),
                     _ => None,
                 };
-                let timeline = self.room_timeline(live, true);
-                timeline.focused.send_replace(focused);
+                let mut timeline = self.room_timeline(live, true);
+                if let Some(marker) = marker {
+                    let loaded = has_event(&timeline.timeline, &marker).await;
+                    if !loaded {
+                        let focused =
+                            build_timeline(&room, event_focus(marker.clone(), UNREAD_CONTEXT))
+                                .await
+                                .ok()
+                                .map(Arc::new);
+                        timeline.focused.send_replace(focused);
+                    }
+                    let mut start = unread_start(&timeline.shown(), &marker).await;
+                    if !loaded {
+                        let start = start.get_or_insert_default();
+                        start.more = !same_end(&timeline.shown(), &timeline.timeline).await;
+                        if start.more {
+                            start.count = start
+                                .count
+                                .max(room.num_unread_messages())
+                                .max(room.unread_notification_counts().notification_count);
+                        }
+                    }
+                    timeline.unread = start.map(|start| UnreadSince { marker, start });
+                }
                 return Ok(timeline);
             }
         };
         let groupable = !matches!(focus, TimelineFocus::PinnedEvents);
-        Ok(self.room_timeline(build_timeline(&room, focus).await?, groupable))
+        let around_event = matches!(focus, TimelineFocus::Event { .. });
+        Ok(RoomTimeline {
+            around_event,
+            ..self.room_timeline(build_timeline(&room, focus).await?, groupable)
+        })
     }
 
     fn room_timeline(&self, timeline: Timeline, groupable: bool) -> RoomTimeline {
@@ -822,6 +863,8 @@ impl WizardClient {
             thread_root: None,
             groupable,
             display: Arc::default(),
+            unread: None,
+            around_event: false,
         }
     }
 
@@ -851,6 +894,8 @@ impl WizardClient {
             thread_root: Some(root),
             groupable: false,
             display: Arc::default(),
+            unread: None,
+            around_event: false,
         })
     }
 
@@ -996,15 +1041,61 @@ async fn has_event(timeline: &Timeline, event_id: &EventId) -> bool {
         .any(|item| item.as_event().and_then(EventTimelineItem::event_id) == Some(event_id))
 }
 
-fn open_at(diffs: &[ListDiff<TimelineEntry>]) -> Option<String> {
+async fn same_end(focused: &Timeline, live: &Timeline) -> bool {
+    let items = live.items().await;
+    let latest = items
+        .iter()
+        .rev()
+        .find_map(|item| item.as_event().and_then(EventTimelineItem::event_id));
+    match latest {
+        Some(latest) => has_event(focused, latest).await,
+        None => false,
+    }
+}
+
+/// The unread messages after `marker`, or `None` if it isn't loaded or nothing follows it
+async fn unread_start(timeline: &Timeline, marker: &EventId) -> Option<UnreadStart> {
+    let own = timeline.room().own_user_id().to_owned();
+    let items = timeline.items().await;
+    let at = items
+        .iter()
+        .position(|item| item.as_event().and_then(EventTimelineItem::event_id) == Some(marker))
+        .or_else(|| {
+            items.iter().position(|item| {
+                matches!(
+                    item.kind(),
+                    TimelineItemKind::Virtual(VirtualTimelineItem::ReadMarker)
+                )
+            })
+        })?;
+    let mut unread = items
+        .iter()
+        .skip(at + 1)
+        .filter_map(|item| item.as_event())
+        .filter(|event| event.sender() != own)
+        .filter_map(|event| Some((receiptable(event.original_json()?, false)?, event)));
+    let (event_id, first) = unread.next()?;
+    Some(UnreadStart {
+        event_id: Some(event_id.to_string()),
+        timestamp: Some(first.timestamp().0.into()),
+        count: 1 + unread.count() as u64,
+        more: false,
+    })
+}
+
+fn open_at(diffs: &[ListDiff<TimelineEntry>], first_unread: Option<&str>) -> Option<String> {
     let rows = diffs.iter().find_map(|diff| match diff {
         ListDiff::Reset { values } => Some(values),
         _ => None,
     })?;
-    let marker = rows
+    let start = rows
         .iter()
-        .position(|row| matches!(row, TimelineEntry::ReadMarker { .. }))?;
-    let mut unread = rows[marker + 1..].iter().filter_map(|row| match row {
+        .position(|row| matches!(row, TimelineEntry::Event { event_id: Some(id), .. } if Some(id.as_str()) == first_unread))
+        .or_else(|| {
+            rows.iter()
+                .position(|row| matches!(row, TimelineEntry::ReadMarker { .. }))
+        })?;
+    let mut unread = rows[start..].iter().filter_map(|row| match row {
         TimelineEntry::Event { id, .. } => Some(id),
         _ => None,
     });
@@ -1436,6 +1527,10 @@ impl RoomTimeline {
         use futures_util::future::{select, Either};
         let mut changes = self.focused.subscribe();
         let mut first = true;
+        let first_unread = self
+            .unread
+            .as_ref()
+            .and_then(|unread| unread.start.event_id.as_deref());
         loop {
             let focused = changes.borrow_and_update().clone();
             let live = focused.is_none();
@@ -1444,7 +1539,7 @@ impl RoomTimeline {
             first = false;
             let streaming = std::pin::pin!(self.stream(&timeline, |diffs| {
                 let open_at = if std::mem::take(&mut open) {
-                    open_at(&diffs)
+                    open_at(&diffs, first_unread)
                 } else {
                     None
                 };
@@ -1472,6 +1567,35 @@ impl RoomTimeline {
     pub fn go_live(&self) {
         self.focused
             .send_if_modified(|focused| focused.take().is_some());
+    }
+
+    pub fn unread_start(&self) -> Option<UnreadStart> {
+        self.unread.as_ref().map(|unread| unread.start.clone())
+    }
+
+    /// Shows the part of the timeline with the first message that was unread when the room was
+    /// opened, and returns that message.
+    pub async fn show_unread(&self) -> Result<Option<String>> {
+        let Some(UnreadSince { marker, start }) = &self.unread else {
+            return Ok(None);
+        };
+        if let Some(first) = &start.event_id {
+            let first = parse_event_id(first)?;
+            if has_event(&self.shown(), &first).await {
+                return Ok(start.event_id.clone());
+            }
+            if has_event(&self.timeline, &first).await {
+                self.go_live();
+                return Ok(start.event_id.clone());
+            }
+        }
+        let focus = event_focus(marker.clone(), UNREAD_CONTEXT);
+        let focused = build_timeline(self.timeline.room(), focus).await?;
+        let first = unread_start(&focused, marker).await;
+        if first.is_some() {
+            self.focused.send_replace(Some(Arc::new(focused)));
+        }
+        Ok(first.and_then(|start| start.event_id))
     }
 
     async fn stream(
@@ -1683,7 +1807,9 @@ impl RoomTimeline {
     }
 
     pub async fn paginate_forward(&self, events: u16) -> Result<bool> {
-        let Some(focused) = self.focused.borrow().clone() else {
+        let focused = self.focused.borrow().clone();
+        let Some(focused) = focused.or_else(|| self.around_event.then(|| self.timeline.clone()))
+        else {
             return Ok(true);
         };
         let _paginating = self.paginating.lock().await;

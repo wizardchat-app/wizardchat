@@ -2211,11 +2211,25 @@ sealed interface UiaOutcome {
 @Serializable
 data class UnreadMention(
     val eventId: String,
+    /** The thread the message is in */
+    val threadRoot: String? = null,
     val sender: String,
     val senderName: String? = null,
     /** Per-message profile (MSC4144) the message was sent with */
     val persona: PersonaView? = null,
     val timestamp: Long,
+)
+
+/** Where the unread messages started when the room was opened */
+@Serializable
+data class UnreadStart(
+    /** The first unread message; missing if it couldn't be loaded yet */
+    val eventId: String? = null,
+    val timestamp: Long? = null,
+    /** How many messages from others are unread */
+    val count: Long,
+    /** There may be more than `count`, as not all of them are loaded */
+    val more: Boolean,
 )
 
 @Serializable
@@ -3573,6 +3587,14 @@ class RoomTimeline(handle: Long, props: JsonObject) : Remote(handle, props) {
     suspend fun goLive() {
         Runtime.callUnit("RoomTimeline.goLive", handle, listOf())
     }
+
+    /** Where the unread messages started when the room was opened (`unread` timelines only). */
+    suspend fun unreadStart(): UnreadStart? =
+        Runtime.call("RoomTimeline.unreadStart", handle, listOf())
+
+    /** Shows the first message that was unread when the room was opened, and returns its ID. */
+    suspend fun showUnread(): String? =
+        Runtime.call("RoomTimeline.showUnread", handle, listOf())
 
     /** Loads older events until a few more items show (or the start); `events` is the page size. */
     suspend fun paginateBack(events: Long): Boolean =

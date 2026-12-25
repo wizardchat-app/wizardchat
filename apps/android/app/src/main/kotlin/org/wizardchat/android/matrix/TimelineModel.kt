@@ -53,6 +53,7 @@ import org.wizardchat.core.ThreadSummaryView
 import org.wizardchat.core.TimelineDisplay
 import org.wizardchat.core.TimelineEntry
 import org.wizardchat.core.TimelineKind
+import org.wizardchat.core.UnreadStart
 import org.wizardchat.core.UrlPreview
 import org.wizardchat.core.WizardClient
 
@@ -259,6 +260,8 @@ data class ChatEntry(
             else -> summary
         }
 
+    fun shows(id: String) = eventId == id || galleryItems.any { it.eventId == id }
+
     val isContent: Boolean get() = kind !is Kind.System && kind !is Kind.DateDivider && kind !is Kind.Call
 
     /** With read receipts added (not your own), newest first */
@@ -297,7 +300,7 @@ class TimelineModel(
     var typingIds by mutableStateOf<List<String>>(emptyList())
         private set
     var sendError by mutableStateOf<String?>(null)
-    var firstUnreadId by mutableStateOf<String?>(null)
+    var unreadStart by mutableStateOf<UnreadStart?>(null)
         private set
     var pinnedIds by mutableStateOf<Set<String>>(emptySet())
         private set
@@ -333,6 +336,7 @@ class TimelineModel(
             val timeline = if (kind == TimelineKind.Main) client.timeline(roomId) else client.timelineOf(roomId, kind)
             this.timeline = timeline
             runCatching { timeline.setDisplay(display) }
+            if (kind == TimelineKind.Unread) unreadStart = runCatching { timeline.unreadStart() }.getOrNull()
             if (kind == TimelineKind.Unread && MessageNotifier.shared.opensAtMention(roomId)) runCatching { timeline.goLive() }
             subscriptions += if (kind == TimelineKind.Unread) {
                 timeline.watchShown { update ->
@@ -363,6 +367,16 @@ class TimelineModel(
 
     suspend fun goLive() {
         runCatching { timeline?.goLive() }
+        withTimeoutOrNull(2_000) { while (!isLive) delay(50) }
+    }
+
+    suspend fun showUnread(): ChatEntry? {
+        val eventId = runCatching { timeline?.showUnread() }.getOrNull() ?: return null
+        repeat(40) {
+            entries.firstOrNull { it.shows(eventId) }?.let { return it }
+            delay(50)
+        }
+        return null
     }
 
     suspend fun paginateForwards(): Boolean {
@@ -708,13 +722,6 @@ class TimelineModel(
             diff.mapTo(converted) { makeEntry(it, own) }
         }
         loadMissingReplies()
-        // The read marker is a virtual item; the first message after it is the first unread
-        val marker = items.indexOfFirst { it is TimelineEntry.ReadMarker }
-        firstUnreadId = if (marker >= 0) {
-            converted.drop(marker + 1).firstOrNull { it?.isContent == true }?.id
-        } else {
-            null
-        }
         if (items.any { it is TimelineEntry.TimelineStart }) reachedStart = true
         rebuild()
     }

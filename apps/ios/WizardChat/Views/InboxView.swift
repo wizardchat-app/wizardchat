@@ -4,6 +4,7 @@ import SwiftUI
 struct InboxView: View {
     @ObservedObject var roomList: RoomListModel
     let onOpenRoom: (String) -> Void
+    let onOpenMessage: (String, String) -> Void
     let onOpenSpace: (String) -> Void
     let onOpenThread: (String, String) -> Void
     var invite: String?
@@ -268,7 +269,11 @@ struct InboxView: View {
         }
         .contentShape(Rectangle())
         .onTapGesture {
-            onOpenRoom(room.id)
+            if let root = mention.threadRoot {
+                onOpenThread(room.id, root)
+            } else {
+                onOpenMessage(room.id, mention.eventId)
+            }
             dismiss()
         }
         .swipeActions(edge: .trailing) {

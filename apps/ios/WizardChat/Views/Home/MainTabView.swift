@@ -148,7 +148,10 @@ struct MainTabView: View {
             if loaded, whatsNew == nil { whatsNew = WhatsNew.unseen }
         }
         .sheet(isPresented: $showInbox, onDismiss: { inboxInvite = nil }) {
-            InboxView(roomList: roomList, onOpenRoom: { show($0) }, onOpenSpace: showSpace, onOpenThread: showThread,
+            InboxView(roomList: roomList, onOpenRoom: { show($0) }, onOpenMessage: { roomId, eventId in
+                notifier.eventToFocus = (roomId, eventId)
+                show(roomId, chat: true)
+            }, onOpenSpace: showSpace, onOpenThread: showThread,
                       invite: inboxInvite)
         }
         .sheet(isPresented: $showCreateSpace, onDismiss: {

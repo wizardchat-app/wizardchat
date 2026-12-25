@@ -71,6 +71,7 @@ fun InboxSheet(
     roomList: RoomListModel,
     onDismiss: () -> Unit,
     onOpenRoom: (String) -> Unit,
+    onOpenMessage: (String, String) -> Unit,
     onOpenSpace: (String) -> Unit,
     onOpenThread: (String, String) -> Unit,
     onPreview: (RoomPreviewRequest) -> Unit,
@@ -198,7 +199,8 @@ fun InboxSheet(
                                             room,
                                             mention,
                                             onOpen = {
-                                                onOpenRoom(room.id)
+                                                val root = mention.threadRoot
+                                                if (root != null) onOpenThread(room.id, root) else onOpenMessage(room.id, mention.eventId)
                                                 onDismiss()
                                             },
                                             onMarkRead = { scope.launch { roomList.markAsRead(listOf(room)) } },

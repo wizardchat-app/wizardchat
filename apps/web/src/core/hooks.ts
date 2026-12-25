@@ -5,6 +5,7 @@ import type {
   TimelineEntry,
   TimelineKind,
   TypingUser,
+  UnreadStart,
   WizardClient,
 } from '@wizardchat/core';
 import { applyDiffs } from './listDiff';
@@ -47,8 +48,11 @@ export function useTimeline(
   const [loading, setLoading] = useState(false);
   const [live, setLive] = useState(true);
   const [openAt, setOpenAt] = useState<string | null>(null);
+  const [unreadStart, setUnreadStart] = useState<UnreadStart | null>(null);
   const timelineRef = useRef<RoomTimeline | null>(null);
-  const [timeline, setTimeline] = useState<RoomTimeline | null>(null);
+  const openKey = `${roomId}|${kindKey}`;
+  const [opened, setOpened] = useState<{ key: string; timeline: RoomTimeline } | null>(null);
+  const timeline = opened?.key === openKey ? opened.timeline : null;
 
   useEffect(() => {
     let cancelled = false;
@@ -57,25 +61,31 @@ export function useTimeline(
     setAtStart(false);
     setLive(true);
     setOpenAt(null);
+    setUnreadStart(null);
     if (!enabled) return;
     const parsed = JSON.parse(kindKey) as TimelineKind;
     const promise = client.timelineOf(roomId, parsed);
-    const opened =
+    const settled =
       parsed.type === 'main' || parsed.type === 'unread'
         ? trackOpening(client, roomId, promise)
         : () => {};
-    promise.catch(opened);
+    promise.catch(settled);
     void promise.then(async (timeline) => {
-      if (cancelled) return opened();
+      if (cancelled) return settled();
       if (displayRef.current) {
         await timeline
           .setDisplay(JSON.parse(displayRef.current) as TimelineDisplay)
           .catch(() => undefined);
-        if (cancelled) return opened();
+        if (cancelled) return settled();
+      }
+      if (parsed.type === 'unread') {
+        const start = await timeline.unreadStart().catch(() => null);
+        if (cancelled) return settled();
+        setUnreadStart(start);
       }
       timelineRef.current = timeline;
-      setTimeline(timeline);
-      opened();
+      setOpened({ key: openKey, timeline });
+      settled();
       subscription =
         parsed.type === 'unread'
           ? timeline.watchShown((update) => {
@@ -92,9 +102,9 @@ export function useTimeline(
       cancelled = true;
       subscription?.cancel();
       timelineRef.current = null;
-      setTimeline(null);
+      setOpened(null);
     };
-  }, [client, roomId, kindKey, enabled]);
+  }, [client, roomId, kindKey, openKey, enabled]);
 
   useEffect(() => {
     if (!timeline || !displayKey) return;
@@ -109,7 +119,7 @@ export function useTimeline(
     setLoading(false);
   }, [loading, atStart]);
 
-  return { entries, atStart, loading, loadOlder, timeline, live, openAt };
+  return { entries, atStart, loading, loadOlder, timeline, live, openAt, unreadStart };
 }
 
 /** Other users typing in the room, while the timeline is open */

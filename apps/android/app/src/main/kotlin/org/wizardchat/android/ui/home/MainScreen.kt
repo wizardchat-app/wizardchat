@@ -454,7 +454,10 @@ fun MainScreen(roomList: RoomListModel) {
                 onOpenChat = { if (tab == Tab.me && !railMode) show(id, chat = true) else navigator.push(Route.Chat(id)) },
             )
         }
-        if (showInbox) InboxSheet(roomList, { showInbox = false }, onOpenRoom = { show(it) }, onOpenSpace = ::showSpace, onOpenThread = ::showThread, onPreview = { preview = it })
+        if (showInbox) InboxSheet(roomList, { showInbox = false }, onOpenRoom = { show(it) }, onOpenMessage = { roomId, eventId ->
+            notifier.eventToFocus = roomId to eventId
+            show(roomId, chat = true)
+        }, onOpenSpace = ::showSpace, onOpenThread = ::showThread, onPreview = { preview = it })
         if (showCreateSpace) {
             CreateSpaceSheet(
                 { showCreateSpace = false },

@@ -8,7 +8,7 @@ use super::{Bytes, Listener, Subscription};
 use crate::{
     timeline::{UploadProgress, UploadedAttachment},
     Attachment, LinkPreviewChoice, ListDiff, MentionsInput, MessageKind, ShownUpdate,
-    TimelineDisplay, TimelineEntry, TypingUser,
+    TimelineDisplay, TimelineEntry, TypingUser, UnreadStart,
 };
 
 /// How `sendFile` uploads and sends a file
@@ -167,6 +167,16 @@ rpc_methods! {
         call fn goLive() -> () {
             this.go_live();
             Ok(())
+        }
+
+        /// Where the unread messages started when the room was opened (`unread` timelines only).
+        call fn unreadStart() -> Option<UnreadStart> {
+            Ok(this.unread_start())
+        }
+
+        /// Shows the first message that was unread when the room was opened, and returns its ID.
+        call fn showUnread() -> Option<String> {
+            this.show_unread().await
         }
 
         /// Loads older events until a few more items show (or the start); `events` is the page size.

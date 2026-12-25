@@ -1792,6 +1792,10 @@ export type UiaOutcome =
  */
 export type UnreadMention = {
   eventId: string;
+  /**
+   * The thread the message is in
+   */
+  threadRoot: string | null;
   sender: string;
   senderName: string | null;
   /**
@@ -1799,6 +1803,25 @@ export type UnreadMention = {
    */
   persona: PersonaView | null;
   timestamp: number;
+};
+
+/**
+ * Where the unread messages started when the room was opened
+ */
+export type UnreadStart = {
+  /**
+   * The first unread message; missing if it couldn't be loaded yet
+   */
+  eventId: string | null;
+  timestamp: number | null;
+  /**
+   * How many messages from others are unread
+   */
+  count: number;
+  /**
+   * There may be more than `count`, as not all of them are loaded
+   */
+  more: boolean;
 };
 
 export type UnreadThread = {
@@ -3736,6 +3759,16 @@ export class RoomTimeline extends Remote {
   /** Shows the live timeline instead of the messages around the read marker. */
   goLive(): Promise<void> {
     return runtime.call('RoomTimeline.goLive', this, []) as Promise<void>;
+  }
+
+  /** Where the unread messages started when the room was opened (`unread` timelines only). */
+  unreadStart(): Promise<UnreadStart | null> {
+    return runtime.call('RoomTimeline.unreadStart', this, []) as Promise<UnreadStart | null>;
+  }
+
+  /** Shows the first message that was unread when the room was opened, and returns its ID. */
+  showUnread(): Promise<string | null> {
+    return runtime.call('RoomTimeline.showUnread', this, []) as Promise<string | null>;
   }
 
   /** Loads older events until a few more items show (or the start); `events` is the page size. */

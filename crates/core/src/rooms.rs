@@ -970,6 +970,8 @@ const MAX_SCANNED_EVENTS: usize = 200;
 #[serde(rename_all = "camelCase")]
 pub struct UnreadMention {
     pub event_id: String,
+    /// The thread the message is in
+    pub thread_root: Option<String>,
     pub sender: String,
     pub sender_name: Option<String>,
     /// Per-message profile (MSC4144) the message was sent with
@@ -1773,6 +1775,10 @@ impl WizardClient {
         found.truncate(limit as usize);
         let mut mentions = Vec::with_capacity(found.len());
         for (event, timestamp) in found {
+            let thread_root = (str_at(&event, "/content/m.relates_to/rel_type")
+                == Some("m.thread"))
+            .then(|| str_at(&event, "/content/m.relates_to/event_id").map(str::to_owned))
+            .flatten();
             let sender = str_at(&event, "/sender").unwrap_or_default().to_owned();
             let sender_name = match parse_user_id(&sender) {
                 Ok(id) => room
@@ -1785,6 +1791,7 @@ impl WizardClient {
             };
             mentions.push(UnreadMention {
                 event_id: str_at(&event, "/event_id").unwrap_or_default().to_owned(),
+                thread_root,
                 sender,
                 sender_name,
                 persona: crate::persona::persona_in(event.get("content")),

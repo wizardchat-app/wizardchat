@@ -88,12 +88,16 @@ struct RoomView: View {
     @Environment(\.roomOpener) private var roomOpener
     @Environment(\.railRoom) private var railRoom
     @Environment(\.roomHidden) private var roomHidden
-    @State private var hiddenNow = false
     @Environment(\.roomPreview) private var roomPreview
     @EnvironmentObject private var calls: CallManager
     @State private var profileUserId: String?
     @State private var highlightedId: String?
-    @State private var unreadDividerId: String?
+    @State private var unreadEventId: String?
+    @State private var unreadSeen = false
+    @State private var settled = false
+    @State private var lineOnScreen = false
+    @State private var callBarHeight: CGFloat = 0
+    @State private var jumping = false
     @State private var expandedMemberGroups: Set<String> = []
     @State private var audioPlaybacks = AudioPlaybacks()
 
@@ -132,6 +136,7 @@ struct RoomView: View {
                     .ignoresSafeArea(.keyboard)
                     .opacity(positioned && opening ? 0 : 1)
 
+                    .overlay(alignment: .top) { unreadBar(proxy) }
                     .overlay(alignment: .bottomTrailing) {
                         if !isAtBottom && (!timeline.isLive || (userScrolledAway && (farFromBottom || newWhileAway > 0))) {
                             JumpToNewestButton(newCount: newWhileAway) {
@@ -168,7 +173,11 @@ struct RoomView: View {
                     .onChange(of: notifier.eventToFocus?.eventId, initial: true) { _, _ in
                         guard threadRoot == nil, let focus = notifier.eventToFocus, focus.roomId == room.id else { return }
                         notifier.eventToFocus = nil
-                        Task { await jump(to: focus.eventId, proxy) }
+                        jumping = true
+                        Task {
+                            await jump(to: focus.eventId, proxy)
+                            jumping = false
+                        }
                     }
                     .onChange(of: timeline.entries.isEmpty, initial: true) { _, isEmpty in
                         guard !isEmpty, !positioned else { return }
@@ -176,7 +185,6 @@ struct RoomView: View {
                         Task {
                             await openAtFirstUnread(proxy)
                             railRoom?.ready()
-                            if !hiddenNow { await timeline.markAsRead(sendReceipts: prefs.sendReadReceipts) }
                         }
                     }
                     .onChange(of: timeline.entries.last?.id) { previousId, lastId in
@@ -194,11 +202,8 @@ struct RoomView: View {
                         } else {
                             newWhileAway += 1
                         }
-                        guard !roomHidden else { return }
-                        Task { await timeline.markAsRead(sendReceipts: prefs.sendReadReceipts) }
                     }
                     .onChange(of: roomHidden) { _, hidden in
-                        hiddenNow = hidden
                         guard threadRoot == nil else { return }
                         if hidden {
                             if notifier.activeRoomId == room.id { notifier.activeRoomId = nil }
@@ -206,8 +211,6 @@ struct RoomView: View {
                         }
                         notifier.activeRoomId = room.id
                         notifier.clear(roomId: room.id)
-                        guard positioned else { return }
-                        Task { await timeline.markAsRead(sendReceipts: prefs.sendReadReceipts) }
                     }
             }
         }
@@ -327,6 +330,8 @@ struct RoomView: View {
             if threadRoot == nil, !calls.isInCall(roomId: room.id),
                room.inCallElsewhere || room.callParticipants.contains(where: { $0 != session.userId }) {
                 JoinCallBar(room: room).padding(.top, WZ.Space.space3)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { callBarHeight = $0 }
+                    .onDisappear { callBarHeight = 0 }
             }
         }
         .sheet(isPresented: $showSettings, onDismiss: { Task { await timeline.loadPinned() } }) {
@@ -442,7 +447,6 @@ struct RoomView: View {
         }
         .onAppear {
             notifier.clear(roomId: room.id)
-            hiddenNow = roomHidden
             if threadRoot == nil, !roomHidden { notifier.activeRoomId = room.id }
         }
         .onDisappear {
@@ -546,7 +550,16 @@ struct RoomView: View {
                     .id(Self.bottomId)
                 ForEach(timelineRows) { entry in
                     VStack(spacing: WZ.Space.space0) {
-                        if entry.id == unreadDividerId { NewMessagesDivider { unreadDividerId = nil } }
+                        if let unreadEventId, entry.shows(unreadEventId) {
+                            NewMessagesDivider {
+                                self.unreadEventId = nil
+                                unreadSeen = true
+                            }
+                            .onGeometryChange(for: Bool.self) { geometry in
+                                let frame = geometry.frame(in: .global)
+                                return frame.minY >= visualTopMargin && frame.maxY <= composerTop
+                            } action: { lineOnScreen = $0 }
+                        }
                         if let summary = entry.memberSummary, let group = entry.memberGroup {
                             let expanded = expandedMemberGroups.contains(group)
                             MemberRunRow(summary: summary, expanded: expanded) {
@@ -663,13 +676,70 @@ struct RoomView: View {
     }
 
     private func openAtFirstUnread(_ proxy: ScrollViewProxy) async {
-        defer { opening = false }
+        defer {
+            opening = false
+            Task {
+                try? await Task.sleep(for: .milliseconds(150))
+                settled = true
+            }
+        }
         guard threadRoot == nil else { return }
-        if let id = timeline.firstUnreadId { unreadDividerId = id }
-        guard let id = timeline.openAt, timeline.entries.contains(where: { $0.id == id }) else { return }
+        unreadEventId = timeline.unreadStart?.eventId
+        guard !jumping, let id = timeline.openAt, timeline.entries.contains(where: { $0.id == id }) else { return }
         userScrolledAway = true
-        try? await Task.sleep(for: .milliseconds(80))
-        proxy.scrollTo(visibleId(id), anchor: .bottom)
+        // The second time, the row is laid out with its line above it
+        for _ in 0..<2 {
+            try? await Task.sleep(for: .milliseconds(80))
+            proxy.scrollTo(visibleId(id), anchor: .bottom)
+        }
+    }
+
+    private func jumpToUnread(_ proxy: ScrollViewProxy) async {
+        jumping = true
+        defer { jumping = false }
+        guard let entry = await timeline.showUnread() else {
+            CopyToast.shared.show(String(localized: "timeline.messageNotFound"))
+            return
+        }
+        unreadEventId = entry.eventId
+        userScrolledAway = true
+        try? await Task.sleep(for: .milliseconds(100))
+        withAnimation(.easeOut(duration: WZ.MotionDuration.slow)) { proxy.scrollTo(entry.id, anchor: .bottom) }
+        try? await Task.sleep(for: .seconds(WZ.MotionDuration.slow))
+        unreadSeen = true
+    }
+
+    private func unreadBar(_ proxy: ScrollViewProxy) -> some View {
+        VStack {
+            if showsUnreadBar, let start = timeline.unreadStart {
+                UnreadBar(start: start) {
+                    Task { await jumpToUnread(proxy) }
+                } onDismiss: {
+                    unreadSeen = true
+                    Task { await session.roomList?.markAsRead([room]) }
+                }
+                .padding(.top, callBarHeight + WZ.Space.space3)
+                .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .animation(.easeOut(duration: WZ.MotionDuration.normal), value: showsUnreadBar)
+        .onChange(of: readUpTo) { _, latest in
+            guard latest != nil else { return }
+            Task { await timeline.markAsRead(sendReceipts: prefs.sendReadReceipts) }
+        }
+        .onChange(of: settled && lineOnScreen) { _, seen in
+            if seen { unreadSeen = true }
+        }
+    }
+
+    private var showsUnreadBar: Bool {
+        settled && !jumping && !unreadSeen && !lineOnScreen && timeline.unreadStart != nil
+    }
+
+    /// The newest message while it's on screen, which is when the room counts as read
+    private var readUpTo: String? {
+        guard settled, !jumping, !roomHidden, isAtBottom, timeline.isLive else { return nil }
+        return timeline.entries.last?.id
     }
 
     private func loadNewer() {
@@ -683,7 +753,10 @@ struct RoomView: View {
 
     private func jump(to eventId: String, _ proxy: ScrollViewProxy) async {
         await timeline.start()
-        if notifier.opensAtMention(room.id) { await timeline.goLive() }
+        for _ in 0..<100 where !settled {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        if notifier.opensAtMention(room.id) || timeline.entry(eventId: eventId) == nil { await timeline.goLive() }
         guard await timeline.loadUntil(eventId: eventId),
               let entry = timeline.entries.first(where: { $0.eventId == eventId || $0.galleryItems.contains { $0.eventId == eventId } })
         else {
@@ -691,6 +764,9 @@ struct RoomView: View {
             return
         }
         if let group = entry.memberGroup { expandedMemberGroups.insert(group) }
+        if let start = timeline.unreadStart?.timestamp, entry.timestamp < Date(timeIntervalSince1970: TimeInterval(start) / 1000) {
+            unreadSeen = true
+        }
         userScrolledAway = true
         try? await Task.sleep(for: .milliseconds(100))
         withAnimation(.easeOut(duration: WZ.MotionDuration.slow)) { proxy.scrollTo(entry.id, anchor: .center) }
@@ -859,6 +935,47 @@ private struct InlineAvatarText: View {
                 .accessibilityHidden(true)
             }
         }
+    }
+}
+
+private struct UnreadBar: View {
+    let start: UnreadStart
+    let onJump: () -> Void
+    let onDismiss: () -> Void
+    @Environment(\.theme) private var theme
+
+    private var label: String {
+        guard start.count > 0 else { return String(localized: "timeline.unreadMessages") }
+        return L10n.format(start.more ? "timeline.newMessagesOver" : "timeline.newMessages", start.count)
+    }
+
+    var body: some View {
+        HStack(spacing: WZ.Space.space0) {
+            Button(action: onJump) {
+                HStack(spacing: WZ.Space.space3) {
+                    Image("ph-arrow-up-regular")
+                        .font(.system(size: WZ.SizeIcon.xs, weight: .semibold))
+                    Text(label)
+                        .font(.wizard(WZ.FontSize.md, .semibold))
+                        .lineLimit(1)
+                }
+                .padding(.leading, WZ.Space.space6)
+                .padding(.trailing, WZ.Space.space3)
+                .frame(minHeight: WZ.Space.space10)
+                .contentShape(Rectangle())
+            }
+            .accessibilityHint(String(localized: "timeline.jumpToUnread"))
+            Button(action: onDismiss) {
+                Image("ph-x-regular")
+                    .font(.system(size: WZ.SizeIcon.xs, weight: .semibold))
+                    .frame(width: WZ.Space.space10, height: WZ.Space.space10)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel(String(localized: "common.markRead"))
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(theme.textPrimary)
+        .floatingGlass(in: Capsule())
     }
 }
 

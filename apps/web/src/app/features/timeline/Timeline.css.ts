@@ -1489,6 +1489,55 @@ export const scrollToBottomBtn = style({
   ':hover': { backgroundColor: vars.color.accentHover },
 });
 
+export const unreadBarAnchor = style({
+  position: 'relative',
+  height: 0,
+  flexShrink: 0,
+});
+
+export const unreadBar = style({
+  position: 'absolute',
+  top: '8px',
+  left: '50%',
+  transform: 'translateX(-50%)',
+  display: 'flex',
+  alignItems: 'stretch',
+  height: '32px',
+  overflow: 'hidden',
+  borderRadius: '16px',
+  backgroundColor: vars.color.accent,
+  color: vars.color.onAccent,
+  zIndex: 10,
+  animationName: fadeIn,
+  animationDuration: '120ms',
+  animationTimingFunction: 'ease-out',
+});
+
+const unreadBarButton = style({
+  display: 'flex',
+  alignItems: 'center',
+  gap: '6px',
+  border: 'none',
+  backgroundColor: 'transparent',
+  color: 'inherit',
+  fontFamily: 'inherit',
+  fontSize: chatSize(0.85),
+  fontWeight: 600,
+  whiteSpace: 'nowrap',
+  cursor: 'pointer',
+  ':hover': { backgroundColor: vars.color.accentHover },
+});
+
+export const unreadBarJump = style([
+  unreadBarButton,
+  { paddingBlock: 0, paddingInlineStart: '14px', paddingInlineEnd: '8px' },
+]);
+
+export const unreadBarDismiss = style([
+  unreadBarButton,
+  { paddingBlock: 0, paddingInlineStart: '8px', paddingInlineEnd: '12px' },
+]);
+
 export const tombstoneBanner = style({
   display: 'flex',
   alignItems: 'center',
