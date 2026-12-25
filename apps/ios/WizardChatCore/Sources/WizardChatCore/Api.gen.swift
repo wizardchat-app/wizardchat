@@ -2924,8 +2924,11 @@ public struct StoreConfig: Codable, Hashable, Sendable {
     /// For the notification extension: load only this room and keep memory use and request
     /// times low, so a push is handled within the extension's time and memory limits
     public var pushRoom: String?
+    /// For the web: another tab already has this store open, so keep what can't be shared to
+    /// this one
+    public var extraTab: Bool?
 
-    public init(location: String, passphrase: String? = nil, excludeInsecureDevices: Bool? = nil, manualEncryptionSetup: Bool? = nil, processName: String? = nil, cacheLocation: String? = nil, pushRoom: String? = nil) {
+    public init(location: String, passphrase: String? = nil, excludeInsecureDevices: Bool? = nil, manualEncryptionSetup: Bool? = nil, processName: String? = nil, cacheLocation: String? = nil, pushRoom: String? = nil, extraTab: Bool? = nil) {
         self.location = location
         self.passphrase = passphrase
         self.excludeInsecureDevices = excludeInsecureDevices
@@ -2933,6 +2936,7 @@ public struct StoreConfig: Codable, Hashable, Sendable {
         self.processName = processName
         self.cacheLocation = cacheLocation
         self.pushRoom = pushRoom
+        self.extraTab = extraTab
     }
 }
 

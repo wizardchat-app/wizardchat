@@ -1878,6 +1878,11 @@ data class StoreConfig(
      * times low, so a push is handled within the extension's time and memory limits
      */
     val pushRoom: String? = null,
+    /**
+     * For the web: another tab already has this store open, so keep what can't be shared to
+     * this one
+     */
+    val extraTab: Boolean? = null,
 )
 
 /** The state of the background sync, as shown to the user. */

@@ -1516,6 +1516,11 @@ export type StoreConfig = {
    * times low, so a push is handled within the extension's time and memory limits
    */
   pushRoom?: string | null;
+  /**
+   * For the web: another tab already has this store open, so keep what can't be shared to
+   * this one
+   */
+  extraTab?: boolean;
 };
 
 /**

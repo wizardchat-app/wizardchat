@@ -85,6 +85,7 @@ fn has_synced(state: &room_list_service::State) -> bool {
 pub struct WizardClient {
     client: Client,
     restored: bool,
+    extra_tab: bool,
     /// The newest tokens another instance on the same store refreshed (another browser tab)
     shared_tokens: Arc<Mutex<Option<SessionTokens>>>,
     #[cfg(not(target_arch = "wasm32"))]
@@ -162,7 +163,11 @@ impl WizardClient {
             None => CrossProcessLockConfig::SingleProcess,
         });
         #[cfg(target_arch = "wasm32")]
-        let builder = builder.indexeddb_store(&store.location, store.passphrase.as_deref());
+        let builder = if store.extra_tab {
+            builder.store_config(extra_tab_stores(store).await?)
+        } else {
+            builder.indexeddb_store(&store.location, store.passphrase.as_deref())
+        };
         #[cfg(not(target_arch = "wasm32"))]
         let builder = builder.sqlite_store_with_config_and_cache_path(
             sqlite_config(store),
@@ -180,6 +185,7 @@ impl WizardClient {
         Self {
             client,
             restored: false,
+            extra_tab: false,
             shared_tokens: Arc::new(Mutex::new(None)),
             #[cfg(not(target_arch = "wasm32"))]
             token_file: None,
@@ -280,6 +286,7 @@ impl WizardClient {
         }
         Ok(Self {
             restored: true,
+            extra_tab: store.extra_tab,
             shared_tokens,
             #[cfg(not(target_arch = "wasm32"))]
             token_file,
@@ -450,13 +457,16 @@ impl WizardClient {
         if let Some(service) = self.sync.lock().unwrap().clone() {
             return Ok(service);
         }
-        let service = Arc::new(
-            SyncService::builder(self.client.clone())
-                .with_offline_mode()
-                .with_room_list_timeline_limit(ROOM_LIST_TIMELINE_LIMIT)
-                .build()
-                .await?,
-        );
+        let mut builder = SyncService::builder(self.client.clone())
+            .with_offline_mode()
+            .with_room_list_timeline_limit(ROOM_LIST_TIMELINE_LIMIT);
+        if self.extra_tab {
+            // Tabs on the same connection make the server start over for each other
+            builder = builder
+                .with_share_pos(false)
+                .with_room_list_conn_id(format!("{:.15}", TransactionId::new().as_str()));
+        }
+        let service = Arc::new(builder.build().await?);
         let mut sync = self.sync.lock().unwrap();
         Ok(sync.get_or_insert(service).clone())
     }
@@ -732,6 +742,21 @@ const SQLITE_POOL_SIZE: usize = 8;
 /// The notification extension has about 30 s in all, so one stuck request mustn't take all of it
 const PUSH_REQUEST_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(15);
 const PUSH_MAX_RETRY_TIME: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// The message cache stays in memory: the SDK crashes when another tab changes the stored one
+#[cfg(target_arch = "wasm32")]
+async fn extra_tab_stores(store: &StoreConfig) -> Result<matrix_sdk::config::StoreConfig> {
+    let stores =
+        matrix_sdk_indexeddb::IndexeddbStores::open(&store.location, store.passphrase.as_deref())
+            .await
+            .map_err(|e| Error::Sdk(e.to_string()))?;
+    Ok(
+        matrix_sdk::config::StoreConfig::new(CrossProcessLockConfig::SingleProcess)
+            .state_store(stores.state)
+            .crypto_store(stores.crypto)
+            .media_store(stores.media),
+    )
+}
 
 #[cfg(not(target_arch = "wasm32"))]
 fn sqlite_config(store: &StoreConfig) -> matrix_sdk::SqliteStoreConfig {

@@ -264,6 +264,7 @@ mod tests {
             process_name: Some("main".into()),
             cache_location: None,
             push_room: None,
+            extra_tab: false,
         };
         let client = WizardClient::restore(session, store).await.unwrap();
         (Arc::new(client), dir)

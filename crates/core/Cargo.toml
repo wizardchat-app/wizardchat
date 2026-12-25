@@ -32,6 +32,7 @@ image = { version = "0.25.10", default-features = false, features = ["jpeg", "pn
 getrandom = { version = "0.4", features = ["wasm_js"] }
 matrix-sdk = { version = "0.21.0", default-features = false, features = ["js", "indexeddb"] }
 matrix-sdk-ui = { version = "0.21.0", default-features = false, features = ["js"] }
+matrix-sdk-indexeddb = { version = "0.21.0", default-features = false, features = ["e2e-encryption", "state-store", "media-store"] }
 jiff = { version = "1", default-features = false, features = ["tzdb-bundle-always"] }
 
 [target.'cfg(target_os = "android")'.dependencies]

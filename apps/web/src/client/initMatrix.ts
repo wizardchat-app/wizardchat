@@ -28,6 +28,7 @@ const SESSION_END_TIMEOUT_MS = 3000;
 const LOGOUT_TIMEOUT_MS = 10_000;
 
 let client: WizardClient | null = null;
+let releaseStore: (() => void) | null = null;
 const sessionEndHandlers = new Set<() => Promise<void> | void>();
 const subscriptions: { cancel(): void }[] = [];
 const invalidHandlers = new Set<(softLogout: boolean) => void>();
@@ -65,6 +66,27 @@ async function endSession() {
   if (client)
     await Promise.race([client.stopSync().catch(() => {}), sleep(SESSION_END_TIMEOUT_MS)]);
   client = null;
+  freeStore();
+}
+
+function freeStore() {
+  releaseStore?.();
+  releaseStore = null;
+}
+
+function claimStore(location: string): Promise<boolean> {
+  if (!navigator.locks) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    navigator.locks
+      .request(`store:${location}`, { ifAvailable: true }, (lock) => {
+        resolve(!!lock);
+        if (!lock) return undefined;
+        return new Promise<void>((release) => {
+          releaseStore = release;
+        });
+      })
+      .catch(() => resolve(true));
+  });
 }
 
 export function getMatrixClient(): WizardClient {
@@ -116,7 +138,7 @@ export async function resume(
   // which only resolves once the sync is running
   if (resuming?.userId !== credentials.userId) {
     resuming = { userId: credentials.userId, client: restore(credentials) };
-    resuming.client.catch(() => {}).finally(() => (resuming = null));
+    resuming.client.catch(freeStore).finally(() => (resuming = null));
   }
   const restored = await resuming.client;
   if (onFirstSync) whenLoaded(restored, onFirstSync);
@@ -137,6 +159,7 @@ async function restore(credentials: MatrixCredentials): Promise<WizardClient> {
   const restored = await WizardClient.restore(credentials.session, {
     ...credentials.store,
     manualEncryptionSetup: true,
+    extraTab: !(await claimStore(credentials.store.location)),
   });
   client = restored;
   setActive(credentials.userId);

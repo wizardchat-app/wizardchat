@@ -88,6 +88,7 @@ mod tests {
             process_name: None,
             cache_location: None,
             push_room: None,
+            extra_tab: false,
         }
     }
 
@@ -127,6 +128,7 @@ mod live {
             process_name: None,
             cache_location: None,
             push_room: None,
+            extra_tab: false,
         }
     }
 

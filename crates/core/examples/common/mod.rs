@@ -27,6 +27,7 @@ pub fn store(example: &str, device: &str) -> StoreConfig {
         process_name: None,
         cache_location: None,
         push_room: None,
+        extra_tab: false,
     }
 }
 

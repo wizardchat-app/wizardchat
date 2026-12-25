@@ -49,4 +49,9 @@ pub struct StoreConfig {
     #[serde(default)]
     #[cfg_attr(feature = "typegen", specta(optional))]
     pub push_room: Option<String>,
+    /// For the web: another tab already has this store open, so keep what can't be shared to
+    /// this one
+    #[serde(default)]
+    #[cfg_attr(feature = "typegen", specta(optional))]
+    pub extra_tab: bool,
 }

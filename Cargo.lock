@@ -10297,6 +10297,7 @@ dependencies = [
  "jiff 1.1.1",
  "matrix-sdk",
  "matrix-sdk-crypto",
+ "matrix-sdk-indexeddb",
  "matrix-sdk-sqlite",
  "matrix-sdk-ui",
  "mime",

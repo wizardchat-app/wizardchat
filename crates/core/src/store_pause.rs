@@ -142,6 +142,7 @@ mod tests {
             process_name: Some("main".into()),
             cache_location: None,
             push_room: None,
+            extra_tab: false,
         }
     }
 

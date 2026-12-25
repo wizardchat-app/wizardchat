@@ -21,6 +21,7 @@ fn store(name: &str) -> StoreConfig {
         process_name: None,
         cache_location: None,
         push_room: None,
+        extra_tab: false,
     }
 }
 
