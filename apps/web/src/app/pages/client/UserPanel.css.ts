@@ -5,9 +5,9 @@ import { fast } from '@/theme/animations.css';
 export const userPanel = style({
   display: 'flex',
   alignItems: 'center',
-  gap: '8px',
+  gap: '2px',
   height: '48px',
-  padding: '0 14px',
+  paddingInline: '14px 8px',
 });
 
 export const userPanelIdentity = style({
@@ -16,7 +16,8 @@ export const userPanelIdentity = style({
   gap: '8px',
   minWidth: 0,
   maxWidth: '100%',
-  padding: '6px 8px',
+  paddingBlock: '6px',
+  paddingInline: '8px 4px',
   marginTop: '-6px',
   marginBottom: '-6px',
   marginInlineStart: '-8px',
@@ -58,7 +59,7 @@ export const userPanelStatus = style({
 export const voiceControls = style({
   display: 'flex',
   alignItems: 'center',
-  gap: '4px',
+  gap: '2px',
   flexShrink: 0,
 });
 
