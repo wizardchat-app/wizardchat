@@ -242,9 +242,35 @@ fn start_cef() -> bool {
     true
 }
 
+/// The single-instance plugin does this too, but only once CEF runs, and CEF refuses to start
+/// while another instance holds its cache
+#[cfg(target_os = "linux")]
+fn hand_over_to_running_app() -> bool {
+    let args: Vec<String> = std::env::args_os()
+        .map(|arg| arg.to_string_lossy().into_owned())
+        .collect();
+    let cwd = std::env::current_dir().unwrap_or_default();
+    zbus::blocking::connection::Builder::session()
+        .and_then(|builder| {
+            builder
+                .method_timeout(std::time::Duration::from_secs(5))
+                .build()
+        })
+        .and_then(|bus| {
+            bus.call_method(
+                Some("org.wizardchat.WizardChat.SingleInstance"),
+                "/org/wizardchat/WizardChat/SingleInstance",
+                Some("org.SingleInstance.DBus"),
+                "ExecuteCallback",
+                &(args, cwd.to_string_lossy().as_ref()),
+            )
+        })
+        .is_ok()
+}
+
 pub fn run() {
     #[cfg(target_os = "linux")]
-    if !start_cef() {
+    if !start_cef() || hand_over_to_running_app() {
         return;
     }
     let builder = tauri::Builder::<Rt>::default()
