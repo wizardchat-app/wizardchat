@@ -290,7 +290,7 @@ fun RailLayout(
     }
 
     val membersPane: @Composable (String, Modifier) -> Unit = { roomId, modifier ->
-        Box(modifier.fillMaxSize().background(theme.bgPrimary)) {
+        Box(modifier.fillMaxSize().background(theme.bgPrimary).blocksTouches()) {
             key(roomId) { MembersScreen(roomId, onBack = { nav.show(RailPanel.chat) }) }
         }
     }
@@ -402,7 +402,8 @@ private fun CompactRail(
                         shape = RoundedCornerShape(corner)
                         clip = true
                     }
-                    .background(theme.bgPrimary),
+                    .background(theme.bgPrimary)
+                    .blocksTouches(),
             ) {
                 CompositionLocalProvider(LocalReplySwipesLeft provides true) {
                     roomPane(nav.panel != RailPanel.chat)
@@ -411,6 +412,9 @@ private fun CompactRail(
         }
     }
 }
+
+// A background alone lets taps on empty spots through to the room list behind it.
+private fun Modifier.blocksTouches() = pointerInput(Unit) {}
 
 object RoomSwipe {
     var paused by mutableStateOf(false)
@@ -730,6 +734,7 @@ private fun RailUserPanel(
             .clip(shape)
             .background(theme.bgTertiary)
             .border(WZ.BorderWidth.thin, theme.border, shape)
+            .blocksTouches()
             .padding(end = WZ.Space.space2),
         verticalAlignment = Alignment.CenterVertically,
     ) {
