@@ -16,8 +16,14 @@ export async function requestNotificationPermission(): Promise<NotificationPermi
   }
 }
 
+const SOUND_COOLDOWN_MS = 2000;
+let lastSoundAt = -Infinity;
+
 export function playNotificationSound(soundEnabled: boolean): void {
   if (!soundEnabled) return;
+  const now = performance.now();
+  if (now - lastSoundAt < SOUND_COOLDOWN_MS) return;
+  lastSoundAt = now;
   playVoiceSound('alert');
 }
 
