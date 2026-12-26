@@ -42,6 +42,7 @@ import {
 } from '@/app/store/atoms';
 import { AudioFilePlayer } from '@/app/components/AudioFilePlayer/AudioFilePlayer';
 import { VoiceMessagePlayer } from '@/app/components/VoiceMessagePlayer/VoiceMessagePlayer';
+import { runsAgainstPage } from '@/i18n/direction';
 import { pauseOtherPlayback } from '@/app/hooks/useAudioPlayback';
 import { PollViewer } from './PollViewer';
 import { LinkPreview } from './LinkPreview';
@@ -921,7 +922,9 @@ export function MessageContent({
       <RichHtml
         html={html}
         client={client}
-        className={css.noticeMsg}
+        className={
+          runsAgainstPage(html) ? `${css.noticeMsg} ${css.againstPageDirection}` : css.noticeMsg
+        }
         onClick={handleContentClick}
         onKeyDown={handleContentKeyDown}
         revealedSpoilers={revealedSpoilers}
@@ -935,7 +938,12 @@ export function MessageContent({
   if (searchQuery && body) {
     const parts = highlightQuery(body, searchQuery);
     return (
-      <span dir="auto" className={css.bidiText}>
+      <span
+        dir="auto"
+        className={
+          runsAgainstPage(body) ? `${css.bidiText} ${css.againstPageDirection}` : css.bidiText
+        }
+      >
         {parts.map((p, i) =>
           p.highlighted ? (
             <mark key={i} className={headerCss.searchHighlight}>
@@ -959,7 +967,10 @@ export function MessageContent({
   const emojiOnlyMsg = largeEmoji && isRenderedEmojiOnly(html);
 
   return (
-    <div style={{ display: 'block' }}>
+    <div
+      className={runsAgainstPage(html) ? css.againstPageDirection : undefined}
+      style={{ display: 'block' }}
+    >
       <RichHtml
         html={html}
         client={client}

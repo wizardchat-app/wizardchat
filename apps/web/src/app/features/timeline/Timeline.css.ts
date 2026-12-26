@@ -1848,10 +1848,7 @@ export const bidiText = style({
   selectors: { [`${emoteMsg} &`]: { display: 'inline' } },
 });
 
-globalStyle(
-  `html[dir="ltr"] ${msgContentGrouped} > :has(${bidiText}:dir(rtl)), html[dir="rtl"] ${msgContentGrouped} > :has(${bidiText}:dir(ltr))`,
-  { flexGrow: 1 }
-);
+export const againstPageDirection = style({ flexGrow: 1 });
 
 globalStyle(`${bidiText} :is(p, li, blockquote, h1, h2, h3, h4, h5, h6, td, th)`, {
   unicodeBidi: 'plaintext',
