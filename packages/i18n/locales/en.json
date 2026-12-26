@@ -755,6 +755,7 @@
     }
   },
   "space": {
+    "backTo": "Back to {{name}}",
     "name": "Space name",
     "namePlaceholder": "e.g. My community",
     "leave": "Leave space",
@@ -812,7 +813,11 @@
     "settingsTitle": "Space settings",
     "addSpaceHint": "Group rooms together for a community, team or project.",
     "joinHint": "Paste an invite link or the address of a space or room.",
-    "editProfile": "Edit per-space profile"
+    "editProfile": "Edit per-space profile",
+    "view": "View",
+    "viewList": "List",
+    "viewTree": "Tree",
+    "loadFailed": "Couldn't load this space"
   },
   "composer": {
     "typeMessage": "Type your message...",

@@ -18,7 +18,7 @@ export const dropBlock = style({
 
 export const insertLine = style({
   position: 'absolute',
-  insetInlineStart: '8px',
+  insetInlineStart: 'calc(8px + var(--insert-indent, 0px))',
   insetInlineEnd: '8px',
   height: 0,
   borderTop: `2px dotted ${vars.color.accent}`,

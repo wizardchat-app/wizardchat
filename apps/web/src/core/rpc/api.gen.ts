@@ -2560,6 +2560,17 @@ export class WizardClient extends Remote {
   }
 
   /**
+   * The same for a space inside others; `parents` lead to it, outermost first. Also loads
+   * spaces that nobody on the user's server has joined.
+   */
+  nestedSpaceHierarchy(spaceId: string, parents: Array<string>): Promise<SpaceHierarchy> {
+    return runtime.call('WizardClient.nestedSpaceHierarchy', this, [
+      spaceId,
+      parents,
+    ]) as Promise<SpaceHierarchy>;
+  }
+
+  /**
    * Calls `listener` with every room's account data of a type as [roomId, content]
    * pairs, now and on every change (e.g. `m.tag` for favourite orders).
    */

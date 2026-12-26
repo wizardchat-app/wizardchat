@@ -33,6 +33,7 @@ export interface ReorderRow {
   section: string | null;
   anchor?: string;
   blockedGroup?: string;
+  parent?: string;
 }
 
 interface InsertLine {
@@ -103,6 +104,20 @@ export function RoomReorderProvider({
     return list;
   }, [rows]);
 
+  const lastNested = useCallback(
+    (id: string) => {
+      const nested = new Set([id]);
+      let last = id;
+      for (const row of rows.slice(byId.get(id)!.index + 1)) {
+        if (!row.parent || !nested.has(row.parent)) break;
+        nested.add(row.id);
+        last = row.id;
+      }
+      return last;
+    },
+    [byId, rows]
+  );
+
   const plan = useCallback(
     (active: string, over: string | null): Plan => {
       const from = byId.get(active)?.row;
@@ -133,16 +148,22 @@ export function RoomReorderProvider({
         };
       }
 
-      if (to.kind === 'room' && from.section && to.section === from.section) {
+      const parentOf = (row: ReorderRow) => (row.parent ? byId.get(row.parent)?.row : undefined);
+      let target: ReorderRow | undefined = to;
+      while (target && target.section !== from.section) target = parentOf(target);
+      if (target?.kind === 'room' && from.section) {
         const ids = rows.filter((r) => r.section === from.section).map((r) => r.id);
         const a = ids.indexOf(from.id);
-        const b = ids.indexOf(to.id);
+        const b = ids.indexOf(target.id);
         if (a === -1 || b === -1 || a === b) return null;
         return {
           kind: 'reorder',
           section: from.section,
           ids: arrayMove(ids, a, b),
-          line: { id: to.id, position: a < b ? 'after' : 'before' },
+          line:
+            a < b
+              ? { id: lastNested(target.id), position: 'after' }
+              : { id: target.id, position: 'before' },
         };
       }
       if (to.group && to.group !== from.group && to.group !== from.blockedGroup) {
@@ -150,7 +171,7 @@ export function RoomReorderProvider({
       }
       return null;
     },
-    [byId, rows, anchors, anchorOf, anchorRow]
+    [byId, rows, anchors, anchorOf, anchorRow, lastNested]
   );
 
   const reset = () => {
