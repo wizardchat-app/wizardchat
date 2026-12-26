@@ -44,12 +44,14 @@ export function anchorFromElement(el: HTMLElement | null): ContextMenuAnchor {
   return { x: 0, y: 0, width: 0, height: 0, placement: 'bottom-start' };
 }
 
-function anchorFromMouseEvent(e: MenuOpenEvent): ContextMenuAnchor {
-  if (e.anchor) return e.anchor;
+export function anchorFromMouseEvent(
+  e: Pick<MouseEvent, 'clientX' | 'clientY'>,
+  el: HTMLElement | null
+): ContextMenuAnchor {
   if (e.clientX !== 0 || e.clientY !== 0) {
     return { x: e.clientX, y: e.clientY, width: 0, height: 0, placement: 'bottom-start' };
   }
-  return anchorFromElement(currentTargetEl(e));
+  return anchorFromElement(el);
 }
 
 export function useContextMenu() {
@@ -60,7 +62,8 @@ export function useContextMenu() {
       e.preventDefault();
       e.stopPropagation();
       if (items.length === 0) return;
-      setMenu({ items, anchor: anchorFromMouseEvent(e), opener: currentTargetEl(e) });
+      const opener = currentTargetEl(e);
+      setMenu({ items, anchor: e.anchor ?? anchorFromMouseEvent(e, opener), opener });
     },
     [setMenu]
   );

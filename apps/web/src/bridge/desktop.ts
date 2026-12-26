@@ -67,7 +67,7 @@ export function deleteDesktopStore(location: string): Promise<void> {
   return invoke('core_delete_store', { location });
 }
 
-function isExternal(url: string): boolean {
+export function isExternal(url: string): boolean {
   try {
     const { protocol } = new URL(url, location.href);
     return protocol === 'http:' || protocol === 'https:' || protocol === 'mailto:';
