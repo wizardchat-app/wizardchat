@@ -1,6 +1,6 @@
 {
   "name": "wizardchat",
-  "version": "26.12.11",
+  "version": "26.12.12",
   "description": "simple, secure, magical [matrix] client",
   "type": "module",
   "license": "AGPL-3.0",
