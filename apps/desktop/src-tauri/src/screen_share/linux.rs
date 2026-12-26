@@ -48,6 +48,7 @@ x11rb::atom_manager! {
         _NET_WM_NAME,
         _NET_WM_PID,
         _NET_WM_STATE,
+        _NET_WM_STATE_ABOVE,
         _NET_WM_STATE_HIDDEN,
         _NET_WM_WINDOW_TYPE,
         _NET_WM_WINDOW_TYPE_NORMAL,
@@ -159,13 +160,19 @@ impl X {
         }]
     }
 
-    /// Normal windows of other apps that are on screen and have a title
+    /// Normal windows that are on screen and have a title
     fn windows(&self) -> Vec<WindowInfo> {
         let a = &self.atoms;
         self.property32(self.root, a._NET_CLIENT_LIST, AtomEnum::WINDOW)
             .into_iter()
             .filter_map(|w| self.window(w))
             .collect()
+    }
+
+    fn is_own(&self, id: Window) -> bool {
+        self.property32(id, self.atoms._NET_WM_PID, AtomEnum::CARDINAL)
+            .first()
+            == Some(&std::process::id())
     }
 
     fn window(&self, id: Window) -> Option<WindowInfo> {
@@ -179,17 +186,14 @@ impl X {
         if geometry.width < MIN_WINDOW_SIZE || geometry.height < MIN_WINDOW_SIZE {
             return None;
         }
-        let pid = self.property32(id, a._NET_WM_PID, AtomEnum::CARDINAL);
-        if pid.first() == Some(&std::process::id()) {
-            return None;
-        }
         let types = self.property32(id, a._NET_WM_WINDOW_TYPE, AtomEnum::ATOM);
         if !types.is_empty() && !types.contains(&a._NET_WM_WINDOW_TYPE_NORMAL) {
             return None;
         }
-        if self
-            .property32(id, a._NET_WM_STATE, AtomEnum::ATOM)
-            .contains(&a._NET_WM_STATE_HIDDEN)
+        let state = self.property32(id, a._NET_WM_STATE, AtomEnum::ATOM);
+        // The app's own window can be shared, but not the picker on top
+        if state.contains(&a._NET_WM_STATE_HIDDEN)
+            || (self.is_own(id) && state.contains(&a._NET_WM_STATE_ABOVE))
         {
             return None;
         }
@@ -555,10 +559,10 @@ fn capture(x: X, target: Target, sink: Sink, stop: Arc<AtomicBool>) {
     }
 }
 
-fn system_audio(sink: Sink) -> (pipewire::channel::Sender<()>, JoinHandle<()>) {
+fn system_audio(sink: Sink, own: bool) -> (pipewire::channel::Sender<()>, JoinHandle<()>) {
     let (quit, receiver) = pipewire::channel::channel::<()>();
     let thread = std::thread::spawn(move || {
-        if let Err(error) = super::audio::run(sink, receiver) {
+        if let Err(error) = super::audio::run(sink, receiver, own) {
             tracing::warn!("screen share audio: {error}");
         }
     });
@@ -612,7 +616,8 @@ pub fn start(id: &str, with_audio: bool, sink: Sink) -> Result<Box<dyn Session>,
         }
         _ => return Err("unknown source".into()),
     };
-    let audio = with_audio.then(|| system_audio(sink.clone()));
+    let own = matches!(target, Target::Window(window) if x.is_own(window));
+    let audio = with_audio.then(|| system_audio(sink.clone(), own));
     let stop = Arc::new(AtomicBool::new(false));
     let video_stop = stop.clone();
     let video = std::thread::spawn(move || capture(x, target, sink, video_stop));

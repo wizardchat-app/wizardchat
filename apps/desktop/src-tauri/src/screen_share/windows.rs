@@ -72,17 +72,17 @@ use windows::{
             },
         },
         UI::WindowsAndMessaging::{
-            EnumChildWindows, EnumWindows, GetShellWindow, GetWindow, GetWindowLongW,
-            GetWindowRect, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId,
-            IsHungAppWindow, IsIconic, IsWindow, IsWindowVisible, GWL_EXSTYLE, GW_OWNER,
-            WS_EX_APPWINDOW, WS_EX_TOOLWINDOW,
+            EnumChildWindows, EnumWindows, GetShellWindow, GetWindow, GetWindowDisplayAffinity,
+            GetWindowLongW, GetWindowRect, GetWindowTextLengthW, GetWindowTextW,
+            GetWindowThreadProcessId, IsHungAppWindow, IsIconic, IsWindow, IsWindowVisible,
+            GWL_EXSTYLE, GW_OWNER, WDA_NONE, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
         },
     },
 };
 
 use super::{thumbnail, Session, Sink, Source};
 
-/// System audio without the app's own (process loopback excludes it)
+/// System audio leaves out the app's own (the call would echo otherwise)
 pub const AUDIO: bool = true;
 
 pub fn supported() -> bool {
@@ -153,7 +153,16 @@ fn title(window: HWND) -> Option<String> {
     (!title.trim().is_empty()).then_some(title)
 }
 
-/// Normal windows of other apps that are on screen and have a title
+/// The app's own window can be shared, but not the picker on top or while capture is blocked
+fn own_shareable(window: HWND) -> bool {
+    let mut affinity = 0;
+    unsafe {
+        let _ = GetWindowDisplayAffinity(window, &mut affinity);
+        affinity == WDA_NONE.0 && GetWindowLongW(window, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST.0 == 0
+    }
+}
+
+/// Normal windows that are on screen and have a title
 fn windows() -> Vec<(HWND, String, RECT, u32)> {
     unsafe extern "system" fn add(window: HWND, list: LPARAM) -> BOOL {
         let list = unsafe { &mut *(list.0 as *mut Vec<HWND>) };
@@ -188,7 +197,7 @@ fn windows() -> Vec<(HWND, String, RECT, u32)> {
             );
             let mut pid = 0;
             GetWindowThreadProcessId(window, Some(&mut pid));
-            if cloaked != 0 || pid == own {
+            if cloaked != 0 || (pid == own && !own_shareable(window)) {
                 return None;
             }
             let rect = bounds(window)?;
@@ -531,6 +540,9 @@ fn window_process(window: HWND) -> Option<u32> {
     unsafe { GetWindowThreadProcessId(window, Some(&mut pid)) };
     if pid == 0 {
         return None;
+    }
+    if pid == std::process::id() {
+        return Some(browser_process());
     }
     let host = process_path(pid).is_some_and(|path| {
         path.to_ascii_lowercase()

@@ -32,7 +32,7 @@ use objc2_screen_capture_kit::{
 
 use super::{thumbnail, Session, Sink, Source};
 
-/// System audio without the app's own (the call would echo otherwise)
+/// System audio leaves out the app's own (the call would echo otherwise)
 pub const AUDIO: bool = true;
 
 pub fn supported() -> bool {
@@ -61,10 +61,9 @@ fn content() -> Result<Retained<SCShareableContent>, String> {
     rx.recv_timeout(TIMEOUT).map_err(|e| e.to_string())?
 }
 
-/// Normal windows of other apps that have a title, on-screen ones first; windows on other desktops
+/// Normal windows that have a title, on-screen ones first; windows on other desktops
 /// and behind a fullscreen app count as off screen
 fn windows(content: &SCShareableContent) -> Vec<Retained<SCWindow>> {
-    let own = std::process::id() as i32;
     let mut list: Vec<_> = unsafe { content.windows() }
         .iter()
         .filter(|w| unsafe {
@@ -73,7 +72,6 @@ fn windows(content: &SCShareableContent) -> Vec<Retained<SCWindow>> {
                 && w.title().is_some_and(|t| !t.to_string().trim().is_empty())
                 && frame.size.width >= MIN_WINDOW_SIZE
                 && frame.size.height >= MIN_WINDOW_SIZE
-                && w.owningApplication().map(|a| a.processID()) != Some(own)
         })
         .collect();
     list.sort_by_key(|w| !unsafe { w.isOnScreen() });
@@ -359,12 +357,12 @@ fn set_size(config: &SCStreamConfiguration, source: CGSize, sink: &Sink) {
     }
 }
 
-fn audio_config(config: &SCStreamConfiguration) {
+fn audio_config(config: &SCStreamConfiguration, with_own: bool) {
     unsafe {
         config.setCapturesAudio(true);
         config.setSampleRate(48_000);
         config.setChannelCount(2);
-        config.setExcludesCurrentProcessAudio(true);
+        config.setExcludesCurrentProcessAudio(!with_own);
     }
 }
 
@@ -487,7 +485,7 @@ pub fn start(id: &str, with_audio: bool, sink: Sink) -> Result<Box<dyn Session>,
     }
     let screen_audio = with_audio && kind == "screen";
     if screen_audio {
-        audio_config(&config);
+        audio_config(&config, false);
     }
     let queue = DispatchQueue::new("org.wizardchat.screen-share", None);
     let mut streams = vec![open(
@@ -506,7 +504,7 @@ pub fn start(id: &str, with_audio: bool, sink: Sink) -> Result<Box<dyn Session>,
             config.setMinimumFrameInterval(CMTime::new(1, 1));
             config.setShowsCursor(false);
         }
-        audio_config(&config);
+        audio_config(&config, true);
         streams.push(open(
             &audio_filter,
             &config,

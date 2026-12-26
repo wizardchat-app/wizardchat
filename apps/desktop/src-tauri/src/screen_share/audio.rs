@@ -137,7 +137,8 @@ pub fn available() -> bool {
         .is_some_and(|dir| std::path::Path::new(&dir).join("pipewire-0").exists())
 }
 
-pub fn run(sink: Sink, quit: pw::channel::Receiver<()>) -> Result<(), pw::Error> {
+/// Every other app's audio, or only the app's own (`own`)
+pub fn run(sink: Sink, quit: pw::channel::Receiver<()>, own: bool) -> Result<(), pw::Error> {
     pw::init();
     let mainloop = pw::main_loop::MainLoopRc::new(None)?;
     let _quit = quit.attach(mainloop.loop_(), {
@@ -174,44 +175,44 @@ pub fn run(sink: Sink, quit: pw::channel::Receiver<()>) -> Result<(), pw::Error>
                 };
                 let decided = Rc::new(Cell::new(false));
                 let infos = Rc::new(Cell::new(0u32));
-                let listener = node
-                    .add_listener_local()
-                    .info({
-                        let taps = taps.clone();
-                        let core = core.clone();
-                        move |info| {
-                            if decided.get() {
-                                return;
-                            }
-                            let Some(props) = info.props() else { return };
-                            let binary = props.get("application.process.binary");
-                            let pid = props
-                                .get("application.process.id")
-                                .and_then(|pid| pid.parse().ok());
-                            infos.set(infos.get() + 1);
-                            if pid.is_none() && binary.is_none() && infos.get() < 3 {
-                                return;
-                            }
-                            decided.set(true);
-                            let own = pid.is_some_and(|pid| ours(pid, binary))
-                                || (pid.is_none()
-                                    && binary.is_some_and(|b| b.contains("wizardchat")));
-                            tracing::info!(
-                                "screen share audio: {} node {id} (pid {pid:?}, binary {binary:?})",
-                                if own { "skipping" } else { "capturing" }
-                            );
-                            if own {
-                                return;
-                            }
-                            match tap(&core, id) {
-                                Ok(tap) => {
-                                    taps.borrow_mut().insert(id, tap);
+                let listener =
+                    node.add_listener_local()
+                        .info({
+                            let taps = taps.clone();
+                            let core = core.clone();
+                            move |info| {
+                                if decided.get() {
+                                    return;
                                 }
-                                Err(error) => tracing::warn!("screen share audio: {error}"),
+                                let Some(props) = info.props() else { return };
+                                let binary = props.get("application.process.binary");
+                                let pid = props
+                                    .get("application.process.id")
+                                    .and_then(|pid| pid.parse().ok());
+                                infos.set(infos.get() + 1);
+                                if pid.is_none() && binary.is_none() && infos.get() < 3 {
+                                    return;
+                                }
+                                decided.set(true);
+                                let is_own = pid.is_some_and(|pid| ours(pid, binary))
+                                    || (pid.is_none()
+                                        && binary.is_some_and(|b| b.contains("wizardchat")));
+                                tracing::info!(
+                                "screen share audio: {} node {id} (pid {pid:?}, binary {binary:?})",
+                                if is_own == own { "capturing" } else { "skipping" }
+                            );
+                                if is_own != own {
+                                    return;
+                                }
+                                match tap(&core, id) {
+                                    Ok(tap) => {
+                                        taps.borrow_mut().insert(id, tap);
+                                    }
+                                    Err(error) => tracing::warn!("screen share audio: {error}"),
+                                }
                             }
-                        }
-                    })
-                    .register();
+                        })
+                        .register();
                 watches.borrow_mut().insert(
                     id,
                     Watch {

@@ -88,7 +88,7 @@ pub async fn start(
         let (quit, receiver) = pw::channel::channel::<()>();
         let sink = sink.clone();
         let thread = std::thread::spawn(move || {
-            if let Err(error) = super::audio::run(sink, receiver) {
+            if let Err(error) = super::audio::run(sink, receiver, false) {
                 tracing::warn!("screen share audio: {error}");
             }
         });
