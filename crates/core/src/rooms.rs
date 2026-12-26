@@ -7,6 +7,7 @@ use matrix_sdk::{
     deserialized_responses::RawAnySyncOrStrippedState,
     ruma::RoomVersionId,
     ruma::{
+        api::client::membership::joined_rooms::v3::Request as JoinedRoomsRequest,
         api::client::room::{
             create_room::v3::{CreationContent, Request as CreateRoomRequest, RoomPreset},
             Visibility,
@@ -23,6 +24,7 @@ use matrix_sdk::{
     },
     Room, RoomDisplayName, RoomState,
 };
+use matrix_sdk_base::RoomInfoNotableUpdateReasons;
 use matrix_sdk_ui::room_list_service::{
     filters::{
         new_filter_all, new_filter_category, new_filter_deduplicate_versions, new_filter_favourite,
@@ -698,7 +700,34 @@ impl WizardClient {
     }
 
     pub async fn leave(&self, room_id: &str) -> Result<()> {
-        Ok(self.room(room_id)?.leave().await?)
+        self.leave_room(&self.room(room_id)?).await
+    }
+
+    // SDK workaround: a room purged on the server never syncs as left, and leaving it fails with a 404
+    async fn leave_room(&self, room: &Room) -> Result<()> {
+        let Err(error) = room.leave().await else {
+            return Ok(());
+        };
+        let not_found = error
+            .as_client_api_error()
+            .is_some_and(|e| e.status_code.as_u16() == 404);
+        if !not_found {
+            return Err(error.into());
+        }
+        let joined = self.sdk().send(JoinedRoomsRequest::new()).await;
+        if !joined.is_ok_and(|r| !r.joined_rooms.iter().any(|id| id == room.room_id())) {
+            return Err(error.into());
+        }
+        room.update_and_save_room_info(|mut info| {
+            info.mark_as_left();
+            info.mark_state_partially_synced();
+            info.mark_members_missing();
+            (info, RoomInfoNotableUpdateReasons::MEMBERSHIP)
+        })
+        .await
+        .map_err(matrix_sdk::Error::from)?;
+        self.forget_join(room.room_id()).await;
+        Ok(())
     }
 
     pub async fn accept_invite(&self, room_id: &str) -> Result<()> {
@@ -758,7 +787,7 @@ impl WizardClient {
     }
 
     pub async fn decline_invite(&self, room_id: &str) -> Result<()> {
-        Ok(self.room(room_id)?.leave().await?)
+        self.leave_room(&self.room(room_id)?).await
     }
 
     pub async fn invite_info(&self, room_id: &str) -> Result<InviteInfo> {
