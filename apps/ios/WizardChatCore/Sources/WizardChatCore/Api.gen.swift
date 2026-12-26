@@ -4290,6 +4290,12 @@ public final class WizardClient: Remote, @unchecked Sendable {
         try await call("WizardClient.spaceHierarchy", [.value(spaceId)])
     }
 
+    /// The same for a space inside others; `parents` lead to it, outermost first. Also loads
+    /// spaces that nobody on the user's server has joined.
+    public func nestedSpaceHierarchy(spaceId: String, parents: [String]) async throws -> SpaceHierarchy {
+        try await call("WizardClient.nestedSpaceHierarchy", [.value(spaceId), .value(parents)])
+    }
+
     /// Calls `listener` with every room's account data of a type as [roomId, content]
     /// pairs, now and on every change (e.g. `m.tag` for favourite orders).
     @discardableResult

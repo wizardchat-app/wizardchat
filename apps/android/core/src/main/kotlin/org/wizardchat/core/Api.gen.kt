@@ -2909,6 +2909,13 @@ class WizardClient(handle: Long, props: JsonObject) : Remote(handle, props) {
         Runtime.call("WizardClient.spaceHierarchy", handle, listOf(Arg.value<String>(spaceId)))
 
     /**
+     * The same for a space inside others; `parents` lead to it, outermost first. Also loads
+     * spaces that nobody on the user's server has joined.
+     */
+    suspend fun nestedSpaceHierarchy(spaceId: String, parents: List<String>): SpaceHierarchy =
+        Runtime.call("WizardClient.nestedSpaceHierarchy", handle, listOf(Arg.value<String>(spaceId), Arg.value<List<String>>(parents)))
+
+    /**
      * Calls `listener` with every room's account data of a type as [roomId, content]
      * pairs, now and on every change (e.g. `m.tag` for favourite orders).
      */

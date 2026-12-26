@@ -4,7 +4,8 @@ import type { VerificationEmoji, VerificationFlow, WizardClient } from '@wizardc
 import {
   STORAGE_KEY_SIDEBAR_VIEW,
   STORAGE_KEY_CLOSED_NAV_CATEGORIES,
-  STORAGE_KEY_OPEN_LOBBY_CATEGORIES,
+  STORAGE_KEY_SPACE_OVERVIEW_VIEW,
+  STORAGE_KEY_SPACE_TREE_OPEN,
   STORAGE_KEY_THREAD_LAST_SEEN,
   STORAGE_KEY_THREAD_VIEW,
   STORAGE_KEY_THREAD_PANEL_WIDTH,
@@ -570,9 +571,17 @@ export const closedNavCategoriesAtom = atomWithAccountStorage<string[]>(
   []
 );
 
-export const openLobbyCategoriesAtom = atomWithAccountStorage<string[]>(
-  STORAGE_KEY_OPEN_LOBBY_CATEGORIES,
-  []
+export type SpaceOverviewView = 'list' | 'tree';
+
+export const spaceOverviewViewAtom = atomWithAccountStorage<SpaceOverviewView>(
+  STORAGE_KEY_SPACE_OVERVIEW_VIEW,
+  'list'
+);
+
+// Spaces the user opened or closed, by their path in the tree; the rest open on the first level only
+export const spaceTreeOpenAtom = atomWithAccountStorage<Record<string, boolean>>(
+  STORAGE_KEY_SPACE_TREE_OPEN,
+  {}
 );
 
 export const emojiFrequencyAtom = atomWithAccountStorage<Record<string, number>>(

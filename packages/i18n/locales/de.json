@@ -755,6 +755,7 @@
     }
   },
   "space": {
+    "backTo": "Zurück zu {{name}}",
     "name": "Space-Name",
     "namePlaceholder": "z.B. Meine Community",
     "leave": "Space verlassen",
@@ -812,7 +813,11 @@
     "settingsTitle": "Space-Einstellungen",
     "addSpaceHint": "Fasse Räume für eine Community, ein Team oder ein Projekt zusammen.",
     "joinHint": "Füge einen Einladungslink oder die Adresse eines Space oder Raums ein.",
-    "editProfile": "Profil für diesen Space bearbeiten"
+    "editProfile": "Profil für diesen Space bearbeiten",
+    "view": "Ansicht",
+    "viewList": "Liste",
+    "viewTree": "Baum",
+    "loadFailed": "Dieser Space konnte nicht geladen werden"
   },
   "composer": {
     "typeMessage": "Schreibe eine Nachricht...",

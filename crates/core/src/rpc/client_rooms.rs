@@ -50,6 +50,12 @@ rpc_methods! {
             this.space_hierarchy(&space_id).await
         }
 
+        /// The same for a space inside others; `parents` lead to it, outermost first. Also loads
+        /// spaces that nobody on the user's server has joined.
+        call fn nestedSpaceHierarchy(space_id: String, parents: Vec<String>) -> SpaceHierarchy {
+            this.nested_space_hierarchy(&space_id, &parents).await
+        }
+
         /// Calls `listener` with every room's account data of a type as [roomId, content]
         /// pairs, now and on every change (e.g. `m.tag` for favourite orders).
         watch fn watchRoomAccountData(event_type: String, listener: Listener<Vec<(String, Value)>>) -> Subscription {

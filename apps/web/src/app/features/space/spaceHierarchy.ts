@@ -1,9 +1,8 @@
-import { useEffect, useMemo, useRef } from 'react';
-import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useCallback, useMemo, useRef } from 'react';
+import { useQueries, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { SpaceChild, SpaceNode, WizardClient } from '@wizardchat/core';
 import { getMatrixClientOrNull } from '@/client/initMatrix';
-import { useAllJoinedSpaces, useSpaceGraph } from '@/app/data';
-import { useThrottle } from '@/app/hooks/useThrottle';
+import { useAllJoinedSpaces, useRoomDetails, useSpaceGraph } from '@/app/data';
 import { compareSpaceChildren } from '@/app/features/room/roomOrder';
 import { accountStorageKey } from '@/const/accountStorage';
 
@@ -88,11 +87,15 @@ export function resolveSpaceChildren(
 }
 
 /** One level of the space's hierarchy, the space itself included; partial if a page failed */
-export async function fetchSpaceHierarchyLevel(
+async function fetchSpaceHierarchyLevel(
   spaceId: string,
-  client: WizardClient
+  client: WizardClient,
+  queryClient: QueryClient
 ): Promise<Map<string, RoomSummary>> {
-  const { space, children, complete } = await client.spaceHierarchy(spaceId);
+  const { space, children, complete } = await client.nestedSpaceHierarchy(
+    spaceId,
+    knownParents(queryClient, spaceId)
+  );
   if (!complete) console.warn('[space-hierarchy] response truncated', spaceId);
   return new Map(
     [...(space ? [space] : []), ...children].map((c) => [c.id, summaryFromSpaceChild(c)])
@@ -101,7 +104,6 @@ export async function fetchSpaceHierarchyLevel(
 
 const HIERARCHY_STALE_MS = 60_000;
 const HIERARCHY_GC_MS = 300_000;
-const EMPTY_MAP: Map<string, RoomSummary> = new Map();
 
 export const spaceHierarchyQueryKey = (spaceId: string | null) => ['spaceChildren', spaceId];
 
@@ -140,7 +142,7 @@ function persist(spaceId: string, map: Map<string, RoomSummary>): void {
   }
 }
 
-export function getCachedSpaceHierarchy(
+function getCachedSpaceHierarchy(
   queryClient: QueryClient,
   spaceId: string
 ): Map<string, RoomSummary> | undefined {
@@ -153,10 +155,7 @@ export function getCachedSpaceHierarchy(
   return stored.map;
 }
 
-export function findCachedSummary(
-  queryClient: QueryClient,
-  roomId: string
-): RoomSummary | undefined {
+function findCachedSummary(queryClient: QueryClient, roomId: string): RoomSummary | undefined {
   for (const [, map] of queryClient.getQueriesData<Map<string, RoomSummary>>({
     queryKey: ['spaceChildren'],
   })) {
@@ -166,26 +165,55 @@ export function findCachedSummary(
   return undefined;
 }
 
+function knownParents(queryClient: QueryClient, spaceId: string): string[] {
+  const levels = new Map<string, Iterable<string>>(
+    Object.entries(readPersistedAll()).map(([id, { rooms }]) => [id, rooms.map((r) => r.room_id)])
+  );
+  for (const [key, map] of queryClient.getQueriesData<Map<string, RoomSummary>>({
+    queryKey: ['spaceChildren'],
+  })) {
+    if (map && typeof key[1] === 'string') levels.set(key[1], map.keys());
+  }
+  const parentsOf = new Map<string, string[]>();
+  for (const [parent, children] of levels) {
+    for (const child of children) {
+      if (child !== parent) parentsOf.set(child, [...(parentsOf.get(child) ?? []), parent]);
+    }
+  }
+  const seen = new Set([spaceId]);
+  const paths = [[spaceId]];
+  for (const path of paths) {
+    const parents = parentsOf.get(path[0]);
+    if (!parents) return path.slice(0, -1);
+    for (const parent of parents) {
+      if (seen.has(parent)) continue;
+      seen.add(parent);
+      paths.push([parent, ...path]);
+    }
+  }
+  return paths[paths.length - 1].slice(0, -1);
+}
+
 async function fetchAndPersist(
   client: WizardClient,
+  queryClient: QueryClient,
   spaceId: string
 ): Promise<Map<string, RoomSummary>> {
-  const map = await fetchSpaceHierarchyLevel(spaceId, client);
+  const map = await fetchSpaceHierarchyLevel(spaceId, client, queryClient);
   persist(spaceId, map);
   return map;
 }
 
-export function loadSpaceHierarchy(
+function loadSpaceHierarchy(
   queryClient: QueryClient,
   client: WizardClient,
-  spaceId: string,
-  opts: { force?: boolean } = {}
+  spaceId: string
 ): Promise<Map<string, RoomSummary>> {
   getCachedSpaceHierarchy(queryClient, spaceId);
   return queryClient.fetchQuery({
     queryKey: spaceHierarchyQueryKey(spaceId),
-    queryFn: () => fetchAndPersist(client, spaceId),
-    staleTime: opts.force ? 0 : HIERARCHY_STALE_MS,
+    queryFn: () => fetchAndPersist(client, queryClient, spaceId),
+    staleTime: HIERARCHY_STALE_MS,
     gcTime: HIERARCHY_GC_MS,
     retry: 1,
   });
@@ -213,71 +241,77 @@ export function prefetchSpaceHierarchies(
   for (let i = 0; i < PREFETCH_CONCURRENCY; i++) void next();
 }
 
-export interface SpaceHierarchySnapshot {
-  map: Map<string, RoomSummary>;
-  isLoading: boolean;
-  error: Error | null;
+export function useKnownSpaceLevel(): (spaceId: string) => Map<string, RoomSummary> | undefined {
+  const queryClient = useQueryClient();
+  const stored = useRef(new Map<string, Map<string, RoomSummary> | undefined>());
+  return useCallback(
+    (spaceId) => {
+      const loaded = queryClient.getQueryData<Map<string, RoomSummary>>(
+        spaceHierarchyQueryKey(spaceId)
+      );
+      if (loaded) return loaded;
+      if (!stored.current.has(spaceId)) {
+        stored.current.set(spaceId, readPersisted(spaceId)?.map);
+      }
+      return stored.current.get(spaceId);
+    },
+    [queryClient]
+  );
 }
 
-export function useSpaceHierarchyMap(spaceId: string | null): SpaceHierarchySnapshot {
-  const client = getMatrixClientOrNull();
-  const queryClient = useQueryClient();
-  const graph = useSpaceGraph();
+const TREE_CONCURRENCY = 4;
+let activeLoads = 0;
+const waitingLoads: (() => void)[] = [];
 
-  const query = useQuery({
+async function limited<T>(load: () => Promise<T>): Promise<T> {
+  if (activeLoads >= TREE_CONCURRENCY) {
+    await new Promise<void>((resolve) => waitingLoads.push(resolve));
+  } else {
+    activeLoads++;
+  }
+  try {
+    return await load();
+  } finally {
+    const next = waitingLoads.shift();
+    if (next) next();
+    else activeLoads--;
+  }
+}
+
+function spaceLevelQuery(client: WizardClient | null, queryClient: QueryClient, spaceId: string) {
+  return {
     queryKey: spaceHierarchyQueryKey(spaceId),
-    queryFn: () => {
-      if (!client) throw new Error('no client');
-      return fetchAndPersist(client, spaceId!);
-    },
-    initialData: () => (spaceId ? readPersisted(spaceId)?.map : undefined),
-    initialDataUpdatedAt: () => (spaceId ? readPersisted(spaceId)?.ts : undefined),
+    queryFn: () => limited(() => fetchAndPersist(client!, queryClient, spaceId)),
+    initialData: () => readPersisted(spaceId)?.map,
+    initialDataUpdatedAt: () => readPersisted(spaceId)?.ts,
     staleTime: HIERARCHY_STALE_MS,
     gcTime: HIERARCHY_GC_MS,
     retry: 1,
-    enabled: !!client && !!spaceId,
+    enabled: !!client,
+  };
+}
+
+export interface SpaceLevelState {
+  failed: boolean;
+  loading: boolean;
+  retry: () => void;
+}
+
+export function useSpaceLevels(spaceIds: string[]): Map<string, SpaceLevelState> {
+  const client = getMatrixClientOrNull();
+  const queryClient = useQueryClient();
+  const results = useQueries({
+    queries: spaceIds.map((id) => spaceLevelQuery(client, queryClient, id)),
   });
-
-  const fullyLoaded = !!query.data && !query.isFetching;
-  useEffect(() => {
-    if (!fullyLoaded || !client || !query.data) return;
-    const subSpaceIds = [...query.data.values()]
-      .filter((r) => summaryIsSpace(r) && r.room_id !== spaceId)
-      .map((r) => r.room_id);
-    if (subSpaceIds.length > 0) prefetchSpaceHierarchies(queryClient, client, subSpaceIds);
-  }, [fullyLoaded, query.data, client, queryClient, spaceId]);
-
-  const invalidate = useThrottle(() => {
-    if (!spaceId) return;
-    void queryClient.invalidateQueries({ queryKey: spaceHierarchyQueryKey(spaceId) });
-  }, 500);
-
-  const childrenKey = useMemo(() => {
-    const node = graph.find((s) => s.spaceId === spaceId);
-    return node
-      ? node.children.map((c) => `${c.roomId}:${c.suggested}:${c.order ?? ''}`).join('|')
-      : null;
-  }, [graph, spaceId]);
-  const lastChildren = useRef<{ spaceId: string | null; key: string | null } | null>(null);
-  useEffect(() => {
-    const before = lastChildren.current;
-    lastChildren.current = { spaceId, key: childrenKey };
-    if (!before || before.spaceId !== spaceId || before.key === childrenKey) return;
-    invalidate();
-  }, [spaceId, childrenKey, invalidate]);
-
-  return useMemo(
-    () => ({
-      map: query.data ?? EMPTY_MAP,
-      isLoading: query.isLoading,
-      error:
-        query.error instanceof Error
-          ? query.error
-          : query.error
-            ? new Error(String(query.error))
-            : null,
-    }),
-    [query.data, query.isLoading, query.error]
+  return new Map(
+    spaceIds.map((id, i) => [
+      id,
+      {
+        failed: results[i].isError && !results[i].data,
+        loading: results[i].isPending,
+        retry: () => void results[i].refetch(),
+      },
+    ])
   );
 }
 
@@ -306,4 +340,34 @@ export function useJoinedSpaceInfo(spaceIds: string[]): Map<string, JoinedSpaceI
     }
     return map;
   }, [spaces, key]);
+}
+
+export function useSpaceSummary(spaceId: string) {
+  const queryClient = useQueryClient();
+  const query = useQuery(spaceLevelQuery(getMatrixClientOrNull(), queryClient, spaceId));
+  const isJoined = useSpaceGraph().some((s) => s.spaceId === spaceId);
+  const details = useRoomDetails(isJoined ? spaceId : null);
+  const cached = findCachedSummary(queryClient, spaceId);
+
+  let summary = cached;
+  if (details) {
+    summary = {
+      ...cached,
+      room_id: spaceId,
+      name: details.name ?? cached?.name,
+      avatar_url: details.avatarUrl ?? cached?.avatar_url,
+      topic: details.topic ?? cached?.topic,
+      canonical_alias: details.canonicalAlias ?? cached?.canonical_alias,
+      num_joined_members: details.memberCount,
+      room_type: 'm.space',
+    };
+  } else if (!summary && query.data?.size) {
+    summary = { room_id: spaceId, num_joined_members: 0, room_type: 'm.space' };
+  }
+  return {
+    summary,
+    memberCount: cached?.num_joined_members ?? details?.memberCount ?? 0,
+    isLoading: query.isLoading,
+    error: query.error,
+  };
 }

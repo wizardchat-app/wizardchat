@@ -108,6 +108,7 @@ export function DataSync({ client }: { client: WizardClient }) {
         )
       ),
       client.watchStateChanges(({ roomId, eventType }) => {
+        if (eventType === 'm.space.child' || eventType === 'm.space.parent') refreshGraph();
         for (const queryKey of staleQueries(roomId, eventType))
           void queryClient.invalidateQueries({ queryKey });
         if (/^(im\.ponies\.room_emotes|m\.room\.image_pack|m\.space\.parent)$/.test(eventType))

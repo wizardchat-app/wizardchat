@@ -4,7 +4,18 @@ use std::{
 };
 
 use matrix_sdk::{
-    ruma::{events::StateEventType, room::RoomType, OwnedRoomId, RoomId},
+    ruma::{
+        api::{
+            client::space::{get_hierarchy, SpaceHierarchyRoomsChunk},
+            error::{DeserializationError, IntoHttpError},
+            path_builder::PathBuilder,
+            IncomingResponse, Metadata, OutgoingRequest,
+        },
+        events::StateEventType,
+        exports::http,
+        room::RoomType,
+        OwnedRoomId, RoomId, UInt,
+    },
     Room, RoomState,
 };
 use matrix_sdk_ui::spaces::SpaceService;
@@ -65,6 +76,98 @@ pub struct SpaceHierarchy {
 
 const HIERARCHY_PAGE_LIMIT: u32 = 100;
 const HIERARCHY_MAX_PAGES: usize = 50;
+
+// SDK workaround: Synapse omits `num_joined_members` for just-created rooms, which fails ruma's whole response
+#[derive(Clone, Debug)]
+struct HierarchyRequest(get_hierarchy::v1::Request);
+
+#[derive(Debug)]
+struct HierarchyResponse(get_hierarchy::v1::Response);
+
+impl Metadata for HierarchyRequest {
+    const METHOD: http::Method = get_hierarchy::v1::Request::METHOD;
+    const RATE_LIMITED: bool = get_hierarchy::v1::Request::RATE_LIMITED;
+    type Authentication = <get_hierarchy::v1::Request as Metadata>::Authentication;
+    type PathBuilder = <get_hierarchy::v1::Request as Metadata>::PathBuilder;
+    const PATH_BUILDER: Self::PathBuilder = get_hierarchy::v1::Request::PATH_BUILDER;
+}
+
+impl OutgoingRequest for HierarchyRequest {
+    type Body = <get_hierarchy::v1::Request as OutgoingRequest>::Body;
+    type EndpointError = <get_hierarchy::v1::Request as OutgoingRequest>::EndpointError;
+    type IncomingResponse = HierarchyResponse;
+
+    fn try_into_http_request_inner(
+        self,
+        base_url: &str,
+        path_builder_input: <Self::PathBuilder as PathBuilder>::Input<'_>,
+    ) -> Result<http::Request<Self::Body>, IntoHttpError> {
+        self.0
+            .try_into_http_request_inner(base_url, path_builder_input)
+    }
+}
+
+impl IncomingResponse for HierarchyResponse {
+    type EndpointError = <get_hierarchy::v1::Request as OutgoingRequest>::EndpointError;
+
+    fn try_from_http_response_inner(
+        response: http::Response<&[u8]>,
+    ) -> Result<Self, DeserializationError> {
+        let (parts, body) = response.into_parts();
+        let mut body: serde_json::Value = serde_json::from_slice(body)?;
+        let rooms = body.get_mut("rooms").and_then(|r| r.as_array_mut());
+        for room in rooms.into_iter().flatten() {
+            if let Some(room) = room.as_object_mut() {
+                room.entry("num_joined_members").or_insert(0.into());
+            }
+        }
+        let body = serde_json::to_vec(&body)?;
+        get_hierarchy::v1::Response::try_from_http_response_inner(http::Response::from_parts(
+            parts, &body,
+        ))
+        .map(Self)
+    }
+}
+
+fn parse_room_id(id: &str) -> Result<OwnedRoomId> {
+    RoomId::parse(id).map_err(|e| Error::InvalidId(e.to_string()))
+}
+
+fn is_refused(error: &Error) -> bool {
+    matches!(error, Error::Matrix { errcode, .. } if errcode != "M_LIMIT_EXCEEDED")
+}
+
+fn linked_ids(chunk: &SpaceHierarchyRoomsChunk) -> Vec<OwnedRoomId> {
+    chunk
+        .children_state
+        .iter()
+        .filter_map(|raw| raw.get_field::<OwnedRoomId>("state_key").ok().flatten())
+        .collect()
+}
+
+fn level_is_loaded(space_id: &RoomId, chunks: &[SpaceHierarchyRoomsChunk]) -> bool {
+    let loaded: HashSet<&RoomId> = chunks.iter().map(|c| &*c.summary.room_id).collect();
+    chunks
+        .iter()
+        .find(|c| c.summary.room_id == space_id)
+        .is_some_and(|space| linked_ids(space).iter().all(|id| loaded.contains(&**id)))
+}
+
+fn nested_level(
+    space_id: &RoomId,
+    chunks: Vec<SpaceHierarchyRoomsChunk>,
+) -> Option<Vec<SpaceHierarchyRoomsChunk>> {
+    let mut by_id: HashMap<OwnedRoomId, SpaceHierarchyRoomsChunk> = chunks
+        .into_iter()
+        .map(|c| (c.summary.room_id.clone(), c))
+        .collect();
+    let space = by_id.remove(space_id)?;
+    let children: Vec<_> = linked_ids(&space)
+        .iter()
+        .filter_map(|id| by_id.remove(id))
+        .collect();
+    Some(std::iter::once(space).chain(children).collect())
+}
 
 impl WizardClient {
     pub(crate) async fn space_service(&self) -> Arc<SpaceService> {
@@ -235,32 +338,78 @@ impl WizardClient {
     /// One level of a space's hierarchy, page by page. A failed page ends it with what was
     /// loaded so far; it's an error only when nothing could be loaded.
     pub async fn space_hierarchy(&self, space_id: &str) -> Result<SpaceHierarchy> {
-        use matrix_sdk::ruma::{api::client::space::get_hierarchy, UInt};
-        let space_id = RoomId::parse(space_id).map_err(|e| Error::InvalidId(e.to_string()))?;
+        let space_id = parse_room_id(space_id)?;
+        let (chunks, complete) = self.hierarchy_chunks(&space_id, 1, |_| false).await?;
+        Ok(self.hierarchy_level(&space_id, chunks, complete))
+    }
+
+    /// Servers refuse a space none of their users has joined unless it is asked for through a
+    /// space they know, so this goes up the parents until one works.
+    pub async fn nested_space_hierarchy(
+        &self,
+        space_id: &str,
+        parents: &[String],
+    ) -> Result<SpaceHierarchy> {
+        let refused = match self.space_hierarchy(space_id).await {
+            Err(error) if is_refused(&error) => error,
+            result => return result,
+        };
+        let space_id = parse_room_id(space_id)?;
+        for (parent, depth) in parents.iter().rev().zip(2u32..) {
+            let Ok(parent) = parse_room_id(parent) else {
+                continue;
+            };
+            let loaded = self
+                .hierarchy_chunks(&parent, depth, |chunks| level_is_loaded(&space_id, chunks))
+                .await;
+            let Ok((chunks, complete)) = loaded else {
+                continue;
+            };
+            let complete = complete || level_is_loaded(&space_id, &chunks);
+            if let Some(level) = nested_level(&space_id, chunks) {
+                return Ok(self.hierarchy_level(&space_id, level, complete));
+            }
+        }
+        Err(refused)
+    }
+
+    async fn hierarchy_chunks(
+        &self,
+        space_id: &RoomId,
+        max_depth: u32,
+        done: impl Fn(&[SpaceHierarchyRoomsChunk]) -> bool,
+    ) -> Result<(Vec<SpaceHierarchyRoomsChunk>, bool)> {
         let mut chunks = Vec::new();
         let mut from = None;
-        let mut complete = true;
         for _ in 0..HIERARCHY_MAX_PAGES {
-            let mut request = get_hierarchy::v1::Request::new(space_id.clone());
+            let mut request = get_hierarchy::v1::Request::new(space_id.to_owned());
             request.limit = Some(UInt::from(HIERARCHY_PAGE_LIMIT));
-            request.max_depth = Some(UInt::from(1u32));
+            request.max_depth = Some(UInt::from(max_depth));
             request.from = from.take();
-            match self.sdk().send(request).await {
-                Ok(response) => {
+            match self.sdk().send(HierarchyRequest(request)).await {
+                Ok(HierarchyResponse(response)) => {
                     chunks.extend(response.rooms);
                     match response.next_batch {
-                        Some(next) => from = Some(next),
-                        None => break,
+                        Some(next) if !done(&chunks) => from = Some(next),
+                        _ => break,
                     }
                 }
                 Err(error) if chunks.is_empty() => return Err(error.into()),
                 Err(error) => {
                     tracing::warn!("space hierarchy truncated: {error}");
-                    complete = false;
-                    break;
+                    return Ok((chunks, false));
                 }
             }
         }
+        Ok((chunks, true))
+    }
+
+    fn hierarchy_level(
+        &self,
+        space_id: &RoomId,
+        chunks: Vec<SpaceHierarchyRoomsChunk>,
+        complete: bool,
+    ) -> SpaceHierarchy {
         let mut links: HashMap<String, (Vec<String>, bool)> = HashMap::new();
         for chunk in &chunks {
             for raw in &chunk.children_state {
@@ -312,11 +461,22 @@ impl WizardClient {
                     .filter(|n| !n.is_empty())
                     .or_else(|| local.as_ref().and_then(crate::rooms::room_name))
                     .unwrap_or_default(),
-                topic: summary.topic.clone(),
-                avatar_url: summary.avatar_url.as_ref().map(ToString::to_string),
+                topic: summary
+                    .topic
+                    .clone()
+                    .or_else(|| local.as_ref().and_then(|r| r.topic())),
+                avatar_url: summary
+                    .avatar_url
+                    .clone()
+                    .or_else(|| local.as_ref().and_then(|r| r.avatar_url()))
+                    .map(|url| url.to_string()),
                 canonical_alias: summary.canonical_alias.as_ref().map(ToString::to_string),
-                member_count: summary.num_joined_members.into(),
-                is_space: summary.room_type == Some(RoomType::Space),
+                member_count: match summary.num_joined_members.into() {
+                    0 => local.as_ref().map_or(0, |r| r.joined_members_count()),
+                    count => count,
+                },
+                is_space: summary.room_type == Some(RoomType::Space)
+                    || local.as_ref().is_some_and(|r| r.is_space()),
                 joined: state == Some(RoomState::Joined),
                 invited: state == Some(RoomState::Invited),
                 knocked: state == Some(RoomState::Knocked),
@@ -332,11 +492,11 @@ impl WizardClient {
                 children.push(child);
             }
         }
-        Ok(SpaceHierarchy {
+        SpaceHierarchy {
             space,
             children,
             complete,
-        })
+        }
     }
 }
 
@@ -675,5 +835,83 @@ mod order_tests {
         let keys: Vec<_> = updates.iter().map(|(id, _)| id.as_str()).collect();
         assert_eq!(keys, ["b", "a", "c"]);
         assert!(updates.windows(2).all(|w| w[0].1 < w[1].1));
+    }
+}
+
+#[cfg(test)]
+mod hierarchy_tests {
+    use super::*;
+
+    fn chunk(id: &str, children: &[&str]) -> SpaceHierarchyRoomsChunk {
+        let links: Vec<_> = children
+            .iter()
+            .map(|child| {
+                serde_json::json!({
+                    "type": "m.space.child",
+                    "state_key": child,
+                    "sender": "@a:hs",
+                    "origin_server_ts": 1,
+                    "content": { "via": ["hs"] },
+                })
+            })
+            .collect();
+        serde_json::from_value(serde_json::json!({
+            "room_id": id,
+            "num_joined_members": 1,
+            "guest_can_join": false,
+            "world_readable": false,
+            "join_rule": "public",
+            "children_state": links,
+        }))
+        .unwrap()
+    }
+
+    fn room_ids(chunks: &[SpaceHierarchyRoomsChunk]) -> Vec<&str> {
+        chunks.iter().map(|c| c.summary.room_id.as_str()).collect()
+    }
+
+    #[test]
+    fn a_just_created_room_without_a_member_count_still_loads() {
+        let body = serde_json::json!({
+            "rooms": [{
+                "room_id": "!new:hs",
+                "guest_can_join": false,
+                "world_readable": false,
+                "join_rule": "invite",
+                "children_state": [],
+            }],
+        })
+        .to_string();
+        let reply = || http::Response::new(body.as_bytes());
+        assert!(get_hierarchy::v1::Response::try_from_http_response_inner(reply()).is_err());
+        let HierarchyResponse(page) =
+            HierarchyResponse::try_from_http_response_inner(reply()).unwrap();
+        assert_eq!(room_ids(&page.rooms), ["!new:hs"]);
+        assert_eq!(page.rooms[0].summary.num_joined_members, UInt::from(0u32));
+    }
+
+    #[test]
+    fn nested_level_keeps_the_space_and_its_children_in_order() {
+        let space = RoomId::parse("!sub:hs").unwrap();
+        let chunks = vec![
+            chunk("!top:hs", &["!shared:hs", "!sub:hs"]),
+            chunk("!shared:hs", &[]),
+            chunk("!sub:hs", &["!a:hs", "!private:hs", "!shared:hs"]),
+            chunk("!a:hs", &["!deeper:hs"]),
+        ];
+        assert!(!level_is_loaded(&space, &chunks));
+        let level = nested_level(&space, chunks).unwrap();
+        assert_eq!(room_ids(&level), ["!sub:hs", "!a:hs", "!shared:hs"]);
+        assert!(!level_is_loaded(&space, &level));
+    }
+
+    #[test]
+    fn level_is_loaded_once_every_child_is_there() {
+        let space = RoomId::parse("!sub:hs").unwrap();
+        let mut chunks = vec![chunk("!sub:hs", &["!a:hs"])];
+        assert!(!level_is_loaded(&space, &chunks));
+        chunks.push(chunk("!a:hs", &[]));
+        assert!(level_is_loaded(&space, &chunks));
+        assert!(nested_level(&RoomId::parse("!other:hs").unwrap(), chunks).is_none());
     }
 }

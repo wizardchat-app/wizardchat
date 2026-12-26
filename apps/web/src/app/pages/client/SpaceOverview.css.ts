@@ -20,7 +20,29 @@ export const pageContent = style({
   display: 'flex',
   flexDirection: 'column',
   minHeight: '100%',
-  padding: '24px 150px 24px',
+  paddingBlock: '24px',
+  paddingInline: 'max(16px, min(150px, calc((100% - 700px) / 2)))',
+});
+
+export const backButton = style({
+  position: 'absolute',
+  top: '8px',
+  insetInlineStart: '8px',
+  maxWidth: 'calc(100% - 16px)',
+});
+
+export const backLabel = style({
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+});
+
+export const viewBar = style({
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  paddingBottom: '4px',
+  paddingInlineEnd: '10px',
 });
 
 export const spaceHeader = style({
@@ -95,23 +117,6 @@ export const typeBadge = style([
   { width: '16px', height: '16px', insetInlineEnd: '-5px', bottom: '-5px' },
 ]);
 
-export const roomRow = style({
-  display: 'flex',
-  alignItems: 'center',
-  gap: '8px',
-  padding: '6px 10px',
-  borderRadius: vars.radius.md,
-  backgroundColor: vars.color.bgPrimary,
-  border: `1px solid ${vars.color.border}`,
-  selectors: {
-    '&:hover': {
-      backgroundColor: vars.color.bgHover,
-    },
-  },
-});
-
-export const roomRowClickable = style([roomRow, { cursor: 'pointer' }]);
-
 export const roomRowDivider = style({
   width: '1px',
   height: '20px',
@@ -175,18 +180,6 @@ export const memberCount = style({
   flexShrink: 0,
 });
 
-export const emptyState = style({
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  padding: '6px 10px',
-  borderRadius: vars.radius.md,
-  backgroundColor: vars.color.bgPrimary,
-  border: `1px solid ${vars.color.border}`,
-  color: vars.color.textMuted,
-  fontSize: vars.font.size.sm,
-});
-
 export const noPreviewScreen = style({
   flex: 1,
   display: 'flex',
@@ -210,7 +203,7 @@ const skeletonPulseKeyframes = keyframes({
   '100%': { opacity: 0.6 },
 });
 
-const skeletonPulse = style({
+export const skeletonPulse = style({
   animation: `${skeletonPulseKeyframes} 1.4s ease-in-out infinite`,
 });
 
@@ -268,49 +261,10 @@ export const skeletonSectionRow = style([
     display: 'flex',
     alignItems: 'center',
     gap: '8px',
-    padding: '4px 8px',
+    padding: '4px',
     marginBottom: '6px',
   },
 ]);
-
-export const skeletonSectionChevron = style({
-  width: '18px',
-  height: '18px',
-  borderRadius: vars.radius.sm,
-  backgroundColor: vars.color.bgTertiary,
-  flexShrink: 0,
-});
-
-export const skeletonSectionInfo = style({
-  flex: 1,
-  minWidth: 0,
-  display: 'flex',
-  flexDirection: 'column',
-  gap: '3px',
-});
-
-export const skeletonSectionLine = style({
-  height: '12px',
-  width: '120px',
-  maxWidth: '100%',
-  borderRadius: vars.radius.sm,
-  backgroundColor: vars.color.bgTertiary,
-});
-
-export const skeletonSectionMeta = style({
-  height: '8px',
-  width: '60px',
-  borderRadius: vars.radius.sm,
-  backgroundColor: vars.color.bgTertiary,
-});
-
-export const skeletonSectionBtn = style({
-  width: '28px',
-  height: '28px',
-  borderRadius: vars.radius.sm,
-  backgroundColor: vars.color.bgTertiary,
-  flexShrink: 0,
-});
 
 export const skeletonRoomRow = style([
   skeletonPulse,
@@ -318,10 +272,9 @@ export const skeletonRoomRow = style([
     display: 'flex',
     alignItems: 'center',
     gap: '8px',
-    padding: '6px 10px',
+    paddingBlock: '6px',
+    paddingInline: '32px 10px',
     borderRadius: vars.radius.md,
-    backgroundColor: vars.color.bgPrimary,
-    border: `1px solid ${vars.color.border}`,
   },
 ]);
 
@@ -372,26 +325,36 @@ export const spaceLoadingList = style([
   },
 ]);
 
-export const spaceSection = style([reveal, { marginBottom: '12px' }]);
-
-export const spaceSectionHeader = style({
+export const sectionLabel = style({
   display: 'flex',
   alignItems: 'center',
-  gap: '8px',
-  padding: '6px 10px',
-  borderRadius: vars.radius.sm,
-  cursor: 'pointer',
-  userSelect: 'none',
-  width: '100%',
-  background: 'none',
+  justifyContent: 'space-between',
+  minHeight: '32px',
+  marginTop: '8px',
+  paddingInline: '4px 10px',
+  color: vars.color.textMuted,
+  fontSize: vars.font.size.sm,
+  fontWeight: 600,
+  letterSpacing: '0.02em',
+});
+
+export const sectionLabelButton = style({
+  display: 'flex',
+  alignItems: 'center',
+  gap: '6px',
+  flex: 1,
+  marginInline: '-4px -10px',
+  paddingBlock: '1px',
+  paddingInline: '4px 10px',
   border: 'none',
-  color: vars.color.textPrimary,
-  marginBottom: '2px',
-  selectors: {
-    '&:hover': {
-      backgroundColor: vars.color.bgHover,
-    },
-  },
+  borderRadius: vars.radius.sm,
+  backgroundColor: 'transparent',
+  color: 'inherit',
+  font: 'inherit',
+  letterSpacing: 'inherit',
+  cursor: 'pointer',
+  ':hover': { backgroundColor: vars.color.bgHover, color: vars.color.textPrimary },
+  ':focus-visible': { outline: `1px solid ${vars.color.accent}`, outlineOffset: '-1px' },
 });
 
 export const spaceSectionChevronButton = style({
@@ -446,34 +409,11 @@ export const spaceSectionName = style({
   whiteSpace: 'nowrap',
 });
 
-export const spaceSectionMeta = style({
-  fontSize: vars.font.size.sm,
-  color: vars.color.textMuted,
-  display: 'flex',
-  alignItems: 'center',
-  gap: '3px',
-  marginTop: '1px',
-});
-
 export const spaceSectionActions = style({
   display: 'flex',
   gap: '4px',
   flexShrink: 0,
   alignItems: 'center',
-});
-
-export const spaceSectionRoomsNested = style([
-  reveal,
-  {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '4px',
-    padding: '2px 0 4px',
-  },
-]);
-
-export const spaceSectionRoomItem = style({
-  boxSizing: 'border-box',
 });
 
 export const suggestedBadge = style({
