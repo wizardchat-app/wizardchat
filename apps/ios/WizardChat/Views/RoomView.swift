@@ -1,6 +1,7 @@
 import WizardChatCore
 import SwiftUI
 import CoreImage.CIFilterBuiltins
+import UIKit.UIGestureRecognizerSubclass
 
 struct RoomView: View {
     let room: RoomSummary
@@ -1237,6 +1238,7 @@ struct MessageRow: View {
     @State private var showFailed = false
     @State private var swipe: CGFloat = 0
     @Environment(\.replySwipesLeft) private var replySwipesLeft
+    @Environment(\.messagePressed) private var messagePressed
     private static let replyThreshold: CGFloat = 64
 
     private var scale: CGFloat { prefs.chatScale }
@@ -1322,6 +1324,7 @@ struct MessageRow: View {
                     HStack(alignment: .bottom, spacing: WZ.Space.space3) {
                         forwardedFrame
                             .opacity(entry.isSending && !entry.sendFailed && !entry.showsUpload ? 0.5 : 1)
+                            .scaleEffect(messagePressed ? 1.05 : 1)
                         if entry.sendFailed {
                             Button { showFailed = true } label: {
                                 Image("ph-warning-circle-regular")
@@ -1703,19 +1706,39 @@ private struct MediaWidthStack: Layout {
     }
 }
 
+private extension EnvironmentValues {
+    @Entry var messagePressed = false
+}
+
+private final class MenuPressRecognizer: UILongPressGestureRecognizer {
+    var onPress: (Bool) -> Void = { _ in }
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        super.touchesBegan(touches, with: event)
+        onPress(true)
+    }
+
+    override func reset() {
+        super.reset()
+        onPress(false)
+    }
+}
+
 private struct MenuPressGesture: UIGestureRecognizerRepresentable {
+    let onPress: (Bool) -> Void
     let action: (MessageMenuDrag) -> Void
 
     func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
 
-    func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
-        let press = UILongPressGestureRecognizer()
+    func makeUIGestureRecognizer(context: Context) -> MenuPressRecognizer {
+        let press = MenuPressRecognizer()
+        press.onPress = onPress
         press.minimumPressDuration = 0.35
         press.delegate = context.coordinator
         return press
     }
 
-    func handleUIGestureRecognizerAction(_ recognizer: UILongPressGestureRecognizer, context: Context) {
+    func handleUIGestureRecognizerAction(_ recognizer: MenuPressRecognizer, context: Context) {
         let coordinator = context.coordinator
         let point = recognizer.location(in: nil)
         switch recognizer.state {
@@ -1810,19 +1833,25 @@ private struct MessageContextMenu: ViewModifier {
     @State private var frame = FrameBox()
     @State private var tileFrames = GalleryTileFrames()
     @State private var linkFrames = LinkFrames()
+    @State private var pressed = false
 
     func body(content: Content) -> some View {
         if entry.isContent && entry.allowsActions {
             content
+                .environment(\.messagePressed, pressed)
                 .environment(\.linkFrames, linkFrames)
                 .environment(\.galleryTileFrames, entry.galleryItems.count >= 2 ? tileFrames : nil)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [frame] in frame.value = $0 }
-                .gesture(MenuPressGesture { [frame, tileFrames, linkFrames] drag in
+                .gesture(MenuPressGesture { down in
+                    // The delay keeps taps and scrolling from growing the message
+                    withAnimation(.easeOut(duration: WZ.MotionDuration.normal).delay(down ? WZ.MotionDuration.fast : 0)) { pressed = down }
+                } action: { [frame, tileFrames, linkFrames] drag in
                     let target = tileFrames.entry(at: drag.start, in: entry.galleryItems) ?? entry
                     actions.openMenu(target, frame.value, drag, linkFrames.link(at: drag.start))
                 })
+                .zIndex(pressed ? 1 : 0)
         } else {
             content
         }

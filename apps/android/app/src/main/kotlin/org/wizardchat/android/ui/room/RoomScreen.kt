@@ -105,6 +105,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -1395,6 +1396,14 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
     val canSwipe = actions != null && entry.canBeRepliedTo && entry.itemKey != null
     val swipesLeft = org.wizardchat.android.ui.home.LocalReplySwipesLeft.current
     var crossed by remember { mutableStateOf(false) }
+    var touched by remember { mutableStateOf(false) }
+    val pressed = touched || showMenu
+    // The delay keeps taps and scrolling from growing the message
+    val growth = animateFloatAsState(
+        if (pressed) 1.05f else 1f,
+        tween(WZ.MotionDuration.normal, delayMillis = if (pressed) WZ.MotionDuration.fast else 0),
+        label = "growth",
+    )
 
     CompositionLocalProvider(
         LocalMessageLongPress provides longPress,
@@ -1445,6 +1454,20 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
                             Modifier
                         },
                     )
+                    .pointerInput(longPress != null) {
+                        if (longPress == null) return@pointerInput
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                            touched = true
+                            try {
+                                do {
+                                    val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
+                                } while (change?.pressed == true && (change.position - down.position).getDistance() <= viewConfiguration.touchSlop)
+                            } finally {
+                                touched = false
+                            }
+                        }
+                    }
                     .combinedClickable(
                         interactionSource = null,
                         indication = null,
@@ -1528,7 +1551,16 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
                         }
                         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3)) {
                             val sending = entry.isSending && !entry.sendFailed
-                            Box(Modifier.weight(1f, fill = false).alpha(if (sending && !entry.showsUpload) 0.5f else 1f), contentAlignment = Alignment.Center) {
+                            Box(
+                                Modifier
+                                    .weight(1f, fill = false)
+                                    .graphicsLayer {
+                                        scaleX = growth.value
+                                        scaleY = growth.value
+                                    }
+                                    .alpha(if (sending && !entry.showsUpload) 0.5f else 1f),
+                                contentAlignment = Alignment.Center,
+                            ) {
                                 ForwardedFrame(entry.isForwarded && entry.allowsActions) {
                                     MessageContent(entry, actions, isPrivateRoom, isText)
                                 }
