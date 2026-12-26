@@ -1,8 +1,16 @@
 package org.wizardchat.android.ui
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.ScrollableState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.util.lerp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -85,7 +93,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FloatingActionButton
 
 /** Room the floating tab bar (and call bar) takes at the bottom */
 val LocalBottomBarInset = compositionLocalOf { 0.dp }
@@ -135,14 +143,39 @@ fun WizardTopBar(
 }
 
 @Composable
-fun NewFab(label: String, onClick: () -> Unit) {
-    ExtendedFloatingActionButton(
+fun NewFab(label: String, scroll: ScrollableState, onClick: () -> Unit) {
+    val expanded by remember(scroll) {
+        // Hitting the end of a list also counts as scrolling back.
+        derivedStateOf { !scroll.canScrollBackward || (!scroll.lastScrolledForward && scroll.canScrollForward) }
+    }
+    val spread by animateFloatAsState(if (expanded) 1f else 0f, spring(stiffness = Spring.StiffnessMediumLow))
+    FloatingActionButton(
         onClick = onClick,
+        modifier = Modifier.semantics { contentDescription = label },
         containerColor = theme.accent,
         contentColor = theme.textOnAccent,
-        icon = { PhIcon("plus", PhWeight.bold, size = WZ.SizeIcon.md) },
-        text = { Text(label, style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold)) },
-    )
+    ) {
+        Layout({
+            PhIcon("plus", PhWeight.bold, size = WZ.SizeIcon.md)
+            Text(
+                label,
+                Modifier.clearAndSetSemantics {}.graphicsLayer { alpha = spread },
+                style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold),
+                maxLines = 1,
+            )
+        }) { (iconItem, textItem), _ ->
+            val icon = iconItem.measure(Constraints())
+            val text = textItem.measure(Constraints())
+            val small = 56.dp.roundToPx()
+            val start = 16.dp.roundToPx()
+            val textStart = start + icon.width + 12.dp.roundToPx()
+            layout(lerp(small, textStart + text.width + 20.dp.roundToPx(), spread), small) {
+                val iconStart = lerp((small - icon.width) / 2, start, spread)
+                icon.placeRelative(iconStart, (small - icon.height) / 2)
+                text.placeRelative(textStart + iconStart - start, (small - text.height) / 2)
+            }
+        }
+    }
 }
 
 /** An icon button for top bars and toolbars */

@@ -323,7 +323,7 @@ fun RoomListScreen(
                         Modifier.align(Alignment.BottomEnd)
                             .padding(end = WZ.Space.space6, bottom = LocalBottomBarInset.current + WZ.Space.space6),
                     ) {
-                        NewFab(tr("nav.new")) { menuOpen = true }
+                        NewFab(tr("nav.new"), listState) { menuOpen = true }
                         WizardMenu(menuOpen, { menuOpen = false }, newItems)
                     }
                 }

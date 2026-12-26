@@ -164,7 +164,7 @@ fun SpacesScreen(roomList: RoomListModel, onCreateSpace: () -> Unit, onExplore: 
             Modifier.align(Alignment.BottomEnd)
                 .padding(end = WZ.Space.space6, bottom = LocalBottomBarInset.current + WZ.Space.space6),
         ) {
-            NewFab(tr("space.chooseCreateJoin"), onCreateSpace)
+            NewFab(tr("space.chooseCreateJoin"), gridState, onCreateSpace)
         }
         }
     }
