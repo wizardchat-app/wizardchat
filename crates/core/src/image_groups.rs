@@ -752,7 +752,7 @@ pub(crate) fn reaction_targets(mine: &[bool]) -> Vec<usize> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::{content::ReplyPreview, persona::PersonaView, timeline::ThreadSummaryView};
 
@@ -783,7 +783,7 @@ mod tests {
         }
     }
 
-    fn event(id: &str, sender: &str, ts: u64, content: EntryContent) -> TimelineEntry {
+    pub(crate) fn event(id: &str, sender: &str, ts: u64, content: EntryContent) -> TimelineEntry {
         TimelineEntry::Event {
             id: id.into(),
             item_key: format!("$${id}"),

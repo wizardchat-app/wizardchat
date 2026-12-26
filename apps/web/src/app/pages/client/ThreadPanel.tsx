@@ -148,7 +148,7 @@ export function ThreadPanel({
   }, [firstShown, allItems, start]);
   const rootItem = allItems.find((item) => item.event.eventId === rootId);
   const title = rootItem?.event.threadTitle;
-  const loadedReplies = allItems.length - (rootItem ? 1 : 0);
+  const loadedReplies = allItems.filter((item) => item !== rootItem && !item.isRedacted).length;
   const replyCount = Math.max(loadedReplies, rootItem?.event.thread?.replies ?? 0);
   const olderMissing = hiddenOlder > 0 || !atStart;
 

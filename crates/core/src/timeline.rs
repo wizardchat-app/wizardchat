@@ -29,7 +29,9 @@ use serde::Serialize;
 
 use crate::{
     content::{content_with_fallback, reply_preview, EntryContent, ReplyPreview},
+    deleted_replies::{DeletedInThread, DeletedReplies},
     image_groups::{self, ImageGroup, MemberSummary, RowKey, TimelineDisplay},
+    live_timeline::{self, LiveTimeline},
     persona::{persona_in, PersonaView},
     room_admin::FORWARDED_KEY,
     Error, ListDiff, Result, WizardClient,
@@ -266,6 +268,10 @@ async fn load_outside_personas(
             .and_then(|raw| persona_in(raw.get("content")));
         known.insert(id, persona);
     }
+}
+
+fn is_deleted(event: &EventTimelineItem) -> bool {
+    matches!(event.content(), TimelineItemContent::MsgLike(m) if matches!(m.kind, MsgLikeKind::Redacted))
 }
 
 fn local_body(event: &EventTimelineItem) -> Option<&str> {
@@ -678,7 +684,7 @@ const RECEIPT_CHECKS: usize = 50;
 
 /// A live timeline of one room. Keep it alive as long as the room is shown.
 pub struct RoomTimeline {
-    timeline: Arc<Timeline>,
+    timeline: Arc<LiveTimeline>,
     focused: Arc<tokio::sync::watch::Sender<Option<Arc<Timeline>>>>,
     paginating: Arc<tokio::sync::Mutex<()>>,
     own_user: Option<OwnedUserId>,
@@ -729,7 +735,7 @@ const PREFETCHING_THREADS: usize = 3;
 struct CachedThread {
     room_id: OwnedRoomId,
     root: OwnedEventId,
-    timeline: Arc<Timeline>,
+    timeline: Arc<LiveTimeline>,
     paginating: Arc<tokio::sync::Mutex<()>>,
 }
 
@@ -752,7 +758,7 @@ impl ThreadTimelines {
         &self,
         room_id: &RoomId,
         root: &EventId,
-    ) -> Option<(Arc<Timeline>, Arc<tokio::sync::Mutex<()>>)> {
+    ) -> Option<(Arc<LiveTimeline>, Arc<tokio::sync::Mutex<()>>)> {
         let mut recent = self.recent.lock().unwrap();
         let index = recent
             .iter()
@@ -768,14 +774,14 @@ impl ThreadTimelines {
         room_id: &RoomId,
         root: &EventId,
         timeline: Timeline,
-    ) -> (Arc<Timeline>, Arc<tokio::sync::Mutex<()>>) {
+    ) -> (Arc<LiveTimeline>, Arc<tokio::sync::Mutex<()>>) {
         if let Some(found) = self.get(room_id, root) {
             return found;
         }
         let cached = CachedThread {
             room_id: room_id.to_owned(),
             root: root.to_owned(),
-            timeline: Arc::new(timeline),
+            timeline: Arc::new(LiveTimeline::new(timeline)),
             paginating: Arc::default(),
         };
         let found = (cached.timeline.clone(), cached.paginating.clone());
@@ -841,7 +847,7 @@ impl WizardClient {
                 };
                 let mut timeline = self.room_timeline(live, true);
                 if let Some(marker) = marker {
-                    let loaded = has_event(&timeline.timeline, &marker).await;
+                    let loaded = has_event(&*timeline.timeline.get().await, &marker).await;
                     if !loaded {
                         let focused =
                             build_timeline(&room, event_focus(marker.clone(), UNREAD_CONTEXT))
@@ -850,10 +856,12 @@ impl WizardClient {
                                 .map(Arc::new);
                         timeline.focused.send_replace(focused);
                     }
-                    let mut start = unread_start(&timeline.shown(), &marker).await;
+                    let mut start = unread_start(&*timeline.shown().await, &marker).await;
                     if !loaded {
                         let start = start.get_or_insert_default();
-                        start.more = !same_end(&timeline.shown(), &timeline.timeline).await;
+                        start.more =
+                            !same_end(&*timeline.shown().await, &*timeline.timeline.get().await)
+                                .await;
                         if start.more {
                             start.count = start
                                 .count
@@ -876,7 +884,7 @@ impl WizardClient {
 
     fn room_timeline(&self, timeline: Timeline, groupable: bool) -> RoomTimeline {
         RoomTimeline {
-            timeline: Arc::new(timeline),
+            timeline: Arc::new(LiveTimeline::new(timeline)),
             focused: Arc::new(tokio::sync::watch::Sender::new(None)),
             paginating: Arc::default(),
             own_user: self.sdk().user_id().map(ToOwned::to_owned),
@@ -1044,7 +1052,7 @@ async fn read_up_to(room: &matrix_sdk::Room) -> Result<Option<OwnedEventId>> {
     Ok(latest.map(|(event_id, _)| event_id))
 }
 
-async fn event_count(timeline: &Timeline) -> usize {
+pub(crate) async fn event_count(timeline: &Timeline) -> usize {
     timeline
         .items()
         .await
@@ -1147,7 +1155,10 @@ async fn unread_after(room: &matrix_sdk::Room, marker: &EventId) -> bool {
         .unwrap_or(true)
 }
 
-async fn build_timeline(room: &matrix_sdk::Room, focus: TimelineFocus) -> Result<Timeline> {
+pub(crate) async fn build_timeline(
+    room: &matrix_sdk::Room,
+    focus: TimelineFocus,
+) -> Result<Timeline> {
     let prefix = matches!(focus, TimelineFocus::Event { .. }).then(|| "focused-".to_owned());
     let builder = room.timeline_builder().with_focus(focus);
     let builder = match prefix {
@@ -1539,13 +1550,26 @@ pub struct MentionsInput {
 
 impl RoomTimeline {
     /// Streams the timeline as diffs, starting with a `Reset` of the current items.
-    pub async fn watch(&self, on_update: impl FnMut(Vec<ListDiff<TimelineEntry>>)) {
-        self.stream(&self.timeline, on_update).await;
+    pub async fn watch(&self, mut on_update: impl FnMut(Vec<ListDiff<TimelineEntry>>)) {
+        self.watch_shown(|update| on_update(update.diffs)).await;
     }
 
-    pub async fn watch_shown(&self, mut on_update: impl FnMut(ShownUpdate)) {
+    pub async fn watch_shown(&self, on_update: impl FnMut(ShownUpdate)) {
+        use futures_util::future::select;
+        let showing = std::pin::pin!(self.show(on_update));
+        match &self.thread_root {
+            Some(root) => {
+                let keeping_up = std::pin::pin!(self.timeline.keep_up(root, &self.paginating));
+                select(showing, keeping_up).await;
+            }
+            None => showing.await,
+        }
+    }
+
+    async fn show(&self, mut on_update: impl FnMut(ShownUpdate)) {
         use futures_util::future::{select, Either};
         let mut changes = self.focused.subscribe();
+        let mut replaced = self.timeline.changes();
         let mut first = true;
         let first_unread = self
             .unread
@@ -1554,7 +1578,10 @@ impl RoomTimeline {
         loop {
             let focused = changes.borrow_and_update().clone();
             let live = focused.is_none();
-            let timeline = focused.unwrap_or_else(|| self.timeline.clone());
+            let timeline = match focused {
+                Some(focused) => focused,
+                None => live_timeline::next(&mut replaced).await,
+            };
             let mut open = first;
             first = false;
             let streaming = std::pin::pin!(self.stream(&timeline, |diffs| {
@@ -1570,18 +1597,20 @@ impl RoomTimeline {
                 })
             }));
             let changed = std::pin::pin!(changes.changed());
-            let outcome = select(streaming, changed).await;
-            if !matches!(outcome, Either::Right((Ok(()), _))) {
+            let replaced = std::pin::pin!(replaced.changed());
+            let outcome = select(streaming, select(changed, replaced)).await;
+            if matches!(outcome, Either::Left(_)) {
                 return;
             }
         }
     }
 
-    fn shown(&self) -> Arc<Timeline> {
-        self.focused
-            .borrow()
-            .clone()
-            .unwrap_or_else(|| self.timeline.clone())
+    async fn shown(&self) -> Arc<Timeline> {
+        let focused = self.focused.borrow().clone();
+        match focused {
+            Some(focused) => focused,
+            None => self.timeline.get().await,
+        }
     }
 
     pub fn go_live(&self) {
@@ -1601,10 +1630,10 @@ impl RoomTimeline {
         };
         if let Some(first) = &start.event_id {
             let first = parse_event_id(first)?;
-            if has_event(&self.shown(), &first).await {
+            if has_event(&*self.shown().await, &first).await {
                 return Ok(start.event_id.clone());
             }
-            if has_event(&self.timeline, &first).await {
+            if has_event(&*self.timeline.get().await, &first).await {
                 self.go_live();
                 return Ok(start.event_id.clone());
             }
@@ -1644,16 +1673,27 @@ impl RoomTimeline {
             .collect();
         echoes.pair(&shown, &mut flat);
         drop(personas);
+        let mut deleted_replies = DeletedReplies::default();
+        if self.groupable {
+            deleted_replies.update(timeline.room(), &shown).await;
+            deleted_replies.hide(&mut flat);
+        }
+        let thread = self.thread_root.as_deref();
+        let mut deleted_in_thread = DeletedInThread::default();
+        if let Some(root) = thread {
+            deleted_in_thread.update(timeline.room(), root, &flat).await;
+        }
+        let view = deleted_in_thread.merged(&flat);
         let mut grouping = self.groupable && display.group_images;
-        let mut rows = self.rows(&flat, &display, grouping, &echoes);
+        let mut rows = self.rows(&view, &display, grouping, &echoes);
         let mut sent: Vec<RowKey> = rows
             .iter()
-            .map(|row| image_groups::key_of(&flat, row))
+            .map(|row| image_groups::key_of(&view, row))
             .collect();
         on_update(vec![ListDiff::Reset {
             values: rows
                 .iter()
-                .map(|row| image_groups::row_entry(&flat, row))
+                .map(|row| image_groups::row_entry(&view, row))
                 .collect(),
         }]);
         pin_mut!(stream);
@@ -1717,6 +1757,14 @@ impl RoomTimeline {
                     }
                     calls = fresh;
                     touched.extend(echoes.pair(&shown, &mut flat));
+                    if self.groupable {
+                        deleted_replies.update(timeline.room(), &shown).await;
+                        touched.extend(deleted_replies.hide(&mut flat));
+                    }
+                    if let Some(root) = thread {
+                        touched
+                            .extend(deleted_in_thread.update(timeline.room(), root, &flat).await);
+                    }
                     let aliased: Vec<String> = touched
                         .iter()
                         .filter_map(|id| echoes.alias(id).cloned())
@@ -1724,20 +1772,21 @@ impl RoomTimeline {
                     touched.extend(aliased);
                 }
             }
-            rows = self.rows(&flat, &display, grouping, &echoes);
+            let view = deleted_in_thread.merged(&flat);
+            rows = self.rows(&view, &display, grouping, &echoes);
             let update = if reset {
                 vec![ListDiff::Reset {
                     values: rows
                         .iter()
-                        .map(|row| image_groups::row_entry(&flat, row))
+                        .map(|row| image_groups::row_entry(&view, row))
                         .collect(),
                 }]
             } else {
-                image_groups::row_diffs(&sent, &flat, &rows, &touched)
+                image_groups::row_diffs(&sent, &view, &rows, &touched)
             };
             sent = rows
                 .iter()
-                .map(|row| image_groups::key_of(&flat, row))
+                .map(|row| image_groups::key_of(&view, row))
                 .collect();
             if !update.is_empty() {
                 on_update(update);
@@ -1816,7 +1865,7 @@ impl RoomTimeline {
             (MAIN_ROUNDS, MAX_MAIN_BATCH.max(events))
         };
         let mut batch = events.max(1);
-        let timeline = self.shown();
+        let timeline = self.shown().await;
         for _ in 0..rounds {
             if timeline.paginate_backwards(batch).await? {
                 return Ok(true);
@@ -1830,14 +1879,15 @@ impl RoomTimeline {
     }
 
     async fn shown_count(&self) -> usize {
-        event_count(&self.shown()).await
+        event_count(&*self.shown().await).await
     }
 
     pub async fn paginate_forward(&self, events: u16) -> Result<bool> {
         let focused = self.focused.borrow().clone();
-        let Some(focused) = focused.or_else(|| self.around_event.then(|| self.timeline.clone()))
-        else {
-            return Ok(true);
+        let focused = match focused {
+            Some(focused) => focused,
+            None if self.around_event => self.timeline.get().await,
+            None => return Ok(true),
         };
         let _paginating = self.paginating.lock().await;
         let before = event_count(&focused).await;
@@ -1866,10 +1916,7 @@ impl RoomTimeline {
         link_preview: Option<crate::LinkPreviewChoice>,
     ) -> Result<()> {
         self.go_live();
-        use matrix_sdk::{
-            room::reply::{EnforceThread, Reply},
-            ruma::events::room::message::{AddMentions, MessageType, ReplyWithinThread},
-        };
+        use matrix_sdk::ruma::events::room::message::MessageType;
         let room = self.timeline.room();
         let (persona, body, html) = crate::personas::outgoing_text(room, body, html).await;
         let (body, html) = (body.as_str(), html.as_deref());
@@ -1897,28 +1944,90 @@ impl RoomTimeline {
         if let Some(input) = mentions {
             content = content.add_mentions(mentions_of(input));
         }
-        let content: RoomMessageEventContent = match reply_to {
-            // Built here rather than with `send_reply`, which can't carry extra fields
-            Some(event_id) => {
-                let reply = Reply {
-                    event_id: parse_event_id(event_id)?,
-                    enforce_thread: if self.thread_root.is_some() {
-                        EnforceThread::Threaded(ReplyWithinThread::Yes)
-                    } else {
-                        EnforceThread::MaybeThreaded
-                    },
-                    add_mentions: AddMentions::Yes,
-                };
-                room.make_reply_event(content, reply)
-                    .await
-                    .map_err(|e| Error::Sdk(e.to_string()))?
-            }
-            None => content.with_relation(None),
-        };
+        let content = self.related(content, reply_to).await?;
         self.timeline
+            .get()
+            .await
             .send_with_extra_content(content.into(), extra)
             .await?;
         Ok(())
+    }
+
+    /// Adds the relation to the thread and the message replied to. Built here rather than with
+    /// `send_reply`, which can't carry extra fields.
+    async fn related(
+        &self,
+        content: RoomMessageEventContentWithoutRelation,
+        reply_to: Option<&str>,
+    ) -> Result<RoomMessageEventContent> {
+        use matrix_sdk::{
+            room::reply::{EnforceThread, Reply},
+            ruma::events::{
+                relation::Thread,
+                room::message::{AddMentions, ReplyWithinThread},
+            },
+        };
+        let Some(event_id) = self.reply_target(reply_to).await? else {
+            let relation = match &self.thread_root {
+                Some(root) => Some(Relation::Thread(Thread::plain(
+                    root.clone(),
+                    self.latest_reply().await.unwrap_or_else(|| root.clone()),
+                ))),
+                None => None,
+            };
+            return Ok(content.with_relation(relation));
+        };
+        let reply = Reply {
+            event_id,
+            enforce_thread: if self.thread_root.is_some() {
+                EnforceThread::Threaded(ReplyWithinThread::Yes)
+            } else {
+                EnforceThread::MaybeThreaded
+            },
+            add_mentions: AddMentions::Yes,
+        };
+        let mut content = self
+            .timeline
+            .room()
+            .make_reply_event(content, reply)
+            .await
+            .map_err(|e| Error::Sdk(e.to_string()))?;
+        // The SDK takes the thread from the message replied to, which may just have been deleted
+        if let (Some(root), Some(Relation::Thread(thread))) =
+            (&self.thread_root, &mut content.relates_to)
+        {
+            thread.event_id = root.clone();
+        }
+        Ok(content)
+    }
+
+    async fn latest_reply(&self) -> Option<OwnedEventId> {
+        let items = self.timeline.get().await.items().await;
+        items
+            .iter()
+            .rev()
+            .filter_map(|item| item.as_event())
+            .filter(|event| !is_deleted(event))
+            .find_map(|event| event.event_id().map(ToOwned::to_owned))
+    }
+
+    /// The message to reply to. In a thread, none once it is deleted: it no longer names its
+    /// thread, so the SDK would start a new one under it.
+    async fn reply_target(&self, reply_to: Option<&str>) -> Result<Option<OwnedEventId>> {
+        let Some(id) = reply_to.map(parse_event_id).transpose()? else {
+            return Ok(None);
+        };
+        if self.thread_root.is_none() || self.thread_root.as_ref() == Some(&id) {
+            return Ok(Some(id));
+        }
+        let Ok(event) = self.timeline.room().load_or_fetch_event(&id, None).await else {
+            return Ok(Some(id));
+        };
+        let deleted = event
+            .raw()
+            .deserialize()
+            .is_ok_and(|event| event.is_redacted());
+        Ok((!deleted).then_some(id))
     }
 
     /// Sends any message-like event content (stickers, edits, custom types) with a local echo.
@@ -1970,7 +2079,11 @@ impl RoomTimeline {
             serde_json::Value::Object(map) => unshadowed(&typed, map),
             _ => None,
         };
-        self.timeline.send_with_extra_content(typed, extra).await?;
+        self.timeline
+            .get()
+            .await
+            .send_with_extra_content(typed, extra)
+            .await?;
         Ok(())
     }
 
@@ -1980,6 +2093,8 @@ impl RoomTimeline {
         let id = parse_item_key(item_key)?;
         let retried = self
             .timeline
+            .get()
+            .await
             .retry_send(&id, SendTarget::Event)
             .await
             .map_err(|e| Error::Sdk(e.to_string()))?;
@@ -2009,7 +2124,7 @@ impl RoomTimeline {
         details.description = description.map(ToOwned::to_owned);
         location.location = Some(details);
         let content = RoomMessageEventContent::new(MessageType::Location(location));
-        self.timeline.send(content.into()).await?;
+        self.timeline.get().await.send(content.into()).await?;
         Ok(())
     }
 
@@ -2039,6 +2154,8 @@ impl RoomTimeline {
             None => None,
         };
         self.timeline
+            .get()
+            .await
             .send_with_extra_content(content.into(), extra)
             .await?;
         Ok(())
@@ -2068,6 +2185,7 @@ impl RoomTimeline {
                 .await;
         }
         self.shown()
+            .await
             .edit(
                 &parse_item_key(item_key)?,
                 EditedContent::RoomMessage(content),
@@ -2127,6 +2245,7 @@ impl RoomTimeline {
                 .await;
         }
         self.shown()
+            .await
             .edit(
                 &parse_item_key(item_key)?,
                 EditedContent::MediaCaption {
@@ -2142,6 +2261,7 @@ impl RoomTimeline {
     /// Deletes (redacts) a message.
     pub async fn redact(&self, item_key: &str, reason: Option<&str>) -> Result<()> {
         self.shown()
+            .await
             .redact(&parse_item_key(item_key)?, reason)
             .await?;
         Ok(())
@@ -2150,6 +2270,7 @@ impl RoomTimeline {
     /// Adds the reaction, or removes it if the user already reacted with it.
     pub async fn toggle_reaction(&self, item_key: &str, key: &str) -> Result<()> {
         self.shown()
+            .await
             .toggle_reaction(&parse_item_key(item_key)?, key)
             .await?;
         Ok(())
@@ -2158,7 +2279,7 @@ impl RoomTimeline {
     /// Toggles a reaction on a group of images: removes the user's own reactions with `key` from
     /// them, or else adds it to the first image.
     pub async fn toggle_group_reaction(&self, item_keys: &[String], key: &str) -> Result<()> {
-        let timeline = self.shown();
+        let timeline = self.shown().await;
         let own = self.own_user.as_ref();
         let items = timeline.items().await;
         let mut ids = Vec::with_capacity(item_keys.len());
@@ -2189,6 +2310,7 @@ impl RoomTimeline {
     /// Fetches the message a reply points at when its preview is `unavailable`.
     pub async fn load_reply_details(&self, event_id: &str) -> Result<()> {
         self.shown()
+            .await
             .fetch_details_for_event(&parse_event_id(event_id)?)
             .await?;
         Ok(())
@@ -2197,6 +2319,8 @@ impl RoomTimeline {
     async fn kept_persona(&self, event_id: &str) -> Option<crate::personas::Outgoing> {
         let item = self
             .timeline
+            .get()
+            .await
             .item_by_event_id(&parse_event_id(event_id).ok()?)
             .await?;
         let original: serde_json::Value = item.original_json()?.deserialize_as_unchecked().ok()?;
@@ -2211,9 +2335,10 @@ impl RoomTimeline {
         html: Option<&str>,
     ) -> crate::spoilers::EditedText {
         let original = match parse_item_key(item_key) {
-            Ok(TimelineEventItemId::EventId(id)) => self.shown().item_by_event_id(&id).await,
+            Ok(TimelineEventItemId::EventId(id)) => self.shown().await.item_by_event_id(&id).await,
             Ok(id) => self
                 .shown()
+                .await
                 .items()
                 .await
                 .iter()
@@ -2236,7 +2361,7 @@ impl RoomTimeline {
         let TimelineEventItemId::EventId(event_id) = parse_item_key(item_key).ok()? else {
             return None;
         };
-        let item = self.shown().item_by_event_id(&event_id).await?;
+        let item = self.shown().await.item_by_event_id(&event_id).await?;
         let original: serde_json::Value = item.original_json()?.deserialize_as_unchecked().ok()?;
         let profile = crate::personas::profile_of(original.get("content")?)?;
         let latest: Option<serde_json::Value> = item
@@ -2434,12 +2559,14 @@ impl RoomTimeline {
                 .get_or_insert_with(Default::default)
                 .extend(outgoing.extra());
         }
-        config.in_reply_to = reply_to.map(parse_event_id).transpose()?;
+        config.in_reply_to = self.reply_target(reply_to).await?;
         let source = AttachmentSource::Data {
             bytes: attachment.bytes,
             filename: attachment.filename,
         };
         self.timeline
+            .get()
+            .await
             .send_attachment(source, mimetype, config)
             .use_send_queue()
             .await?;
@@ -2488,10 +2615,6 @@ impl RoomTimeline {
         reply_to: Option<&str>,
     ) -> Result<()> {
         self.go_live();
-        use matrix_sdk::{
-            room::reply::{EnforceThread, Reply},
-            ruma::events::room::message::{AddMentions, ReplyWithinThread},
-        };
         let mut attachment = attachment;
         let room = self.timeline.room();
         let caption = attachment.caption.clone().filter(|c| !c.trim().is_empty());
@@ -2529,27 +2652,11 @@ impl RoomTimeline {
             serde_json::Value::Object(map) => Some(map),
             _ => None,
         };
-        let content = match reply_to {
-            Some(event_id) => {
-                let reply = Reply {
-                    event_id: parse_event_id(event_id)?,
-                    enforce_thread: if self.thread_root.is_some() {
-                        EnforceThread::Threaded(ReplyWithinThread::Yes)
-                    } else {
-                        EnforceThread::MaybeThreaded
-                    },
-                    add_mentions: AddMentions::Yes,
-                };
-                self.timeline
-                    .room()
-                    .make_reply_event(typed, reply)
-                    .await
-                    .map_err(|e| Error::Sdk(e.to_string()))?
-            }
-            None => typed.with_relation(None),
-        };
+        let content = self.related(typed, reply_to).await?;
         let extra = extra.and_then(|map| unshadowed(&content, map));
         self.timeline
+            .get()
+            .await
             .send_with_extra_content(content.into(), extra)
             .await?;
         Ok(())
@@ -2589,7 +2696,7 @@ impl RoomTimeline {
         block.max_selections = UInt::new(max_selections.max(1)).unwrap_or(UInt::MIN);
         let content =
             UnstablePollStartEventContent::New(NewUnstablePollStartEventContent::new(block));
-        self.timeline.send(content.into()).await?;
+        self.timeline.get().await.send(content.into()).await?;
         Ok(())
     }
 
@@ -2600,7 +2707,7 @@ impl RoomTimeline {
             answer_ids.to_vec(),
             parse_event_id(poll_event_id)?,
         );
-        self.timeline.send(content.into()).await?;
+        self.timeline.get().await.send(content.into()).await?;
         Ok(())
     }
 
@@ -2608,7 +2715,7 @@ impl RoomTimeline {
         use matrix_sdk::ruma::events::poll::unstable_end::UnstablePollEndEventContent;
         let content =
             UnstablePollEndEventContent::new("The poll has ended", parse_event_id(poll_event_id)?);
-        self.timeline.send(content.into()).await?;
+        self.timeline.get().await.send(content.into()).await?;
         Ok(())
     }
 
@@ -2639,11 +2746,22 @@ impl RoomTimeline {
             return mark_room_read(room, private).await;
         };
         use matrix_sdk::ruma::events::receipt::{ReceiptThread, ReceiptType as StoredReceiptType};
-        let latest = self.timeline.items().await.iter().rev().find_map(|item| {
-            item.as_event()
-                .and_then(|event| event.original_json())
-                .and_then(|raw| receiptable(raw, true))
-        });
+        if self.misses_reply(root).await {
+            self.timeline.catch_up(root, &self.paginating).await;
+        }
+        let latest = self
+            .timeline
+            .get()
+            .await
+            .items()
+            .await
+            .iter()
+            .rev()
+            .find_map(|item| {
+                item.as_event()
+                    .and_then(|event| event.original_json())
+                    .and_then(|raw| receiptable(raw, true))
+            });
         let Some(event_id) = latest else {
             return Ok(());
         };
@@ -2666,6 +2784,26 @@ impl RoomTimeline {
             matrix_sdk::sleep::sleep(RECEIPT_CHECK).await;
         }
         Ok(())
+    }
+
+    /// Whether the room has a newer reply than the thread, which would keep it unread
+    async fn misses_reply(&self, root: &EventId) -> bool {
+        use matrix_sdk::serde_helpers::extract_thread_root;
+        let Ok((cache, _handles)) = crate::rooms::room_event_cache(self.timeline.room()).await
+        else {
+            return false;
+        };
+        let newest = cache
+            .rfind_map_event_in_memory_by(|event| {
+                extract_thread_root(event.raw())
+                    .filter(|thread| thread == root)
+                    .and_then(|_| receiptable(event.raw(), true))
+            })
+            .await;
+        match newest {
+            Ok(Some(newest)) => !has_event(&*self.timeline.get().await, &newest).await,
+            _ => false,
+        }
     }
 
     async fn is_receipt_at(

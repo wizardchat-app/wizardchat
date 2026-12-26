@@ -20,6 +20,7 @@ mod calls;
 mod catch_up;
 mod client;
 mod content;
+mod deleted_replies;
 mod diff;
 mod directory;
 mod encryption;
@@ -30,6 +31,7 @@ mod image_groups;
 mod joining;
 mod link_label;
 mod link_previews;
+mod live_timeline;
 pub mod logging;
 #[cfg(not(target_arch = "wasm32"))]
 mod media_stream;

@@ -1,5 +1,5 @@
 //! End-to-end check of timeline behaviour: read markers, sanitising, hidden event types, polls,
-//! locations, pre-uploaded files, image groups, reports and joining an upgraded room.
+//! locations, pre-uploaded files, image groups, deleted thread replies, reports and joining an upgraded room.
 //!
 //!     WZ_SERVER=http://localhost:8008 cargo run -p wizardchat-core --example timeline
 
@@ -13,7 +13,7 @@ use std::time::Duration;
 use serde_json::{json, Value};
 use tokio::sync::oneshot;
 use wizardchat_core::{
-    CreateRoomOptions, EntryContent, RoomTimeline, TimelineDisplay, TimelineEntry,
+    CreateRoomOptions, EntryContent, RoomTimeline, TimelineDisplay, TimelineEntry, TimelineKind,
     UploadedAttachment,
 };
 
@@ -73,6 +73,137 @@ fn rows(expected: &[&[&str]]) -> Vec<Vec<String>> {
         .iter()
         .map(|row| row.iter().map(|s| s.to_string()).collect())
         .collect()
+}
+
+fn text_of(entry: &TimelineEntry) -> Option<(&str, &str, &str)> {
+    match entry {
+        TimelineEntry::Event {
+            event_id: Some(id),
+            item_key,
+            content: EntryContent::Text { body, .. },
+            send_state: None,
+            ..
+        } => Some((id, item_key, body)),
+        _ => None,
+    }
+}
+
+fn deleted(entries: &[TimelineEntry]) -> usize {
+    let is_deleted = |e: &&TimelineEntry| {
+        matches!(
+            e,
+            TimelineEntry::Event {
+                content: EntryContent::Redacted { .. },
+                ..
+            }
+        )
+    };
+    entries.iter().filter(is_deleted).count()
+}
+
+fn labels(entries: &[TimelineEntry]) -> Vec<&str> {
+    entries
+        .iter()
+        .filter_map(|entry| match entry {
+            TimelineEntry::Event {
+                content: EntryContent::Redacted { .. },
+                ..
+            } => Some("deleted"),
+            _ => text_of(entry).map(|(_, _, body)| body),
+        })
+        .collect()
+}
+
+/// A deleted reply loses its relation, so only the local store knows it was in a thread
+async fn check_deleted_thread_replies(
+    alice: &wizardchat_core::WizardClient,
+) -> Result<(), BoxError> {
+    let room_id = alice
+        .create_room_with(CreateRoomOptions {
+            name: "Deleted replies".into(),
+            encrypted: Some(false),
+            ..Default::default()
+        })
+        .await?;
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    for (root, repost) in [("with a repost", true), ("with nothing left", false)] {
+        let main = alice.timeline(&room_id).await?;
+        main.send_text(root, None).await?;
+        let root_id = wait_for(&main, "the root", |entries| {
+            let mut texts = entries.iter().filter_map(text_of);
+            texts.find(|(_, _, b)| *b == root).map(|t| t.0.to_owned())
+        })
+        .await?;
+        drop(main);
+        let kind = TimelineKind::Thread {
+            root_event_id: root_id.clone(),
+        };
+        let thread = alice.timeline_of(&room_id, kind).await?;
+        thread.send_text("first try", None).await?;
+        let key = wait_for(&thread, "the reply", |entries| {
+            let mut texts = entries.iter().filter_map(text_of);
+            texts
+                .find(|(_, _, b)| *b == "first try")
+                .map(|t| t.1.to_owned())
+        })
+        .await?;
+        thread.redact(&key, None).await?;
+        wait_for(&thread, "the deleted reply in its thread", |entries| {
+            (deleted(entries) == 1).then_some(())
+        })
+        .await?;
+        // Until the server's redaction arrives, the store still has the deleted reply's relation
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        if repost {
+            thread.send_text("second try", Some(&key)).await?;
+            let sent = wait_for(&thread, "the repost in the thread", |entries| {
+                let mut texts = entries.iter().filter_map(text_of);
+                texts
+                    .find(|(_, _, b)| *b == "second try")
+                    .map(|t| t.0.to_owned())
+            })
+            .await?;
+            let source = alice.event_source(&room_id, &sent).await?;
+            let relation = &source.original["content"]["m.relates_to"];
+            assert_eq!(relation["event_id"], json!(root_id), "{relation}");
+        }
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        thread.paginate_back(20).await?;
+        let mut expected = vec![root, "deleted"];
+        expected.extend(repost.then_some("second try"));
+        wait_for(&thread, "the deleted reply kept in order", |entries| {
+            (labels(entries) == expected).then_some(())
+        })
+        .await?;
+        let main = alice.timeline(&room_id).await?;
+        let outside = wait_for(&main, "the main timeline", |entries| {
+            let mut texts = entries.iter().filter_map(text_of);
+            texts.any(|(_, _, b)| b == root).then(|| deleted(entries))
+        })
+        .await?;
+        println!("{root}: {outside} deleted replies outside the thread");
+        assert_eq!(outside, 0);
+    }
+    let main = alice.timeline(&room_id).await?;
+    main.send_text("not in a thread", None).await?;
+    for text in ["not in a thread", "with a repost"] {
+        let key = wait_for(&main, "the message", |entries| {
+            let mut texts = entries.iter().filter_map(text_of);
+            texts.find(|(_, _, b)| *b == text).map(|t| t.1.to_owned())
+        })
+        .await?;
+        main.redact(&key, None).await?;
+    }
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    let main = alice.timeline(&room_id).await?;
+    wait_for(
+        &main,
+        "both deleted messages in the main timeline",
+        |entries| (deleted(entries) == 2).then_some(()),
+    )
+    .await?;
+    println!("deleted replies stay in their thread, other deleted messages stay visible");
+    Ok(())
 }
 
 async fn check_image_groups(
@@ -514,6 +645,7 @@ async fn main() -> Result<(), BoxError> {
     assert_eq!(image.caption_html.as_deref(), Some("<strong>look</strong>"));
     println!("pre-uploaded encrypted image with caption, spoiler and blurhash");
 
+    check_deleted_thread_replies(&alice).await?;
     check_image_groups(&alice, &bob, &bob_id).await?;
 
     bob.report_event(&room_id, &latest, Some("test")).await?;

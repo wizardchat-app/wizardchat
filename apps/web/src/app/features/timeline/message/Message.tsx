@@ -488,7 +488,7 @@ export const Message = memo(function Message({
 
   const threadSummary = event.thread;
   const threadBadge = useMemo(() => {
-    if (hideThreadBadge || isRedacted || isUndecryptable) return null;
+    if (hideThreadBadge || isUndecryptable) return null;
     if (!threadSummary || threadSummary.replies === 0) return null;
     const eventId = event.eventId;
     if (!eventId) return null;
@@ -536,16 +536,7 @@ export const Message = memo(function Message({
       previewSenderAvatar,
       previewBody,
     };
-  }, [
-    hideThreadBadge,
-    isRedacted,
-    isUndecryptable,
-    threadSummary,
-    event.eventId,
-    members,
-    threadUnreads,
-    t,
-  ]);
+  }, [hideThreadBadge, isUndecryptable, threadSummary, event.eventId, members, threadUnreads, t]);
 
   const reactionShortcode = (r: { key: string; shortcode?: string | null }) =>
     wrapShortcode(r.shortcode) ??
