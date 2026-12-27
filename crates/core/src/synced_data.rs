@@ -4,7 +4,7 @@
 //! write that carried it (counted per device in `org.wizardchat.device_writes`).
 
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     sync::{Arc, Mutex},
 };
 
@@ -113,13 +113,30 @@ fn gif_favourites(content: &Map<String, Value>) -> Vec<String> {
 }
 
 fn recent_emoji(content: &Map<String, Value>) -> Vec<RecentEmoji> {
+    let mut seen = HashSet::new();
     content
         .get("recent_emoji")
         .and_then(Value::as_array)
         .into_iter()
         .flatten()
         .filter_map(|entry| serde_json::from_value(entry.clone()).ok())
+        .map(with_image_url)
+        .filter(|entry: &RecentEmoji| seen.insert(entry.emoji.clone()))
         .collect()
+}
+
+/// Some clients save a custom emoji as only its image address
+fn with_image_url(entry: RecentEmoji) -> RecentEmoji {
+    if entry.url.is_some() || !entry.emoji.starts_with("mxc://") {
+        return entry;
+    }
+    let name = entry.emoji.rsplit('/').next().unwrap_or_default();
+    RecentEmoji {
+        emoji: format!(":{name}:"),
+        label: Some(name.to_owned()),
+        url: Some(entry.emoji),
+        total: entry.total,
+    }
 }
 
 fn home_order(content: &Map<String, Value>) -> Vec<String> {
@@ -416,5 +433,19 @@ mod tests {
         assert_eq!(list.len(), 2);
         assert_eq!(list[0].label, None);
         assert_eq!(list[1].url.as_deref(), Some("mxc://a/b"));
+    }
+
+    #[test]
+    fn recent_emoji_saved_as_an_image_address_become_images() {
+        let content = map(json!({ "recent_emoji": [
+            { "emoji": "mxc://a/b", "total": 2 },
+            { "emoji": ":b:", "label": "b", "url": "mxc://a/b", "total": 1 },
+        ] }));
+        let list = recent_emoji(&content);
+        assert_eq!(list.len(), 1);
+        assert_eq!(list[0].emoji, ":b:");
+        assert_eq!(list[0].label.as_deref(), Some("b"));
+        assert_eq!(list[0].url.as_deref(), Some("mxc://a/b"));
+        assert_eq!(list[0].total, Some(2));
     }
 }
