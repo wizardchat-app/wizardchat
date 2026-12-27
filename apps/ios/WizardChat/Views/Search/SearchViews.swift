@@ -27,6 +27,13 @@ struct HighlightedText: View {
 }
 
 extension String {
+    /// A message can match the words of a query apart from each other
+    func match(of query: String) -> String {
+        let found = { (part: String) in self.range(of: part, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
+        if found(query) { return query }
+        return query.split(separator: " ").map(String.init).first(where: found) ?? query
+    }
+
     func snippet(around query: String, radius: Int = 60) -> String {
         guard let range = self.range(of: query, options: [.caseInsensitive, .diacriticInsensitive]) else {
             return String(prefix(radius * 2))
@@ -152,6 +159,74 @@ struct RoomSearchView: View {
     }
 }
 
+enum RecentSearches {
+    private static let limit = 8
+
+    private static func key(_ userId: String) -> String { "recentSearches.\(userId)" }
+
+    static func all(_ userId: String?) -> [String] {
+        userId.flatMap { UserDefaults.standard.stringArray(forKey: key($0)) } ?? []
+    }
+
+    static func add(_ query: String, for userId: String?) {
+        let term = query.trimmingCharacters(in: .whitespaces)
+        guard let userId, term.count >= 2 else { return }
+        let others = all(userId).filter { $0.caseInsensitiveCompare(term) != .orderedSame }
+        UserDefaults.standard.set(Array(([term] + others).prefix(limit)), forKey: key(userId))
+    }
+
+    static func forget(_ userId: String) {
+        UserDefaults.standard.removeObject(forKey: key(userId))
+    }
+}
+
+struct RecentSearchesView: View {
+    let userId: String?
+    let onPick: (String) -> Void
+
+    @Environment(\.theme) private var theme
+    @State private var terms: [String]
+
+    init(userId: String?, onPick: @escaping (String) -> Void) {
+        self.userId = userId
+        self.onPick = onPick
+        _terms = State(initialValue: RecentSearches.all(userId))
+    }
+
+    var body: some View {
+        if !terms.isEmpty {
+            List {
+                Section {
+                    ForEach(terms, id: \.self) { term in
+                        Button { onPick(term) } label: {
+                            HStack(spacing: WZ.Space.space5) {
+                                Image("ph-clock-counter-clockwise-regular").foregroundStyle(theme.textMuted)
+                                Text(term).font(.wizard(WZ.FontSize.lg)).foregroundStyle(theme.textPrimary).lineLimit(1)
+                                Spacer()
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                } header: {
+                    HStack {
+                        Text(String(localized: "search.recent"))
+                        Spacer()
+                        Button(String(localized: "common.clear")) {
+                            if let userId { RecentSearches.forget(userId) }
+                            terms = []
+                        }
+                        .font(.wizard(WZ.FontSize.sm))
+                    }
+                }
+                .listRowBackground(theme.groupedRow)
+            }
+            .scrollContentBackground(.hidden)
+            .background(theme.bgPrimary)
+        }
+    }
+}
+
 struct GlobalSearchResults: View {
     @ObservedObject var roomList: RoomListModel
     let query: String
@@ -159,7 +234,7 @@ struct GlobalSearchResults: View {
     @EnvironmentObject private var session: MatrixSession
     @EnvironmentObject private var notifier: MessageNotifier
     @Environment(\.theme) private var theme
-    @State private var messages: [ServerSearchHit] = []
+    @State private var messages: [MessageHit] = []
     @State private var searchingMessages = false
 
     private var prefix: Character? { query.first.flatMap { "#@*".contains($0) ? $0 : nil } }
@@ -199,10 +274,14 @@ struct GlobalSearchResults: View {
             if !rooms.isEmpty {
                 Section(String(localized: "search.global.roomsAndDms")) {
                     ForEach(rooms) { room in
-                        Button { openRoom(room.id, notifier: notifier) } label: { roomRow(room) }
+                        Button {
+                            remember()
+                            openRoom(room.id, notifier: notifier)
+                        } label: { roomRow(room) }
                             .buttonStyle(.plain)
                     }
                 }
+                .listRowBackground(theme.groupedRow)
             }
             if !spaces.isEmpty {
                 Section(String(localized: "room.settings.permissions.groups.spaces")) {
@@ -210,14 +289,19 @@ struct GlobalSearchResults: View {
                         RouteLink(value: Route.space(space.id)) {
                             row(name: space.name, avatarUrl: space.avatarUrl, id: space.id, isSpace: true, initial: true, icon: "ph-squares-four-regular")
                         }
+                        .simultaneousGesture(TapGesture().onEnded { remember() })
                     }
                 }
+                .listRowBackground(theme.groupedRow)
             }
             if prefix == nil && text.count >= 3 {
                 Section {
                     ForEach(messages) { hit in
                         Button {
-                            notifier.eventToFocus = (hit.roomId, hit.eventId)
+                            remember()
+                            notifier.threadToOpen = hit.threadRoot
+                            if hit.threadRoot == nil { notifier.eventToFocus = (hit.roomId, hit.eventId) }
+                            notifier.opensChat = true
                             openRoom(hit.roomId, notifier: notifier)
                         } label: { messageRow(hit) }
                             .buttonStyle(.plain)
@@ -229,9 +313,8 @@ struct GlobalSearchResults: View {
                     }
                 } header: {
                     Text(String(localized: "room.settings.permissions.groups.messages"))
-                } footer: {
-                    Text(String(localized: "search.encryptedRoomsHint"))
                 }
+                .listRowBackground(theme.groupedRow)
             }
             if rooms.isEmpty && spaces.isEmpty && (prefix != nil || text.count < 3) {
                 Text(String(localized: "common.noResults")).font(.wizard(WZ.FontSize.md)).foregroundStyle(theme.textMuted)
@@ -245,11 +328,21 @@ struct GlobalSearchResults: View {
             guard prefix == nil, text.count >= 3 else { messages = []; return }
             try? await Task.sleep(for: .milliseconds(400))
             guard !Task.isCancelled else { return }
+            guard let client = session.client else { return }
             searchingMessages = true
-            messages = await ServerSearch.messages(text, session: session, roomList: roomList)
+            for await found in MessageSearching.results(text, client: client) {
+                messages = found.hits.map { hit in
+                    MessageHit(eventId: hit.eventId, threadRoot: hit.threadRoot, roomId: hit.roomId,
+                               roomName: roomList.room(id: hit.roomId)?.displayName ?? hit.roomName ?? hit.roomId,
+                               body: hit.body, date: Date(timeIntervalSince1970: TimeInterval(hit.timestamp) / 1000))
+                }
+            }
+            guard !Task.isCancelled else { return }
             searchingMessages = false
         }
     }
+
+    private func remember() { RecentSearches.add(query, for: session.userId) }
 
     private func roomRow(_ room: RoomSummary) -> some View {
         row(name: room.displayName, avatarUrl: room.avatarUrl, id: room.avatarId, isSpace: false, initial: !room.isDirect,
@@ -270,14 +363,15 @@ struct GlobalSearchResults: View {
         .contentShape(Rectangle())
     }
 
-    private func messageRow(_ hit: ServerSearchHit) -> some View {
+    private func messageRow(_ hit: MessageHit) -> some View {
         VStack(alignment: .leading, spacing: WZ.Space.space1) {
             HStack {
                 Text(hit.roomName).font(.wizard(WZ.FontSize.sm, .semibold)).foregroundStyle(theme.textMuted)
                 Spacer()
                 Text(hit.date.formatted(date: .abbreviated, time: .omitted)).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.textMuted)
             }
-            HighlightedText(text: hit.body.snippet(around: text), query: text)
+            let match = hit.body.match(of: text)
+            HighlightedText(text: hit.body.snippet(around: match), query: match)
                 .foregroundStyle(theme.textPrimary)
                 .lineLimit(3)
         }
@@ -285,23 +379,24 @@ struct GlobalSearchResults: View {
     }
 }
 
-struct ServerSearchHit: Identifiable {
+struct MessageHit: Identifiable {
     var id: String { eventId }
     let eventId: String
+    let threadRoot: String?
     let roomId: String
     let roomName: String
     let body: String
     let date: Date
 }
 
-enum ServerSearch {
-    @MainActor
-    static func messages(_ term: String, session: MatrixSession, roomList: RoomListModel) async -> [ServerSearchHit] {
-        guard let hits = try? await session.client?.searchMessages(term: term) else { return [] }
-        return hits.map { hit in
-            ServerSearchHit(eventId: hit.eventId, roomId: hit.roomId,
-                            roomName: roomList.room(id: hit.roomId)?.displayName ?? hit.roomId,
-                            body: hit.body, date: Date(timeIntervalSince1970: TimeInterval(hit.timestamp) / 1000))
+enum MessageSearching {
+    static func results(_ term: String, client: WizardClient) -> AsyncStream<MessageSearch> {
+        AsyncStream { continuation in
+            let subscription = client.watchMessageSearch(term: term, roomId: nil) { found in
+                continuation.yield(found)
+                if !found.searching { continuation.finish() }
+            }
+            continuation.onTermination = { _ in subscription.cancel() }
         }
     }
 }

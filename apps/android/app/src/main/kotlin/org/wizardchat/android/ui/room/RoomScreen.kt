@@ -441,7 +441,7 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
         timeline.start()
         withTimeoutOrNull(5000) { snapshotFlow { opening }.first { !it } }
         if (notifier.opensAtMention(room.id) || timeline.entries.none { it.shows(eventId) }) timeline.goLive()
-        val found = timeline.loadUntil(eventId)
+        val found = timeline.show(eventId)
         val entry = timeline.entries.firstOrNull { e -> e.eventId == eventId || e.galleryItems.any { it.eventId == eventId } }
         if (!found || entry == null) {
             CopyToast.show(L10n.format("timeline.messageNotFound"))

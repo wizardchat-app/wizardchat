@@ -1,5 +1,8 @@
 package org.wizardchat.android.ui.home
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
 import org.wizardchat.android.ui.ActionSheetHeader
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -90,6 +93,7 @@ import org.wizardchat.android.ui.people.UserPickerMode
 import org.wizardchat.android.ui.people.UserPickerSheet
 import org.wizardchat.android.ui.people.errorText
 import org.wizardchat.android.ui.search.GlobalSearchResults
+import org.wizardchat.android.ui.search.RecentSearches
 import org.wizardchat.android.ui.settings.InterfaceSettingsSheet
 import org.wizardchat.android.ui.settings.SessionsSheet
 import org.wizardchat.android.ui.theme.theme
@@ -120,6 +124,9 @@ fun RoomListScreen(
     val navigator = LocalNavigator.current
     val scope = rememberCoroutineScope()
     var search by remember { mutableStateOf("") }
+    var searchFocused by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
+    val userId = LocalSession.current.userId
     var leaving by remember { mutableStateOf<RoomSummary?>(null) }
     var settingsRoom by remember { mutableStateOf<RoomSummary?>(null) }
     var invitingRoom by remember { mutableStateOf<RoomSummary?>(null) }
@@ -244,7 +251,8 @@ fun RoomListScreen(
                 search,
                 { search = it },
                 tr("nav.searchPlaceholder"),
-                Modifier.padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space2),
+                Modifier.padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space2).onFocusChanged { searchFocused = it.hasFocus },
+                onSearch = { prefs.addRecentSearch(userId, search) },
             )
         }
         Row(Modifier.weight(1f)) {
@@ -331,6 +339,9 @@ fun RoomListScreen(
                 }
                 if (search.isNotBlank()) {
                     GlobalSearchResults(roomList, search.trim(), onOpenRoom = { navigator.openRoom(it) })
+                } else if (searchFocused && prefs.recentSearches(userId).isNotEmpty()) {
+                    BackHandler { focusManager.clearFocus() }
+                    RecentSearches { search = it }
                 } else if (!reordering && !embedded) {
                     Box(
                         Modifier.align(Alignment.BottomEnd)

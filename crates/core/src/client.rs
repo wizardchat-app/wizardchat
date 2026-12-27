@@ -108,6 +108,10 @@ pub struct WizardClient {
     pub(crate) catch_ups: crate::catch_up::CatchUps,
     pub(crate) counted_unreads: crate::rooms::CountedUnreadsByRoom,
     pub(crate) presence_update: Mutex<Option<futures_util::future::AbortHandle>>,
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) message_texts: crate::message_search::MessageTexts,
+    #[cfg(not(target_arch = "wasm32"))]
+    history: Mutex<Option<futures_util::future::AbortHandle>>,
 }
 
 impl WizardClient {
@@ -207,6 +211,10 @@ impl WizardClient {
             catch_ups: Default::default(),
             counted_unreads: Default::default(),
             presence_update: Mutex::default(),
+            #[cfg(not(target_arch = "wasm32"))]
+            message_texts: Default::default(),
+            #[cfg(not(target_arch = "wasm32"))]
+            history: Mutex::default(),
         }
     }
 
@@ -451,6 +459,10 @@ impl WizardClient {
     pub async fn start_sync(&self) -> Result<()> {
         let _open = self.stores.open().await;
         self.built_sync_service().await?.start().await;
+        #[cfg(not(target_arch = "wasm32"))]
+        self.history.lock().unwrap().get_or_insert_with(|| {
+            crate::search_history::start(&self.client, self.message_texts.clone())
+        });
         Ok(())
     }
 
@@ -479,6 +491,13 @@ impl WizardClient {
     }
 
     pub async fn stop_sync(&self) {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            if let Some(history) = self.history.lock().unwrap().take() {
+                history.abort();
+            }
+            self.message_texts.clear();
+        }
         let service = self.sync.lock().unwrap().clone();
         if let Some(service) = service {
             service.stop().await;

@@ -832,7 +832,9 @@ impl WizardClient {
                 return self.thread_timeline(&room, &root_event_id).await;
             }
             TimelineKind::Pinned => TimelineFocus::PinnedEvents,
-            TimelineKind::Event { event_id } => event_focus(parse_event_id(&event_id)?, 40),
+            TimelineKind::Event { event_id } => {
+                event_focus(parse_event_id(&event_id)?, EVENT_CONTEXT)
+            }
             TimelineKind::Unread => {
                 let live = build_timeline(
                     &room,
@@ -1011,6 +1013,7 @@ impl WizardClient {
 }
 
 const UNREAD_CONTEXT: u16 = 60;
+const EVENT_CONTEXT: u16 = 40;
 
 fn event_focus(target: OwnedEventId, num_context_events: u16) -> TimelineFocus {
     TimelineFocus::Event {
@@ -1646,6 +1649,24 @@ impl RoomTimeline {
             self.focused.send_replace(Some(Arc::new(focused)));
         }
         Ok(first.and_then(|start| start.event_id))
+    }
+
+    pub async fn show_event(&self, event_id: &str) -> Result<bool> {
+        let event_id = parse_event_id(event_id)?;
+        if has_event(&*self.shown().await, &event_id).await {
+            return Ok(true);
+        }
+        if has_event(&*self.timeline.get().await, &event_id).await {
+            self.go_live();
+            return Ok(true);
+        }
+        let focus = event_focus(event_id.clone(), EVENT_CONTEXT);
+        let focused = build_timeline(self.timeline.room(), focus).await?;
+        let found = has_event(&focused, &event_id).await;
+        if found {
+            self.focused.send_replace(Some(Arc::new(focused)));
+        }
+        Ok(found)
     }
 
     async fn stream(

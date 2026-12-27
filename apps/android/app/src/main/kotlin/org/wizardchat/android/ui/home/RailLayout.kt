@@ -128,6 +128,7 @@ import org.wizardchat.android.ui.people.MembersScreen
 import org.wizardchat.android.ui.presenceLabel
 import org.wizardchat.android.ui.room.FullScreenDialog
 import org.wizardchat.android.ui.search.GlobalSearchResults
+import org.wizardchat.android.ui.search.RecentSearches
 import org.wizardchat.android.ui.settings.CustomStatusSheet
 import org.wizardchat.android.ui.settings.AccountsEditToggle
 import org.wizardchat.android.ui.settings.AccountsEditor
@@ -913,6 +914,8 @@ private fun RailProfileSheet(onDismiss: () -> Unit, onSettings: (SettingsPageId?
 @Composable
 private fun RailSearch(roomList: RoomListModel, onDismiss: () -> Unit, onOpenRoom: (String) -> Unit) {
     var query by remember { mutableStateOf("") }
+    val prefs = LocalPrefs.current
+    val userId = LocalSession.current.userId
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     FullScreenDialog(onDismiss) {
@@ -923,13 +926,16 @@ private fun RailSearch(roomList: RoomListModel, onDismiss: () -> Unit, onOpenRoo
                 { query = it },
                 tr("nav.searchPlaceholder"),
                 Modifier.padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space2).focusRequester(focus),
+                onSearch = { prefs.addRecentSearch(userId, query) },
             )
             Box(Modifier.weight(1f)) {
                 if (query.isNotBlank()) {
-                    GlobalSearchResults(roomList, query.trim()) {
+                    GlobalSearchResults(roomList, query.trim(), onOpenMessage = onDismiss) {
                         onDismiss()
                         onOpenRoom(it)
                     }
+                } else {
+                    RecentSearches { query = it }
                 }
             }
         }

@@ -35,6 +35,7 @@ mod live_timeline;
 pub mod logging;
 #[cfg(not(target_arch = "wasm32"))]
 mod media_stream;
+mod message_search;
 mod persona;
 mod personas;
 mod profile;
@@ -48,6 +49,8 @@ mod room_links;
 mod room_upgrade;
 mod rooms;
 pub mod rpc;
+#[cfg(not(target_arch = "wasm32"))]
+mod search_history;
 mod sections;
 mod send_recovery;
 mod session;
@@ -100,6 +103,7 @@ pub use link_label::link_label;
 pub use link_previews::LinkPreviewChoice;
 #[cfg(not(target_arch = "wasm32"))]
 pub use media_stream::MediaStream;
+pub use message_search::MessageSearch;
 pub use persona::PersonaView;
 pub use personas::{DraftPersona, PersonaCatalog, PersonaTrigger, RoomPersona, SavedPersona};
 pub use profile::{

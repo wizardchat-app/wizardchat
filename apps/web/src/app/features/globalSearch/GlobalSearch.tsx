@@ -19,6 +19,8 @@ import {
   currentRoomIdAtom,
   exploreOpenAtom,
   globalSearchOpenAtom,
+  openRoomThreadAtom,
+  pendingEventJumpAtom,
   roomMessageSearcherAtom,
   roomSearchAtom,
   settingsOpenAtom,
@@ -26,7 +28,9 @@ import {
 import type { RoomMessageMatch } from '@/app/store/atoms';
 import { mergeHomeAndDmsAtom } from '@/app/store/atoms/settings';
 import { getMatrixClientOrNull } from '@/client/initMatrix';
-import { useRoom, useSpaceGraph } from '@/app/data';
+import { isDesktop } from '@/bridge/desktop';
+import type { MessageSearch, SearchHit } from '@/core/rpc/api.gen';
+import { useAllRooms, useRoom, useSpaceGraph } from '@/app/data';
 import { findParentSpaceId } from '@/util/matrix';
 import { formatRelativeTime } from '@/util/format';
 import { Avatar } from '@/app/components/Avatar';
@@ -45,11 +49,15 @@ const SPACE_LIMIT = 3;
 const MESSAGE_LIMIT = 5;
 const RECENT_LIMIT = 6;
 const SCOPED_LIMIT = 20;
+const FOUND_LIMIT = 20;
+const MIN_SEARCH_LENGTH = 3;
+const SEARCH_DELAY_MS = 300;
 
 type Item =
   | { kind: 'place'; key: string; label: string; icon: ReactNode; run: () => void }
   | { kind: 'room'; key: string; entry: RoomEntry }
   | { kind: 'message'; key: string; match: RoomMessageMatch }
+  | { kind: 'found'; key: string; hit: SearchHit }
   | { kind: 'showAll'; key: string; total: number };
 
 interface Section {
@@ -57,6 +65,7 @@ interface Section {
   title: string;
   items: Item[];
   empty?: string;
+  hint?: string;
 }
 
 const byActivity = (a: RoomEntry, b: RoomEntry) =>
@@ -71,6 +80,33 @@ function rankByName(entries: RoomEntry[], text: string): RoomEntry[] {
       const bStarts = b.name.toLowerCase().startsWith(text);
       return Number(bStarts) - Number(aStarts) || byActivity(a, b);
     });
+}
+
+// A message can match the words of a query apart from each other
+function matchIn(body: string, query: string): string {
+  const lower = body.replace(/\s+/g, ' ').toLowerCase();
+  if (lower.includes(query.toLowerCase())) return query;
+  return query.split(/\s+/).find((word) => lower.includes(word.toLowerCase())) ?? query;
+}
+
+function useMessageSearch(term: string): MessageSearch | null {
+  const client = getMatrixClientOrNull();
+  const [found, setFound] = useState<MessageSearch | null>(null);
+  useEffect(() => {
+    if (!client || term.length < MIN_SEARCH_LENGTH) {
+      setFound(null);
+      return;
+    }
+    let subscription: { cancel: () => void } | null = null;
+    const timer = setTimeout(() => {
+      subscription = client.watchMessageSearch(term, null, setFound);
+    }, SEARCH_DELAY_MS);
+    return () => {
+      clearTimeout(timer);
+      subscription?.cancel();
+    };
+  }, [client, term]);
+  return found;
 }
 
 function snippet(body: string, query: string): string {
@@ -102,12 +138,17 @@ function GlobalSearchPanel({ onClose }: { onClose: () => void }) {
   const graph = useSpaceGraph();
   const currentRoomId = useAtomValue(currentRoomIdAtom);
   const searcher = useAtomValue(roomMessageSearcherAtom);
+  const allRooms = useAllRooms();
+  const setPendingJump = useSetAtom(pendingEventJumpAtom);
+  const openRoomThread = useSetAtom(openRoomThreadAtom);
   const setRoomSearch = useSetAtom(roomSearchAtom);
   const setExploreOpen = useSetAtom(exploreOpenAtom);
   const setSettingsOpen = useSetAtom(settingsOpenAtom);
 
   const [query, setQuery] = useState('');
   const [highlighted, setHighlighted] = useState(0);
+  const searchTerm = /^[#@*]/.test(query.trim()) ? '' : query.trim();
+  const found = useMessageSearch(searchTerm);
   const inputRef = useRef<HTMLInputElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
 
@@ -212,6 +253,7 @@ function GlobalSearchPanel({ onClose }: { onClose: () => void }) {
     }
 
     const result: Section[] = [];
+    const shown = new Set<string>();
     const matchingPlaces = places.filter(
       (p) => p.kind === 'place' && p.label.toLowerCase().includes(text)
     );
@@ -242,6 +284,7 @@ function GlobalSearchPanel({ onClose }: { onClose: () => void }) {
     }
     if (messageRoom) {
       const { matches, total } = messageRoom.find(trimmed, MESSAGE_LIMIT);
+      for (const match of matches) shown.add(match.eventId);
       const items: Item[] = matches.map((match) => ({
         kind: 'message',
         key: `message:${match.eventId}`,
@@ -255,6 +298,18 @@ function GlobalSearchPanel({ onClose }: { onClose: () => void }) {
         empty: t('search.global.noMessages'),
       });
     }
+    if (found) {
+      result.push({
+        key: 'found',
+        title: t('room.settings.permissions.groups.messages'),
+        items: found.hits
+          .filter((hit) => !shown.has(hit.eventId))
+          .slice(0, FOUND_LIMIT)
+          .map((hit) => ({ kind: 'found', key: `found:${hit.eventId}`, hit })),
+        empty: found.searching ? t('common.loading') : t('search.noResults'),
+        hint: isDesktop ? undefined : t('search.encryptedRoomsHint'),
+      });
+    }
     if (result.length === 0) {
       result.push({ key: 'none', title: '', items: [], empty: t('common.noResults') });
     }
@@ -262,6 +317,7 @@ function GlobalSearchPanel({ onClose }: { onClose: () => void }) {
   }, [
     query,
     entries,
+    found,
     messageRoom,
     messageRoomName,
     t,
@@ -289,11 +345,17 @@ function GlobalSearchPanel({ onClose }: { onClose: () => void }) {
       if (item.kind === 'place') item.run();
       else if (item.kind === 'room') navigate(roomPath(item.entry));
       else if (item.kind === 'message') messageRoom?.jumpTo(item.match.eventId);
-      else if (item.kind === 'showAll' && messageRoom) {
+      else if (item.kind === 'found') {
+        const { roomId, eventId, threadRoot } = item.hit;
+        const entry = entries.find((e) => e.roomId === roomId);
+        if (threadRoot) openRoomThread({ roomId, rootEventId: threadRoot });
+        else setPendingJump({ roomId, eventId });
+        navigate(entry ? roomPath(entry) : `/r/${encodeURIComponent(roomId)}`);
+      } else if (item.kind === 'showAll' && messageRoom) {
         setRoomSearch({ roomId: messageRoom.roomId, query: query.trim(), openedAt: Date.now() });
       }
     },
-    [onClose, navigate, messageRoom, setRoomSearch, query]
+    [onClose, navigate, messageRoom, setRoomSearch, setPendingJump, openRoomThread, entries, query]
   );
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -411,6 +473,31 @@ function GlobalSearchPanel({ onClose }: { onClose: () => void }) {
       );
     }
 
+    if (item.kind === 'found') {
+      const { hit } = item;
+      const room = allRooms.find((r) => r.id === hit.roomId);
+      const roomName = entries.find((e) => e.roomId === hit.roomId)?.name ?? hit.roomName ?? '';
+      const match = matchIn(hit.body, searchText);
+      return (
+        <div key={item.key} {...common} className={css.messageItem}>
+          <span className={css.itemIcon}>
+            {room?.isDirect ? <ChatCircleIcon size={16} /> : <HashStraightIcon size={16} />}
+          </span>
+          <span className={css.messageBody}>
+            <span className={css.messageHead}>
+              <span className={css.messageSender}>{roomName}</span>
+              <span className={css.messageTime}>
+                {formatRelativeTime(hit.timestamp, t, i18n.language)}
+              </span>
+            </span>
+            <span className={css.messageSnippet}>
+              <HighlightedText text={snippet(hit.body, match)} query={match} />
+            </span>
+          </span>
+        </div>
+      );
+    }
+
     return (
       <div key={item.key} {...common} className={css.item}>
         <span className={css.itemIcon}>
@@ -456,6 +543,7 @@ function GlobalSearchPanel({ onClose }: { onClose: () => void }) {
               ) : (
                 section.items.map((item) => renderItem(item, index++))
               )}
+              {section.hint && <div className={css.sectionEmpty}>{section.hint}</div>}
             </div>
           ))}
         </div>

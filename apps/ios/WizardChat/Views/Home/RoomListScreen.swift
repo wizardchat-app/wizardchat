@@ -22,7 +22,9 @@ struct RoomListScreen: View {
     @EnvironmentObject private var notifier: MessageNotifier
     @Environment(\.theme) private var theme
     @Environment(\.roomOpener) private var roomOpener
+    @EnvironmentObject private var session: MatrixSession
     @State private var search = ""
+    @State private var searchActive = false
     @State private var leaving: RoomSummary?
     @State private var settingsRoom: RoomSummary?
     @State private var invitingRoom: RoomSummary?
@@ -139,9 +141,13 @@ struct RoomListScreen: View {
         .overlay {
             if !search.trimmingCharacters(in: .whitespaces).isEmpty {
                 GlobalSearchResults(roomList: roomList, query: search)
+            } else if searchActive {
+                RecentSearchesView(userId: session.userId) { search = $0 }
             }
         }
-        .modifier(ListSearch(enabled: !embedded, text: $search))
+        .modifier(ListSearch(enabled: !embedded, text: $search, active: $searchActive) {
+            RecentSearches.add(search, for: session.userId)
+        })
         .toolbar {
             if embedded {
                 ToolbarItem(placement: .topBarLeading) {
@@ -752,11 +758,14 @@ struct SkeletonRow: View {
 private struct ListSearch: ViewModifier {
     let enabled: Bool
     @Binding var text: String
+    @Binding var active: Bool
+    let onSubmit: () -> Void
 
     func body(content: Content) -> some View {
         if enabled {
-            content.searchable(text: $text, placement: .navigationBarDrawer(displayMode: .automatic),
+            content.searchable(text: $text, isPresented: $active, placement: .navigationBarDrawer(displayMode: .automatic),
                                prompt: Text(String(localized: "nav.searchPlaceholder")))
+                .onSubmit(of: .search, onSubmit)
         } else {
             content
         }

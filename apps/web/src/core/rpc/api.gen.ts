@@ -696,6 +696,8 @@ export type MentionsView = { userIds: Array<string>; room: boolean };
  */
 export type MessageKind = 'text' | 'emote' | 'notice';
 
+export type MessageSearch = { hits: Array<SearchHit>; searching: boolean };
+
 /**
  * One version of an edited message: the original or an edit
  */
@@ -1289,7 +1291,12 @@ export type SavedPersona = {
  */
 export type SearchHit = {
   roomId: string;
+  /**
+   * Also there for rooms the room list leaves out, like upgraded ones
+   */
+  roomName: string | null;
   eventId: string;
+  threadRoot: string | null;
   sender: string;
   /**
    * Per-message profile (MSC4144) the message was sent with
@@ -2548,11 +2555,18 @@ export class WizardClient extends Remote {
     return runtime.watch('WizardClient.watchOwnDevices', this, [listener], Subscription);
   }
 
-  /** Searches messages on the server (not possible for encrypted rooms). */
-  searchMessages(term: string, roomId?: string | null): Promise<Array<SearchHit>> {
-    return runtime.call('WizardClient.searchMessages', this, [term, roomId]) as Promise<
-      Array<SearchHit>
-    >;
+  /** Browsers can't search encrypted rooms. */
+  watchMessageSearch(
+    term: string,
+    roomId: string | null | undefined,
+    listener: (value: MessageSearch) => void
+  ): Subscription {
+    return runtime.watch(
+      'WizardClient.watchMessageSearch',
+      this,
+      [term, roomId, listener],
+      Subscription
+    );
   }
 
   emojiPacks(roomId?: string | null): Promise<Array<EmojiPack>> {
@@ -3868,6 +3882,10 @@ export class RoomTimeline extends Remote {
   /** Shows the first message that was unread when the room was opened, and returns its ID. */
   showUnread(): Promise<string | null> {
     return runtime.call('RoomTimeline.showUnread', this, []) as Promise<string | null>;
+  }
+
+  showEvent(eventId: string): Promise<boolean> {
+    return runtime.call('RoomTimeline.showEvent', this, [eventId]) as Promise<boolean>;
   }
 
   /** Loads older events until a few more items show (or the start); `events` is the page size. */

@@ -43,6 +43,8 @@ enum class AvatarPlaceholderStyle { hat, letter }
 enum class ChatBackgroundStyle { default, hats, photo }
 enum class ThreadSort { activity, newest }
 
+private const val MAX_RECENT_SEARCHES = 8
+
 /** Settings on this device, and the ones synced through account data */
 class AppPreferences(context: Context) {
     private val defaults = context.getSharedPreferences("preferences", Context.MODE_PRIVATE)
@@ -130,6 +132,19 @@ class AppPreferences(context: Context) {
         defaults.edit().remove("chatBackground.$userId").remove("chatBackgroundDim.$userId").remove("chatBackgroundPattern.$userId").apply()
         chatBackgroundFile(userId).delete()
     }
+
+    fun recentSearches(userId: String?): List<String> = userId?.let { defaults.getString("recentSearches.$it", null) }
+        ?.let { runCatching { Json.decodeFromString<List<String>>(it) }.getOrNull() }
+        .orEmpty()
+
+    fun addRecentSearch(userId: String?, query: String) {
+        val term = query.trim()
+        if (userId == null || term.length < 2) return
+        val terms = listOf(term) + recentSearches(userId).filterNot { it.equals(term, ignoreCase = true) }
+        defaults.edit().putString("recentSearches.$userId", Json.encodeToString(terms.take(MAX_RECENT_SEARCHES))).apply()
+    }
+
+    fun forgetRecentSearches(userId: String) = defaults.edit().remove("recentSearches.$userId").apply()
 
     private fun chatBackgroundFile(userId: String) =
         File(filesDir, "chat-background-${userId.map { if (it.isLetterOrDigit()) it else '_' }.joinToString("")}.jpg")

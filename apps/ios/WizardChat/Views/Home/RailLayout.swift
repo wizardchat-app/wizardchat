@@ -713,6 +713,7 @@ struct RailSearchView: View {
     @ObservedObject var roomList: RoomListModel
     let onRoute: (Route) -> Void
 
+    @EnvironmentObject private var session: MatrixSession
     @EnvironmentObject private var notifier: MessageNotifier
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
@@ -723,7 +724,7 @@ struct RailSearchView: View {
         NavigationStack {
             Group {
                 if query.trimmingCharacters(in: .whitespaces).isEmpty {
-                    Color.clear
+                    RecentSearchesView(userId: session.userId) { query = $0 }
                 } else {
                     GlobalSearchResults(roomList: roomList, query: query)
                 }
@@ -732,6 +733,7 @@ struct RailSearchView: View {
             .background(theme.bgPrimary.ignoresSafeArea())
             .searchable(text: $query, isPresented: $active, placement: .navigationBarDrawer(displayMode: .always),
                         prompt: Text(String(localized: "nav.searchPlaceholder")))
+            .onSubmit(of: .search) { RecentSearches.add(query, for: session.userId) }
             .navigationTitle(String(localized: "common.search"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

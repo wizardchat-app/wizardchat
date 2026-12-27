@@ -423,7 +423,17 @@ final class TimelineModel: ObservableObject {
         }
     }
 
-    func loadUntil(eventId: String, maxPages: Int = 15) async -> Bool {
+    func show(eventId: String) async -> Bool {
+        if await loadUntil(eventId: eventId) { return true }
+        guard (try? await timeline?.showEvent(eventId: eventId)) == true else { return false }
+        for _ in 0..<40 {
+            if entry(eventId: eventId) != nil { return true }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        return false
+    }
+
+    private func loadUntil(eventId: String, maxPages: Int = 3) async -> Bool {
         for _ in 0..<maxPages {
             if entries.contains(where: { $0.eventId == eventId || $0.galleryItems.contains { $0.eventId == eventId } }) {
                 return true

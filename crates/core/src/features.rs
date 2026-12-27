@@ -5,10 +5,7 @@ use matrix_sdk::{
     event_handler::RawEvent,
     ruma::{
         api::client::{
-            filter::RoomEventFilter,
-            relations::get_relating_events_with_rel_type,
-            room::get_room_event,
-            search::search_events::v3::{Categories, Criteria, Request as SearchRequest},
+            relations::get_relating_events_with_rel_type, room::get_room_event,
             state::get_state_events,
         },
         events::{
@@ -42,7 +39,10 @@ use crate::{rooms::parse_room_id, Error, Result, WizardClient};
 #[serde(rename_all = "camelCase")]
 pub struct SearchHit {
     pub room_id: String,
+    /// Also there for rooms the room list leaves out, like upgraded ones
+    pub room_name: Option<String>,
     pub event_id: String,
+    pub thread_root: Option<String>,
     pub sender: String,
     /// Per-message profile (MSC4144) the message was sent with
     pub persona: Option<crate::PersonaView>,
@@ -238,46 +238,6 @@ pub(crate) fn canonical_parents(state: &[Value]) -> Vec<String> {
 }
 
 impl WizardClient {
-    /// Searches messages on the server. Encrypted rooms can't be searched this way.
-    pub async fn search_messages(
-        &self,
-        term: &str,
-        room_id: Option<&str>,
-    ) -> Result<Vec<SearchHit>> {
-        let mut filter = RoomEventFilter::default();
-        if let Some(room_id) = room_id {
-            filter.rooms = Some(vec![parse_room_id(room_id)?.to_owned()]);
-        }
-        let mut criteria = Criteria::new(term.to_owned());
-        criteria.filter = filter;
-        let mut categories = Categories::new();
-        categories.room_events = Some(criteria);
-        let response = self.sdk().send(SearchRequest::new(categories)).await?;
-        let hits = response
-            .search_categories
-            .room_events
-            .results
-            .into_iter()
-            .filter_map(|result| {
-                let event: Value = result.result?.deserialize_as().ok()?;
-                let content = event.get("content")?;
-                let persona = crate::persona::persona_in(Some(content));
-                Some(SearchHit {
-                    room_id: event.get("room_id")?.as_str()?.to_owned(),
-                    event_id: event.get("event_id")?.as_str()?.to_owned(),
-                    sender: event.get("sender")?.as_str()?.to_owned(),
-                    body: crate::content::preview_body(
-                        content,
-                        persona.as_ref().and_then(crate::PersonaView::fallback_name),
-                    )?,
-                    persona,
-                    timestamp: event.get("origin_server_ts")?.as_u64()?,
-                })
-            })
-            .collect();
-        Ok(hits)
-    }
-
     pub async fn emoji_packs(&self, room_id: Option<&str>) -> Result<Vec<EmojiPack>> {
         let mut packs = Vec::new();
         if let Some(content) = self.account_data(USER_PACK).await? {

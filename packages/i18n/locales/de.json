@@ -2033,7 +2033,8 @@
     "roomHint": "Finde Nachrichten, Dateien und Personen in diesem Raum.",
     "thisRoom": "Diesen Raum durchsuchen",
     "searchingOlder": "Ältere Nachrichten werden durchsucht...",
-    "encryptedRoomsHint": "Verschlüsselte Räume kann der Server nicht durchsuchen. Nutze stattdessen die Suche in den Raumeinstellungen."
+    "recent": "Letzte Suchen",
+    "encryptedRoomsHint": "Verschlüsselte Räume lassen sich nur in der Desktop-App und den mobilen Apps durchsuchen."
   },
   "explore": {
     "title": "Entdecken",

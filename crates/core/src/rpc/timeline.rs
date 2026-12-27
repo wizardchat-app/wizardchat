@@ -178,6 +178,9 @@ rpc_methods! {
         call fn showUnread() -> Option<String> {
             this.show_unread().await
         }
+        call fn showEvent(event_id: String) -> bool {
+            this.show_event(&event_id).await
+        }
 
         /// Loads older events until a few more items show (or the start); `events` is the page size.
         call fn paginateBack(events: u16) -> bool {

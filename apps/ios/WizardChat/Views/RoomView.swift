@@ -188,6 +188,7 @@ struct RoomView: View {
                         Task {
                             await jump(to: focus.eventId, proxy)
                             jumping = false
+                            if isAtBottom, !timeline.isLive { loadNewer() }
                         }
                     }
                     .onChange(of: timeline.entries.isEmpty, initial: true) { _, isEmpty in
@@ -755,7 +756,7 @@ struct RoomView: View {
     }
 
     private func loadNewer() {
-        guard positioned, !opening, !loadingNewer else { return }
+        guard positioned, !opening, !jumping, !loadingNewer else { return }
         loadingNewer = true
         Task {
             _ = await timeline.paginateForwards()
@@ -769,7 +770,7 @@ struct RoomView: View {
             try? await Task.sleep(for: .milliseconds(50))
         }
         if notifier.opensAtMention(room.id) || timeline.entry(eventId: eventId) == nil { await timeline.goLive() }
-        guard await timeline.loadUntil(eventId: eventId),
+        guard await timeline.show(eventId: eventId),
               let entry = timeline.entries.first(where: { $0.eventId == eventId || $0.galleryItems.contains { $0.eventId == eventId } })
         else {
             CopyToast.shared.show(String(localized: "timeline.messageNotFound"))

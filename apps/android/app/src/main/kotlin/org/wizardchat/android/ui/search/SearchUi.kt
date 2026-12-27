@@ -44,9 +44,13 @@ import java.text.Normalizer
 import java.time.Instant
 import java.util.Date
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import org.wizardchat.android.LocalPrefs
 import org.wizardchat.android.LocalSession
 import org.wizardchat.android.matrix.avatar
 import org.wizardchat.android.matrix.colorId
@@ -56,6 +60,7 @@ import org.wizardchat.android.matrix.RoomListModel
 import org.wizardchat.android.matrix.applyTo
 import org.wizardchat.android.matrix.displayName
 import org.wizardchat.android.ui.Avatar
+import org.wizardchat.android.ui.GroupedRow
 import org.wizardchat.android.ui.GroupedSection
 import org.wizardchat.android.ui.L10n
 import org.wizardchat.android.ui.LocalBottomBarInset
@@ -72,6 +77,7 @@ import org.wizardchat.android.ui.theme.wizardFont
 import org.wizardchat.android.ui.tr
 import org.wizardchat.android.ui.room.Formats
 import org.wizardchat.core.EntryContent
+import org.wizardchat.core.MessageSearch
 import org.wizardchat.core.RoomSummary
 import org.wizardchat.core.RoomTimeline
 import org.wizardchat.core.SpaceSummary
@@ -114,6 +120,13 @@ fun HighlightedText(
     Text(highlighted(text, query), modifier, style = style, color = color, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
 }
 
+/** A message can match the words of a query apart from each other */
+private fun String.match(query: String): String {
+    val text = fold(this)
+    if (fold(query) in text) return query
+    return query.split(" ").firstOrNull { it.isNotEmpty() && fold(it) in text } ?: query
+}
+
 /** The part of the text around the first match of `query` */
 fun String.snippet(query: String, radius: Int = 60): String {
     val index = fold(this).indexOf(fold(query))
@@ -126,37 +139,71 @@ fun String.snippet(query: String, radius: Int = 60): String {
     return piece
 }
 
-data class ServerSearchHit(
+data class MessageHit(
     val eventId: String,
+    val threadRoot: String?,
     val roomId: String,
     val roomName: String,
     val body: String,
     val date: Date,
 )
 
-/** Server-side message search (unencrypted rooms only) */
-object ServerSearch {
-    suspend fun messages(term: String, session: MatrixSession, roomList: RoomListModel): List<ServerSearchHit> {
-        val hits = runCatching { session.client?.searchMessages(term) }.getOrNull() ?: return emptyList()
-        return hits.map { hit ->
-            ServerSearchHit(
-                hit.eventId,
-                hit.roomId,
-                roomList.room(hit.roomId)?.displayName ?: hit.roomId,
-                hit.body,
-                Date(hit.timestamp),
-            )
+private fun messageSearch(term: String, client: WizardClient): Flow<MessageSearch> = callbackFlow {
+    val subscription = client.watchMessageSearch(term, null) { found ->
+        trySend(found)
+        if (!found.searching) close()
+    }
+    awaitClose { subscription.cancel() }
+}
+
+@Composable
+fun RecentSearches(onPick: (String) -> Unit) {
+    val prefs = LocalPrefs.current
+    val userId = LocalSession.current.userId
+    var terms by remember(userId) { mutableStateOf(prefs.recentSearches(userId)) }
+    if (terms.isEmpty()) return
+    LazyColumn(
+        Modifier.fillMaxSize().background(theme.bgPrimary).imePadding(),
+        contentPadding = PaddingValues(bottom = LocalBottomBarInset.current + WZ.Space.space6),
+    ) {
+        item {
+            GroupedSection(
+                headerContent = {
+                    Text(
+                        tr("search.recent"),
+                        Modifier.weight(1f),
+                        style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold),
+                        color = theme.accent,
+                    )
+                    Text(
+                        tr("common.clear"),
+                        Modifier.clickable {
+                            userId?.let(prefs::forgetRecentSearches)
+                            terms = emptyList()
+                        },
+                        style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold),
+                        color = theme.textSecondary,
+                    )
+                },
+            ) {
+                terms.forEachIndexed { index, term ->
+                    if (index > 0) RowDivider()
+                    GroupedRow(term, icon = "clock-counter-clockwise", onClick = { onPick(term) })
+                }
+            }
         }
     }
 }
 
 /** Rooms, spaces and messages matching the room list search, shown over the list while searching */
 @Composable
-fun GlobalSearchResults(roomList: RoomListModel, query: String, onOpenRoom: (String) -> Unit) {
+fun GlobalSearchResults(roomList: RoomListModel, query: String, onOpenMessage: () -> Unit = {}, onOpenRoom: (String) -> Unit) {
     val session = LocalSession.current
     val navigator = LocalNavigator.current
     val notifier = MessageNotifier.shared
-    var messages by remember { mutableStateOf(listOf<ServerSearchHit>()) }
+    val prefs = LocalPrefs.current
+    val saveSearch = { prefs.addRecentSearch(session.userId, query) }
+    var messages by remember { mutableStateOf(listOf<MessageHit>()) }
     var searchingMessages by remember { mutableStateOf(false) }
 
     val prefix = query.firstOrNull()?.takeIf { it in "#@*" }
@@ -185,8 +232,20 @@ fun GlobalSearchResults(roomList: RoomListModel, query: String, onOpenRoom: (Str
             return@LaunchedEffect
         }
         delay(400)
+        val client = session.client ?: return@LaunchedEffect
         searchingMessages = true
-        messages = ServerSearch.messages(text, session, roomList)
+        messageSearch(text, client).collect { found ->
+            messages = found.hits.map { hit ->
+                MessageHit(
+                    hit.eventId,
+                    hit.threadRoot,
+                    hit.roomId,
+                    roomList.room(hit.roomId)?.displayName ?: hit.roomName ?: hit.roomId,
+                    hit.body,
+                    Date(hit.timestamp),
+                )
+            }
+        }
         searchingMessages = false
     }
 
@@ -199,7 +258,10 @@ fun GlobalSearchResults(roomList: RoomListModel, query: String, onOpenRoom: (Str
                 GroupedSection(header = tr("search.global.roomsAndDms")) {
                     rooms.forEachIndexed { index, room ->
                         if (index > 0) RowDivider()
-                        ResultRow(room.id, room.displayName, room.avatarUrl, isSpace = false, initial = !room.isDirect, icon = roomIcon(room), query = text) { onOpenRoom(room.id) }
+                        ResultRow(room.id, room.displayName, room.avatarUrl, isSpace = false, initial = !room.isDirect, icon = roomIcon(room), query = text) {
+                            saveSearch()
+                            onOpenRoom(room.id)
+                        }
                     }
                 }
             }
@@ -210,6 +272,7 @@ fun GlobalSearchResults(roomList: RoomListModel, query: String, onOpenRoom: (Str
                     spaces.forEachIndexed { index, space: SpaceSummary ->
                         if (index > 0) RowDivider()
                         ResultRow(space.id, space.name, space.avatarUrl, isSpace = true, initial = true, icon = "squares-four" to PhWeight.regular, query = text) {
+                            saveSearch()
                             navigator.push(Route.Space(space.id))
                         }
                     }
@@ -218,12 +281,15 @@ fun GlobalSearchResults(roomList: RoomListModel, query: String, onOpenRoom: (Str
         }
         if (searchesMessages) {
             item(key = "messages") {
-                GroupedSection(header = tr("room.settings.permissions.groups.messages"), footer = tr("search.encryptedRoomsHint")) {
+                GroupedSection(header = tr("room.settings.permissions.groups.messages")) {
                     messages.forEachIndexed { index, hit ->
                         if (index > 0) RowDivider()
                         MessageRow(hit, text) {
-                            notifier.eventToFocus = hit.roomId to hit.eventId
-                            onOpenRoom(hit.roomId)
+                            saveSearch()
+                            if (hit.threadRoot == null) notifier.eventToFocus = hit.roomId to hit.eventId
+                            notifier.threadToOpen = hit.threadRoot
+                            notifier.roomToOpen = hit.roomId
+                            onOpenMessage()
                         }
                     }
                     if (searchingMessages) {
@@ -276,7 +342,7 @@ private fun ResultRow(id: String, name: String, avatarUrl: String?, isSpace: Boo
 }
 
 @Composable
-private fun MessageRow(hit: ServerSearchHit, query: String, onClick: () -> Unit) {
+private fun MessageRow(hit: MessageHit, query: String, onClick: () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -295,7 +361,8 @@ private fun MessageRow(hit: ServerSearchHit, query: String, onClick: () -> Unit)
             )
             Text(DateFormat.getDateInstance(DateFormat.MEDIUM).format(hit.date), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
         }
-        HighlightedText(hit.body.snippet(query), query, maxLines = 3)
+        val match = hit.body.match(query)
+        HighlightedText(hit.body.snippet(match), match, maxLines = 3)
     }
 }
 

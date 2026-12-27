@@ -4,9 +4,9 @@ use serde_json::Value;
 
 use super::{Bytes, Listener, Subscription};
 use crate::{
-    CustomStatus, EmojiPack, MentionRule, MutualRoom, NotificationGroup, NotificationLevel,
-    NotificationMode, NotificationPrefs, NotificationRules, Presence, PresenceInfo, SearchHit,
-    UiaAuth, UiaOutcome, UserProfile, Widget, WidgetTemplate, WizardClient,
+    CustomStatus, EmojiPack, MentionRule, MessageSearch, MutualRoom, NotificationGroup,
+    NotificationLevel, NotificationMode, NotificationPrefs, NotificationRules, Presence,
+    PresenceInfo, UiaAuth, UiaOutcome, UserProfile, Widget, WidgetTemplate, WizardClient,
 };
 
 rpc_methods! {
@@ -197,9 +197,14 @@ rpc_methods! {
             }))
         }
 
-        /// Searches messages on the server (not possible for encrypted rooms).
-        call fn searchMessages(term: String, room_id: Option<String>) -> Vec<SearchHit> {
-            this.search_messages(&term, room_id.as_deref()).await
+        /// Browsers can't search encrypted rooms.
+        watch fn watchMessageSearch(term: String, room_id: Option<String>, listener: Listener<MessageSearch>) -> Subscription {
+            Ok(listener.clone().watch(async move {
+                let found = |search| listener.emit(&search);
+                if let Err(error) = this.watch_message_search(&term, room_id.as_deref(), found).await {
+                    tracing::error!("message search failed: {error}");
+                }
+            }))
         }
 
         call fn emojiPacks(room_id: Option<String>) -> Vec<EmojiPack> {

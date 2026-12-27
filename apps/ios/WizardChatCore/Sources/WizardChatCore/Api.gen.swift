@@ -1428,6 +1428,16 @@ public enum MessageKind: String, Codable, Hashable, Sendable, CaseIterable {
     case notice = "notice"
 }
 
+public struct MessageSearch: Codable, Hashable, Sendable {
+    public var hits: [SearchHit]
+    public var searching: Bool
+
+    public init(hits: [SearchHit], searching: Bool) {
+        self.hits = hits
+        self.searching = searching
+    }
+}
+
 /// One version of an edited message: the original or an edit
 public struct MessageVersion: Codable, Hashable, Sendable {
     public var eventId: String
@@ -2548,16 +2558,21 @@ public struct SavedPersona: Codable, Hashable, Sendable {
 /// A message found by search
 public struct SearchHit: Codable, Hashable, Sendable {
     public var roomId: String
+    /// Also there for rooms the room list leaves out, like upgraded ones
+    public var roomName: String?
     public var eventId: String
+    public var threadRoot: String?
     public var sender: String
     /// Per-message profile (MSC4144) the message was sent with
     public var persona: PersonaView?
     public var body: String
     public var timestamp: Int
 
-    public init(roomId: String, eventId: String, sender: String, persona: PersonaView? = nil, body: String, timestamp: Int) {
+    public init(roomId: String, roomName: String? = nil, eventId: String, threadRoot: String? = nil, sender: String, persona: PersonaView? = nil, body: String, timestamp: Int) {
         self.roomId = roomId
+        self.roomName = roomName
         self.eventId = eventId
+        self.threadRoot = threadRoot
         self.sender = sender
         self.persona = persona
         self.body = body
@@ -4255,9 +4270,10 @@ public final class WizardClient: Remote, @unchecked Sendable {
         watch("WizardClient.watchOwnDevices", [.listener(Empty.self) { _ in listener() }])
     }
 
-    /// Searches messages on the server (not possible for encrypted rooms).
-    public func searchMessages(term: String, roomId: String? = nil) async throws -> [SearchHit] {
-        try await call("WizardClient.searchMessages", [.value(term), .value(roomId)])
+    /// Browsers can't search encrypted rooms.
+    @discardableResult
+    public func watchMessageSearch(term: String, roomId: String?, listener: @escaping @Sendable (MessageSearch) -> Void) -> Subscription {
+        watch("WizardClient.watchMessageSearch", [.value(term), .value(roomId), .listener(MessageSearch.self, listener)])
     }
 
     public func emojiPacks(roomId: String? = nil) async throws -> [EmojiPack] {
@@ -5201,6 +5217,10 @@ public final class RoomTimeline: Remote, @unchecked Sendable {
     /// Shows the first message that was unread when the room was opened, and returns its ID.
     public func showUnread() async throws -> String? {
         try await call("RoomTimeline.showUnread", [])
+    }
+
+    public func showEvent(eventId: String) async throws -> Bool {
+        try await call("RoomTimeline.showEvent", [.value(eventId)])
     }
 
     /// Loads older events until a few more items show (or the start); `events` is the page size.

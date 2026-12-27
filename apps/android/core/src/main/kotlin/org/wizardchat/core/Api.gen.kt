@@ -924,6 +924,12 @@ enum class MessageKind {
     @SerialName("notice") notice,
 }
 
+@Serializable
+data class MessageSearch(
+    val hits: List<SearchHit>,
+    val searching: Boolean,
+)
+
 /** One version of an edited message: the original or an edit */
 @Serializable
 data class MessageVersion(
@@ -1632,7 +1638,10 @@ data class SavedPersona(
 @Serializable
 data class SearchHit(
     val roomId: String,
+    /** Also there for rooms the room list leaves out, like upgraded ones */
+    val roomName: String? = null,
     val eventId: String,
+    val threadRoot: String? = null,
     val sender: String,
     /** Per-message profile (MSC4144) the message was sent with */
     val persona: PersonaView? = null,
@@ -2875,9 +2884,9 @@ class WizardClient(handle: Long, props: JsonObject) : Remote(handle, props) {
     fun watchOwnDevices(listener: () -> Unit): Subscription =
         Runtime.watch("WizardClient.watchOwnDevices", handle, listOf(Arg.listener<Empty> { listener() }), ::Subscription)
 
-    /** Searches messages on the server (not possible for encrypted rooms). */
-    suspend fun searchMessages(term: String, roomId: String? = null): List<SearchHit> =
-        Runtime.call("WizardClient.searchMessages", handle, listOf(Arg.value<String>(term), Arg.value<String?>(roomId)))
+    /** Browsers can't search encrypted rooms. */
+    fun watchMessageSearch(term: String, roomId: String?, listener: (MessageSearch) -> Unit): Subscription =
+        Runtime.watch("WizardClient.watchMessageSearch", handle, listOf(Arg.value<String>(term), Arg.value<String?>(roomId), Arg.listener<MessageSearch>(listener)), ::Subscription)
 
     suspend fun emojiPacks(roomId: String? = null): List<EmojiPack> =
         Runtime.call("WizardClient.emojiPacks", handle, listOf(Arg.value<String?>(roomId)))
@@ -3663,6 +3672,9 @@ class RoomTimeline(handle: Long, props: JsonObject) : Remote(handle, props) {
     /** Shows the first message that was unread when the room was opened, and returns its ID. */
     suspend fun showUnread(): String? =
         Runtime.call("RoomTimeline.showUnread", handle, listOf())
+
+    suspend fun showEvent(eventId: String): Boolean =
+        Runtime.call("RoomTimeline.showEvent", handle, listOf(Arg.value<String>(eventId)))
 
     /** Loads older events until a few more items show (or the start); `events` is the page size. */
     suspend fun paginateBack(events: Long): Boolean =

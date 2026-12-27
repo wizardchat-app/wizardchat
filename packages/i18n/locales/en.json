@@ -2033,7 +2033,8 @@
     "roomHint": "Find messages, files and people in this room.",
     "thisRoom": "Search this room",
     "searchingOlder": "Searching older messages...",
-    "encryptedRoomsHint": "Encrypted rooms can't be searched by the server. Use Search in a room's settings instead."
+    "recent": "Recent searches",
+    "encryptedRoomsHint": "Encrypted rooms can only be searched in the desktop and mobile apps."
   },
   "explore": {
     "title": "Explore",

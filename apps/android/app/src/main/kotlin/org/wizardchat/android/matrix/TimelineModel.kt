@@ -440,7 +440,17 @@ class TimelineModel(
         for (entry in entries.filter { it.sendFailed }) scope.launch { retry(entry) }
     }
 
-    suspend fun loadUntil(eventId: String, maxPages: Int = 15): Boolean {
+    suspend fun show(eventId: String): Boolean {
+        if (loadUntil(eventId)) return true
+        if (runCatching { timeline?.showEvent(eventId) }.getOrNull() != true) return false
+        repeat(40) {
+            if (entries.any { it.shows(eventId) }) return true
+            delay(50)
+        }
+        return false
+    }
+
+    private suspend fun loadUntil(eventId: String, maxPages: Int = 3): Boolean {
         repeat(maxPages) {
             if (entries.any { e -> e.eventId == eventId || e.galleryItems.any { it.eventId == eventId } }) return true
             if (reachedStart) return false
