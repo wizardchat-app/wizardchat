@@ -256,6 +256,9 @@ struct PrivacySettings: View {
                 PickerRow(label: "settings.privacy.mediaVisibility", selection: $prefs.mediaVisibility,
                           options: [(.always, "settings.privacy.mediaVisibilityAlways"), (.private, "settings.privacy.mediaVisibilityPrivate"), (.never, "settings.privacy.mediaVisibilityNever")])
             }
+            SettingsSection(note: "settings.privacy.blockCaptureNote") {
+                ToggleRow(label: "settings.privacy.blockCapture", isOn: $prefs.blockCapture)
+            }
             if inviteBlockingType != nil {
                 SettingsSection(note: "settings.privacy.blockInvitesNote", status: blockInvitesError.map { ($0, true) }) {
                     ToggleRow(label: "settings.privacy.blockInvites",

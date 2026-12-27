@@ -66,6 +66,7 @@ final class AppPreferences: ObservableObject {
     @Published var language: String { didSet { save("language", language); applyLanguage(); syncIfNeeded() } }
     @Published var developerMode: Bool { didSet { save("developerMode", developerMode) } }
     @Published var mirrorRtl: Bool { didSet { save("mirrorRtl", mirrorRtl) } }
+    @Published var blockCapture: Bool { didSet { save("blockCapture", blockCapture) } }
     @Published var pushToTalk: Bool { didSet { save("pushToTalk", pushToTalk) } }
     @Published var chatBackground: ChatBackgroundStyle = .default {
         didSet { saveChatBackground("chatBackground", chatBackground.rawValue) }
@@ -126,6 +127,7 @@ final class AppPreferences: ObservableObject {
         notificationSounds = d.object(forKey: "notificationSounds") as? Bool ?? true
         notificationBanners = d.object(forKey: "notificationBanners") as? Bool ?? true
         language = d.string(forKey: "language") ?? ""
+        blockCapture = d.object(forKey: "blockCapture") as? Bool ?? true
         pushToTalk = d.bool(forKey: "pushToTalk")
         developerMode = d.bool(forKey: "developerMode")
         mirrorRtl = d.object(forKey: "mirrorRtl") as? Bool ?? true

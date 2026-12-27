@@ -19,6 +19,8 @@ struct WizardChatApp: App {
 
     init() {
         FontRegistry.registerFonts()
+        BlockCapture.start(AppServices.prefs)
+        AppSwitcherCover.start(AppServices.prefs)
         if UserDefaults.standard.object(forKey: "mirrorRtl") as? Bool == false {
             UIView.appearance().semanticContentAttribute = .forceLeftToRight
         }
