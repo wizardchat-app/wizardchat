@@ -51,6 +51,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
@@ -69,6 +70,7 @@ import livekit.org.webrtc.FrameCryptorKeyDerivationAlgorithm
 import livekit.org.webrtc.RtpParameters
 import org.wizardchat.android.WizardApplication
 import org.wizardchat.android.matrix.rtc.CallActivityState
+import org.wizardchat.android.matrix.rtc.CallAudioRoutes
 import org.wizardchat.android.matrix.rtc.CallNotificationController
 import org.wizardchat.android.matrix.rtc.NoiseFilter
 import org.wizardchat.android.matrix.rtc.NoiseFilterMode
@@ -77,6 +79,7 @@ import org.wizardchat.android.matrix.rtc.SoundboardFlash
 import org.wizardchat.android.matrix.rtc.CallSounds
 import org.wizardchat.android.matrix.rtc.CallKeyProvider
 import org.wizardchat.android.matrix.rtc.CallTelecom
+import org.wizardchat.android.matrix.rtc.EarScreen
 import org.wizardchat.android.matrix.rtc.IncomingCallNotifier
 import org.wizardchat.android.matrix.rtc.WatchParticipant
 import org.wizardchat.android.matrix.rtc.WatchTogether
@@ -264,6 +267,18 @@ class CallManager {
         scope.launch {
             snapshotFlow { listOf(room?.isDirect, state, reconnecting, participants.any { !it.isLocal && it.connected }, ring) }
                 .collect { updateAlone() }
+        }
+        scope.launch {
+            snapshotFlow { isInCall }.collectLatest { inCall ->
+                if (!inCall) return@collectLatest
+                val observer = CallAudioRoutes.observe()
+                try {
+                    snapshotFlow { CallAudioRoutes.current?.kind == CallAudioRoutes.Kind.earpiece }.collect(EarScreen::follow)
+                } finally {
+                    observer.close()
+                    EarScreen.follow(false)
+                }
+            }
         }
     }
     private var knownOthers = setOf<String>()
