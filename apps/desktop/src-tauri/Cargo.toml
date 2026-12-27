@@ -56,6 +56,7 @@ gtk = "0.18"
 raw-window-handle = "0.6"
 x11rb = { version = "0.13", features = ["randr", "shm", "xfixes", "xinput"] }
 rustix = { version = "1", features = ["mm"] }
+sha2 = "0.10"
 ashpd = { version = "0.14", default-features = false, features = ["tokio", "screencast", "global_shortcuts", "notification"] }
 futures-util = "0.3"
 zbus = "5"

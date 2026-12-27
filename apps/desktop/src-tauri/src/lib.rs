@@ -113,6 +113,25 @@ fn hide_on_close<R: Runtime>(window: &tauri::Window<R>, event: &tauri::WindowEve
     }
 }
 
+/// Chromium contacts Google by itself for features the app doesn't use
+#[cfg(target_os = "linux")]
+fn quiet_args() -> Vec<(String, Option<String>)> {
+    let features = [
+        "AimEnabled",
+        "AimServerRequestOnStartupEnabled",
+        "NetworkTimeServiceQuerying",
+        "PreconnectToSearch",
+        "TranslateRankerEnforcement",
+        "TranslateRankerQuery",
+    ];
+    vec![
+        ("--disable-features".into(), Some(features.join(","))),
+        // Nothing turns off the Google account check, but Chromium refuses to connect to this port
+        ("--gaia-url".into(), Some("http://127.0.0.1:9".into())),
+        ("--disable-component-update".into(), None),
+    ]
+}
+
 #[cfg(target_os = "linux")]
 fn chromium_args() -> Vec<(String, Option<String>)> {
     use std::os::unix::fs::MetadataExt;
@@ -188,23 +207,72 @@ pub(crate) async fn register_with_portals() {
 }
 
 #[cfg(target_os = "linux")]
+fn xdg_dir(variable: &str, fallback: &str) -> Option<std::path::PathBuf> {
+    std::env::var_os(variable)
+        .map(std::path::PathBuf::from)
+        .filter(|dir| dir.is_absolute())
+        .or_else(|| std::env::var_os("HOME").map(|home| std::path::Path::new(&home).join(fallback)))
+        .map(|dir| dir.join("org.wizardchat.desktop"))
+}
+
+/// The profile tauri-runtime-cef derives from the data directory Tauri gives the window
+#[cfg(target_os = "linux")]
+fn window_profile() -> Option<String> {
+    use base64::Engine;
+    use sha2::Digest;
+    let data = xdg_dir("XDG_DATA_HOME", ".local/share")?;
+    let hash = sha2::Sha256::digest(data.as_os_str().as_encoded_bytes());
+    let name = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(&hash[..16]);
+    Some(format!("Profile-{name}"))
+}
+
+/// Safe Browsing and the spell-check dictionary contact Google, and only preferences turn them off
+#[cfg(target_os = "linux")]
+fn write_quiet_preferences(profile: &std::path::Path) -> std::io::Result<()> {
+    let path = profile.join("Preferences");
+    let mut preferences = match std::fs::read(&path) {
+        Ok(bytes) => serde_json::from_slice(&bytes)?,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => serde_json::json!({}),
+        Err(error) => return Err(error),
+    };
+    if !preferences.is_object()
+        || (preferences["safebrowsing"]["enabled"] == false
+            && preferences["browser"]["enable_spellchecking"] == false)
+    {
+        return Ok(());
+    }
+    preferences["safebrowsing"] = serde_json::json!({ "enabled": false, "enhanced": false });
+    preferences["browser"]["enable_spellchecking"] = false.into();
+    std::fs::create_dir_all(profile)?;
+    let temporary = profile.join("Preferences.wizardchat");
+    std::fs::write(&temporary, serde_json::to_vec(&preferences)?)?;
+    std::fs::rename(temporary, path)
+}
+
+#[cfg(target_os = "linux")]
 fn start_cef() -> bool {
     use tauri_runtime_cef::{CefConfig, LinuxWindowing};
     let wayland = wayland_window();
+    let cache_path = xdg_dir("XDG_CACHE_HOME", ".cache").map(|dir| dir.join("cef"));
+    let helper = std::env::args().any(|arg| arg.starts_with("--type="));
+    if let (false, Some(path)) = (helper, &cache_path) {
+        for profile in [Some("Default".into()), window_profile()]
+            .into_iter()
+            .flatten()
+        {
+            if let Err(error) = write_quiet_preferences(&path.join(profile)) {
+                eprintln!("could not write the Chromium preferences: {error}");
+            }
+        }
+    }
     tauri_runtime_cef::configure(CefConfig {
         identifier: "org.wizardchat.WizardChat".into(),
-        cache_path: std::env::var_os("XDG_CACHE_HOME")
-            .map(std::path::PathBuf::from)
-            .filter(|dir| dir.is_absolute())
-            .or_else(|| {
-                std::env::var_os("HOME").map(|home| std::path::Path::new(&home).join(".cache"))
-            })
-            .map(|dir| dir.join("org.wizardchat.desktop").join("cef")),
+        cache_path,
         custom_schemes: ["tauri", "ipc", "asset", media_stream::SCHEME]
             .map(String::from)
             .into(),
         deep_link_schemes: vec!["org.wizardchat.desktop".into()],
-        command_line_args: chromium_args(),
+        command_line_args: [quiet_args(), chromium_args()].concat(),
         linux_windowing: if wayland {
             LinuxWindowing::Wayland
         } else {
@@ -212,7 +280,7 @@ fn start_cef() -> bool {
         },
         ..Default::default()
     });
-    if std::env::args().any(|arg| arg.starts_with("--type=")) {
+    if helper {
         tauri_runtime_cef::run_cef_helper_process();
         return false;
     }
