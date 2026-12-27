@@ -472,6 +472,8 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
         }
     }
     LaunchedEffect(timeline) { timeline.start() }
+    val nothingStored = timeline.hasLoaded && timeline.entries.isEmpty()
+    LaunchedEffect(timeline, nothingStored) { if (nothingStored) loadOlder() }
     val audioPlaybacks = rememberAudioPlaybacks(timeline)
     LaunchedEffect(timeline) {
         val details = runCatching { client.roomDetails(room.id) }.getOrNull()

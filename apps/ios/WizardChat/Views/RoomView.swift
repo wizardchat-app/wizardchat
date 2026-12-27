@@ -411,6 +411,9 @@ struct RoomView: View {
             predecessorRoom = (try? await timeline.client.roomSettings(roomId: room.id))?.predecessor
         }
         .task { await timeline.start() }
+        .onChange(of: timeline.hasLoaded && timeline.entries.isEmpty, initial: true) { _, nothingStored in
+            if nothingStored { loadOlder() }
+        }
         .onChange(of: prefs.groupImages, initial: true) { _, group in timeline.groupImages = group }
         .onChange(of: prefs.showJoinLeave, initial: true) { _, show in timeline.showJoinLeave = show }
         .onChange(of: prefs.developerMode, initial: true) { _, show in timeline.showStateEvents = show }

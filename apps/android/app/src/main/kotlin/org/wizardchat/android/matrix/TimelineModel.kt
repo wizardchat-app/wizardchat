@@ -295,6 +295,8 @@ class TimelineModel(
         private set
     var reachedStart by mutableStateOf(false)
         private set
+    var hasLoaded by mutableStateOf(false)
+        private set
     var loadFailed by mutableStateOf(false)
     var typingNames by mutableStateOf<List<String>>(emptyList())
         private set
@@ -725,6 +727,7 @@ class TimelineModel(
         loadMissingReplies()
         if (items.any { it is TimelineEntry.TimelineStart }) reachedStart = true
         rebuild()
+        hasLoaded = true
     }
 
     private fun rebuild() {

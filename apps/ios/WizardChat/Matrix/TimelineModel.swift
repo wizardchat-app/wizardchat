@@ -270,6 +270,7 @@ final class TimelineModel: ObservableObject {
     @Published private(set) var entries: [ChatEntry] = []
     @Published private(set) var isPaginating = false
     @Published private(set) var reachedStart = false
+    @Published private(set) var hasLoaded = false
     @Published private(set) var typingNames: [String] = []
     @Published private(set) var typingIds: [String] = []
     @Published var sendError: String?
@@ -653,6 +654,7 @@ final class TimelineModel: ObservableObject {
             reachedStart = true
         }
         rebuild()
+        if !hasLoaded { hasLoaded = true }
     }
 
     private func rebuild() {
