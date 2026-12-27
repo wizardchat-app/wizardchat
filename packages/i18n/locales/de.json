@@ -1329,6 +1329,7 @@
     "unsupportedEncryption": "Verschlüsselte Anrufe werden hier nicht unterstützt. Nutze stattdessen die Web-App.",
     "raiseHand": "Hand heben",
     "lowerHand": "Hand senken",
+    "handRaised": "Hand gehoben",
     "camera": "Kamera",
     "live": "LIVE",
     "userVolume": "Nutzerlautstärke",
@@ -1756,8 +1757,6 @@
         "ringtone": "Eingehender Anruf",
         "ringback": "Ausgehender Anruf klingelt",
         "callEnded": "Anruf abgelehnt oder nicht angenommen",
-        "raiseHand": "Hand gehoben",
-        "reaction": "Reaktion",
         "watchTogether": "Watch Together gestartet"
       },
       "pictureInPicture": "Bild-in-Bild (experimentell)",

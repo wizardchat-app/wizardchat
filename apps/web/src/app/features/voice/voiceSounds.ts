@@ -10,10 +10,8 @@ const SOUND_MAP = {
   alert: '/assets/sounds/alert.wav',
   'call-join': '/assets/sounds/call_join.wav',
   'call-leave': '/assets/sounds/call_leave.wav',
-  'raise-hand': '/assets/sounds/raise_hand.wav',
   'screenshare-start': '/assets/sounds/screenshare_start.wav',
   'screenshare-stop': '/assets/sounds/screenshare_stop.wav',
-  reaction: '/assets/sounds/reaction.wav',
   'call-declined': '/assets/sounds/call_declined.wav',
   'call-no-answer': '/assets/sounds/call_no_answer.wav',
   ringback: '/assets/sounds/ringback.wav',
@@ -33,8 +31,6 @@ export const VOICE_SOUND_TOGGLES = {
   ringtone: ['ringtone'],
   ringback: ['ringback'],
   callEnded: ['call-declined', 'call-no-answer'],
-  raiseHand: ['raise-hand'],
-  reaction: ['reaction'],
   watchTogether: ['watch-together-start'],
 } as const satisfies Record<string, readonly VoiceSound[]>;
 

@@ -8,8 +8,8 @@ enum CallSounds {
         "mute": "mute", "unmute": "mute", "deafen": "deafen", "undeafen": "deafen",
         "camera_on": "camera", "camera_off": "camera", "screenshare_start": "screenshare", "screenshare_stop": "screenshare",
         "call_join": "join", "call_leave": "leave", "ringtone": "ringtone", "ringback": "ringback",
-        "call_declined": "callEnded", "call_no_answer": "callEnded", "raise_hand": "raiseHand",
-        "reaction": "reaction", "watch_together_start": "watchTogether",
+        "call_declined": "callEnded", "call_no_answer": "callEnded",
+        "watch_together_start": "watchTogether",
     ]
 
     static func defaultsKey(_ toggle: String) -> String { "voice.sound.\(toggle)" }

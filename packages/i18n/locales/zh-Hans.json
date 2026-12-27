@@ -1238,6 +1238,7 @@
     "unsupportedEncryption": "",
     "raiseHand": "",
     "lowerHand": "",
+    "handRaised": "",
     "camera": "",
     "live": "",
     "userVolume": "",
@@ -1618,8 +1619,6 @@
         "ringtone": "",
         "ringback": "",
         "callEnded": "",
-        "raiseHand": "",
-        "reaction": "",
         "watchTogether": ""
       },
       "pictureInPicture": "",

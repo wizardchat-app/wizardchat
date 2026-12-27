@@ -1329,6 +1329,7 @@
     "unsupportedEncryption": "Encrypted calls aren't supported here. Use the web app instead.",
     "raiseHand": "Raise hand",
     "lowerHand": "Lower hand",
+    "handRaised": "Hand raised",
     "camera": "Camera",
     "live": "LIVE",
     "userVolume": "User volume",
@@ -1756,8 +1757,6 @@
         "ringtone": "Incoming call",
         "ringback": "Outgoing call ringing",
         "callEnded": "Call declined or unanswered",
-        "raiseHand": "Hand raised",
-        "reaction": "Reaction",
         "watchTogether": "Watch together started"
       },
       "pictureInPicture": "Picture-in-picture (experimental)",

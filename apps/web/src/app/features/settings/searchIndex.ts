@@ -15,8 +15,6 @@ const SOUNDS = [
   'ringtone',
   'ringback',
   'callEnded',
-  'raiseHand',
-  'reaction',
   'watchTogether',
 ];
 

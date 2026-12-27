@@ -955,14 +955,12 @@ class CallManager {
         handRaised = !handRaised
         val raise = handRaised
         if (raise) raisedHands.add(session.identity) else raisedHands.remove(session.identity)
-        if (raise) CallSounds.play("raise_hand")
         refresh()
         scope.launch { runCatching { session.setHandRaised(raise) } }
     }
 
     private fun show(emoji: String, identity: String) {
         reactions[identity] = emoji
-        CallSounds.play("reaction")
         refresh()
         scope.launch {
             delay(REACTION_VISIBLE_MILLIS)
