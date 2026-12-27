@@ -107,6 +107,7 @@ pub struct WizardClient {
     pub(crate) stores: crate::store_pause::StoreGate,
     pub(crate) catch_ups: crate::catch_up::CatchUps,
     pub(crate) counted_unreads: crate::rooms::CountedUnreadsByRoom,
+    pub(crate) presence_update: Mutex<Option<futures_util::future::AbortHandle>>,
 }
 
 impl WizardClient {
@@ -205,6 +206,7 @@ impl WizardClient {
             stores: Default::default(),
             catch_ups: Default::default(),
             counted_unreads: Default::default(),
+            presence_update: Mutex::default(),
         }
     }
 

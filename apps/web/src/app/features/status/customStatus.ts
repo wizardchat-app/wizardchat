@@ -7,7 +7,7 @@ import { ownCustomStatusAtom, statusMsgMapAtom, userIdAtom } from '@/app/store/a
 import type { CustomStatus } from '@/app/store/atoms';
 import { useSyncReady } from '@/app/hooks/useSync';
 
-export const PROFILE_STATUS_KEY = 'org.wizardchat.status';
+const PROFILE_STATUS_KEY = 'org.matrix.msc4426.status';
 export const MAX_STATUS_LENGTH = 128;
 const PROFILE_STATUS_STALE_MS = 5 * 60 * 1000;
 
@@ -70,17 +70,6 @@ export function isExpired(status: CustomStatus, now = Date.now()): boolean {
   return typeof status.expiresAt === 'number' && status.expiresAt <= now;
 }
 
-export function parseCustomStatus(raw: unknown): CustomStatus | null {
-  if (!raw || typeof raw !== 'object') return null;
-  const { text, expires_at: expiresAt } = raw as { text?: unknown; expires_at?: unknown };
-  if (typeof text !== 'string' || !text.trim()) return null;
-  const status: CustomStatus = {
-    text: text.slice(0, MAX_STATUS_LENGTH),
-    expiresAt: typeof expiresAt === 'number' ? expiresAt : null,
-  };
-  return isExpired(status) ? null : status;
-}
-
 const profileSupport = new WeakMap<MatrixClient, Promise<boolean>>();
 const statusWritable = new WeakMap<MatrixClient, Promise<boolean>>();
 
@@ -113,14 +102,7 @@ function canWriteStatus(client: MatrixClient): Promise<boolean> {
 async function publishCustomStatus(client: MatrixClient, status: CustomStatus | null) {
   if (!(await canWriteStatus(client))) return;
   try {
-    if (status) {
-      await client.setProfileField(PROFILE_STATUS_KEY, {
-        text: status.text,
-        ...(status.expiresAt ? { expires_at: status.expiresAt } : {}),
-      });
-    } else {
-      await client.deleteProfileField(PROFILE_STATUS_KEY);
-    }
+    await client.storeCustomStatus(status?.text ?? '', status?.expiresAt ?? null);
   } catch {
     // Not set / rejected: presence status_msg still carries the text
   }
@@ -132,7 +114,7 @@ export async function fetchCustomStatus(
 ): Promise<CustomStatus | null | undefined> {
   if (!(await supportsProfileFields(client))) return undefined;
   try {
-    return parseCustomStatus(await client.profileField(userId, PROFILE_STATUS_KEY));
+    return await client.customStatus(userId);
   } catch {
     return undefined;
   }

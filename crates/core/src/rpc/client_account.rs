@@ -37,7 +37,7 @@ rpc_methods! {
 
         /// Someone's custom status from their profile, or null
         call fn customStatus(user_id: String) -> Option<CustomStatus> {
-            Ok(this.custom_status(&user_id).await)
+            this.custom_status(&user_id).await
         }
 
         /// Our display name in a room when it differs from the global one
@@ -62,6 +62,11 @@ rpc_methods! {
 
         call fn removeAvatar() -> () {
             this.remove_avatar().await
+        }
+
+        /// Only the profile, not the presence message; an empty text removes it
+        call fn storeCustomStatus(text: String, expires_at: Option<f64>) -> () {
+            this.store_custom_status(&text, expires_at.map(|ms| ms as u64)).await
         }
 
         call fn setCustomStatus(text: String, expires_at: Option<f64>, presence: Presence) -> () {

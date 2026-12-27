@@ -2737,6 +2737,11 @@ class WizardClient(handle: Long, props: JsonObject) : Remote(handle, props) {
         Runtime.callUnit("WizardClient.removeAvatar", handle, listOf())
     }
 
+    /** Only the profile, not the presence message; an empty text removes it */
+    suspend fun storeCustomStatus(text: String, expiresAt: Double? = null) {
+        Runtime.callUnit("WizardClient.storeCustomStatus", handle, listOf(Arg.value<String>(text), Arg.value<Double?>(expiresAt)))
+    }
+
     suspend fun setCustomStatus(text: String, expiresAt: Double?, presence: Presence) {
         Runtime.callUnit("WizardClient.setCustomStatus", handle, listOf(Arg.value<String>(text), Arg.value<Double?>(expiresAt), Arg.value<Presence>(presence)))
     }

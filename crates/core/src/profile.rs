@@ -1,20 +1,29 @@
-use futures_util::{stream, StreamExt};
+use std::future::Future;
+
+use futures_util::{future::abortable, stream, StreamExt};
 use matrix_sdk::ruma::{
-    events::room::member::MembershipState,
-    presence::PresenceState,
-    profile::{ProfileFieldName, ProfileFieldValue},
-    Int, MilliSecondsSinceUnixEpoch, OwnedMxcUri,
+    events::room::member::MembershipState, presence::PresenceState, Int,
+    MilliSecondsSinceUnixEpoch, OwnedMxcUri,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use unicode_segmentation::UnicodeSegmentation;
 
 use crate::{rooms::parse_user_id, Error, Result, WizardClient};
 
 const NICKNAME_SYNC_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
 
-/// WizardChat's custom status, stored as an extended profile field (MSC4133)
-pub const STATUS_FIELD: &str = "org.wizardchat.status";
+/// The custom status, shared with other clients (MSC4426)
+pub const STATUS_FIELD: &str = "org.matrix.msc4426.status";
+/// Where WizardChat kept the status before; still read, and removed on the next change
+const LEGACY_STATUS_FIELD: &str = "org.wizardchat.status";
+const STATUS_EXPIRES_KEY: &str = "org.wizardchat.expires_at";
+const STATUS_NO_EMOJI_KEY: &str = "org.wizardchat.no_emoji";
+/// Other clients ignore a status without an emoji
+const DEFAULT_STATUS_EMOJI: &str = "💬";
 pub const MAX_STATUS_LENGTH: usize = 128;
+const MAX_STATUS_TEXT_BYTES: usize = 256;
+const MAX_STATUS_EMOJI_BYTES: usize = 32;
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[cfg_attr(feature = "typegen", derive(specta::Type))]
@@ -75,14 +84,61 @@ fn now_ms() -> u64 {
     u64::from(MilliSecondsSinceUnixEpoch::now().0)
 }
 
-/// Reads the stored status, dropping empty and expired ones
-pub(crate) fn parse_status(value: Option<&Value>) -> Option<CustomStatus> {
-    let value = value?;
-    let text = value.get("text")?.as_str()?.trim();
-    if text.is_empty() {
-        return None;
+fn first_emoji(text: &str) -> Option<&str> {
+    text.graphemes(true)
+        .next()
+        .filter(|first| emojis::get(first).is_some())
+}
+
+fn status_value(text: &str, expires_at: Option<u64>) -> Value {
+    // Text equal to the emoji means a lone emoji, so the same one twice stays in the text
+    let emoji = first_emoji(text).filter(|emoji| {
+        emoji.len() <= MAX_STATUS_EMOJI_BYTES && text[emoji.len()..].trim() != *emoji
+    });
+    let rest = emoji.map_or(text, |emoji| text[emoji.len()..].trim_start());
+    let end = rest
+        .grapheme_indices(true)
+        .map(|(at, grapheme)| at + grapheme.len())
+        .take_while(|end| *end <= MAX_STATUS_TEXT_BYTES)
+        .last()
+        .unwrap_or(0);
+    let mut value = json!({
+        // Other clients ignore a status without text too, so a lone emoji goes in both
+        "text": if end == 0 { emoji.unwrap_or_default() } else { &rest[..end] },
+        "emoji": emoji.unwrap_or(DEFAULT_STATUS_EMOJI),
+    });
+    if emoji.is_none() {
+        value[STATUS_NO_EMOJI_KEY] = json!(true);
     }
-    let expires_at = value.get("expires_at").and_then(Value::as_u64);
+    if let Some(at) = expires_at {
+        value[STATUS_EXPIRES_KEY] = json!(at);
+    }
+    value
+}
+
+fn status_text(value: &Value) -> Option<String> {
+    let text = value.get("text")?.as_str()?.trim();
+    let emoji = value
+        .get("emoji")
+        .and_then(Value::as_str)
+        .and_then(first_emoji)
+        .filter(|_| value.get(STATUS_NO_EMOJI_KEY).and_then(Value::as_bool) != Some(true));
+    Some(match emoji {
+        Some(emoji) if text.is_empty() || text == emoji => emoji.to_owned(),
+        Some(emoji) => format!("{emoji} {text}"),
+        None => text.to_owned(),
+    })
+}
+
+/// The status in a profile, dropping empty and expired ones
+fn parse_status<'a>(field: impl Fn(&str) -> Option<&'a Value>) -> Option<CustomStatus> {
+    let shared = field(STATUS_FIELD).filter(|value| value.is_object());
+    let (value, expires_key) = match shared {
+        Some(value) => (value, STATUS_EXPIRES_KEY),
+        None => (field(LEGACY_STATUS_FIELD)?, "expires_at"),
+    };
+    let text = status_text(value).filter(|text| !text.is_empty())?;
+    let expires_at = value.get(expires_key).and_then(Value::as_u64);
     if expires_at.is_some_and(|at| at <= now_ms()) {
         return None;
     }
@@ -127,7 +183,7 @@ impl WizardClient {
                 .get("avatar_url")
                 .and_then(Value::as_str)
                 .map(ToOwned::to_owned),
-            custom_status: parse_status(profile.get(STATUS_FIELD)),
+            custom_status: parse_status(|field| profile.get(field)),
             presence: self.presence(user_id).await,
             is_ignored,
         })
@@ -222,10 +278,11 @@ impl WizardClient {
             .await?)
     }
 
-    /// Someone's custom status from their profile; `None` when unset, expired or unavailable
-    pub async fn custom_status(&self, user_id: &str) -> Option<CustomStatus> {
-        let value = self.profile_field(user_id, STATUS_FIELD).await.ok()??;
-        parse_status(Some(&value))
+    /// Someone's custom status from their profile; `None` when unset or expired
+    pub async fn custom_status(&self, user_id: &str) -> Result<Option<CustomStatus>> {
+        let id = parse_user_id(user_id)?.to_owned();
+        let profile = self.sdk().account().fetch_user_profile_of(&id).await?.data;
+        Ok(parse_status(|field| profile.get(field)))
     }
 
     /// Our display name in one room, when it differs from the global one
@@ -291,6 +348,21 @@ impl WizardClient {
         Ok(self.sdk().account().set_avatar_url(None).await?)
     }
 
+    /// Stores the custom status in the profile; an empty text removes it.
+    pub async fn store_custom_status(&self, text: &str, expires_at: Option<u64>) -> Result<()> {
+        let text: String = text.trim().chars().take(MAX_STATUS_LENGTH).collect();
+        let stored = if text.is_empty() {
+            self.delete_profile_field(STATUS_FIELD).await
+        } else {
+            self.set_profile_field(STATUS_FIELD, status_value(&text, expires_at))
+                .await
+        };
+        if stored.is_ok() {
+            let _ = self.delete_profile_field(LEGACY_STATUS_FIELD).await;
+        }
+        stored
+    }
+
     /// Sets the custom status, also as presence message for clients without profile fields.
     pub async fn set_custom_status(
         &self,
@@ -299,40 +371,49 @@ impl WizardClient {
         presence: Presence,
     ) -> Result<()> {
         let text: String = text.trim().chars().take(MAX_STATUS_LENGTH).collect();
-        if text.is_empty() {
-            return self.clear_custom_status(presence).await;
-        }
-        let mut value = json!({ "text": text });
-        if let Some(at) = expires_at {
-            value["expires_at"] = json!(at);
-        }
-        let field =
-            ProfileFieldValue::new(STATUS_FIELD, value).map_err(|e| Error::Sdk(e.to_string()))?;
-        let stored = self.sdk().account().set_profile_field(field).await;
-        self.set_presence(presence, Some(&text)).await?;
-        stored.map_err(Error::from)
+        let stored = self.store_custom_status(&text, expires_at).await;
+        // Servers limit presence to one update in several seconds, too long to wait for
+        let update = self.presence_update(presence, Some(text).filter(|t| !t.is_empty()));
+        matrix_sdk::executor::spawn(async move {
+            if let Err(e) = update.await {
+                tracing::warn!("Couldn't send the custom status with the presence: {e}");
+            }
+        });
+        stored
     }
 
     pub async fn clear_custom_status(&self, presence: Presence) -> Result<()> {
-        let removed = self
-            .sdk()
-            .account()
-            .delete_profile_field(ProfileFieldName::from(STATUS_FIELD))
-            .await;
-        self.set_presence(presence, None).await?;
-        removed.map_err(Error::from)
+        self.set_custom_status("", None, presence).await
     }
 
     pub async fn set_presence(&self, presence: Presence, status_msg: Option<&str>) -> Result<()> {
+        self.presence_update(presence, status_msg.map(ToOwned::to_owned))
+            .await
+    }
+
+    /// Replaces an update still waiting for the server's rate limit, so an older one can't win
+    fn presence_update(
+        &self,
+        presence: Presence,
+        status_msg: Option<String>,
+    ) -> impl Future<Output = Result<()>> + 'static {
         let state = match presence {
             Presence::Online => PresenceState::Online,
             Presence::Unavailable => PresenceState::Unavailable,
             Presence::Offline => PresenceState::Offline,
         };
-        Ok(self
-            .sdk()
-            .set_presence(state, status_msg.map(ToOwned::to_owned), true)
-            .await?)
+        let client = self.sdk().clone();
+        let (update, handle) =
+            abortable(async move { client.set_presence(state, status_msg, true).await });
+        if let Some(waiting) = self.presence_update.lock().unwrap().replace(handle) {
+            waiting.abort();
+        }
+        async move {
+            match update.await {
+                Ok(sent) => Ok(sent?),
+                Err(_) => Ok(()),
+            }
+        }
     }
 
     /// Whether the server shares presence: going online must show up when read back.
@@ -340,7 +421,8 @@ impl WizardClient {
         let Some(user_id) = self.user_id() else {
             return false;
         };
-        if self.set_presence(Presence::Online, None).await.is_err() {
+        let online = self.sdk().set_presence(PresenceState::Online, None, true);
+        if online.await.is_err() {
             return false;
         }
         self.presence(&user_id)
@@ -389,28 +471,98 @@ impl WizardClient {
 mod tests {
     use super::*;
 
+    fn parse(field: &str, value: Value) -> Option<CustomStatus> {
+        parse_status(|name| (name == field).then_some(&value))
+    }
+
     #[test]
-    fn status_parsing_drops_empty_and_expired() {
-        assert_eq!(parse_status(Some(&json!({ "text": "  " }))), None);
-        assert_eq!(
-            parse_status(Some(&json!({ "text": "hi", "expires_at": 1 }))),
-            None
-        );
+    fn legacy_status_is_still_read() {
+        let legacy = |value| parse(LEGACY_STATUS_FIELD, value);
+        assert_eq!(legacy(json!({ "text": "  " })), None);
+        assert_eq!(legacy(json!({ "text": "hi", "expires_at": 1 })), None);
         let future = now_ms() + 60_000;
         assert_eq!(
-            parse_status(Some(&json!({ "text": " lunch ", "expires_at": future }))),
+            legacy(json!({ "text": " 🍕 lunch ", "expires_at": future })),
             Some(CustomStatus {
-                text: "lunch".into(),
+                text: "🍕 lunch".into(),
                 expires_at: Some(future)
             })
         );
-        let long = "x".repeat(400);
+        let long = legacy(json!({ "text": "x".repeat(400) })).unwrap();
+        assert_eq!(long.text.len(), MAX_STATUS_LENGTH);
+    }
+
+    #[test]
+    fn shared_status_wins_over_the_legacy_one() {
+        let shared = json!({ "text": "new", "emoji": "🌴" });
+        let legacy = json!({ "text": "old" });
+        let status = parse_status(|name| match name {
+            STATUS_FIELD => Some(&shared),
+            LEGACY_STATUS_FIELD => Some(&legacy),
+            _ => None,
+        });
+        assert_eq!(status.unwrap().text, "🌴 new");
+    }
+
+    #[test]
+    fn status_value_always_has_one_emoji_and_text() {
+        let future = now_ms() + 60_000;
         assert_eq!(
-            parse_status(Some(&json!({ "text": long })))
-                .unwrap()
-                .text
-                .len(),
-            MAX_STATUS_LENGTH
+            status_value("🌴 On holiday", Some(future)),
+            json!({ "text": "On holiday", "emoji": "🌴", STATUS_EXPIRES_KEY: future })
         );
+        assert_eq!(
+            status_value("🌴", None),
+            json!({ "text": "🌴", "emoji": "🌴" })
+        );
+        assert_eq!(
+            status_value("Busy", None),
+            json!({ "text": "Busy", "emoji": "💬", STATUS_NO_EMOJI_KEY: true })
+        );
+        assert_eq!(status_value("❤ love", None)["emoji"], "❤");
+        assert_eq!(status_value("5 minutes", None)["text"], "5 minutes");
+        let long = status_value(&"語".repeat(MAX_STATUS_LENGTH), None);
+        assert_eq!(long["text"].as_str().unwrap().len(), 255);
+    }
+
+    #[test]
+    fn status_reads_back_as_written() {
+        for text in [
+            "🌴 On holiday",
+            "Busy",
+            "🌴",
+            "💬 chatting",
+            "🌴🌴",
+            "👨‍👩‍👧‍👦 family",
+            "🇩🇪 trip",
+            "👩🏻‍❤️‍💋‍👨🏼 date",
+            "👩🏻‍❤️‍💋‍👨🏼",
+        ] {
+            let value = status_value(text, None);
+            assert!(value["emoji"].as_str().unwrap().len() <= MAX_STATUS_EMOJI_BYTES);
+            assert!(!value["text"].as_str().unwrap().is_empty());
+            let read = parse(STATUS_FIELD, value).unwrap().text;
+            assert_eq!(read.replace(' ', ""), text.replace(' ', ""));
+        }
+    }
+
+    #[test]
+    fn status_from_other_clients_is_checked() {
+        let shared = |value| parse(STATUS_FIELD, value).map(|status| status.text);
+        assert_eq!(
+            shared(json!({ "text": "hi", "emoji": "" })),
+            Some("hi".into())
+        );
+        assert_eq!(
+            shared(json!({ "text": "hi", "emoji": "Bob" })),
+            Some("hi".into())
+        );
+        assert_eq!(
+            shared(json!({ "text": "hi", "emoji": "🌴🌵" })),
+            Some("🌴 hi".into())
+        );
+        assert_eq!(shared(json!({ "text": "", "emoji": "" })), None);
+        assert_eq!(shared(json!({ "emoji": "🌴" })), None);
+        assert_eq!(shared(Value::Null), None);
     }
 }

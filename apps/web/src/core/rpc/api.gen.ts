@@ -2345,6 +2345,11 @@ export class WizardClient extends Remote {
     return runtime.call('WizardClient.removeAvatar', this, []) as Promise<void>;
   }
 
+  /** Only the profile, not the presence message; an empty text removes it */
+  storeCustomStatus(text: string, expiresAt?: number | null): Promise<void> {
+    return runtime.call('WizardClient.storeCustomStatus', this, [text, expiresAt]) as Promise<void>;
+  }
+
   setCustomStatus(
     text: string,
     expiresAt: number | null | undefined,

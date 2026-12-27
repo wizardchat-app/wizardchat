@@ -4094,6 +4094,11 @@ public final class WizardClient: Remote, @unchecked Sendable {
         _ = try await call("WizardClient.removeAvatar", []) as Empty
     }
 
+    /// Only the profile, not the presence message; an empty text removes it
+    public func storeCustomStatus(text: String, expiresAt: Double? = nil) async throws {
+        _ = try await call("WizardClient.storeCustomStatus", [.value(text), .value(expiresAt)]) as Empty
+    }
+
     public func setCustomStatus(text: String, expiresAt: Double?, presence: Presence) async throws {
         _ = try await call("WizardClient.setCustomStatus", [.value(text), .value(expiresAt), .value(presence)]) as Empty
     }
