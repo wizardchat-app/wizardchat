@@ -13,6 +13,7 @@ mod media_stream;
 mod rpc;
 mod rt;
 mod screen_share;
+mod system_idle;
 mod time_format;
 mod tray;
 mod update;
@@ -451,6 +452,7 @@ pub fn run() {
             global_keys::global_keys_permission,
             global_keys::system_shortcuts,
             keep_awake::keep_awake,
+            system_idle::watch_system_idle,
             time_format::system_uses_12_hour,
             tray::window_settings,
             tray::set_window_settings,

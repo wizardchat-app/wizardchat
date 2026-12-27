@@ -43,6 +43,9 @@ interface DesktopAPI {
   onSystemShortcuts?: (cb: (shortcuts: SystemShortcuts) => void) => () => void;
   /** Keeps the display on natively, as the webview's Wake Lock API isn't everywhere */
   setKeepAwake?: (on: boolean) => Promise<void>;
+  /** `seesInput` is false when the system only reports the lock screen */
+  watchSystemIdle?: (afterMs: number) => Promise<{ seesInput: boolean; away: boolean }>;
+  onSystemAway?: (cb: (away: boolean) => void) => () => void;
   getPushToTalkPermission?: () => Promise<boolean>;
   requestPushToTalkPermission?: () => Promise<boolean>;
   getDesktopSources?: (options: {

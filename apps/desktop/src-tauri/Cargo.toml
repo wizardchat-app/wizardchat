@@ -54,13 +54,15 @@ tauri = { version = "2", default-features = false, features = ["wry"] }
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = "0.18"
 raw-window-handle = "0.6"
-x11rb = { version = "0.13", features = ["randr", "shm", "xfixes", "xinput"] }
+x11rb = { version = "0.13", features = ["randr", "screensaver", "shm", "xfixes", "xinput"] }
 rustix = { version = "1", features = ["mm"] }
 sha2 = "0.10"
-ashpd = { version = "0.14", default-features = false, features = ["tokio", "screencast", "global_shortcuts", "notification"] }
+ashpd = { version = "0.14", default-features = false, features = ["tokio", "screencast", "global_shortcuts", "inhibit", "notification"] }
 futures-util = "0.3"
 zbus = "5"
 pipewire = "0.10"
+wayland-client = "0.31"
+wayland-protocols = { version = "0.32", features = ["client", "staging"] }
 tauri-runtime-cef = { git = "https://github.com/SableClient/tauri-runtime-cef", rev = "98deb1763" }
 
 [target.'cfg(windows)'.dependencies]
@@ -83,9 +85,12 @@ windows = { version = "0.62", features = [
   "Win32_Storage_Xps",
   "Win32_System_Com_StructuredStorage",
   "Win32_System_Diagnostics_ToolHelp",
+  "Win32_System_RemoteDesktop",
+  "Win32_System_SystemInformation",
   "Win32_System_Threading",
   "Win32_System_Variant",
   "Win32_System_WinRT_Direct3D11",
   "Win32_System_WinRT_Graphics_Capture",
+  "Win32_UI_Input_KeyboardAndMouse",
   "Win32_UI_WindowsAndMessaging",
 ] }
