@@ -17,7 +17,7 @@ A good bug report has:
 - **Where**: web, desktop (Windows, macOS or Linux), iOS or Android, and the version
 - **Screenshots or logs** if they help. Remove anything private, like message content or access tokens.
 
-Please dont report security problems in a public issue. Ask for a maintainer in the Matrix room instead.
+Please dont report security problems in a public issue. See [Security](SECURITY.md) for how to report them privately.
 
 ## Suggesting a feature
 
@@ -67,3 +67,17 @@ open a merge request.
 
 WizardChat is licensed under the [AGPL-3.0](LICENSE). By contributing, you agree that your contribution is licensed
 under it too.
+
+### Signing off your commits
+
+If you're not a maintainer, every commit in your merge request needs a sign-off. It confirms the
+[Developer Certificate of Origin](DCO): you wrote the change, or have the right to submit it under this license.
+
+`git commit -s` adds it for you, with the name and email from your git settings:
+
+```
+Signed-off-by: Your Name <you@example.com>
+```
+
+A pseudonym is fine. Forgot it? `git rebase --signoff origin/main` adds it to every commit on your branch. Translations
+from Weblate dont need one.
