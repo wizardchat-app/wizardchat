@@ -57,6 +57,16 @@ export function languageFlag(code: string): string {
   }
 }
 
+// Browsers report zh-CN or zh, the translation is called zh-Hans
+function withScript(code: string): string {
+  try {
+    const { language, script } = new Intl.Locale(code).maximize();
+    return `${language}-${script}`.toLowerCase();
+  } catch {
+    return '';
+  }
+}
+
 export function detectBrowserLanguage(): string {
   const candidates =
     navigator.languages && navigator.languages.length > 0
@@ -66,7 +76,10 @@ export function detectBrowserLanguage(): string {
   for (const candidate of candidates) {
     if (!candidate) continue;
     const lower = candidate.toLowerCase();
-    const match = byLowercase.get(lower) ?? byLowercase.get(lower.split('-')[0]);
+    const match =
+      byLowercase.get(lower) ??
+      byLowercase.get(lower.split('-')[0]) ??
+      byLowercase.get(withScript(candidate));
     if (match) return match;
   }
   return 'en';
