@@ -8,8 +8,7 @@ struct VoiceVideoSettings: View {
         ("camera", "settings.voiceVideo.sound.camera"), ("screenshare", "settings.voiceVideo.sound.screenshare"),
         ("join", "settings.voiceVideo.sound.join"), ("leave", "settings.voiceVideo.sound.leave"),
         ("ringtone", "settings.voiceVideo.sound.ringtone"), ("ringback", "settings.voiceVideo.sound.ringback"),
-        ("callEnded", "settings.voiceVideo.sound.callEnded"), ("raiseHand", "settings.voiceVideo.sound.raiseHand"),
-        ("reaction", "settings.voiceVideo.sound.reaction"), ("watchTogether", "settings.voiceVideo.sound.watchTogether"),
+        ("callEnded", "settings.voiceVideo.sound.callEnded"), ("watchTogether", "settings.voiceVideo.sound.watchTogether"),
     ]
 
     @EnvironmentObject private var prefs: AppPreferences

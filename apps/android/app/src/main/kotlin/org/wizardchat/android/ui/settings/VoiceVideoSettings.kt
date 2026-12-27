@@ -67,7 +67,7 @@ import org.wizardchat.android.ui.PhWeight
 
 private val SOUND_TOGGLES = listOf(
     "mute", "deafen", "camera", "screenshare", "join", "leave",
-    "ringtone", "ringback", "callEnded", "raiseHand", "reaction", "watchTogether",
+    "ringtone", "ringback", "callEnded", "watchTogether",
 )
 
 @Composable

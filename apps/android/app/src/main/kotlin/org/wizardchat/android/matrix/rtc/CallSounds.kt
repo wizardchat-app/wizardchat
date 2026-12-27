@@ -14,8 +14,8 @@ object CallSounds {
         "mute" to "mute", "unmute" to "mute", "deafen" to "deafen", "undeafen" to "deafen",
         "camera_on" to "camera", "camera_off" to "camera", "screenshare_start" to "screenshare", "screenshare_stop" to "screenshare",
         "call_join" to "join", "call_leave" to "leave", "ringtone" to "ringtone", "ringback" to "ringback",
-        "call_declined" to "callEnded", "call_no_answer" to "callEnded", "raise_hand" to "raiseHand",
-        "reaction" to "reaction", "watch_together_start" to "watchTogether",
+        "call_declined" to "callEnded", "call_no_answer" to "callEnded",
+        "watch_together_start" to "watchTogether",
     )
 
     private val defaults get() = WizardApplication.instance.getSharedPreferences("calls", Context.MODE_PRIVATE)

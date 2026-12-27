@@ -1306,6 +1306,7 @@
     "unsupportedEncryption": "这里不支持加密通话。改用网页版应用吧。",
     "raiseHand": "举手",
     "lowerHand": "放下小手",
+    "handRaised": "举手",
     "camera": "摄像头",
     "live": "直播",
     "userVolume": "用户音量",
@@ -1731,8 +1732,6 @@
         "ringtone": "来电",
         "ringback": "外拨电话铃响",
         "callEnded": "来电被拒或未接听",
-        "raiseHand": "举手",
-        "reaction": "反应",
         "watchTogether": "开始一起看"
       },
       "pictureInPicture": "画中画模式（实验性的）",

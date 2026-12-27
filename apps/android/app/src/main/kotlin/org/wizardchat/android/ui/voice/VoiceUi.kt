@@ -40,9 +40,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -87,7 +85,10 @@ import org.wizardchat.android.matrix.RingingCall
 import org.wizardchat.android.matrix.displayName
 import org.wizardchat.android.matrix.rtc.WatchState
 import org.wizardchat.android.matrix.rtc.WatchTogether
+import org.wizardchat.android.ui.ActionSheetDivider
 import org.wizardchat.android.ui.ConfirmDialog
+import org.wizardchat.android.ui.MenuItem
+import org.wizardchat.android.ui.WizardActionSheet
 import org.wizardchat.android.ui.Avatar
 import org.wizardchat.android.ui.expressiveClickable
 import org.wizardchat.android.ui.PhIcon
@@ -256,77 +257,70 @@ fun CallControls(
         } else if (calls.soundboard != null && calls.soundboardAllowed) {
             Control("vinyl-record", active = false, label = tr("call.soundboard.title")) { showSoundboard = true }
         }
-        Box {
-            RoundIconButton(
-                if (calls.handRaised) "hand" else "dots-three-vertical",
-                tr("call.moreActionsHint"),
-                background = if (moreHighlighted) theme.accent else theme.fill,
-                tint = if (moreHighlighted) theme.textOnAccent else theme.textPrimary,
-                onClick = { showMenu = true },
-                active = moreHighlighted,
-                weight = if (calls.handRaised) PhWeight.regular else PhWeight.bold,
-            )
-            DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }, containerColor = theme.bgTertiary) {
-                Row(
-                    Modifier.padding(horizontal = WZ.Space.space4, vertical = WZ.Space.space2),
-                    horizontalArrangement = Arrangement.spacedBy(WZ.Space.space2),
-                ) {
-                    CallReaction.all.forEach { reaction ->
-                        Box(
-                            Modifier
-                                .size(WZ.Space.space9)
-                                .clip(CircleShape)
-                                .clickable {
-                                    showMenu = false
-                                    calls.sendReaction(reaction)
-                                },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(reaction.emoji, style = wizardFont(WZ.FontSize.xl))
-                        }
-                    }
-                }
-                HorizontalDivider(color = theme.border)
-                MenuRow(tr(if (calls.handRaised) "call.lowerHand" else "call.raiseHand"), "hand") {
-                    showMenu = false
-                    light()
-                    calls.toggleHand()
-                }
-                MenuRow(
-                    tr(if (calls.screenSharing) "call.stopShare" else "call.shareScreen"),
-                    if (calls.screenSharing) "monitor" else "monitor-arrow-up",
-                ) {
-                    showMenu = false
-                    calls.toggleScreenShare()
-                }
-                if (watch != null && watchState == null) {
-                    MenuRow(tr("call.watchTogether.name"), "youtube-logo", PhWeight.fill) {
-                        showMenu = false
-                        showWatchSheet = true
-                    }
-                }
-                if (watchState != null && calls.soundboard != null && calls.soundboardAllowed) {
-                    MenuRow(tr("call.soundboard.title"), "vinyl-record") {
-                        showMenu = false
-                        showSoundboard = true
-                    }
-                }
-                if (onOpenChat != null) {
-                    HorizontalDivider(color = theme.border)
-                    MenuRow(tr("room.openChat"), "chat-text") {
-                        showMenu = false
-                        onOpenChat()
-                    }
-                }
-            }
-        }
+        RoundIconButton(
+            if (calls.handRaised) "hand" else "dots-three-vertical",
+            tr("call.moreActionsHint"),
+            background = if (moreHighlighted) theme.accent else theme.fill,
+            tint = if (moreHighlighted) theme.textOnAccent else theme.textPrimary,
+            onClick = { showMenu = true },
+            active = moreHighlighted,
+            weight = if (calls.handRaised) PhWeight.regular else PhWeight.bold,
+        )
         RoundIconButton("phone-x", tr("call.hangup"), background = theme.danger, tint = theme.textOnAccent, onClick = { calls.leave() }, width = WZ.Space.space12 + WZ.Space.space4)
     }
+    if (showMenu) WizardActionSheet(
+        { showMenu = false },
+        listOfNotNull(
+            MenuItem(tr(if (calls.handRaised) "call.lowerHand" else "call.raiseHand"), "hand") {
+                light()
+                calls.toggleHand()
+            },
+            MenuItem(
+                tr(if (calls.screenSharing) "call.stopShare" else "call.shareScreen"),
+                if (calls.screenSharing) "monitor" else "monitor-arrow-up",
+            ) { calls.toggleScreenShare() },
+            if (watch != null && watchState == null) {
+                MenuItem(tr("call.watchTogether.name"), "youtube-logo") { showWatchSheet = true }
+            } else {
+                null
+            },
+            if (watchState != null && calls.soundboard != null && calls.soundboardAllowed) {
+                MenuItem(tr("call.soundboard.title"), "vinyl-record") { showSoundboard = true }
+            } else {
+                null
+            },
+            onOpenChat?.let { MenuItem(tr("room.openChat"), "chat-text", divider = true, onClick = it) },
+        ),
+        header = {
+            CallReactionRow { reaction ->
+                showMenu = false
+                calls.sendReaction(reaction)
+            }
+        },
+    )
     if (showWatchSheet) {
         calls.watch?.let { WatchTogetherStartSheet(it, onDismiss = { showWatchSheet = false }) }
     }
     LaunchedEffect(Unit) { calls.refreshSoundboardAllowed() }
     if (showSoundboard && calls.soundboardAllowed) SoundboardSheet(onDismiss = { showSoundboard = false })
+}
+
+@Composable
+private fun CallReactionRow(onReact: (CallReaction) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = WZ.Space.space6),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        CallReaction.all.forEach { reaction ->
+            Box(
+                Modifier.size(WZ.Space.space10).clip(CircleShape).clickable { onReact(reaction) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(reaction.emoji, style = wizardFont(WZ.FontSize.xxl))
+            }
+        }
+    }
+    ActionSheetDivider()
 }
 
 @Composable

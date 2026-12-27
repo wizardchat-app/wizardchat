@@ -64,10 +64,6 @@ function playParticipantSounds(previous: CallSnapshot, snap: CallSnapshot): void
     const was = old.get(p.identity);
     if (p.screenShared !== (was?.screenShared ?? false)) {
       sound = p.screenShared ? 'screenshare-start' : 'screenshare-stop';
-    } else if (!p.isLocal && p.handRaised && !was?.handRaised) {
-      sound ??= 'raise-hand';
-    } else if (!p.isLocal && p.reaction && p.reaction !== was?.reaction) {
-      sound ??= 'reaction';
     }
   }
   if (sound) playVoiceSound(sound);

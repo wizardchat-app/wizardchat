@@ -730,14 +730,12 @@ final class CallManager: NSObject, ObservableObject {
         handRaised.toggle()
         let raise = handRaised
         if raise { raisedHands.insert(session.identity) } else { raisedHands.remove(session.identity) }
-        if raise { CallSounds.play("raise_hand") }
         refresh()
         Task { try? await session.setHandRaised(raised: raise) }
     }
 
     private func show(reaction emoji: String, for identity: String) {
         reactions[identity] = emoji
-        CallSounds.play("reaction")
         refresh()
         Task {
             try? await Task.sleep(for: .seconds(Self.reactionVisibleSeconds))
