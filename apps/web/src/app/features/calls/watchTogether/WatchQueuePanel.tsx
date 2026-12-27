@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useAtom, useAtomValue } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import {
@@ -42,6 +42,7 @@ import {
 import { fetchPlaylistIds } from './youtube';
 import { useVideoInfo } from './useVideoInfo';
 import { Equalizer } from './NowPlayingPill';
+import { useEscape } from '@/app/hooks/useEscape';
 import * as css from './WatchQueue.css';
 
 interface RowProps {
@@ -178,15 +179,7 @@ export function WatchQueuePanel({ nameOf }: { nameOf: (userId: string) => string
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
   const inputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || document.querySelector('[role="dialog"][aria-modal="true"]'))
-        return;
-      setOpen(false);
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [setOpen]);
+  useEscape(true, () => setOpen(false));
 
   if (!state || !actions) return null;
   const { queue, history } = state;

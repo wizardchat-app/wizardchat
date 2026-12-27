@@ -6,6 +6,7 @@ import { CaretRightIcon } from '@/app/components/icons/directional';
 import { useTranslation } from 'react-i18next';
 import { contextMenuAtom, type ContextMenuItem } from './contextMenuAtom';
 import { emojiPickerAtom } from '@/app/store/atoms';
+import { useEscape } from '@/app/hooks/useEscape';
 import * as css from './ContextMenu.css';
 import { isRtl, logicalPlacement } from '@/i18n/direction';
 
@@ -95,11 +96,6 @@ export function ContextMenu() {
     const isInsidePicker = (target: EventTarget | null): boolean =>
       target instanceof Element && target.closest('[data-emoji-picker]') !== null;
 
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented) return;
-      e.preventDefault();
-      closeMenu();
-    };
     const handleMousedown = (e: MouseEvent) => {
       if (!isInsidePicker(e.target)) closeMenu();
     };
@@ -123,7 +119,6 @@ export function ContextMenu() {
 
     document.addEventListener('mousedown', handleMousedown);
     document.addEventListener('contextmenu', handleContextmenu);
-    document.addEventListener('keydown', handleKeyDown);
     window.addEventListener('blur', handleBlur);
     window.addEventListener('focus', handleFocus);
     window.addEventListener('wheel', handleUserScroll, { capture: true, passive: true });
@@ -132,7 +127,6 @@ export function ContextMenu() {
     return () => {
       document.removeEventListener('mousedown', handleMousedown);
       document.removeEventListener('contextmenu', handleContextmenu);
-      document.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('blur', handleBlur);
       window.removeEventListener('focus', handleFocus);
       window.clearTimeout(blurTimer);
@@ -140,6 +134,8 @@ export function ContextMenu() {
       window.removeEventListener('touchmove', handleUserScroll, true);
     };
   }, [menu, closeMenu]);
+
+  useEscape(menu !== null, closeMenu);
 
   useLayoutEffect(() => {
     if (!menu) return;

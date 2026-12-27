@@ -4,6 +4,7 @@ import { emit } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { SHARE_PICKER_EVENT } from '@/bridge/screenCapture';
 import { useSourcePicker } from './useSourcePicker';
+import { useEscape } from '@/app/hooks/useEscape';
 import * as css from './DesktopSourcePicker.css';
 
 export function SharePickerWindow() {
@@ -16,13 +17,7 @@ export function SharePickerWindow() {
 
   useEffect(() => load(), [load]);
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !event.defaultPrevented) finish(null);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  });
+  useEscape(true, () => finish(null));
 
   return (
     <div className={css.window}>

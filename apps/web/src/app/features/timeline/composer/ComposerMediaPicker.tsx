@@ -7,6 +7,7 @@ import { EmojiPicker } from '@/app/features/timeline/EmojiPicker';
 import { GifPicker } from '@/app/features/timeline/composer/GifPicker';
 import { GifConsentGate } from '@/app/features/timeline/composer/GifConsentGate';
 import { NativeStickerPicker } from '@/app/features/widget/NativeStickerPicker';
+import { useEscape } from '@/app/hooks/useEscape';
 import * as css from './ComposerMediaPicker.css';
 
 export type MediaTab = 'emoji' | 'sticker' | 'gif';
@@ -45,16 +46,11 @@ export function ComposerMediaPicker({
         onClose();
       }
     };
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
     document.addEventListener('mousedown', handleMouseDown);
-    document.addEventListener('keydown', handleKey);
-    return () => {
-      document.removeEventListener('mousedown', handleMouseDown);
-      document.removeEventListener('keydown', handleKey);
-    };
+    return () => document.removeEventListener('mousedown', handleMouseDown);
   }, [onClose]);
+
+  useEscape(true, onClose);
 
   return (
     <div ref={wrapperRef} className={css.wrapper}>

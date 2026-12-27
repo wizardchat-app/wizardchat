@@ -4,11 +4,10 @@ import { useTranslation } from 'react-i18next';
 import { XIcon } from '@phosphor-icons/react';
 import { FocusTrap } from 'focus-trap-react';
 import { IconButton } from '@/app/components/Button';
+import { useEscape } from '@/app/hooks/useEscape';
 import * as css from './Dialog.css';
 
 export type DialogSize = 'sm' | 'md' | 'lg' | 'xl' | 'xxl';
-
-const openDialogs: object[] = [];
 
 function isEditableField(el: Element | null): el is HTMLElement {
   if (!el) return false;
@@ -67,25 +66,7 @@ export function Dialog({
   const pressedOverlayRef = useRef(false);
 
   const rendered = open;
-  const trapPausedRef = useRef(trapPaused);
-  trapPausedRef.current = trapPaused;
-
-  useEffect(() => {
-    if (!open) return;
-    const layer = {};
-    openDialogs.push(layer);
-    const handler = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented || openDialogs.at(-1) !== layer) return;
-      if (trapPausedRef.current) return;
-      e.preventDefault();
-      onCloseRef.current?.();
-    };
-    window.addEventListener('keydown', handler);
-    return () => {
-      window.removeEventListener('keydown', handler);
-      openDialogs.splice(openDialogs.indexOf(layer), 1);
-    };
-  }, [open]);
+  useEscape(open, () => onCloseRef.current?.());
 
   useEffect(() => {
     if (!rendered) return;

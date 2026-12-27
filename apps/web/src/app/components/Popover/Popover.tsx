@@ -9,6 +9,7 @@ import {
   size,
   type Placement,
 } from '@floating-ui/dom';
+import { useEscape } from '@/app/hooks/useEscape';
 import * as css from './Popover.css';
 import { logicalPlacement } from '@/i18n/direction';
 
@@ -85,18 +86,11 @@ export function Popover({
       if (surfaceRef.current?.contains(el)) return;
       onClose();
     };
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented) return;
-      e.preventDefault();
-      onClose();
-    };
     document.addEventListener('mousedown', handleMouseDown);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', handleMouseDown);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
+    return () => document.removeEventListener('mousedown', handleMouseDown);
   }, [open, onClose, anchorRef, surfaceRef]);
+
+  useEscape(open, onClose);
 
   if (!open) return null;
 

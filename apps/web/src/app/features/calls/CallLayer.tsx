@@ -232,6 +232,7 @@ export function CallLayer({ client }: Props) {
         return;
       }
       if (document.querySelector('[role="dialog"], [role="menu"], [role="listbox"]')) return;
+      e.preventDefault();
       showPresentation('room');
     };
     window.addEventListener('keydown', handleKeyDown);

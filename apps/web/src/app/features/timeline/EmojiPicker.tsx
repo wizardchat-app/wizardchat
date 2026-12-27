@@ -36,6 +36,7 @@ import {
   type CustomEmojiItem,
   type CustomPackCategory,
 } from './emojiData';
+import { useEscape } from '@/app/hooks/useEscape';
 import * as css from './EmojiPicker.css';
 import { logicalPlacement } from '@/i18n/direction';
 
@@ -224,18 +225,11 @@ export function EmojiPicker({
         close();
       }
     };
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        close();
-      }
-    };
     document.addEventListener('mousedown', handleMouseDown);
-    document.addEventListener('keydown', handleKey);
-    return () => {
-      document.removeEventListener('mousedown', handleMouseDown);
-      document.removeEventListener('keydown', handleKey);
-    };
+    return () => document.removeEventListener('mousedown', handleMouseDown);
   }, [ctx, close, naked, picker]);
+
+  useEscape(!!ctx && !naked, close);
 
   useEffect(() => {
     if (!bodyRef.current || searchQuery) return;

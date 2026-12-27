@@ -281,7 +281,7 @@ export function ProfileSettings() {
               onKeyDown={(e) => {
                 if (e.key === 'Enter') commitName();
                 if (e.key === 'Escape') {
-                  e.stopPropagation();
+                  e.preventDefault();
                   setEditingName(null);
                 }
               }}
@@ -313,7 +313,7 @@ export function ProfileSettings() {
               onKeyDown={(e) => {
                 if (e.key === 'Enter') commitPronouns();
                 if (e.key === 'Escape') {
-                  e.stopPropagation();
+                  e.preventDefault();
                   setEditingPronouns(null);
                 }
               }}

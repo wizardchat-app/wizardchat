@@ -20,6 +20,7 @@ import {
   type ReplyTarget,
 } from '@/app/features/timeline/composer/sendMessageContent';
 import { useComposerTimeline } from '@/app/features/timeline/composer/composerTimeline';
+import { useEscape } from '@/app/hooks/useEscape';
 import * as css from './NativeStickerPicker.css';
 
 type StickerImage = ImagePackImage;
@@ -175,21 +176,16 @@ export function NativeStickerPicker({
 
   useEffect(() => {
     if (naked || !wrapRef.current) return;
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
     const handleMouse = (e: MouseEvent) => {
       if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
         onClose();
       }
     };
-    document.addEventListener('keydown', handleKey);
     document.addEventListener('mousedown', handleMouse);
-    return () => {
-      document.removeEventListener('keydown', handleKey);
-      document.removeEventListener('mousedown', handleMouse);
-    };
+    return () => document.removeEventListener('mousedown', handleMouse);
   }, [onClose, naked]);
+
+  useEscape(!naked, onClose);
 
   useEffect(() => {
     if (!coarse) searchRef.current?.focus();

@@ -1,4 +1,5 @@
 import { useEffect, type RefObject } from 'react';
+import { useEscape } from '@/app/hooks/useEscape';
 
 export function useDismiss(ref: RefObject<HTMLElement | null>, onClose: () => void): void {
   useEffect(() => {
@@ -7,16 +8,9 @@ export function useDismiss(ref: RefObject<HTMLElement | null>, onClose: () => vo
       if (target.closest?.('[data-call-panel-toggle]')) return;
       if (ref.current && !ref.current.contains(target)) onClose();
     };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      e.stopPropagation();
-      onClose();
-    };
     document.addEventListener('pointerdown', onPointerDown, true);
-    document.addEventListener('keydown', onKeyDown, true);
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown, true);
-      document.removeEventListener('keydown', onKeyDown, true);
-    };
+    return () => document.removeEventListener('pointerdown', onPointerDown, true);
   }, [ref, onClose]);
+
+  useEscape(true, onClose);
 }

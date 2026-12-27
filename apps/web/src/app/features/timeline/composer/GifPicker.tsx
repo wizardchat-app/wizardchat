@@ -20,6 +20,7 @@ import { useComposerTimeline } from './composerTimeline';
 import { getErrorMessage } from '@/util/error';
 import { GIF_FAVOURITES_CAP, useGifFavourites } from '@/app/hooks/useGifFavourites';
 import { clientConfig } from '@/client/config';
+import { useEscape } from '@/app/hooks/useEscape';
 import * as css from './GifPicker.css';
 
 const gifApi = () => `${clientConfig().gifApiUrl}/v1/gifs`;
@@ -184,16 +185,11 @@ export function GifPicker({
     const onMouseDown = (e: MouseEvent) => {
       if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) onClose();
     };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
     document.addEventListener('mousedown', onMouseDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onMouseDown);
-      document.removeEventListener('keydown', onKey);
-    };
+    return () => document.removeEventListener('mousedown', onMouseDown);
   }, [onClose, naked]);
+
+  useEscape(!naked, onClose);
 
   const sendImage = useCallback(
     async (url: string, size?: { w: number; h: number }) => {

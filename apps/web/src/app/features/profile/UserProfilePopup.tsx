@@ -76,6 +76,7 @@ import { Button, CopyButton, IconButton } from '@/app/components/Button';
 import { anchorFromElement, isMenuOpenKey, useContextMenu } from '@/app/hooks/useContextMenu';
 import { contextMenuAtom } from '@/app/features/contextMenu/contextMenuAtom';
 import type { ContextMenuItem } from '@/app/features/contextMenu/contextMenuAtom';
+import { useEscape } from '@/app/hooks/useEscape';
 import * as css from './UserProfilePopup.css';
 import { MutualRooms } from './MutualRooms';
 import { useUserPronouns } from './pronouns';
@@ -360,15 +361,7 @@ export function UserProfilePopup() {
     }
   }, [client, profile, setReport, toast, t]);
 
-  // Close on Escape
-  useEffect(() => {
-    if (!profileState) return;
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') handleClose();
-    };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  }, [profileState, handleClose]);
+  useEscape(!!profileState, handleClose);
 
   const editProfile = useCallback(() => {
     handleClose();

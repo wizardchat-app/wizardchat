@@ -225,11 +225,7 @@ export function RoomSwitcher() {
   useEffect(() => {
     if (!dialogOpen) return;
     const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        close();
-        return;
-      }
-      if ((e.target as HTMLElement | null)?.dataset.forwardMessage && e.key !== 'Escape') return;
+      if ((e.target as HTMLElement | null)?.dataset.forwardMessage) return;
       if (e.key === 'ArrowDown') {
         e.preventDefault();
         setHighlightedIndex((i) => Math.min(i + 1, displayed.length - 1));
@@ -305,9 +301,6 @@ export function RoomSwitcher() {
           onChange={(e) => {
             setQuery(e.target.value);
             setHighlightedIndex(0);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') close();
           }}
           autoComplete="off"
           spellCheck={false}

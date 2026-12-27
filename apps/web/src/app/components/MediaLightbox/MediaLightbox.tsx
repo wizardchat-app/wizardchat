@@ -16,6 +16,7 @@ import { useTranslation } from 'react-i18next';
 import { Avatar } from '@/app/components/Avatar';
 import { Spinner } from '@/app/components/Spinner';
 import { MediaSpoiler } from '@/app/features/timeline/message/MediaSpoiler';
+import { useEscape } from '@/app/hooks/useEscape';
 import * as css from './MediaLightbox.css';
 import { isRtl } from '@/i18n/direction';
 import { useTimeFormat } from '@/app/hooks/useTimeFormat';
@@ -176,7 +177,6 @@ export function MediaLightbox({
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
       const prevKey = isRtl() ? 'ArrowRight' : 'ArrowLeft';
       const nextKey = isRtl() ? 'ArrowLeft' : 'ArrowRight';
       if (e.key === prevKey) goPrev();
@@ -184,7 +184,9 @@ export function MediaLightbox({
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [onClose, goPrev, goNext]);
+  }, [goPrev, goNext]);
+
+  useEscape(true, onClose);
 
   const handleContextMenu = useCallback((e: React.MouseEvent) => {
     e.stopPropagation();

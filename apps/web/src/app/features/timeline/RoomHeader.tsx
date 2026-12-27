@@ -29,6 +29,7 @@ import { isVoiceRoom } from '@/util/matrix';
 import { isModOnly } from '@/app/features/keyboardShortcuts/keyEvents';
 import { PinnedMessagesPopover } from './PinnedMessagesPopover';
 import { JumpToDateDialog } from './JumpToDateDialog';
+import { useEscape } from '@/app/hooks/useEscape';
 import * as css from './RoomHeader.css';
 
 interface RoomHeaderProps {
@@ -115,12 +116,8 @@ export function RoomHeader({
   const topicPanelRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!showTopic) return;
-    const handler = (e: MouseEvent | KeyboardEvent) => {
+    const handler = (e: MouseEvent) => {
       const target = e.target as Node;
-      if (e.type === 'keydown') {
-        if ((e as KeyboardEvent).key === 'Escape') setShowTopic(false);
-        return;
-      }
       if (
         topicPanelRef.current &&
         !topicPanelRef.current.contains(target) &&
@@ -130,12 +127,10 @@ export function RoomHeader({
       }
     };
     document.addEventListener('mousedown', handler);
-    document.addEventListener('keydown', handler);
-    return () => {
-      document.removeEventListener('mousedown', handler);
-      document.removeEventListener('keydown', handler);
-    };
+    return () => document.removeEventListener('mousedown', handler);
   }, [showTopic]);
+
+  useEscape(showTopic, () => setShowTopic(false));
 
   useEffect(() => {
     setShowTopic(false);
