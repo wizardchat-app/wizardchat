@@ -1,5 +1,6 @@
 import { style, keyframes, globalStyle } from '@vanilla-extract/css';
 import { backdrop } from '@/theme/backdrop';
+import { laneFullRows, laneOutset, rowPadEnd } from '@/theme/scrollbar';
 import { vars } from '@/theme/vars.css';
 import { chatSize, chatSpace } from './chatDisplay';
 import { TOUCH_FIRST_QUERY } from '@/theme/uiDensity';
@@ -14,6 +15,7 @@ export const timelineContainer = style({
   flex: 1,
   ...backdrop('secondary'),
   overflowY: 'auto',
+  ...laneFullRows,
   overflowX: 'hidden',
   overflowAnchor: 'none',
 });
@@ -30,7 +32,8 @@ export const timelineIntro = style({
   display: 'flex',
   flexDirection: 'column',
   gap: '12px',
-  padding: '40px 16px 32px',
+  paddingBlock: '40px 32px',
+  paddingInline: `16px ${rowPadEnd}`,
   flexShrink: 0,
 });
 
@@ -55,7 +58,8 @@ export const skeletonRow = style({
   display: 'flex',
   alignItems: 'flex-start',
   gap: '12px',
-  padding: '8px 16px',
+  paddingBlock: '8px',
+  paddingInline: `16px ${rowPadEnd}`,
   flexShrink: 0,
 });
 
@@ -155,7 +159,8 @@ export const dateSeparator = style({
   display: 'flex',
   alignItems: 'center',
   gap: '10px',
-  padding: '12px 16px 4px',
+  paddingBlock: '12px 4px',
+  paddingInline: `16px ${rowPadEnd}`,
   fontSize: chatSize(0.78),
   color: vars.color.textMuted,
   fontWeight: 600,
@@ -176,7 +181,8 @@ export const msgRow = style({
   display: 'flex',
   alignItems: 'flex-start',
   gap: '12px',
-  padding: `${chatSpace(6)} 16px ${chatSpace(2)}`,
+  paddingBlock: `${chatSpace(6)} ${chatSpace(2)}`,
+  paddingInline: `16px ${rowPadEnd}`,
   position: 'relative',
   containerType: 'inline-size',
 });
@@ -1128,6 +1134,7 @@ export const reactionDetailsList = style({
   padding: 0,
   minHeight: 0,
   overflowY: 'auto',
+  ...laneOutset,
 });
 
 export const reactionDetailsRow = style({
@@ -1417,7 +1424,8 @@ export const unreadDivider = style({
   gridTemplateColumns: '1fr auto 1fr',
   alignItems: 'center',
   gap: '8px',
-  padding: '6px 16px',
+  paddingBlock: '6px',
+  paddingInline: `16px ${rowPadEnd}`,
 });
 
 export const unreadDividerLines = style({
@@ -1619,7 +1627,8 @@ export const msgLive = style({
 });
 
 export const systemMsgRow = style({
-  padding: '4px 16px',
+  paddingBlock: '4px',
+  paddingInline: `16px ${rowPadEnd}`,
   paddingInlineStart: TEXT_COLUMN_START,
   color: vars.color.textMuted,
   fontSize: chatSize(0.82),
@@ -1673,7 +1682,8 @@ export const memberSummaryRow = style({
   display: 'flex',
   alignItems: 'flex-start',
   gap: '12px',
-  padding: '4px 16px',
+  paddingBlock: '4px',
+  paddingInline: `16px ${rowPadEnd}`,
   paddingInlineStart: TEXT_COLUMN_START,
   color: vars.color.textMuted,
   fontSize: chatSize(0.82),
@@ -1740,7 +1750,8 @@ export const callLine = style({
   display: 'flex',
   alignItems: 'center',
   gap: '12px',
-  padding: `${chatSpace(6)} 16px ${chatSpace(4)}`,
+  paddingBlock: `${chatSpace(6)} ${chatSpace(4)}`,
+  paddingInline: `16px ${rowPadEnd}`,
   color: vars.color.textMuted,
   fontSize: chatSize(0.95),
   lineHeight: 1.375,
@@ -2055,7 +2066,7 @@ export const threadBadgeCount = style({
 
 export const threadBadgeName = style({
   display: 'flex',
-  flexShrink: 0,
+  minWidth: 0,
   fontWeight: 600,
   color: vars.color.textPrimary,
 });
@@ -2068,7 +2079,8 @@ export const threadBadgeNameText = style({
 });
 
 export const threadBadgeBody = style({
-  flex: '1 1 auto',
+  // Gives way long before the name does
+  flex: '1 1000 auto',
   minWidth: 0,
   overflow: 'hidden',
   textOverflow: 'ellipsis',

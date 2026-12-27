@@ -1,4 +1,5 @@
 import { style } from '@vanilla-extract/css';
+import { laneCentred } from '@/theme/scrollbar';
 import { vars } from '@/theme/vars.css';
 import { fast } from '@/theme/animations.css';
 
@@ -7,6 +8,7 @@ export const page = style({
   minWidth: 0,
   height: '100%',
   overflowY: 'auto',
+  ...laneCentred,
 });
 
 export const content = style({

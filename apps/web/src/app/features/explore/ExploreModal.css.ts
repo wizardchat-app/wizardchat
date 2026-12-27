@@ -1,4 +1,5 @@
 import { style } from '@vanilla-extract/css';
+import { laneInset } from '@/theme/scrollbar';
 import { vars } from '@/theme/vars.css';
 import { fast, med } from '@/theme/animations.css';
 import { flipX } from '@/theme/direction';
@@ -11,6 +12,7 @@ export const dialogBody = style({
       padding: 0,
       gap: 0,
       overflow: 'hidden',
+      scrollbarGutter: 'auto',
     },
   },
 });
@@ -211,7 +213,8 @@ export const scrollArea = style({
   flex: 1,
   overflowY: 'auto',
   overflowX: 'hidden',
-  padding: '20px',
+  paddingBlock: '20px',
+  ...laneInset('20px'),
   minWidth: 0,
 });
 

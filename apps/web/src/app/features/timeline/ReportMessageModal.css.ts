@@ -1,4 +1,5 @@
 import { style } from '@vanilla-extract/css';
+import { laneInset } from '@/theme/scrollbar';
 import { vars } from '@/theme/vars.css';
 import { fast } from '@/theme/animations.css';
 
@@ -15,7 +16,8 @@ export const dialogBody = style({
   selectors: {
     '&&': {
       gap: 0,
-      padding: '16px',
+      paddingBlock: '16px',
+      ...laneInset('16px'),
     },
   },
 });

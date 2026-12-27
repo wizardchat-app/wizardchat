@@ -1,4 +1,5 @@
 import { globalStyle, style } from '@vanilla-extract/css';
+import { laneOutset } from '@/theme/scrollbar';
 import { vars } from '@/theme/vars.css';
 import { scaleIn, fast } from '@/theme/animations.css';
 
@@ -352,6 +353,7 @@ export const mutualList = style({
   flexDirection: 'column',
   maxHeight: '180px',
   overflowY: 'auto',
+  ...laneOutset,
 });
 
 export const mutualGroup = style({

@@ -1,4 +1,5 @@
 import { style } from '@vanilla-extract/css';
+import { laneInset } from '@/theme/scrollbar';
 import { vars } from '@/theme/vars.css';
 
 export const popoverNaked = style({
@@ -75,7 +76,8 @@ export const searchClearBtn = style({
 export const gridWrap = style({
   flex: 1,
   overflowY: 'auto',
-  padding: '0 8px 8px',
+  paddingBlock: '0 8px',
+  ...laneInset('8px'),
 });
 
 export const attribution = style({

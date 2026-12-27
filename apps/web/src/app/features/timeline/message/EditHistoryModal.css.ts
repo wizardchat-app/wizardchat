@@ -1,4 +1,5 @@
 import { style } from '@vanilla-extract/css';
+import { laneOutset } from '@/theme/scrollbar';
 import { vars } from '@/theme/vars.css';
 
 export const list = style({
@@ -7,6 +8,7 @@ export const list = style({
   gap: '12px',
   maxHeight: '60vh',
   overflowY: 'auto',
+  ...laneOutset,
 });
 
 export const version = style({

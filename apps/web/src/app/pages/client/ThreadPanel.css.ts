@@ -1,10 +1,11 @@
 import { style } from '@vanilla-extract/css';
 import { backdrop } from '@/theme/backdrop';
+import { laneFullRows, rowPadEnd } from '@/theme/scrollbar';
 import { vars } from '@/theme/vars.css';
 import {
   READING_INSET,
   THREAD_PANEL_WIDTH_DEFAULT,
-  THREAD_PANEL_WIDTH_MIN,
+  NARROW_PANE_WIDTH_MIN,
 } from '@/const/panelWidths';
 
 const base = {
@@ -16,7 +17,7 @@ const base = {
   flexDirection: 'column',
   overflow: 'hidden',
   flexShrink: 1,
-  minWidth: `${THREAD_PANEL_WIDTH_MIN}px`,
+  minWidth: `${NARROW_PANE_WIDTH_MIN}px`,
 } as const;
 
 export const threadPanel = style(base);
@@ -24,7 +25,7 @@ export const threadPanel = style(base);
 export const threadPanelOpen = style({
   ...base,
   flexShrink: 1,
-  minWidth: `${THREAD_PANEL_WIDTH_MIN}px`,
+  minWidth: `${NARROW_PANE_WIDTH_MIN}px`,
 });
 
 export const threadPanelExpanded = style({
@@ -106,6 +107,7 @@ export const threadPanelClose = style({
 export const threadReplyList = style({
   flex: 1,
   overflowY: 'auto',
+  ...laneFullRows,
   display: 'flex',
   flexDirection: 'column',
   padding: '8px 0',
@@ -118,7 +120,8 @@ export const dateSeparator = style({
   display: 'flex',
   alignItems: 'center',
   gap: '10px',
-  padding: '12px 12px 4px',
+  paddingBlock: '12px 4px',
+  paddingInline: `12px calc(${rowPadEnd} - 4px)`,
   fontSize: vars.font.size.sm,
   color: vars.color.textMuted,
   fontWeight: 600,
@@ -163,7 +166,8 @@ export const threadEmpty = style({
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
-  padding: '32px 16px',
+  paddingBlock: '32px',
+  paddingInline: `16px ${rowPadEnd}`,
   color: vars.color.textMuted,
   fontSize: vars.font.size.sm,
   fontStyle: 'italic',

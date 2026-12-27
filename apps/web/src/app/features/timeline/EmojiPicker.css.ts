@@ -1,4 +1,5 @@
 import { style } from '@vanilla-extract/css';
+import { laneRows, rowGapEnd } from '@/theme/scrollbar';
 import { vars } from '@/theme/vars.css';
 import { pulse } from '@/theme/animations.css';
 
@@ -106,6 +107,8 @@ export const navSidebar = style({
   borderInlineEnd: `1px solid ${vars.color.border}`,
   flexShrink: 0,
   overflowY: 'auto',
+  scrollbarWidth: 'none',
+  '::-webkit-scrollbar': { display: 'none' },
 });
 
 export const navBtn = style({
@@ -177,7 +180,8 @@ export const contentCol = style({
 export const emojiBody = style({
   flex: 1,
   overflowY: 'auto',
-  padding: '0 0 4px',
+  ...laneRows,
+  paddingBottom: '4px',
 });
 
 export const section = style({
@@ -199,7 +203,7 @@ export const grid = style({
   display: 'grid',
   gridTemplateColumns: 'repeat(8, 1fr)',
   gap: '2px',
-  padding: '0 4px',
+  paddingInline: `4px ${rowGapEnd}`,
 });
 
 export const emojiItem = style({

@@ -1,4 +1,5 @@
 import { style } from '@vanilla-extract/css';
+import { laneInset } from '@/theme/scrollbar';
 import { vars } from '@/theme/vars.css';
 
 export const popover = style({
@@ -13,7 +14,8 @@ export const popover = style({
   border: `1px solid ${vars.color.border}`,
   borderRadius: vars.radius.md,
   boxShadow: '0 8px 28px rgba(0,0,0,0.35)',
-  padding: '8px',
+  paddingBlock: '8px',
+  ...laneInset('8px'),
   display: 'flex',
   flexDirection: 'column',
   gap: '4px',
@@ -33,5 +35,6 @@ export const popoverContentWidth = style({
 
 export const popoverDense = style({
   padding: '4px',
+  scrollbarGutter: 'auto',
   gap: '2px',
 });

@@ -1,4 +1,5 @@
 import { keyframes, style } from '@vanilla-extract/css';
+import { laneInset } from '@/theme/scrollbar';
 import { vars } from '@/theme/vars.css';
 import { fast } from '@/theme/animations.css';
 
@@ -8,6 +9,7 @@ export const dialogBody = style({
       padding: 0,
       gap: 0,
       overflow: 'hidden',
+      scrollbarGutter: 'auto',
       flexDirection: 'row',
     },
   },
@@ -19,7 +21,8 @@ export const nav = style({
   borderInlineEnd: `1px solid ${vars.color.border}`,
   display: 'flex',
   flexDirection: 'column',
-  padding: '12px 8px',
+  paddingBlock: '12px',
+  ...laneInset('8px'),
   gap: '2px',
   overflowY: 'auto',
   flexShrink: 0,
@@ -71,7 +74,8 @@ export const navItemActive = style([
 export const content = style({
   flex: 1,
   overflowY: 'auto',
-  padding: '32px 40px',
+  paddingBlock: '32px',
+  ...laneInset('40px'),
   position: 'relative',
   backgroundColor: vars.color.bgSecondary,
   color: vars.color.textPrimary,
@@ -294,7 +298,8 @@ export const permResults = style({
   border: `1px solid ${vars.color.border}`,
   borderRadius: vars.radius.md,
   backgroundColor: vars.color.bgSecondary,
-  padding: '8px',
+  paddingBlock: '8px',
+  ...laneInset('8px'),
 });
 
 export const permGroupHeader = style({

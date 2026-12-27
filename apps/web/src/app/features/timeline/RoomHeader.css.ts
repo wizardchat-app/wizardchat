@@ -1,5 +1,6 @@
 import { style, keyframes } from '@vanilla-extract/css';
 import { backdrop } from '@/theme/backdrop';
+import { laneInset } from '@/theme/scrollbar';
 import { vars } from '@/theme/vars.css';
 import { fast } from '@/theme/animations.css';
 
@@ -189,7 +190,8 @@ export const topicPanel = style({
   animation: `${slideDown} ${fast} ease-out`,
   maxHeight: '200px',
   overflowY: 'auto',
-  padding: '10px 16px',
+  paddingBlock: '10px',
+  ...laneInset('16px'),
 });
 
 export const topicPanelText = style({

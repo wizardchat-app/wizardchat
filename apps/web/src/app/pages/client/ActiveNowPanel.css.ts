@@ -1,5 +1,6 @@
 import { style } from '@vanilla-extract/css';
 import { backdrop } from '@/theme/backdrop';
+import { laneInset } from '@/theme/scrollbar';
 import { vars } from '@/theme/vars.css';
 
 export const panel = style({
@@ -19,7 +20,8 @@ export const list = style({
   display: 'flex',
   flexDirection: 'column',
   gap: '8px',
-  padding: '12px',
+  paddingBlock: '12px',
+  ...laneInset('12px'),
 });
 
 export const card = style({

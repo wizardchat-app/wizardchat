@@ -1,7 +1,7 @@
 import { style } from '@vanilla-extract/css';
 import { backdrop } from '@/theme/backdrop';
 import { vars } from '@/theme/vars.css';
-import { THREAD_PANEL_WIDTH_DEFAULT, THREAD_PANEL_WIDTH_MIN } from '@/const/panelWidths';
+import { THREAD_PANEL_WIDTH_DEFAULT, NARROW_PANE_WIDTH_MIN } from '@/const/panelWidths';
 
 const base = {
   width: `${THREAD_PANEL_WIDTH_DEFAULT}px`,
@@ -12,7 +12,7 @@ const base = {
   flexDirection: 'column',
   overflow: 'hidden',
   flexShrink: 1,
-  minWidth: `${THREAD_PANEL_WIDTH_MIN}px`,
+  minWidth: `${NARROW_PANE_WIDTH_MIN}px`,
 } as const;
 
 export const sidePanel = style(base);
@@ -20,7 +20,7 @@ export const sidePanel = style(base);
 export const sidePanelOpen = style({
   ...base,
   flexShrink: 1,
-  minWidth: `${THREAD_PANEL_WIDTH_MIN}px`,
+  minWidth: `${NARROW_PANE_WIDTH_MIN}px`,
 });
 
 export const sidePanelExpanded = style({

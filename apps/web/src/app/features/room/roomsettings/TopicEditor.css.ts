@@ -1,4 +1,5 @@
 import { style } from '@vanilla-extract/css';
+import { laneInset } from '@/theme/scrollbar';
 import { vars } from '@/theme/vars.css';
 
 export const header = style({
@@ -46,7 +47,8 @@ export const preview = style({
   minHeight: '80px',
   maxHeight: '240px',
   overflowY: 'auto',
-  padding: '9px 12px',
+  paddingBlock: '9px',
+  ...laneInset('12px'),
   borderRadius: vars.radius.sm,
   border: `1px solid ${vars.color.border}`,
   backgroundColor: vars.color.bgInput,

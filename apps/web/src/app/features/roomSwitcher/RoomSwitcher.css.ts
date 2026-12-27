@@ -5,6 +5,7 @@ export const dialogBody = style({
   padding: 0,
   gap: 0,
   overflow: 'hidden',
+  scrollbarGutter: 'auto',
 });
 
 export const searchBar = style({

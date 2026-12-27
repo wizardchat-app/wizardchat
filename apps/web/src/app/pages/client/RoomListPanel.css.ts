@@ -1,5 +1,6 @@
 import { style, keyframes } from '@vanilla-extract/css';
 import { backdrop } from '@/theme/backdrop';
+import { besideLaneRows, laneRows, rowGapEnd } from '@/theme/scrollbar';
 import { vars } from '@/theme/vars.css';
 import { uiSize, uiZoom } from '@/theme/uiDensity';
 import { fast } from '@/theme/animations.css';
@@ -81,16 +82,18 @@ export const roomHeaderActions = style({
 export const roomList = style({
   flex: 1,
   overflowY: 'auto',
-  padding: '2px 0',
+  ...laneRows,
+  paddingBlock: '2px',
   position: 'relative',
 });
 
 export const overviewNav = style({
-  padding: '6px 0 2px',
+  ...besideLaneRows,
+  paddingBlock: '6px 2px',
 });
 
 export const overviewItem = style({
-  width: 'calc(100% - 8px)',
+  width: `calc(100% - 4px - ${rowGapEnd})`,
   border: 'none',
   background: 'none',
   fontFamily: 'inherit',

@@ -1,4 +1,5 @@
 import { style } from '@vanilla-extract/css';
+import { laneInset } from '@/theme/scrollbar';
 import { vars } from '@/theme/vars.css';
 
 const TEXT = '#fff';
@@ -25,7 +26,7 @@ export const header = style({
   justifyContent: 'space-between',
   gap: '8px',
   paddingBlock: '10px 6px',
-  paddingInline: '14px 10px',
+  paddingInline: '16px 10px',
 });
 
 export const heading = style({
@@ -118,7 +119,7 @@ export const addButton = style({
 });
 
 export const notice = style({
-  padding: '0 14px 8px',
+  padding: '0 16px 8px',
   fontSize: vars.font.size.sm,
   color: MUTED,
 });
@@ -129,7 +130,8 @@ export const body = style({
   flex: 1,
   minHeight: 0,
   overflowY: 'auto',
-  padding: '0 6px 10px',
+  paddingBlock: '0 10px',
+  ...laneInset('8px'),
 });
 
 export const sectionLabel = style({

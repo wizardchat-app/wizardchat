@@ -1,4 +1,5 @@
 import { globalStyle, style, styleVariants } from '@vanilla-extract/css';
+import { laneInset } from '@/theme/scrollbar';
 import { vars } from '@/theme/vars.css';
 import { fast } from '@/theme/animations.css';
 
@@ -131,7 +132,8 @@ export const flyout = style({
   maxWidth: '320px',
   maxHeight: '320px',
   overflowY: 'auto',
-  padding: '6px',
+  paddingBlock: '8px',
+  ...laneInset('8px'),
   backgroundColor: vars.color.bgSecondary,
   border: `1px solid ${vars.color.border}`,
   borderRadius: vars.radius.md,

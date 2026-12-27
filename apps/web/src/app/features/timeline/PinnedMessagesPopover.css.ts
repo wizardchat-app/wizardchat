@@ -1,4 +1,5 @@
 import { style } from '@vanilla-extract/css';
+import { laneOutset } from '@/theme/scrollbar';
 import { vars } from '@/theme/vars.css';
 import { fast } from '@/theme/animations.css';
 
@@ -7,6 +8,9 @@ export const panel = style({
   maxHeight: '520px',
   display: 'flex',
   flexDirection: 'column',
+  padding: '8px',
+  overflow: 'hidden',
+  scrollbarGutter: 'auto',
 });
 
 export const header = style({
@@ -27,6 +31,7 @@ export const list = style({
   flex: 1,
   minHeight: 0,
   overflowY: 'auto',
+  ...laneOutset,
   display: 'flex',
   flexDirection: 'column',
   gap: '2px',

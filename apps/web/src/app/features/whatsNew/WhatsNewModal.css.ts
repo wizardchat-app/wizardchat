@@ -1,9 +1,11 @@
 import { globalStyle, style } from '@vanilla-extract/css';
+import { laneInset } from '@/theme/scrollbar';
 import { vars } from '@/theme/vars.css';
 import { fast } from '@/theme/animations.css';
 
 export const scroll = style({
-  padding: '16px 20px 20px',
+  paddingBlock: '16px 20px',
+  ...laneInset('20px'),
   gap: '16px',
 });
 

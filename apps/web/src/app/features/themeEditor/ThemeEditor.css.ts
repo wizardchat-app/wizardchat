@@ -1,4 +1,5 @@
 import { style } from '@vanilla-extract/css';
+import { laneInset } from '@/theme/scrollbar';
 import { vars } from '@/theme/vars.css';
 import { fast } from '@/theme/animations.css';
 
@@ -9,7 +10,8 @@ export const panel = style({
 export const body = style({
   flex: 1,
   overflowY: 'auto',
-  padding: '16px',
+  paddingBlock: '16px',
+  ...laneInset('16px'),
   display: 'flex',
   flexDirection: 'column',
   gap: '22px',

@@ -1,4 +1,5 @@
 import { style } from '@vanilla-extract/css';
+import { laneInset } from '@/theme/scrollbar';
 import { vars } from '@/theme/vars.css';
 
 export const headerAction = style({
@@ -32,7 +33,8 @@ export const list = style({
   display: 'flex',
   flexDirection: 'column',
   gap: '4px',
-  padding: '8px',
+  paddingBlock: '8px',
+  ...laneInset('8px'),
   overflowY: 'auto',
 });
 
@@ -134,7 +136,8 @@ export const consent = style({
   alignItems: 'center',
   justifyContent: 'center',
   gap: '14px',
-  padding: '24px',
+  paddingBlock: '24px',
+  ...laneInset('24px'),
   textAlign: 'center',
   overflowY: 'auto',
 });

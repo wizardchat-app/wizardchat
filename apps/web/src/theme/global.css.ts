@@ -1,4 +1,5 @@
 import { globalStyle, keyframes } from '@vanilla-extract/css';
+import { SCROLL_GUTTER_VAR, SCROLL_LANE_VAR } from './scrollbar';
 import { vars } from './vars.css';
 import { TOUCH_FIRST_QUERY } from './uiDensity';
 
@@ -55,24 +56,64 @@ globalStyle('*', {
   scrollbarColor: `${vars.color.border} transparent`,
 });
 
-globalStyle('::-webkit-scrollbar', {
-  width: '6px',
-  height: '6px',
+const HOVER = '(hover: hover)';
+const OWN_SCROLLBAR = 'selector(::-webkit-scrollbar)';
+
+globalStyle(':root', {
+  '@media': {
+    [HOVER]: {
+      '@supports': {
+        [OWN_SCROLLBAR]: {
+          vars: { [SCROLL_LANE_VAR]: '8px', [SCROLL_GUTTER_VAR]: 'stable' },
+        },
+      },
+    },
+  },
 });
 
-globalStyle('::-webkit-scrollbar-track', {
+globalStyle('*', {
+  '@media': {
+    [HOVER]: {
+      '@supports': {
+        // The standard properties would turn the styled scrollbar off again
+        [OWN_SCROLLBAR]: { scrollbarWidth: 'auto', scrollbarColor: 'auto' },
+      },
+    },
+  },
+});
+
+globalStyle('*:not(:hover)', {
+  '@media': {
+    [HOVER]: {
+      '@supports': {
+        [`not ${OWN_SCROLLBAR}`]: { scrollbarColor: 'transparent transparent' },
+      },
+    },
+  },
+});
+
+globalStyle('::-webkit-scrollbar', {
+  width: '8px',
+  height: '8px',
+});
+
+globalStyle('::-webkit-scrollbar-track, ::-webkit-scrollbar-corner', {
   background: 'transparent',
 });
 
 globalStyle('::-webkit-scrollbar-thumb', {
-  background: vars.color.border,
-  borderRadius: '3px',
-  border: '1px solid transparent',
+  backgroundColor: 'transparent',
   backgroundClip: 'content-box',
+  border: '2px solid transparent',
+  borderRadius: '4px',
 });
 
-globalStyle('::-webkit-scrollbar-thumb:hover', {
-  background: vars.color.accent,
+globalStyle(':hover::-webkit-scrollbar-thumb', {
+  backgroundColor: vars.color.border,
+});
+
+globalStyle('::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active', {
+  backgroundColor: vars.color.textMuted,
 });
 
 globalStyle('::selection', {

@@ -14,6 +14,8 @@ export const MEMBERS_PANEL_WIDTH_MAX = 420;
 export const MEMBERS_PANEL_WIDTH_DEFAULT = 260;
 
 export const TIMELINE_WIDTH_MIN = 320;
+/** So the timeline and a side panel still fit side by side in the smallest desktop window (800px) */
+export const NARROW_PANE_WIDTH_MIN = 268;
 
 export const WIDGETS_PANEL_WIDTH_MIN = 450;
 export const WIDGETS_PANEL_WIDTH_MAX = 960;

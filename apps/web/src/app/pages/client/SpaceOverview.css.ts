@@ -1,4 +1,5 @@
 import { style, keyframes } from '@vanilla-extract/css';
+import { laneCentred } from '@/theme/scrollbar';
 import { vars } from '@/theme/vars.css';
 import { roomTypeBadge } from './ChatListItem.css';
 
@@ -12,6 +13,7 @@ export const container = style({
 export const pageScroll = style({
   flex: 1,
   overflowY: 'auto',
+  ...laneCentred,
   minHeight: 0,
   position: 'relative',
 });

@@ -1,4 +1,5 @@
 import { style, keyframes } from '@vanilla-extract/css';
+import { laneRows, rowGapEnd } from '@/theme/scrollbar';
 import { vars } from '@/theme/vars.css';
 import { uiSize, uiZoom } from '@/theme/uiDensity';
 
@@ -13,6 +14,7 @@ export const membersListContainer = style({
 export const membersScrollArea = style({
   flex: 1,
   overflowY: 'auto',
+  ...laneRows,
   minHeight: 0,
 });
 
@@ -23,7 +25,7 @@ export const memberRow = style({
   gap: '8px',
   padding: `calc((${uiSize('memberRow')} - 28px) / 2) 12px`,
   borderRadius: vars.radius.sm,
-  margin: '0 4px',
+  marginInline: `4px ${rowGapEnd}`,
   cursor: 'default',
   ':hover': {
     backgroundColor: vars.color.bgHover,

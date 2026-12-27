@@ -1,4 +1,5 @@
 import { style, styleVariants } from '@vanilla-extract/css';
+import { laneInset } from '@/theme/scrollbar';
 import { vars } from '@/theme/vars.css';
 import { fadeIn, scaleIn, med } from '@/theme/animations.css';
 
@@ -80,7 +81,8 @@ export const titleIcon = style({
 });
 
 export const body = style({
-  padding: '20px 24px',
+  paddingBlock: '20px',
+  ...laneInset('24px'),
   display: 'flex',
   flexDirection: 'column',
   gap: '14px',

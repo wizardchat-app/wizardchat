@@ -1,4 +1,5 @@
 import { globalStyle, style } from '@vanilla-extract/css';
+import { laneOutset } from '@/theme/scrollbar';
 import { vars } from '@/theme/vars.css';
 import { fast } from '@/theme/animations.css';
 
@@ -32,6 +33,7 @@ export const grid = style({
   gap: '10px',
   maxHeight: '420px',
   overflowY: 'auto',
+  ...laneOutset,
 });
 
 export const source = style({

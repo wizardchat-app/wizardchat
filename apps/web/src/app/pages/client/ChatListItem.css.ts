@@ -1,4 +1,5 @@
 import { keyframes, style } from '@vanilla-extract/css';
+import { rowGapEnd } from '@/theme/scrollbar';
 import { vars } from '@/theme/vars.css';
 import { uiSize, uiZoom } from '@/theme/uiDensity';
 import { fast } from '@/theme/animations.css';
@@ -10,7 +11,7 @@ export const roomItem = style({
   padding: `calc((${uiSize('roomRow')} - ${uiSize('roomAvatar')}) / 2) 8px`,
   cursor: 'pointer',
   borderRadius: vars.radius.sm,
-  margin: '0 4px',
+  marginInline: `4px ${rowGapEnd}`,
   transition: `background-color ${fast}`,
   fontSize: vars.font.size.md,
   color: vars.color.textMuted,

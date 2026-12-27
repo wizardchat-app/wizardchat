@@ -1,4 +1,5 @@
 import { style } from '@vanilla-extract/css';
+import { laneOutset } from '@/theme/scrollbar';
 import { vars } from '@/theme/vars.css';
 
 export const dialog = style({
@@ -134,6 +135,7 @@ export const topic = style({
   overflowY: 'auto',
   userSelect: 'text',
   margin: 0,
+  ...laneOutset,
 });
 
 export const notice = style({

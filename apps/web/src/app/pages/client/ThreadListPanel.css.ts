@@ -1,4 +1,5 @@
 import { style } from '@vanilla-extract/css';
+import { laneInset } from '@/theme/scrollbar';
 import { vars } from '@/theme/vars.css';
 import { fast } from '@/theme/animations.css';
 import { reactionChip } from '@/app/features/timeline/Timeline.css';
@@ -91,7 +92,7 @@ export const threadListBody = style({
 
 export const threadCards = style([
   threadListBody,
-  { gap: '10px', paddingBlock: '4px 16px', paddingInline: CARDS_INSET },
+  { gap: '10px', paddingBlock: '4px 16px', ...laneInset(CARDS_INSET) },
 ]);
 
 export const threadGrid = style({
@@ -103,7 +104,7 @@ export const threadGrid = style({
   gridAutoRows: 'max-content',
   gap: '12px',
   paddingBlock: '4px 16px',
-  paddingInline: CARDS_INSET,
+  ...laneInset(CARDS_INSET),
 });
 
 export const threadSearch = style({
