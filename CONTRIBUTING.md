@@ -65,13 +65,13 @@ open a merge request.
 
 ## License
 
-WizardChat is licensed under the [AGPL-3.0](LICENSE). By contributing, you agree that your contribution is licensed
-under it too.
+WizardChat is licensed under the [AGPL-3.0](LICENSE) with an [app store permission](LICENSE-APP-STORES.md). By
+contributing, you agree that your contribution is licensed under both.
 
 ### Signing off your commits
 
 If you're not a maintainer, every commit in your merge request needs a sign-off. It confirms the
-[Developer Certificate of Origin](DCO): you wrote the change, or have the right to submit it under this license.
+[Developer Certificate of Origin](DCO): you wrote the change, or have the right to submit it under the license above, including the app store permission.
 
 `git commit -s` adds it for you, with the name and email from your git settings:
 

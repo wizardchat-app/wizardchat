@@ -190,7 +190,8 @@ see [Self-hosting](docs/SELFHOSTING.md).
 ## License
 
 - **Code:** [AGPL-3.0](LICENSE). Forks and modified versions must stay under the AGPL, and if you host a modified version,
-  its users must be able to get the source code.
+  its users must be able to get the source code. An [extra permission](LICENSE-APP-STORES.md) allows offering the apps in
+  app stores.
 - **Logo and app icons** (`apps/web/public/assets/images/logo*.svg` and the app icons in `apps/`):
   [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), © WizardChat. Share and adapt them with attribution,
   under the same license.
