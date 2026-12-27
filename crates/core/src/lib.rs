@@ -45,6 +45,7 @@ mod role_tags;
 mod room_admin;
 mod room_details;
 mod room_links;
+mod room_upgrade;
 mod rooms;
 pub mod rpc;
 mod sections;
@@ -116,6 +117,7 @@ pub use room_admin::{
     ServerCapabilities, StateChange, Tombstone,
 };
 pub use room_details::{Member, RoomDetails, RoomPermissions};
+pub use room_upgrade::{RoomUpgrade, RoomVersionInfo};
 pub use rooms::{CreateRoomOptions, InviteInfo, LastMessage, RoomFilter, RoomKind, RoomSummary};
 pub use rooms::{ThreadUnread, UnreadMention, UnreadThread};
 pub use sections::RoomSection;

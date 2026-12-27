@@ -85,6 +85,7 @@ import org.wizardchat.android.ui.people.CreateRoomSheet
 import org.wizardchat.android.ui.people.RoomSettingsSheet
 import org.wizardchat.android.ui.people.SpaceOverviewSheet
 import org.wizardchat.android.ui.people.SpaceSettingsSheet
+import org.wizardchat.android.ui.people.SpaceUpgradeNotice
 import org.wizardchat.android.ui.people.UserPickerMode
 import org.wizardchat.android.ui.people.UserPickerSheet
 import org.wizardchat.android.ui.people.errorText
@@ -124,8 +125,6 @@ fun RoomListScreen(
     var invitingRoom by remember { mutableStateOf<RoomSummary?>(null) }
     var showNewRoom by remember { mutableStateOf(false) }
     var showNewMessage by remember { mutableStateOf(false) }
-    var showSpaceSettings by remember { mutableStateOf(false) }
-    var showBrowseRooms by remember { mutableStateOf(false) }
     var showVerify by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
     var optionsOpen by remember { mutableStateOf(false) }
@@ -147,6 +146,8 @@ fun RoomListScreen(
     }
 
     val spaceId = (selection as? SidebarSelection.Space)?.id
+    var showSpaceSettings by remember(spaceId) { mutableStateOf(false) }
+    var showBrowseRooms by remember(spaceId) { mutableStateOf(false) }
     val title = when (selection) {
         SidebarSelection.Home -> tr("nav.home")
         SidebarSelection.Dms -> tr("room.dm.directMessages")
@@ -157,6 +158,13 @@ fun RoomListScreen(
     val context = androidx.compose.ui.platform.LocalContext.current
     val collapsedPrefs = remember { context.getSharedPreferences("room_list", android.content.Context.MODE_PRIVATE) }
     var collapsed by remember { mutableStateOf(collapsedPrefs.getStringSet("collapsed", emptySet()).orEmpty()) }
+    val replaced = spaceId?.let { roomList.space(it)?.replaces }.orEmpty()
+    LaunchedEffect(spaceId, replaced) {
+        val moved = collapsed.map { key -> replaced.firstOrNull(key::startsWith)?.let { spaceId + key.removePrefix(it) } ?: key }.toSet()
+        if (moved == collapsed) return@LaunchedEffect
+        collapsed = moved
+        collapsedPrefs.edit().putStringSet("collapsed", moved).apply()
+    }
     fun collapseKey(group: RoomGroup) = "${roomList.sectionContext(selection)}::${group.id}"
     fun toggle(group: RoomGroup) {
         val key = collapseKey(group)
@@ -251,6 +259,11 @@ fun RoomListScreen(
                             Box(Modifier.padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space2)) {
                                 VerificationBanner { showVerify = true }
                             }
+                        }
+                    }
+                    if (spaceId != null && roomList.isUpgraded(spaceId)) {
+                        item(key = "upgraded") {
+                            SpaceUpgradeNotice(spaceId, Modifier.padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space2))
                         }
                     }
                     if (selection == SidebarSelection.Home && search.isBlank() && roomList.isLoaded) {

@@ -40,6 +40,7 @@ struct MainTabView: View {
     private var navigation: NavigationStyle { layoutHold.held ?? prefs.navigation }
     @State private var voiceSheet: IdentifiedString?
     @State private var routeAfterVoiceSheet: Route?
+    @ObservedObject private var upgrades = RoomUpgrades.shared
 
     var body: some View {
         Group {
@@ -103,6 +104,12 @@ struct MainTabView: View {
             Button(String(localized: "common.ok"), role: .cancel) {}
         }
         .sheet(isPresented: $showCallServer) { CallServerSheet() }
+        .alert(upgrades.incomplete?.title ?? "",
+               isPresented: Binding(get: { upgrades.incomplete != nil }, set: { if !$0 { upgrades.incomplete = nil } })) {
+            Button(String(localized: "common.ok"), role: .cancel) {}
+        } message: {
+            Text(upgrades.incomplete?.message ?? "")
+        }
         .onChange(of: badgeCounts, initial: true) { _, counts in notifier.updateBadge(counts[0], marked: counts[1]) }
         .onChange(of: readRooms, initial: true) { _, _ in notifier.clearRead(roomList.joinedRooms) }
         .onChange(of: roomList.joinedRooms.map(\.id), initial: true) { _, _ in ShareSender.publishRooms(roomList) }
@@ -282,7 +289,7 @@ struct MainTabView: View {
                         MembersView(roomId: id)
                             .toolbar(.hidden, for: .tabBar)
                     case .space(let id):
-                        RoomListScreen(roomList: roomList, selection: .space(id), onJoin: openJoin)
+                        RoomListScreen(roomList: roomList, selection: .space(roomList.currentSpaceId(id)), onJoin: openJoin)
                     case .thread(let id, let root):
                         Group {
                             if let room = roomList.room(id: id) {
@@ -380,7 +387,7 @@ struct MainTabView: View {
                     .task { await railPreviewIfUnknown(id) }
             }
         case .space(let id):
-            RoomListScreen(roomList: roomList, selection: .space(id), onJoin: openJoin)
+            RoomListScreen(roomList: roomList, selection: .space(roomList.currentSpaceId(id)), onJoin: openJoin)
         case .thread(let id, let root):
             if let room = roomList.room(id: id) {
                 RoomView(room: room, client: roomList.client, threadRoot: root).id("\(id)|\(root)")

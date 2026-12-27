@@ -688,7 +688,9 @@
     "upgrade": {
       "title": "Raum aktualisieren",
       "currentVersion": "Aktuelle Version: {{version}}",
-      "confirm": "Diesen Raum aktualisieren? Ein neuer Raum ersetzt ihn, und Mitglieder werden dorthin weitergeleitet."
+      "confirm": "Diesen Raum aktualisieren? Ein neuer Raum ersetzt ihn, und Mitglieder werden dorthin weitergeleitet. Lass die App geöffnet, bis alles fertig ist.",
+      "incomplete": "Raum aktualisiert, aber nicht alles konnte übernommen werden",
+      "unchanged": "Diese kannst du nicht ändern, sie verweisen deshalb noch auf den alten Raum: {{names}}"
     },
     "notifications": {
       "default": "Standard",
@@ -790,6 +792,16 @@
       "spaceIdPlaceholder": "#name:server.org, !id:server.org oder matrix.to-Link",
       "discoverSpaces": "Keinen Link? Öffentliche Spaces und Räume durchsuchen",
       "createRoomInstead": "Lieber einen Raum erstellen?"
+    },
+    "upgrade": {
+      "title": "Space aktualisieren",
+      "confirm": "Diesen Space auf Version {{version}} aktualisieren? Ein neuer Space ersetzt ihn, das lässt sich nicht rückgängig machen. Räume und Nachrichten bleiben erhalten, aber Mitglieder müssen dem neuen Space beitreten. Lass die App geöffnet, bis alles fertig ist.",
+      "done": "Space aktualisiert",
+      "incomplete": "Space aktualisiert, aber nicht alles konnte übernommen werden",
+      "unchanged": "Diese Räume und Spaces kannst du nicht ändern, sie gehören deshalb noch zum alten Space: {{names}}",
+      "notInvited": "Mitglieder, die nicht eingeladen werden konnten: {{number}}",
+      "settingsMissing": "Einige Einstellungen konnten nicht kopiert werden.",
+      "upgraded": "Dieser Space wurde aktualisiert."
     },
     "settings": {
       "general": {

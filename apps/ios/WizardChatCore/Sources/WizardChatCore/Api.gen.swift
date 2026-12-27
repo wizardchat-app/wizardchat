@@ -2501,6 +2501,36 @@ public struct RoomTag: Codable, Hashable, Sendable {
     }
 }
 
+/// A finished room or space upgrade and what it couldn't carry over
+public struct RoomUpgrade: Codable, Hashable, Sendable {
+    public var roomId: String
+    /// Names of the rooms and spaces that still refer to the old one
+    public var unchanged: [String]
+    /// How many members couldn't be invited to the new one
+    public var notInvited: Int
+    /// Some of the settings, or of a space's rooms, couldn't be copied
+    public var settingsMissing: Bool
+
+    public init(roomId: String, unchanged: [String], notInvited: Int, settingsMissing: Bool) {
+        self.roomId = roomId
+        self.unchanged = unchanged
+        self.notInvited = notInvited
+        self.settingsMissing = settingsMissing
+    }
+}
+
+public struct RoomVersionInfo: Codable, Hashable, Sendable {
+    public var current: String
+    /// The version the user can upgrade it to; none when it is up to date, was upgraded already
+    /// or the user isn't allowed to
+    public var upgradeTo: String?
+
+    public init(current: String, upgradeTo: String? = nil) {
+        self.current = current
+        self.upgradeTo = upgradeTo
+    }
+}
+
 public struct SavedPersona: Codable, Hashable, Sendable {
     public var id: String
     public var displayName: String?
@@ -2885,14 +2915,20 @@ public struct SpaceSummary: Codable, Hashable, Sendable {
     public var childrenCount: Int
     public var memberCount: Int
     public var topic: String?
+    /// The space it was upgraded to, which the user still has to join
+    public var replacedBy: String?
+    /// Upgraded spaces this one took the place of
+    public var replaces: [String]
 
-    public init(id: String, name: String, avatarUrl: String? = nil, childrenCount: Int, memberCount: Int, topic: String? = nil) {
+    public init(id: String, name: String, avatarUrl: String? = nil, childrenCount: Int, memberCount: Int, topic: String? = nil, replacedBy: String? = nil, replaces: [String]) {
         self.id = id
         self.name = name
         self.avatarUrl = avatarUrl
         self.childrenCount = childrenCount
         self.memberCount = memberCount
         self.topic = topic
+        self.replacedBy = replacedBy
+        self.replaces = replaces
     }
 }
 
@@ -4400,9 +4436,16 @@ public final class WizardClient: Remote, @unchecked Sendable {
         try await call("WizardClient.roleTagParentSpaces", [.value(roomId)])
     }
 
-    /// Moves the room to a new version; returns the new room's id.
-    public func upgradeRoom(roomId: String, version: String) async throws -> String {
-        try await call("WizardClient.upgradeRoom", [.value(roomId), .value(version)])
+    /// Replaces the room or space with one in the server's default version and moves
+    /// everything over; members have to join it. For a space, `watchSpaces` reports the new
+    /// one in its place before this is done.
+    public func upgradeRoom(roomId: String) async throws -> RoomUpgrade {
+        try await call("WizardClient.upgradeRoom", [.value(roomId)])
+    }
+
+    /// The version of a room or space, and the one the user can upgrade it to.
+    public func roomVersionInfo(roomId: String) async throws -> RoomVersionInfo {
+        try await call("WizardClient.roomVersionInfo", [.value(roomId)])
     }
 
     public func serverCapabilities() async throws -> ServerCapabilities {

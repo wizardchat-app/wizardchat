@@ -83,3 +83,23 @@ pub async fn sign_in(
     )
     .await?)
 }
+
+/// Upgrades a room like an app that only makes the server's request does
+pub fn upgrade_elsewhere(session: &Session, room_id: &str, version: &str) -> Result<(), BoxError> {
+    let room = room_id.replace('!', "%21").replace(':', "%3A");
+    let output = std::process::Command::new("curl")
+        .args(["-sSf", "-X", "POST", "-H"])
+        .arg(format!("Authorization: Bearer {}", session.access_token))
+        .args(["-H", "Content-Type: application/json", "-d"])
+        .arg(format!("{{\"new_version\":\"{version}\"}}"))
+        .arg(format!(
+            "{}/_matrix/client/v3/rooms/{room}/upgrade",
+            server()
+        ))
+        .output()?;
+    if output.status.success() {
+        Ok(())
+    } else {
+        Err(String::from_utf8_lossy(&output.stderr).into())
+    }
+}

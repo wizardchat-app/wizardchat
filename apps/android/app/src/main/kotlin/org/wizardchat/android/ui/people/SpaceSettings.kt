@@ -64,6 +64,9 @@ fun SpaceSettingsSheet(space: SpaceSummary, roomList: RoomListModel, onDismiss: 
         canAudit = info?.permissions?.let { it.kick || it.ban || it.redactOthers } ?: false
     }
 
+    val currentId = roomList.currentSpaceId(space.id)
+    LaunchedEffect(currentId) { if (currentId != space.id) onDismiss() }
+
     fun open(roomId: String) {
         onDismiss()
         navigator.openRoom(roomId)
@@ -150,6 +153,8 @@ fun SpaceSettingsSheet(space: SpaceSummary, roomList: RoomListModel, onDismiss: 
                                 }
                             }
                         }
+
+                        item { SpaceUpgradeSection(space.id) }
 
                         item {
                             GroupedSection {

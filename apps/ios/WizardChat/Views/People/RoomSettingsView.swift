@@ -25,10 +25,9 @@ struct RoomSettingsView: View {
     @State private var canEditAvatar = false
     @State private var canPin = false
     @State private var canAudit = false
-    @State private var canUpgrade = false
-    @State private var roomVersion: String?
+    @State private var upgradableVersion: String?
     @State private var confirmUpgrade = false
-    @State private var upgrading = false
+    @ObservedObject private var upgrades = RoomUpgrades.shared
     @State private var bridges: [RoomBridge] = []
     @State private var pinnedCount = 0
     @State private var confirmLeave = false
@@ -43,7 +42,7 @@ struct RoomSettingsView: View {
     private var canEdit: Bool { canEditName || canEditTopic || canEditAvatar }
 
     private var showsAdminSection: Bool {
-        !room.isDirect || canUpgrade || prefs.developerMode
+        !room.isDirect || upgradableVersion != nil || prefs.developerMode
     }
 
     var body: some View {
@@ -169,15 +168,15 @@ struct RoomSettingsView: View {
                                 }
                             }
                         }
-                        if canUpgrade, let roomVersion {
+                        if let upgradableVersion {
                             Button { confirmUpgrade = true } label: {
                                 LabeledContent {
-                                    if upgrading { ProgressView().tint(theme.textMuted) } else { Text(roomVersion) }
+                                    if upgrades.running.contains(room.id) { ProgressView().tint(theme.textMuted) } else { Text(upgradableVersion) }
                                 } label: {
                                     Label(String(localized: "room.upgrade.title"), image: "ph-arrow-up-regular")
                                 }
                             }
-                            .disabled(upgrading)
+                            .disabled(upgrades.running.contains(room.id))
                         }
                         if prefs.developerMode {
                             CopyRow(label: "room.settings.general.id", value: room.id)
@@ -243,7 +242,12 @@ struct RoomSettingsView: View {
                 }
             }
             .alert(String(localized: "room.upgrade.title"), isPresented: $confirmUpgrade) {
-                Button(String(localized: "room.upgrade.title"), role: .destructive) { Task { await upgrade() } }
+                Button(String(localized: "room.upgrade.title"), role: .destructive) {
+                    upgrades.start(room.id, client: client) { newRoom in
+                        dismiss()
+                        openRoom(newRoom, notifier: notifier)
+                    }
+                }
                 Button(String(localized: "common.cancel"), role: .cancel) {}
             } message: {
                 Text(String(localized: "room.upgrade.confirm"))
@@ -297,37 +301,8 @@ struct RoomSettingsView: View {
             canAudit = permissions.kick || permissions.ban || permissions.redactOthers
         }
         bridges = await RoomBridge.load(client: client, roomId: room.id)
-        if !room.isDirect, await session.canSendState("m.room.tombstone", in: room.id) {
-            roomVersion = (try? await client.roomSettings(roomId: room.id))?.roomVersion
-            canUpgrade = roomVersion != nil
-        }
-    }
-
-    private func upgrade() async {
-        upgrading = true
-        defer { upgrading = false }
-        do {
-            let parents = ((try? await client.spaceGraph()) ?? [])
-                .filter { $0.children.contains { $0.roomId == room.id } }
-                .map(\.spaceId)
-            let joinRule = (try? await client.roomSettings(roomId: room.id))?.joinRule
-            let members = (try? await client.members(roomId: room.id)) ?? []
-            let version = try await client.serverCapabilities().defaultRoomVersion
-            let newRoom = try await client.upgradeRoom(roomId: room.id, version: version)
-            await withTaskGroup(of: Void.self) { group in
-                if joinRule != "public" {
-                    for member in members where !member.isInvite && member.userId != session.userId {
-                        group.addTask { try? await client.invite(roomId: newRoom, userId: member.userId) }
-                    }
-                }
-                for parent in parents {
-                    group.addTask { try? await client.addToSpace(spaceId: parent, childId: newRoom, suggested: false) }
-                }
-            }
-            dismiss()
-            openRoom(newRoom, notifier: notifier)
-        } catch {
-            self.error = L10n.format("common.error", error.localizedDescription)
+        if !room.isDirect, let version = try? await client.roomVersionInfo(roomId: room.id), version.upgradeTo != nil {
+            upgradableVersion = version.current
         }
     }
 

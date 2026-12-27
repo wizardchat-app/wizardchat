@@ -394,6 +394,7 @@ internal fun SpaceOverviewScreen(
         )
         Box(Modifier.weight(1f)) {
             FormList {
+                if (roomList.isUpgraded(spaceId)) item { SpaceUpgradeNotice(spaceId) }
                 if (suggested.isNotEmpty()) item { Section(tr("space.suggested"), suggested) }
                 if (rooms.isNotEmpty()) item { Section(tr("nav.rooms"), rooms) }
                 if (spaces.isNotEmpty()) item { Section(tr("nav.spaces"), spaces) }

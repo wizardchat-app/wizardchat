@@ -37,11 +37,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.ProcessLifecycleOwner
-import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
@@ -156,9 +151,9 @@ fun RoomSettingsSheet(
     var canEditAvatar by remember { mutableStateOf(false) }
     var canPin by remember { mutableStateOf(false) }
     var canAudit by remember { mutableStateOf(false) }
-    var roomVersion by remember { mutableStateOf<String?>(null) }
+    var upgradableVersion by remember { mutableStateOf<String?>(null) }
     var confirmUpgrade by remember { mutableStateOf(false) }
-    var upgrading by remember { mutableStateOf(false) }
+    val upgrading = room.id in RoomUpgrades.running
     var bridges by remember { mutableStateOf<List<RoomBridge>>(emptyList()) }
     var pinnedCount by remember { mutableStateOf(0) }
     var showJumpToDate by remember { mutableStateOf(false) }
@@ -196,38 +191,15 @@ fun RoomSettingsSheet(
             canAudit = permissions.kick || permissions.ban || permissions.redactOthers
         }
         bridges = loadBridges(session, room.id)
-        if (!room.isDirect && session.canSendState("m.room.tombstone", room.id)) {
-            roomVersion = runCatching { client.roomSettings(room.id) }.getOrNull()?.roomVersion
+        if (!room.isDirect) {
+            upgradableVersion = runCatching { client.roomVersionInfo(room.id) }.getOrNull()
+                ?.takeIf { it.upgradeTo != null }?.current
         }
     }
 
-    fun upgrade() {
-        // The old room leaves the room list once it's replaced, taking this sheet and its scope with it
-        ProcessLifecycleOwner.get().lifecycleScope.launch {
-            upgrading = true
-            try {
-                val parents = runCatching { client.spaceGraph() }.getOrDefault(emptyList())
-                    .filter { node -> node.children.any { it.roomId == room.id } }
-                    .map { it.spaceId }
-                val joinRule = runCatching { client.roomSettings(room.id) }.getOrNull()?.joinRule
-                val members = runCatching { client.members(room.id) }.getOrDefault(emptyList())
-                val version = client.serverCapabilities().defaultRoomVersion
-                val newRoom = client.upgradeRoom(room.id, version)
-                coroutineScope {
-                    val invites = if (joinRule == "public") emptyList() else members
-                        .filter { !it.isInvite && it.userId != session.userId }
-                        .map { member -> async { runCatching { client.invite(newRoom, member.userId) } } }
-                    val links = parents.map { parent -> async { runCatching { client.addToSpace(parent, newRoom, false) } } }
-                    (invites + links).awaitAll()
-                }
-                onDismiss()
-                navigator.openRoom(newRoom)
-            } catch (e: Exception) {
-                error = L10n.format("common.error", errorText(e))
-            } finally {
-                upgrading = false
-            }
-        }
+    fun upgrade() = RoomUpgrades.start(room.id, client) { newRoom ->
+        onDismiss()
+        navigator.openRoom(newRoom)
     }
 
     fun setNotificationMode(mode: NotificationMode?) {
@@ -331,7 +303,7 @@ fun RoomSettingsSheet(
                         }
                     }
 
-                    if (!room.isDirect || roomVersion != null || prefs.developerMode) {
+                    if (!room.isDirect || upgradableVersion != null || prefs.developerMode) {
                         item {
                             GroupedSection {
                                 var first = true
@@ -350,7 +322,7 @@ fun RoomSettingsSheet(
                                         NavRow(tr("room.settings.bridges.title"), "plugs-connected", { push(PeoplePage.Bridges) }, value = "${bridges.size}")
                                     }
                                 }
-                                roomVersion?.let { version ->
+                                upgradableVersion?.let { version ->
                                     divider()
                                     NavRow(tr("room.upgrade.title"), "arrow-up", { if (!upgrading) confirmUpgrade = true }, value = version)
                                 }

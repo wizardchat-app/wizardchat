@@ -27,6 +27,7 @@ struct SpaceOverviewView: View {
 
     var body: some View {
         ThemedForm {
+            if roomList.isUpgraded(spaceId) { Section { SpaceUpgradeNotice(spaceId: spaceId) } }
             section(String(localized: "space.suggested"), suggested)
             section(String(localized: "nav.rooms"), rooms)
             section(String(localized: "nav.spaces"), spaces)
@@ -76,7 +77,7 @@ struct SpaceOverviewView: View {
         .sheet(item: $adding, onDismiss: { Task { await load() } }) { kind in
             AddSpaceChildrenSheet(spaceId: spaceId, kind: kind, roomList: roomList, existing: Set(children.map(\.id)))
         }
-        .task { await load() }
+        .task(id: spaceId) { await load() }
         .refreshable { await load() }
     }
 

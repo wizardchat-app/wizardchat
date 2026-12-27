@@ -203,6 +203,15 @@ final class RoomListModel: ObservableObject {
         spaces.first { $0.id == id }
     }
 
+    /// The space that took its place if it was upgraded, otherwise the space itself
+    func currentSpaceId(_ id: String) -> String {
+        (spaces + allSpaces).first { $0.replaces.contains(id) }?.id ?? id
+    }
+
+    func isUpgraded(_ spaceId: String) -> Bool {
+        allSpaces.first { $0.id == spaceId }?.replacedBy != nil
+    }
+
     func space(containing roomId: String) -> SpaceSummary? {
         spaces.first { spaceRooms[$0.id]?.contains(roomId) == true }
     }

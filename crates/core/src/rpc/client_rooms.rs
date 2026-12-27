@@ -5,8 +5,8 @@ use serde_json::Value;
 use super::{Bytes, Listener, Subscription};
 use crate::{
     AuditLogPage, EventSource, ListDiff, MemberEntry, MessageVersion, RoleTagChange, RoleTagCopy,
-    RoomRoles, RoomSettings, ServerCapabilities, SpaceHierarchy, SpaceSummary, ThirdPartyId,
-    ThreadUnread, UnreadMention, UnreadThread, WizardClient,
+    RoomRoles, RoomSettings, RoomUpgrade, RoomVersionInfo, ServerCapabilities, SpaceHierarchy,
+    SpaceSummary, ThirdPartyId, ThreadUnread, UnreadMention, UnreadThread, WizardClient,
 };
 
 rpc_methods! {
@@ -160,9 +160,16 @@ rpc_methods! {
             this.role_tag_parent_spaces(&room_id).await
         }
 
-        /// Moves the room to a new version; returns the new room's id.
-        call fn upgradeRoom(room_id: String, version: String) -> String {
-            this.upgrade_room(&room_id, &version).await
+        /// Replaces the room or space with one in the server's default version and moves
+        /// everything over; members have to join it. For a space, `watchSpaces` reports the new
+        /// one in its place before this is done.
+        call fn upgradeRoom(room_id: String) -> RoomUpgrade {
+            this.upgrade_room(&room_id).await
+        }
+
+        /// The version of a room or space, and the one the user can upgrade it to.
+        call fn roomVersionInfo(room_id: String) -> RoomVersionInfo {
+            this.room_version_info(&room_id).await
         }
 
         call fn serverCapabilities() -> ServerCapabilities {

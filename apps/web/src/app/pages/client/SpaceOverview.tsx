@@ -19,6 +19,7 @@ import { Avatar } from '@/app/components/Avatar';
 import { Button } from '@/app/components/Button';
 import {
   currentRoomIdAtom,
+  currentSpaceIdAtom,
   createRoomOpenAtom,
   createSpaceOpenAtom,
   addRoomToSpaceAtom,
@@ -39,6 +40,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { useSpaceSummary } from '@/app/features/space/spaceHierarchy';
 import type { SpaceRoomEntry, SpaceSection } from '@/app/features/space/spaceLevel';
+import { SpaceUpgradeNotice } from '@/app/features/space/SpaceUpgradeNotice';
 import { useViewSwitchMotion } from '@/app/features/space/useViewSwitchMotion';
 import { useRoomActions } from './hooks/useRoomActions';
 import { useToast } from '@/app/hooks/useToast';
@@ -65,6 +67,7 @@ export function SpaceOverview({ spaceId }: SpaceOverviewProps) {
   const toast = useToast();
   const { summary: spaceSummary, memberCount, isLoading, error } = useSpaceSummary(spaceId);
   const [, setCurrentRoomId] = useAtom(currentRoomIdAtom);
+  const currentSpaceId = useAtomValue(currentSpaceIdAtom);
   const setCreateRoomOpen = useSetAtom(createRoomOpenAtom);
   const setCreateSpaceOpen = useSetAtom(createSpaceOpenAtom);
   const setAddRoomToSpace = useSetAtom(addRoomToSpaceAtom);
@@ -432,6 +435,7 @@ export function SpaceOverview({ spaceId }: SpaceOverviewProps) {
 
   return (
     <div className={css.container}>
+      {isJoined && spaceId !== currentSpaceId && <SpaceUpgradeNotice spaceId={spaceId} />}
       <div className={css.pageScroll}>
         <div className={css.pageContent}>
           {backButton}

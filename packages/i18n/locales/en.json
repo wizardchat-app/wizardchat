@@ -688,7 +688,9 @@
     "upgrade": {
       "title": "Upgrade room",
       "currentVersion": "Current version: {{version}}",
-      "confirm": "Upgrade this room? A new room replaces it, and members are pointed to the new one."
+      "confirm": "Upgrade this room? A new room replaces it, and members are pointed to the new one. Keep the app open until it's done.",
+      "incomplete": "Room upgraded, but not everything could be moved",
+      "unchanged": "You can't change these, so they still point to the old room: {{names}}"
     },
     "notifications": {
       "default": "Default",
@@ -790,6 +792,16 @@
       "spaceIdPlaceholder": "#name:server.org, !id:server.org or matrix.to link",
       "discoverSpaces": "No link? Browse public spaces and rooms",
       "createRoomInstead": "Want to create a room instead?"
+    },
+    "upgrade": {
+      "title": "Upgrade space",
+      "confirm": "Upgrade this space to version {{version}}? A new space replaces it, and this can't be undone. Rooms and messages stay, but members have to join the new space. Keep the app open until it's done.",
+      "done": "Space upgraded",
+      "incomplete": "Space upgraded, but not everything could be moved",
+      "unchanged": "You can't change these rooms and spaces, so they still belong to the old space: {{names}}",
+      "notInvited": "Members who couldn't be invited: {{number}}",
+      "settingsMissing": "Some settings couldn't be copied.",
+      "upgraded": "This space has been upgraded."
     },
     "settings": {
       "general": {

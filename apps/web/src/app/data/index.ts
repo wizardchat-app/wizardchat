@@ -175,6 +175,7 @@ export const queryKeys = {
   devices: () => ['devices'] as const,
   banner: (userId: string) => ['banner', userId] as const,
   spaceChildren: (spaceId: string) => ['spaceChildren', spaceId] as const,
+  roomVersionInfo: (roomId: string) => ['roomVersionInfo', roomId] as const,
   widgets: (roomId: string) => ['widgets', roomId] as const,
 };
 
@@ -298,6 +299,10 @@ export function useProfiles(userIds: string[]) {
     })),
     combine: profilesOf,
   });
+}
+
+export function useRoomVersionInfo(roomId: string) {
+  return useCoreQuery(queryKeys.roomVersionInfo(roomId), (c) => c.roomVersionInfo(roomId));
 }
 
 export function useServerCapabilities() {
