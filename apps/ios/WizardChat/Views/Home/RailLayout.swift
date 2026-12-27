@@ -229,8 +229,10 @@ struct RailLayout<RoomContent: View>: View {
         .onChange(of: prefs.mergeHomeAndDms, initial: true) { _, merged in
             if merged, nav.selection == .dms { nav.selection = .home }
         }
-        .onChange(of: roomList.spaces.map(\.id)) { _, ids in
-            if case .space(let id) = nav.selection, roomList.isLoaded, !ids.contains(id) { nav.selection = .home }
+        .onChange(of: roomList.isLoaded ? roomList.spaces.map(\.id) : nil, initial: true) { _, ids in
+            guard case .space(let id) = nav.selection, let ids, !ids.contains(id) else { return }
+            let replacement = roomList.spaces.first { $0.replaces.contains(id) }
+            nav.selection = replacement.map { .space($0.id) } ?? .home
         }
     }
 

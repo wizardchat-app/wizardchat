@@ -10,20 +10,19 @@ import {
   PencilSimpleIcon,
   TrashIcon,
 } from '@phosphor-icons/react';
-import { useSetAtom } from 'jotai';
-import { reportMessageAtom } from '@/app/store/atoms';
+import { useAtomValue, useSetAtom } from 'jotai';
+import { currentSpaceIdAtom, reportMessageAtom, sidebarViewAtom } from '@/app/store/atoms';
 import { useConfirm } from '@/app/hooks/useConfirm';
 import { useCropImage } from '@/app/hooks/useCropImage';
 import {
   parentSpacesOf,
   refreshRoomSettings,
   useClient,
-  useMembers,
   useRoom,
   useRoomDetails,
   useRoomSettings,
+  useRoomVersionInfo,
   useSpaceGraph,
-  useUserId,
 } from '@/app/data';
 import { Avatar, fetchMediaBlobUrl } from '@/app/components/Avatar';
 import { Button } from '@/app/components/Button';
@@ -31,6 +30,7 @@ import { Input } from '@/app/components/Input';
 import { MediaLightbox } from '@/app/components/MediaLightbox/MediaLightbox';
 import { Select } from '@/app/components/Select';
 import { useToast } from '@/app/hooks/useToast';
+import { useUpgradeRoom } from '@/app/hooks/useUpgradeRoom';
 import { anchorFromElement, useContextMenu } from '@/app/hooks/useContextMenu';
 import { FormattedTopic, TopicEditor } from './TopicEditor';
 import * as topicCss from './TopicEditor.css';
@@ -56,7 +56,6 @@ export function GeneralPanel({ roomId, onClose }: GeneralPanelProps) {
   const { t } = useTranslation();
   const client = useClient();
   const queryClient = useQueryClient();
-  const myUserId = useUserId();
   const confirmDialog = useConfirm();
   const cropImage = useCropImage();
   const toast = useToast();
@@ -71,7 +70,6 @@ export function GeneralPanel({ roomId, onClose }: GeneralPanelProps) {
   const isDm = !!summary?.isDirect;
   const room = settings ?? null;
   const graph = useSpaceGraph();
-  const { data: roomMembers } = useMembers(roomId);
   const refresh = () => refreshRoomSettings(queryClient, roomId);
 
   const currentName: string = details?.name ?? settings?.name ?? '';
@@ -115,10 +113,18 @@ export function GeneralPanel({ roomId, onClose }: GeneralPanelProps) {
   const [saving, setSaving] = useState(false);
   const [editing, setEditing] = useState(false);
   const [accessSaving, setAccessSaving] = useState(false);
-  const [upgrading, setUpgrading] = useState(false);
-  const [enablingEncryption, setEnablingEncryption] = useState(false);
-
+  const { data: version } = useRoomVersionInfo(roomId);
   const navigate = useNavigate();
+  const sidebarView = useAtomValue(sidebarViewAtom);
+  const currentSpaceId = useAtomValue(currentSpaceIdAtom);
+  const { upgrading, upgrade } = useUpgradeRoom(roomId, (newRoomId) => {
+    onClose();
+    // Its space may not list it yet
+    void navigate(`/r/${encodeURIComponent(newRoomId)}`, {
+      state: { sidebarView, currentSpaceId },
+    });
+  });
+  const [enablingEncryption, setEnablingEncryption] = useState(false);
 
   const isDirty = name !== currentName || topic !== currentTopic || avatarFile !== null;
 
@@ -198,45 +204,6 @@ export function GeneralPanel({ roomId, onClose }: GeneralPanelProps) {
       setAvatarPreview(null);
     } catch (err) {
       toast.error(t('common.error', { error: getErrorMessage(err) }));
-    }
-  };
-
-  const handleUpgrade = async () => {
-    const confirmed = await confirmDialog({
-      title: t('room.upgrade.title'),
-      message: t('room.upgrade.confirm'),
-      danger: true,
-    });
-    if (!confirmed || !room) return;
-    setUpgrading(true);
-    try {
-      // Find parent spaces before upgrade
-      const parentSpaces = parentSpacesOf(graph, roomId);
-
-      const { defaultRoomVersion: newVersion } = await client.serverCapabilities();
-      const newRoomId = await client.upgradeRoom(roomId, newVersion);
-
-      const joinRule = settings?.joinRule;
-      if (joinRule !== 'public') {
-        const members = (roomMembers ?? []).filter((m) => !m.isInvite);
-        await Promise.allSettled(
-          members
-            .filter((m) => m.userId !== myUserId)
-            .map((m) => client.invite(newRoomId, m.userId))
-        );
-      }
-
-      // Re-attach new room to parent spaces
-      await Promise.allSettled(
-        parentSpaces.map((parentId) => client.addToSpace(parentId, newRoomId, false))
-      );
-
-      onClose();
-      navigate(`/r/${encodeURIComponent(newRoomId)}`);
-    } catch (err) {
-      toast.error(t('common.error', { error: getErrorMessage(err) }));
-    } finally {
-      setUpgrading(false);
     }
   };
 
@@ -546,19 +513,19 @@ export function GeneralPanel({ roomId, onClose }: GeneralPanelProps) {
 
       <RoomBridges roomId={roomId} />
 
-      {can('m.room.tombstone') && room && (
+      {version && (version.upgradeTo || upgrading) && (
         <>
           <div className={css.divider} />
 
           <div className={css.section}>
             <h3 className={css.sectionTitle}>{t('room.upgrade.title')}</h3>
             <p className={css.settingNote}>
-              {t('room.upgrade.currentVersion', { version: room.roomVersion })}
+              {t('room.upgrade.currentVersion', { version: version.current })}
             </p>
             <Button
               variant="secondary"
               loading={upgrading}
-              onClick={handleUpgrade}
+              onClick={() => void upgrade('room')}
               disabled={saving}
             >
               <ArrowUpIcon size={16} className={css.iconBefore} />

@@ -469,7 +469,7 @@ impl WizardClient {
 
     pub async fn role_tag_parent_spaces(&self, room_id: &str) -> Result<Vec<String>> {
         let mut parents = Vec::new();
-        for space in self.sdk().joined_space_rooms() {
+        for space in self.current_spaces().0 {
             if crate::spaces::child_room_ids(&space)
                 .await
                 .iter()

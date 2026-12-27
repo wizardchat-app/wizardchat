@@ -1598,6 +1598,28 @@ data class RoomTag(
     val order: Double? = null,
 )
 
+/** A finished room or space upgrade and what it couldn't carry over */
+@Serializable
+data class RoomUpgrade(
+    val roomId: String,
+    /** Names of the rooms and spaces that still refer to the old one */
+    val unchanged: List<String>,
+    /** How many members couldn't be invited to the new one */
+    val notInvited: Long,
+    /** Some of the settings, or of a space's rooms, couldn't be copied */
+    val settingsMissing: Boolean,
+)
+
+@Serializable
+data class RoomVersionInfo(
+    val current: String,
+    /**
+     * The version the user can upgrade it to; none when it is up to date, was upgraded already
+     * or the user isn't allowed to
+     */
+    val upgradeTo: String? = null,
+)
+
 @Serializable
 data class SavedPersona(
     val id: String,
@@ -1848,6 +1870,10 @@ data class SpaceSummary(
     val childrenCount: Long,
     val memberCount: Long,
     val topic: String? = null,
+    /** The space it was upgraded to, which the user still has to join */
+    val replacedBy: String? = null,
+    /** Upgraded spaces this one took the place of */
+    val replaces: List<String>,
 )
 
 /** A state change seen in sync, so cached settings can be refreshed */
@@ -3013,9 +3039,17 @@ class WizardClient(handle: Long, props: JsonObject) : Remote(handle, props) {
     suspend fun roleTagParentSpaces(roomId: String): List<String> =
         Runtime.call("WizardClient.roleTagParentSpaces", handle, listOf(Arg.value<String>(roomId)))
 
-    /** Moves the room to a new version; returns the new room's id. */
-    suspend fun upgradeRoom(roomId: String, version: String): String =
-        Runtime.call("WizardClient.upgradeRoom", handle, listOf(Arg.value<String>(roomId), Arg.value<String>(version)))
+    /**
+     * Replaces the room or space with one in the server's default version and moves
+     * everything over; members have to join it. For a space, `watchSpaces` reports the new
+     * one in its place before this is done.
+     */
+    suspend fun upgradeRoom(roomId: String): RoomUpgrade =
+        Runtime.call("WizardClient.upgradeRoom", handle, listOf(Arg.value<String>(roomId)))
+
+    /** The version of a room or space, and the one the user can upgrade it to. */
+    suspend fun roomVersionInfo(roomId: String): RoomVersionInfo =
+        Runtime.call("WizardClient.roomVersionInfo", handle, listOf(Arg.value<String>(roomId)))
 
     suspend fun serverCapabilities(): ServerCapabilities =
         Runtime.call("WizardClient.serverCapabilities", handle, listOf())

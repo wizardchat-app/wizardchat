@@ -1249,6 +1249,34 @@ export type RoomSummary = {
  */
 export type RoomTag = { name: string; order: number | null };
 
+/**
+ * A finished room or space upgrade and what it couldn't carry over
+ */
+export type RoomUpgrade = {
+  roomId: string;
+  /**
+   * Names of the rooms and spaces that still refer to the old one
+   */
+  unchanged: Array<string>;
+  /**
+   * How many members couldn't be invited to the new one
+   */
+  notInvited: number;
+  /**
+   * Some of the settings, or of a space's rooms, couldn't be copied
+   */
+  settingsMissing: boolean;
+};
+
+export type RoomVersionInfo = {
+  current: string;
+  /**
+   * The version the user can upgrade it to; none when it is up to date, was upgraded already
+   * or the user isn't allowed to
+   */
+  upgradeTo: string | null;
+};
+
 export type SavedPersona = {
   id: string;
   displayName: string | null;
@@ -1488,6 +1516,14 @@ export type SpaceSummary = {
   childrenCount: number;
   memberCount: number;
   topic: string | null;
+  /**
+   * The space it was upgraded to, which the user still has to join
+   */
+  replacedBy: string | null;
+  /**
+   * Upgraded spaces this one took the place of
+   */
+  replaces: Array<string>;
 };
 
 /**
@@ -2759,9 +2795,18 @@ export class WizardClient extends Remote {
     >;
   }
 
-  /** Moves the room to a new version; returns the new room's id. */
-  upgradeRoom(roomId: string, version: string): Promise<string> {
-    return runtime.call('WizardClient.upgradeRoom', this, [roomId, version]) as Promise<string>;
+  /**
+   * Replaces the room or space with one in the server's default version and moves
+   * everything over; members have to join it. For a space, `watchSpaces` reports the new
+   * one in its place before this is done.
+   */
+  upgradeRoom(roomId: string): Promise<RoomUpgrade> {
+    return runtime.call('WizardClient.upgradeRoom', this, [roomId]) as Promise<RoomUpgrade>;
+  }
+
+  /** The version of a room or space, and the one the user can upgrade it to. */
+  roomVersionInfo(roomId: string): Promise<RoomVersionInfo> {
+    return runtime.call('WizardClient.roomVersionInfo', this, [roomId]) as Promise<RoomVersionInfo>;
   }
 
   serverCapabilities(): Promise<ServerCapabilities> {

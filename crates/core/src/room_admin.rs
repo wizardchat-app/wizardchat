@@ -8,11 +8,11 @@ use matrix_sdk::{
         api::client::{
             alias::{create_alias, delete_alias},
             discovery::get_capabilities,
-            room::{aliases, get_room_event, upgrade_room},
+            room::{aliases, get_room_event},
             state::{get_state_event_for_key, get_state_events},
         },
         events::StateEventType,
-        OwnedEventId, OwnedRoomAliasId, OwnedRoomOrAliasId, OwnedServerName, RoomVersionId,
+        OwnedEventId, OwnedRoomAliasId, OwnedRoomOrAliasId, OwnedServerName,
     },
     Room, RoomMemberships, RoomState,
 };
@@ -530,14 +530,6 @@ impl WizardClient {
     pub async fn set_power_levels(&self, room_id: &str, content: Value) -> Result<()> {
         self.set_state_event(room_id, "m.room.power_levels", "", content)
             .await
-    }
-
-    /// Moves the room to a new room version; returns the new room's id.
-    pub async fn upgrade_room(&self, room_id: &str, version: &str) -> Result<String> {
-        let version =
-            RoomVersionId::try_from(version).map_err(|e| Error::InvalidId(e.to_string()))?;
-        let request = upgrade_room::v3::Request::new(parse_room_id(room_id)?.to_owned(), version);
-        Ok(self.sdk().send(request).await?.replacement_room.to_string())
     }
 
     pub async fn server_capabilities(&self) -> Result<ServerCapabilities> {

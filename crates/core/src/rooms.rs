@@ -622,6 +622,15 @@ impl WizardClient {
                         })
                         .collect();
                     self.settle_joins(&rooms).await;
+                    // SDK workaround: an upgraded room stays listed when its replacement is joined later
+                    let replaced = rooms
+                        .iter()
+                        .filter(|room| room.state() == RoomState::Joined)
+                        .filter_map(|room| self.upgraded_to(room.room_id()))
+                        .any(|old| shown.iter().any(|item| item.room_id() == old.room_id()));
+                    if replaced {
+                        controller.set_filter(self.build_filter(&current).await);
+                    }
                     for room in &rooms {
                         sent_modes.insert(
                             room.room_id().to_owned(),
@@ -686,10 +695,14 @@ impl WizardClient {
             }
             None => false,
         };
+        let replaced = known.as_deref().and_then(|id| self.upgraded_to(id));
         match self.sdk().join_room_by_id_or_alias(target, &servers).await {
             Ok(room) => {
                 if known.is_none() {
                     self.remember_join(room.room_id(), Default::default()).await;
+                }
+                if let Some(old) = replaced {
+                    self.joined_replacement(&old, room.room_id()).await;
                 }
                 Ok(room.room_id().to_string())
             }
@@ -712,7 +725,16 @@ impl WizardClient {
     }
 
     pub async fn leave(&self, room_id: &str) -> Result<()> {
-        self.leave_room(&self.room(room_id)?).await
+        let room = self.room(room_id)?;
+        let replaced = self.space_replacements().replaced_by(room.room_id());
+        self.leave_room(&room).await?;
+        // An upgraded space would show up again without its replacement
+        for old in replaced.iter().filter_map(|id| self.sdk().get_room(id)) {
+            if let Err(error) = self.leave_room(&old).await {
+                tracing::warn!("couldn't leave an upgraded space: {error}");
+            }
+        }
+        Ok(())
     }
 
     // SDK workaround: a room purged on the server never syncs as left, and leaving it fails with a 404

@@ -659,7 +659,7 @@ async fn main() -> Result<(), BoxError> {
         })
         .await?;
     bob.join(&public_id, &[]).await?;
-    let replacement = alice.upgrade_room(&public_id, "11").await?;
+    let replacement = alice.upgrade_room(&public_id).await?.room_id;
     tokio::time::sleep(Duration::from_secs(2)).await;
     let joined = bob.join_upgraded_room(&public_id).await?;
     assert_eq!(joined, replacement);

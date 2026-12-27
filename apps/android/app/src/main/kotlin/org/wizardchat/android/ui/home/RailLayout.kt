@@ -247,7 +247,9 @@ fun RailLayout(
     val spaceIds = roomList.spaces.map { it.id }
     LaunchedEffect(spaceIds, roomList.isLoaded) {
         val space = nav.selection as? SidebarSelection.Space ?: return@LaunchedEffect
-        if (roomList.isLoaded && space.id !in spaceIds) nav.selection = SidebarSelection.Home
+        if (!roomList.isLoaded || space.id in spaceIds) return@LaunchedEffect
+        val replacement = roomList.spaces.firstOrNull { space.id in it.replaces }
+        nav.selection = replacement?.let { SidebarSelection.Space(it.id) } ?: SidebarSelection.Home
     }
 
     BackHandler(enabled = nav.panel == RailPanel.members) { nav.show(RailPanel.chat) }

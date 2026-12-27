@@ -75,6 +75,14 @@ struct RoomListScreen: View {
                     .listRowSeparator(.hidden)
                     .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
             }
+            if let spaceId, roomList.isUpgraded(spaceId) {
+                SpaceUpgradeNotice(spaceId: spaceId)
+                    .padding(WZ.Space.space4)
+                    .background(theme.bgTertiary, in: RoundedRectangle(cornerRadius: WZ.Radius.lg, style: .continuous))
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+            }
             if selection == .home, search.isEmpty, roomList.isLoaded {
                 ActiveNowSection(roomList: roomList)
                 let recent = JumpBackInSection.recent(roomList.joinedRooms)
@@ -114,6 +122,11 @@ struct RoomListScreen: View {
             }
         }
         .environment(\.editMode, .constant(reordering ? .active : .inactive))
+        .onChange(of: spaceId) { _, _ in
+            showSpaceSettings = false
+            showBrowseRooms = false
+        }
+        .onChange(of: spaceId.flatMap { roomList.space(id: $0)?.replaces } ?? [], initial: true) { _, replaced in keepCollapsed(from: replaced) }
         .listStyle(.plain)
         .listSectionSpacing(0)
         .environment(\.defaultMinListHeaderHeight, 0)
@@ -467,6 +480,16 @@ struct RoomListScreen: View {
         withAnimation(.snappy(duration: WZ.MotionDuration.normal)) {
             if collapsed.contains(key) { collapsed.remove(key) } else { collapsed.insert(key) }
         }
+        UserDefaults.standard.set(Array(collapsed), forKey: "roomList.collapsed")
+    }
+
+    private func keepCollapsed(from replaced: [String]) {
+        guard let spaceId else { return }
+        let moved = Set(collapsed.map { key in
+            replaced.first { key.hasPrefix($0) }.map { spaceId + key.dropFirst($0.count) } ?? key
+        })
+        guard moved != collapsed else { return }
+        collapsed = moved
         UserDefaults.standard.set(Array(collapsed), forKey: "roomList.collapsed")
     }
 

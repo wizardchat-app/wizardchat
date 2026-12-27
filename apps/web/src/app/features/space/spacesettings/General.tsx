@@ -23,6 +23,7 @@ import { joinRuleToAccess } from '@/util/matrix';
 import * as css from '@/app/components/Settings/Settings.css';
 import { NicknameSection } from '@/app/features/room/roomsettings/NicknameSection';
 import { AddressesSection } from '@/app/features/room/roomsettings/AddressesSection';
+import { SpaceVersionSection } from './SpaceVersionSection';
 
 type AccessOption = 'invite' | 'restricted' | 'public' | 'knock';
 
@@ -356,6 +357,8 @@ export function GeneralPanel({ spaceId }: GeneralPanelProps) {
       <div className={css.divider} />
 
       <AddressesSection roomId={spaceId} />
+
+      <SpaceVersionSection spaceId={spaceId} />
     </div>
   );
 }

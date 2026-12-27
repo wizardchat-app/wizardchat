@@ -19,6 +19,7 @@ struct SpaceSettingsView: View {
     @State private var canEditTopic = false
     @State private var canEditAvatar = false
     @State private var canAudit = false
+    @State private var version: RoomVersionInfo?
     @State private var editing = false
     @State private var confirmLeave = false
     @State private var error: String?
@@ -81,6 +82,8 @@ struct SpaceSettingsView: View {
                     }
                 }
 
+                if let version { SpaceUpgradeSection(spaceId: space.id, version: version) }
+
                 Section {
                     Button(role: .destructive) { confirmLeave = true } label: {
                         Label(String(localized: "space.leave"), image: "ph-sign-out-regular").foregroundStyle(theme.danger)
@@ -122,6 +125,7 @@ struct SpaceSettingsView: View {
             }
         }
         .task { await load() }
+        .onChange(of: roomList.currentSpaceId(space.id)) { _, _ in dismiss() }
     }
 
     private func open(_ roomId: String) {
@@ -141,6 +145,7 @@ struct SpaceSettingsView: View {
         canEditTopic = info?.permissions.changeTopic ?? false
         canEditAvatar = info?.permissions.changeAvatar ?? false
         canAudit = info.map { $0.permissions.kick || $0.permissions.ban || $0.permissions.redactOthers } ?? false
+        version = try? await client.roomVersionInfo(roomId: space.id)
     }
 }
 

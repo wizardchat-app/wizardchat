@@ -193,6 +193,31 @@ impl WizardClient {
         .await
     }
 
+    /// Moves a space's sections to the one that replaced it
+    pub(crate) async fn move_sections(&self, old: &str, new: &str) -> Result<()> {
+        let settings = self.cached_account_data(WEB_SETTINGS_EVENT).await?;
+        let used = settings
+            .as_ref()
+            .and_then(Value::as_object)
+            .is_some_and(|settings| {
+                read_data(settings)
+                    .iter()
+                    .any(|s| s.space_id.as_deref() == Some(old))
+            });
+        if !used {
+            return Ok(());
+        }
+        let (old, new) = (old.to_owned(), new.to_owned());
+        self.write_sections(move |data, _| {
+            for section in data {
+                if section.space_id.as_ref() == Some(&old) {
+                    section.space_id = Some(new.clone());
+                }
+            }
+        })
+        .await
+    }
+
     /// Puts the given sections (and `chats` for the rooms in none) in this order, keeping
     /// every other entry where it is.
     pub async fn set_room_section_order(&self, tags: Vec<String>) -> Result<()> {

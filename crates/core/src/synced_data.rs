@@ -348,6 +348,24 @@ impl WizardClient {
             .await
     }
 
+    /// Gives a room the place in the home order another one had
+    pub(crate) async fn move_home_order(&self, old: &str, new: &str) -> Result<()> {
+        let listed = self.cached_account_data(HOME_ORDER_EVENT).await?;
+        if !home_order(&as_map(listed)).iter().any(|id| id == old) {
+            return Ok(());
+        }
+        let (old, new) = (old.to_owned(), new.to_owned());
+        self.change_synced_data(HOME_ORDER_EVENT, move |content| {
+            let order: Vec<_> = home_order(content)
+                .into_iter()
+                .filter(|id| *id != new)
+                .map(|id| if id == old { new.clone() } else { id })
+                .collect();
+            content.insert("rooms".into(), json!(order));
+        })
+        .await
+    }
+
     pub async fn set_home_order(&self, room_ids: Vec<String>) -> Result<()> {
         self.change_synced_data(HOME_ORDER_EVENT, move |content| {
             content.insert("rooms".into(), json!(room_ids));

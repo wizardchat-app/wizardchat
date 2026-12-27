@@ -5,6 +5,7 @@ import org.wizardchat.android.ui.PredictiveBackStack
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import org.wizardchat.android.ui.people.CreateRoomSheet
+import org.wizardchat.android.ui.people.RoomUpgradeResult
 import org.wizardchat.android.matrix.SessionStore
 import androidx.activity.compose.BackHandler
 import org.wizardchat.android.ui.expressiveClickable
@@ -449,6 +450,7 @@ fun MainScreen(roomList: RoomListModel) {
                 CallErrorBanner(Modifier.padding(top = WZ.Space.space2))
                 if (!calls.showCallScreen) AloneNotice()
             }
+            RoomUpgradeResult()
         }
 
         if (calls.showCallScreen) DMCallScreen(onDismiss = { calls.showCallScreen = false }, onOpenChat = { show(it, chat = true) })
@@ -538,7 +540,7 @@ private fun TabContent(
                     Tab.dms -> RoomListScreen(roomList, SidebarSelection.Dms, onOpenInbox)
                     else -> SpacesScreen(roomList, onCreateSpace = onCreateSpace, onExplore = onExplore, onJoin = onJoin)
                 }
-                is Route.Space -> RoomListScreen(roomList, SidebarSelection.Space(route.id), null, onJoin)
+                is Route.Space -> RoomListScreen(roomList, SidebarSelection.Space(roomList.currentSpaceId(route.id)), null, onJoin)
                 is Route.Room, is Route.Chat -> {
                     val id = if (route is Route.Room) route.id else (route as Route.Chat).id
                     val threshold = with(LocalDensity.current) { WZ.Space.space12.toPx() }
@@ -631,7 +633,7 @@ private fun RouteScreen(route: Route, roomList: RoomListModel) {
                 RoomScreen(room, roomList.client, onBack = navigator.pop, threadRoot = route.rootEventId)
             }
         }
-        is Route.Space -> RoomListScreen(roomList, SidebarSelection.Space(route.id), null)
+        is Route.Space -> RoomListScreen(roomList, SidebarSelection.Space(roomList.currentSpaceId(route.id)), null)
         is Route.Members -> org.wizardchat.android.ui.people.MembersScreen(route.id, onBack = navigator.pop)
     }
 }

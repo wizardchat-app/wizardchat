@@ -157,6 +157,11 @@ class RoomListModel(val client: WizardClient, private val scope: CoroutineScope)
 
     fun space(id: String): SpaceSummary? = spaces.firstOrNull { it.id == id }
 
+    /** The space that took its place if it was upgraded, otherwise the space itself */
+    fun currentSpaceId(id: String): String = (spaces + allSpaces).firstOrNull { id in it.replaces }?.id ?: id
+
+    fun isUpgraded(spaceId: String) = allSpaces.any { it.id == spaceId && it.replacedBy != null }
+
     fun spaceContaining(roomId: String): SpaceSummary? = spaces.firstOrNull { spaceRooms[it.id]?.contains(roomId) == true }
 
     fun unreadState(selection: SidebarSelection): UnreadState {

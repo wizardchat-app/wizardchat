@@ -81,6 +81,7 @@ import { RoomListItem, DmListItem } from './RoomListItem';
 import { UserPanel } from './UserPanel';
 import { isTextFieldTarget } from '@/app/features/keyboardShortcuts/keyEvents';
 import { PanelResizer } from '@/app/components/PanelResizer/PanelResizer';
+import { SpaceUpgradeNotice } from '@/app/features/space/SpaceUpgradeNotice';
 import * as css from './RoomListPanel.css';
 import * as itemCss from './ChatListItem.css';
 import {
@@ -1920,6 +1921,8 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
           </IconButton>
         </div>
       </header>
+
+      {isSpaceView && currentSpaceId && <SpaceUpgradeNotice spaceId={currentSpaceId} />}
 
       {!isDmView && !isSpaceView && (
         <div className={css.overviewNav}>

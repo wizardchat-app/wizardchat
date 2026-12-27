@@ -165,9 +165,11 @@ impl WizardClient {
     pub async fn space_sections(&self, space_ids: Vec<String>) -> Result<Vec<SpaceSections>> {
         let mut links = HashMap::new();
         let mut spaces = HashMap::new();
-        for room in self.sdk().joined_space_rooms() {
+        let (joined, replacements) = self.current_spaces();
+        for room in joined {
             let id = room.room_id().to_string();
-            links.insert(id.clone(), child_links(&room).await);
+            let children = replacements.shown_links(child_links(&room).await);
+            links.insert(id.clone(), children);
             let avatar_url = crate::rooms::room_avatar(&room).await;
             spaces.insert(id, (room, avatar_url));
         }

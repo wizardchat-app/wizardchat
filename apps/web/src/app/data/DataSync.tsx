@@ -27,11 +27,13 @@ function staleQueries(roomId: string, eventType: string): unknown[][] {
     keys.push(['members', roomId], ['membersIn', roomId], ['roleHoldersOutside', roomId]);
   }
   if (eventType === 'm.room.power_levels') {
+    keys.push(['roomVersionInfo', roomId]);
     keys.push(['members', roomId], ['roomRoles', roomId], ['roleHoldersOutside', roomId]);
   }
   if (eventType === 'in.cinny.room.power_level_tags') keys.push(['roomRoles', roomId]);
   if (eventType === 'm.widget' || eventType === 'im.vector.modular.widgets')
     keys.push(['widgets', roomId]);
+  if (eventType === 'm.room.tombstone') keys.push(['roomVersionInfo', roomId]);
   if (eventType === 'm.space.child') keys.push(['spaceChildren', roomId]);
   return keys;
 }

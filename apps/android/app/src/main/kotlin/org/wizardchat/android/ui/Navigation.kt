@@ -425,6 +425,7 @@ fun ConfirmDialog(
     onDismiss: () -> Unit,
     message: String? = null,
     destructive: Boolean = true,
+    cancellable: Boolean = true,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -440,7 +441,7 @@ fun ConfirmDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            if (cancellable) TextButton(onClick = onDismiss) {
                 Text(tr("common.cancel"), color = theme.accent, style = wizardFont(WZ.FontSize.lg))
             }
         },

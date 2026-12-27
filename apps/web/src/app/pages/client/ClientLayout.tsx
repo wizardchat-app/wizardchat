@@ -58,6 +58,7 @@ import { WatchTogetherController } from '@/app/features/calls/watchTogether/Watc
 import { useTranslation } from 'react-i18next';
 import { useClientNotifications } from './hooks/useClientNotifications';
 import { useRecordLastRoom, useSwitchContext } from './hooks/useContextNavigation';
+import { useFollowSpaceUpgrades } from './hooks/useFollowSpaceUpgrades';
 import { useFaviconBadge } from '@/app/hooks/useFaviconBadge';
 import { DesktopTray } from '@/app/hooks/DesktopTray';
 import { useDocumentTitle } from '@/app/hooks/useDocumentTitle';
@@ -149,6 +150,7 @@ export function ClientLayout() {
 
   const location = useLocation();
   useRecordLastRoom();
+  useFollowSpaceUpgrades();
 
   useDocumentTitle();
   const spaceOverviewMatch = location.pathname.match(/^\/space\/(.+)/);

@@ -1,8 +1,15 @@
 use std::{
+    cmp::Ordering,
     collections::{HashMap, HashSet},
+    pin::pin,
     sync::Arc,
 };
 
+use futures_util::{
+    future::{select, Either},
+    stream::FuturesUnordered,
+    StreamExt,
+};
 use matrix_sdk::{
     ruma::{
         api::{
@@ -21,7 +28,7 @@ use matrix_sdk::{
 use matrix_sdk_ui::spaces::SpaceService;
 use serde::Serialize;
 
-use crate::{Error, ListDiff, Result, WizardClient};
+use crate::{room_upgrade::Replacements, Error, ListDiff, Result, WizardClient};
 
 /// A space the user has joined, for the space rail
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -34,6 +41,10 @@ pub struct SpaceSummary {
     pub children_count: u64,
     pub member_count: u64,
     pub topic: Option<String>,
+    /// The space it was upgraded to, which the user still has to join
+    pub replaced_by: Option<String>,
+    /// Upgraded spaces this one took the place of
+    pub replaces: Vec<String>,
 }
 
 /// A room or subspace inside a space, joined or not
@@ -190,25 +201,27 @@ impl WizardClient {
             .unwrap_or_default()
     }
 
-    /// Every joined space with the rooms it lists as children (`m.space.child` with servers)
-    async fn joined_spaces(&self) -> Vec<(Room, Vec<String>)> {
+    /// Every joined space with the rooms it lists as children (`m.space.child` with servers).
+    /// Upgraded spaces are left out once their replacement is joined.
+    async fn joined_spaces(&self) -> (Vec<(Room, Vec<String>)>, Replacements) {
+        let (rooms, replacements) = self.current_spaces();
         let mut spaces = Vec::new();
-        for room in self.sdk().joined_space_rooms() {
-            let children = child_links(&room)
-                .await
+        for room in rooms {
+            let children = replacements
+                .shown_links(child_links(&room).await)
                 .into_iter()
                 .map(|link| link.room_id)
                 .collect();
             spaces.push((room, children));
         }
-        spaces
+        (spaces, replacements)
     }
 
     /// Joined spaces as the space rail shows them, in the order the user put them in
     /// (`org.matrix.msc3230.space_order`, spaces without one after the rest); with `top_level_only`, those that no other
     /// joined space lists as a child.
     async fn space_summaries(&self, top_level_only: bool) -> Vec<SpaceSummary> {
-        let spaces = self.joined_spaces().await;
+        let (spaces, replacements) = self.joined_spaces().await;
         let joined: HashSet<String> = spaces
             .iter()
             .map(|(r, _)| r.room_id().to_string())
@@ -243,6 +256,12 @@ impl WizardClient {
                 children_count: children.len() as u64,
                 member_count: room.joined_members_count(),
                 topic: room.topic(),
+                replaced_by: room.successor_room().map(|r| r.room_id.to_string()),
+                replaces: replacements
+                    .replaced_by(room.room_id())
+                    .into_iter()
+                    .map(|id| id.to_string())
+                    .collect(),
             });
         }
         summaries
@@ -258,8 +277,28 @@ impl WizardClient {
         on_update(vec![ListDiff::Reset {
             values: current.clone(),
         }]);
+        let mut carried = HashSet::new();
+        let mut carrying = FuturesUnordered::new();
         loop {
-            match updates.recv().await {
+            if top_level_only {
+                for (old, new) in self.space_replacements().replaced {
+                    if carried.insert(old.clone()) {
+                        carrying.push(self.carry_over_space(old, new));
+                    }
+                }
+            }
+            let received = {
+                let update = pin!(updates.recv());
+                let carried_over = pin!(async {
+                    while carrying.next().await.is_some() {}
+                    std::future::pending::<()>().await
+                });
+                match select(update, carried_over).await {
+                    Either::Left((update, _)) => update,
+                    Either::Right(((), _)) => continue,
+                }
+            };
+            match received {
                 Ok(update) => {
                     let touches_space = update
                         .iter_all_room_ids()
@@ -373,7 +412,7 @@ impl WizardClient {
         Err(refused)
     }
 
-    async fn hierarchy_chunks(
+    pub(crate) async fn hierarchy_chunks(
         &self,
         space_id: &RoomId,
         max_depth: u32,
@@ -442,19 +481,24 @@ impl WizardClient {
         let mut space = None;
         let mut children = Vec::new();
         let mut seen = HashSet::new();
+        let replaced = self.space_replacements().replaced;
         for chunk in chunks {
             let summary = chunk.summary;
-            if !seen.insert(summary.room_id.clone()) {
+            let id = replaced
+                .get(&summary.room_id)
+                .filter(|_| summary.room_id != space_id)
+                .unwrap_or(&summary.room_id);
+            if !seen.insert(id.clone()) {
                 continue;
             }
-            let local = self.sdk().get_room(&summary.room_id);
+            let local = self.sdk().get_room(id);
             let state = local.as_ref().map(|r| r.state());
             let (via, suggested) = links
                 .get(summary.room_id.as_str())
                 .cloned()
                 .unwrap_or_default();
             let child = SpaceChild {
-                id: summary.room_id.to_string(),
+                id: id.to_string(),
                 name: summary
                     .name
                     .clone()
@@ -531,7 +575,26 @@ impl WizardClient {
         Ok(())
     }
 
+    /// The id a space's link has for a child: the lists show an upgraded child under the id the
+    /// user has joined, while the link can still, or already, name the other one
+    async fn linked_id(&self, space_id: &str, child_id: &str) -> String {
+        let Ok(space) = self.room(space_id) else {
+            return child_id.to_owned();
+        };
+        let links = child_links(&space).await;
+        if links.iter().any(|link| link.room_id == child_id) {
+            return child_id.to_owned();
+        }
+        let replacements = self.space_replacements();
+        links
+            .into_iter()
+            .map(|link| link.room_id)
+            .find(|id| replacements.is_shown_as(id, child_id))
+            .unwrap_or_else(|| child_id.to_owned())
+    }
+
     pub async fn remove_from_space(&self, space_id: &str, child_id: &str) -> Result<()> {
+        let child_id = &self.linked_id(space_id, child_id).await;
         self.set_state_event(space_id, "m.space.child", child_id, serde_json::json!({}))
             .await?;
         let _ = self
@@ -549,6 +612,7 @@ impl WizardClient {
         suggested: Option<bool>,
         order: Option<Option<String>>,
     ) -> Result<()> {
+        let child_id = &self.linked_id(space_id, child_id).await;
         let mut content = self
             .state_event(space_id, "m.space.child", child_id)
             .await?
@@ -577,6 +641,12 @@ impl WizardClient {
         ordered: &[String],
         moved: &str,
     ) -> Result<()> {
+        let mut linked = Vec::with_capacity(ordered.len());
+        for id in ordered {
+            linked.push(self.linked_id(space_id, id).await);
+        }
+        let ordered = &linked;
+        let moved = &self.linked_id(space_id, moved).await;
         let mut current = HashMap::new();
         for id in ordered {
             let order = self
@@ -640,43 +710,50 @@ pub(crate) async fn child_links(room: &Room) -> Vec<SpaceLink> {
     let mut children: Vec<SpaceLink> = state_events_json(room, StateEventType::SpaceChild)
         .await
         .into_iter()
-        .filter_map(|event| {
-            let content = event.get("content")?;
-            let via: Vec<String> = content
-                .get("via")?
-                .as_array()
-                .filter(|v| !v.is_empty())?
-                .iter()
-                .filter_map(|s| s.as_str().map(ToOwned::to_owned))
-                .collect();
-            Some(SpaceLink {
-                room_id: event.get("state_key")?.as_str()?.to_owned(),
-                order: content
-                    .get("order")
-                    .and_then(serde_json::Value::as_str)
-                    .map(ToOwned::to_owned),
-                timestamp: event
-                    .get("origin_server_ts")
-                    .and_then(serde_json::Value::as_u64)
-                    .unwrap_or_default(),
-                suggested: content
-                    .get("suggested")
-                    .and_then(serde_json::Value::as_bool)
-                    .unwrap_or(false),
-                via,
-            })
-        })
+        .filter_map(|event| space_link(&event))
         .collect();
-    children.sort_by(|a, b| match (&a.order, &b.order) {
+    children.sort_by(compare_links);
+    children
+}
+
+pub(crate) fn compare_links(a: &SpaceLink, b: &SpaceLink) -> Ordering {
+    match (&a.order, &b.order) {
         (Some(x), Some(y)) => x.cmp(y).then(a.timestamp.cmp(&b.timestamp)),
-        (Some(_), None) => std::cmp::Ordering::Less,
-        (None, Some(_)) => std::cmp::Ordering::Greater,
+        (Some(_), None) => Ordering::Less,
+        (None, Some(_)) => Ordering::Greater,
         _ => a
             .timestamp
             .cmp(&b.timestamp)
             .then(a.room_id.cmp(&b.room_id)),
-    });
-    children
+    }
+}
+
+/// An `m.space.child` event as a link, unless it is an empty one
+pub(crate) fn space_link(event: &serde_json::Value) -> Option<SpaceLink> {
+    let content = event.get("content")?;
+    let via: Vec<String> = content
+        .get("via")?
+        .as_array()
+        .filter(|v| !v.is_empty())?
+        .iter()
+        .filter_map(|s| s.as_str().map(ToOwned::to_owned))
+        .collect();
+    Some(SpaceLink {
+        room_id: event.get("state_key")?.as_str()?.to_owned(),
+        order: content
+            .get("order")
+            .and_then(serde_json::Value::as_str)
+            .map(ToOwned::to_owned),
+        timestamp: event
+            .get("origin_server_ts")
+            .and_then(serde_json::Value::as_u64)
+            .unwrap_or_default(),
+        suggested: content
+            .get("suggested")
+            .and_then(serde_json::Value::as_bool)
+            .unwrap_or(false),
+        via,
+    })
 }
 
 pub(crate) async fn child_room_ids(space: &Room) -> Vec<String> {
@@ -691,7 +768,8 @@ impl WizardClient {
     /// Every joined space with its children, read from local state (cheap; call on changes).
     pub async fn space_graph(&self) -> Result<Vec<SpaceNode>> {
         let mut nodes = Vec::new();
-        for room in self.sdk().joined_space_rooms() {
+        let (spaces, replacements) = self.current_spaces();
+        for room in spaces {
             let canonical_parent = state_events_json(&room, StateEventType::SpaceParent)
                 .await
                 .into_iter()
@@ -701,10 +779,11 @@ impl WizardClient {
                         .and_then(serde_json::Value::as_bool)
                         == Some(true)
                 })
-                .and_then(|event| event.get("state_key")?.as_str().map(ToOwned::to_owned));
+                .and_then(|event| event.get("state_key")?.as_str().map(ToOwned::to_owned))
+                .map(|id| replacements.newest(&id).unwrap_or(id));
             nodes.push(SpaceNode {
                 space_id: room.room_id().to_string(),
-                children: child_links(&room).await,
+                children: replacements.shown_links(child_links(&room).await),
                 canonical_parent,
             });
         }
@@ -730,7 +809,7 @@ async fn space_order(room: &Room) -> Option<String> {
 
 const ORDER_MIN: u8 = 0x20;
 const ORDER_BASE: u32 = 0x7e - 0x20 + 1;
-const ORDER_MAX_LENGTH: usize = 50;
+pub(crate) const ORDER_MAX_LENGTH: usize = 50;
 
 /// A `space_order` string sorting between `a` and `b` (either end open), if one fits in 50 characters
 fn order_between(a: Option<&str>, b: Option<&str>) -> Option<String> {
@@ -763,6 +842,24 @@ fn order_between(a: Option<&str>, b: Option<&str>) -> Option<String> {
         }
     }
     None
+}
+
+impl WizardClient {
+    /// Gives a space the place in the space bar another one had, unless it has one already
+    pub(crate) async fn move_space_order(&self, old: &str, new: &str) -> Result<()> {
+        if space_order(&self.room(new)?).await.is_some() {
+            return Ok(());
+        }
+        let Some(order) = space_order(&self.room(old)?).await else {
+            return Ok(());
+        };
+        self.set_room_account_data(
+            new,
+            SPACE_ORDER_EVENT,
+            serde_json::json!({ "order": order }),
+        )
+        .await
+    }
 }
 
 /// The `space_order` writes that put `ordered` in that order after `moved` changed place:

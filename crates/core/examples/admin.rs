@@ -306,20 +306,15 @@ async fn main() -> Result<(), BoxError> {
     guest.logout().await.ok();
     println!("role holders outside the room listed");
 
-    let newer = caps
-        .room_versions
-        .iter()
-        .rev()
-        .find(|(v, s)| s == "stable" && *v != settings.room_version)
-        .map(|(v, _)| v.clone());
-    if let Some(version) = newer {
-        let new_room = me.upgrade_room(&room, &version).await?;
+    let upgradable = caps.default_room_version != settings.room_version;
+    if upgradable {
+        let new_room = me.upgrade_room(&room).await?.room_id;
         let old = me.room_settings(&room).await?;
         assert_eq!(
             old.tombstone.map(|t| t.replacement_room),
             Some(new_room.clone())
         );
-        println!("upgraded to v{version} ({new_room})");
+        println!("upgraded to {new_room}");
         me.leave(&new_room).await.ok();
     }
 
