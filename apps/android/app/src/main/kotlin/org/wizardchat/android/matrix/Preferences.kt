@@ -103,6 +103,7 @@ class AppPreferences(context: Context) {
     }
     var mirrorRtl by pref(defaults.getBoolean("mirrorRtl", true)) { putBoolean("mirrorRtl", it) }
     var developerMode by pref(defaults.getBoolean("developerMode", false)) { putBoolean("developerMode", it) }
+    var blockCapture by pref(defaults.getBoolean("blockCapture", true)) { putBoolean("blockCapture", it) }
     var pushToTalk by pref(defaults.getBoolean("pushToTalk", false)) { putBoolean("pushToTalk", it) }
     var chatBackground by pref(ChatBackgroundStyle.default) { style ->
         chatBackgroundAccount?.let { putString("chatBackground.$it", style.name) }

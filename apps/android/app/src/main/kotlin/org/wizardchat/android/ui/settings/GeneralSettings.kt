@@ -488,6 +488,9 @@ internal fun PrivacySettings(onBack: () -> Unit) {
                 { prefs.mediaVisibility = it },
             )
         }
+        SettingsSection(note = tr("settings.privacy.blockCaptureNote")) {
+            ToggleRow(tr("settings.privacy.blockCapture"), prefs.blockCapture, { prefs.blockCapture = it })
+        }
         BlockInvitesSection()
         SyncSettingsSection()
         IgnoredUsersSection()

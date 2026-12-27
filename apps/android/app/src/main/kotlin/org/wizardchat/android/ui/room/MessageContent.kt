@@ -106,6 +106,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.core.content.FileProvider
 import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
@@ -187,7 +188,12 @@ internal fun Modifier.messageTap(
 internal fun FullScreenDialog(onDismiss: () -> Unit, content: @Composable () -> Unit) {
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+        properties = DialogProperties(
+            // The rail's settings are such a dialog, and an inherited policy wouldn't follow the toggle while it's open
+            securePolicy = if (LocalPrefs.current.blockCapture) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff,
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+        ),
         content = content,
     )
 }

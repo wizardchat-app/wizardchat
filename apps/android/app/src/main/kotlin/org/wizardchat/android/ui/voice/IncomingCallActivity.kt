@@ -58,6 +58,7 @@ import org.wizardchat.android.ui.theme.WizardThemeRoot
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
 import org.wizardchat.android.ui.tr
+import org.wizardchat.android.ui.followBlockCapture
 import org.wizardchat.android.ui.followReducedMotion
 import org.wizardchat.tokens.WZ
 
@@ -67,6 +68,7 @@ class IncomingCallActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        followBlockCapture()
         showOverLockScreen()
         enableEdgeToEdge()
         if (intent.getBooleanExtra(EXTRA_ANSWER, false)) {

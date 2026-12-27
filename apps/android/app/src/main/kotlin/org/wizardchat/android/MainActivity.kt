@@ -54,6 +54,7 @@ import org.wizardchat.android.ui.settings.EncryptionSetupScreen
 import org.wizardchat.android.ui.settings.EncryptionSetupState
 import org.wizardchat.android.ui.PrimaryButton
 import org.wizardchat.android.ui.WizardLogo
+import org.wizardchat.android.ui.followBlockCapture
 import org.wizardchat.android.ui.followReducedMotion
 import org.wizardchat.android.ui.home.MainScreen
 import org.wizardchat.android.ui.login.LoginScreen
@@ -79,6 +80,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        followBlockCapture()
         pipEnabled = pipPrefs.getBoolean(PIP_PREF, false)
         pipPrefs.registerOnSharedPreferenceChangeListener(pipListener)
         enableEdgeToEdge()

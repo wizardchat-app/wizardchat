@@ -76,6 +76,7 @@ import org.wizardchat.android.ui.RowDivider
 import org.wizardchat.android.ui.Spinner
 import org.wizardchat.android.ui.WizardTextField
 import org.wizardchat.android.ui.avatarId
+import org.wizardchat.android.ui.followBlockCapture
 import org.wizardchat.android.ui.followReducedMotion
 import org.wizardchat.android.ui.theme.WizardThemeRoot
 import org.wizardchat.android.ui.theme.theme
@@ -104,6 +105,7 @@ class ShareActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        followBlockCapture()
         enableEdgeToEdge()
         lifecycleScope.launch { app.session.restore() }
         lifecycleScope.launch { load(intent) }
