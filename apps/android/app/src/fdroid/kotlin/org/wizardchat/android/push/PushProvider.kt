@@ -3,15 +3,20 @@ package org.wizardchat.android.push
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Looper
 import android.util.Log
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.coroutines.resume
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import org.unifiedpush.android.connector.FailedReason
@@ -96,6 +101,11 @@ internal object PushProvider {
 }
 
 class UnifiedPushService : PushService() {
+    private companion object {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val oneAtATime = Mutex()
+    }
+
     override fun onNewEndpoint(endpoint: PushEndpoint, instance: String) {
         if (PushProvider.endpoint == endpoint.url) return
         PushProvider.endpoint = endpoint.url
@@ -104,8 +114,15 @@ class UnifiedPushService : PushService() {
 
     override fun onMessage(message: PushMessage, instance: String) {
         val data = runCatching { PushProvider.data(message.content) }.getOrNull() ?: return
-        runBlocking { Push.handle(data) }
+        // The first push after the app started arrives on the main thread, which handling it needs
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            scope.launch { handle(data) }
+        } else {
+            runBlocking { handle(data) }
+        }
     }
+
+    private suspend fun handle(data: Map<String, String>) = oneAtATime.withLock { Push.handle(data) }
 
     override fun onRegistrationFailed(reason: FailedReason, instance: String) {
         Log.w("UnifiedPush", "registration failed: $reason")

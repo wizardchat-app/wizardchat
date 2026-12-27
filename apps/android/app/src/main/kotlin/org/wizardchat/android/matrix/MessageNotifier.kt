@@ -69,6 +69,7 @@ class MessageNotifier {
     private var arriving: Arriving? = null
     private var tapped: Tapped? = null
     private val shown = ConcurrentHashMap.newKeySet<String>()
+    private val justPosted = mutableMapOf<Pair<String, Int>, Long>()
 
     private data class Arriving(val userId: String?, val roomId: String, val eventId: String)
     private data class Tapped(val roomId: String, val at: Long, val mention: Boolean)
@@ -161,11 +162,30 @@ class MessageNotifier {
         }
     }
 
+    @Synchronized
     private fun cancel(matches: (StatusBarNotification) -> Boolean) {
         val system = context.getSystemService(NotificationManager::class.java) ?: return
-        val cancelled = system.activeNotifications.filter { it.tag?.startsWith("summary|") != true && matches(it) }
-        cancelled.forEach { manager.cancel(it.tag, it.id) }
-        cancelled.mapNotNull { it.tag?.substringBefore('|') }.distinct().forEach(::refreshSummary)
+        val (cancelled, kept) = system.activeNotifications.filter { it.tag?.startsWith("summary|") != true }.partition(matches)
+        cancelled.forEach {
+            manager.cancel(it.tag, it.id)
+            justPosted.remove(it.tag to it.id)
+        }
+        justPosted.values.removeAll { SystemClock.elapsedRealtime() - it > POST_SETTLE_MS }
+        val keptTags = kept.mapNotNull { it.tag } + justPosted.keys.map { it.first }
+        cancelled.mapNotNull { it.tag?.substringBefore('|') }.distinct().forEach { userId ->
+            if (keptTags.none { it.startsWith("$userId|") }) manager.cancel("summary|$userId", SUMMARY_ID)
+        }
+    }
+
+    // Android lists posted notifications with a delay, and cancelling the summary takes all of its group with it
+    @Synchronized
+    private fun deliver(userId: String, tag: String, id: Int, notification: android.app.Notification) {
+        try {
+            manager.notify(tag, id, notification)
+            justPosted[tag to id] = SystemClock.elapsedRealtime()
+            showSummary(userId)
+        } catch (_: SecurityException) {
+        }
     }
 
     private val inForeground get() = ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
@@ -284,11 +304,7 @@ class MessageNotifier {
             .addAction(reply)
             .addAction(markRead)
         largeIcon?.let(builder::setLargeIcon)
-        try {
-            manager.notify(tag, ROOM_ID, builder.build())
-        } catch (_: SecurityException) {
-        }
-        refreshSummary(userId)
+        deliver(userId, tag, ROOM_ID, builder.build())
     }
 
     private fun removeMessage(userId: String, roomId: String, eventId: String) {
@@ -314,14 +330,7 @@ class MessageNotifier {
 
     private fun group(userId: String) = "messages|$userId"
 
-    private fun refreshSummary(userId: String) {
-        val system = context.getSystemService(NotificationManager::class.java) ?: return
-        val children = system.activeNotifications.count { it.tag?.startsWith("$userId|") == true }
-        val tag = "summary|$userId"
-        if (children == 0) {
-            manager.cancel(tag, SUMMARY_ID)
-            return
-        }
+    private fun showSummary(userId: String) {
         val summary = NotificationCompat.Builder(context, CHANNEL_SILENT)
             .setSmallIcon(smallIcon())
             .setColor(brandColor)
@@ -332,10 +341,7 @@ class MessageNotifier {
             .setSilent(true)
             .setAutoCancel(true)
             .build()
-        try {
-            manager.notify(tag, SUMMARY_ID, summary)
-        } catch (_: SecurityException) {
-        }
+        manager.notify("summary|$userId", SUMMARY_ID, summary)
     }
 
     private fun textOf(notification: Notification): String {
@@ -375,11 +381,7 @@ class MessageNotifier {
             .setAutoCancel(true)
             .setGroup(group(userId))
             .setContentIntent(openIntent(roomId, userId, null, eventId = eventId))
-        try {
-            manager.notify("$userId|$roomId", ROOM_ID, builder.build())
-        } catch (_: SecurityException) {
-        }
-        refreshSummary(userId)
+        deliver(userId, "$userId|$roomId", ROOM_ID, builder.build())
     }
 
     fun incomingCall(userId: String, call: IncomingCall) {
@@ -398,11 +400,7 @@ class MessageNotifier {
             .setTimeoutAfter((call.expiresAt - System.currentTimeMillis()).coerceAtLeast(1000))
             .setGroup(group(userId))
             .setContentIntent(openIntent(call.roomId, userId, null))
-        try {
-            manager.notify("$userId|${call.roomId}", "ring|${call.roomId}".hashCode(), builder.build())
-        } catch (_: SecurityException) {
-        }
-        refreshSummary(userId)
+        deliver(userId, "$userId|${call.roomId}", "ring|${call.roomId}".hashCode(), builder.build())
     }
 
     fun missedCall(roomId: String, callerName: String, roomName: String?) {
@@ -424,11 +422,7 @@ class MessageNotifier {
             .setGroup(group(userId))
             .setContentIntent(openIntent(roomId, userId, null))
         if (roomName != null && roomName != callerName) builder.setContentText(roomName)
-        try {
-            manager.notify("$userId|$roomId", "missed|$roomId".hashCode(), builder.build())
-        } catch (_: SecurityException) {
-        }
-        refreshSummary(userId)
+        deliver(userId, "$userId|$roomId", "missed|$roomId".hashCode(), builder.build())
     }
 
     private suspend fun avatarBitmap(mxc: String?, client: WizardClient): Bitmap? {
@@ -588,6 +582,7 @@ class MessageNotifier {
         internal const val EXTRA_EVENT = "org.wizardchat.eventId"
         internal const val EXTRA_MENTION = "mention"
         private const val MAX_SHOWN = 500
+        private const val POST_SETTLE_MS = 2_000L
         private const val ROOM_ID = 1
         private const val SUMMARY_ID = 0
     }
