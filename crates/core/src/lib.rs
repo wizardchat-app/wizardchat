@@ -137,7 +137,7 @@ pub use soundboard::{soundboard_credits, SoundCredit, SoundboardSound};
 pub use space_sections::{SpaceSection, SpaceSections};
 pub use spaces::SpaceHierarchy;
 pub use spaces::{SpaceChild, SpaceLink, SpaceNode, SpaceSummary};
-pub use synced_data::RecentEmoji;
+pub use synced_data::{GifFavourite, RecentEmoji};
 pub use synced_settings::SyncedSettings;
 pub use timeline::{
     Attachment, MentionsInput, MentionsView, MessageKind, Reaction, ReadReceiptView, RoomTimeline,

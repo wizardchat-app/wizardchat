@@ -1,12 +1,14 @@
 import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
+import type { ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAtomValue } from 'jotai';
 import { XIcon, StarIcon, TrendUpIcon } from '@phosphor-icons/react';
 import { ArrowLeftIcon } from '@/app/components/icons/directional';
-import type { WizardClient as MatrixClient } from '@wizardchat/core';
+import type { GifFavourite, WizardClient as MatrixClient } from '@wizardchat/core';
 import { useRoom } from '@/app/data';
 import { useToast } from '@/app/hooks/useToast';
-import { Tooltip } from '@/app/components/Tooltip';
+import { AuthMediaImg } from '@/app/components/AuthMediaImg/AuthMediaImg';
+import { GifStar } from '@/app/components/GifStar';
 import { Spinner } from '@/app/components/Spinner';
 import { EmptyState } from '@/app/components/EmptyState';
 import { useCoarsePointer } from '@/app/hooks/useCoarsePointer';
@@ -18,7 +20,7 @@ import { cacheOwnUpload } from '../message/mediaCache';
 import { sendRawEvent, type ReplyTarget } from './sendMessageContent';
 import { useComposerTimeline } from './composerTimeline';
 import { getErrorMessage } from '@/util/error';
-import { GIF_FAVOURITES_CAP, useGifFavourites } from '@/app/hooks/useGifFavourites';
+import { useGifFavourites } from '@/app/hooks/useGifFavourites';
 import { clientConfig } from '@/client/config';
 import { useEscape } from '@/app/hooks/useEscape';
 import * as css from './GifPicker.css';
@@ -70,10 +72,18 @@ function getThumb(gif: GiphyGif): GiphyImage {
   return gif.images.fixed_width || gif.images.fixed_height;
 }
 
-function renditionSize(image: GiphyImage): { w: number; h: number } | undefined {
-  const w = Number(image.width);
-  const h = Number(image.height);
-  return w > 0 && h > 0 ? { w, h } : undefined;
+// The API's own links carry the search in their path
+function favouriteOf(gif: GiphyGif): GifFavourite {
+  const { downsized, original } = gif.images;
+  // `downsized` can be an empty object
+  const image = downsized?.url ? downsized : original;
+  const file = new URL(image.url).pathname.split('/').pop();
+  return {
+    url: `https://media.giphy.com/media/${gif.id}/${file}`,
+    width: Number(image.width) || null,
+    height: Number(image.height) || null,
+    size: Number(image.size) || null,
+  };
 }
 
 function getAspect(gif: GiphyGif): number {
@@ -83,10 +93,25 @@ function getAspect(gif: GiphyGif): number {
   return h === 0 ? 1 : w / h;
 }
 
+function GifImage({
+  client,
+  url,
+  alt,
+  ...rest
+}: { client: MatrixClient; url: string } & Omit<
+  ComponentProps<'img'>,
+  'src' | 'width' | 'height' | 'ref'
+>) {
+  return url.startsWith('mxc://') ? (
+    <AuthMediaImg client={client} mxcUrl={url} alt={alt} placeholder="none" {...rest} />
+  ) : (
+    <img src={url} alt={alt} {...rest} />
+  );
+}
+
 interface GridItem {
   key: string;
-  src: string;
-  size?: { w: number; h: number };
+  gif: GifFavourite;
   alt: string;
   aspect: number;
 }
@@ -117,7 +142,7 @@ export function GifPicker({
   const [query, setQuery] = useState('');
   const [found, setFound] = useState<{ term: string; gifs: GiphyGif[] } | null>(null);
   const [trending, setTrending] = useState<GiphyGif[]>([]);
-  const { favourites, toggleFavourite } = useGifFavourites(client);
+  const { favourites, isFavourite } = useGifFavourites(client);
   const [aspects, setAspects] = useState<Record<string, number>>({});
   const [view, setView] = useState<View>({ kind: 'tiles' });
   const autoplayGifs = useAtomValue(autoplayGifsAtom);
@@ -192,10 +217,17 @@ export function GifPicker({
   useEscape(!naked, onClose);
 
   const sendImage = useCallback(
-    async (url: string, size?: { w: number; h: number }) => {
+    async (gif: GifFavourite) => {
+      const { url, width, height } = gif;
       onClose();
       onStatusChange?.(true);
       try {
+        if (url.startsWith('mxc://')) {
+          const timeline = await getTimeline();
+          await timeline.sendGifFavourite(gif, replyTo?.eventId ?? null);
+          if (replyTo) onReplySent?.();
+          return;
+        }
         const res = await fetch(url);
         const blob = await res.blob();
         const fileName = url.split('/').pop() || 'gif';
@@ -208,7 +240,7 @@ export function GifPicker({
             ? client.uploadEncryptedMedia(bytes).then((encrypted) => ({ file: encrypted }))
             : client.uploadMedia(bytes, mimetype).then((mxc) => ({ url: mxc })),
           probeIsAnimated(mimetype, file),
-          size ?? getImageDimensions(file),
+          width && height ? { w: width, h: height } : getImageDimensions(file),
           getTimeline(),
         ]);
         cacheOwnUpload(source, file, mimetype);
@@ -226,6 +258,7 @@ export function GifPicker({
           msgtype: 'm.image',
           body: 'GIF.gif',
           info: { ...info, is_animated: isAnimated ?? true },
+          'org.wizardchat.gif_source': url,
           ...source,
         };
 
@@ -256,13 +289,10 @@ export function GifPicker({
     ]
   );
 
-  const isFavourite = useCallback((url: string) => favourites.includes(url), [favourites]);
-
   const apiItem = useCallback(
     (gif: GiphyGif): GridItem => ({
       key: gif.id,
-      src: gif.images.downsized?.url ?? gif.images.original.url,
-      size: renditionSize(gif.images.downsized ?? gif.images.original),
+      gif: favouriteOf(gif),
       alt: gif.title,
       aspect: getAspect(gif),
     }),
@@ -287,13 +317,7 @@ export function GifPicker({
   };
 
   const renderItem = (item: GridItem) => {
-    const fav = isFavourite(item.src);
-    const full = !fav && favourites.length >= GIF_FAVOURITES_CAP;
-    const favLabel = fav
-      ? t('room.removeFavourite')
-      : full
-        ? t('composer.favouritesFull')
-        : t('room.addFavourite');
+    const { url } = item.gif;
     return (
       <div
         key={item.key}
@@ -301,47 +325,30 @@ export function GifPicker({
         style={{ aspectRatio: String(item.aspect) }}
         role="button"
         tabIndex={0}
-        onClick={() => sendImage(item.src, item.size)}
+        onClick={() => sendImage(item.gif)}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
-            sendImage(item.src, item.size);
+            sendImage(item.gif);
           }
         }}
       >
-        <img
+        <GifImage
+          client={client}
+          url={url}
           className={css.gifImg}
-          src={item.src}
           alt={item.alt}
           loading="lazy"
           onLoad={(e) => {
-            if (!isFavourite(item.src)) return;
-            const img = e.currentTarget;
-            const w = img.naturalWidth;
-            const h = img.naturalHeight;
+            if (!isFavourite(url)) return;
+            const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
             if (w > 0 && h > 0) {
               const ar = w / h;
-              setAspects((prev) => (prev[item.src] === ar ? prev : { ...prev, [item.src]: ar }));
+              setAspects((prev) => (prev[url] === ar ? prev : { ...prev, [url]: ar }));
             }
           }}
         />
-        <Tooltip content={favLabel} placement="top">
-          <button
-            type="button"
-            className={css.favBtn}
-            data-active={fav}
-            data-coarse={coarse}
-            aria-disabled={full}
-            onClick={(e) => {
-              e.stopPropagation();
-              if (full) return;
-              toggleFavourite(item.src);
-            }}
-            aria-label={favLabel}
-          >
-            <StarIcon size={16} weight={fav ? 'fill' : 'regular'} />
-          </button>
-        </Tooltip>
+        <GifStar client={client} gif={item.gif} />
       </div>
     );
   };
@@ -361,7 +368,13 @@ export function GifPicker({
     setView(next);
   };
 
-  const renderTile = (label: string, next: View, gifId?: string, version = '200w') => (
+  const renderTile = (
+    label: string,
+    next: View,
+    gifId?: string,
+    version = '200w',
+    mxcUrl?: string
+  ) => (
     <button
       key={label}
       type="button"
@@ -386,6 +399,16 @@ export function GifPicker({
           }}
         />
       )}
+      {mxcUrl && (
+        <AuthMediaImg
+          client={client}
+          mxcUrl={mxcUrl}
+          className={css.tileImg}
+          alt=""
+          placeholder="none"
+          draggable={false}
+        />
+      )}
       <span className={css.tileLabel}>
         {next.kind === 'trending' && <TrendUpIcon size={16} weight="bold" />}
         {next.kind === 'favourites' && <StarIcon size={16} weight="fill" />}
@@ -400,13 +423,14 @@ export function GifPicker({
       : view.kind === 'favourites'
         ? t('nav.favourites')
         : t('composer.trending');
+  const newest = favourites[0]?.url;
   const trendingItems = trending.map(apiItem);
   const searchItems = results.map(apiItem);
-  const favouriteItems: GridItem[] = favourites.map((url) => ({
-    key: url,
-    src: url,
+  const favouriteItems: GridItem[] = favourites.map((gif) => ({
+    key: gif.url,
+    gif,
     alt: t('composer.gif'),
-    aspect: aspects[url] ?? 1,
+    aspect: gif.width && gif.height ? gif.width / gif.height : (aspects[gif.url] ?? 1),
   }));
   const displayItems =
     hasQuery || view.kind === 'category'
@@ -458,8 +482,9 @@ export function GifPicker({
             {renderTile(
               t('nav.favourites'),
               { kind: 'favourites' },
-              favourites[0] && giphyId(favourites[0]),
-              '200w_d'
+              newest && giphyId(newest),
+              '200w_d',
+              newest?.startsWith('mxc://') ? newest : undefined
             )}
             {renderTile(t('composer.trending'), { kind: 'trending' }, trending[0]?.id, '200w_d')}
             {CATEGORIES.map(({ name, gifId }) =>

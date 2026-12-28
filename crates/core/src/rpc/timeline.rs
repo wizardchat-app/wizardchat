@@ -7,7 +7,7 @@ use serde_json::Value;
 use super::{Bytes, Listener, Subscription};
 use crate::{
     timeline::{UploadProgress, UploadedAttachment},
-    Attachment, LinkPreviewChoice, ListDiff, MentionsInput, MessageKind, ShownUpdate,
+    Attachment, GifFavourite, LinkPreviewChoice, ListDiff, MentionsInput, MessageKind, ShownUpdate,
     TimelineDisplay, TimelineEntry, TypingUser, UnreadStart,
 };
 
@@ -45,6 +45,9 @@ pub struct AttachmentOptions {
     thumbnail: Option<AttachmentThumbnail>,
     #[cfg_attr(feature = "typegen", specta(optional))]
     is_animated: bool,
+    /// The public link of a GIF, so that readers can favourite it in encrypted rooms
+    #[cfg_attr(feature = "typegen", specta(optional))]
+    gif_source: Option<String>,
     /// From `WizardClient.encodeBlurhash`, for images and videos
     #[cfg_attr(feature = "typegen", specta(optional))]
     blurhash: Option<String>,
@@ -274,10 +277,16 @@ rpc_methods! {
                 thumbnail: o.thumbnail.map(|t| (t.data.0, t.mimetype, t.width, t.height)),
                 blurhash: o.blurhash,
                 is_animated: o.is_animated,
+                gif_source: o.gif_source,
                 caption_html: o.caption_html,
                 mentions: o.mentions,
             };
             this.send_attachment(attachment, o.reply_to.as_deref()).await
+        }
+
+        /// Sends a favourite GIF that has an `mxc://` address.
+        call fn sendGifFavourite(gif: GifFavourite, reply_to: Option<String>) -> () {
+            this.send_gif_favourite(gif, reply_to.as_deref()).await
         }
 
         /// Uploads a file for this room ahead of sending (encrypted in encrypted rooms);

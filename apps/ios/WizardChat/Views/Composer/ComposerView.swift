@@ -16,6 +16,7 @@ struct ComposerView: View {
     @EnvironmentObject private var prefs: AppPreferences
     @EnvironmentObject private var roles: RoleStore
     @EnvironmentObject private var recentEmoji: RecentEmoji
+    @EnvironmentObject private var gifFavourites: GifFavourites
     @Environment(\.theme) private var theme
     @Environment(\.mediaLoader) private var mediaLoader
     @Environment(\.displayScale) private var displayScale
@@ -111,7 +112,8 @@ struct ComposerView: View {
             .environmentObject(session)
             .environmentObject(prefs)
             .environmentObject(roles)
-            .environmentObject(recentEmoji))
+            .environmentObject(recentEmoji)
+            .environmentObject(gifFavourites))
     }
 
     private var grabber: some View {
@@ -1090,11 +1092,9 @@ struct ComposerView: View {
         if pickerTab == nil { focused = false }
     }
 
-    private func sendGif(_ gif: GiphyGif) async {
+    private func sendGif(_ gif: GifFavourite) async {
         shrinkPicker()
-        guard let url = URL(string: gif.url),
-              let (data, _) = try? await URLSession.shared.data(from: url),
-              await timeline.sendGif(data, width: gif.width, height: gif.height, replyTo: replyTo?.eventId) else {
+        guard await timeline.sendGif(gif, replyTo: replyTo?.eventId) else {
             timeline.sendError = String(localized: "composer.gifSendFailed")
             return
         }

@@ -36,6 +36,7 @@ struct MessageMenuOverlay: View {
     let onDismiss: (_ then: (() -> Void)?) -> Void
 
     @EnvironmentObject private var recentEmoji: RecentEmoji
+    @EnvironmentObject private var gifFavourites: GifFavourites
     @EnvironmentObject private var prefs: AppPreferences
     @Environment(\.theme) private var theme
     @Environment(\.mediaLoader) private var mediaLoader
@@ -259,6 +260,11 @@ struct MessageMenuOverlay: View {
         if let text = entry.copyableText {
             middle.append(.init(title: String(localized: "timeline.copyText"), icon: "ph-copy-regular") { copyToClipboard(text) })
             middle.append(.init(title: String(localized: "timeline.selectText"), icon: "ph-text-aa-regular") { actions.selectText(entry) })
+        }
+        if let gif = entry.attachment?.gif {
+            let favourite = gifFavourites.contains(gif)
+            middle.append(.init(title: String(localized: favourite ? "room.removeFavourite" : "room.addFavourite"),
+                                icon: favourite ? "ph-star-fill" : "ph-star-regular") { gifFavourites.toggle(gif) })
         }
         if let media = entry.attachment, let mediaLoader {
             middle.append(.init(title: String(localized: "desktopPicker.share"), icon: "square.and.arrow.up") {

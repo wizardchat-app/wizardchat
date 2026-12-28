@@ -1,26 +1,28 @@
-import { useCallback, useEffect, useState } from 'react';
-import type { WizardClient } from '@wizardchat/core';
+import { useCallback } from 'react';
+import { useAtomValue } from 'jotai';
+import type { GifFavourite, WizardClient } from '@wizardchat/core';
+import { gifFavouritesAtom } from '@/app/data/atoms';
 
 export const GIF_FAVOURITES_CAP = 50;
 
 export function useGifFavourites(client: WizardClient | null | undefined): {
-  favourites: string[];
-  toggleFavourite: (url: string) => void;
+  favourites: GifFavourite[];
+  isFavourite: (url: string) => boolean;
+  toggleFavourite: (gif: GifFavourite) => void;
 } {
-  const [favourites, setFavourites] = useState<string[]>([]);
+  const favourites = useAtomValue(gifFavouritesAtom);
 
-  useEffect(() => {
-    if (!client) return undefined;
-    const subscription = client.watchGifFavourites(setFavourites);
-    return () => subscription.cancel();
-  }, [client]);
-
-  const toggleFavourite = useCallback(
-    (url: string) => {
-      client?.setGifFavourites([url], !favourites.includes(url)).catch(() => {});
-    },
-    [client, favourites]
+  const isFavourite = useCallback(
+    (url: string) => favourites.some((gif) => gif.url === url),
+    [favourites]
   );
 
-  return { favourites, toggleFavourite };
+  const toggleFavourite = useCallback(
+    (gif: GifFavourite) => {
+      client?.setGifFavourites([gif], !isFavourite(gif.url)).catch(() => {});
+    },
+    [client, isFavourite]
+  );
+
+  return { favourites, isFavourite, toggleFavourite };
 }

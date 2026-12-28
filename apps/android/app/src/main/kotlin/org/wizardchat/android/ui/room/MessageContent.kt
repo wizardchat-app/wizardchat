@@ -141,6 +141,7 @@ import org.wizardchat.android.ui.PhWeight
 import org.wizardchat.android.ui.Spinner
 import org.wizardchat.android.ui.UnreadDot
 import org.wizardchat.android.ui.WizardSheet
+import org.wizardchat.android.ui.composer.GifStar
 import org.wizardchat.android.ui.composer.PackThumb
 import org.wizardchat.android.ui.theme.SenderName
 import org.wizardchat.android.ui.theme.theme
@@ -457,6 +458,7 @@ fun ImageMessageView(
                 color = theme.textOnAccent,
             )
         }
+        if (!hidden && (bitmap != null || drawable != null)) media.gif?.let { GifStar(it) }
         if (hidden || bitmap != null || drawable != null) {
             UploadOverlay(entry?.upload ?: downloadPercent(media.source).takeIf { !hidden }, covered = hidden)
         }

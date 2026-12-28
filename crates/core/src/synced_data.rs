@@ -10,6 +10,7 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
+use url::Url;
 
 use crate::{Result, WizardClient};
 
@@ -34,6 +35,25 @@ pub struct RecentEmoji {
     #[cfg_attr(feature = "typegen", specta(optional))]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub total: Option<u64>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "typegen", derive(specta::Type))]
+pub struct GifFavourite {
+    /// A Giphy link or the `mxc://` address of an unencrypted upload
+    pub url: String,
+    #[cfg_attr(feature = "typegen", specta(optional))]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub width: Option<u32>,
+    #[cfg_attr(feature = "typegen", specta(optional))]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub height: Option<u32>,
+    #[cfg_attr(feature = "typegen", specta(optional))]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size: Option<u64>,
+    #[cfg_attr(feature = "typegen", specta(optional))]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mimetype: Option<String>,
 }
 
 type Change = Arc<dyn Fn(&mut Map<String, Value>) + Send + Sync>;
@@ -95,21 +115,98 @@ pub(crate) fn as_map(content: Option<Value>) -> Map<String, Value> {
     }
 }
 
-fn gif_favourites(content: &Map<String, Value>) -> Vec<String> {
-    let mut urls: Vec<String> = Vec::new();
-    for url in content
-        .get("urls")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(Value::as_str)
-    {
-        if url.starts_with("https://") && !urls.iter().any(|u| u == url) {
-            urls.push(url.to_owned());
-        }
+/// Search results carry the search in their path (`/media/v1.<token>/<id>/<file>`), so the same
+/// GIF has many links; this is the one they share
+pub(crate) fn giphy_link(url: &str) -> Option<String> {
+    let url = Url::parse(url).ok()?;
+    let host = url.host_str()?;
+    if url.scheme() != "https" || !(host == "giphy.com" || host.ends_with(".giphy.com")) {
+        return None;
     }
-    urls.truncate(GIF_FAVOURITES_CAP);
-    urls
+    let path: Vec<&str> = url.path_segments()?.collect();
+    let (id, file) = match path[..] {
+        ["media", id, file] | ["media", _, id, file] => (id, file),
+        _ => return None,
+    };
+    (!id.is_empty() && id.bytes().all(|b| b.is_ascii_alphanumeric()) && file.contains('.'))
+        .then(|| format!("https://media.giphy.com/media/{id}/{file}"))
+}
+
+fn favourite_url(url: &str) -> Option<String> {
+    if url.starts_with("mxc://") {
+        return Some(url.to_owned());
+    }
+    giphy_link(url).or_else(|| url.starts_with("https://").then(|| url.to_owned()))
+}
+
+fn gif_favourites(content: &Map<String, Value>) -> Vec<GifFavourite> {
+    let entries = |key: &str| {
+        content
+            .get(key)
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+    };
+    let urls: Vec<String> = entries("urls")
+        .filter_map(Value::as_str)
+        .filter(|url| url.starts_with("https://"))
+        .filter_map(favourite_url)
+        .collect();
+    let gifs: Vec<GifFavourite> = entries("gifs")
+        .filter_map(|gif| serde_json::from_value(gif.clone()).ok())
+        .filter_map(|gif: GifFavourite| {
+            Some(GifFavourite {
+                url: favourite_url(&gif.url)?,
+                ..gif
+            })
+        })
+        .collect();
+    // Older app versions only read and change `urls`
+    let added = urls
+        .iter()
+        .filter(|url| !gifs.iter().any(|gif| gif.url == **url))
+        .map(|url| GifFavourite {
+            url: url.clone(),
+            width: None,
+            height: None,
+            size: None,
+            mimetype: None,
+        });
+    let kept = gifs
+        .iter()
+        .filter(|gif| gif.url.starts_with("mxc://") || urls.contains(&gif.url))
+        .cloned();
+    let mut seen = HashSet::new();
+    added
+        .chain(kept)
+        .filter(|gif| seen.insert(gif.url.clone()))
+        .take(GIF_FAVOURITES_CAP)
+        .collect()
+}
+
+fn change_gif_favourites(content: &mut Map<String, Value>, changed: &[GifFavourite], add: bool) {
+    let changed: Vec<GifFavourite> = changed
+        .iter()
+        .filter_map(|gif| {
+            Some(GifFavourite {
+                url: favourite_url(&gif.url)?,
+                ..gif.clone()
+            })
+        })
+        .collect();
+    let mut list = gif_favourites(content);
+    list.retain(|gif| !changed.iter().any(|other| other.url == gif.url));
+    if add {
+        list.splice(0..0, changed);
+        list.truncate(GIF_FAVOURITES_CAP);
+    }
+    let urls: Vec<&str> = list
+        .iter()
+        .map(|gif| gif.url.as_str())
+        .filter(|url| url.starts_with("https://"))
+        .collect();
+    content.insert("urls".into(), json!(urls));
+    content.insert("gifs".into(), json!(list));
 }
 
 fn recent_emoji(content: &Map<String, Value>) -> Vec<RecentEmoji> {
@@ -319,26 +416,19 @@ impl WizardClient {
         .await
     }
 
-    pub async fn watch_gif_favourites(&self, mut on_change: impl FnMut(Vec<String>)) -> Result<()> {
+    pub async fn watch_gif_favourites(
+        &self,
+        mut on_change: impl FnMut(Vec<GifFavourite>),
+    ) -> Result<()> {
         self.watch_synced_data(GIF_FAVOURITES_EVENT, |content| {
             on_change(gif_favourites(&content))
         })
         .await
     }
 
-    pub async fn set_gif_favourites(&self, urls: Vec<String>, favourite: bool) -> Result<()> {
+    pub async fn set_gif_favourites(&self, gifs: Vec<GifFavourite>, favourite: bool) -> Result<()> {
         self.change_synced_data(GIF_FAVOURITES_EVENT, move |content| {
-            let mut list = gif_favourites(content);
-            list.retain(|url| !urls.contains(url));
-            if favourite {
-                let added = urls
-                    .iter()
-                    .filter(|url| url.starts_with("https://"))
-                    .cloned();
-                list.splice(0..0, added);
-                list.truncate(GIF_FAVOURITES_CAP);
-            }
-            content.insert("urls".into(), json!(list));
+            change_gif_favourites(content, &gifs, favourite);
         })
         .await
     }
@@ -380,10 +470,24 @@ mod tests {
 
     use serde_json::{json, Map, Value};
 
-    use super::{count_write, gif_favourites, recent_emoji, Changes, WRITES_KEY};
+    use super::{
+        change_gif_favourites, count_write, gif_favourites, giphy_link, recent_emoji, Changes,
+        GifFavourite, WRITES_KEY,
+    };
 
     fn map(content: Value) -> Map<String, Value> {
         content.as_object().unwrap().clone()
+    }
+
+    fn gif(url: &str) -> GifFavourite {
+        serde_json::from_value(json!({ "url": url })).unwrap()
+    }
+
+    fn favourite_urls(content: &Map<String, Value>) -> Vec<String> {
+        gif_favourites(content)
+            .into_iter()
+            .map(|gif| gif.url)
+            .collect()
     }
 
     fn push(changes: &mut Changes, write: Option<u64>, url: &'static str) {
@@ -393,9 +497,7 @@ mod tests {
             id,
             write,
             Arc::new(move |content: &mut Map<String, Value>| {
-                let mut list = gif_favourites(content);
-                list.insert(0, url.to_owned());
-                content.insert("urls".into(), json!(list));
+                change_gif_favourites(content, &[gif(url)], true);
             }),
         ));
     }
@@ -406,10 +508,10 @@ mod tests {
         push(&mut changes, Some(1), "https://a");
         push(&mut changes, None, "https://b");
         let old = changes.view(map(json!({ "urls": [] })), "D");
-        assert_eq!(gif_favourites(&old), ["https://b", "https://a"]);
+        assert_eq!(favourite_urls(&old), ["https://b", "https://a"]);
         let first = map(json!({ "urls": ["https://a"], WRITES_KEY: { "D": 1 } }));
         assert_eq!(
-            gif_favourites(&changes.view(first, "D")),
+            favourite_urls(&changes.view(first, "D")),
             ["https://b", "https://a"]
         );
         assert_eq!(changes.list.len(), 1);
@@ -421,7 +523,7 @@ mod tests {
         push(&mut changes, None, "https://mine");
         let echo = map(json!({ "urls": ["https://theirs"], WRITES_KEY: { "E": 4 } }));
         assert_eq!(
-            gif_favourites(&changes.view(echo, "D")),
+            favourite_urls(&changes.view(echo, "D")),
             ["https://mine", "https://theirs"]
         );
     }
@@ -437,7 +539,47 @@ mod tests {
     #[test]
     fn gif_favourites_drop_invalid_and_duplicate_urls() {
         let content = map(json!({ "urls": ["https://a", "http://b", "https://a", 3] }));
-        assert_eq!(gif_favourites(&content), ["https://a"]);
+        assert_eq!(favourite_urls(&content), ["https://a"]);
+    }
+
+    #[test]
+    fn gif_favourites_follow_what_older_versions_change() {
+        let mut content = Map::new();
+        for url in ["https://a", "mxc://s/b", "https://c"] {
+            change_gif_favourites(&mut content, &[gif(url)], true);
+        }
+        assert_eq!(content["urls"], json!(["https://c", "https://a"]));
+        assert_eq!(
+            favourite_urls(&content),
+            ["https://c", "mxc://s/b", "https://a"]
+        );
+        content.insert("urls".into(), json!(["https://d", "https://c"]));
+        assert_eq!(
+            favourite_urls(&content),
+            ["https://d", "https://c", "mxc://s/b"]
+        );
+        change_gif_favourites(&mut content, &[gif("mxc://s/b")], false);
+        assert_eq!(favourite_urls(&content), ["https://d", "https://c"]);
+    }
+
+    #[test]
+    fn a_giphy_gif_has_one_link_however_it_was_found() {
+        let link = "https://media.giphy.com/media/abc123/giphy.gif";
+        for url in [
+            link,
+            "https://media1.giphy.com/media/v1.Y2lk/abc123/giphy.gif?cid=x",
+        ] {
+            assert_eq!(giphy_link(url).as_deref(), Some(link));
+        }
+        for url in [
+            "http://media.giphy.com/media/abc123/giphy.gif",
+            "https://evilgiphy.com/media/abc123/giphy.gif",
+            "https://giphy.com.evil.org/media/abc123/giphy.gif",
+            "https://giphy.com@evil.org/media/abc123/giphy.gif",
+            "https://media.giphy.com/media/a%2Fb/giphy.gif",
+        ] {
+            assert_eq!(giphy_link(url), None, "{url}");
+        }
     }
 
     #[test]

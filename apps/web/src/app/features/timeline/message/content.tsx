@@ -41,6 +41,7 @@ import {
   sessionVerificationAtom,
 } from '@/app/store/atoms';
 import { DownloadOverlay } from '@/app/components/DownloadRing';
+import { GifStar } from '@/app/components/GifStar';
 import { AudioFilePlayer } from '@/app/components/AudioFilePlayer/AudioFilePlayer';
 import { VoiceMessagePlayer } from '@/app/components/VoiceMessagePlayer/VoiceMessagePlayer';
 import { runsAgainstPage } from '@/i18n/direction';
@@ -660,6 +661,7 @@ export function MessageContent({
           requestFullRes={requestFullRes}
         />
         <DownloadOverlay source={media.source} />
+        {media.gif && <GifStar client={client} gif={media.gif} />}
       </div>
     ) : mediaFailure ? (
       <div className={css.mediaBox} style={boxStyle}>

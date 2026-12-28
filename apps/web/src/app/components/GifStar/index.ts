@@ -1,0 +1,1 @@
+export { GifStar } from './GifStar';

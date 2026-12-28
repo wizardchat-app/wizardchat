@@ -171,6 +171,7 @@ async fn main() -> Result<(), BoxError> {
                 blurhash: None,
                 duration_ms_video: None,
                 is_animated: false,
+                gif_source: None,
                 caption_html: None,
                 mentions: None,
             },

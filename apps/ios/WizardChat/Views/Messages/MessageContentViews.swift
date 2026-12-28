@@ -179,6 +179,9 @@ struct ImageMessageView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     .allowsHitTesting(false)
             }
+            if !hidden, image != nil, let gif = media.gif {
+                GifStar(gif: gif)
+            }
             if hidden || image != nil {
                 UploadOverlay(upload: entry?.upload ?? (hidden ? nil : mediaLoader?.downloadPercent(media.source)), covered: hidden)
             }
@@ -201,6 +204,7 @@ struct ImageMessageView: View {
                 if !Task.isCancelled, image == nil { failure = MediaFailure(error) }
             }
         }
+        .onChange(of: MediaLoader.key(media.source)) { if image == nil { retry() } }
         .fullScreenCover(isPresented: $showViewer) {
             MediaViewer(items: [MediaViewerItem(media: media, entry: entry, placeholder: image, spoiler: spoiler)],
                         startId: entry?.id ?? "media", actions: isSticker ? nil : viewerActions,
@@ -309,9 +313,9 @@ struct VideoMessageView: View {
                             startId: entry.id, actions: viewerActions, model: mediaTimeline)
             }
         }
-        .task {
+        .task(id: media.thumbnail.map(MediaLoader.key)) {
             guard let source = media.thumbnail, let mediaLoader else { return }
-            thumbnail = await mediaLoader.image(for: source, thumbnailSize: 600, animated: false)
+            thumbnail = await mediaLoader.image(for: source, thumbnailSize: 600, animated: false) ?? thumbnail
         }
         .accessibilityLabel(String(localized: "media.video"))
     }

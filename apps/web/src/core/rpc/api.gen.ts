@@ -41,6 +41,10 @@ export type AttachmentOptions = {
   thumbnail?: AttachmentThumbnail | null;
   isAnimated?: boolean;
   /**
+   * The public link of a GIF, so that readers can favourite it in encrypted rooms
+   */
+  gifSource?: string | null;
+  /**
    * From `WizardClient.encodeBlurhash`, for images and videos
    */
   blurhash?: string | null;
@@ -427,6 +431,17 @@ export type GalleryItem = { kind: GalleryItemKind; media: MediaInfo };
 
 export type GalleryItemKind = 'image' | 'video' | 'audio' | 'file';
 
+export type GifFavourite = {
+  /**
+   * A Giphy link or the `mxc://` address of an unencrypted upload
+   */
+  url: string;
+  width?: number | null;
+  height?: number | null;
+  size?: number | null;
+  mimetype?: string | null;
+};
+
 export type GroupedImage = {
   id: string;
   itemKey: string;
@@ -616,6 +631,10 @@ export type MediaInfo = {
    * The caption's Markdown with `||` around its spoilers, to edit; `None` when it has none
    */
   captionEditable: string | null;
+  /**
+   * What to save to have this GIF as a favourite; `None` when it can't be one
+   */
+  gif: GifFavourite | null;
 };
 
 /**
@@ -3099,12 +3118,12 @@ export class WizardClient extends Remote {
     return runtime.call('WizardClient.recordEmojiUsed', this, [emoji, label, url]) as Promise<void>;
   }
 
-  watchGifFavourites(listener: (value: Array<string>) => void): Subscription {
+  watchGifFavourites(listener: (value: Array<GifFavourite>) => void): Subscription {
     return runtime.watch('WizardClient.watchGifFavourites', this, [listener], Subscription);
   }
 
-  setGifFavourites(urls: Array<string>, favourite: boolean): Promise<void> {
-    return runtime.call('WizardClient.setGifFavourites', this, [urls, favourite]) as Promise<void>;
+  setGifFavourites(gifs: Array<GifFavourite>, favourite: boolean): Promise<void> {
+    return runtime.call('WizardClient.setGifFavourites', this, [gifs, favourite]) as Promise<void>;
   }
 
   watchHomeOrder(listener: (value: Array<string>) => void): Subscription {
@@ -4005,6 +4024,11 @@ export class RoomTimeline extends Remote {
   /** Uploads and sends a file with options (spoilers, voice messages). */
   sendFile(bytes: Uint8Array, options: AttachmentOptions): Promise<void> {
     return runtime.call('RoomTimeline.sendFile', this, [bytes, options]) as Promise<void>;
+  }
+
+  /** Sends a favourite GIF that has an `mxc://` address. */
+  sendGifFavourite(gif: GifFavourite, replyTo?: string | null): Promise<void> {
+    return runtime.call('RoomTimeline.sendGifFavourite', this, [gif, replyTo]) as Promise<void>;
   }
 
   /**

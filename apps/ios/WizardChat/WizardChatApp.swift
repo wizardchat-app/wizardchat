@@ -9,6 +9,7 @@ struct WizardChatApp: App {
     @StateObject private var notifier = AppServices.notifier
     @StateObject private var calls = AppServices.calls
     @StateObject private var recentEmoji = AppServices.recentEmoji
+    @StateObject private var gifFavourites = AppServices.gifFavourites
     @StateObject private var verificationRequests = AppServices.verificationRequests
     @StateObject private var presence = AppServices.presence
     @StateObject private var roles = AppServices.roles
@@ -73,6 +74,7 @@ struct WizardChatApp: App {
             .environmentObject(notifier)
             .environmentObject(calls)
             .environmentObject(recentEmoji)
+            .environmentObject(gifFavourites)
             .environmentObject(presence)
             .environmentObject(roles)
             .environment(\.mediaLoader, session.media)
@@ -125,6 +127,7 @@ enum AppServices {
     static let notifier = MessageNotifier()
     static let calls = CallManager()
     static let recentEmoji = RecentEmoji()
+    static let gifFavourites = GifFavourites()
     static let verificationRequests = VerificationRequests()
     static let presence = PresenceStore()
     static let roles = RoleStore()
@@ -143,6 +146,7 @@ enum AppServices {
             calls.leave()
         }
         recentEmoji.stop()
+        gifFavourites.stop()
         verificationRequests.stop()
         MemberDirectory.shared.reset()
         roles.start(session.state == .loggedIn ? session.client : nil)
@@ -153,6 +157,7 @@ enum AppServices {
             return
         }
         if openNotificationAccount() { return }
+        if let client = session.client { gifFavourites.start(client: client) }
         if let roomList = session.roomList {
             roomList.prefs = prefs
             notifier.start(roomList: roomList, prefs: prefs)

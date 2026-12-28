@@ -8,7 +8,7 @@ struct MediaPicker: View {
     @ObservedObject var store: PacksStore
     let onEmoji: (String, PackImage?) -> Void
     let onSticker: (PackImage) -> Void
-    let onGif: (GiphyGif) async -> Void
+    let onGif: (GifFavourite) async -> Void
     /// Reactions only take emoji, so the other tabs are hidden.
     var emojiOnly = false
 
@@ -64,7 +64,7 @@ struct MediaPickerPanel<Drag: Gesture>: View {
     @ObservedObject var store: PacksStore
     let onEmoji: (String, PackImage?) -> Void
     let onSticker: (PackImage) -> Void
-    let onGif: (GiphyGif) async -> Void
+    let onGif: (GifFavourite) async -> Void
     let onBackspace: () -> Void
     let onManage: () -> Void
     let drag: Drag

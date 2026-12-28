@@ -644,10 +644,9 @@ fun ComposerView(
         sentSomething()
     }
 
-    suspend fun sendGif(gif: GiphyGif) {
+    suspend fun sendGif(gif: org.wizardchat.core.GifFavourite) {
         shrinkPicker()
-        val data = download(gif.url)
-        if (data == null || !timeline.sendGif(data, gif.width, gif.height, currentReplyTo?.eventId)) {
+        if (!timeline.sendGif(gif, currentReplyTo?.eventId)) {
             timeline.sendError = L10n.format("composer.gifSendFailed")
             return
         }

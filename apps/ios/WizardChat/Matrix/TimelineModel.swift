@@ -102,6 +102,7 @@ struct ChatEntry: Identifiable {
         let thumbnail: MediaSource?
         let blurhash: String?
         let isAnimated: Bool
+        let gif: GifFavourite?
 
         init(_ media: MediaInfo, body: String? = nil, caption: String? = nil) {
             source = media.source
@@ -117,6 +118,7 @@ struct ChatEntry: Identifiable {
             thumbnail = media.thumbnailSource
             blurhash = media.blurhash
             isAnimated = media.isAnimated || media.mimetype == "image/gif"
+            gif = media.gif
         }
     }
 
@@ -588,13 +590,19 @@ final class TimelineModel: ObservableObject {
     }
 
     /// Encrypted rooms get an encrypted upload (a `file` source), others a plain `url`
-    func sendGif(_ data: Data, width: Int, height: Int, replyTo: String?) async -> Bool {
-        guard let timeline else { return false }
-        var options = AttachmentOptions(filename: "GIF.gif", mimetype: "image/gif", replyTo: replyTo, isAnimated: true)
-        options.width = width
-        options.height = height
-        options.blurhash = await MediaMetadata.blurhash(of: data)
+    func sendGif(_ gif: GifFavourite, replyTo: String?) async -> Bool {
+        guard let timeline, let url = URL(string: gif.url) else { return false }
         do {
+            if url.scheme == "mxc" {
+                try await timeline.sendGifFavourite(gif: gif, replyTo: replyTo)
+                return true
+            }
+            let (data, _) = try await URLSession.shared.data(from: url)
+            var options = AttachmentOptions(filename: "GIF.gif", mimetype: "image/gif", replyTo: replyTo, isAnimated: true)
+            options.width = gif.width
+            options.height = gif.height
+            options.gifSource = gif.url
+            options.blurhash = await MediaMetadata.blurhash(of: data)
             try await timeline.sendFile(bytes: data, options: options)
             return true
         } catch {

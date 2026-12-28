@@ -155,6 +155,7 @@ import org.wizardchat.android.LocalSession
 import org.wizardchat.android.LocalMedia
 import org.wizardchat.android.matrix.ChatEntry
 import org.wizardchat.android.matrix.Emoji
+import org.wizardchat.android.matrix.GifFavourites
 import org.wizardchat.android.matrix.MessageLayout
 import org.wizardchat.android.matrix.MessageMention
 import org.wizardchat.android.matrix.MessageNotifier
@@ -2337,6 +2338,10 @@ private fun MessageMenu(entry: ChatEntry, link: String?, actions: MessageActions
                 if (actions != null) item(tr("timeline.selectText"), "text-aa") { actions.selectText(copyableText) }
             }
             val attachment = entry.attachment
+            attachment?.gif?.let { gif ->
+                val favourites = GifFavourites.shared
+                item(tr(if (gif in favourites) "room.removeFavourite" else "room.addFavourite"), "star") { favourites.toggle(gif) }
+            }
             val loader = LocalMedia.current
             if (attachment != null && loader != null && (canSaveToDownloads || entry.kind is ChatEntry.Kind.Image)) {
                 val context = LocalContext.current

@@ -1,6 +1,8 @@
 package org.wizardchat.android.ui.composer
 
-import org.wizardchat.android.LocalSession
+import org.wizardchat.android.LocalMedia
+import org.wizardchat.android.matrix.GifFavourites
+import org.wizardchat.core.GifFavourite
 import org.wizardchat.android.matrix.MediaMetadata
 import android.graphics.drawable.AnimatedImageDrawable
 import android.graphics.drawable.BitmapDrawable
@@ -14,6 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.aspectRatio
@@ -28,7 +31,6 @@ import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -55,8 +58,10 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import org.wizardchat.android.ui.L10n
 import org.wizardchat.android.ui.MenuItem
 import org.wizardchat.android.ui.PhIcon
@@ -69,15 +74,11 @@ import org.wizardchat.android.ui.theme.wizardFont
 import org.wizardchat.android.ui.tr
 import org.wizardchat.tokens.WZ
 
+private data class ShownGif(val id: String, val title: String, val previewUrl: String, val gif: GifFavourite)
+
+// Favourites from before their size was synced
 @Serializable
-data class GiphyGif(
-    val id: String,
-    val title: String,
-    val url: String,
-    val previewUrl: String,
-    val width: Int,
-    val height: Int,
-)
+private data class KnownGif(val id: String, val title: String, val width: Long, val height: Long)
 
 private const val GIF_API = "https://gifs.wizardchat.org/v1/gifs"
 private const val FAVOURITES = "favourites"
@@ -101,7 +102,8 @@ private val categories = listOf(
     "shrug" to "smiley-meh",
 )
 
-private val favouritesSerializer = ListSerializer(GiphyGif.serializer())
+private val knownSerializer = ListSerializer(KnownGif.serializer())
+private val knownJson = Json { ignoreUnknownKeys = true }
 
 /** Downloads a URL's bytes (GIFs from Giphy) */
 internal suspend fun download(url: String): ByteArray? = withContext(Dispatchers.IO) {
@@ -119,11 +121,12 @@ internal suspend fun download(url: String): ByteArray? = withContext(Dispatchers
 
 /** Trending, category and searched GIFs from Giphy (after consent), with favourites */
 @Composable
-fun GifPicker(search: String? = null, onPick: suspend (GiphyGif) -> Unit) {
+fun GifPicker(search: String? = null, onPick: suspend (GifFavourite) -> Unit) {
     var consented by remember { mutableStateOf(composerDefaults.getBoolean("gifConsent", false)) }
-    val client = LocalSession.current.client
-    var knownRaw by remember { mutableStateOf(composerDefaults.getString("gifFavourites", null)) }
-    var favouriteUrls by remember { mutableStateOf(listOf<String>()) }
+    val known = remember {
+        composerDefaults.getString("gifFavourites", null)
+            ?.let { runCatching { knownJson.decodeFromString(knownSerializer, it) }.getOrNull() }.orEmpty()
+    }
     var ownSearch by remember { mutableStateOf("") }
     val panel = search != null
     val query = (search ?: ownSearch).trim()
@@ -133,37 +136,27 @@ fun GifPicker(search: String? = null, onPick: suspend (GiphyGif) -> Unit) {
         query.isEmpty() && section == TRENDING -> "trending?limit=30"
         else -> "search?q=${URLEncoder.encode(query.ifEmpty { section }, "UTF-8")}&limit=30"
     }
-    var loaded by remember { mutableStateOf<Pair<String?, List<GiphyGif>>>(null to emptyList()) }
+    var loaded by remember { mutableStateOf<Pair<String?, List<ShownGif>>>(null to emptyList()) }
     val gridState = remember(endpoint) { LazyStaggeredGridState() }
     var sending by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
-    val known = knownRaw?.let { runCatching { Json.decodeFromString(favouritesSerializer, it) }.getOrNull() }.orEmpty()
     val gifTitle = tr("composer.gif")
-    val favourites = favouriteUrls.map { url ->
-        known.firstOrNull { it.url == url } ?: GiphyGif(url, gifTitle, url, url, 200, 200)
+    val favourites = GifFavourites.shared.gifs.map { gif ->
+        val old = known.firstOrNull { "/media/${it.id}/" in gif.url }
+        ShownGif(
+            id = gif.url,
+            title = old?.title ?: gifTitle,
+            previewUrl = if (gif.url.startsWith("https://media.giphy.com/")) gif.url.substringBeforeLast('/') + "/200w.gif" else gif.url,
+            gif = gif.copy(width = gif.width ?: old?.width, height = gif.height ?: old?.height),
+        )
     }
 
-    DisposableEffect(client) {
-        if (client == null) return@DisposableEffect onDispose {}
-        val subscription = client.watchGifFavourites { favouriteUrls = it }
-        onDispose { subscription.cancel() }
-    }
-
-    fun toggleFavourite(gif: GiphyGif) {
-        val favourite = gif.url !in favouriteUrls
-        if (favourite) {
-            knownRaw = Json.encodeToString(favouritesSerializer, (listOf(gif) + known.filter { it.url != gif.url }).take(100))
-            composerDefaults.edit().putString("gifFavourites", knownRaw).apply()
-        }
-        scope.launch { runCatching { client?.setGifFavourites(listOf(gif.url), favourite) } }
-    }
-
-    fun send(gif: GiphyGif) {
+    fun send(gif: ShownGif) {
         if (sending) return
         scope.launch {
             sending = true
-            onPick(gif)
+            onPick(gif.gif)
             sending = false
         }
     }
@@ -215,22 +208,23 @@ fun GifPicker(search: String? = null, onPick: suspend (GiphyGif) -> Unit) {
                 verticalItemSpacing = WZ.Space.space3,
             ) {
                 items(gifs, key = { it.id }) { gif ->
-                    val isFavourite = gif.url in favouriteUrls
+                    val isFavourite = gif.gif in GifFavourites.shared
                     var menu by remember { mutableStateOf(false) }
                     Box(Modifier.semantics { contentDescription = gif.title }) {
                         RemoteAnimatedImage(
                             gif.previewUrl,
                             Modifier
                                 .fillMaxWidth()
-                                .aspectRatio(gif.width.coerceAtLeast(1).toFloat() / gif.height.coerceAtLeast(1))
+                                .aspectRatio((gif.gif.width ?: 200).coerceAtLeast(1).toFloat() / (gif.gif.height ?: 200).coerceAtLeast(1))
                                 .clip(RoundedCornerShape(WZ.Radius.lg))
                                 .combinedClickable(onLongClick = { menu = true }) { send(gif) },
                         )
+                        GifStar(gif.gif)
                         WizardMenu(
                             menu,
                             { menu = false },
                             listOf(
-                                MenuItem(tr(if (isFavourite) "room.removeFavourite" else "room.addFavourite"), "star") { toggleFavourite(gif) },
+                                MenuItem(tr(if (isFavourite) "room.removeFavourite" else "room.addFavourite"), "star") { GifFavourites.shared.toggle(gif.gif) },
                                 MenuItem(tr("common.send"), "paper-plane-right") { send(gif) },
                             ),
                         )
@@ -286,7 +280,7 @@ fun GifPicker(search: String? = null, onPick: suspend (GiphyGif) -> Unit) {
     }
 }
 
-private suspend fun loadGifs(endpoint: String): List<GiphyGif>? {
+private suspend fun loadGifs(endpoint: String): List<ShownGif>? {
     val data = download("$GIF_API/$endpoint") ?: return null
     val json = runCatching { Json.parseToJsonElement(data.decodeToString()) as? JsonObject }.getOrNull() ?: return null
     val items = json["data"] as? JsonArray ?: return null
@@ -295,17 +289,22 @@ private suspend fun loadGifs(endpoint: String): List<GiphyGif>? {
         val item = element as? JsonObject ?: return@mapNotNull null
         val id = item.string("id") ?: return@mapNotNull null
         val images = item["images"] as? JsonObject ?: return@mapNotNull null
-        val full = (images["downsized"] ?: images["original"]) as? JsonObject
+        val full = listOf("downsized", "original").firstNotNullOfOrNull { key -> (images[key] as? JsonObject)?.takeIf { "url" in it } }
         val preview = (images["fixed_width"] as? JsonObject) ?: full
         val url = full.string("url") ?: return@mapNotNull null
         val previewUrl = preview.string("url") ?: return@mapNotNull null
-        GiphyGif(
+        val file = URL(url).path.substringAfterLast('/')
+        ShownGif(
             id = id,
             title = item.string("title") ?: L10n.format("composer.gif"),
-            url = url,
             previewUrl = previewUrl,
-            width = full.string("width")?.toIntOrNull() ?: 200,
-            height = full.string("height")?.toIntOrNull() ?: 200,
+            // The API's own links carry the search in their path
+            gif = GifFavourite(
+                url = "https://media.giphy.com/media/$id/$file",
+                width = full.string("width")?.toLongOrNull(),
+                height = full.string("height")?.toLongOrNull(),
+                size = full.string("size")?.toLongOrNull(),
+            ),
         )
     }
 }
@@ -316,10 +315,22 @@ private val gifBytes = object : LruCache<String, ByteArray>(24 * 1024 * 1024) {
 
 /** A playing GIF from the web */
 @Composable
+fun BoxScope.GifStar(gif: GifFavourite) {
+    if (gif !in GifFavourites.shared) return
+    PhIcon("star", PhWeight.fill, WZ.SizeIcon.sm, Color.White, modifier = Modifier.align(Alignment.TopEnd).padding(WZ.Space.space3))
+}
+
+@Composable
 fun RemoteAnimatedImage(url: String, modifier: Modifier = Modifier) {
     var drawable by remember(url) { mutableStateOf<Drawable?>(null) }
+    val loader = LocalMedia.current
     LaunchedEffect(url) {
-        val data = gifBytes.get(url) ?: download(url)?.also { gifBytes.put(url, it) } ?: return@LaunchedEffect
+        suspend fun load() = if (url.startsWith("mxc://")) {
+            runCatching { loader?.client?.media(buildJsonObject { put("url", url) }) }.getOrNull()
+        } else {
+            download(url)
+        }
+        val data = gifBytes.get(url) ?: load()?.also { gifBytes.put(url, it) } ?: return@LaunchedEffect
         drawable = withContext(Dispatchers.Default) { decodeAnimated(data) }
     }
     Box(modifier.background(theme.fill)) {

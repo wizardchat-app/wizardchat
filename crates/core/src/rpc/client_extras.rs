@@ -4,11 +4,11 @@ use serde_json::Value;
 
 use super::{Bytes, Handle, Listener, Obj, Subscription};
 use crate::{
-    CallSession, DraftPersona, IncomingCall, IncomingCallEvent, Notification, PersonaCatalog,
-    PushedEvent, PusherConfig, QrLoginControl, QrLoginStatus, RecentEmoji, RedactedEvent,
-    ResolvedAlias, RoomPersona, RoomSection, RoomSoundPacks, RoomTag, SavedPersona, ServerFeatures,
-    SfuConfig, SoundCredit, SoundPack, SoundboardSound, SpaceNode, SpaceSections, StateChange,
-    SyncedSettings, WizardClient,
+    CallSession, DraftPersona, GifFavourite, IncomingCall, IncomingCallEvent, Notification,
+    PersonaCatalog, PushedEvent, PusherConfig, QrLoginControl, QrLoginStatus, RecentEmoji,
+    RedactedEvent, ResolvedAlias, RoomPersona, RoomSection, RoomSoundPacks, RoomTag, SavedPersona,
+    ServerFeatures, SfuConfig, SoundCredit, SoundPack, SoundboardSound, SpaceNode, SpaceSections,
+    StateChange, SyncedSettings, WizardClient,
 };
 
 rpc_methods! {
@@ -95,16 +95,16 @@ rpc_methods! {
             this.record_emoji_used(emoji, label, url).await
         }
 
-        watch fn watchGifFavourites(listener: Listener<Vec<String>>) -> Subscription {
+        watch fn watchGifFavourites(listener: Listener<Vec<GifFavourite>>) -> Subscription {
             Ok(listener.clone().watch(async move {
-                if let Err(error) = this.watch_gif_favourites(|urls| listener.emit(&urls)).await {
+                if let Err(error) = this.watch_gif_favourites(|gifs| listener.emit(&gifs)).await {
                     tracing::error!("GIF favourites stream failed: {error}");
                 }
             }))
         }
 
-        call fn setGifFavourites(urls: Vec<String>, favourite: bool) -> () {
-            this.set_gif_favourites(urls, favourite).await
+        call fn setGifFavourites(gifs: Vec<GifFavourite>, favourite: bool) -> () {
+            this.set_gif_favourites(gifs, favourite).await
         }
 
         watch fn watchHomeOrder(listener: Listener<Vec<String>>) -> Subscription {

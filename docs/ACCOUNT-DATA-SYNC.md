@@ -53,7 +53,7 @@ until that copy exists.
 | Favourites and their order                                  | `m.tag` `m.favourite` (with `order`)                                                                                            | Core (SDK)                              |
 | Recent emoji                                                | `m.recent_emoji` `{ recent_emoji: [{ emoji, label?, url?, total }] }`, at most 30                                               | Core (`recordEmojiUsed`)                |
 | Frequently played sounds                                    | `org.wizardchat.frequent_sounds` `{ sounds: { <url>: <plays> } }`                                                               | Core (`recordSoundPlayed`)              |
-| GIF favourites                                              | `org.wizardchat.gif_favourites` `{ urls }`, newest first, at most 50                                                            | Core (`setGifFavourites`)               |
+| GIF favourites                                              | `org.wizardchat.gif_favourites` `{ gifs: [{ url, width?, height?, size?, mimetype? }], urls }`, newest first, at most 50        | Core (`setGifFavourites`)               |
 | Personal emoji                                              | `im.ponies.user_emotes`                                                                                                         | Apps                                    |
 | Favourite emoji packs                                       | `im.ponies.emote_rooms`, `m.image_pack.rooms`                                                                                   | Apps                                    |
 | Personal sounds                                             | `moe.crafty.soundboard`                                                                                                         | Core                                    |
@@ -62,8 +62,9 @@ until that copy exists.
 | Invite blocking                                             | `m.invite_permission_config` (and the unstable one)                                                                             | Apps                                    |
 | Ignored users, DMs, push rules, read markers, marked unread | `m.ignored_user_list`, `m.direct`, `m.push_rules`, `m.fully_read`, `m.marked_unread`                                            | Core (SDK)                              |
 
-iOS and Android keep the size and title of the GIFs favourited on the device to show them; the list itself is
-synced.
+A favourite GIF is a Giphy link or the `mxc://` address of an unencrypted upload, never the key of an encrypted
+file. GIFs sent from the picker carry that address in `org.wizardchat.gif_source`, so they can be favourited in
+encrypted rooms too. `urls` repeats the links for app versions that only know that list.
 
 ## Device only
 

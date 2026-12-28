@@ -1399,6 +1399,8 @@ pub struct Attachment {
     pub blurhash: Option<String>,
     pub duration_ms_video: Option<u64>,
     pub is_animated: bool,
+    /// Where the GIF is public, for favouriting it from an encrypted room
+    pub gif_source: Option<String>,
     /// The caption as HTML (Markdown otherwise)
     pub caption_html: Option<String>,
     pub mentions: Option<MentionsInput>,
@@ -2592,6 +2594,12 @@ impl RoomTimeline {
             }
             config.extra_content = Some(extra);
         }
+        if let Some(source) = attachment.gif_source.take() {
+            config
+                .extra_content
+                .get_or_insert_with(Default::default)
+                .insert(crate::content::GIF_SOURCE_KEY.into(), source.into());
+        }
         if let Some((data, thumb_type, width, height)) = attachment.thumbnail.take() {
             let size = UInt::new(data.len() as u64).unwrap_or_default();
             config.thumbnail = Some(matrix_sdk::attachment::Thumbnail {
@@ -2679,6 +2687,50 @@ impl RoomTimeline {
             .use_send_queue()
             .await?;
         Ok(())
+    }
+
+    /// Sends a favourite GIF by its `mxc://` address, uploading it again only for encrypted rooms.
+    pub async fn send_gif_favourite(
+        &self,
+        gif: crate::GifFavourite,
+        reply_to: Option<&str>,
+    ) -> Result<()> {
+        let room = self.timeline.room();
+        let filename = "GIF.gif".to_owned();
+        let mimetype = gif.mimetype.unwrap_or_else(|| "image/gif".into());
+        if !room.latest_encryption_state().await?.is_encrypted() {
+            let uploaded = UploadedAttachment {
+                source: serde_json::json!({ "url": gif.url }),
+                size: gif.size.unwrap_or_default(),
+                filename,
+                mimetype,
+                width: gif.width,
+                height: gif.height,
+                is_animated: true,
+                ..Default::default()
+            };
+            return self.send_uploaded(uploaded, reply_to).await;
+        }
+        let request = matrix_sdk::media::MediaRequestParameters {
+            source: matrix_sdk::ruma::events::room::MediaSource::Plain(gif.url.as_str().into()),
+            format: matrix_sdk::media::MediaFormat::File,
+        };
+        let bytes = room
+            .client()
+            .media()
+            .get_media_content(&request, true)
+            .await?;
+        let attachment = Attachment {
+            bytes,
+            filename,
+            mimetype,
+            width: gif.width,
+            height: gif.height,
+            is_animated: true,
+            gif_source: Some(gif.url),
+            ..Default::default()
+        };
+        self.send_attachment(attachment, reply_to).await
     }
 
     /// Uploads a file for this room (encrypted when the room is), reporting progress where

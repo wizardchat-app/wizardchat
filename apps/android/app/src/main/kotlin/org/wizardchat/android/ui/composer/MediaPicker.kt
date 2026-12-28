@@ -98,6 +98,7 @@ import org.wizardchat.android.ui.room.AnimatedDrawable
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
 import org.wizardchat.android.ui.tr
+import org.wizardchat.core.GifFavourite
 import org.wizardchat.core.PackImage
 import org.wizardchat.tokens.WZ
 
@@ -125,7 +126,7 @@ fun MediaPicker(
     store: PacksStore,
     onEmoji: (String, PackImage?) -> Unit,
     onSticker: (PackImage) -> Unit,
-    onGif: suspend (GiphyGif) -> Unit,
+    onGif: suspend (GifFavourite) -> Unit,
     onDismiss: () -> Unit,
     emojiOnly: Boolean = false,
 ) {
@@ -178,7 +179,7 @@ fun MediaPickerPanel(
     store: PacksStore,
     onEmoji: (String, PackImage?) -> Unit,
     onSticker: (PackImage) -> Unit,
-    onGif: suspend (GiphyGif) -> Unit,
+    onGif: suspend (GifFavourite) -> Unit,
     searching: Boolean,
     onSearchingChange: (Boolean) -> Unit,
     onBackspace: () -> Unit,

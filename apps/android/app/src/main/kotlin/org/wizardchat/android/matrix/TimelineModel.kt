@@ -26,6 +26,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.wizardchat.android.WizardApplication
 import org.wizardchat.android.ui.L10n
+import org.wizardchat.android.ui.composer.download
 import org.wizardchat.core.AttachmentOptions
 import org.wizardchat.core.PersonaView
 import org.wizardchat.core.AttachmentThumbnail
@@ -33,6 +34,7 @@ import org.wizardchat.core.CallHistoryView
 import org.wizardchat.core.EntryContent
 import org.wizardchat.core.GalleryItem
 import org.wizardchat.core.GalleryItemKind
+import org.wizardchat.core.GifFavourite
 import org.wizardchat.core.GroupedImage
 import org.wizardchat.core.LinkPreviewChoice
 import org.wizardchat.core.ListDiff
@@ -184,6 +186,7 @@ data class ChatEntry(
         val thumbnail: MediaSource?,
         val isAnimated: Boolean,
         val blurhash: String? = null,
+        val gif: GifFavourite? = null,
     ) {
         constructor(media: MediaInfo, body: String? = null, caption: String? = null) : this(
             source = media.source,
@@ -199,6 +202,7 @@ data class ChatEntry(
             thumbnail = media.thumbnailSource,
             isAnimated = media.isAnimated || media.mimetype == "image/gif",
             blurhash = media.blurhash,
+            gif = media.gif,
         )
     }
 
@@ -651,14 +655,17 @@ class TimelineModel(
         sendSticker(mapOf("url" to JsonPrimitive(url)), body, info, replyTo)
     }
 
-    suspend fun sendGif(data: ByteArray, width: Int, height: Int, replyTo: String?): Boolean {
+    suspend fun sendGif(gif: GifFavourite, replyTo: String?): Boolean {
         val timeline = timeline ?: return false
+        if (gif.url.startsWith("mxc://")) return runCatching { timeline.sendGifFavourite(gif, replyTo) }.isSuccess
+        val data = download(gif.url) ?: return false
         val options = AttachmentOptions(
             filename = "GIF.gif",
             mimetype = "image/gif",
-            width = width.toLong(),
-            height = height.toLong(),
+            width = gif.width,
+            height = gif.height,
             isAnimated = true,
+            gifSource = gif.url,
             replyTo = replyTo,
             blurhash = MediaMetadata.blurhash(data),
         )

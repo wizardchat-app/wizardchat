@@ -1,10 +1,17 @@
 import SwiftUI
+import WizardChatCore
 
-struct GiphyGif: Identifiable, Codable, Hashable {
+private struct ShownGif: Identifiable {
     let id: String
     let title: String
-    let url: String
     let previewUrl: String
+    let gif: GifFavourite
+}
+
+// Favourites from before their size was synced
+private struct KnownGif: Codable {
+    let id: String
+    let title: String
     let width: Int
     let height: Int
 }
@@ -16,7 +23,7 @@ private enum GifSection: Hashable {
 
 struct GifPicker: View {
     var search: String? = nil
-    let onPick: (GiphyGif) async -> Void
+    let onPick: (GifFavourite) async -> Void
 
     private static let api = "https://gifs.wizardchat.org/v1/gifs"
     private static let categories: [(name: String, icon: String)] = [
@@ -39,28 +46,29 @@ struct GifPicker: View {
     ]
 
     @Environment(\.theme) private var theme
-    @EnvironmentObject private var session: MatrixSession
+    @EnvironmentObject private var gifFavourites: GifFavourites
     @AppStorage("gifConsent") private var consented = false
     @AppStorage("gifFavourites") private var knownData = Data()
-    @State private var favouriteUrls: [String] = []
     @State private var ownSearch = ""
     @State private var section = GifSection.trending
-    @State private var results: [GiphyGif] = []
+    @State private var results: [ShownGif] = []
     @State private var loadedEndpoint: String?
     @State private var sending = false
     @State private var bottomInset: CGFloat = 0
 
     private let creditHeight = WZ.Space.space8
 
-    private var known: [GiphyGif] {
-        (try? JSONDecoder().decode([GiphyGif].self, from: knownData)) ?? []
-    }
-
-    private var favourites: [GiphyGif] {
-        let known = known
-        return favouriteUrls.map { url in
-            known.first { $0.url == url }
-                ?? GiphyGif(id: url, title: String(localized: "composer.gif"), url: url, previewUrl: url, width: 200, height: 200)
+    private var favourites: [ShownGif] {
+        let known = (try? JSONDecoder().decode([KnownGif].self, from: knownData)) ?? []
+        return gifFavourites.gifs.map { favourite in
+            var gif = favourite
+            let old = known.first { gif.url.contains("/media/\($0.id)/") }
+            gif.width = gif.width ?? old?.width
+            gif.height = gif.height ?? old?.height
+            let previewUrl = gif.url.hasPrefix("https://media.giphy.com/")
+                ? URL(string: gif.url)?.deletingLastPathComponent().appending(path: "200w.gif").absoluteString : nil
+            return ShownGif(id: gif.url, title: old?.title ?? String(localized: "composer.gif"),
+                            previewUrl: previewUrl ?? gif.url, gif: gif)
         }
     }
 
@@ -75,7 +83,7 @@ struct GifPicker: View {
         }
     }
 
-    private var shown: [GiphyGif] {
+    private var shown: [ShownGif] {
         guard let endpoint else { return favourites }
         return endpoint == loadedEndpoint ? results : []
     }
@@ -139,7 +147,6 @@ struct GifPicker: View {
             }
             .padding(.bottom, max(0, creditHeight - bottomInset))
             .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { bottomInset = $0 }
-            .task { await watchFavourites() }
             .task(id: endpoint) {
                 guard let endpoint, endpoint != loadedEndpoint else { return }
                 if !query.isEmpty { try? await Task.sleep(for: .milliseconds(350)) }
@@ -173,7 +180,7 @@ struct GifPicker: View {
         PickerBarButton(label: label, selected: section == target, action: { section = target }, content: content)
     }
 
-    private func grid(_ gifs: [GiphyGif]) -> some View {
+    private func grid(_ gifs: [ShownGif]) -> some View {
         ScrollView {
             HStack(alignment: .top, spacing: WZ.Space.space3) {
                 ForEach(Array(columns(gifs).enumerated()), id: \.offset) { _, column in
@@ -186,8 +193,8 @@ struct GifPicker: View {
         }
     }
 
-    private func columns(_ gifs: [GiphyGif]) -> [[GiphyGif]] {
-        var columns: [[GiphyGif]] = [[], []]
+    private func columns(_ gifs: [ShownGif]) -> [[ShownGif]] {
+        var columns: [[ShownGif]] = [[], []]
         var heights: [CGFloat] = [0, 0]
         for gif in gifs {
             let shortest = heights[0] <= heights[1] ? 0 : 1
@@ -197,15 +204,16 @@ struct GifPicker: View {
         return columns
     }
 
-    private func aspect(_ gif: GiphyGif) -> CGFloat {
-        CGFloat(max(gif.width, 1)) / CGFloat(max(gif.height, 1))
+    private func aspect(_ gif: ShownGif) -> CGFloat {
+        CGFloat(max(gif.gif.width ?? 200, 1)) / CGFloat(max(gif.gif.height ?? 200, 1))
     }
 
-    private func cell(_ gif: GiphyGif) -> some View {
+    private func cell(_ gif: ShownGif) -> some View {
         let shape = RoundedRectangle(cornerRadius: WZ.Radius.lg, style: .continuous)
         return RemoteAnimatedImage(url: gif.previewUrl)
             .aspectRatio(aspect(gif), contentMode: .fit)
             .frame(maxWidth: .infinity)
+            .overlay { GifStar(gif: gif.gif) }
             .clipShape(shape)
             // A Button around the UIKit image view misses taps, so the cell takes them
             .allowsHitTesting(false)
@@ -215,8 +223,8 @@ struct GifPicker: View {
             .accessibilityAddTraits(.isButton)
             .accessibilityLabel(gif.title)
             .contextMenu {
-                let isFavourite = favouriteUrls.contains(gif.url)
-                Button { toggleFavourite(gif) } label: {
+                let isFavourite = gifFavourites.contains(gif.gif)
+                Button { gifFavourites.toggle(gif.gif) } label: {
                     Label {
                         Text(String(localized: isFavourite ? "room.removeFavourite" : "room.addFavourite"))
                     } icon: {
@@ -233,53 +241,54 @@ struct GifPicker: View {
             }
     }
 
-    private func send(_ gif: GiphyGif) {
+    private func send(_ gif: ShownGif) {
         guard !sending else { return }
         Task {
             sending = true
-            await onPick(gif)
+            await onPick(gif.gif)
             sending = false
         }
     }
 
-    private func load(_ endpoint: String) async -> [GiphyGif] {
+    private func load(_ endpoint: String) async -> [ShownGif] {
         guard let url = URL(string: "\(Self.api)/\(endpoint)"),
               let (data, _) = try? await URLSession.shared.data(from: url),
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let items = json["data"] as? [[String: Any]] else { return [] }
         return items.compactMap { item in
             guard let id = item["id"] as? String, let images = item["images"] as? [String: [String: Any]] else { return nil }
-            let full = images["downsized"] ?? images["original"]
+            let full = [images["downsized"], images["original"]].compactMap { $0 }.first { $0["url"] != nil }
             let preview = images["fixed_width"] ?? full
-            guard let url = full?["url"] as? String, let previewUrl = preview?["url"] as? String else { return nil }
-            return GiphyGif(id: id, title: item["title"] as? String ?? String(localized: "composer.gif"), url: url, previewUrl: previewUrl,
-                            width: Int(full?["width"] as? String ?? "") ?? 200,
-                            height: Int(full?["height"] as? String ?? "") ?? 200)
+            guard let url = (full?["url"] as? String).flatMap(URL.init), let previewUrl = preview?["url"] as? String else { return nil }
+            func number(_ key: String) -> Int? { Int(full?[key] as? String ?? "") }
+            // The API's own links carry the search in their path
+            let gif = GifFavourite(url: "https://media.giphy.com/media/\(id)/\(url.lastPathComponent)",
+                                   width: number("width"), height: number("height"), size: number("size"))
+            return ShownGif(id: id, title: item["title"] as? String ?? String(localized: "composer.gif"), previewUrl: previewUrl, gif: gif)
         }
     }
+}
 
-    private func watchFavourites() async {
-        guard let client = session.client else { return }
-        let (updates, continuation) = AsyncStream<[String]>.makeStream(bufferingPolicy: .bufferingNewest(1))
-        let subscription = client.watchGifFavourites { continuation.yield($0) }
-        defer { subscription.cancel() }
-        for await urls in updates { favouriteUrls = urls }
-    }
+struct GifStar: View {
+    let gif: GifFavourite
+    @EnvironmentObject private var gifFavourites: GifFavourites
 
-    private func toggleFavourite(_ gif: GiphyGif) {
-        let favourite = !favouriteUrls.contains(gif.url)
-        if favourite {
-            let list = [gif] + known.filter { $0.url != gif.url }
-            knownData = (try? JSONEncoder().encode(Array(list.prefix(100)))) ?? Data()
+    var body: some View {
+        if gifFavourites.contains(gif) {
+            Icon("star", .fill, size: WZ.SizeIcon.sm)
+                .foregroundStyle(.white)
+                .padding(WZ.Space.space3)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
         }
-        let client = session.client
-        Task { try? await client?.setGifFavourites(urls: [gif.url], favourite: favourite) }
     }
 }
 
 struct RemoteAnimatedImage: View {
     let url: String
     @Environment(\.theme) private var theme
+    @Environment(\.mediaLoader) private var mediaLoader
     @State private var image: UIImage?
 
     var body: some View {
@@ -287,6 +296,10 @@ struct RemoteAnimatedImage: View {
             if let image { AnimatedImageView(image: image) } else { theme.fill }
         }
         .task(id: url) {
+            if url.hasPrefix("mxc://") {
+                image = await mediaLoader?.image(for: .object(["url": .string(url)]), thumbnailSize: nil, animated: true)
+                return
+            }
             guard let url = URL(string: url), let (data, _) = try? await URLSession.shared.data(from: url) else { return }
             image = AnimatedImage.image(from: data, animated: true)
         }

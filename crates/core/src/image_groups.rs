@@ -780,6 +780,7 @@ pub(crate) mod tests {
             caption_rich: None,
             caption_masked: None,
             caption_editable: None,
+            gif: None,
         }
     }
 

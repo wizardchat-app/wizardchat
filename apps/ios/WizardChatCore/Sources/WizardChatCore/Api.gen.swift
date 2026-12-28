@@ -37,13 +37,15 @@ public struct AttachmentOptions: Codable, Hashable, Sendable {
     /// A preview image (encoded bytes) for images and videos
     public var thumbnail: AttachmentThumbnail?
     public var isAnimated: Bool?
+    /// The public link of a GIF, so that readers can favourite it in encrypted rooms
+    public var gifSource: String?
     /// From `WizardClient.encodeBlurhash`, for images and videos
     public var blurhash: String?
     /// The caption as HTML (otherwise Markdown)
     public var captionHtml: String?
     public var mentions: Mentions?
 
-    public init(filename: String? = nil, mimetype: String? = nil, caption: String? = nil, width: Int? = nil, height: Int? = nil, spoiler: Bool? = nil, spoilerReason: String? = nil, voice: Bool? = nil, durationMs: Int? = nil, waveform: [Int]? = nil, replyTo: String? = nil, thumbnail: AttachmentThumbnail? = nil, isAnimated: Bool? = nil, blurhash: String? = nil, captionHtml: String? = nil, mentions: Mentions? = nil) {
+    public init(filename: String? = nil, mimetype: String? = nil, caption: String? = nil, width: Int? = nil, height: Int? = nil, spoiler: Bool? = nil, spoilerReason: String? = nil, voice: Bool? = nil, durationMs: Int? = nil, waveform: [Int]? = nil, replyTo: String? = nil, thumbnail: AttachmentThumbnail? = nil, isAnimated: Bool? = nil, gifSource: String? = nil, blurhash: String? = nil, captionHtml: String? = nil, mentions: Mentions? = nil) {
         self.filename = filename
         self.mimetype = mimetype
         self.caption = caption
@@ -57,6 +59,7 @@ public struct AttachmentOptions: Codable, Hashable, Sendable {
         self.replyTo = replyTo
         self.thumbnail = thumbnail
         self.isAnimated = isAnimated
+        self.gifSource = gifSource
         self.blurhash = blurhash
         self.captionHtml = captionHtml
         self.mentions = mentions
@@ -872,6 +875,23 @@ public enum GalleryItemKind: String, Codable, Hashable, Sendable, CaseIterable {
     case file = "file"
 }
 
+public struct GifFavourite: Codable, Hashable, Sendable {
+    /// A Giphy link or the `mxc://` address of an unencrypted upload
+    public var url: String
+    public var width: Int?
+    public var height: Int?
+    public var size: Int?
+    public var mimetype: String?
+
+    public init(url: String, width: Int? = nil, height: Int? = nil, size: Int? = nil, mimetype: String? = nil) {
+        self.url = url
+        self.width = width
+        self.height = height
+        self.size = size
+        self.mimetype = mimetype
+    }
+}
+
 public struct GroupedImage: Codable, Hashable, Sendable {
     public var id: String
     public var itemKey: String
@@ -1266,8 +1286,10 @@ public struct MediaInfo: Codable, Hashable, Sendable {
     public var captionMasked: String?
     /// The caption's Markdown with `||` around its spoilers, to edit; `None` when it has none
     public var captionEditable: String?
+    /// What to save to have this GIF as a favourite; `None` when it can't be one
+    public var gif: GifFavourite?
 
-    public init(source: JSONValue, thumbnailSource: JSONValue? = nil, filename: String, caption: String? = nil, mimetype: String? = nil, size: Int? = nil, width: Int? = nil, height: Int? = nil, durationMs: Int? = nil, spoiler: Bool, spoilerReason: String? = nil, voice: Bool, waveform: [Int]? = nil, blurhash: String? = nil, isAnimated: Bool, captionHtml: String? = nil, captionRich: [RichBlock]? = nil, captionMasked: String? = nil, captionEditable: String? = nil) {
+    public init(source: JSONValue, thumbnailSource: JSONValue? = nil, filename: String, caption: String? = nil, mimetype: String? = nil, size: Int? = nil, width: Int? = nil, height: Int? = nil, durationMs: Int? = nil, spoiler: Bool, spoilerReason: String? = nil, voice: Bool, waveform: [Int]? = nil, blurhash: String? = nil, isAnimated: Bool, captionHtml: String? = nil, captionRich: [RichBlock]? = nil, captionMasked: String? = nil, captionEditable: String? = nil, gif: GifFavourite? = nil) {
         self.source = source
         self.thumbnailSource = thumbnailSource
         self.filename = filename
@@ -1287,6 +1309,7 @@ public struct MediaInfo: Codable, Hashable, Sendable {
         self.captionRich = captionRich
         self.captionMasked = captionMasked
         self.captionEditable = captionEditable
+        self.gif = gif
     }
 }
 
@@ -4671,12 +4694,12 @@ public final class WizardClient: Remote, @unchecked Sendable {
     }
 
     @discardableResult
-    public func watchGifFavourites(listener: @escaping @Sendable ([String]) -> Void) -> Subscription {
-        watch("WizardClient.watchGifFavourites", [.listener([String].self, listener)])
+    public func watchGifFavourites(listener: @escaping @Sendable ([GifFavourite]) -> Void) -> Subscription {
+        watch("WizardClient.watchGifFavourites", [.listener([GifFavourite].self, listener)])
     }
 
-    public func setGifFavourites(urls: [String], favourite: Bool) async throws {
-        _ = try await call("WizardClient.setGifFavourites", [.value(urls), .value(favourite)]) as Empty
+    public func setGifFavourites(gifs: [GifFavourite], favourite: Bool) async throws {
+        _ = try await call("WizardClient.setGifFavourites", [.value(gifs), .value(favourite)]) as Empty
     }
 
     @discardableResult
@@ -5307,6 +5330,11 @@ public final class RoomTimeline: Remote, @unchecked Sendable {
     /// Uploads and sends a file with options (spoilers, voice messages).
     public func sendFile(bytes: Data, options: AttachmentOptions) async throws {
         _ = try await call("RoomTimeline.sendFile", [.bytes(bytes), .value(options)]) as Empty
+    }
+
+    /// Sends a favourite GIF that has an `mxc://` address.
+    public func sendGifFavourite(gif: GifFavourite, replyTo: String? = nil) async throws {
+        _ = try await call("RoomTimeline.sendGifFavourite", [.value(gif), .value(replyTo)]) as Empty
     }
 
     /// Uploads a file for this room ahead of sending (encrypted in encrypted rooms);

@@ -145,7 +145,7 @@ private struct GalleryTile: View {
         .clipped()
         .contentShape(Rectangle())
         .onTapGesture { if hidden { withAnimation { revealed = true } } else { onOpen() } }
-        .task(id: hidden) {
+        .task(id: "\(hidden)-\(MediaLoader.key(media.source))") {
             guard !hidden, let mediaLoader else { return }
             do {
                 image = try await mediaLoader.loadImage(for: media.thumbnail ?? media.source, thumbnailSize: 400, animated: false)

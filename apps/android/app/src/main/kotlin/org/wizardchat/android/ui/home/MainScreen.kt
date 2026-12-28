@@ -82,6 +82,7 @@ import org.wizardchat.android.LocalPrefs
 import org.wizardchat.android.LocalSession
 import org.wizardchat.android.WizardApplication
 import org.wizardchat.android.matrix.CallManager
+import org.wizardchat.android.matrix.GifFavourites
 import org.wizardchat.android.matrix.MessageNotifier
 import org.wizardchat.android.matrix.RecentEmoji
 import org.wizardchat.android.matrix.RoomListModel
@@ -354,6 +355,7 @@ fun MainScreen(roomList: RoomListModel) {
     LaunchedEffect(session.client) {
         val client = session.client ?: return@LaunchedEffect
         notifier.start(roomList, prefs)
+        GifFavourites.shared.start(client)
         session.loadSyncedSettings()?.let(prefs::applySynced)
         prefs.onSyncedSettingsChange = { settings -> session.saveSyncedSettings(settings) }
         prefs.watchSynced(client)
@@ -369,6 +371,7 @@ fun MainScreen(roomList: RoomListModel) {
         onDispose {
             notifier.stop()
             RecentEmoji.shared.stop()
+            GifFavourites.shared.stop()
             VerificationRequests.shared.stop()
             prefs.onSyncedSettingsChange = null
             prefs.stopWatchingSynced()

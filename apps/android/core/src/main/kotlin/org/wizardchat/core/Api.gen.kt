@@ -44,6 +44,8 @@ data class AttachmentOptions(
     /** A preview image (encoded bytes) for images and videos */
     val thumbnail: AttachmentThumbnail? = null,
     val isAnimated: Boolean? = null,
+    /** The public link of a GIF, so that readers can favourite it in encrypted rooms */
+    val gifSource: String? = null,
     /** From `WizardClient.encodeBlurhash`, for images and videos */
     val blurhash: String? = null,
     /** The caption as HTML (otherwise Markdown) */
@@ -556,6 +558,16 @@ enum class GalleryItemKind {
 }
 
 @Serializable
+data class GifFavourite(
+    /** A Giphy link or the `mxc://` address of an unencrypted upload */
+    val url: String,
+    val width: Long? = null,
+    val height: Long? = null,
+    val size: Long? = null,
+    val mimetype: String? = null,
+)
+
+@Serializable
 data class GroupedImage(
     val id: String,
     val itemKey: String,
@@ -822,6 +834,8 @@ data class MediaInfo(
     val captionMasked: String? = null,
     /** The caption's Markdown with `||` around its spoilers, to edit; `None` when it has none */
     val captionEditable: String? = null,
+    /** What to save to have this GIF as a favourite; `None` when it can't be one */
+    val gif: GifFavourite? = null,
 )
 
 /** Where media lives: a plain `mxc://` URL, or an encrypted file */
@@ -3230,11 +3244,11 @@ class WizardClient(handle: Long, props: JsonObject) : Remote(handle, props) {
         Runtime.callUnit("WizardClient.recordEmojiUsed", handle, listOf(Arg.value<String>(emoji), Arg.value<String?>(label), Arg.value<String?>(url)))
     }
 
-    fun watchGifFavourites(listener: (List<String>) -> Unit): Subscription =
-        Runtime.watch("WizardClient.watchGifFavourites", handle, listOf(Arg.listener<List<String>>(listener)), ::Subscription)
+    fun watchGifFavourites(listener: (List<GifFavourite>) -> Unit): Subscription =
+        Runtime.watch("WizardClient.watchGifFavourites", handle, listOf(Arg.listener<List<GifFavourite>>(listener)), ::Subscription)
 
-    suspend fun setGifFavourites(urls: List<String>, favourite: Boolean) {
-        Runtime.callUnit("WizardClient.setGifFavourites", handle, listOf(Arg.value<List<String>>(urls), Arg.value<Boolean>(favourite)))
+    suspend fun setGifFavourites(gifs: List<GifFavourite>, favourite: Boolean) {
+        Runtime.callUnit("WizardClient.setGifFavourites", handle, listOf(Arg.value<List<GifFavourite>>(gifs), Arg.value<Boolean>(favourite)))
     }
 
     fun watchHomeOrder(listener: (List<String>) -> Unit): Subscription =
@@ -3757,6 +3771,11 @@ class RoomTimeline(handle: Long, props: JsonObject) : Remote(handle, props) {
     /** Uploads and sends a file with options (spoilers, voice messages). */
     suspend fun sendFile(bytes: Bytes, options: AttachmentOptions) {
         Runtime.callUnit("RoomTimeline.sendFile", handle, listOf(Arg.bytes(bytes), Arg.value<AttachmentOptions>(options)))
+    }
+
+    /** Sends a favourite GIF that has an `mxc://` address. */
+    suspend fun sendGifFavourite(gif: GifFavourite, replyTo: String? = null) {
+        Runtime.callUnit("RoomTimeline.sendGifFavourite", handle, listOf(Arg.value<GifFavourite>(gif), Arg.value<String?>(replyTo)))
     }
 
     /**

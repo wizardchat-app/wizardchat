@@ -6,7 +6,7 @@ use matrix_sdk::ruma::{
         room::message::{FormattedBody, MessageFormat, MessageType},
     },
     html::{Html, ListBehavior, PropertiesNames, SanitizerConfig},
-    UserId,
+    MxcUri, UserId,
 };
 use matrix_sdk_crypto::types::events::UtdCause;
 use matrix_sdk_ui::timeline::{
@@ -15,7 +15,12 @@ use matrix_sdk_ui::timeline::{
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::persona::PersonaView;
+use crate::{
+    persona::PersonaView,
+    synced_data::{giphy_link, GifFavourite},
+};
+
+pub(crate) const GIF_SOURCE_KEY: &str = "org.wizardchat.gif_source";
 
 /// What a message shows. Media keeps its source opaque; pass it to
 /// [`crate::WizardClient::media`] to get the (decrypted) bytes.
@@ -171,6 +176,8 @@ pub struct MediaInfo {
     pub caption_masked: Option<String>,
     /// The caption's Markdown with `||` around its spoilers, to edit; `None` when it has none
     pub caption_editable: Option<String>,
+    /// What to save to have this GIF as a favourite; `None` when it can't be one
+    pub gif: Option<GifFavourite>,
 }
 
 /// Fills in what typed contents drop: spoilers, voice and waveform, blurhash
@@ -305,25 +312,50 @@ pub(crate) fn masked_body(content: &Value, fallback: Option<&str>) -> Option<Str
     rich_and_masked(Some(&html)).1
 }
 
-fn enrich_image(media: &mut MediaInfo, raw: &Value) {
+fn animated_flag(raw: &Value) -> Option<bool> {
     let flag = |key: &str| match raw.pointer(key) {
         Some(Value::Bool(b)) => Some(*b),
         Some(Value::String(s)) if s == "true" => Some(true),
         _ => None,
     };
-    media.is_animated = flag("/info/is_animated")
-        .or_else(|| flag("/info/org.matrix.msc4230.is_animated"))
-        .unwrap_or_else(|| {
-            matches!(
-                media.mimetype.as_deref().map(str::to_lowercase).as_deref(),
-                Some("image/gif" | "image/webp" | "image/apng" | "image/avif")
-            )
-        });
+    flag("/info/is_animated").or_else(|| flag("/info/org.matrix.msc4230.is_animated"))
+}
+
+fn enrich_image(media: &mut MediaInfo, raw: &Value) {
+    media.is_animated = animated_flag(raw).unwrap_or_else(|| {
+        matches!(
+            media.mimetype.as_deref().map(str::to_lowercase).as_deref(),
+            Some("image/gif" | "image/webp" | "image/apng" | "image/avif")
+        )
+    });
     media.blurhash = raw
         .pointer("/info/xyz.amorgan.blurhash")
         .or_else(|| raw.pointer("/info/blurhash"))
         .and_then(Value::as_str)
         .map(ToOwned::to_owned);
+}
+
+/// Favourites are readable by the server, so an encrypted GIF needs the public source its sender
+/// put in the message
+fn gif_favourite(media: &MediaInfo, raw: &Value) -> Option<GifFavourite> {
+    let is_gif = media.mimetype.as_deref() == Some("image/gif");
+    if !animated_flag(raw).unwrap_or(is_gif) {
+        return None;
+    }
+    let mxc = |url: &str| <&MxcUri>::from(url).is_valid().then(|| url.to_owned());
+    let url = raw
+        .get(GIF_SOURCE_KEY)
+        .and_then(Value::as_str)
+        .and_then(|url| giphy_link(url).or_else(|| mxc(url)))
+        .or_else(|| mxc(raw.get("url")?.as_str()?))?;
+    let pixels = |size: Option<u64>| size.and_then(|size| size.try_into().ok());
+    Some(GifFavourite {
+        url,
+        width: pixels(media.width),
+        height: pixels(media.height),
+        size: media.size,
+        mimetype: media.mimetype.clone(),
+    })
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -468,6 +500,7 @@ fn media_info(msgtype: &MessageType) -> Option<MediaInfo> {
         caption_rich: None,
         caption_masked: None,
         caption_editable: None,
+        gif: None,
     };
     // Pending messages have no raw event to read this from
     enrich_image(&mut media, &json);
@@ -583,7 +616,8 @@ fn message_content(
                 masked,
             }
         }
-        MessageType::Image(_) => media().map_or(EntryContent::Other, |media| {
+        MessageType::Image(_) => media().map_or(EntryContent::Other, |mut media| {
+            media.gif = raw.and_then(|raw| gif_favourite(&media, raw));
             if is_svg(&media) {
                 EntryContent::File { media }
             } else {
@@ -700,6 +734,7 @@ pub(crate) fn content_with_fallback(
                             caption_rich: None,
                             caption_masked: None,
                             caption_editable: None,
+                            gif: None,
                         };
                         enrich_image(&mut media, raw_content.unwrap_or(&json));
                         EntryContent::Sticker {
@@ -953,6 +988,43 @@ mod tests {
         assert!(!animated(
             serde_json::json!({ "mimetype": "image/webp", "is_animated": false })
         ));
+    }
+
+    #[test]
+    fn a_gif_can_be_a_favourite_only_from_a_public_source() {
+        let link = "https://media.giphy.com/media/abc/giphy.gif";
+        let saved = |content: Value| {
+            let mut json = serde_json::json!({
+                "msgtype": "m.image", "body": "a", "info": { "mimetype": "image/gif", "w": 4 },
+            });
+            let object = json.as_object_mut().unwrap();
+            object.extend(content.as_object().unwrap().clone());
+            let msgtype: MessageType = serde_json::from_value(json.clone()).unwrap();
+            match message_content(&msgtype, "a", Some(&json), None) {
+                EntryContent::Image { media } => media.gif.map(|gif| gif.url),
+                _ => panic!("not an image"),
+            }
+        };
+        let file = serde_json::json!({
+            "url": "mxc://x/secret", "v": "v2", "iv": "AAAAAAAAAAAAAAAAAAAAAA",
+            "key": { "kty": "oct", "key_ops": ["encrypt", "decrypt"], "alg": "A256CTR",
+                "k": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "ext": true },
+            "hashes": { "sha256": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" },
+        });
+        let plain = "mxc://x/y";
+        let source = |url: &str| saved(serde_json::json!({ "file": file, GIF_SOURCE_KEY: url }));
+        assert_eq!(
+            saved(serde_json::json!({ "url": plain })).as_deref(),
+            Some(plain)
+        );
+        assert_eq!(saved(serde_json::json!({ "file": file })), None);
+        assert_eq!(source(link).as_deref(), Some(link));
+        assert_eq!(source(plain).as_deref(), Some(plain));
+        assert_eq!(source("https://evil.org/media/abc/giphy.gif"), None);
+        assert_eq!(
+            saved(serde_json::json!({ "url": plain, "info": { "mimetype": "image/png" } })),
+            None
+        );
     }
 
     fn gallery_json(msgtype: &str) -> Value {
