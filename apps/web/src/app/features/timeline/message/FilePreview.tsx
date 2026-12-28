@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FileTextIcon } from '@phosphor-icons/react';
+import type { MediaInfo } from '@wizardchat/core';
+import { DownloadRing } from '@/app/components/DownloadRing';
 import { Modal } from '@/app/components/Modal';
 import { markdownToHtml } from '@/util/markdownToHtml';
 import { formatFileSize } from '@/util/format';
@@ -56,10 +58,11 @@ interface FilePreviewModalProps {
   load: () => Promise<string | null>;
   filename: string;
   kind: PreviewKind;
+  source: MediaInfo['source'];
   onClose: () => void;
 }
 
-export function FilePreviewModal({ load, filename, kind, onClose }: FilePreviewModalProps) {
+export function FilePreviewModal({ load, filename, kind, source, onClose }: FilePreviewModalProps) {
   const { t } = useTranslation();
   const [state, setState] = useState<State>({ status: 'loading' });
 
@@ -104,7 +107,13 @@ export function FilePreviewModal({ load, filename, kind, onClose }: FilePreviewM
       size="xxl"
     >
       <div className={css.body}>
-        {state.status === 'loading' && <p className={css.status}>{t('common.loading')}</p>}
+        {state.status === 'loading' && (
+          <div className={css.status}>
+            <DownloadRing source={source} size="lg">
+              {t('common.loading')}
+            </DownloadRing>
+          </div>
+        )}
         {state.status === 'failed' && <p className={css.status}>{t('timeline.previewFailed')}</p>}
         {state.status === 'pdf' && <iframe className={css.pdf} src={state.url} title={filename} />}
         {state.status === 'text' &&

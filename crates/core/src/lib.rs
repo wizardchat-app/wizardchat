@@ -33,6 +33,7 @@ mod link_label;
 mod link_previews;
 mod live_timeline;
 pub mod logging;
+mod media_downloads;
 #[cfg(not(target_arch = "wasm32"))]
 mod media_stream;
 mod message_search;
@@ -101,6 +102,7 @@ pub use image_groups::{
 };
 pub use link_label::link_label;
 pub use link_previews::LinkPreviewChoice;
+pub use media_downloads::MediaDownload;
 #[cfg(not(target_arch = "wasm32"))]
 pub use media_stream::MediaStream;
 pub use message_search::MessageSearch;

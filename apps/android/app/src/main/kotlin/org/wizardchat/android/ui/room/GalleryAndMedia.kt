@@ -250,7 +250,7 @@ private fun GalleryTile(media: ChatEntry.MediaContent, upload: Int?, spoiler: St
             Box(Modifier.matchParentSize().background(theme.overlay))
             Text("+$moreCount", style = wizardFont(WZ.FontSize.xxl, FontWeight.Bold), color = theme.textOnAccent)
         }
-        if (moreCount == 0 || hidden) UploadOverlay(upload, covered = hidden)
+        if (moreCount == 0 || hidden) UploadOverlay(upload ?: downloadPercent(media.source).takeIf { !hidden }, covered = hidden)
     }
 }
 
@@ -695,8 +695,10 @@ private fun MediaPage(
                 failure = null
                 attempt++
             }
-            failed == null && (!isVideo || media.thumbnail != null) -> Spinner(color = theme.textOnAccent)
+            failed == null && !isVideo -> DownloadRing(media.source, theme.textOnAccent) { Spinner(color = theme.textOnAccent) }
+            failed == null && media.thumbnail != null -> Spinner(color = theme.textOnAccent)
         }
+        if (!isVideo && !hidden && image == null && (bitmap != null || drawable != null)) UploadOverlay(downloadPercent(media.source))
         if (isVideo && !hidden && file == null) {
             val label = tr("timeline.playVideo")
             Box(
@@ -705,7 +707,9 @@ private fun MediaPage(
                     .semantics { contentDescription = label },
                 contentAlignment = Alignment.Center,
             ) {
-                PhIcon(if (loadingVideo) "hourglass" else "play", if (loadingVideo) PhWeight.regular else PhWeight.fill, size = WZ.SizeIcon.lg, tint = theme.textOnAccent)
+                DownloadRing(media.source, theme.textOnAccent) {
+                    PhIcon(if (loadingVideo) "hourglass" else "play", if (loadingVideo) PhWeight.regular else PhWeight.fill, size = WZ.SizeIcon.lg, tint = theme.textOnAccent)
+                }
             }
         }
     }
@@ -1010,7 +1014,11 @@ private fun DocRow(entry: ChatEntry, media: ChatEntry.MediaContent, actions: Med
                 Modifier.size(WZ.Space.space12).background(theme.fill, RoundedCornerShape(WZ.Radius.lg)),
                 contentAlignment = Alignment.Center,
             ) {
-                if (loading) Spinner(size = WZ.SizeIcon.md) else PhIcon(icon, size = WZ.SizeIcon.lg, tint = theme.accent)
+                if (loading) {
+                    DownloadRing(media.source, theme.accent) { Spinner(size = WZ.SizeIcon.md) }
+                } else {
+                    PhIcon(icon, size = WZ.SizeIcon.lg, tint = theme.accent)
+                }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(WZ.Space.space1)) {
                 Text(

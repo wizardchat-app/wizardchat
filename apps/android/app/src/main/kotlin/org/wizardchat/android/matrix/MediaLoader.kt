@@ -5,6 +5,9 @@ import android.graphics.drawable.AnimatedImageDrawable
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.util.LruCache
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import java.io.File
 import java.net.URLEncoder
 import kotlinx.coroutines.CompletableDeferred
@@ -49,6 +52,15 @@ class MediaLoader(val client: WizardClient) {
     private val stillImages = HashSet<String>()
     private val files = File(WizardApplication.instance.cacheDir, "media")
 
+    private var downloads by mutableStateOf(emptyMap<String, Int>())
+    private val subscription = client.watchMediaDownloads { running ->
+        downloads = running.associate { it.url to it.percent.toInt() }
+    }
+
+    fun close() = subscription.cancel()
+
+    fun downloadPercent(source: MediaSource): Int? = downloads[key(source)]
+
     fun cachedThumbnail(key: String): Bitmap? = cache.get(key)
 
     fun store(image: Bitmap, key: String) {
@@ -78,8 +90,11 @@ class MediaLoader(val client: WizardClient) {
             val thumbnail = size?.takeIf { serverThumbnail }?.toLong()
             it.media(source, thumbnail, thumbnail)
         }
-        return withTimeoutOrNull(DOWNLOAD_TIMEOUT_MS) { pending.await() }
-            ?: Result.failure(MediaLoadException(MediaFailure.Load))
+        while (true) {
+            val percent = downloadPercent(source)
+            withTimeoutOrNull(STALLED_AFTER_MS) { pending.await() }?.let { return it }
+            if (downloadPercent(source) == percent) return Result.failure(MediaLoadException(MediaFailure.Load))
+        }
     }
 
     /** A playing GIF/WebP (Android 9+); null if the image isn't animated */
@@ -135,7 +150,7 @@ class MediaLoader(val client: WizardClient) {
     }
 
     companion object {
-        private const val DOWNLOAD_TIMEOUT_MS = 30_000L
+        private const val STALLED_AFTER_MS = 30_000L
 
         fun standardSize(size: Int): Int = listOf(96, 320, 640, 800).firstOrNull { it >= size } ?: 800
 

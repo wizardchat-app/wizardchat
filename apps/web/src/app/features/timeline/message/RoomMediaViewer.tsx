@@ -456,6 +456,7 @@ function RoomMediaLightbox({
           src: source?.src ?? null,
           poster: source?.poster ?? null,
           loadingFull: source?.loadingFull ?? false,
+          source: item.media.source,
           initialTime: item.key === initialKey ? initialTime : undefined,
           filename: mediaLabel(item.media),
           isSpoiler: covered,

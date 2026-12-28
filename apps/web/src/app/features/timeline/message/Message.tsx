@@ -1331,6 +1331,7 @@ export const Message = memo(function Message({
           type={lightboxItem.type}
           initialTime={lightboxItem.initialTime}
           loadingFull={lightboxItem.loadingFull}
+          source={media?.source}
           name={senderName}
           filename={media ? mediaLabel(media) : undefined}
           client={client}

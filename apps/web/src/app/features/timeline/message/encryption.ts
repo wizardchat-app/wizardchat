@@ -6,6 +6,10 @@ import { useToast } from '@/app/hooks/useToast';
 import { getErrorMessage } from '@/util/error';
 import { getSafeMimeType } from '@/util/safeMimeType';
 import { sniffMimeType } from '@/util/sniffMimeType';
+import {
+  mediaDownloadPercent,
+  subscribeMediaDownloads,
+} from '@/app/components/DownloadRing/mediaDownloads';
 import { mediaBlobCacheKey } from '@/app/components/Avatar/fetchMediaBlobUrl';
 import { isDesktop, openMediaStream } from '@/bridge/desktop';
 import {
@@ -20,7 +24,7 @@ import { isInViewport, useNearViewport } from './nearViewport';
 import { plainMediaUrl } from './media';
 import { entryMedia, type EventEntry } from './entry';
 
-const DOWNLOAD_TIMEOUT_MS = 30000;
+const STALLED_AFTER_MS = 30000;
 const THUMBNAIL_SIZE = 800;
 // matrix-sdk's default MediaRetentionPolicy keeps files up to this size in its own media store;
 // only bigger ones are worth a second copy in ours
@@ -41,19 +45,22 @@ interface MediaLoad {
   fetchBlob: () => Promise<Blob>;
 }
 
-function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+function unlessStalled<T>(download: Promise<T>, url: string): Promise<T> {
   return new Promise<T>((resolve, reject) => {
-    const timer = window.setTimeout(() => reject(new Error('Media download timed out')), ms);
-    promise.then(
-      (value) => {
-        window.clearTimeout(timer);
-        resolve(value);
-      },
-      (err: unknown) => {
-        window.clearTimeout(timer);
-        reject(err);
-      }
-    );
+    const giveUp = () => reject(new Error('Media download timed out'));
+    let timer = window.setTimeout(giveUp, STALLED_AFTER_MS);
+    let percent = mediaDownloadPercent(url);
+    const unsubscribe = subscribeMediaDownloads(() => {
+      const next = mediaDownloadPercent(url);
+      if (next === percent) return;
+      percent = next;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(giveUp, STALLED_AFTER_MS);
+    });
+    download.then(resolve, reject).finally(() => {
+      window.clearTimeout(timer);
+      unsubscribe();
+    });
   });
 }
 
@@ -71,11 +78,10 @@ function encryptedLoad(
   if (!('file' in source)) return null;
   const file = source.file as { url?: unknown; iv?: unknown } | null;
   if (!file || typeof file.url !== 'string') return null;
-  const key = getMediaCacheKey({ url: file.url, iv: typeof file.iv === 'string' ? file.iv : '' });
+  const { url } = file as { url: string };
+  const key = getMediaCacheKey({ url, iv: typeof file.iv === 'string' ? file.iv : '' });
   const persist =
-    typeof size === 'number' &&
-    size > SDK_CACHED_MAX_BYTES &&
-    !file.url.startsWith(LOCAL_MXC_PREFIX);
+    typeof size === 'number' && size > SDK_CACHED_MAX_BYTES && !url.startsWith(LOCAL_MXC_PREFIX);
   return {
     key,
     encrypted: true,
@@ -84,7 +90,7 @@ function encryptedLoad(
         const cached = await getCachedMedia(key);
         if (cached) return new Blob([cached.data], { type: cached.mimeType });
       }
-      const bytes = await withTimeout(client.media(source), DOWNLOAD_TIMEOUT_MS);
+      const bytes = await unlessStalled(client.media(source), url);
       const blob = toBlob(bytes, mimeType);
       if (persist) void setCachedMedia(key, bytes.slice().buffer as ArrayBuffer, blob.type);
       return blob;

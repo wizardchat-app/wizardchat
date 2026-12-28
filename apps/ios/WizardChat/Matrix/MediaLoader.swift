@@ -16,15 +16,36 @@ enum MediaFailure: Error {
 }
 
 @MainActor
+@Observable
+final class MediaDownloads {
+    private(set) var percents: [String: Int] = [:]
+    @ObservationIgnored private var subscription: Subscription?
+
+    init(client: WizardClient) {
+        subscription = client.watchMediaDownloads { [weak self] downloads in
+            MainActor.assumeIsolated {
+                self?.percents = Dictionary(downloads.map { ($0.url, $0.percent) }, uniquingKeysWith: { $1 })
+            }
+        }
+    }
+
+    deinit { subscription?.cancel() }
+}
+
+@MainActor
 final class MediaLoader {
     let client: WizardClient
+    private let downloads: MediaDownloads
     private let cache = NSCache<NSString, UIImage>()
     private var inFlight: [String: Task<UIImage, Error>] = [:]
     private let files = FileManager.default.temporaryDirectory.appendingPathComponent("media", isDirectory: true)
 
     init(client: WizardClient) {
         self.client = client
+        downloads = MediaDownloads(client: client)
     }
+
+    func downloadPercent(_ source: MediaSource) -> Int? { downloads.percents[Self.key(source)] }
 
     func cachedThumbnail(_ key: String) -> UIImage? {
         cache.object(forKey: key as NSString)
@@ -59,7 +80,7 @@ final class MediaLoader {
         let size = animated ? nil : thumbnailSize
         do {
             let key = "\(Self.key(source))|\(size ?? 0)|\(animated)"
-            return try await withTimeout(seconds: 30) {
+            return try await unlessStalled(source) {
                 try await self.load(key, animated: animated) { client in
                     try await client.media(source: source, width: size, height: size)
                 }
@@ -69,8 +90,8 @@ final class MediaLoader {
         }
     }
 
-    // The download itself can't be cancelled, so stop waiting for it instead
-    private func withTimeout(seconds: Double, _ work: @escaping @MainActor () async throws -> UIImage) async throws -> UIImage {
+    // The download itself can't be cancelled, so stop waiting for it once nothing arrives anymore
+    private func unlessStalled(_ source: MediaSource, _ work: @escaping @MainActor () async throws -> UIImage) async throws -> UIImage {
         let finished = Finished()
         return try await withCheckedThrowingContinuation { continuation in
             Task { @MainActor in
@@ -82,7 +103,11 @@ final class MediaLoader {
                 }
             }
             Task { @MainActor in
-                try? await Task.sleep(for: .seconds(seconds))
+                var percent: Int?
+                repeat {
+                    percent = self.downloadPercent(source)
+                    try? await Task.sleep(for: .seconds(30))
+                } while !finished.done && self.downloadPercent(source) != percent
                 if finished.mark() { continuation.resume(throwing: MediaFailure.load) }
             }
         }
@@ -131,7 +156,7 @@ final class MediaLoader {
 
 @MainActor
 private final class Finished {
-    private var done = false
+    private(set) var done = false
 
     func mark() -> Bool {
         defer { done = true }

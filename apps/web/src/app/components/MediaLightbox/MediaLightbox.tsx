@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import type { WizardClient as MatrixClient } from '@wizardchat/core';
+import type { MediaInfo, WizardClient as MatrixClient } from '@wizardchat/core';
 import {
   XIcon,
   ChatCircleIcon,
@@ -14,6 +14,7 @@ import {
 import { CaretLeftIcon, CaretRightIcon } from '@/app/components/icons/directional';
 import { useTranslation } from 'react-i18next';
 import { Avatar } from '@/app/components/Avatar';
+import { DownloadRing } from '@/app/components/DownloadRing';
 import { Spinner } from '@/app/components/Spinner';
 import { MediaSpoiler } from '@/app/features/timeline/message/MediaSpoiler';
 import { useEscape } from '@/app/hooks/useEscape';
@@ -29,6 +30,7 @@ export interface LightboxMedia {
   poster?: string | null;
   initialTime?: number;
   loadingFull?: boolean;
+  source?: MediaInfo['source'];
   filename?: string;
   isSpoiler?: boolean;
   spoilerReason?: string;
@@ -98,6 +100,7 @@ interface MediaLightboxProps {
   onNext?: () => void;
   onRevealItem?: (index: number) => void;
   loadingFull?: boolean;
+  source?: MediaInfo['source'];
   thumbnails?: ReactNode;
 }
 
@@ -121,6 +124,7 @@ export function MediaLightbox({
   onNext,
   onRevealItem,
   loadingFull = false,
+  source,
   thumbnails,
 }: MediaLightboxProps) {
   const [view, setViewState] = useState<View>(IDENTITY);
@@ -600,7 +604,9 @@ export function MediaLightbox({
         )}
         {((curLoadingFull && canZoom) || (curType === 'video' && !curSrc && !!current?.poster)) && (
           <div className={css.fullResLoading} role="status" aria-label={t('common.loading')}>
-            <Spinner size="sm" className={css.fullResSpinner} />
+            <DownloadRing source={current?.source ?? source} tone="inverse">
+              <Spinner size="sm" className={css.fullResSpinner} />
+            </DownloadRing>
           </div>
         )}
       </div>

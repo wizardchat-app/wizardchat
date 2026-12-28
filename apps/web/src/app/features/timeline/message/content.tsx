@@ -40,6 +40,7 @@ import {
   prettifyLinksAtom,
   sessionVerificationAtom,
 } from '@/app/store/atoms';
+import { DownloadOverlay } from '@/app/components/DownloadRing';
 import { AudioFilePlayer } from '@/app/components/AudioFilePlayer/AudioFilePlayer';
 import { VoiceMessagePlayer } from '@/app/components/VoiceMessagePlayer/VoiceMessagePlayer';
 import { runsAgainstPage } from '@/i18n/direction';
@@ -658,6 +659,7 @@ export function MessageContent({
           onClick={() => openMedia(src)}
           requestFullRes={requestFullRes}
         />
+        <DownloadOverlay source={media.source} />
       </div>
     ) : mediaFailure ? (
       <div className={css.mediaBox} style={boxStyle}>
@@ -666,6 +668,7 @@ export function MessageContent({
     ) : (
       <div className={css.mediaBox} style={blurStyle}>
         {!blur && <div className={css.mediaBoxPulse} />}
+        <DownloadOverlay source={media.source} />
       </div>
     );
     return captionHtml ? (
@@ -708,6 +711,7 @@ export function MessageContent({
           eventId={event.eventId}
           src={mediaSrc}
           loadSrc={requestFullRes}
+          source={media.source}
           waveform={waveform}
           durationMs={durationMs}
         />
@@ -721,6 +725,7 @@ export function MessageContent({
         eventId={event.eventId}
         src={mediaSrc}
         loadSrc={requestFullRes}
+        source={media.source}
         fileName={fileName}
         size={size}
         durationMs={durationMs}
@@ -783,6 +788,7 @@ export function MessageContent({
             <ArrowsOutSimpleIcon size={16} weight="bold" />
           </button>
         )}
+        <DownloadOverlay source={media.source} />
       </div>
     ) : mediaFailure ? (
       <div className={css.mediaBox} style={boxStyle}>
@@ -791,6 +797,7 @@ export function MessageContent({
     ) : (
       <div className={css.mediaBox} style={blurStyle}>
         {!blur && <div className={css.mediaBoxPulse} />}
+        <DownloadOverlay source={media.source} />
       </div>
     );
     return captionHtml ? (

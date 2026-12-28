@@ -1,5 +1,7 @@
 import { PlayIcon, PauseIcon } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
+import type { MediaInfo } from '@wizardchat/core';
+import { DownloadRing } from '@/app/components/DownloadRing';
 import { Tooltip } from '@/app/components/Tooltip';
 import { useAudioPlayback, type AudioSource } from '@/app/hooks/useAudioPlayback';
 import { formatFileSize } from '@/util/format';
@@ -9,6 +11,7 @@ import { inlineRatio } from '@/i18n/direction';
 interface Props extends AudioSource {
   fileName: string;
   size?: number;
+  source: MediaInfo['source'];
 }
 
 function formatTime(sec: number): string {
@@ -18,9 +21,9 @@ function formatTime(sec: number): string {
   return `${m}:${s.toString().padStart(2, '0')}`;
 }
 
-export function AudioFilePlayer({ fileName, size, ...source }: Props) {
+export function AudioFilePlayer({ fileName, size, source, ...audio }: Props) {
   const { t } = useTranslation();
-  const playback = useAudioPlayback(source);
+  const playback = useAudioPlayback(audio);
   const { playing, loading, currentTime, toggle } = playback;
   const duration = playback.duration ?? 0;
 
@@ -39,7 +42,13 @@ export function AudioFilePlayer({ fileName, size, ...source }: Props) {
         aria-busy={loading}
         aria-label={playing ? t('common.pause') : t('common.play')}
       >
-        {playing ? <PauseIcon size={16} weight="fill" /> : <PlayIcon size={16} weight="fill" />}
+        {playing ? (
+          <PauseIcon size={16} weight="fill" />
+        ) : (
+          <DownloadRing source={source}>
+            <PlayIcon size={16} weight="fill" />
+          </DownloadRing>
+        )}
       </button>
 
       <div className={css.body}>

@@ -787,6 +787,12 @@ enum class LoadState {
 }
 
 @Serializable
+data class MediaDownload(
+    val url: String,
+    val percent: Long,
+)
+
+@Serializable
 data class MediaInfo(
     /** Opaque media source (`{ url }` or `{ file }` for encrypted media) */
     val source: JsonElement,
@@ -2713,6 +2719,9 @@ class WizardClient(handle: Long, props: JsonObject) : Remote(handle, props) {
      */
     suspend fun media(source: MediaSource, width: Long? = null, height: Long? = null): Bytes =
         Runtime.call("WizardClient.media", handle, listOf(Arg.value<MediaSource>(source), Arg.value<Long?>(width), Arg.value<Long?>(height)))
+
+    fun watchMediaDownloads(listener: (List<MediaDownload>) -> Unit): Subscription =
+        Runtime.watch("WizardClient.watchMediaDownloads", handle, listOf(Arg.listener<List<MediaDownload>>(listener)), ::Subscription)
 
     /**
      * Bytes of a thumbnail for an `mxc://` URI, fetched with this account's credentials;

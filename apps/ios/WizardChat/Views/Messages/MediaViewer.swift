@@ -634,6 +634,9 @@ private struct MediaPage: View {
                 videoPoster
             } else {
                 imageContent
+                if image == nil, placeholder != nil {
+                    UploadOverlay(upload: mediaLoader?.downloadPercent(media.source))
+                }
             }
         }
         .contentShape(Rectangle())
@@ -680,7 +683,7 @@ private struct MediaPage: View {
                 attempt += 1
             }
         } else {
-            ProgressView().tint(theme.textOnAccent)
+            DownloadRing(source: media.source, color: theme.textOnAccent) { ProgressView().tint(theme.textOnAccent) }
         }
     }
 
@@ -693,9 +696,11 @@ private struct MediaPage: View {
                 ProgressView().tint(theme.textOnAccent)
             }
             Button { Task { await playVideo() } } label: {
-                Image(loadingVideo ? "ph-hourglass-regular" : "ph-play-fill")
-                    .font(.system(size: WZ.SizeIcon.lg, weight: .semibold))
-                    .foregroundStyle(theme.textOnAccent)
+                DownloadRing(source: media.source, color: theme.textOnAccent) {
+                    Image(loadingVideo ? "ph-hourglass-regular" : "ph-play-fill")
+                        .font(.system(size: WZ.SizeIcon.lg, weight: .semibold))
+                        .foregroundStyle(theme.textOnAccent)
+                }
                     .frame(width: WZ.SizeAvatar.xl, height: WZ.SizeAvatar.xl)
                     .background(.ultraThinMaterial, in: Circle())
             }

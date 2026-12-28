@@ -4,9 +4,9 @@ use serde::Deserialize;
 
 use super::{Bytes, Handle, Listener, RoomListSubscription, Subscription};
 use crate::{
-    CreateRoomOptions, InviteInfo, ListDiff, LoadState, Member, PublicRoom, RoomDetails,
-    RoomSummary, RoomTimeline, Session, SpaceChild, SpaceSummary, SyncState, UserResult,
-    WizardClient,
+    CreateRoomOptions, InviteInfo, ListDiff, LoadState, MediaDownload, Member, PublicRoom,
+    RoomDetails, RoomSummary, RoomTimeline, Session, SpaceChild, SpaceSummary, SyncState,
+    UserResult, WizardClient,
 };
 
 /// Which part of a room a timeline shows
@@ -269,6 +269,16 @@ rpc_methods! {
         /// of unencrypted media is fetched instead of the full file.
         call fn media(source: super::types::MediaSource, width: Option<u32>, height: Option<u32>) -> Bytes {
             Ok(Bytes(this.media(source.0, width.zip(height)).await?))
+        }
+
+        watch fn watchMediaDownloads(listener: Listener<Vec<MediaDownload>>) -> Subscription {
+            let client = this.clone();
+            let events = listener.clone();
+            Ok(listener.watch(async move {
+                client
+                    .watch_media_downloads(|downloads| events.emit(&downloads))
+                    .await;
+            }))
         }
 
         /// Bytes of a thumbnail for an `mxc://` URI, fetched with this account's credentials;

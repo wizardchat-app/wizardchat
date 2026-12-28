@@ -1508,7 +1508,7 @@ pub struct UploadProgress {
     pub total: u64,
 }
 
-async fn with_progress<F: std::future::Future>(
+pub(crate) async fn with_progress<F: std::future::Future>(
     upload: F,
     progress: impl futures_util::Stream<Item = matrix_sdk::TransmissionProgress>,
     on_progress: &mut impl FnMut(UploadProgress),

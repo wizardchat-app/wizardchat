@@ -66,6 +66,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -306,15 +307,34 @@ internal fun UploadRing(percent: Int, color: Color, size: Dp = WZ.SizeIcon.lg) {
 }
 
 @Composable
+internal fun downloadPercent(source: MediaSource): Int? {
+    val loader = LocalMedia.current
+    val percent by remember(loader, source) { derivedStateOf { loader?.downloadPercent(source) } }
+    return percent
+}
+
+@Composable
+internal fun DownloadRing(source: MediaSource, color: Color, size: Dp = WZ.SizeIcon.lg, fallback: @Composable () -> Unit) {
+    val percent = downloadPercent(source)
+    if (percent != null) UploadRing(percent, color, size) else fallback()
+}
+
+@Composable
 internal fun BoxScope.UploadOverlay(upload: Int?, covered: Boolean = false) {
     val percent = slowUpload(upload) ?: return
-    Box(
+    RingDisc(
+        percent,
         Modifier
             .align(if (covered) Alignment.BottomStart else Alignment.Center)
-            .padding(WZ.Space.space3)
-            .background(theme.overlay, CircleShape)
-            .padding(WZ.Space.space4),
-    ) { UploadRing(percent, theme.textOnAccent) }
+            .padding(WZ.Space.space3),
+    )
+}
+
+@Composable
+private fun RingDisc(percent: Int, modifier: Modifier = Modifier) {
+    Box(modifier.background(theme.overlay, CircleShape).padding(WZ.Space.space4)) {
+        UploadRing(percent, theme.textOnAccent)
+    }
 }
 
 @Composable
@@ -408,7 +428,10 @@ fun ImageMessageView(
                     }
                 } else {
                     BlurhashPlaceholder(media.blurhash.takeIf { !hidden })
-                    if (!hidden) Spinner(color = theme.textMuted)
+                    if (!hidden) {
+                        val percent = slowUpload(downloadPercent(preview ?: media.source))
+                        if (percent != null) RingDisc(percent) else Spinner(color = theme.textMuted)
+                    }
                 }
             }
         }
@@ -434,7 +457,9 @@ fun ImageMessageView(
                 color = theme.textOnAccent,
             )
         }
-        if (hidden || bitmap != null || drawable != null) UploadOverlay(entry?.upload, covered = hidden)
+        if (hidden || bitmap != null || drawable != null) {
+            UploadOverlay(entry?.upload ?: downloadPercent(media.source).takeIf { !hidden }, covered = hidden)
+        }
     }
     if (showViewer) {
         RoomMediaViewer(
@@ -596,7 +621,7 @@ fun VideoMessageView(media: ChatEntry.MediaContent, spoiler: String? = null, ent
                 Modifier.size(WZ.Space.space11).background(theme.overlay, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
-                val percent = slowUpload(entry?.upload)
+                val percent = slowUpload(entry?.upload ?: downloadPercent(media.source))
                 if (percent != null) {
                     UploadRing(percent, theme.textOnAccent)
                 } else {
@@ -681,7 +706,11 @@ fun FileMessageView(media: ChatEntry.MediaContent, upload: Int? = null) {
             contentAlignment = Alignment.Center,
         ) {
             val percent = slowUpload(upload)
-            if (percent != null) UploadRing(percent, theme.accent) else PhIcon("file", size = WZ.SizeIcon.lg, tint = theme.accent)
+            when {
+                percent != null -> UploadRing(percent, theme.accent)
+                loading -> DownloadRing(media.source, theme.accent) { Spinner(size = WZ.SizeIcon.md) }
+                else -> PhIcon("file", size = WZ.SizeIcon.lg, tint = theme.accent)
+            }
         }
         Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(WZ.Space.space1)) {
             Text(
@@ -696,7 +725,6 @@ fun FileMessageView(media: ChatEntry.MediaContent, upload: Int? = null) {
             }
         }
         Spacer(Modifier.weight(0.001f))
-        if (loading) Spinner(size = WZ.SizeIcon.md)
     }
 }
 
@@ -842,7 +870,7 @@ fun AudioMessageView(entry: ChatEntry, media: ChatEntry.MediaContent, isVoice: B
             if (percent != null && !playback.isPlaying) {
                 UploadRing(percent, theme.textOnAccent, WZ.SizeIcon.md)
             } else if (playback.isLoading) {
-                Spinner(size = WZ.SizeIcon.sm, color = theme.textOnAccent)
+                DownloadRing(media.source, theme.textOnAccent, WZ.SizeIcon.md) { Spinner(size = WZ.SizeIcon.sm, color = theme.textOnAccent) }
             } else {
                 PhIcon(if (playback.isPlaying) "pause" else "play", PhWeight.fill, size = WZ.SizeIcon.sm, tint = theme.textOnAccent)
             }

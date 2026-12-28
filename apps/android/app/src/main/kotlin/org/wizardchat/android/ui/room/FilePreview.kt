@@ -183,7 +183,9 @@ fun FilePreview(media: ChatEntry.MediaContent, kind: PreviewKind, onDismiss: () 
             }
             Box(Modifier.weight(1f).fillMaxWidth().navigationBarsPadding()) {
                 when (val current = state) {
-                    PreviewState.Loading -> Spinner(Modifier.align(Alignment.Center), color = theme.textMuted)
+                    PreviewState.Loading -> Box(Modifier.align(Alignment.Center)) {
+                        DownloadRing(media.source, theme.textMuted) { Spinner(color = theme.textMuted) }
+                    }
                     PreviewState.Failed -> Text(
                         tr("timeline.previewFailed"),
                         Modifier.align(Alignment.Center).padding(WZ.Space.space8),

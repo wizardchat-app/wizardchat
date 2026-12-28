@@ -567,6 +567,8 @@ export type ListDiff<T> =
  */
 export type LoadState = 'loading' | 'cached' | 'synced';
 
+export type MediaDownload = { url: string; percent: number };
+
 export type MediaInfo = {
   /**
    * Opaque media source (`{ url }` or `{ file }` for encrypted media)
@@ -2282,6 +2284,10 @@ export class WizardClient extends Remote {
    */
   media(source: MediaSource, width?: number | null, height?: number | null): Promise<Uint8Array> {
     return runtime.call('WizardClient.media', this, [source, width, height]) as Promise<Uint8Array>;
+  }
+
+  watchMediaDownloads(listener: (value: Array<MediaDownload>) => void): Subscription {
+    return runtime.watch('WizardClient.watchMediaDownloads', this, [listener], Subscription);
   }
 
   /**

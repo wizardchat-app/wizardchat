@@ -15,6 +15,7 @@ import {
 } from './entry';
 import { MediaSpoiler, type MediaCover } from './MediaSpoiler';
 import { AnimatedImage } from './AnimatedImage';
+import { DownloadOverlay } from '@/app/components/DownloadRing';
 import { MediaLightbox } from '@/app/components/MediaLightbox/MediaLightbox';
 import { useRoomMediaViewer } from './RoomMediaViewer';
 import * as css from '../Timeline.css';
@@ -117,6 +118,7 @@ function GalleryImage({
       ) : (
         <div className={css.galleryTileSkeleton} />
       )}
+      {!isCovered && <DownloadOverlay source={media?.source} />}
     </button>
   );
 }
@@ -198,6 +200,7 @@ export function MessageGallery({
         const covered = isTileCovered(i);
         return {
           src: covered ? null : (srcsRef.current[i]?.src ?? null),
+          source: media?.source,
           filename: (media ? mediaLabel(media) : 'image') || 'image',
           isSpoiler: covered,
           spoilerReason: spoiler.reason,

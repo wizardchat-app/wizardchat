@@ -415,6 +415,7 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
         subscriptions = emptyList()
         roomList?.stop()
         roomList = null
+        media?.close()
         media = null
         val client = client
         this.client = null

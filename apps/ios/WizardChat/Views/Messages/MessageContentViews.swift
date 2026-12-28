@@ -46,6 +46,33 @@ struct SlowUpload<Content: View>: View {
     }
 }
 
+struct DownloadRing<Fallback: View>: View {
+    let source: MediaSource
+    var size: CGFloat = WZ.SizeIcon.lg
+    let color: Color
+    @ViewBuilder let fallback: () -> Fallback
+    @Environment(\.mediaLoader) private var mediaLoader
+
+    var body: some View {
+        if let percent = mediaLoader?.downloadPercent(source) {
+            UploadRing(percent: percent, size: size, color: color)
+        } else {
+            fallback()
+        }
+    }
+}
+
+private struct RingDisc: View {
+    let percent: Int
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        UploadRing(percent: percent, color: theme.textOnAccent)
+            .padding(WZ.Space.space4)
+            .background(theme.overlay, in: Circle())
+    }
+}
+
 struct UploadOverlay: View {
     let upload: Int?
     var covered = false
@@ -55,9 +82,7 @@ struct UploadOverlay: View {
         SlowUpload(upload: upload) { percent in
             Color.clear
             if let percent {
-                UploadRing(percent: percent, color: theme.textOnAccent)
-                    .padding(WZ.Space.space4)
-                    .background(theme.overlay, in: Circle())
+                RingDisc(percent: percent)
                     .padding(WZ.Space.space3)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: covered ? .bottomLeading : .center)
             }
@@ -127,7 +152,13 @@ struct ImageMessageView: View {
                 MediaFailedView(failure: failure) { retry() }
             } else {
                 BlurhashPlaceholder(hash: hidden ? nil : media.blurhash)
-                ProgressView().tint(theme.textMuted)
+                SlowUpload(upload: mediaLoader?.downloadPercent(preview)) { percent in
+                    if let percent {
+                        RingDisc(percent: percent)
+                    } else {
+                        ProgressView().tint(theme.textMuted)
+                    }
+                }
             }
             if hidden {
                 Rectangle().fill(.thinMaterial)
@@ -148,7 +179,9 @@ struct ImageMessageView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     .allowsHitTesting(false)
             }
-            if hidden || image != nil { UploadOverlay(upload: entry?.upload, covered: hidden) }
+            if hidden || image != nil {
+                UploadOverlay(upload: entry?.upload ?? (hidden ? nil : mediaLoader?.downloadPercent(media.source)), covered: hidden)
+            }
         }
         .frame(width: displaySize.width, height: displaySize.height)
         .clipShape(RoundedRectangle(cornerRadius: isSticker ? 0 : 14, style: .continuous))
@@ -234,9 +267,9 @@ struct VideoMessageView: View {
                 Rectangle().fill(.thinMaterial)
                 SpoilerCover(reason: spoiler ?? "")
             } else if loading {
-                ProgressView().tint(theme.textOnAccent)
+                DownloadRing(source: media.source, color: theme.textOnAccent) { ProgressView().tint(theme.textOnAccent) }
             } else {
-                SlowUpload(upload: entry?.upload) { percent in
+                SlowUpload(upload: entry?.upload ?? mediaLoader?.downloadPercent(media.source)) { percent in
                     if let percent {
                         UploadRing(percent: percent, color: theme.textOnAccent)
                     } else {
@@ -331,6 +364,8 @@ struct FileMessageView: View {
                 SlowUpload(upload: upload) { percent in
                     if let percent {
                         UploadRing(percent: percent, color: theme.accent)
+                    } else if loading {
+                        DownloadRing(source: media.source, color: theme.accent) { ProgressView() }
                     } else {
                         Image("ph-file-regular")
                             .font(.system(size: WZ.SizeIcon.lg))
@@ -351,7 +386,6 @@ struct FileMessageView: View {
                     }
                 }
                 Spacer(minLength: 0)
-                if loading { ProgressView() }
         }
         .padding(WZ.Space.space4)
         .frame(maxWidth: WZ.Size.sidebar)
@@ -528,7 +562,11 @@ private struct AudioPlayerView: View {
                 SlowUpload(upload: upload) { percent in
                     if let percent, !playback.isPlaying {
                         UploadRing(percent: percent, size: WZ.SizeIcon.md, color: theme.textOnAccent)
-                    } else if playback.isLoading { ProgressView().tint(theme.textOnAccent) } else {
+                    } else if playback.isLoading {
+                        DownloadRing(source: media.source, size: WZ.SizeIcon.md, color: theme.textOnAccent) {
+                            ProgressView().tint(theme.textOnAccent)
+                        }
+                    } else {
                         Image(playback.isPlaying ? "ph-pause-fill" : "ph-play-fill")
                             .font(.system(size: WZ.SizeIcon.sm, weight: .bold))
                     }

@@ -138,7 +138,9 @@ private struct GalleryTile: View {
                     .font(.wizard(WZ.FontSize.xxl, .bold))
                     .foregroundStyle(theme.textOnAccent)
             }
-            if moreCount == 0 || hidden { UploadOverlay(upload: upload, covered: hidden) }
+            if moreCount == 0 || hidden {
+                UploadOverlay(upload: upload ?? (hidden ? nil : mediaLoader?.downloadPercent(media.source)), covered: hidden)
+            }
         }
         .clipped()
         .contentShape(Rectangle())
@@ -492,7 +494,7 @@ private struct DocRow: View {
             HStack(spacing: WZ.Space.space5) {
                 ZStack {
                     if loading {
-                        ProgressView()
+                        DownloadRing(source: media.source, color: theme.accent) { ProgressView() }
                     } else {
                         Image(icon)
                             .font(.system(size: WZ.SizeIcon.lg))

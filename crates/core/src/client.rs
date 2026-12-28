@@ -100,6 +100,7 @@ pub struct WizardClient {
     pub(crate) synced_settings: crate::synced_settings::SyncedSettingsState,
     pub(crate) synced_data: crate::synced_data::SyncedDataState,
     avatar_colors: Mutex<HashMap<String, Option<String>>>,
+    pub(crate) media_downloads: crate::media_downloads::MediaDownloads,
     pub(crate) role_tags: crate::role_tags::RoleTagsCache,
     pub(crate) thread_timelines: crate::timeline::ThreadTimelines,
     pub(crate) joined_here: crate::joining::JoinedHereState,
@@ -203,6 +204,7 @@ impl WizardClient {
             synced_settings: Default::default(),
             synced_data: Default::default(),
             avatar_colors: Mutex::new(HashMap::new()),
+            media_downloads: Default::default(),
             role_tags,
             thread_timelines: Default::default(),
             joined_here: Default::default(),
@@ -669,14 +671,14 @@ impl WizardClient {
 
     async fn download(&self, mut request: MediaRequestParameters) -> Result<Vec<u8>> {
         let media = self.client.media();
-        match media.get_media_content(&request, true).await {
+        match self.media_downloads.fetch(&media, &request).await {
             // Servers only make thumbnails of some image types, going by the uploaded type
             Err(error)
                 if matches!(request.format, MediaFormat::Thumbnail(_))
                     && has_no_thumbnail(&error) =>
             {
                 request.format = MediaFormat::File;
-                Ok(media.get_media_content(&request, true).await?)
+                Ok(self.media_downloads.fetch(&media, &request).await?)
             }
             result => Ok(result?),
         }

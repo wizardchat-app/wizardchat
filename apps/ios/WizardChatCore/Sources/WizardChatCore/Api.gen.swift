@@ -1227,6 +1227,16 @@ public enum LoadState: String, Codable, Hashable, Sendable, CaseIterable {
     case synced = "synced"
 }
 
+public struct MediaDownload: Codable, Hashable, Sendable {
+    public var url: String
+    public var percent: Int
+
+    public init(url: String, percent: Int) {
+        self.url = url
+        self.percent = percent
+    }
+}
+
 public struct MediaInfo: Codable, Hashable, Sendable {
     /// Opaque media source (`{ url }` or `{ file }` for encrypted media)
     public var source: JSONValue
@@ -4063,6 +4073,11 @@ public final class WizardClient: Remote, @unchecked Sendable {
     /// of unencrypted media is fetched instead of the full file.
     public func media(source: MediaSource, width: Int? = nil, height: Int? = nil) async throws -> Data {
         try await call("WizardClient.media", [.value(source), .value(width), .value(height)])
+    }
+
+    @discardableResult
+    public func watchMediaDownloads(listener: @escaping @Sendable ([MediaDownload]) -> Void) -> Subscription {
+        watch("WizardClient.watchMediaDownloads", [.listener([MediaDownload].self, listener)])
     }
 
     /// Bytes of a thumbnail for an `mxc://` URI, fetched with this account's credentials;

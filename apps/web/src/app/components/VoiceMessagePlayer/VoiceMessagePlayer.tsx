@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { PlayIcon, PauseIcon } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
+import type { MediaInfo } from '@wizardchat/core';
+import { DownloadRing } from '@/app/components/DownloadRing';
 import { vars } from '@/theme/vars.css';
 import { useAudioPlayback, type AudioSource } from '@/app/hooks/useAudioPlayback';
 import { Waveform } from '../Waveform/Waveform';
@@ -9,6 +11,7 @@ import { inlineRatio } from '@/i18n/direction';
 
 interface Props extends AudioSource {
   waveform?: number[];
+  source: MediaInfo['source'];
 }
 
 function normalizeWaveform(values: number[]): number[] {
@@ -50,7 +53,7 @@ async function extractWaveform(src: string, bars = 60): Promise<number[]> {
   return result;
 }
 
-export function VoiceMessagePlayer({ waveform: waveformProp, ...source }: Props) {
+export function VoiceMessagePlayer({ waveform: waveformProp, source, ...audio }: Props) {
   const { t } = useTranslation();
   const {
     src: loadedSrc,
@@ -60,12 +63,12 @@ export function VoiceMessagePlayer({ waveform: waveformProp, ...source }: Props)
     duration,
     toggle,
     seek,
-  } = useAudioPlayback(source);
+  } = useAudioPlayback(audio);
   const [waveformData, setWaveformData] = useState<number[]>(() =>
     waveformProp && waveformProp.length > 0 ? normalizeWaveform(waveformProp) : []
   );
   const progress = duration && duration > 0 ? currentTime / duration : 0;
-  const effectiveSrc = source.src ?? loadedSrc;
+  const effectiveSrc = audio.src ?? loadedSrc;
 
   useEffect(() => {
     if (waveformProp && waveformProp.length > 0) {
@@ -98,7 +101,13 @@ export function VoiceMessagePlayer({ waveform: waveformProp, ...source }: Props)
         aria-busy={loading}
         aria-label={playing ? t('common.pause') : t('common.play')}
       >
-        {playing ? <PauseIcon size={16} weight="fill" /> : <PlayIcon size={16} weight="fill" />}
+        {playing ? (
+          <PauseIcon size={16} weight="fill" />
+        ) : (
+          <DownloadRing source={source}>
+            <PlayIcon size={16} weight="fill" />
+          </DownloadRing>
+        )}
       </button>
 
       <div className={css.waveformWrap} onClick={handleWaveformClick}>

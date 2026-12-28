@@ -8,6 +8,7 @@ import {
   MusicNoteIcon,
 } from '@phosphor-icons/react';
 import type { MediaInfo } from '@wizardchat/core';
+import { DownloadRing } from '@/app/components/DownloadRing';
 import { Tooltip } from '@/app/components/Tooltip';
 import { formatFileSize } from '@/util/format';
 import { useContextMenuTrigger } from '@/app/hooks/useContextMenuTrigger';
@@ -62,7 +63,9 @@ export function FileCard({
   return (
     <div className={className} {...(extraActions && menu)}>
       <span className={css.fileIcon}>
-        <TypeIcon size={20} />
+        <DownloadRing source={media.source}>
+          <TypeIcon size={20} />
+        </DownloadRing>
       </span>
       <span className={css.fileInfo}>
         <Tooltip content={filename} multiline>
@@ -82,6 +85,7 @@ export function FileCard({
           load={requestFullRes}
           filename={filename}
           kind={kind}
+          source={media.source}
           onClose={() => setPreviewOpen(false)}
         />
       )}
