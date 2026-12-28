@@ -177,7 +177,7 @@ import org.wizardchat.android.ui.avatarId
 import org.wizardchat.android.ui.readsAgainstLayout
 import org.wizardchat.android.ui.PhWeight
 import org.wizardchat.android.ui.Spinner
-import org.wizardchat.android.ui.WizardMenu
+import org.wizardchat.android.ui.WizardActionSheet
 import org.wizardchat.android.ui.WizardTextField
 import org.wizardchat.android.ui.composer.ComposerOverlay
 import org.wizardchat.android.ui.composer.ComposerSuggestions
@@ -931,18 +931,15 @@ private fun RoomTopBar(
                 "chat-dots", tr("timeline.threads"), onShowThreads, tint = theme.textPrimary,
                 badge = if (threadsUnread.unread) ({ UnreadDot(threadsUnread.mention) }) else null,
             )
-            Box {
-                var callMenu by remember { mutableStateOf(false) }
-                BarButton("phone", tr("call.startCall"), { callMenu = true }, enabled = !inCall)
-                WizardMenu(
-                    callMenu,
-                    { callMenu = false },
-                    listOf(
-                        MenuItem(tr("timeline.voiceCall"), "phone") { onCall(false) },
-                        MenuItem(tr("timeline.videoCall"), "video-camera") { onCall(true) },
-                    ),
-                )
-            }
+            var callMenu by remember { mutableStateOf(false) }
+            BarButton("phone", tr("call.startCall"), { callMenu = true }, enabled = !inCall)
+            if (callMenu) WizardActionSheet(
+                { callMenu = false },
+                listOf(
+                    MenuItem(tr("timeline.voiceCall"), "phone") { onCall(false) },
+                    MenuItem(tr("timeline.videoCall"), "video-camera") { onCall(true) },
+                ),
+            )
         }
     }
 }

@@ -57,6 +57,7 @@ import type { ReplyTarget } from './sendMessageContent';
 import { DEFAULT_KEYBINDS, keybindsAtom, pushToTalkEnabledAtom } from '@/app/store/atoms';
 import { isInCallAtom } from '@/app/store/atoms/call';
 import { matchesComboDown, parseCombo } from '@/app/features/keyboardShortcuts/keyCombo';
+import { useRoom } from '@/app/data';
 import { IS_MAC } from '@/app/util/platform';
 import * as css from '../Composer.css';
 import { isRtl } from '@/i18n/direction';
@@ -101,6 +102,7 @@ export function Composer({
     () => ({ roomId, threadId: threadId ?? null, getTimeline }),
     [roomId, threadId, getTimeline]
   );
+  const roomName = useRoom(roomId)?.name ?? '';
   const editState = useAtomValue(editMessageAtom);
   const editComposerEmojiInserter = useAtomValue(editComposerEmojiInserterAtom);
   const editingInThisRoom = editState?.roomId === roomId && editComposerEmojiInserter != null;
@@ -495,7 +497,11 @@ export function Composer({
                 onKeyDown={handleEditorKeyDown}
                 onSelectionChange={updateToolbar}
                 onPaste={handlePaste}
-                placeholder={t('composer.typeMessage')}
+                placeholder={
+                  threadId
+                    ? t('timeline.replyInThread')
+                    : t('composer.messageRoom', { displayName: roomName })
+                }
                 className={css.richEditor}
                 client={client}
                 ariaLabel={t('composer.messageInput')}

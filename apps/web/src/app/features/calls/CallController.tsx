@@ -93,6 +93,16 @@ export function CallController() {
     sessionRef.current = session;
   }, [session]);
 
+  useEffect(() => {
+    const unsubscribes = [
+      store.sub(callServerOverrideAtom, () => {}),
+      store.sub(callDevicesAtom, () => {}),
+      store.sub(callVolumesAtom, () => {}),
+      store.sub(callUserAudioAtom, () => {}),
+    ];
+    return () => unsubscribes.forEach((unsubscribe) => unsubscribe());
+  }, [store]);
+
   const resetUi = useCallback(() => {
     setUi((prev) => ({ ...prev, ...IDLE_UI }));
     setPanel(null);

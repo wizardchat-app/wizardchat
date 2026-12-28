@@ -508,6 +508,9 @@ struct VoiceRoomSheet: View {
         .onAppear {
             if roomList.room(id: roomId)?.callParticipants.isEmpty == false { detent = .medium }
         }
+        .onChange(of: calls.state, initial: true) { _, state in
+            if case .failed = state, detent == Self.compact { detent = .medium }
+        }
         .presentationDragIndicator(.visible)
         .presentationBackground(theme.bgSecondary)
         .sheet(isPresented: $showCallServer) { CallServerSheet() }
@@ -554,7 +557,6 @@ struct VoiceRoomSheet: View {
                         .padding(.vertical, WZ.Space.space2)
                         .background(theme.fill, in: RoundedRectangle(cornerRadius: WZ.Radius.xl, style: .continuous))
                     }
-                    notices(room)
                 }
                 .padding(.horizontal, WZ.Space.space8)
                 .padding(.vertical, WZ.Space.space6)
@@ -562,6 +564,9 @@ struct VoiceRoomSheet: View {
                 .frame(maxWidth: .infinity)
             }
             .scrollBounceBehavior(.basedOnSize)
+            notices(room)
+                .padding(.horizontal, WZ.Space.space8)
+                .padding(.bottom, WZ.Space.space6)
             footer(room)
         }
     }
