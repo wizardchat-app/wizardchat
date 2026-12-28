@@ -112,6 +112,49 @@ function ParticipantRow({
   );
 }
 
+export function ParticipantAvatar({
+  participant: p,
+  roomId,
+  size,
+  className,
+}: {
+  participant: Pick<VoiceParticipant, 'userId' | 'name' | 'mxcAvatar'>;
+  roomId?: string;
+  size: 'xs' | 'sm';
+  className: string;
+}) {
+  const client = getMatrixClientOrNull();
+  const setProfile = useSetAtom(userProfileAtom);
+
+  return (
+    <Tooltip content={p.name}>
+      <button
+        type="button"
+        className={className}
+        aria-label={p.name}
+        onClick={(e) => {
+          if (!p.userId) return;
+          const rect = e.currentTarget.getBoundingClientRect();
+          setProfile({
+            userId: p.userId,
+            roomId,
+            anchorRect: { top: rect.top, left: rect.left, width: rect.width, height: rect.height },
+          });
+        }}
+      >
+        <Avatar
+          name={p.name}
+          id={p.userId}
+          mxcUrl={p.mxcAvatar}
+          client={client ?? undefined}
+          size={size}
+          placeholder="logo"
+        />
+      </button>
+    </Tooltip>
+  );
+}
+
 const COMPACT_VISIBLE = 6;
 
 function CompactParticipants({
@@ -122,44 +165,19 @@ function CompactParticipants({
   roomId?: string;
 }) {
   const { t } = useTranslation();
-  const client = getMatrixClientOrNull();
-  const setProfile = useSetAtom(userProfileAtom);
   const visible = participants.slice(0, COMPACT_VISIBLE);
   const rest = participants.length - visible.length;
 
   return (
     <div className={css.compactWrap}>
       {visible.map((p) => (
-        <Tooltip key={p.userId ?? p.name} content={p.name}>
-          <button
-            type="button"
-            className={p.speaking ? css.compactAvatarSpeaking : css.compactAvatar}
-            aria-label={p.name}
-            onClick={(e) => {
-              if (!p.userId) return;
-              const rect = e.currentTarget.getBoundingClientRect();
-              setProfile({
-                userId: p.userId,
-                roomId,
-                anchorRect: {
-                  top: rect.top,
-                  left: rect.left,
-                  width: rect.width,
-                  height: rect.height,
-                },
-              });
-            }}
-          >
-            <Avatar
-              name={p.name}
-              id={p.userId}
-              mxcUrl={p.mxcAvatar}
-              client={client ?? undefined}
-              size="xs"
-              placeholder="logo"
-            />
-          </button>
-        </Tooltip>
+        <ParticipantAvatar
+          key={p.userId ?? p.name}
+          participant={p}
+          roomId={roomId}
+          size="xs"
+          className={p.speaking ? css.compactAvatarSpeaking : css.compactAvatar}
+        />
       ))}
       {rest > 0 && (
         <span className={css.compactMore} aria-label={t('nav.morePeople', { count: rest })}>

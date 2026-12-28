@@ -1598,6 +1598,8 @@
       "showSpaceAvatars": "Space-Avatare anzeigen",
       "showPresenceDots": "Status-Punkte anzeigen",
       "showPresenceDotsNote": "Online-, Abwesend- und Offline-Punkte an Avataren, auch an deinem.",
+      "showCallUsers": "Personen im Anruf anzeigen",
+      "showCallUsersNote": "Ihre Avatare erscheinen unten im Anrufbereich, mit einem Ring.",
       "themeMode": "Modus",
       "themeModeSystem": "System",
       "themeModeLight": "Hell",

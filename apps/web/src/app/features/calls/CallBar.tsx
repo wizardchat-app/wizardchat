@@ -9,10 +9,12 @@ import {
 } from '@phosphor-icons/react';
 import { Tooltip } from '@/app/components/Tooltip';
 import { callUiAtom, callActionsAtom } from '@/app/store/atoms/call';
+import { showCallUsersAtom } from '@/app/store/atoms/settings';
 import { useRoom } from '@/app/data';
 import { useReturnToCall } from './useReturnToCall';
 import { useCallTileVisible } from './useCallParticipants';
 import { useCallSnapshot } from './stage/useCallSnapshot';
+import { CallUsers } from './CallUsers';
 import { NowPlayingPill } from './watchTogether/NowPlayingPill';
 import * as css from './CallBar.css';
 
@@ -21,6 +23,7 @@ export function CallBar() {
   const ui = useAtomValue(callUiAtom);
   const actions = useAtomValue(callActionsAtom);
   const returnToCall = useReturnToCall();
+  const showCallUsers = useAtomValue(showCallUsersAtom);
 
   const roomId = ui.roomId;
   const room = useRoom(roomId);
@@ -94,6 +97,7 @@ export function CallBar() {
           </Tooltip>
         </div>
       </div>
+      {showCallUsers && <CallUsers />}
     </div>
   );
 }

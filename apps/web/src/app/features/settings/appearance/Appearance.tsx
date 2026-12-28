@@ -15,6 +15,7 @@ import {
   showLastMessageAtom,
   mergeHomeAndDmsAtom,
   showPresenceDotsAtom,
+  showCallUsersAtom,
   roleColorsAtom,
   groupImagesAtom,
   largeEmojiAtom,
@@ -240,6 +241,7 @@ export function Appearance() {
   const [showLastMessage, setShowLastMessage] = useAtom(showLastMessageAtom);
   const [mergeHomeAndDms, setMergeHomeAndDms] = useAtom(mergeHomeAndDmsAtom);
   const [showPresenceDots, setShowPresenceDots] = useAtom(showPresenceDotsAtom);
+  const [showCallUsers, setShowCallUsers] = useAtom(showCallUsersAtom);
   const [roleColors, setRoleColors] = useAtom(roleColorsAtom);
   const [groupImages, setGroupImages] = useAtom(groupImagesAtom);
   const [largeEmoji, setLargeEmoji] = useAtom(largeEmojiAtom);
@@ -453,6 +455,12 @@ export function Appearance() {
           description={t('settings.appearance.showPresenceDotsNote')}
           checked={showPresenceDots}
           onChange={setShowPresenceDots}
+        />
+        <ToggleRow
+          label={t('settings.appearance.showCallUsers')}
+          description={t('settings.appearance.showCallUsersNote')}
+          checked={showCallUsers}
+          onChange={setShowCallUsers}
         />
       </div>
     </div>
