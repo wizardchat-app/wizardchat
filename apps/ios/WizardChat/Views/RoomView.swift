@@ -97,6 +97,8 @@ struct RoomView: View {
     @State private var lineOnScreen = false
     @State private var callBarHeight: CGFloat = 0
     @State private var jumping = false
+    @State private var threadJump: String?
+    @Environment(\.dismiss) private var dismiss
     @State private var expandedMemberGroups: Set<String> = []
     @State private var audioPlaybacks = AudioPlaybacks()
 
@@ -189,6 +191,18 @@ struct RoomView: View {
                             await jump(to: focus.eventId, proxy)
                             jumping = false
                             if isAtBottom, !timeline.isLive { loadNewer() }
+                        }
+                    }
+                    .onChange(of: threadJump) { _, eventId in
+                        guard let eventId else { return }
+                        threadJump = nil
+                        Task {
+                            if await timeline.isOutsideThread(eventId: eventId) {
+                                dismiss()
+                                notifier.eventToFocus = (room.id, eventId)
+                            } else {
+                                await jump(to: eventId, proxy)
+                            }
                         }
                     }
                     .onChange(of: timeline.entries.isEmpty, initial: true) { _, isEmpty in
@@ -510,6 +524,7 @@ struct RoomView: View {
             endPoll: { entry in Task { await timeline.endPoll(entry) } },
             roomId: room.id,
             openProfile: { profileUserId = $0 },
+            jump: { if threadRoot == nil { notifier.eventToFocus = (room.id, $0) } else { threadJump = $0 } },
             openRoomLink: { link in
                 Task {
                     RoomLinks.open(link, roomList: session.roomList, opener: roomOpener, preview: roomPreview,
@@ -1234,7 +1249,6 @@ struct MessageRow: View {
     var roomId: String?
     var sampleRole: MemberRole?
     @EnvironmentObject private var prefs: AppPreferences
-    @EnvironmentObject private var notifier: MessageNotifier
     @EnvironmentObject private var roles: RoleStore
     @Environment(\.theme) private var theme
     @Environment(\.mediaLoader) private var mediaLoader
@@ -1322,7 +1336,7 @@ struct MessageRow: View {
                             .contentShape(Rectangle())
                             .onTapGesture {
                                 guard let actions, !quote.eventId.isEmpty else { return }
-                                notifier.eventToFocus = (actions.roomId, quote.eventId)
+                                actions.jump(quote.eventId)
                             }
                     }
                     HStack(alignment: .bottom, spacing: WZ.Space.space3) {
@@ -1873,6 +1887,7 @@ struct MessageActions {
     let endPoll: (ChatEntry) -> Void
     let roomId: String
     let openProfile: (String) -> Void
+    let jump: (String) -> Void
     var openRoomLink: (String) -> Void = { _ in }
     var roomName: (_ link: String, _ text: String) -> String? = { _, _ in nil }
     var pinnedIds: Set<String> = []

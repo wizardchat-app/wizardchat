@@ -710,15 +710,15 @@ export const Message = memo(function Message({
     });
   }, [inReplyTo, replyTarget, myId]);
 
-  const unavailableReplyId =
-    inReplyTo?.state === 'unavailable' && !replyTarget ? inReplyTo.eventId : null;
+  const incompleteReplyId =
+    inReplyTo?.state === 'unavailable' && !replyTarget ? event.eventId : null;
   const requestedReplyRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!unavailableReplyId || !timeline) return;
-    if (requestedReplyRef.current === unavailableReplyId) return;
-    requestedReplyRef.current = unavailableReplyId;
-    timeline.loadReplyDetails(unavailableReplyId).catch(() => {});
-  }, [unavailableReplyId, timeline]);
+    if (!incompleteReplyId || !timeline) return;
+    if (requestedReplyRef.current === incompleteReplyId) return;
+    requestedReplyRef.current = incompleteReplyId;
+    timeline.loadReplyDetails(incompleteReplyId).catch(() => {});
+  }, [incompleteReplyId, timeline]);
 
   const handleQuickReact = useCallback(
     (e: React.MouseEvent<HTMLButtonElement>) => {

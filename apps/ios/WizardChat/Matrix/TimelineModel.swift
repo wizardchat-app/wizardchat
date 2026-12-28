@@ -433,6 +433,11 @@ final class TimelineModel: ObservableObject {
         return false
     }
 
+    func isOutsideThread(eventId: String) async -> Bool {
+        guard entry(eventId: eventId) == nil else { return false }
+        return (try? await timeline?.showEvent(eventId: eventId)) == false
+    }
+
     private func loadUntil(eventId: String, maxPages: Int = 3) async -> Bool {
         for _ in 0..<maxPages {
             if entries.contains(where: { $0.eventId == eventId || $0.galleryItems.contains { $0.eventId == eventId } }) {

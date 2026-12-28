@@ -14,6 +14,7 @@ import { ArrowLeftIcon } from '@/app/components/icons/directional';
 import { Tooltip } from '@/app/components/Tooltip';
 import { formatUserId } from '@/util/matrix';
 import { useToast } from '@/app/hooks/useToast';
+import { scrollBehavior } from '@/app/hooks/useReducedMotion';
 import { useConfirm } from '@/app/hooks/useConfirm';
 import { getErrorMessage } from '@/util/error';
 import { useMembers, useTimeline } from '@/app/data';
@@ -54,6 +55,7 @@ import { useUsernameColor } from '@/app/hooks/useUsernameColor';
 const WINDOW = 40;
 const LOAD_OLDER_MARGIN = 400;
 const MAX_EMPTY_REFILLS = 5;
+const FLASH_MS = 1600;
 
 type EventEntry = Extract<TimelineEntry, { kind: 'event' }>;
 
@@ -64,6 +66,7 @@ interface ThreadPanelProps {
   roomId: string;
   rootEventId: string;
   className?: string;
+  onJumpToRoomEvent: (eventId: string) => void;
   onClose: () => void;
   onBack?: () => void;
 }
@@ -73,6 +76,7 @@ export function ThreadPanel({
   roomId,
   rootEventId,
   className,
+  onJumpToRoomEvent,
   onClose,
   onBack,
 }: ThreadPanelProps) {
@@ -294,22 +298,28 @@ export function ThreadPanel({
   const stickToBottomRef = useRef(true);
   const keepFromBottomRef = useRef<number | null>(null);
   const emptyRefillsRef = useRef({ length: 0, count: 0 });
+  const [jump, setJump] = useState<{ eventId: string; smooth: boolean } | null>(null);
+  const [flashEventId, setFlashEventId] = useState<string | null>(null);
+  const heldAtRootRef = useRef(false);
 
   const showOlder = useCallback(() => {
     const el = replyListRef.current;
-    if (!el) return;
+    if (!el || jump || flashEventId) return;
     if (hiddenOlder === 0 && (atStart || loading)) return;
     if (hiddenOlder > 0) {
       keepFromBottomRef.current = el.scrollHeight - el.scrollTop;
       setFirstShown(itemKeyOf(allItems[Math.max(start - WINDOW, minStart)]));
     }
     if (hiddenOlder < WINDOW && !atStart && !loading) void loadOlder();
-  }, [hiddenOlder, atStart, loading, loadOlder, allItems, start, minStart]);
+  }, [jump, flashEventId, hiddenOlder, atStart, loading, loadOlder, allItems, start, minStart]);
 
   useEffect(() => {
     stickToBottomRef.current = true;
     keepFromBottomRef.current = null;
     emptyRefillsRef.current = { length: 0, count: 0 };
+    heldAtRootRef.current = false;
+    setJump(null);
+    setFlashEventId(null);
   }, [roomId, rootEventId]);
 
   useLayoutEffect(() => {
@@ -323,9 +333,56 @@ export function ThreadPanel({
     }
   }, [items, loaded]);
 
+  const timelineRef = useRef(timeline);
+  timelineRef.current = timeline;
+  const handleJumpToEvent = useCallback(
+    async (eventId: string) => {
+      if (allItems.some((item) => item.event.eventId === eventId)) {
+        setJump({ eventId, smooth: true });
+        return;
+      }
+      if (!timeline) return;
+      const inThread = await timeline.showEvent(eventId).catch(() => null);
+      if (timelineRef.current !== timeline) return;
+      if (inThread) {
+        setJump({ eventId, smooth: false });
+      } else if (inThread === false) {
+        setExpanded(false);
+        onJumpToRoomEvent(eventId);
+      } else {
+        toast.error(t('timeline.messageNotFound'));
+      }
+    },
+    [allItems, timeline, setExpanded, onJumpToRoomEvent, toast, t]
+  );
+
+  useLayoutEffect(() => {
+    if (!jump) return;
+    const index = allItems.findIndex((item) => item.event.eventId === jump.eventId);
+    if (index < 0) return;
+    if (index >= minStart && index < start) {
+      setFirstShown(itemKeyOf(allItems[Math.max(index - WINDOW / 2, minStart)]));
+      setJump({ ...jump, smooth: false });
+      return;
+    }
+    stickToBottomRef.current = false;
+    heldAtRootRef.current = jump.eventId === rootId;
+    replyListRef.current
+      ?.querySelector(`[data-event-id="${CSS.escape(jump.eventId)}"]`)
+      ?.scrollIntoView({ behavior: jump.smooth ? scrollBehavior() : 'instant', block: 'center' });
+    setFlashEventId(jump.eventId);
+    setJump(null);
+  }, [jump, allItems, minStart, start, rootId]);
+
+  useEffect(() => {
+    if (!flashEventId) return;
+    const timer = setTimeout(() => setFlashEventId(null), FLASH_MS);
+    return () => clearTimeout(timer);
+  }, [flashEventId]);
+
   useEffect(() => {
     const el = replyListRef.current;
-    if (!el || !loaded || loading || !olderMissing) return;
+    if (!el || !loaded || loading || !olderMissing || heldAtRootRef.current) return;
     const refills = emptyRefillsRef.current;
     refills.count = allItems.length > refills.length ? 0 : refills.count + 1;
     refills.length = allItems.length;
@@ -337,11 +394,13 @@ export function ThreadPanel({
     const el = replyListRef.current;
     if (!el) return;
     stickToBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+    if (flashEventId) return;
+    heldAtRootRef.current = false;
     if (el.scrollTop < LOAD_OLDER_MARGIN) {
       emptyRefillsRef.current.count = 0;
       showOlder();
     }
-  }, [showOlder]);
+  }, [flashEventId, showOlder]);
 
   return (
     <aside
@@ -456,7 +515,7 @@ export function ThreadPanel({
             {items.map((item) => {
               const eventId = item.event.eventId ?? item.event.itemKey;
               return (
-                <div key={eventId}>
+                <div key={eventId} data-event-id={eventId}>
                   {item.showDateSep && <div className={css.dateSeparator}>{item.dateSepLabel}</div>}
                   {olderMissing && rootFirst && item === items[1] && (
                     <SkeletonRow width1="45%" width2="65%" />
@@ -495,6 +554,8 @@ export function ThreadPanel({
                     onResend={handleResend}
                     onCancel={handleCancel}
                     hideThreadBadge
+                    isFlashing={flashEventId === eventId}
+                    onJumpToEvent={handleJumpToEvent}
                     isHovered={hoveredEventId === eventId}
                     onHover={handleHover}
                   />

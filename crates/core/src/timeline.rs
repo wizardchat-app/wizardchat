@@ -1178,6 +1178,56 @@ pub(crate) async fn build_timeline(
         .await?)
 }
 
+// SDK workaround: at the start of a room or thread, the SDK (0.21) loads it all again and mixes up the
+// order when a second gap is left and a page only has own messages
+async fn is_fully_loaded(room: &matrix_sdk::Room, thread_root: Option<&EventId>) -> bool {
+    use matrix_sdk::{
+        cross_process_lock::MappedCrossProcessLockState::{Clean, Dirty},
+        linked_chunk::{ChunkContent, LinkedChunkId},
+    };
+    let is_first = |event: &matrix_sdk::deserialized_responses::TimelineEvent| match thread_root {
+        Some(root) => event.event_id() == Some(root),
+        None => event
+            .raw()
+            .get_field::<String>("type")
+            .is_ok_and(|kind| kind.as_deref() == Some("m.room.create")),
+    };
+    let loaded = match thread_root {
+        Some(root) => crate::deleted_replies::stored_events(room, root).await.ok(),
+        None => match crate::rooms::room_event_cache(room).await {
+            Ok((cache, _handles)) => cache.events().await.ok(),
+            Err(_) => None,
+        },
+    };
+    if !loaded.is_some_and(|events| events.first().is_some_and(is_first)) {
+        return false;
+    }
+    let client = room.client();
+    let Ok(Clean(store) | Dirty(store)) = client.event_cache_store().lock().await else {
+        return false;
+    };
+    let id = match thread_root {
+        Some(root) => LinkedChunkId::Thread(room.room_id(), root),
+        None => LinkedChunkId::Room(room.room_id()),
+    };
+    let Ok(chunks) = store.load_all_chunks(id).await else {
+        return false;
+    };
+    // An order mixed up earlier has messages before the first one; loading on repairs it
+    let mut chunk = chunks.iter().find(|chunk| chunk.previous.is_none());
+    while let Some(current) = chunk {
+        if let ChunkContent::Items(events) = &current.content {
+            if let Some(event) = events.first() {
+                return is_first(event);
+            }
+        }
+        chunk = chunks
+            .iter()
+            .find(|chunk| chunk.previous == Some(current.identifier));
+    }
+    false
+}
+
 async fn seed_thread_info(room: &matrix_sdk::Room, root: &EventId) {
     use matrix_sdk::cross_process_lock::MappedCrossProcessLockState::{Clean, Dirty};
     let client = room.client();
@@ -1651,10 +1701,14 @@ impl RoomTimeline {
         Ok(first.and_then(|start| start.event_id))
     }
 
+    /// `false` if the event isn't part of this timeline.
     pub async fn show_event(&self, event_id: &str) -> Result<bool> {
         let event_id = parse_event_id(event_id)?;
         if has_event(&*self.shown().await, &event_id).await {
             return Ok(true);
+        }
+        if let Some(root) = &self.thread_root {
+            return self.show_in_thread(root, &event_id).await;
         }
         if has_event(&*self.timeline.get().await, &event_id).await {
             self.go_live();
@@ -1667,6 +1721,26 @@ impl RoomTimeline {
             self.focused.send_replace(Some(Arc::new(focused)));
         }
         Ok(found)
+    }
+
+    async fn show_in_thread(&self, root: &EventId, event_id: &EventId) -> Result<bool> {
+        if event_id != root {
+            let room = self.timeline.room();
+            let event = room.load_or_fetch_event(event_id, None).await?;
+            let event_root = matrix_sdk::serde_helpers::extract_thread_root(event.raw());
+            if event_root.as_deref() != Some(root) {
+                return Ok(false);
+            }
+        }
+        loop {
+            let at_start = self.paginate_back(THREAD_PAGE).await?;
+            if has_event(&*self.shown().await, event_id).await {
+                return Ok(true);
+            }
+            if at_start {
+                return Err(Error::Sdk("the thread doesn't show this event".into()));
+            }
+        }
     }
 
     async fn stream(
@@ -1887,8 +1961,20 @@ impl RoomTimeline {
             (MAIN_ROUNDS, MAX_MAIN_BATCH.max(events))
         };
         let mut batch = events.max(1);
+        let live = !self.around_event && self.focused.borrow().is_none();
         let timeline = self.shown().await;
         for _ in 0..rounds {
+            if live && is_fully_loaded(timeline.room(), self.thread_root.as_deref()).await {
+                let loaded = timeline.items().await.len();
+                let hidden = loaded.saturating_sub(timeline.subscribe().await.0.len());
+                if hidden == 0 || self.thread_root.is_some() {
+                    return Ok(true);
+                }
+                let revealed = hidden.min(batch.into()) as u16;
+                timeline.paginate_backwards(revealed).await?;
+                batch = batch.saturating_mul(2).min(max_batch);
+                continue;
+            }
             if timeline.paginate_backwards(batch).await? {
                 return Ok(true);
             }

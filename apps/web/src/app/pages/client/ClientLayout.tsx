@@ -409,7 +409,7 @@ export function ClientLayout() {
   const callRoomId = useAtomValue(callRoomIdAtom);
   const callView = useAtomValue(callEffectiveViewAtom);
   const setPendingJump = useSetAtom(pendingEventJumpAtom);
-  const jumpFromMediaPanel = useCallback(
+  const jumpToRoomEvent = useCallback(
     (eventId: string) => {
       if (!currentRoomId) return;
       setPendingJump({ roomId: currentRoomId, eventId });
@@ -581,7 +581,7 @@ export function ClientLayout() {
                 client={client}
                 roomId={currentRoom.id}
                 className={sidePanelCss.sidePanelOpen}
-                onJumpToEvent={jumpFromMediaPanel}
+                onJumpToEvent={jumpToRoomEvent}
                 onClose={() => setMediaPanelOpen(false)}
               />
             )}
@@ -605,6 +605,7 @@ export function ClientLayout() {
                     roomId={currentRoomId}
                     rootEventId={threadsPanelView.rootEventId}
                     className={threadsClosing ? undefined : threadPanelCss.threadPanelOpen}
+                    onJumpToRoomEvent={jumpToRoomEvent}
                     onClose={closeThreads}
                     onBack={() => setThreadsPanelView({ type: 'list' })}
                   />

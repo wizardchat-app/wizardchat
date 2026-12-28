@@ -450,6 +450,11 @@ class TimelineModel(
         return false
     }
 
+    suspend fun isOutsideThread(eventId: String): Boolean {
+        if (entries.any { it.shows(eventId) }) return false
+        return runCatching { timeline?.showEvent(eventId) }.getOrNull() == false
+    }
+
     private suspend fun loadUntil(eventId: String, maxPages: Int = 3): Boolean {
         repeat(maxPages) {
             if (entries.any { e -> e.eventId == eventId || e.galleryItems.any { it.eventId == eventId } }) return true

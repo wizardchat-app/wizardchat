@@ -234,6 +234,7 @@ class MessageActions(
     val endPoll: (ChatEntry) -> Unit,
     val roomId: String,
     val openProfile: (String) -> Unit,
+    val jump: (String) -> Unit,
     val openRoomLink: ((String) -> Unit)? = null,
     val pinnedIds: Set<String> = emptySet(),
     val canPin: Boolean = false,
@@ -595,6 +596,20 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
         endPoll = { entry -> scope.launch { timeline.endPoll(entry) } },
         roomId = room.id,
         openProfile = { profileUserId = it },
+        jump = { eventId ->
+            if (threadRoot == null) {
+                notifier.eventToFocus = room.id to eventId
+            } else {
+                scope.launch {
+                    if (timeline.isOutsideThread(eventId)) {
+                        onBack()
+                        notifier.eventToFocus = room.id to eventId
+                    } else {
+                        jump(eventId)
+                    }
+                }
+            }
+        },
         openRoomLink = { url -> RoomLinks.open(url, session.roomList, navigator, room.id) },
         pinnedIds = timeline.pinnedIds,
         canPin = canPin,
@@ -1542,7 +1557,7 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
                         }
                         entry.replyTo?.let { quote ->
                             val jump = if (actions != null && quote.eventId.isNotEmpty()) {
-                                Modifier.messageTap { MessageNotifier.shared.eventToFocus = actions.roomId to quote.eventId }
+                                Modifier.messageTap { actions.jump(quote.eventId) }
                             } else {
                                 Modifier
                             }

@@ -114,6 +114,172 @@ fn labels(entries: &[TimelineEntry]) -> Vec<&str> {
         .collect()
 }
 
+async fn check_showing_events_in_threads(
+    alice: &wizardchat_core::WizardClient,
+    bob: &wizardchat_core::WizardClient,
+) -> Result<(), BoxError> {
+    let room_id = alice
+        .create_room_with(CreateRoomOptions {
+            name: "Jumping in threads".into(),
+            is_public: true,
+            ..Default::default()
+        })
+        .await?;
+    let main = alice.timeline(&room_id).await?;
+    let mut ids = Vec::new();
+    for text in ["outside", "root"] {
+        main.send_text(text, None).await?;
+        let id = wait_for(&main, text, |entries| {
+            let mut texts = entries.iter().filter_map(text_of);
+            texts.find(|(_, _, b)| *b == text).map(|t| t.0.to_owned())
+        })
+        .await?;
+        ids.push(id);
+    }
+    let [outside, root] = &ids[..] else {
+        unreachable!()
+    };
+    let kind = TimelineKind::Thread {
+        root_event_id: root.clone(),
+    };
+    let thread = alice.timeline_of(&room_id, kind.clone()).await?;
+    let mut first = None;
+    for number in 0..80 {
+        let text = format!("reply {number}");
+        thread.send_text(&text, None).await?;
+        let id = wait_for(&thread, &text, |entries| {
+            let mut texts = entries.iter().filter_map(text_of);
+            texts.find(|(_, _, b)| *b == text).map(|t| t.0.to_owned())
+        })
+        .await?;
+        first.get_or_insert(id);
+    }
+    let first = first.ok_or("no reply was sent")?;
+
+    bob.join(&room_id, &[]).await?;
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    let thread = bob.timeline_of(&room_id, kind).await?;
+    thread.paginate_back(10).await?;
+    let is_loaded = |entries: &[TimelineEntry], id: &str| {
+        let mut texts = entries.iter().filter_map(text_of);
+        texts.any(|(event_id, _, _)| event_id == id)
+    };
+    let loaded = wait_for(&thread, "the newest replies", |entries| {
+        (!entries.is_empty()).then(|| is_loaded(entries, &first))
+    })
+    .await?;
+    assert!(!loaded, "the whole thread was loaded at once");
+    assert!(!thread.show_event(outside).await?);
+    assert!(thread.show_event("$missing").await.is_err());
+    for id in [&first, root] {
+        assert!(thread.show_event(id).await?);
+        wait_for(&thread, "the event", |entries| {
+            is_loaded(entries, id).then_some(())
+        })
+        .await?;
+    }
+    println!("threads load up to a reply or their root, and tell which events are elsewhere");
+    Ok(())
+}
+
+/// Loads everything, failing if the messages "<prefix><number>" are ever shown out of order
+async fn load_in_order(
+    timeline: &RoomTimeline,
+    prefix: &str,
+    count: usize,
+) -> Result<(), BoxError> {
+    let mut entries: Vec<TimelineEntry> = Vec::new();
+    let mut shown: Vec<usize> = Vec::new();
+    let watch = timeline.watch(|diffs| {
+        for diff in diffs {
+            diff.apply(&mut entries);
+        }
+        shown = entries
+            .iter()
+            .filter_map(text_of)
+            .filter_map(|(_, _, body)| body.strip_prefix(prefix)?.parse().ok())
+            .collect();
+        assert!(
+            shown.windows(2).all(|pair| pair[0] + 1 == pair[1]),
+            "there are gaps: {shown:?}"
+        );
+    });
+    let load = async {
+        while !timeline.paginate_back(30).await? {}
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        Ok::<_, BoxError>(())
+    };
+    tokio::select! {
+        _ = watch => return Err("stream ended while loading".into()),
+        loaded = load => loaded?,
+    }
+    assert_eq!(shown, (0..count).collect::<Vec<_>>());
+    Ok(())
+}
+
+async fn send_numbered(
+    timeline: &RoomTimeline,
+    prefix: &str,
+    count: usize,
+) -> Result<(), BoxError> {
+    for number in 0..count {
+        let text = format!("{prefix}{number}");
+        timeline.send_text(&text, None).await?;
+        wait_for(timeline, &text, |entries| {
+            let mut texts = entries.iter().filter_map(text_of);
+            texts.any(|(_, _, b)| b == text).then_some(())
+        })
+        .await?;
+    }
+    Ok(())
+}
+
+/// Messages only from oneself, on a device whose sync brought the newest ones twice
+async fn check_loading_order() -> Result<(), BoxError> {
+    let (first, _, account) = common::register("timeline", "c").await?;
+    first.start_sync().await?;
+    let mut rooms = Vec::new();
+    for name in ["Long room", "Long thread"] {
+        let room_id = first
+            .create_room_with(CreateRoomOptions {
+                name: name.into(),
+                encrypted: Some(false),
+                ..Default::default()
+            })
+            .await?;
+        rooms.push(room_id);
+    }
+    let [long_room, threaded] = &rooms[..] else {
+        unreachable!()
+    };
+    send_numbered(&first.timeline(long_room).await?, "message ", 60).await?;
+    let main = first.timeline(threaded).await?;
+    main.send_text("root", None).await?;
+    let root_event_id = wait_for(&main, "root", |entries| {
+        let mut texts = entries.iter().filter_map(text_of);
+        texts.find(|(_, _, b)| *b == "root").map(|t| t.0.to_owned())
+    })
+    .await?;
+    let kind = TimelineKind::Thread { root_event_id };
+    let thread = first.timeline_of(threaded, kind.clone()).await?;
+    send_numbered(&thread, "reply ", 60).await?;
+
+    let (second, _) = common::sign_in("timeline", "d", &account).await?;
+    second.start_sync().await?;
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    let room = second.timeline(long_room).await?;
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    load_in_order(&room, "message ", 60).await?;
+    // Opened again, everything is loaded but only the newest items are shown
+    load_in_order(&second.timeline(long_room).await?, "message ", 60).await?;
+
+    let _main = second.timeline(threaded).await?;
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    load_in_order(&second.timeline_of(threaded, kind).await?, "reply ", 60).await?;
+    println!("rooms and threads of only own messages stay in order while loading");
+    Ok(())
+}
+
 /// A deleted reply loses its relation, so only the local store knows it was in a thread
 async fn check_deleted_thread_replies(
     alice: &wizardchat_core::WizardClient,
@@ -647,6 +813,8 @@ async fn main() -> Result<(), BoxError> {
 
     check_deleted_thread_replies(&alice).await?;
     check_image_groups(&alice, &bob, &bob_id).await?;
+    check_showing_events_in_threads(&alice, &bob).await?;
+    check_loading_order().await?;
 
     bob.report_event(&room_id, &latest, Some("test")).await?;
     println!("report with score accepted");
