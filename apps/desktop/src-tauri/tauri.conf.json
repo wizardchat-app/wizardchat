@@ -87,7 +87,7 @@
   "plugins": {
     "deep-link": {
       "desktop": {
-        "schemes": ["org.wizardchat.desktop"]
+        "schemes": ["org.wizardchat.desktop", "matrix"]
       }
     },
     "updater": {

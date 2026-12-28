@@ -4,7 +4,7 @@ import { useAtomValue, useSetAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import type { RoomSummary, SpaceNode, WizardClient } from '@wizardchat/core';
 import { currentRoomIdAtom, pendingEventJumpAtom, userProfileAtom } from '@/app/store/atoms';
-import { STORAGE_KEY_PENDING_LINK } from '@/const/storageKeys';
+import { PENDING_LINK_EVENT, STORAGE_KEY_PENDING_LINK } from '@/const/storageKeys';
 import { parseMatrixToFragment, parseMatrixToUrl, type MatrixToTarget } from '@/util/matrixTo';
 import { useAllRooms, useSpaceGraph } from '@/app/data';
 import { getErrorMessage } from '@/util/error';
@@ -108,11 +108,16 @@ export function useMatrixToLinks(client: WizardClient | null): void {
 
   useEffect(() => {
     if (!client || !syncReady) return;
-    const fragment = sessionStorage.getItem(STORAGE_KEY_PENDING_LINK);
-    if (!fragment) return;
-    sessionStorage.removeItem(STORAGE_KEY_PENDING_LINK);
-    const target = parseMatrixToFragment(fragment);
-    if (target) void open(target);
+    const openPending = () => {
+      const fragment = sessionStorage.getItem(STORAGE_KEY_PENDING_LINK);
+      if (!fragment) return;
+      sessionStorage.removeItem(STORAGE_KEY_PENDING_LINK);
+      const target = parseMatrixToFragment(fragment);
+      if (target) void open(target);
+    };
+    openPending();
+    window.addEventListener(PENDING_LINK_EVENT, openPending);
+    return () => window.removeEventListener(PENDING_LINK_EVENT, openPending);
   }, [client, syncReady, open]);
 
   useEffect(() => {

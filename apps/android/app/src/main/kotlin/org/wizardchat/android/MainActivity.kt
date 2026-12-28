@@ -84,7 +84,9 @@ class MainActivity : AppCompatActivity() {
         pipEnabled = pipPrefs.getBoolean(PIP_PREF, false)
         pipPrefs.registerOnSharedPreferenceChangeListener(pipListener)
         enableEdgeToEdge()
-        handle(intent)
+        // A recreated activity, or one opened from the recent apps, gets its old intent again
+        val replayed = savedInstanceState != null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (!replayed) handle(intent)
         followReducedMotion()
         setContent {
             // Status and navigation bar icons follow the app's theme, not the system's
@@ -193,7 +195,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun handle(intent: Intent?) {
         val uri = intent?.data ?: return
-        if (uri.scheme == MatrixSession.CALLBACK_SCHEME) BrowserLogin.callback(uri)
+        when (uri.scheme) {
+            MatrixSession.CALLBACK_SCHEME -> BrowserLogin.callback(uri)
+            "matrix" -> MessageNotifier.shared.linkToOpen = uri.toString()
+        }
     }
 }
 

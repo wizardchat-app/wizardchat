@@ -1,5 +1,5 @@
-//! What brings the user to a place in the app from outside: `org.wizardchat.desktop://` links and
-//! clicks on notifications. The target waits here until the web app takes it, so it isn't lost
+//! What brings the user to a place in the app from outside: `org.wizardchat.desktop://` and `matrix:`
+//! links and clicks on notifications. The target waits here until the web app takes it, so it isn't lost
 //! while the app is still loading.
 
 use std::sync::Mutex;
@@ -19,8 +19,12 @@ pub struct Pending {
     link: Mutex<Option<String>>,
 }
 
-/// The app path of a link: `org.wizardchat.desktop://app/r/...` and `org.wizardchat.desktop:/r/...` open `/r/...`
+/// The app path of a link: `org.wizardchat.desktop://app/r/...` and `org.wizardchat.desktop:/r/...` open `/r/...`.
+/// `matrix:` links stay as they are.
 fn app_path(url: &Url) -> Option<String> {
+    if url.scheme() == "matrix" {
+        return Some(url.to_string());
+    }
     if url.scheme() != SCHEME {
         return None;
     }
@@ -57,9 +61,10 @@ fn open_room<R: Runtime>(app: &AppHandle<R>, room: String) {
 
 pub fn setup<R: Runtime>(app: &AppHandle<R>) {
     let deep_link = app.deep_link();
-    // Installers register the scheme; this also covers development builds
+    // Installers register the scheme; this also covers development builds. Not `matrix`, as this makes
+    // the app the default on every start, even when the user prefers another Matrix client.
     #[cfg(any(windows, target_os = "linux"))]
-    let _ = deep_link.register_all();
+    let _ = deep_link.register(SCHEME);
     let handle = app.clone();
     deep_link.on_open_url(move |event| {
         for url in event.urls() {

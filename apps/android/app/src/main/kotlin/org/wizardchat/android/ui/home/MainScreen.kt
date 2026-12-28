@@ -94,6 +94,8 @@ import org.wizardchat.android.ui.PhIcon
 import org.wizardchat.android.ui.PhWeight
 import org.wizardchat.android.ui.Spinner
 import org.wizardchat.android.ui.UnreadDot
+import org.wizardchat.android.ui.people.UserProfileSheet
+import org.wizardchat.android.ui.room.RoomLinks
 import org.wizardchat.android.ui.room.RoomScreen
 import org.wizardchat.android.ui.settings.SettingsScreen
 import org.wizardchat.android.ui.settings.VerificationRequests
@@ -170,6 +172,7 @@ fun MainScreen(roomList: RoomListModel) {
     var showNewRoom by remember { mutableStateOf(false) }
     var showExplore by remember { mutableStateOf(false) }
     var preview by remember { mutableStateOf<RoomPreviewRequest?>(null) }
+    var linkedUser by remember { mutableStateOf<String?>(null) }
     val context = androidx.compose.ui.platform.LocalContext.current
     var whatsNew by remember { mutableStateOf<org.wizardchat.android.ui.settings.WhatsNew.Entry?>(null) }
     LaunchedEffect(roomList.isLoaded) {
@@ -375,6 +378,18 @@ fun MainScreen(roomList: RoomListModel) {
         preview = null
         if (thread != null) showThread(roomId, thread) else show(roomId, chat = notifier.eventToFocus?.first == roomId)
     }
+    LaunchedEffect(notifier.linkToOpen, notifier.accountToOpen, roomList.isLoaded) {
+        val link = notifier.linkToOpen ?: return@LaunchedEffect
+        if (!roomList.isLoaded || notifier.accountToOpen != null) return@LaunchedEffect
+        notifier.linkToOpen = null
+        showCreateSpace = false
+        showExplore = false
+        showInbox = false
+        preview = null
+        voiceSheet = null
+        linkedUser = RoomLinks.userId(link)
+        if (linkedUser == null) RoomLinks.open(link, roomList, navigator)
+    }
     val readRooms = roomList.joinedRooms.filter { it.unreadCount == 0 && it.mentionCount == 0 }.map { "${it.id}|${it.latestEventTs ?: it.lastActivity}" }
     LaunchedEffect(readRooms) { notifier.clearRead(roomList.joinedRooms) }
 
@@ -509,6 +524,7 @@ fun MainScreen(roomList: RoomListModel) {
                 if (isSpace) showSpace(id) else show(id)
             }
         }
+        linkedUser?.let { UserProfileSheet(it, null, onDismiss = { linkedUser = null }) }
         VerificationRequests.shared.presented?.let { model ->
             VerificationSheet(model) { VerificationRequests.shared.presented = null }
         }

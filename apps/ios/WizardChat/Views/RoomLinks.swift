@@ -46,6 +46,13 @@ enum RoomLinks {
         return parts[1].hasPrefix("$") ? Permalink(id: id, eventId: parts[1]) : nil
     }
 
+    static func userId(_ link: String) -> String? {
+        let url = matrixTo(link) ?? link
+        guard url.hasPrefix(prefix + "@") else { return nil }
+        let id = url.dropFirst(prefix.count).prefix { $0 != "?" && $0 != "/" }
+        return id.contains(":") ? String(id) : nil
+    }
+
     static func target(_ link: String) -> String? {
         guard let permalink = permalink(link), permalink.eventId == nil else { return nil }
         return permalink.id

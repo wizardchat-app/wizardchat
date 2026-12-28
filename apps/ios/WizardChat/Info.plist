@@ -28,6 +28,7 @@
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>wizardchat</string>
+				<string>matrix</string>
 			</array>
 		</dict>
 	</array>

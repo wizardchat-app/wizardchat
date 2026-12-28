@@ -29,6 +29,7 @@ struct MainTabView: View {
     @State private var whatsNew: WhatsNew.Entry?
     @State private var preview: RoomPreviewRequest?
     @State private var pendingPreview: RoomPreviewRequest?
+    @State private var linkedUser: IdentifiedString?
     @Namespace private var callTransition
     @StateObject private var encryptionSetup = EncryptionSetupModel()
     @AppStorage(EncryptionSetupScreen.skippedKey) private var skippedVerificationDevice = ""
@@ -149,6 +150,9 @@ struct MainTabView: View {
         .onChange(of: notifier.roomToOpen) { _, _ in openNotificationRoom() }
         .onAppear(perform: openNotificationRoom)
         .onChange(of: roomList.isLoaded) { _, _ in openNotificationRoom() }
+        .onChange(of: notifier.linkToOpen, initial: true) { _, _ in openLink() }
+        .onChange(of: roomList.isLoaded) { _, _ in openLink() }
+        .sheet(item: $linkedUser) { UserProfileSheet(userId: $0.id) }
         .sheet(item: $whatsNew) { entry in
             WhatsNewSheet(entry: entry)
         }
@@ -511,6 +515,23 @@ struct MainTabView: View {
         }
         tab = .spaces
         paths[.spaces] = [.space(spaceId)]
+    }
+
+    private func openLink() {
+        guard let link = notifier.linkToOpen, notifier.accountToOpen == nil, roomList.isLoaded else { return }
+        notifier.linkToOpen = nil
+        let covered = showCreateSpace || showExplore || showInbox || preview != nil || voiceSheet != nil || linkedUser != nil
+        showCreateSpace = false; showExplore = false; showInbox = false; preview = nil; voiceSheet = nil; linkedUser = nil
+        Task {
+            // A sheet can't appear while another one is still sliding away
+            if covered { try? await Task.sleep(for: .milliseconds(600)) }
+            if let userId = RoomLinks.userId(link) {
+                linkedUser = IdentifiedString(id: userId)
+            } else {
+                RoomLinks.open(link, roomList: roomList, opener: RoomOpener(open: open(_:isSpace:)),
+                               preview: RoomPreviewAction { preview = $0 }) { notifier.eventToFocus = ($0, $1) }
+            }
+        }
     }
 
     private func openNotificationRoom() {

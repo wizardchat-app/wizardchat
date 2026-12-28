@@ -12,6 +12,7 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
     @Published var eventToFocus: (roomId: String, eventId: String)?
     var opensChat = false
     @Published var accountToOpen: String?
+    @Published var linkToOpen: String?
     private var arriving: (userId: String?, roomId: String, eventId: String)?
     private var tapped: (roomId: String, at: Date, mention: Bool)?
     private weak var prefs: AppPreferences?

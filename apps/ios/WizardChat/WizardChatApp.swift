@@ -87,6 +87,9 @@ struct WizardChatApp: App {
                 await AppServices.loginChanged(active: scenePhase == .active)
             }
             .onChange(of: notifier.accountToOpen) { _, _ in AppServices.openNotificationAccount() }
+            .onOpenURL { url in
+                if url.scheme?.lowercased() == "matrix" { notifier.linkToOpen = url.absoluteString }
+            }
         }
         .onChange(of: scenePhase) { _, phase in
             switch phase {

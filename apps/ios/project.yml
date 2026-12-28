@@ -58,10 +58,10 @@ targets:
         UIBackgroundModes: [audio, fetch, voip]
         # Syncs now and then in the background so keys and tokens are current when a push arrives
         BGTaskSchedulerPermittedIdentifiers: [org.wizardchat.ios.refresh]
-        # Opened by the share extension to send what you shared
+        # wizardchat: opened by the share extension to send what you shared
         CFBundleURLTypes:
           - CFBundleURLName: org.wizardchat.ios
-            CFBundleURLSchemes: [wizardchat]
+            CFBundleURLSchemes: [wizardchat, matrix]
         # Calls show in the Dynamic Island and on the lock screen
         NSSupportsLiveActivities: true
         # Message notifications show the sender's or room's avatar instead of the app icon

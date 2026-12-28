@@ -3,7 +3,8 @@ import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import i18n from '@/i18n';
-import { parseMatrixToUrl } from '@/util/matrixTo';
+import { PENDING_LINK_EVENT, STORAGE_KEY_PENDING_LINK } from '@/const/storageKeys';
+import { matrixUriToMatrixTo, parseMatrixToUrl } from '@/util/matrixTo';
 import { desktopApi, onDesktopEvent } from './desktopApi';
 
 export const isDesktop = import.meta.env.DESKTOP;
@@ -76,9 +77,16 @@ export function isExternal(url: string): boolean {
   }
 }
 
-/** Opens an `org.wizardchat.desktop://` link the app was opened with */
+/** Opens an `org.wizardchat.desktop://` or `matrix:` link the app was opened with */
 function openDeepLink() {
   void invoke<string | null>('take_deep_link').then((path) => {
+    if (path?.startsWith('matrix:')) {
+      const link = matrixUriToMatrixTo(path);
+      if (!link) return;
+      sessionStorage.setItem(STORAGE_KEY_PENDING_LINK, new URL(link).hash);
+      dispatchEvent(new Event(PENDING_LINK_EVENT));
+      return;
+    }
     if (!path || path === location.pathname + location.search + location.hash) return;
     history.pushState(null, '', path);
     dispatchEvent(new PopStateEvent('popstate'));

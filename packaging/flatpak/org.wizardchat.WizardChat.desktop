@@ -7,5 +7,5 @@ Icon=org.wizardchat.WizardChat
 Terminal=false
 Categories=Network;InstantMessaging;Chat;
 Keywords=Matrix;Chat;Messenger;
-MimeType=x-scheme-handler/org.wizardchat.desktop;
+MimeType=x-scheme-handler/org.wizardchat.desktop;x-scheme-handler/matrix;
 StartupNotify=true

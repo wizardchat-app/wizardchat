@@ -272,7 +272,7 @@ fn start_cef() -> bool {
         custom_schemes: ["tauri", "ipc", "asset", media_stream::SCHEME]
             .map(String::from)
             .into(),
-        deep_link_schemes: vec!["org.wizardchat.desktop".into()],
+        deep_link_schemes: vec!["org.wizardchat.desktop".into(), "matrix".into()],
         command_line_args: [quiet_args(), chromium_args()].concat(),
         linux_windowing: if wayland {
             LinuxWindowing::Wayland
