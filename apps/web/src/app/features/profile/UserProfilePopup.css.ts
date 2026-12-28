@@ -352,7 +352,6 @@ export const mutualList = style({
   display: 'flex',
   flexDirection: 'column',
   maxHeight: '180px',
-  overflowY: 'auto',
   ...laneOutset,
 });
 

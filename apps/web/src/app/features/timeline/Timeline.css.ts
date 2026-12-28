@@ -14,7 +14,6 @@ const TEXT_COLUMN_START = '64px';
 export const timelineContainer = style({
   flex: 1,
   ...backdrop('secondary'),
-  overflowY: 'auto',
   ...laneFullRows,
   overflowX: 'hidden',
   overflowAnchor: 'none',
@@ -1133,7 +1132,6 @@ export const reactionDetailsList = style({
   margin: 0,
   padding: 0,
   minHeight: 0,
-  overflowY: 'auto',
   ...laneOutset,
 });
 

@@ -8,7 +8,6 @@ export const popover = style({
   minWidth: '220px',
   maxWidth: '320px',
   maxHeight: '360px',
-  overflowY: 'auto',
   overscrollBehavior: 'contain',
   backgroundColor: vars.color.bgSecondary,
   border: `1px solid ${vars.color.border}`,
@@ -35,6 +34,6 @@ export const popoverContentWidth = style({
 
 export const popoverDense = style({
   padding: '4px',
-  scrollbarGutter: 'auto',
+  overflowY: 'auto',
   gap: '2px',
 });

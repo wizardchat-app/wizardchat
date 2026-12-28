@@ -12,7 +12,6 @@ export const container = style({
 
 export const pageScroll = style({
   flex: 1,
-  overflowY: 'auto',
   ...laneCentred,
   minHeight: 0,
   position: 'relative',

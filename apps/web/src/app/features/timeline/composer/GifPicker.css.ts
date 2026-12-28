@@ -75,7 +75,6 @@ export const searchClearBtn = style({
 
 export const gridWrap = style({
   flex: 1,
-  overflowY: 'auto',
   paddingBlock: '0 8px',
   ...laneInset('8px'),
 });

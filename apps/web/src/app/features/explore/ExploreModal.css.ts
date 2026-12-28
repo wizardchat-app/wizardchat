@@ -12,7 +12,6 @@ export const dialogBody = style({
       padding: 0,
       gap: 0,
       overflow: 'hidden',
-      scrollbarGutter: 'auto',
     },
   },
 });
@@ -211,7 +210,6 @@ export const searchInput = style({
 
 export const scrollArea = style({
   flex: 1,
-  overflowY: 'auto',
   overflowX: 'hidden',
   paddingBlock: '20px',
   ...laneInset('20px'),

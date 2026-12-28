@@ -9,7 +9,6 @@ export const panel = style({
 
 export const body = style({
   flex: 1,
-  overflowY: 'auto',
   paddingBlock: '16px',
   ...laneInset('16px'),
   display: 'flex',

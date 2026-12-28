@@ -98,7 +98,6 @@ export const threadCards = style([
 export const threadGrid = style({
   flex: 1,
   minHeight: 0,
-  overflowY: 'auto',
   display: 'grid',
   gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
   gridAutoRows: 'max-content',

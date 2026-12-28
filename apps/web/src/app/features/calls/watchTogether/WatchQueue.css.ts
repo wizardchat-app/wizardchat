@@ -129,7 +129,6 @@ export const noticeError = style([notice, { color: vars.color.error }]);
 export const body = style({
   flex: 1,
   minHeight: 0,
-  overflowY: 'auto',
   paddingBlock: '0 10px',
   ...laneInset('8px'),
 });

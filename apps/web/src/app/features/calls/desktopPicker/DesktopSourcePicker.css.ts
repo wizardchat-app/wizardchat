@@ -32,7 +32,6 @@ export const grid = style({
   gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))',
   gap: '10px',
   maxHeight: '420px',
-  overflowY: 'auto',
   ...laneOutset,
 });
 

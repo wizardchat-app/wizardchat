@@ -131,7 +131,6 @@ export const flyout = style({
   minWidth: '220px',
   maxWidth: '320px',
   maxHeight: '320px',
-  overflowY: 'auto',
   paddingBlock: '8px',
   ...laneInset('8px'),
   backgroundColor: vars.color.bgSecondary,

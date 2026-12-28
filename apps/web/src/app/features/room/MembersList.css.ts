@@ -13,7 +13,6 @@ export const membersListContainer = style({
 
 export const membersScrollArea = style({
   flex: 1,
-  overflowY: 'auto',
   ...laneRows,
   minHeight: 0,
 });

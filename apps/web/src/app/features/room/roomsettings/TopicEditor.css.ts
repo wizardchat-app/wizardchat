@@ -46,7 +46,6 @@ export const tabActive = style([
 export const preview = style({
   minHeight: '80px',
   maxHeight: '240px',
-  overflowY: 'auto',
   paddingBlock: '9px',
   ...laneInset('12px'),
   borderRadius: vars.radius.sm,

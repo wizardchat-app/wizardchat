@@ -187,7 +187,6 @@ export const contentCol = style({
 export const stickerBody = style({
   flex: 1,
   minWidth: 0,
-  overflowY: 'auto',
   overflowX: 'hidden',
   ...laneRows,
   paddingBottom: '4px',

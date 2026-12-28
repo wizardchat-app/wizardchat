@@ -132,7 +132,6 @@ export const topic = style({
   whiteSpace: 'pre-wrap',
   overflowWrap: 'anywhere',
   maxHeight: '160px',
-  overflowY: 'auto',
   userSelect: 'text',
   margin: 0,
   ...laneOutset,

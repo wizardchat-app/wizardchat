@@ -189,7 +189,6 @@ export const topicPanel = style({
   borderBottom: `1px solid ${vars.color.border}`,
   animation: `${slideDown} ${fast} ease-out`,
   maxHeight: '200px',
-  overflowY: 'auto',
   paddingBlock: '10px',
   ...laneInset('16px'),
 });

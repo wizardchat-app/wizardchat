@@ -358,7 +358,6 @@ export const volumePopover = style({
       width: '40px',
       padding: 0,
       overflow: 'visible',
-      scrollbarGutter: 'auto',
       border: '1px solid rgba(255, 255, 255, 0.08)',
       backgroundColor: 'rgba(0, 0, 0, 0.32)',
       boxShadow: 'none',

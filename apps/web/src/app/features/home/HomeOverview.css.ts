@@ -7,7 +7,6 @@ export const page = style({
   flex: 1,
   minWidth: 0,
   height: '100%',
-  overflowY: 'auto',
   ...laneCentred,
 });
 

@@ -179,7 +179,6 @@ export const contentCol = style({
 
 export const emojiBody = style({
   flex: 1,
-  overflowY: 'auto',
   ...laneRows,
   paddingBottom: '4px',
 });

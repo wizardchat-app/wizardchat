@@ -10,7 +10,6 @@ export const panel = style({
   flexDirection: 'column',
   padding: '8px',
   overflow: 'hidden',
-  scrollbarGutter: 'auto',
 });
 
 export const header = style({
@@ -30,7 +29,6 @@ export const headerIcon = style({ color: vars.color.accent, flexShrink: 0 });
 export const list = style({
   flex: 1,
   minHeight: 0,
-  overflowY: 'auto',
   ...laneOutset,
   display: 'flex',
   flexDirection: 'column',

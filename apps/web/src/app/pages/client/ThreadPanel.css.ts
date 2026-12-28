@@ -106,7 +106,6 @@ export const threadPanelClose = style({
 
 export const threadReplyList = style({
   flex: 1,
-  overflowY: 'auto',
   ...laneFullRows,
   display: 'flex',
   flexDirection: 'column',

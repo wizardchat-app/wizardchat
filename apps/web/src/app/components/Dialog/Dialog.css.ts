@@ -86,7 +86,6 @@ export const body = style({
   display: 'flex',
   flexDirection: 'column',
   gap: '14px',
-  overflowY: 'auto',
   flex: 1,
   minHeight: 0,
 });

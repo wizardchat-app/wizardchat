@@ -16,7 +16,6 @@ export const panel = style({
 export const list = style({
   flex: 1,
   minHeight: 0,
-  overflowY: 'auto',
   display: 'flex',
   flexDirection: 'column',
   gap: '8px',

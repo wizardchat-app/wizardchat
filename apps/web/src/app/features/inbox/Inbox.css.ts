@@ -68,7 +68,6 @@ export const panel = style({
   height: '480px',
   padding: '8px',
   overflow: 'hidden',
-  scrollbarGutter: 'auto',
 });
 
 export const header = style({
@@ -183,7 +182,6 @@ export const content = style({
   marginTop: '6px',
   flex: 1,
   minHeight: 0,
-  overflowY: 'auto',
   ...laneOutset,
   overflowX: 'hidden',
 });

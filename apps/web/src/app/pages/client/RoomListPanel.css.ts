@@ -81,7 +81,6 @@ export const roomHeaderActions = style({
 
 export const roomList = style({
   flex: 1,
-  overflowY: 'auto',
   ...laneRows,
   paddingBlock: '2px',
   position: 'relative',

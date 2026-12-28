@@ -35,7 +35,6 @@ export const list = style({
   gap: '4px',
   paddingBlock: '8px',
   ...laneInset('8px'),
-  overflowY: 'auto',
 });
 
 export const item = style({
@@ -139,7 +138,6 @@ export const consent = style({
   paddingBlock: '24px',
   ...laneInset('24px'),
   textAlign: 'center',
-  overflowY: 'auto',
 });
 
 export const consentTitle = style({

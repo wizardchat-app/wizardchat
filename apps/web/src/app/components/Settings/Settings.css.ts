@@ -9,7 +9,6 @@ export const dialogBody = style({
       padding: 0,
       gap: 0,
       overflow: 'hidden',
-      scrollbarGutter: 'auto',
       flexDirection: 'row',
     },
   },
@@ -24,7 +23,6 @@ export const nav = style({
   paddingBlock: '12px',
   ...laneInset('8px'),
   gap: '2px',
-  overflowY: 'auto',
   flexShrink: 0,
 });
 
@@ -73,7 +71,6 @@ export const navItemActive = style([
 
 export const content = style({
   flex: 1,
-  overflowY: 'auto',
   paddingBlock: '32px',
   ...laneInset('40px'),
   position: 'relative',
@@ -294,7 +291,6 @@ export const permResults = style({
   flexDirection: 'column',
   gap: '4px',
   maxHeight: '260px',
-  overflowY: 'auto',
   border: `1px solid ${vars.color.border}`,
   borderRadius: vars.radius.md,
   backgroundColor: vars.color.bgSecondary,

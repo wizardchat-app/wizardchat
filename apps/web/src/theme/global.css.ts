@@ -1,5 +1,5 @@
 import { globalStyle, keyframes } from '@vanilla-extract/css';
-import { SCROLL_GUTTER_VAR, SCROLL_LANE_VAR } from './scrollbar';
+import { SCROLL_LANE_VAR, SCROLL_OVERFLOW_VAR } from './scrollbar';
 import { vars } from './vars.css';
 import { TOUCH_FIRST_QUERY } from './uiDensity';
 
@@ -64,7 +64,7 @@ globalStyle(':root', {
     [HOVER]: {
       '@supports': {
         [OWN_SCROLLBAR]: {
-          vars: { [SCROLL_LANE_VAR]: '8px', [SCROLL_GUTTER_VAR]: 'stable' },
+          vars: { [SCROLL_LANE_VAR]: '8px', [SCROLL_OVERFLOW_VAR]: 'scroll' },
         },
       },
     },

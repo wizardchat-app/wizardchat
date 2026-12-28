@@ -7,7 +7,6 @@ export const list = style({
   flexDirection: 'column',
   gap: '12px',
   maxHeight: '60vh',
-  overflowY: 'auto',
   ...laneOutset,
 });
 

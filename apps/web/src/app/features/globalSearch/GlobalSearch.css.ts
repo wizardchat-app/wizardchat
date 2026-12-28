@@ -58,7 +58,6 @@ export const input = style({
 export const body = style({
   flex: 1,
   minHeight: 0,
-  overflowY: 'auto',
   paddingBlock: '0 6px',
   ...laneInset('8px'),
 });
