@@ -13,6 +13,7 @@ use matrix_sdk::{
 use serde::Serialize;
 use serde_json::{json, Value};
 
+use crate::server_threads::{current_version, decrypt_edit};
 use crate::thread_title::thread_title;
 use crate::{Error, Reaction, Result, WizardClient};
 
@@ -46,6 +47,8 @@ pub struct ThreadInfo {
     pub title: String,
     /// The rest of `body` on one line
     pub preview: String,
+    /// The first message was deleted
+    pub deleted: bool,
     pub timestamp: u64,
     pub replies: u64,
     pub latest_sender: Option<String>,
@@ -215,29 +218,42 @@ impl WizardClient {
             limit: Some(30u32.into()),
         };
         let page = room.list_threads(options).await?;
-        let threads = page
+        let mut roots: Vec<Value> = page
             .chunk
             .iter()
-            .filter_map(|event| {
-                let root: Value = event.raw().deserialize_as_unchecked().ok()?;
+            .filter_map(|event| event.raw().deserialize_as_unchecked().ok())
+            .collect();
+        for root in &mut roots {
+            if let Some(latest) = root.pointer_mut("/unsigned/m.relations/m.thread/latest_event") {
+                decrypt_edit(&room, latest).await;
+            }
+        }
+        let threads = roots
+            .iter()
+            .filter_map(|root| {
                 let summary = root.pointer("/unsigned/m.relations/m.thread");
-                let latest = summary.and_then(|s| s.get("latest_event"));
-                let sender = text(&root, "/sender")?;
-                let body = crate::persona::authored_body(&root).unwrap_or_default();
+                let latest = summary
+                    .and_then(|s| s.get("latest_event"))
+                    .map(current_version);
+                let latest = latest.as_deref();
+                let sender = text(root, "/sender")?;
+                let shown = current_version(root);
+                let body = crate::persona::authored_body(&shown).unwrap_or_default();
                 let (title, preview) = thread_title(&body);
                 let latest_body = latest.and_then(crate::persona::authored_body);
                 Some(ThreadInfo {
-                    root_event_id: text(&root, "/event_id")?,
+                    root_event_id: text(root, "/event_id")?,
                     participated: sender == own
                         || summary
                             .and_then(|s| s.get("current_user_participated"))
                             .and_then(Value::as_bool)
                             .unwrap_or(false),
                     sender,
-                    persona: crate::persona::persona_in(root.get("content")),
+                    persona: crate::persona::persona_in(shown.get("content")),
                     body,
                     title,
                     preview,
+                    deleted: root.pointer("/unsigned/redacted_because").is_some(),
                     timestamp: root
                         .get("origin_server_ts")
                         .and_then(Value::as_u64)

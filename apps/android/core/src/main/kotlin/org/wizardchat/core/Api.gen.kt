@@ -2042,6 +2042,8 @@ data class ThreadInfo(
     val title: String,
     /** The rest of `body` on one line */
     val preview: String,
+    /** The first message was deleted */
+    val deleted: Boolean,
     val timestamp: Long,
     val replies: Long,
     val latestSender: String? = null,

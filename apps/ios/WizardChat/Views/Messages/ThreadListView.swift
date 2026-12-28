@@ -148,10 +148,15 @@ private struct ThreadRow: View {
     @State private var avatarUrl: String?
     @State private var latestName: String?
 
+    private var title: String {
+        if !thread.title.isEmpty { return thread.title }
+        return thread.deleted ? String(localized: "timeline.messageDeleted") : String(localized: "timeline.threadPanel")
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: WZ.Space.space2) {
             HStack(alignment: .firstTextBaseline, spacing: WZ.Space.space3) {
-                Text(thread.title.isEmpty ? String(localized: "timeline.threadPanel") : thread.title)
+                Text(title)
                     .font(.wizard(WZ.FontSize.lg, unread == nil ? .medium : .bold))
                     .foregroundStyle(theme.textPrimary)
                     .lineLimit(thread.preview.isEmpty ? 2 : 1)

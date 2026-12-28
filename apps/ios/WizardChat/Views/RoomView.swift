@@ -121,7 +121,7 @@ struct RoomView: View {
     private var threadSignature: [String] {
         timeline.entries.compactMap { entry in
             entry.thread.map { "\(entry.id)|\($0.replies)|\($0.latestEventId ?? "")" }
-        } + [openThread?.id ?? "", showThreads ? "list|\(room.lastActivity ?? 0)" : ""]
+        } + ["\(room.unreadMessages)|\(room.unreadMentions)|\(room.unreadThreads)", openThread?.id ?? "", showThreads ? "list|\(room.lastActivity ?? 0)" : ""]
     }
 
     var body: some View {

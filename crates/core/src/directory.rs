@@ -210,7 +210,7 @@ impl WizardClient {
 
 /// An invite's preview from what the invite showed, for what the server can't preview
 async fn local_preview(room: &matrix_sdk::Room) -> PublicRoom {
-    let extras = crate::rooms::room_extras(room).await;
+    let extras = crate::rooms::room_extras(room, vec![]).await;
     let summary = crate::rooms::RoomSummary::with_extras(room, Some(&extras));
     PublicRoom {
         id: summary.id,

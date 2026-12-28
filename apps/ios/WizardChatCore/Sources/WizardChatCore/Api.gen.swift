@@ -3176,6 +3176,8 @@ public struct ThreadInfo: Codable, Hashable, Sendable {
     public var title: String
     /// The rest of `body` on one line
     public var preview: String
+    /// The first message was deleted
+    public var deleted: Bool
     public var timestamp: Int
     public var replies: Int
     public var latestSender: String?
@@ -3187,13 +3189,14 @@ public struct ThreadInfo: Codable, Hashable, Sendable {
     /// The user wrote in it or started it
     public var participated: Bool
 
-    public init(rootEventId: String, sender: String, persona: PersonaView? = nil, body: String, title: String, preview: String, timestamp: Int, replies: Int, latestSender: String? = nil, latestPersona: PersonaView? = nil, latestBody: String? = nil, latestTitle: String? = nil, latestTimestamp: Int? = nil, participated: Bool) {
+    public init(rootEventId: String, sender: String, persona: PersonaView? = nil, body: String, title: String, preview: String, deleted: Bool, timestamp: Int, replies: Int, latestSender: String? = nil, latestPersona: PersonaView? = nil, latestBody: String? = nil, latestTitle: String? = nil, latestTimestamp: Int? = nil, participated: Bool) {
         self.rootEventId = rootEventId
         self.sender = sender
         self.persona = persona
         self.body = body
         self.title = title
         self.preview = preview
+        self.deleted = deleted
         self.timestamp = timestamp
         self.replies = replies
         self.latestSender = latestSender

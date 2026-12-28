@@ -30,6 +30,7 @@ use matrix_sdk_ui::timeline::{
     VirtualTimelineItem,
 };
 use serde::Serialize;
+use tokio::sync::broadcast::error::RecvError;
 
 use crate::{
     content::{content_with_fallback, reply_preview, EntryContent, ReplyPreview},
@@ -37,7 +38,9 @@ use crate::{
     image_groups::{self, ImageGroup, MemberSummary, RowKey, TimelineDisplay},
     live_timeline::{self, LiveTimeline},
     persona::{persona_in, PersonaView},
+    readers::Readers,
     room_admin::FORWARDED_KEY,
+    server_threads::RoomThreads,
     Error, ListDiff, Result, WizardClient,
 };
 
@@ -119,7 +122,7 @@ pub struct Reaction {
     pub senders: Vec<String>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[cfg_attr(feature = "typegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct ReadReceiptView {
@@ -340,14 +343,6 @@ fn event_entry(
                 .and_then(serde_json::Value::as_bool)
                 .unwrap_or(false),
         });
-    let read_by = event
-        .read_receipts()
-        .iter()
-        .map(|(user, receipt)| ReadReceiptView {
-            user_id: user.to_string(),
-            timestamp: receipt.ts.map(|ts| u64::from(ts.0)),
-        })
-        .collect();
     let send_state = event.send_state().map(|state| match state {
         EventSendState::NotSentYet { .. } => SendState::Sending,
         EventSendState::SendingFailed { .. } => SendState::Failed,
@@ -460,7 +455,7 @@ fn event_entry(
         reactions,
         send_state,
         upload,
-        read_by,
+        read_by: vec![],
         mentions,
         send_error,
         link_previews,
@@ -705,6 +700,9 @@ const MAIN_ROUNDS: usize = 10;
 const MAX_MAIN_BATCH: u16 = 200;
 const THREAD_ROUNDS: usize = 40;
 const THREAD_PAGE: u16 = 30;
+const REFILL_TRIES: usize = 3;
+const REFILL_RETRIES: u32 = 8;
+const REFILL_DELAY: std::time::Duration = std::time::Duration::from_secs(5);
 const PREFETCHED_ITEMS: usize = 20;
 const RECEIPT_CHECK: std::time::Duration = std::time::Duration::from_millis(100);
 const RECEIPT_CHECKS: usize = 50;
@@ -716,17 +714,53 @@ pub struct RoomTimeline {
     paginating: Arc<tokio::sync::Mutex<()>>,
     own_user: Option<OwnedUserId>,
     thread_root: Option<OwnedEventId>,
+    threads: Arc<RoomThreads>,
     groupable: bool,
     display: Arc<tokio::sync::watch::Sender<TimelineDisplay>>,
     unread: Option<UnreadSince>,
     /// Shows the messages around one event, not the live timeline
     around_event: bool,
+    start: LoadedStart,
+}
+
+/// Whether everything up to the start was loaded once, so nobody asks for older messages again
+#[derive(Default)]
+struct LoadedStart {
+    reached: std::sync::atomic::AtomicBool,
+    outdated: tokio::sync::Notify,
+}
+
+impl LoadedStart {
+    fn is_reached(&self) -> bool {
+        self.reached.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    fn reach(&self) {
+        if !self
+            .reached
+            .swap(true, std::sync::atomic::Ordering::Relaxed)
+        {
+            self.outdated.notify_one();
+        }
+    }
+
+    fn check(&self) {
+        if self.is_reached() {
+            self.outdated.notify_one();
+        }
+    }
 }
 
 #[derive(Clone)]
 struct UnreadSince {
     marker: OwnedEventId,
     start: UnreadStart,
+}
+
+enum Wakeup<T> {
+    Items(T),
+    Display,
+    Corrections,
 }
 
 /// Where the unread messages started when the room was opened
@@ -912,16 +946,19 @@ impl WizardClient {
     }
 
     fn room_timeline(&self, timeline: Timeline, groupable: bool) -> RoomTimeline {
+        let threads = self.server_threads.of(timeline.room().room_id());
         RoomTimeline {
             timeline: Arc::new(LiveTimeline::new(timeline)),
             focused: Arc::new(tokio::sync::watch::Sender::new(None)),
             paginating: Arc::default(),
             own_user: self.sdk().user_id().map(ToOwned::to_owned),
             thread_root: None,
+            threads,
             groupable,
             display: Arc::default(),
             unread: None,
             around_event: false,
+            start: LoadedStart::default(),
         }
     }
 
@@ -949,10 +986,12 @@ impl WizardClient {
             paginating,
             own_user: self.sdk().user_id().map(ToOwned::to_owned),
             thread_root: Some(root),
+            threads: self.server_threads.of(room.room_id()),
             groupable: false,
             display: Arc::default(),
             unread: None,
             around_event: false,
+            start: LoadedStart::default(),
         })
     }
 
@@ -1771,12 +1810,44 @@ impl RoomTimeline {
     pub async fn watch_shown(&self, on_update: impl FnMut(ShownUpdate)) {
         use futures_util::future::select;
         let showing = std::pin::pin!(self.show(on_update));
+        let staying_loaded = std::pin::pin!(self.stay_loaded());
+        let showing = select(showing, staying_loaded);
         match &self.thread_root {
             Some(root) => {
                 let keeping_up = std::pin::pin!(self.timeline.keep_up(root, &self.paginating));
                 select(showing, keeping_up).await;
             }
-            None => showing.await,
+            None if self.groupable => {
+                let keeping_up = std::pin::pin!(self.threads.keep_up(self.timeline.room()));
+                select(showing, keeping_up).await;
+            }
+            None => {
+                showing.await;
+            }
+        }
+    }
+
+    // SDK workaround: after a gap in the sync, the SDK (0.21) only keeps the newest messages
+    async fn stay_loaded(&self) {
+        loop {
+            self.start.outdated.notified().await;
+            let (mut stuck, mut failed) = (0, 0);
+            while stuck < REFILL_TRIES && failed < REFILL_RETRIES && self.focused.borrow().is_none()
+            {
+                let before = event_count(&*self.timeline.get().await).await;
+                match self.load_back(THREAD_PAGE).await {
+                    Ok(true) => break,
+                    Ok(false) => {
+                        let loaded = event_count(&*self.timeline.get().await).await;
+                        stuck = if loaded > before { 0 } else { stuck + 1 };
+                    }
+                    Err(error) => {
+                        tracing::warn!("couldn't load older messages again: {error}");
+                        matrix_sdk::sleep::sleep(REFILL_DELAY * 2_u32.pow(failed)).await;
+                        failed += 1;
+                    }
+                }
+            }
         }
     }
 
@@ -1798,7 +1869,7 @@ impl RoomTimeline {
             };
             let mut open = first;
             first = false;
-            let streaming = std::pin::pin!(self.stream(&timeline, |diffs| {
+            let streaming = std::pin::pin!(self.stream(&timeline, live, |diffs| {
                 let open_at = if std::mem::take(&mut open) {
                     open_at(&diffs, first_unread)
                 } else {
@@ -1906,10 +1977,18 @@ impl RoomTimeline {
     async fn stream(
         &self,
         timeline: &Timeline,
+        live: bool,
         mut on_update: impl FnMut(Vec<ListDiff<TimelineEntry>>),
     ) {
         use futures_util::future::{select, Either};
         let own = self.own_user.as_ref();
+        let room = timeline.room();
+        let mut updates = room.client().subscribe_to_room_updates(room.room_id());
+        let mut thread_changes = self.threads.changes();
+        let mut readers = Readers::new(self.thread_root.as_deref(), live && !self.around_event);
+        if live {
+            self.start.check();
+        }
         let mut display_changes = self.display.subscribe();
         let mut display = display_changes.borrow_and_update().clone();
         let (items, stream) = timeline.subscribe().await;
@@ -1939,6 +2018,7 @@ impl RoomTimeline {
         if let Some(root) = thread {
             deleted_in_thread.update(timeline.room(), root, &flat).await;
         }
+        self.correct(&mut readers, &shown, &mut flat).await;
         let view = deleted_in_thread.merged(&flat);
         let mut grouping = self.groupable && display.group_images;
         let mut rows = self.rows(&view, &display, grouping, &echoes);
@@ -1955,24 +2035,42 @@ impl RoomTimeline {
         pin_mut!(stream);
         loop {
             let next = {
-                let changed = std::pin::pin!(display_changes.changed());
-                match select(stream.next(), changed).await {
-                    Either::Left((next, _)) => Some(next),
-                    Either::Right((Ok(()), _)) => None,
-                    Either::Right((Err(_), _)) => return,
+                let display = std::pin::pin!(display_changes.changed());
+                let threads = std::pin::pin!(thread_changes.changed());
+                let update = std::pin::pin!(updates.recv());
+                match select(select(stream.next(), display), select(threads, update)).await {
+                    Either::Left((Either::Left((next, _)), _)) => Wakeup::Items(next),
+                    Either::Left((Either::Right((Ok(()), _)), _)) => Wakeup::Display,
+                    Either::Left((Either::Right((Err(_), _)), _)) => return,
+                    Either::Right((Either::Left(_), _)) => Wakeup::Corrections,
+                    Either::Right((Either::Right((Ok(update), _)), _)) => {
+                        if !readers.receive(&update) {
+                            continue;
+                        }
+                        Wakeup::Corrections
+                    }
+                    Either::Right((Either::Right((Err(RecvError::Lagged(_)), _)), _)) => {
+                        readers.forget();
+                        Wakeup::Corrections
+                    }
+                    Either::Right((Either::Right((Err(RecvError::Closed), _)), _)) => return,
                 }
             };
             let mut touched: HashSet<String> = HashSet::new();
             let mut mapped: Vec<ListDiff<TimelineEntry>> = vec![];
             let mut reset = false;
             match next {
-                None => {
+                Wakeup::Display => {
                     display = display_changes.borrow_and_update().clone();
                     grouping = self.groupable && display.group_images;
                 }
-                Some(None) => return,
-                Some(Some(diffs)) if only_repeats_progress(&diffs, &shown) => continue,
-                Some(Some(diffs)) => {
+                Wakeup::Corrections => {
+                    thread_changes.borrow_and_update();
+                    touched.extend(self.correct(&mut readers, &shown, &mut flat).await);
+                }
+                Wakeup::Items(None) => return,
+                Wakeup::Items(Some(diffs)) if only_repeats_progress(&diffs, &shown) => continue,
+                Wakeup::Items(Some(diffs)) => {
                     for diff in &diffs {
                         reset |= matches!(diff, VectorDiff::Reset { .. } | VectorDiff::Clear);
                         diff_values(diff, |item| {
@@ -2021,12 +2119,16 @@ impl RoomTimeline {
                         touched
                             .extend(deleted_in_thread.update(timeline.room(), root, &flat).await);
                     }
+                    touched.extend(self.correct(&mut readers, &shown, &mut flat).await);
                     let aliased: Vec<String> = touched
                         .iter()
                         .filter_map(|id| echoes.alias(id).cloned())
                         .collect();
                     touched.extend(aliased);
                 }
+            }
+            if reset && live {
+                self.start.check();
             }
             let view = deleted_in_thread.merged(&flat);
             rows = self.rows(&view, &display, grouping, &echoes);
@@ -2048,6 +2150,22 @@ impl RoomTimeline {
                 on_update(update);
             }
         }
+    }
+
+    async fn correct(
+        &self,
+        readers: &mut Readers,
+        items: &Vector<Arc<TimelineItem>>,
+        flat: &mut [TimelineEntry],
+    ) -> Vec<String> {
+        if !self.groupable && self.thread_root.is_none() {
+            return vec![];
+        }
+        let room = self.timeline.room();
+        readers.update(room, items).await;
+        let mut changed = readers.apply(room.own_user_id(), items, flat);
+        changed.extend(self.threads.apply(room, flat).await);
+        changed
     }
 
     fn rows(
@@ -2113,6 +2231,14 @@ impl RoomTimeline {
     /// Loads older events until a few more items show. Returns `true` once the start has been
     /// reached.
     pub async fn paginate_back(&self, events: u16) -> Result<bool> {
+        let at_start = self.load_back(events).await?;
+        if at_start && !self.around_event && self.focused.borrow().is_none() {
+            self.start.reach();
+        }
+        Ok(at_start)
+    }
+
+    async fn load_back(&self, events: u16) -> Result<bool> {
         let _paginating = self.paginating.lock().await;
         let wanted = self.shown_count().await + MIN_NEW_ITEMS;
         let (rounds, max_batch) = if self.thread_root.is_some() {
@@ -3049,33 +3175,36 @@ impl RoomTimeline {
         if self.misses_reply(root).await {
             self.timeline.catch_up(root, &self.paginating).await;
         }
-        let latest = self
-            .timeline
-            .get()
-            .await
-            .items()
-            .await
-            .iter()
-            .rev()
-            .find_map(|item| {
-                item.as_event()
-                    .and_then(|event| event.original_json())
-                    .and_then(|raw| receiptable(raw, true))
-            });
-        let Some(event_id) = latest else {
-            return Ok(());
-        };
         let (receipt, stored) = if private {
             (ReceiptType::ReadPrivate, StoredReceiptType::ReadPrivate)
         } else {
             (ReceiptType::Read, StoredReceiptType::Read)
         };
         let thread = ReceiptThread::Thread(root.clone());
-        if self.is_receipt_at(&stored, &thread, &event_id).await? {
-            return Ok(());
-        }
-        room.send_single_receipt(receipt, thread.clone(), event_id.clone())
-            .await?;
+        let mut refused = None;
+        let event_id = loop {
+            let Some(event_id) = self.latest_receiptable().await else {
+                return Ok(());
+            };
+            if self.is_receipt_at(&stored, &thread, &event_id).await? {
+                return Ok(());
+            }
+            let sent = room
+                .send_single_receipt(receipt.clone(), thread.clone(), event_id.clone())
+                .await;
+            match sent {
+                Ok(()) => break event_id,
+                // The server refuses it on a reply that was deleted without us noticing
+                Err(error) if error.as_client_api_error().is_some() && refused.is_none() => {
+                    refused = Some(event_id);
+                    self.timeline.catch_up(root, &self.paginating).await;
+                    if self.latest_receiptable().await == refused {
+                        return Err(error.into());
+                    }
+                }
+                Err(error) => return Err(error.into()),
+            }
+        };
         // Unread counts only change once the receipt comes back with the sync
         for _ in 0..RECEIPT_CHECKS {
             if self.is_receipt_at(&stored, &thread, &event_id).await? {
@@ -3084,6 +3213,15 @@ impl RoomTimeline {
             matrix_sdk::sleep::sleep(RECEIPT_CHECK).await;
         }
         Ok(())
+    }
+
+    async fn latest_receiptable(&self) -> Option<OwnedEventId> {
+        let items = self.timeline.get().await.items().await;
+        items.iter().rev().find_map(|item| {
+            item.as_event()
+                .and_then(|event| event.original_json())
+                .and_then(|raw| receiptable(raw, true))
+        })
     }
 
     /// Whether the room has a newer reply than the thread, which would keep it unread

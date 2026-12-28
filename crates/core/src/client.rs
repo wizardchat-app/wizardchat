@@ -103,6 +103,7 @@ pub struct WizardClient {
     pub(crate) media_downloads: crate::media_downloads::MediaDownloads,
     pub(crate) role_tags: crate::role_tags::RoleTagsCache,
     pub(crate) thread_timelines: crate::timeline::ThreadTimelines,
+    pub(crate) server_threads: Arc<crate::server_threads::ServerThreads>,
     pub(crate) joined_here: crate::joining::JoinedHereState,
     pub(crate) room_link_names: crate::room_links::RoomLinkNames,
     pub(crate) stores: crate::store_pause::StoreGate,
@@ -207,6 +208,7 @@ impl WizardClient {
             media_downloads: Default::default(),
             role_tags,
             thread_timelines: Default::default(),
+            server_threads: Default::default(),
             joined_here: Default::default(),
             room_link_names: Default::default(),
             stores: Default::default(),
@@ -460,7 +462,9 @@ impl WizardClient {
     /// Starts (or resumes) the background sync. Room list and timelines need it running.
     pub async fn start_sync(&self) -> Result<()> {
         let _open = self.stores.open().await;
-        self.built_sync_service().await?.start().await;
+        let service = self.built_sync_service().await?;
+        self.server_threads.start(&self.client);
+        service.start().await;
         #[cfg(not(target_arch = "wasm32"))]
         self.history.lock().unwrap().get_or_insert_with(|| {
             crate::search_history::start(&self.client, self.message_texts.clone())
@@ -493,6 +497,7 @@ impl WizardClient {
     }
 
     pub async fn stop_sync(&self) {
+        self.server_threads.stop();
         #[cfg(not(target_arch = "wasm32"))]
         {
             if let Some(history) = self.history.lock().unwrap().take() {

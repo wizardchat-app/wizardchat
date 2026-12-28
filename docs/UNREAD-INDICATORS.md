@@ -25,6 +25,7 @@ Notification settings (all messages, mentions only, mute, keywords) decide only 
 - Thread replies show on the thread itself: its pill in the timeline, the threads button in the room header, the thread list and the inbox.
 - A mention in any thread also counts on the room's red badge, so it can't be missed.
 - Reading the room sends a main-timeline receipt and leaves threads unread; reading a thread sends only that thread's receipt.
+- A thread shows only people who read that thread or wrote in it. Reading the room, reacting, editing or deleting doesn't count.
 - "Mark as read" (room menu, swipe, space menu, inbox) reads the room and all its threads. It is offered whenever the room or a thread you're part of is unread.
 - The accent dot never depends on notification settings: it comes from unread main-timeline messages, mentions or the marked-unread flag, not from the notification count.
 
@@ -70,7 +71,7 @@ The Linux window icon only shows on taskbars that draw window icons (KDE Plasma,
 
 ## Where it lives
 
-- Core: `unread_counts`, `scan_unread` (main timeline), `scan_threads` (per thread) and `thread_unreads` in `crates/core/src/rooms.rs`; read receipts in `crates/core/src/timeline.rs`.
+- Core: `unread_counts`, `scan_unread` (main timeline), `scan_threads` (per thread) and `thread_unreads` in `crates/core/src/rooms.rs`; thread replies missed while the app was away in `crates/core/src/server_threads.rs`; sending read receipts in `crates/core/src/timeline.rs`, who has read what in `crates/core/src/readers.rs`.
 - Web: `apps/web/src/util/mentions.ts` (`roomUnreadState`, `sumUnread`) and `apps/web/src/app/hooks/useHasUnreadThreads.ts`.
 - iOS: `RoomSummary.unreadState` in `Matrix/RoomListModel.swift`; `MentionBadge`, `UnreadDot`, `UnreadIndicator` in `Views/Components.swift`.
 - Android: `RoomSummary.unreadState` in `matrix/RoomListModel.kt`; `MentionBadge`, `UnreadDot`, `UnreadIndicator` in `ui/Components.kt`.

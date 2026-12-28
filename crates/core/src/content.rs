@@ -3,7 +3,9 @@ use std::{collections::VecDeque, sync::Mutex};
 use matrix_sdk::ruma::{
     events::{
         poll::start::PollKind,
-        room::message::{FormattedBody, MessageFormat, MessageType},
+        room::message::{
+            sanitize::remove_plain_reply_fallback, FormattedBody, MessageFormat, MessageType,
+        },
     },
     html::{Html, ListBehavior, PropertiesNames, SanitizerConfig},
     MxcUri, UserId,
@@ -302,7 +304,7 @@ fn rich_and_masked(
 /// A raw message content's text for showing outside the message, with spoilers masked
 pub(crate) fn preview_body(content: &Value, fallback: Option<&str>) -> Option<String> {
     masked_body(content, fallback).or_else(|| {
-        let body = content.get("body")?.as_str()?;
+        let body = remove_plain_reply_fallback(content.get("body")?.as_str()?);
         Some(crate::persona::strip_body_fallback(body, fallback))
     })
 }
@@ -707,7 +709,16 @@ pub(crate) fn content_with_fallback(
     match content {
         TimelineItemContent::MsgLike(msg_like) => match &msg_like.kind {
             MsgLikeKind::Message(message) => {
-                message_content(message.msgtype(), message.body(), raw_content, fallback)
+                let body = message.body();
+                // An edit can bring the quote along that the SDK only removes from the original
+                let quotes = msg_like.in_reply_to.is_some() || msg_like.thread_root.is_some();
+                let embedded = raw_content.is_none();
+                let body = if embedded || (message.is_edited() && quotes) {
+                    remove_plain_reply_fallback(body)
+                } else {
+                    body
+                };
+                message_content(message.msgtype(), body, raw_content, fallback)
             }
             MsgLikeKind::Sticker(sticker) => {
                 let content = sticker.content();

@@ -1706,6 +1706,10 @@ export type ThreadInfo = {
    * The rest of `body` on one line
    */
   preview: string;
+  /**
+   * The first message was deleted
+   */
+  deleted: boolean;
   timestamp: number;
   replies: number;
   latestSender: string | null;

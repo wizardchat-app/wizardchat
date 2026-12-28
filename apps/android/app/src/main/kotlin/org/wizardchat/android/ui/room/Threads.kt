@@ -201,7 +201,7 @@ private fun ThreadRow(
         thread.latestSender?.let { latestName = session.memberProfile(it, roomId).name }
     }
     val rootName = thread.persona?.displayName ?: name ?: thread.sender
-    val title = thread.title.ifEmpty { tr("timeline.threadPanel") }
+    val title = thread.title.ifEmpty { tr(if (thread.deleted) "timeline.messageDeleted" else "timeline.threadPanel") }
     val replies = trPlural("timeline.threadReplies", thread.replies.toInt(), thread.replies.toInt())
     var menuOpen by remember { mutableStateOf(false) }
     if (menuOpen) {

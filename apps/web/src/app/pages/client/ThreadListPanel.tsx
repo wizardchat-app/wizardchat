@@ -434,7 +434,8 @@ export function ThreadListPanel({
               const { title, preview, latestTitle: latestText } = thread;
               const lastTs = latestTs(thread);
               const unread = threadUnreads.get(rootId);
-              const shownTitle = title || t('timeline.threadPanel');
+              const shownTitle =
+                title || t(thread.deleted ? 'timeline.messageDeleted' : 'timeline.threadPanel');
               const time = (
                 <span className={css.threadItemTime}>
                   {relativeTime(sort === 'newest' ? thread.timestamp : lastTs, i18n.language)}

@@ -4,7 +4,7 @@ use eyeball_im::VectorDiff;
 use futures_util::{pin_mut, stream, Stream, StreamExt};
 use matrix_sdk::ruma::events::room::message::{OriginalSyncRoomMessageEvent, Relation};
 use matrix_sdk::{
-    deserialized_responses::RawAnySyncOrStrippedState,
+    deserialized_responses::{RawAnySyncOrStrippedState, TimelineEvent},
     ruma::RoomVersionId,
     ruma::{
         api::client::membership::joined_rooms::v3::Request as JoinedRoomsRequest,
@@ -20,7 +20,7 @@ use matrix_sdk::{
         },
         room::RoomType,
         serde::Raw,
-        OwnedRoomId, OwnedServerName, RoomId, RoomOrAliasId, UserId,
+        EventId, OwnedEventId, OwnedRoomId, OwnedServerName, RoomId, RoomOrAliasId, UserId,
     },
     Room, RoomDisplayName, RoomState,
 };
@@ -366,6 +366,10 @@ impl WizardClient {
             .ok_or_else(|| Error::UnknownRoom(room_id.to_owned()))
     }
 
+    async fn extras_of(&self, room: &Room) -> RoomExtras {
+        room_extras(room, self.server_threads.missed(room.room_id())).await
+    }
+
     fn summary_of(&self, room: &Room, extras: Option<&RoomExtras>) -> RoomSummary {
         let mut summary = RoomSummary::with_extras(room, extras);
         if let Some(extras) = extras {
@@ -383,7 +387,7 @@ impl WizardClient {
     async fn invite_snapshot(&self, room_id: &RoomId) -> crate::joining::JoinedHere {
         match self.sdk().get_room(room_id) {
             Some(room) if room.state() == RoomState::Invited => {
-                let extras = room_extras(&room).await;
+                let extras = room_extras(&room, vec![]).await;
                 crate::joining::JoinedHere::from_summary(&RoomSummary::with_extras(
                     &room,
                     Some(&extras),
@@ -526,7 +530,7 @@ impl WizardClient {
                 stream::select(
                     stream::select(ticks, rule_changes),
                     stream::select(
-                        receipts.map(Update::Receipt),
+                        stream::select(receipts, self.server_threads.found()).map(Update::Receipt),
                         stream::select(
                             self.joined_here_changes().map(|_| Update::JoinsChanged),
                             self.missed_leaves(&service).map(Update::LeftElsewhere),
@@ -565,7 +569,7 @@ impl WizardClient {
                             None => item.clear_user_defined_notification_mode(),
                         }
                         sent_modes.insert(item.room_id().to_owned(), mode);
-                        let extras = room_extras(item).await;
+                        let extras = self.extras_of(item).await;
                         changed.push(ListDiff::Set {
                             index,
                             value: self.summary_of(item, Some(&extras)),
@@ -577,7 +581,7 @@ impl WizardClient {
                 }
                 Update::Receipt(room_id) => {
                     if let Some(index) = shown.iter().position(|item| item.room_id() == room_id) {
-                        let extras = room_extras(&shown[index]).await;
+                        let extras = self.extras_of(&shown[index]).await;
                         on_update(vec![ListDiff::Set {
                             index,
                             value: self.summary_of(&shown[index], Some(&extras)),
@@ -591,7 +595,7 @@ impl WizardClient {
                             continue;
                         };
                         if crate::calls::room_call_state(item).await != *before {
-                            let extras = room_extras(item).await;
+                            let extras = self.extras_of(item).await;
                             in_call.insert(item.room_id().to_owned(), extras.call.clone());
                             changed.push(ListDiff::Set {
                                 index,
@@ -637,14 +641,13 @@ impl WizardClient {
                             room.cached_user_defined_notification_mode(),
                         );
                     }
-                    let extras: HashMap<OwnedRoomId, RoomExtras> =
-                        stream::iter(rooms)
-                            .map(|room| async move {
-                                (room.room_id().to_owned(), room_extras(&room).await)
-                            })
-                            .buffer_unordered(16)
-                            .collect()
-                            .await;
+                    let extras: HashMap<OwnedRoomId, RoomExtras> = stream::iter(rooms)
+                        .map(|room| async move {
+                            (room.room_id().to_owned(), self.extras_of(&room).await)
+                        })
+                        .buffer_unordered(16)
+                        .collect()
+                        .await;
                     for (room_id, extras) in &extras {
                         if extras.call.participants.is_empty() {
                             in_call.remove(room_id);
@@ -1174,8 +1177,34 @@ pub(crate) async fn room_event_cache(
     cache.room(room.room_id()).await.map_err(|e| e.to_string())
 }
 
-async fn scan_threads(room: &Room) -> Vec<ThreadScan> {
-    use matrix_sdk::ruma::events::receipt::{ReceiptThread, ReceiptType};
+pub(crate) async fn thread_read_up_to(room: &Room, root: &EventId) -> u64 {
+    use matrix_sdk::ruma::events::receipt::ReceiptThread;
+    let thread = receipt_time(room, &ReceiptThread::Thread(root.to_owned())).await;
+    thread.max(receipt_time(room, &ReceiptThread::Unthreaded).await)
+}
+
+async fn receipt_time(
+    room: &Room,
+    thread: &matrix_sdk::ruma::events::receipt::ReceiptThread,
+) -> u64 {
+    use matrix_sdk::ruma::events::receipt::ReceiptType;
+    let mut latest = 0;
+    for receipt_type in [ReceiptType::Read, ReceiptType::ReadPrivate] {
+        if let Ok(Some((event_id, receipt))) = room
+            .load_user_receipt(receipt_type, thread, room.own_user_id())
+            .await
+        {
+            let sent = crate::readers::sent_at(room, &event_id).await;
+            let read = receipt.ts.map(|ts| u64::from(ts.0));
+            latest = latest.max(sent.or(read).unwrap_or(0));
+        }
+    }
+    latest
+}
+
+/// `missed`: unread replies from a gap in the sync, which aren't among the loaded events
+async fn scan_threads(room: &Room, missed: Vec<TimelineEvent>) -> Vec<ThreadScan> {
+    use matrix_sdk::ruma::events::receipt::ReceiptThread;
     let own = room.own_user_id().to_owned();
     let Ok((cache, _handles)) = crate::rooms::room_event_cache(room).await else {
         return Vec::new();
@@ -1183,7 +1212,14 @@ async fn scan_threads(room: &Room) -> Vec<ThreadScan> {
     let Ok(loaded) = cache.events().await else {
         return Vec::new();
     };
-    let with_actions: Vec<(Value, Option<Vec<matrix_sdk::ruma::push::Action>>)> = loaded
+    let known: HashSet<OwnedEventId> = loaded
+        .iter()
+        .filter_map(|event| event.event_id().map(ToOwned::to_owned))
+        .collect();
+    let mut all = missed;
+    all.retain(|event| !event.event_id().is_some_and(|id| known.contains(id)));
+    all.extend(loaded);
+    let with_actions: Vec<(Value, Option<Vec<matrix_sdk::ruma::push::Action>>)> = all
         .iter()
         .filter_map(|event| {
             let actions = event.push_actions().map(<[_]>::to_vec);
@@ -1223,26 +1259,14 @@ async fn scan_threads(room: &Room) -> Vec<ThreadScan> {
         }
     }
 
-    let mut unthreaded_ts = 0;
-    for receipt_type in [ReceiptType::Read, ReceiptType::ReadPrivate] {
-        if let Ok(Some((event_id, receipt))) = room
-            .load_user_receipt(receipt_type, &ReceiptThread::Unthreaded, &own)
-            .await
-        {
-            let target = events
-                .iter()
-                .find(|e| str_at(e, "/event_id") == Some(event_id.as_str()))
-                .map(ts_of);
-            unthreaded_ts = unthreaded_ts.max(
-                target
-                    .or_else(|| receipt.ts.map(|ts| u64::from(ts.0)))
-                    .unwrap_or(0),
-            );
-        }
+    if threads.is_empty() {
+        return Vec::new();
     }
+    let unthreaded_ts = receipt_time(room, &ReceiptThread::Unthreaded).await;
 
     let mut found = Vec::new();
-    for (root, replies) in threads {
+    for (root, mut replies) in threads {
+        replies.sort_by_key(|reply| ts_of(reply));
         let Ok(root_id) = matrix_sdk::ruma::EventId::parse(&root) else {
             continue;
         };
@@ -1268,23 +1292,9 @@ async fn scan_threads(room: &Room) -> Vec<ThreadScan> {
                         .and_then(Value::as_bool)
                         == Some(true)
             });
-        let mut read_ts = unthreaded_ts;
-        for receipt_type in [ReceiptType::Read, ReceiptType::ReadPrivate] {
-            if let Ok(Some((event_id, receipt))) = room
-                .load_user_receipt(receipt_type, &ReceiptThread::Thread(root_id.clone()), &own)
-                .await
-            {
-                let target = events
-                    .iter()
-                    .find(|e| str_at(e, "/event_id") == Some(event_id.as_str()))
-                    .map(ts_of);
-                read_ts = read_ts.max(
-                    target
-                        .or_else(|| receipt.ts.map(|ts| u64::from(ts.0)))
-                        .unwrap_or(0),
-                );
-            }
-        }
+        let mut read_ts = receipt_time(room, &ReceiptThread::Thread(root_id.clone()))
+            .await
+            .max(unthreaded_ts);
         if let Some(own_reply) = replies
             .iter()
             .filter(|e| str_at(e, "/sender") == Some(own.as_str()))
@@ -1580,7 +1590,7 @@ async fn own_invite(room: &Room) -> Option<Value> {
 /// Reads what [`RoomSummary`] can't get synchronously: the DM partner (an invite with
 /// `is_direct` counts as a DM from its inviter), their name and picture, the unread counts and
 /// the time of the latest loaded event of any kind.
-pub(crate) async fn room_extras(room: &Room) -> RoomExtras {
+pub(crate) async fn room_extras(room: &Room, missed: Vec<TimelineEvent>) -> RoomExtras {
     let mut extras = RoomExtras {
         avatar_url: room_avatar(room).await,
         ..Default::default()
@@ -1618,7 +1628,7 @@ pub(crate) async fn room_extras(room: &Room) -> RoomExtras {
     }
     extras.dm_user_id = partner;
     let threads = if room.state() == RoomState::Joined {
-        scan_threads(room).await
+        scan_threads(room, missed).await
     } else {
         Vec::new()
     };
@@ -1917,7 +1927,7 @@ impl WizardClient {
                     .await
                     .map(|scan| scan.mentions)
                     .unwrap_or_default(),
-                threads: scan_threads(room).await,
+                threads: scan_threads(room, self.server_threads.missed(room.room_id())).await,
             }),
         }
     }
@@ -1965,15 +1975,17 @@ impl WizardClient {
     /// Every thread in the room with unread replies, and how many of them mention the user
     pub async fn thread_unreads(&self, room_id: &str) -> Result<Vec<ThreadUnread>> {
         let room = self.room(room_id)?;
-        Ok(scan_threads(&room)
-            .await
-            .into_iter()
-            .map(|thread| ThreadUnread {
-                root_event_id: thread.root,
-                unread: thread.unread,
-                mentions: thread.mentions,
-            })
-            .collect())
+        Ok(
+            scan_threads(&room, self.server_threads.missed(room.room_id()))
+                .await
+                .into_iter()
+                .map(|thread| ThreadUnread {
+                    root_event_id: thread.root,
+                    unread: thread.unread,
+                    mentions: thread.mentions,
+                })
+                .collect(),
+        )
     }
 
     pub async fn unread_threads(&self, room_id: &str) -> Result<Vec<UnreadThread>> {

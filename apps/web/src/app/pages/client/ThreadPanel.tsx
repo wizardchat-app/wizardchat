@@ -169,9 +169,12 @@ export function ThreadPanel({
   );
 
   useEffect(() => {
-    if (items.length === 0) return;
     const lastItem = items[items.length - 1];
-    markRead(lastItem.event);
+    if (!lastItem) return;
+    if (document.hasFocus()) markRead(lastItem.event);
+    const onFocus = () => markRead(lastItem.event);
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
   }, [items, markRead]);
 
   const memberById = useMemo(() => new Map((members ?? []).map((m) => [m.userId, m])), [members]);
