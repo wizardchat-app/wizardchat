@@ -38,7 +38,7 @@ use matrix_sdk_ui::room_list_service::{
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::{Error, ListDiff, Result, WizardClient};
+use crate::{joining::JoinedElsewhere, Error, ListDiff, Result, WizardClient};
 use matrix_sdk::notification_settings::RoomNotificationMode;
 
 /// What a room list row needs, without touching the SDK.
@@ -342,11 +342,12 @@ fn voice_room_power_levels(is_public: bool) -> Value {
 /// The SDK's "Empty Room" placeholders never reach the apps
 pub(crate) fn room_name(room: &Room) -> Option<String> {
     match room.cached_display_name()? {
-        RoomDisplayName::Named(name)
-        | RoomDisplayName::Aliased(name)
-        | RoomDisplayName::Calculated(name)
-        | RoomDisplayName::EmptyWas(name) => Some(name),
-        RoomDisplayName::Empty => None,
+        RoomDisplayName::Named(name) | RoomDisplayName::Aliased(name) => Some(name),
+        // The cached name can be older than a name loaded for a room that synced without state
+        RoomDisplayName::Calculated(name) | RoomDisplayName::EmptyWas(name) => {
+            Some(room.name().unwrap_or(name))
+        }
+        RoomDisplayName::Empty => room.name(),
     }
 }
 
@@ -404,7 +405,7 @@ impl WizardClient {
             Box::new(new_filter_deduplicate_versions()),
             Box::new(|room: &RoomListItem| !room.is_space() || room.state() == RoomState::Invited),
             // Synapse can send a declined remote invite without any state, which the SDK keeps as
-            // joined. A room joined here can also lack its state for minutes after a remote join.
+            // joined. A room that was really joined can also lack its state after a remote join.
             Box::new(move |room: &RoomListItem| {
                 room.state() != RoomState::Joined
                     || room.create_content().is_some()
@@ -466,6 +467,7 @@ impl WizardClient {
             Receipt(OwnedRoomId),
             JoinsChanged,
             LeftElsewhere(Vec<Room>),
+            JoinedElsewhere(Vec<JoinedElsewhere>),
         }
         // The SDK updates a room's notification mode without telling the room list, so a change
         // from another device would only show after the room's next event
@@ -533,7 +535,16 @@ impl WizardClient {
                         stream::select(receipts, self.server_threads.found()).map(Update::Receipt),
                         stream::select(
                             self.joined_here_changes().map(|_| Update::JoinsChanged),
-                            self.missed_leaves(&service).map(Update::LeftElsewhere),
+                            stream::select(
+                                self.missed_memberships(&service)
+                                    .flat_map(|(left, joined)| {
+                                        stream::iter([
+                                            Update::LeftElsewhere(left),
+                                            Update::JoinedElsewhere(joined),
+                                        ])
+                                    }),
+                                self.joins_elsewhere().map(Update::JoinedElsewhere),
+                            ),
                         ),
                     ),
                 ),
@@ -553,6 +564,11 @@ impl WizardClient {
                         if let Err(e) = self.mark_left(room).await {
                             tracing::warn!("Couldn't mark {} as left: {e}", room.room_id());
                         }
+                    }
+                }
+                Update::JoinedElsewhere(rooms) => {
+                    for joined in rooms {
+                        self.show_joined_elsewhere(joined).await;
                     }
                 }
                 Update::PushRules => {
@@ -772,7 +788,10 @@ impl WizardClient {
     }
 
     // SDK workaround: after a break, the sync can skip rooms that were left on another device
-    fn missed_leaves(&self, service: &RoomListService) -> impl Stream<Item = Vec<Room>> + '_ {
+    fn missed_memberships(
+        &self,
+        service: &RoomListService,
+    ) -> impl Stream<Item = (Vec<Room>, Vec<JoinedElsewhere>)> + '_ {
         use room_list_service::State::{Recovering, Running, SettingUp};
         let changes = service.state();
         let states = stream::iter([changes.get()]).chain(changes);
@@ -788,13 +807,17 @@ impl WizardClient {
                     Ok(response) => {
                         let joined: HashSet<OwnedRoomId> =
                             response.joined_rooms.into_iter().collect();
-                        let left = before
+                        let (still_joined, left): (Vec<Room>, Vec<Room>) = before
                             .into_iter()
-                            .filter(|room| !joined.contains(room.room_id()))
+                            .partition(|room| joined.contains(room.room_id()));
+                        let stateless = still_joined
+                            .into_iter()
+                            .filter(|room| room.create_content().is_none())
                             .collect();
-                        return Some((left, (states, false)));
+                        let stateless = self.load_missing_state(stateless).await;
+                        return Some(((left, stateless), (states, false)));
                     }
-                    Err(e) => tracing::warn!("Couldn't check for rooms left elsewhere: {e}"),
+                    Err(e) => tracing::warn!("Couldn't check for missed joins and leaves: {e}"),
                 }
             }
         })

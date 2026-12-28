@@ -273,6 +273,7 @@ impl WizardClient {
         mut on_update: impl FnMut(Vec<ListDiff<SpaceSummary>>),
     ) {
         let mut updates = self.sdk().subscribe_to_all_room_updates();
+        let mut joins = pin!(self.joined_here_changes());
         let mut current = self.space_summaries(top_level_only).await;
         on_update(vec![ListDiff::Reset {
             values: current.clone(),
@@ -288,7 +289,12 @@ impl WizardClient {
                 }
             }
             let received = {
-                let update = pin!(updates.recv());
+                let update = pin!(async {
+                    match select(pin!(updates.recv()), joins.next()).await {
+                        Either::Left((update, _)) => Some(update),
+                        Either::Right(_) => None,
+                    }
+                });
                 let carried_over = pin!(async {
                     while carrying.next().await.is_some() {}
                     std::future::pending::<()>().await
@@ -299,7 +305,8 @@ impl WizardClient {
                 }
             };
             match received {
-                Ok(update) => {
+                None => {}
+                Some(Ok(update)) => {
                     let touches_space = update
                         .iter_all_room_ids()
                         .any(|id| self.sdk().get_room(id).is_none_or(|room| room.is_space()));
@@ -307,8 +314,8 @@ impl WizardClient {
                         continue;
                     }
                 }
-                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {}
-                Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+                Some(Err(tokio::sync::broadcast::error::RecvError::Lagged(_))) => {}
+                Some(Err(tokio::sync::broadcast::error::RecvError::Closed)) => break,
             }
             let next = self.space_summaries(top_level_only).await;
             if next != current {

@@ -1,14 +1,26 @@
 use std::{
     collections::HashMap,
+    future::IntoFuture,
     sync::{Arc, Mutex},
 };
 
-use futures_util::{stream, Stream};
+use futures_util::{stream, Stream, StreamExt};
 use matrix_sdk::{
-    ruma::{OwnedRoomId, RoomId},
+    config::RequestConfig,
+    ruma::{
+        api::client::{
+            membership::joined_rooms::v3::Request as JoinedRoomsRequest,
+            state::get_state_event_for_key::v3::{Request as StateEventRequest, StateEventFormat},
+        },
+        events::{AnySyncStateEvent, StateEventType},
+        serde::Raw,
+        OwnedRoomId, RoomId,
+    },
     Room, RoomState,
 };
+use matrix_sdk_base::{RawStateEventWithKeys, RoomInfoNotableUpdateReasons};
 use serde::{Deserialize, Serialize};
+use tokio::sync::broadcast::error::RecvError;
 
 use crate::{
     rooms::{parse_user_id, RoomSummary},
@@ -45,7 +57,12 @@ impl JoinedHere {
 
 type Rooms = HashMap<OwnedRoomId, JoinedHere>;
 
-/// Rooms joined on this device whose `m.room.create` hasn't synced yet. A remote join with partial
+pub(crate) struct JoinedElsewhere {
+    room: Room,
+    state: Vec<Raw<AnySyncStateEvent>>,
+}
+
+/// Rooms known to be joined whose `m.room.create` hasn't synced yet. A remote join with partial
 /// state can take minutes to deliver it, and the room list mustn't take them for ghost rooms.
 pub(crate) struct JoinedHereState {
     rooms: Arc<Mutex<Option<Rooms>>>,
@@ -179,6 +196,115 @@ impl WizardClient {
                 .expect("joined here")
                 .as_ref()
                 .is_some_and(|rooms| rooms.contains_key(id))
+        }
+    }
+
+    pub(crate) fn joins_elsewhere(&self) -> impl Stream<Item = Vec<JoinedElsewhere>> + '_ {
+        let changes = self.sdk().room_info_notable_update_receiver();
+        stream::unfold(changes, move |mut changes| async move {
+            loop {
+                let candidates = match changes.recv().await {
+                    Ok(update) => self.sdk().get_room(&update.room_id).into_iter().collect(),
+                    Err(RecvError::Lagged(_)) => self.sdk().joined_rooms(),
+                    Err(RecvError::Closed) => return None,
+                };
+                let mut stateless: Vec<Room> = candidates
+                    .into_iter()
+                    .filter(|room| {
+                        room.state() == RoomState::Joined && room.create_content().is_none()
+                    })
+                    .collect();
+                if stateless.is_empty() {
+                    continue;
+                }
+                let known = self.joined_here_filter().await;
+                stateless.retain(|room| !known(room.room_id()));
+                if stateless.is_empty() {
+                    continue;
+                }
+                match self.sdk().send(JoinedRoomsRequest::new()).await {
+                    Ok(response) => {
+                        stateless.retain(|room| {
+                            response.joined_rooms.iter().any(|id| id == room.room_id())
+                        });
+                        if !stateless.is_empty() {
+                            return Some((self.load_missing_state(stateless).await, changes));
+                        }
+                    }
+                    Err(e) => tracing::warn!("Couldn't check a room without state: {e}"),
+                }
+            }
+        })
+    }
+
+    /// Skips rooms whose encryption is unknown: messages there could be sent in plain text
+    pub(crate) async fn load_missing_state(&self, rooms: Vec<Room>) -> Vec<JoinedElsewhere> {
+        stream::iter(rooms)
+            .map(|room| async move {
+                let load = |event_type: StateEventType| {
+                    let mut request = StateEventRequest::new(
+                        room.room_id().to_owned(),
+                        event_type,
+                        String::new(),
+                    );
+                    request.format = StateEventFormat::Event;
+                    self.sdk()
+                        .send(request)
+                        .with_request_config(RequestConfig::short_retry())
+                        .into_future()
+                };
+                let (create, encryption, name, avatar) = futures_util::join!(
+                    load(StateEventType::RoomCreate),
+                    load(StateEventType::RoomEncryption),
+                    load(StateEventType::RoomName),
+                    load(StateEventType::RoomAvatar),
+                );
+                if let Err(e) = &encryption {
+                    let unencrypted = e
+                        .as_client_api_error()
+                        .is_some_and(|e| e.status_code.as_u16() == 404);
+                    if !unencrypted {
+                        tracing::warn!("Couldn't load the state of {}: {e}", room.room_id());
+                        return None;
+                    }
+                }
+                let state = [create, encryption, name, avatar]
+                    .into_iter()
+                    .flatten()
+                    .map(|response| Raw::from_json(response.event_or_content))
+                    .collect();
+                Some(JoinedElsewhere { room, state })
+            })
+            .buffer_unordered(4)
+            .filter_map(|joined| async { joined })
+            .collect()
+            .await
+    }
+
+    pub(crate) async fn show_joined_elsewhere(&self, joined: JoinedElsewhere) {
+        let JoinedElsewhere { room, state } = joined;
+        if room.state() != RoomState::Joined || room.create_content().is_some() {
+            return;
+        }
+        let saved = room
+            .update_and_save_room_info(|mut info| {
+                for mut event in state
+                    .into_iter()
+                    .filter_map(RawStateEventWithKeys::try_from_raw_state_event)
+                {
+                    info.handle_state_event(&mut event);
+                }
+                (info, RoomInfoNotableUpdateReasons::MEMBERSHIP)
+            })
+            .await;
+        if let Err(e) = saved {
+            tracing::warn!("Couldn't save the state of {}: {e}", room.room_id());
+        }
+        if room.create_content().is_none() {
+            self.remember_join(room.room_id(), JoinedHere::default())
+                .await;
+        } else if room.is_space() {
+            self.joined_here.changes.send_modify(|n| *n += 1);
         }
     }
 
