@@ -633,16 +633,13 @@ impl WizardClient {
             ),
             _ => MediaFormat::File,
         };
-        let request = MediaRequestParameters { source, format };
-        Ok(self
-            .client
-            .media()
-            .get_media_content(&request, true)
-            .await?)
+        self.download(MediaRequestParameters { source, format })
+            .await
     }
 
     /// Downloads a thumbnail of an `mxc://` URI (avatars, previews) with the account's
-    /// credentials, as authenticated media requires. Cropped to the size, or scaled to fit.
+    /// credentials, as authenticated media requires. Cropped to the size, or scaled to fit;
+    /// the full file if the server can't make one.
     pub async fn thumbnail(
         &self,
         mxc: &str,
@@ -655,27 +652,34 @@ impl WizardClient {
                 source,
                 format: MediaFormat::File,
             };
-            return Ok(self
-                .client
-                .media()
-                .get_media_content(&request, true)
-                .await?);
+            return self.download(request).await;
         }
         let uri: OwnedMxcUri = mxc.into();
         let method = if crop { Method::Crop } else { Method::Scale };
-        let request = MediaRequestParameters {
+        self.download(MediaRequestParameters {
             source: MediaSource::Plain(uri),
             format: MediaFormat::Thumbnail(MediaThumbnailSettings::with_method(
                 method,
                 UInt::from(width),
                 UInt::from(height),
             )),
-        };
-        Ok(self
-            .client
-            .media()
-            .get_media_content(&request, true)
-            .await?)
+        })
+        .await
+    }
+
+    async fn download(&self, mut request: MediaRequestParameters) -> Result<Vec<u8>> {
+        let media = self.client.media();
+        match media.get_media_content(&request, true).await {
+            // Servers only make thumbnails of some image types, going by the uploaded type
+            Err(error)
+                if matches!(request.format, MediaFormat::Thumbnail(_))
+                    && has_no_thumbnail(&error) =>
+            {
+                request.format = MediaFormat::File;
+                Ok(media.get_media_content(&request, true).await?)
+            }
+            result => Ok(result?),
+        }
     }
 
     pub async fn avatar_color(&self, mxc: &str) -> Result<Option<String>> {
@@ -690,6 +694,12 @@ impl WizardClient {
             .insert(mxc.to_owned(), color.clone());
         Ok(color)
     }
+}
+
+fn has_no_thumbnail(error: &matrix_sdk::Error) -> bool {
+    error
+        .as_client_api_error()
+        .is_some_and(|e| matches!(e.status_code.as_u16(), 400 | 404 | 413))
 }
 
 const ROOM_LIST_TIMELINE_LIMIT: u32 = 10;
