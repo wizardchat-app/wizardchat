@@ -6,7 +6,7 @@ use serde_json::Value;
 
 use super::{Bytes, Listener, Subscription};
 use crate::{
-    timeline::{UploadProgress, UploadedAttachment},
+    timeline::{GalleryCaption, UploadProgress, UploadedAttachment},
     Attachment, GifFavourite, LinkPreviewChoice, ListDiff, MentionsInput, MessageKind, ShownUpdate,
     TimelineDisplay, TimelineEntry, TypingUser, UnreadStart,
 };
@@ -66,6 +66,93 @@ pub struct AttachmentThumbnail {
     mimetype: String,
     width: u32,
     height: u32,
+}
+
+impl AttachmentOptions {
+    fn attachment(self, bytes: Bytes) -> Attachment {
+        Attachment {
+            bytes: bytes.0,
+            filename: self.filename,
+            mimetype: self.mimetype,
+            caption: self.caption,
+            width: self.width,
+            height: self.height,
+            spoiler: self.spoiler,
+            spoiler_reason: self.spoiler_reason,
+            voice: self.voice,
+            duration_ms: self.duration_ms,
+            duration_ms_video: self.duration_ms,
+            waveform: self.waveform,
+            thumbnail: self
+                .thumbnail
+                .map(|t| (t.data.0, t.mimetype, t.width, t.height)),
+            blurhash: self.blurhash,
+            is_animated: self.is_animated,
+            gif_source: self.gif_source,
+            caption_html: self.caption_html,
+            mentions: self.mentions,
+        }
+    }
+}
+
+/// An image or video for `sendGallery`
+#[derive(Deserialize)]
+#[cfg_attr(feature = "typegen", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct GalleryFile {
+    bytes: Bytes,
+    options: AttachmentOptions,
+}
+
+#[derive(Deserialize, Default)]
+#[cfg_attr(feature = "typegen", derive(specta::Type))]
+#[serde(rename_all = "camelCase", default)]
+pub struct GalleryOptions {
+    #[cfg_attr(feature = "typegen", specta(optional))]
+    caption: Option<String>,
+    /// The caption as HTML (otherwise Markdown)
+    #[cfg_attr(feature = "typegen", specta(optional))]
+    caption_html: Option<String>,
+    #[cfg_attr(feature = "typegen", specta(optional))]
+    mentions: Option<MentionsInput>,
+    #[cfg_attr(feature = "typegen", specta(optional))]
+    reply_to: Option<String>,
+}
+
+impl From<GalleryOptions> for GalleryCaption {
+    fn from(options: GalleryOptions) -> Self {
+        GalleryCaption {
+            text: options.caption,
+            html: options.caption_html,
+            mentions: options.mentions,
+        }
+    }
+}
+
+impl From<UploadedFile> for UploadedAttachment {
+    fn from(f: UploadedFile) -> Self {
+        UploadedAttachment {
+            source: f.source,
+            size: f.size,
+            filename: f.filename,
+            mimetype: f.mimetype,
+            caption: f.caption,
+            caption_html: f.caption_html,
+            width: f.width,
+            height: f.height,
+            duration_ms: f.duration_ms,
+            spoiler: f.spoiler,
+            spoiler_reason: f.spoiler_reason,
+            voice: f.voice,
+            waveform: f.waveform,
+            is_animated: f.is_animated,
+            thumbnail: f
+                .thumbnail
+                .map(|t| (t.source, t.mimetype, t.width, t.height, t.size)),
+            blurhash: f.blurhash,
+            mentions: f.mentions,
+        }
+    }
 }
 
 /// A file uploaded with `uploadFile`, to send with `sendUploaded`
@@ -260,28 +347,16 @@ rpc_methods! {
 
         /// Uploads and sends a file with options (spoilers, voice messages).
         call fn sendFile(bytes: Bytes, options: AttachmentOptions) -> () {
-            let o = options;
-            let attachment = Attachment {
-                bytes: bytes.0,
-                filename: o.filename,
-                mimetype: o.mimetype,
-                caption: o.caption,
-                width: o.width,
-                height: o.height,
-                spoiler: o.spoiler,
-                spoiler_reason: o.spoiler_reason,
-                voice: o.voice,
-                duration_ms: o.duration_ms,
-                duration_ms_video: o.duration_ms,
-                waveform: o.waveform,
-                thumbnail: o.thumbnail.map(|t| (t.data.0, t.mimetype, t.width, t.height)),
-                blurhash: o.blurhash,
-                is_animated: o.is_animated,
-                gif_source: o.gif_source,
-                caption_html: o.caption_html,
-                mentions: o.mentions,
-            };
-            this.send_attachment(attachment, o.reply_to.as_deref()).await
+            let reply_to = options.reply_to.clone();
+            this.send_attachment(options.attachment(bytes), reply_to.as_deref()).await
+        }
+
+        /// Uploads and sends images and videos as one gallery message (MSC4274). Captions, mentions
+        /// and replies of the single files are ignored.
+        call fn sendGallery(files: Vec<GalleryFile>, options: GalleryOptions) -> () {
+            let items = files.into_iter().map(|f| f.options.attachment(f.bytes)).collect();
+            let reply_to = options.reply_to.clone();
+            this.send_gallery(items, options.into(), reply_to.as_deref()).await
         }
 
         /// Sends a favourite GIF that has an `mxc://` address.
@@ -298,27 +373,15 @@ rpc_methods! {
 
         /// Sends a file uploaded with `uploadFile` (images, video, audio, voice messages, files).
         call fn sendUploaded(file: UploadedFile) -> () {
-            let f = file;
-            let attachment = UploadedAttachment {
-                source: f.source,
-                size: f.size,
-                filename: f.filename,
-                mimetype: f.mimetype,
-                caption: f.caption,
-                caption_html: f.caption_html,
-                width: f.width,
-                height: f.height,
-                duration_ms: f.duration_ms,
-                spoiler: f.spoiler,
-                spoiler_reason: f.spoiler_reason,
-                voice: f.voice,
-                waveform: f.waveform,
-                is_animated: f.is_animated,
-                thumbnail: f.thumbnail.map(|t| (t.source, t.mimetype, t.width, t.height, t.size)),
-                blurhash: f.blurhash,
-                mentions: f.mentions,
-            };
-            this.send_uploaded(attachment, f.reply_to.as_deref()).await
+            let reply_to = file.reply_to.clone();
+            this.send_uploaded(file.into(), reply_to.as_deref()).await
+        }
+
+        /// Sends images and videos uploaded with `uploadFile` as one gallery message (MSC4274).
+        call fn sendUploadedGallery(files: Vec<UploadedFile>, options: GalleryOptions) -> () {
+            let items = files.into_iter().map(Into::into).collect();
+            let reply_to = options.reply_to.clone();
+            this.send_uploaded_gallery(items, options.into(), reply_to.as_deref()).await
         }
 
         /// Starts a poll; `maxSelections` 1 makes it single-choice.

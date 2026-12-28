@@ -1700,7 +1700,10 @@ private fun MessageContent(entry: ChatEntry, actions: MessageActions?, isPrivate
                 val images = kind.items.filter { it.kind is ChatEntry.Kind.Image }
                 MediaStack(framed && images.isNotEmpty()) {
                     if (images.size >= 2) {
-                        GalleryGridView(images, isPrivateRoom)
+                        Box {
+                            GalleryGridView(images, isPrivateRoom)
+                            UploadOverlay(entry.upload)
+                        }
                     } else {
                         images.firstOrNull()?.let { image ->
                             ImageMessageView((image.kind as ChatEntry.Kind.Image).media, image, isPrivateRoom = isPrivateRoom, spoiler = image.mediaSpoiler)

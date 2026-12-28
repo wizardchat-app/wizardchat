@@ -262,16 +262,20 @@ pub(crate) fn remember_spoiler(filename: &str, size: u64, spoiler: bool, reason:
 }
 
 pub(crate) fn restore_sent_spoiler(content: &mut EntryContent) {
-    let (EntryContent::Image { media } | EntryContent::Video { media }) = content else {
-        return;
+    let pending: Vec<&mut MediaInfo> = match content {
+        EntryContent::Image { media } | EntryContent::Video { media } => vec![media],
+        EntryContent::Gallery { items, .. } => items.iter_mut().map(|i| &mut i.media).collect(),
+        _ => return,
     };
     let sent = SENT_SPOILERS.lock().expect("sent spoilers");
-    let found = sent
-        .iter()
-        .find(|((name, size), _)| *name == media.filename && Some(*size) == media.size);
-    if let Some((_, reason)) = found {
-        media.spoiler = true;
-        media.spoiler_reason = reason.clone();
+    for media in pending {
+        let found = sent
+            .iter()
+            .find(|((name, size), _)| *name == media.filename && Some(*size) == media.size);
+        if let Some((_, reason)) = found {
+            media.spoiler = true;
+            media.spoiler_reason = reason.clone();
+        }
     }
 }
 

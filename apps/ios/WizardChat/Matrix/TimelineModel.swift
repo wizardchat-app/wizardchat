@@ -524,9 +524,47 @@ final class TimelineModel: ObservableObject {
         }
     }
 
+    /// The caption and reply go with the first gallery
+    func sendGalleries(_ urls: [URL], caption: String?, captionHtml: String?, mentions: Mentions?, replyTo: String?) async {
+        guard let timeline else { return }
+        for (index, urls) in Self.splitIntoGalleries(urls).enumerated() {
+            let options = index == 0
+                ? GalleryOptions(caption: caption, captionHtml: captionHtml, mentions: mentions, replyTo: replyTo)
+                : GalleryOptions()
+            await report {
+                var files: [GalleryFile] = []
+                for url in urls {
+                    let (data, options) = try await Self.attachment(at: url)
+                    files.append(GalleryFile(bytes: data, options: options))
+                }
+                try await timeline.sendGallery(files: files, options: options)
+            }
+        }
+    }
+
+    /// A gallery is in memory as a whole while it is handed over, so big ones are split too
+    private static func splitIntoGalleries(_ urls: [URL]) -> [[URL]] {
+        let bytes = urls.reduce(0) { $0 + ((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }
+        let wanted = max((urls.count + 9) / 10, (bytes + 199_999_999) / 200_000_000)
+        let count = max(min(wanted, urls.count / 2), 1)
+        return (0..<count).map { Array(urls[($0 * urls.count / count)..<(($0 + 1) * urls.count / count)]) }
+    }
+
     private func send(_ url: URL, caption: String?, captionHtml: String? = nil, mentions: Mentions? = nil,
                       replyTo: String?, spoiler: Bool) async {
         guard let timeline else { return }
+        await report {
+            var (data, options) = try await Self.attachment(at: url)
+            options.caption = caption
+            options.captionHtml = captionHtml
+            options.mentions = mentions
+            options.replyTo = replyTo
+            options.spoiler = spoiler ? true : nil
+            try await timeline.sendFile(bytes: data, options: options)
+        }
+    }
+
+    private static func attachment(at url: URL) async throws -> (Data, AttachmentOptions) {
         let type = UTType(filenameExtension: url.pathExtension) ?? .data
         var mimetype = type.preferredMIMEType ?? "application/octet-stream"
         var filename = url.lastPathComponent
@@ -536,9 +574,7 @@ final class TimelineModel: ObservableObject {
             mimetype = shareable.mimetype
             filename = url.deletingPathExtension().lastPathComponent + "." + shareable.ext
         }
-        var options = AttachmentOptions(filename: filename, mimetype: mimetype, caption: caption,
-                                        spoiler: spoiler ? true : nil, replyTo: replyTo,
-                                        isAnimated: mimetype == "image/gif", captionHtml: captionHtml, mentions: mentions)
+        var options = AttachmentOptions(filename: filename, mimetype: mimetype, isAnimated: mimetype == "image/gif")
         if let image {
             if let size = MediaMetadata.imageSize(of: image) {
                 options.width = Int(size.width)
@@ -563,10 +599,7 @@ final class TimelineModel: ObservableObject {
         } else if type.conforms(to: .audio) {
             options.durationMs = await MediaMetadata.duration(at: url).map { Int($0 * 1000) }
         }
-        await report {
-            let data = try image ?? Data(contentsOf: url)
-            try await timeline.sendFile(bytes: data, options: options)
-        }
+        return (try image ?? Data(contentsOf: url), options)
     }
 
     func sendVoiceMessage(at url: URL, duration: TimeInterval, waveform: [Float], replyTo: String?) async {
@@ -1010,7 +1043,10 @@ final class TimelineModel: ObservableObject {
     }
 
     private static func galleryItems(_ items: [GalleryItem], of event: TimelineEntry.Event) -> [ChatEntry] {
-        items.enumerated().map { index, item in
+        // One ring for the whole gallery: on its grid, or on the only picture or the first file without one
+        let images = items.indices.filter { items[$0].kind == .image }
+        let showsUpload = images.count > 1 ? nil : images.first ?? items.indices.first
+        return items.enumerated().map { index, item in
             let media = ChatEntry.MediaContent(item.media)
             let (kind, contentType): (ChatEntry.Kind, ChatEntry.ContentType) = switch item.kind {
             case .image: (.image(media), .image)
@@ -1027,6 +1063,7 @@ final class TimelineModel: ObservableObject {
             entry.eventId = event.eventId
             entry.contentType = contentType
             entry.mediaSpoiler = item.media.spoiler ? item.media.spoilerReason ?? "" : nil
+            if index == showsUpload { entry.upload = event.upload }
             return entry
         }
     }

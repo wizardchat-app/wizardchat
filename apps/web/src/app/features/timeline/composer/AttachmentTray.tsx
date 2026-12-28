@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAtomValue } from 'jotai';
+import { useAtom, useAtomValue } from 'jotai';
 import {
   EyeIcon,
   EyeSlashIcon,
@@ -10,16 +10,21 @@ import {
   TrashIcon,
   WarningIcon,
 } from '@phosphor-icons/react';
-import { serverUploadLimitAtom, type ComposerAttachment } from '@/app/store/atoms';
+import {
+  sendAsGalleryAtom,
+  serverUploadLimitAtom,
+  type ComposerAttachment,
+} from '@/app/store/atoms';
 import { Tooltip } from '@/app/components/Tooltip';
 import { Dialog } from '@/app/components/Dialog/Dialog';
 import { Button } from '@/app/components/Button';
 import { Input, Textarea } from '@/app/components/Input';
-import { ToggleRow } from '@/app/components/Toggle';
+import { Toggle, ToggleRow } from '@/app/components/Toggle';
 import { MediaLightbox } from '@/app/components/MediaLightbox/MediaLightbox';
 import { formatFileSize } from '@/util/format';
 import type { ComposerState } from './useComposer';
 import { useAttachmentUpload } from './attachmentUploads';
+import { fitsGallery } from './galleryItems';
 import * as css from './AttachmentTray.css';
 
 function isImage(file: File): boolean {
@@ -28,10 +33,6 @@ function isImage(file: File): boolean {
 
 function isVideo(file: File): boolean {
   return file.type.startsWith('video/');
-}
-
-function isSpoilable(file: File): boolean {
-  return (isImage(file) && file.type !== 'image/svg+xml') || isVideo(file);
 }
 
 function extension(name: string): string {
@@ -46,19 +47,27 @@ interface AttachmentTrayProps {
 }
 
 export function AttachmentTray({ attachments, onRemove, onUpdate }: AttachmentTrayProps) {
+  const { t } = useTranslation();
+  const [sendAsGallery, setSendAsGallery] = useAtom(sendAsGalleryAtom);
+  const galleryToggleId = useId();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [lightbox, setLightbox] = useState<ComposerAttachment | null>(null);
   const editing = attachments.find((a) => a.id === editingId) ?? null;
+
+  const canBeGallery = attachments.filter((a) => fitsGallery(a.file)).length > 1;
+  const inGallery = (attachment: ComposerAttachment) =>
+    canBeGallery && sendAsGallery && fitsGallery(attachment.file);
 
   if (attachments.length === 0) return null;
 
   return (
     <>
-      <div className={css.tray}>
+      <div className={canBeGallery ? css.trayAboveGalleryRow : css.tray}>
         {attachments.map((attachment) => (
           <AttachmentTile
             key={attachment.id}
             attachment={attachment}
+            hideCaption={inGallery(attachment)}
             onToggleSpoiler={() => onUpdate(attachment.id, { spoiler: !attachment.spoiler })}
             onEdit={() => setEditingId(attachment.id)}
             onRemove={() => onRemove(attachment.id)}
@@ -66,10 +75,28 @@ export function AttachmentTray({ attachments, onRemove, onUpdate }: AttachmentTr
           />
         ))}
       </div>
+      {canBeGallery && (
+        <div className={css.galleryRow}>
+          <Tooltip content={t('attachment.sendAsGalleryNote')} placement="top" multiline>
+            <div className={css.galleryToggle}>
+              <label htmlFor={galleryToggleId} className={css.galleryLabel}>
+                {t('attachment.sendAsGallery')}
+              </label>
+              <Toggle
+                id={galleryToggleId}
+                checked={sendAsGallery}
+                onChange={setSendAsGallery}
+                size="sm"
+              />
+            </div>
+          </Tooltip>
+        </div>
+      )}
 
       {editing && (
         <AttachmentEditModal
           attachment={editing}
+          hideCaption={inGallery(editing)}
           onClose={() => setEditingId(null)}
           onSave={(patch) => {
             onUpdate(editing.id, patch);
@@ -129,6 +156,7 @@ function AttachmentMedia({
 
 interface AttachmentTileProps {
   attachment: ComposerAttachment;
+  hideCaption: boolean;
   onToggleSpoiler: () => void;
   onEdit: () => void;
   onRemove: () => void;
@@ -137,6 +165,7 @@ interface AttachmentTileProps {
 
 function AttachmentTile({
   attachment,
+  hideCaption,
   onToggleSpoiler,
   onEdit,
   onRemove,
@@ -205,7 +234,7 @@ function AttachmentTile({
             )}
           </div>
         )}
-        {caption && (
+        {caption && !hideCaption && (
           <Tooltip content={caption} multiline>
             <span className={css.caption}>{caption}</span>
           </Tooltip>
@@ -213,7 +242,7 @@ function AttachmentTile({
       </div>
 
       <div className={css.actions}>
-        {isSpoilable(file) && (
+        {fitsGallery(file) && (
           <Tooltip content={spoilerLabel}>
             <button
               type="button"
@@ -253,11 +282,17 @@ function AttachmentTile({
 
 interface AttachmentEditModalProps {
   attachment: ComposerAttachment;
+  hideCaption: boolean;
   onClose: () => void;
   onSave: (patch: { name: string; caption: string; spoiler: boolean }) => void;
 }
 
-function AttachmentEditModal({ attachment, onClose, onSave }: AttachmentEditModalProps) {
+function AttachmentEditModal({
+  attachment,
+  hideCaption,
+  onClose,
+  onSave,
+}: AttachmentEditModalProps) {
   const { t } = useTranslation();
   const [name, setName] = useState(attachment.file.name);
   const [caption, setCaption] = useState(attachment.caption);
@@ -305,14 +340,16 @@ function AttachmentEditModal({ attachment, onClose, onSave }: AttachmentEditModa
           }}
           autoFocus
         />
-        <Textarea
-          label={t('attachment.captionLabel')}
-          placeholder={t('attachment.captionPlaceholder')}
-          value={caption}
-          onChange={(e) => setCaption(e.target.value)}
-          rows={3}
-        />
-        {isSpoilable(attachment.file) && (
+        {!hideCaption && (
+          <Textarea
+            label={t('attachment.captionLabel')}
+            placeholder={t('attachment.captionPlaceholder')}
+            value={caption}
+            onChange={(e) => setCaption(e.target.value)}
+            rows={3}
+          />
+        )}
+        {fitsGallery(attachment.file) && (
           <ToggleRow label={t('attachment.markSpoiler')} checked={spoiler} onChange={setSpoiler} />
         )}
       </div>

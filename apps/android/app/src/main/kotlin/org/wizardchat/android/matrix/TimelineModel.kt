@@ -32,8 +32,10 @@ import org.wizardchat.core.PersonaView
 import org.wizardchat.core.AttachmentThumbnail
 import org.wizardchat.core.CallHistoryView
 import org.wizardchat.core.EntryContent
+import org.wizardchat.core.GalleryFile
 import org.wizardchat.core.GalleryItem
 import org.wizardchat.core.GalleryItemKind
+import org.wizardchat.core.GalleryOptions
 import org.wizardchat.core.GifFavourite
 import org.wizardchat.core.GroupedImage
 import org.wizardchat.core.LinkPreviewChoice
@@ -556,6 +558,29 @@ class TimelineModel(
         }
     }
 
+    /** The caption and reply go with the first gallery */
+    suspend fun sendGalleries(files: List<File>, caption: String?, replyTo: String?, captionHtml: String?, mentions: Mentions?) {
+        val timeline = timeline ?: return
+        splitIntoGalleries(files).forEachIndexed { index, gallery ->
+            report {
+                timeline.sendGallery(
+                    gallery.map { file ->
+                        val (data, options) = attachment(Uri.fromFile(file))
+                        GalleryFile(data, options)
+                    },
+                    if (index == 0) GalleryOptions(caption, captionHtml, mentions, replyTo) else GalleryOptions(),
+                )
+            }
+        }
+    }
+
+    /** A gallery is in memory as a whole while it is handed over, so big ones are split too */
+    private fun splitIntoGalleries(files: List<File>): List<List<File>> {
+        val wanted = maxOf((files.size + 9) / 10, ((files.sumOf { it.length() } + GALLERY_BYTES - 1) / GALLERY_BYTES).toInt())
+        val count = wanted.coerceAtMost(files.size / 2).coerceAtLeast(1)
+        return List(count) { files.subList(it * files.size / count, (it + 1) * files.size / count) }
+    }
+
     private suspend fun send(
         uri: Uri,
         caption: String?,
@@ -565,17 +590,22 @@ class TimelineModel(
         mentions: Mentions? = null,
     ) {
         val timeline = timeline ?: return
+        report {
+            val (data, options) = attachment(uri)
+            timeline.sendFile(
+                data,
+                options.copy(caption = caption, captionHtml = captionHtml, mentions = mentions, spoiler = spoiler, replyTo = replyTo),
+            )
+        }
+    }
+
+    private suspend fun attachment(uri: Uri): Pair<ByteArray, AttachmentOptions> {
         val context = WizardApplication.instance
         val mimetype = mimeTypeOf(uri)
         var options = AttachmentOptions(
             filename = filenameOf(uri),
             mimetype = mimetype,
-            caption = caption,
-            captionHtml = captionHtml,
-            mentions = mentions,
-            spoiler = spoiler,
             isAnimated = mimetype == "image/gif",
-            replyTo = replyTo,
         )
         when {
             mimetype.startsWith("image/") -> MediaMetadata.imageSize(uri)?.let { (w, h) ->
@@ -595,30 +625,28 @@ class TimelineModel(
             mimetype.startsWith("audio/") ->
                 options = options.copy(durationMs = MediaMetadata.duration(uri)?.let { (it * 1000).toLong() })
         }
-        report {
-            var data = withContext(Dispatchers.IO) {
-                context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-            } ?: throw IllegalStateException(L10n.format("common.somethingWentWrong"))
-            if (mimetype.startsWith("image/") && mimetype != "image/svg+xml") {
-                MediaMetadata.shareableImage(data)?.let { image ->
-                    val filename = options.filename ?: "image"
-                    data = image.data
-                    options = options.copy(
-                        mimetype = image.mimetype,
-                        filename = filename.substringBeforeLast('.', filename) + "." + image.ext,
-                        isAnimated = image.mimetype == "image/gif",
-                        width = image.size?.first?.toLong() ?: options.width,
-                        height = image.size?.second?.toLong() ?: options.height,
-                    )
-                }
-                val thumbnail = MediaMetadata.imageThumbnail(data).takeIf { options.isAnimated != true }
+        var data = withContext(Dispatchers.IO) {
+            context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+        } ?: throw IllegalStateException(L10n.format("common.somethingWentWrong"))
+        if (mimetype.startsWith("image/") && mimetype != "image/svg+xml") {
+            MediaMetadata.shareableImage(data)?.let { image ->
+                val filename = options.filename ?: "image"
+                data = image.data
                 options = options.copy(
-                    thumbnail = thumbnail?.attachment(),
-                    blurhash = MediaMetadata.blurhash(thumbnail?.data ?: data),
+                    mimetype = image.mimetype,
+                    filename = filename.substringBeforeLast('.', filename) + "." + image.ext,
+                    isAnimated = image.mimetype == "image/gif",
+                    width = image.size?.first?.toLong() ?: options.width,
+                    height = image.size?.second?.toLong() ?: options.height,
                 )
             }
-            timeline.sendFile(data, options)
+            val thumbnail = MediaMetadata.imageThumbnail(data).takeIf { options.isAnimated != true }
+            options = options.copy(
+                thumbnail = thumbnail?.attachment(),
+                blurhash = MediaMetadata.blurhash(thumbnail?.data ?: data),
+            )
         }
+        return data to options
     }
 
     private fun MediaMetadata.Frame.attachment() =
@@ -827,6 +855,8 @@ class TimelineModel(
     }.getOrNull()
 
     companion object {
+        private const val GALLERY_BYTES = 200_000_000L
+
 
         private val prettyJson = Json { prettyPrint = true }
 
@@ -1046,8 +1076,11 @@ class TimelineModel(
         private fun personaAccountName(event: TimelineEntry.Event): String? =
             event.persona?.displayName?.let { event.senderName ?: event.sender }
 
-        private fun galleryItems(items: List<GalleryItem>, event: TimelineEntry.Event): List<ChatEntry> =
-            items.mapIndexed { index, item ->
+        private fun galleryItems(items: List<GalleryItem>, event: TimelineEntry.Event): List<ChatEntry> {
+            // One ring for the whole gallery: on its grid, or on the only picture or the first file without one
+            val images = items.indices.filter { items[it].kind == GalleryItemKind.image }
+            val showsUpload = if (images.size > 1) -1 else images.firstOrNull() ?: 0
+            return items.mapIndexed { index, item ->
                 val media = ChatEntry.MediaContent(item.media)
                 val (kind, contentType) = when (item.kind) {
                     GalleryItemKind.image -> ChatEntry.Kind.Image(media) to ChatEntry.ContentType.image
@@ -1071,8 +1104,10 @@ class TimelineModel(
                     eventId = event.eventId,
                     contentType = contentType,
                     mediaSpoiler = if (item.media.spoiler) item.media.spoilerReason ?: "" else null,
+                    upload = event.upload?.toInt()?.takeIf { index == showsUpload },
                 )
             }
+        }
 
         private val mentionLink = Regex(
             """<a\s[^>]*href=["']https://matrix\.to/#/((?:@|%40)[^"'?]+)[^"']*["'][^>]*>(.*?)</a>""",

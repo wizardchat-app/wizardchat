@@ -542,6 +542,13 @@ data class EventSource(
     val decrypted: JsonElement? = null,
 )
 
+/** An image or video for `sendGallery` */
+@Serializable
+data class GalleryFile(
+    val bytes: Bytes,
+    val options: AttachmentOptions,
+)
+
 /** Fills in what typed contents drop: spoilers, voice and waveform, blurhash */
 @Serializable
 data class GalleryItem(
@@ -556,6 +563,15 @@ enum class GalleryItemKind {
     @SerialName("audio") audio,
     @SerialName("file") file,
 }
+
+@Serializable
+data class GalleryOptions(
+    val caption: String? = null,
+    /** The caption as HTML (otherwise Markdown) */
+    val captionHtml: String? = null,
+    val mentions: Mentions? = null,
+    val replyTo: String? = null,
+)
 
 @Serializable
 data class GifFavourite(
@@ -3773,6 +3789,14 @@ class RoomTimeline(handle: Long, props: JsonObject) : Remote(handle, props) {
         Runtime.callUnit("RoomTimeline.sendFile", handle, listOf(Arg.bytes(bytes), Arg.value<AttachmentOptions>(options)))
     }
 
+    /**
+     * Uploads and sends images and videos as one gallery message (MSC4274). Captions, mentions
+     * and replies of the single files are ignored.
+     */
+    suspend fun sendGallery(files: List<GalleryFile>, options: GalleryOptions) {
+        Runtime.callUnit("RoomTimeline.sendGallery", handle, listOf(Arg.value<List<GalleryFile>>(files), Arg.value<GalleryOptions>(options)))
+    }
+
     /** Sends a favourite GIF that has an `mxc://` address. */
     suspend fun sendGifFavourite(gif: GifFavourite, replyTo: String? = null) {
         Runtime.callUnit("RoomTimeline.sendGifFavourite", handle, listOf(Arg.value<GifFavourite>(gif), Arg.value<String?>(replyTo)))
@@ -3789,6 +3813,11 @@ class RoomTimeline(handle: Long, props: JsonObject) : Remote(handle, props) {
     /** Sends a file uploaded with `uploadFile` (images, video, audio, voice messages, files). */
     suspend fun sendUploaded(file: UploadedFile) {
         Runtime.callUnit("RoomTimeline.sendUploaded", handle, listOf(Arg.value<UploadedFile>(file)))
+    }
+
+    /** Sends images and videos uploaded with `uploadFile` as one gallery message (MSC4274). */
+    suspend fun sendUploadedGallery(files: List<UploadedFile>, options: GalleryOptions) {
+        Runtime.callUnit("RoomTimeline.sendUploadedGallery", handle, listOf(Arg.value<List<UploadedFile>>(files), Arg.value<GalleryOptions>(options)))
     }
 
     /** Starts a poll; `maxSelections` 1 makes it single-choice. */

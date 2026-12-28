@@ -16,14 +16,18 @@ use matrix_sdk::{
     room::edit::EditedContent,
     ruma::{
         api::client::receipt::create_receipt::v3::ReceiptType,
-        events::room::message::{RoomMessageEventContent, RoomMessageEventContentWithoutRelation},
+        events::room::message::{
+            MessageType, RoomMessageEventContent, RoomMessageEventContentWithoutRelation,
+            TextMessageEventContent,
+        },
         EventId, OwnedEventId, OwnedRoomId, OwnedTransactionId, OwnedUserId, RoomId, UInt,
     },
 };
 use matrix_sdk_ui::timeline::{
     default_event_filter, AttachmentConfig, AttachmentSource, EventSendState, EventTimelineItem,
-    MsgLikeKind, RoomExt, SendTarget, Timeline, TimelineDetails, TimelineEventItemId,
-    TimelineFocus, TimelineItem, TimelineItemContent, TimelineItemKind, VirtualTimelineItem,
+    GalleryConfig, GalleryItemInfo, MsgLikeKind, RoomExt, SendTarget, Timeline, TimelineDetails,
+    TimelineEventItemId, TimelineFocus, TimelineItem, TimelineItemContent, TimelineItemKind,
+    VirtualTimelineItem,
 };
 use serde::Serialize;
 
@@ -473,9 +477,32 @@ fn upload_percent(event: &EventTimelineItem) -> Option<u8> {
     match event.send_state() {
         Some(EventSendState::NotSentYet {
             progress: Some(media),
-        }) => Some(percent(media.progress.current, media.progress.total)),
+        }) => Some(gallery_percent(
+            media.index as usize,
+            gallery_len(event.content()),
+            media.progress.current,
+            media.progress.total,
+        )),
         _ => None,
     }
+}
+
+fn gallery_len(content: &TimelineItemContent) -> usize {
+    match content.as_message().map(|message| message.msgtype()) {
+        Some(MessageType::Gallery(gallery)) => gallery.itemtypes.len().max(1),
+        _ => 1,
+    }
+}
+
+/// The items of a gallery upload one after the other, each reporting its own progress
+fn gallery_percent(index: usize, items: usize, current: usize, total: usize) -> u8 {
+    let total = total.max(1);
+    percent(
+        index
+            .saturating_mul(total)
+            .saturating_add(current.min(total)),
+        items.saturating_mul(total),
+    )
 }
 
 fn percent(current: usize, total: usize) -> u8 {
@@ -1406,6 +1433,139 @@ pub struct Attachment {
     pub mentions: Option<MentionsInput>,
 }
 
+impl Attachment {
+    /// Its info, preview and extra fields as the SDK takes them; also remembers its spoiler
+    fn media_parts(
+        &mut self,
+        mimetype: &mime::Mime,
+    ) -> (
+        AttachmentInfo,
+        Option<matrix_sdk::attachment::Thumbnail>,
+        serde_json::Map<String, serde_json::Value>,
+    ) {
+        use matrix_sdk::attachment::{BaseAudioInfo, BaseFileInfo, BaseVideoInfo, Thumbnail};
+        let bytes = self.bytes.len() as u64;
+        crate::content::remember_spoiler(
+            &self.filename,
+            bytes,
+            self.spoiler,
+            self.spoiler_reason.as_deref(),
+        );
+        let size = UInt::new(bytes);
+        let info = if self.voice || mimetype.type_() == mime::AUDIO {
+            let audio = BaseAudioInfo {
+                duration: self.duration_ms.map(std::time::Duration::from_millis),
+                size,
+                waveform: self
+                    .waveform
+                    .as_ref()
+                    .map(|w| w.iter().map(|v| f32::from(*v) / 1024.0).collect()),
+            };
+            if self.voice {
+                AttachmentInfo::Voice(audio)
+            } else {
+                AttachmentInfo::Audio(audio)
+            }
+        } else if mimetype.type_() == mime::VIDEO {
+            AttachmentInfo::Video(BaseVideoInfo {
+                duration: self.duration_ms_video.map(std::time::Duration::from_millis),
+                width: self.width.map(UInt::from),
+                height: self.height.map(UInt::from),
+                size,
+                blurhash: self.blurhash.clone(),
+            })
+        } else if mimetype.type_() == mime::IMAGE {
+            AttachmentInfo::Image(BaseImageInfo {
+                width: self.width.map(UInt::from),
+                height: self.height.map(UInt::from),
+                size,
+                is_animated: Some(self.is_animated),
+                blurhash: self.blurhash.clone(),
+            })
+        } else {
+            AttachmentInfo::File(BaseFileInfo { size })
+        };
+        let mut extra = serde_json::Map::new();
+        if self.spoiler {
+            extra.extend(spoiler_fields(self.spoiler_reason.as_deref()));
+        }
+        if let Some(source) = self.gif_source.take() {
+            extra.insert(crate::content::GIF_SOURCE_KEY.into(), source.into());
+        }
+        let thumbnail = self
+            .thumbnail
+            .take()
+            .map(|(data, content_type, width, height)| Thumbnail {
+                size: UInt::new(data.len() as u64).unwrap_or_default(),
+                data,
+                content_type: content_type.parse().unwrap_or(mime::IMAGE_JPEG),
+                width: UInt::from(width),
+                height: UInt::from(height),
+            });
+        (info, thumbnail, extra)
+    }
+}
+
+/// Marks media as a spoiler (MSC4193)
+fn spoiler_fields(reason: Option<&str>) -> serde_json::Map<String, serde_json::Value> {
+    let mut fields = serde_json::Map::new();
+    fields.insert("m.spoiler".into(), true.into());
+    fields.insert(
+        "page.codeberg.everypizza.msc4193.spoiler".into(),
+        true.into(),
+    );
+    if let Some(reason) = reason.filter(|r| !r.trim().is_empty()) {
+        fields.insert("m.spoiler.reason".into(), reason.into());
+        fields.insert(
+            "page.codeberg.everypizza.msc4193.spoiler.reason".into(),
+            reason.into(),
+        );
+    }
+    fields
+}
+
+/// What a gallery says as a whole
+#[derive(Default)]
+pub struct GalleryCaption {
+    pub text: Option<String>,
+    /// The text as HTML (Markdown otherwise)
+    pub html: Option<String>,
+    pub mentions: Option<MentionsInput>,
+}
+
+fn gallery_json(
+    items: Vec<UploadedAttachment>,
+    caption: Option<&TextMessageEventContent>,
+    mentions: Option<MentionsInput>,
+) -> Result<serde_json::Map<String, serde_json::Value>> {
+    use serde_json::{json, Value};
+    let items: Vec<Value> = items
+        .into_iter()
+        .map(|item| {
+            let mut item = item.content();
+            if let Some(map) = item.as_object_mut() {
+                if let Some(kind) = map.remove("msgtype") {
+                    map.insert("itemtype".into(), kind);
+                }
+            }
+            item
+        })
+        .collect();
+    let mut content = match caption.map(serde_json::to_value) {
+        Some(Ok(Value::Object(map))) => map,
+        Some(Err(e)) => return Err(Error::Sdk(e.to_string())),
+        _ => serde_json::Map::from_iter([("body".to_owned(), json!(""))]),
+    };
+    content.insert("msgtype".into(), json!("dm.filament.gallery"));
+    content.insert("itemtypes".into(), Value::Array(items));
+    if let Some(mentions) = mentions {
+        let mentions =
+            serde_json::to_value(mentions_of(mentions)).map_err(|e| Error::Sdk(e.to_string()))?;
+        content.insert("m.mentions".into(), mentions);
+    }
+    Ok(content)
+}
+
 /// A file uploaded ahead of sending (while the message is composed)
 #[derive(Default)]
 pub struct UploadedAttachment {
@@ -1431,6 +1591,15 @@ pub struct UploadedAttachment {
 }
 
 impl UploadedAttachment {
+    fn remember_spoiler(&self) {
+        crate::content::remember_spoiler(
+            &self.filename,
+            self.size,
+            self.spoiler,
+            self.spoiler_reason.as_deref(),
+        );
+    }
+
     fn content(self) -> serde_json::Value {
         use serde_json::{json, Map, Value};
         let mime: mime::Mime = self
@@ -1505,18 +1674,7 @@ impl UploadedAttachment {
             content.insert("url".into(), url.clone());
         }
         if self.spoiler && matches!(msgtype, "m.image" | "m.video") {
-            content.insert("m.spoiler".into(), json!(true));
-            content.insert(
-                "page.codeberg.everypizza.msc4193.spoiler".into(),
-                json!(true),
-            );
-            if let Some(reason) = self.spoiler_reason.filter(|r| !r.trim().is_empty()) {
-                content.insert("m.spoiler.reason".into(), json!(reason));
-                content.insert(
-                    "page.codeberg.everypizza.msc4193.spoiler.reason".into(),
-                    json!(reason),
-                );
-            }
+            content.extend(spoiler_fields(self.spoiler_reason.as_deref()));
         }
         if self.voice {
             let duration = self.duration_ms.unwrap_or_default();
@@ -2547,135 +2705,24 @@ impl RoomTimeline {
             };
             return self.send_uploaded(uploaded, reply_to).await;
         }
-        crate::content::remember_spoiler(
-            &attachment.filename,
-            attachment.bytes.len() as u64,
-            attachment.spoiler,
-            attachment.spoiler_reason.as_deref(),
-        );
-        let mut config = AttachmentConfig {
-            info: Some(AttachmentInfo::File(matrix_sdk::attachment::BaseFileInfo {
-                size: UInt::new(attachment.bytes.len() as u64),
-            })),
+        let (info, thumbnail, mut extra) = attachment.media_parts(&mimetype);
+        let caption = self
+            .outgoing_caption(
+                &attachment.filename,
+                attachment.caption,
+                attachment.caption_html,
+                &mut extra,
+            )
+            .await?;
+        let config = AttachmentConfig {
+            info: Some(info),
+            thumbnail,
+            caption,
+            mentions: attachment.mentions.map(mentions_of),
+            in_reply_to: self.reply_target(reply_to).await?,
+            extra_content: (!extra.is_empty()).then_some(extra),
             ..Default::default()
         };
-        if attachment.voice || mimetype.type_() == mime::AUDIO {
-            let audio = matrix_sdk::attachment::BaseAudioInfo {
-                duration: attachment.duration_ms.map(std::time::Duration::from_millis),
-                size: UInt::new(attachment.bytes.len() as u64),
-                waveform: attachment
-                    .waveform
-                    .as_ref()
-                    .map(|w| w.iter().map(|v| f32::from(*v) / 1024.0).collect()),
-            };
-            config.info = Some(if attachment.voice {
-                AttachmentInfo::Voice(audio)
-            } else {
-                AttachmentInfo::Audio(audio)
-            });
-        }
-        if attachment.spoiler {
-            let mut extra = serde_json::Map::new();
-            extra.insert("m.spoiler".into(), serde_json::json!(true));
-            extra.insert(
-                "page.codeberg.everypizza.msc4193.spoiler".into(),
-                serde_json::json!(true),
-            );
-            if let Some(reason) = attachment
-                .spoiler_reason
-                .clone()
-                .filter(|r| !r.trim().is_empty())
-            {
-                extra.insert("m.spoiler.reason".into(), serde_json::json!(reason));
-                extra.insert(
-                    "page.codeberg.everypizza.msc4193.spoiler.reason".into(),
-                    serde_json::json!(reason),
-                );
-            }
-            config.extra_content = Some(extra);
-        }
-        if let Some(source) = attachment.gif_source.take() {
-            config
-                .extra_content
-                .get_or_insert_with(Default::default)
-                .insert(crate::content::GIF_SOURCE_KEY.into(), source.into());
-        }
-        if let Some((data, thumb_type, width, height)) = attachment.thumbnail.take() {
-            let size = UInt::new(data.len() as u64).unwrap_or_default();
-            config.thumbnail = Some(matrix_sdk::attachment::Thumbnail {
-                data,
-                content_type: thumb_type.parse().unwrap_or(mime::IMAGE_JPEG),
-                width: UInt::from(width),
-                height: UInt::from(height),
-                size,
-            });
-        }
-        if mimetype.type_() == mime::VIDEO {
-            config.info = Some(AttachmentInfo::Video(
-                matrix_sdk::attachment::BaseVideoInfo {
-                    duration: attachment
-                        .duration_ms_video
-                        .map(std::time::Duration::from_millis),
-                    width: attachment.width.map(UInt::from),
-                    height: attachment.height.map(UInt::from),
-                    size: UInt::new(attachment.bytes.len() as u64),
-                    blurhash: attachment.blurhash.clone(),
-                },
-            ));
-        }
-        if let Some(input) = attachment.mentions.take() {
-            config.mentions = Some(mentions_of(input));
-        }
-        if mimetype.type_() == mime::IMAGE {
-            config.info = Some(AttachmentInfo::Image(BaseImageInfo {
-                width: attachment.width.map(UInt::from),
-                height: attachment.height.map(UInt::from),
-                size: UInt::new(attachment.bytes.len() as u64),
-                is_animated: Some(attachment.is_animated),
-                blurhash: attachment.blurhash.clone(),
-            }));
-        }
-        let room = self.timeline.room();
-        let caption = attachment.caption.filter(|c| !c.trim().is_empty());
-        let (persona, caption, caption_html) = match caption {
-            Some(caption) => {
-                let (persona, caption, html) = crate::personas::outgoing_text(
-                    room,
-                    &caption,
-                    attachment.caption_html.as_deref(),
-                )
-                .await;
-                (persona, Some(caption), html)
-            }
-            None => (crate::personas::outgoing_default(room).await, None, None),
-        };
-        let outgoing = match &persona {
-            Some(persona) => {
-                Some(crate::personas::Outgoing::new(room, persona, caption.is_some()).await)
-            }
-            None => None,
-        };
-        if let Some(caption) = caption {
-            use matrix_sdk::ruma::events::room::message::TextMessageEventContent;
-            let text = match caption_html.filter(|h| !h.trim().is_empty()) {
-                Some(html) => TextMessageEventContent::html(caption, html),
-                None => TextMessageEventContent::markdown(caption),
-            };
-            config.caption = Some(match &outgoing {
-                Some(outgoing) => {
-                    let extra = config.extra_content.get_or_insert_with(Default::default);
-                    crate::personas::stamped(text, Some("m.text"), outgoing, extra)?
-                }
-                None => text,
-            });
-        } else if let Some(outgoing) = &outgoing {
-            crate::personas::remember_sent(&attachment.filename, outgoing.view());
-            config
-                .extra_content
-                .get_or_insert_with(Default::default)
-                .extend(outgoing.extra());
-        }
-        config.in_reply_to = self.reply_target(reply_to).await?;
         let source = AttachmentSource::Data {
             bytes: attachment.bytes,
             filename: attachment.filename,
@@ -2687,6 +2734,95 @@ impl RoomTimeline {
             .use_send_queue()
             .await?;
         Ok(())
+    }
+
+    /// Sends images and videos as one gallery message (MSC4274) through the send queue.
+    pub async fn send_gallery(
+        &self,
+        items: Vec<Attachment>,
+        caption: GalleryCaption,
+        reply_to: Option<&str>,
+    ) -> Result<()> {
+        self.go_live();
+        let mut extra = serde_json::Map::new();
+        let text = self
+            .outgoing_caption("", caption.text, caption.html, &mut extra)
+            .await?;
+        let mut gallery = GalleryConfig::new()
+            .caption(text)
+            .mentions(caption.mentions.map(mentions_of))
+            .in_reply_to(self.reply_target(reply_to).await?)
+            .extra_content((!extra.is_empty()).then_some(extra));
+        for mut item in items {
+            let content_type: mime::Mime = item
+                .mimetype
+                .parse()
+                .unwrap_or(mime::APPLICATION_OCTET_STREAM);
+            let (attachment_info, thumbnail, extra) = item.media_parts(&content_type);
+            gallery = gallery.add_item(GalleryItemInfo {
+                source: AttachmentSource::Data {
+                    bytes: item.bytes,
+                    filename: item.filename,
+                },
+                content_type,
+                attachment_info,
+                caption: None,
+                thumbnail,
+                extra_content: (!extra.is_empty()).then_some(extra),
+            });
+        }
+        self.timeline.get().await.send_gallery(gallery).await?;
+        Ok(())
+    }
+
+    /// Sends files uploaded with `upload_file` as one gallery message (MSC4274).
+    pub async fn send_uploaded_gallery(
+        &self,
+        items: Vec<UploadedAttachment>,
+        caption: GalleryCaption,
+        reply_to: Option<&str>,
+    ) -> Result<()> {
+        self.go_live();
+        let mut content = serde_json::Map::new();
+        let text = self
+            .outgoing_caption("", caption.text, caption.html, &mut content)
+            .await?;
+        for item in &items {
+            item.remember_spoiler();
+        }
+        content.extend(gallery_json(items, text.as_ref(), caption.mentions)?);
+        self.send_json(content, reply_to).await
+    }
+
+    /// The caption to send with the current persona, whose profile goes into `extra`. `body` is
+    /// what the message says without a caption.
+    async fn outgoing_caption(
+        &self,
+        body: &str,
+        caption: Option<String>,
+        html: Option<String>,
+        extra: &mut serde_json::Map<String, serde_json::Value>,
+    ) -> Result<Option<TextMessageEventContent>> {
+        let room = self.timeline.room();
+        let Some(caption) = caption.filter(|c| !c.trim().is_empty()) else {
+            if let Some(persona) = crate::personas::outgoing_default(room).await {
+                let outgoing = crate::personas::Outgoing::new(room, &persona, false).await;
+                crate::personas::remember_sent(body, outgoing.view());
+                extra.extend(outgoing.extra());
+            }
+            return Ok(None);
+        };
+        let (persona, caption, html) =
+            crate::personas::outgoing_text(room, &caption, html.as_deref()).await;
+        let text = match html.filter(|h| !h.trim().is_empty()) {
+            Some(html) => TextMessageEventContent::html(caption, html),
+            None => TextMessageEventContent::markdown(caption),
+        };
+        let Some(persona) = persona else {
+            return Ok(Some(text));
+        };
+        let outgoing = crate::personas::Outgoing::new(room, &persona, true).await;
+        crate::personas::stamped(text, Some("m.text"), &outgoing, extra).map(Some)
     }
 
     /// Sends a favourite GIF by its `mxc://` address, uploading it again only for encrypted rooms.
@@ -2792,12 +2928,7 @@ impl RoomTimeline {
             }
             None => crate::personas::outgoing_default(room).await,
         };
-        crate::content::remember_spoiler(
-            &attachment.filename,
-            attachment.size,
-            attachment.spoiler,
-            attachment.spoiler_reason.as_deref(),
-        );
+        attachment.remember_spoiler();
         let mut json = attachment.content();
         if let Some(persona) = persona {
             let outgoing = crate::personas::Outgoing::new(room, &persona, true).await;
@@ -2806,14 +2937,23 @@ impl RoomTimeline {
                 crate::personas::remember_sent(body, outgoing.view());
             }
         }
-        let typed: RoomMessageEventContentWithoutRelation =
-            serde_json::from_value(json.clone()).map_err(|e| Error::Sdk(e.to_string()))?;
-        let extra = match json {
-            serde_json::Value::Object(map) => Some(map),
-            _ => None,
+        let serde_json::Value::Object(json) = json else {
+            return Err(Error::InvalidId("message".into()));
         };
+        self.send_json(json, reply_to).await
+    }
+
+    /// Sends a message given as JSON, keeping the fields its typed content doesn't have.
+    async fn send_json(
+        &self,
+        json: serde_json::Map<String, serde_json::Value>,
+        reply_to: Option<&str>,
+    ) -> Result<()> {
+        let typed: RoomMessageEventContentWithoutRelation =
+            serde_json::from_value(serde_json::Value::Object(json.clone()))
+                .map_err(|e| Error::Sdk(e.to_string()))?;
         let content = self.related(typed, reply_to).await?;
-        let extra = extra.and_then(|map| unshadowed(&content, map));
+        let extra = unshadowed(&content, json);
         self.timeline
             .get()
             .await
@@ -3053,6 +3193,27 @@ fn without_fields_of(
                 let rest = without_fields_of(nested, map);
                 (!rest.is_empty()).then_some((key, serde_json::Value::Object(rest)))
             }
+            // The items of a gallery: the SDK merges them by position, `null` adding nothing
+            (Some(serde_json::Value::Array(own)), serde_json::Value::Array(items)) => {
+                let rest: Vec<_> = own
+                    .iter()
+                    .zip(items)
+                    .map(|(own, item)| match item {
+                        serde_json::Value::Object(map) => {
+                            let rest = without_fields_of(own, map);
+                            if rest.is_empty() {
+                                serde_json::Value::Null
+                            } else {
+                                serde_json::Value::Object(rest)
+                            }
+                        }
+                        _ => serde_json::Value::Null,
+                    })
+                    .collect();
+                rest.iter()
+                    .any(|item| !item.is_null())
+                    .then_some((key, serde_json::Value::Array(rest)))
+            }
             _ => None,
         })
         .collect()
@@ -3089,6 +3250,21 @@ mod unshadowed_tests {
     }
 
     #[test]
+    fn keeps_what_gallery_items_lack_by_position() {
+        let content = serde_json::json!({ "itemtypes": [{ "body": "a" }, { "body": "b" }] });
+        let serde_json::Value::Object(extra) = serde_json::json!({
+            "itemtypes": [{ "body": "a" }, { "body": "b", "m.spoiler": true }],
+        }) else {
+            unreachable!()
+        };
+        let rest = unshadowed(&content, extra).unwrap();
+        assert_eq!(
+            serde_json::Value::Object(rest),
+            serde_json::json!({ "itemtypes": [null, { "m.spoiler": true }] })
+        );
+    }
+
+    #[test]
     fn nothing_left_is_none() {
         let content = serde_json::json!({ "body": "hi" });
         let serde_json::Value::Object(extra) = serde_json::json!({ "body": "hi" }) else {
@@ -3100,7 +3276,35 @@ mod unshadowed_tests {
 
 #[cfg(test)]
 mod upload_tests {
-    use super::percent;
+    use super::{gallery_json, gallery_percent, percent, MessageType, UploadedAttachment};
+
+    #[test]
+    fn a_gallery_counts_as_one_upload() {
+        assert_eq!(gallery_percent(0, 1, 39, 1000), percent(39, 1000));
+        assert_eq!(gallery_percent(0, 4, 100, 100), 24);
+        assert_eq!(gallery_percent(2, 4, 50, 100), 62);
+        assert_eq!(gallery_percent(3, 4, 100, 100), 100);
+        assert_eq!(gallery_percent(0, 4, 0, 0), 0);
+    }
+
+    #[test]
+    fn uploaded_galleries_are_typed_as_such() {
+        let item = |mimetype: &str, spoiler| UploadedAttachment {
+            source: serde_json::json!({ "url": "mxc://x/a" }),
+            filename: "a".into(),
+            mimetype: mimetype.into(),
+            spoiler,
+            ..Default::default()
+        };
+        let items = vec![item("image/png", false), item("video/mp4", true)];
+        let json = serde_json::Value::Object(gallery_json(items, None, None).unwrap());
+        assert_eq!(json["body"], "");
+        assert_eq!(json["itemtypes"][0]["itemtype"], "m.image");
+        assert_eq!(json["itemtypes"][1]["itemtype"], "m.video");
+        assert_eq!(json["itemtypes"][1]["m.spoiler"], true);
+        let typed: MessageType = serde_json::from_value(json).unwrap();
+        assert!(matches!(typed, MessageType::Gallery(g) if g.itemtypes.len() == 2));
+    }
 
     #[test]
     fn counts_in_steps_and_stays_in_range() {

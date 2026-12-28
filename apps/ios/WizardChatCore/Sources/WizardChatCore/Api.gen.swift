@@ -857,6 +857,17 @@ public struct EventSource: Codable, Hashable, Sendable {
     }
 }
 
+/// An image or video for `sendGallery`
+public struct GalleryFile: Codable, Hashable, Sendable {
+    public var bytes: Data
+    public var options: AttachmentOptions
+
+    public init(bytes: Data, options: AttachmentOptions) {
+        self.bytes = bytes
+        self.options = options
+    }
+}
+
 /// Fills in what typed contents drop: spoilers, voice and waveform, blurhash
 public struct GalleryItem: Codable, Hashable, Sendable {
     public var kind: GalleryItemKind
@@ -873,6 +884,21 @@ public enum GalleryItemKind: String, Codable, Hashable, Sendable, CaseIterable {
     case video = "video"
     case audio = "audio"
     case file = "file"
+}
+
+public struct GalleryOptions: Codable, Hashable, Sendable {
+    public var caption: String?
+    /// The caption as HTML (otherwise Markdown)
+    public var captionHtml: String?
+    public var mentions: Mentions?
+    public var replyTo: String?
+
+    public init(caption: String? = nil, captionHtml: String? = nil, mentions: Mentions? = nil, replyTo: String? = nil) {
+        self.caption = caption
+        self.captionHtml = captionHtml
+        self.mentions = mentions
+        self.replyTo = replyTo
+    }
 }
 
 public struct GifFavourite: Codable, Hashable, Sendable {
@@ -5332,6 +5358,12 @@ public final class RoomTimeline: Remote, @unchecked Sendable {
         _ = try await call("RoomTimeline.sendFile", [.bytes(bytes), .value(options)]) as Empty
     }
 
+    /// Uploads and sends images and videos as one gallery message (MSC4274). Captions, mentions
+    /// and replies of the single files are ignored.
+    public func sendGallery(files: [GalleryFile], options: GalleryOptions) async throws {
+        _ = try await call("RoomTimeline.sendGallery", [.value(files), .value(options)]) as Empty
+    }
+
     /// Sends a favourite GIF that has an `mxc://` address.
     public func sendGifFavourite(gif: GifFavourite, replyTo: String? = nil) async throws {
         _ = try await call("RoomTimeline.sendGifFavourite", [.value(gif), .value(replyTo)]) as Empty
@@ -5347,6 +5379,11 @@ public final class RoomTimeline: Remote, @unchecked Sendable {
     /// Sends a file uploaded with `uploadFile` (images, video, audio, voice messages, files).
     public func sendUploaded(file: UploadedFile) async throws {
         _ = try await call("RoomTimeline.sendUploaded", [.value(file)]) as Empty
+    }
+
+    /// Sends images and videos uploaded with `uploadFile` as one gallery message (MSC4274).
+    public func sendUploadedGallery(files: [UploadedFile], options: GalleryOptions) async throws {
+        _ = try await call("RoomTimeline.sendUploadedGallery", [.value(files), .value(options)]) as Empty
     }
 
     /// Starts a poll; `maxSelections` 1 makes it single-choice.

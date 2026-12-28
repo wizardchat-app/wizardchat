@@ -144,6 +144,6 @@ pub use timeline::{
     SendState, ShownUpdate, ThreadSummaryView, TimelineEntry, TimelineKind, TypingUser,
     UnreadStart,
 };
-pub use timeline::{UploadProgress, UploadedAttachment};
+pub use timeline::{GalleryCaption, UploadProgress, UploadedAttachment};
 pub use trust::{IdentityChange, UserTrust};
 pub use widgets::{Widget, WidgetTemplate};

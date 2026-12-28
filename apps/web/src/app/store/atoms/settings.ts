@@ -78,6 +78,7 @@ export interface Preferences {
   groupImages: boolean;
   stripPhotoMetadata: boolean;
   compressImages: boolean;
+  sendAsGallery: boolean;
   largeEmoji: boolean;
   emoticonsToEmoji: boolean;
   alwaysShowTime: boolean;
@@ -162,6 +163,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   groupImages: true,
   stripPhotoMetadata: true,
   compressImages: false,
+  sendAsGallery: false,
   largeEmoji: true,
   emoticonsToEmoji: false,
   alwaysShowTime: false,
@@ -220,6 +222,7 @@ export const avatarPlaceholderAtom = preferenceFieldAtom('avatarPlaceholder');
 export const groupImagesAtom = preferenceFieldAtom('groupImages');
 export const stripPhotoMetadataAtom = preferenceFieldAtom('stripPhotoMetadata');
 export const compressImagesAtom = preferenceFieldAtom('compressImages');
+export const sendAsGalleryAtom = preferenceFieldAtom('sendAsGallery');
 export const largeEmojiAtom = preferenceFieldAtom('largeEmoji');
 export const emoticonsToEmojiAtom = preferenceFieldAtom('emoticonsToEmoji');
 export const alwaysShowTimeAtom = preferenceFieldAtom('alwaysShowTime');

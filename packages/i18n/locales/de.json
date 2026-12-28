@@ -1447,6 +1447,8 @@
     "removeSpoiler": "Spoiler entfernen",
     "edit": "Anhang bearbeiten",
     "fileName": "Dateiname",
+    "sendAsGallery": "Als eine Galerie senden",
+    "sendAsGalleryNote": "Manche Apps zeigen nur die Beschriftung, nicht die Fotos und Videos.",
     "removeOversized": "Entferne Dateien über dem Upload-Limit von {{limit}}, um zu senden",
     "captionPlaceholder": "Beschriftung hinzufügen... (optional)",
     "captionLabel": "Beschriftung",

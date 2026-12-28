@@ -425,11 +425,26 @@ export type EventSource = {
 };
 
 /**
+ * An image or video for `sendGallery`
+ */
+export type GalleryFile = { bytes: Uint8Array; options: AttachmentOptions };
+
+/**
  * Fills in what typed contents drop: spoilers, voice and waveform, blurhash
  */
 export type GalleryItem = { kind: GalleryItemKind; media: MediaInfo };
 
 export type GalleryItemKind = 'image' | 'video' | 'audio' | 'file';
+
+export type GalleryOptions = {
+  caption?: string | null;
+  /**
+   * The caption as HTML (otherwise Markdown)
+   */
+  captionHtml?: string | null;
+  mentions?: Mentions | null;
+  replyTo?: string | null;
+};
 
 export type GifFavourite = {
   /**
@@ -4026,6 +4041,14 @@ export class RoomTimeline extends Remote {
     return runtime.call('RoomTimeline.sendFile', this, [bytes, options]) as Promise<void>;
   }
 
+  /**
+   * Uploads and sends images and videos as one gallery message (MSC4274). Captions, mentions
+   * and replies of the single files are ignored.
+   */
+  sendGallery(files: Array<GalleryFile>, options: GalleryOptions): Promise<void> {
+    return runtime.call('RoomTimeline.sendGallery', this, [files, options]) as Promise<void>;
+  }
+
   /** Sends a favourite GIF that has an `mxc://` address. */
   sendGifFavourite(gif: GifFavourite, replyTo?: string | null): Promise<void> {
     return runtime.call('RoomTimeline.sendGifFavourite', this, [gif, replyTo]) as Promise<void>;
@@ -4051,6 +4074,14 @@ export class RoomTimeline extends Remote {
   /** Sends a file uploaded with `uploadFile` (images, video, audio, voice messages, files). */
   sendUploaded(file: UploadedFile): Promise<void> {
     return runtime.call('RoomTimeline.sendUploaded', this, [file]) as Promise<void>;
+  }
+
+  /** Sends images and videos uploaded with `uploadFile` as one gallery message (MSC4274). */
+  sendUploadedGallery(files: Array<UploadedFile>, options: GalleryOptions): Promise<void> {
+    return runtime.call('RoomTimeline.sendUploadedGallery', this, [
+      files,
+      options,
+    ]) as Promise<void>;
   }
 
   /** Starts a poll; `maxSelections` 1 makes it single-choice. */

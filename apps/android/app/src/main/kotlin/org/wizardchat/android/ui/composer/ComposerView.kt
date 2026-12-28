@@ -79,6 +79,7 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -126,6 +127,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -200,6 +202,8 @@ import org.wizardchat.tokens.WZ
 
 /** A file waiting in the composer's tray until the message is sent */
 data class PendingAttachment(val file: File, val thumbnail: Bitmap?, val isVideo: Boolean, val id: Long = nextId++) {
+    val fitsGallery: Boolean get() = isVideo || thumbnail != null
+
     private companion object {
         var nextId = 0L
     }
@@ -240,8 +244,10 @@ fun ComposerView(
 
     val draft = rememberTextFieldState()
     val attachments = remember { mutableStateListOf<PendingAttachment>() }
+    val canBeGallery = attachments.count { it.fitsGallery } > 1
     val packStore = remember { PacksStore() }
     var showPacks by remember { mutableStateOf(false) }
+    var showGalleryNote by remember { mutableStateOf(false) }
     val usedEmotes = remember { mutableStateMapOf<String, PackImage>() }
     val mentions = remember { HashMap<String, String>() }
     val roomLinks = remember { HashMap<String, String>() }
@@ -576,7 +582,7 @@ fun ComposerView(
         }
 
         if (attachments.isNotEmpty()) {
-            val pending = attachments.toList()
+            val (gallery, pending) = attachments.partition { prefs.sendAsGallery && canBeGallery && it.fitsGallery }
             attachments.clear()
             setDraft("")
             onReplyToChange(null)
@@ -585,13 +591,15 @@ fun ComposerView(
             val room = RoomMention.isIn(message)
             usedEmotes.clear()
             mentions.clear()
-            timeline.sendFiles(
-                pending.map { Uri.fromFile(it.file) },
-                caption = message.withoutEmoteMarks().ifEmpty { null },
-                replyTo = reply,
-                captionHtml = html,
-                mentions = Mentions(userIds, if (room) true else null),
-            )
+            val files = pending.map { Uri.fromFile(it.file) }
+            val caption = message.withoutEmoteMarks().ifEmpty { null }
+            val mentioned = Mentions(userIds, if (room) true else null)
+            if (gallery.isEmpty()) {
+                timeline.sendFiles(files, caption, reply, captionHtml = html, mentions = mentioned)
+            } else {
+                timeline.sendGalleries(gallery.map { it.file }, caption, reply, html, mentioned)
+                timeline.sendFiles(files)
+            }
             return
         }
 
@@ -766,6 +774,19 @@ fun ComposerView(
                         if (attachments.isNotEmpty() || preparing > 0) {
                             AttachmentTray(attachments, preparing) { attachment -> attachments.removeAll { it.id == attachment.id } }
                         }
+                        AnimatedVisibility(canBeGallery && showGalleryNote) {
+                            Column(
+                                Modifier.fillMaxWidth().padding(horizontal = WZ.Space.space5).padding(top = WZ.Space.space3),
+                                verticalArrangement = Arrangement.spacedBy(WZ.Space.space1),
+                            ) {
+                                Text(tr("attachment.sendAsGallery"), style = wizardFont(WZ.FontSize.sm), color = theme.textPrimary)
+                                Text(tr("attachment.sendAsGalleryNote"), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
+                            }
+                            LaunchedEffect(Unit) {
+                                delay(4000)
+                                showGalleryNote = false
+                            }
+                        }
                         if (editing == null) PersonaChip(timeline.client, room.id, trimmed)
                         if (formatting || (focused && hasSelection)) {
                             FormatBar(
@@ -810,6 +831,22 @@ fun ComposerView(
                                         }
                                     },
                             )
+                            if (canBeGallery) {
+                                val galleryLabel = tr("attachment.sendAsGallery")
+                                Box(
+                                    Modifier
+                                        .size(COMPOSER_HEIGHT)
+                                        .clip(CircleShape)
+                                        .toggleable(prefs.sendAsGallery, role = Role.Switch) {
+                                            prefs.sendAsGallery = it
+                                            showGalleryNote = it
+                                        }
+                                        .semantics { contentDescription = galleryLabel },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    PhIcon("images", size = WZ.SizeIcon.md, tint = if (prefs.sendAsGallery) theme.accent else theme.textMuted)
+                                }
+                            }
                             val pickerOpen = pickerTab != null
                             val toggleLabel = if (pickerOpen) tr("composer.showKeyboard") else tr("room.settings.widgets.stickers")
                             Box(

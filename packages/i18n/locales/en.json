@@ -1447,6 +1447,8 @@
     "removeSpoiler": "Remove spoiler",
     "edit": "Edit attachment",
     "fileName": "File name",
+    "sendAsGallery": "Send as one gallery",
+    "sendAsGalleryNote": "Some apps show only the caption, not the photos and videos.",
     "removeOversized": "Remove files over the {{limit}} upload limit to send",
     "captionPlaceholder": "Add a caption... (optional)",
     "captionLabel": "Caption",

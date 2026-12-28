@@ -10,7 +10,7 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import type { RoomTimeline, WizardClient } from '@wizardchat/core';
+import type { RoomTimeline, UploadedFile, WizardClient } from '@wizardchat/core';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import {
   typingIndicatorsAtom,
@@ -18,6 +18,7 @@ import {
   emoticonsToEmojiAtom,
   stripPhotoMetadataAtom,
   compressImagesAtom,
+  sendAsGalleryAtom,
   serverUploadLimitAtom,
   composerAttachmentsAtom,
   composerDraftKey,
@@ -46,6 +47,7 @@ import {
   subscribeAttachmentUpload,
   type PreparedAttachment,
 } from './attachmentUploads';
+import { fitsGallery, splitIntoGalleries } from './galleryItems';
 import { parseCommand, getCommandDefinition } from './commands';
 import type { FormatType } from './FormatToolbar';
 import type { CommandContext } from './commands';
@@ -122,7 +124,15 @@ interface LeadingText {
   attachmentIds: string[];
 }
 
+interface GalleryUpload {
+  attachments: ComposerAttachment[];
+  text?: TextMessage;
+  draftKey: string;
+  draft: Descendant[] | null;
+}
+
 interface UploadQueueItem {
+  gallery?: GalleryUpload;
   attachmentId: string;
   file: File;
   caption: string;
@@ -130,6 +140,27 @@ interface UploadQueueItem {
   leadingText?: LeadingText;
   spoiler: boolean;
   replyTo: ReplyTarget | null;
+}
+
+const attachmentIdsOf = (item: UploadQueueItem): string[] =>
+  item.gallery?.attachments.map((a) => a.id) ?? [item.attachmentId];
+
+function uploadedFile(prepared: PreparedAttachment, file: File, spoiler: boolean): UploadedFile {
+  const isImage = file.type.startsWith('image/') && file.type !== 'image/svg+xml';
+  const isVideo = file.type.startsWith('video/');
+  return {
+    source: prepared.source,
+    size: prepared.size,
+    filename: prepared.filename,
+    mimetype: prepared.mimetype,
+    width: isImage || isVideo ? (prepared.width ?? null) : null,
+    height: isImage || isVideo ? (prepared.height ?? null) : null,
+    durationMs: isVideo ? (prepared.durationMs ?? null) : null,
+    thumbnail: isImage || isVideo ? prepared.thumbnail : null,
+    blurhash: isImage || isVideo ? (prepared.blurhash ?? null) : null,
+    isAnimated: isImage ? (prepared.isAnimated ?? false) : false,
+    spoiler: spoiler && (isImage || isVideo),
+  };
 }
 
 function revokeAttachment(item: ComposerAttachment): void {
@@ -155,6 +186,7 @@ export function useComposer({
   const maxUploadBytes = useAtomValue(serverUploadLimitAtom);
   const stripPhotoMetadata = useAtomValue(stripPhotoMetadataAtom);
   const compressImages = useAtomValue(compressImagesAtom);
+  const sendAsGallery = useAtomValue(sendAsGalleryAtom);
   const mediaOptions = useMemo(
     () => ({ stripPhotoMetadata, compressImages }),
     [stripPhotoMetadata, compressImages]
@@ -205,7 +237,7 @@ export function useComposer({
 
   const draftKey = composerDraftKey(roomId, threadId);
 
-  useLayoutEffect(() => {
+  const showDraft = useCallback(() => {
     const doc = drafts.get(draftKey) ?? emptyDocument();
     editor.selection = null;
     editor.history = { undos: [], redos: [] };
@@ -213,6 +245,12 @@ export function useComposer({
     editor.onChange();
     setEditorValue(doc);
   }, [draftKey, editor, setEditorValue]);
+  const shownDraftRef = useRef({ key: draftKey, show: showDraft });
+
+  useLayoutEffect(() => {
+    shownDraftRef.current = { key: draftKey, show: showDraft };
+    showDraft();
+  }, [draftKey, showDraft]);
 
   const clearEditor = useCallback(() => {
     clearEditorValue();
@@ -303,22 +341,43 @@ export function useComposer({
   const enqueueUploadsRef = useRef<(items: UploadQueueItem[]) => void>(() => {});
 
   const sendAttachments = useCallback(
-    (replyToEvent: ReplyTarget | null, text?: TextMessage) => {
+    (replyToEvent: ReplyTarget | null, text?: TextMessage, draft?: Descendant[]) => {
       if (attachments.length === 0) return;
-      const items: UploadQueueItem[] = attachments.map((a, i) => ({
-        attachmentId: a.id,
-        file: a.file,
-        caption: a.caption.trim(),
-        spoiler: a.spoiler,
-        replyTo: i === 0 ? replyToEvent : null,
-      }));
-      if (text && items.length === 1 && !items[0].caption) {
-        items[0].caption = text.body;
-        items[0].captionExtra = text;
-      } else if (text) {
+      const media = sendAsGallery ? attachments.filter((a) => fitsGallery(a.file)) : [];
+      const galleries = media.length > 1 ? splitIntoGalleries(media) : [];
+      const single =
+        galleries.length > 0 ? attachments.filter((a) => !media.includes(a)) : attachments;
+      const items: UploadQueueItem[] = [
+        ...galleries.map((gallery, i) => ({
+          gallery: {
+            attachments: gallery,
+            text: i === 0 ? text : undefined,
+            draftKey,
+            draft: (i === 0 && draft) || null,
+          },
+          attachmentId: gallery[0].id,
+          file: gallery[0].file,
+          caption: '',
+          spoiler: false,
+          replyTo: null,
+        })),
+        ...single.map((a) => ({
+          attachmentId: a.id,
+          file: a.file,
+          caption: a.caption.trim(),
+          spoiler: a.spoiler,
+          replyTo: null,
+        })),
+      ];
+      items[0].replyTo = replyToEvent;
+      const separateText = galleries.length > 0 ? undefined : text;
+      if (separateText && items.length === 1 && !items[0].caption) {
+        items[0].caption = separateText.body;
+        items[0].captionExtra = separateText;
+      } else if (separateText) {
         items[0].replyTo = null;
         items[0].leadingText = {
-          message: text,
+          message: separateText,
           replyTo: replyToEvent,
           attachmentIds: items.map((item) => item.attachmentId),
         };
@@ -328,7 +387,7 @@ export function useComposer({
       setAttachments(() => []);
       if (replyToEvent) onClearReply();
     },
-    [attachments, setAttachments, onClearReply]
+    [attachments, setAttachments, onClearReply, sendAsGallery, draftKey]
   );
 
   const sendMessage = useCallback(async () => {
@@ -400,7 +459,7 @@ export function useComposer({
         });
         const message = textMessageFrom('text', built);
         if (attachments.length > 0) {
-          sendAttachments(replyTo, message);
+          sendAttachments(replyTo, message, editorValue);
           onSent?.();
           return;
         }
@@ -615,8 +674,6 @@ export function useComposer({
       abortController?: AbortController,
       captionExtra?: TextMessage
     ): Promise<void> => {
-      const isImage = file.type.startsWith('image/') && file.type !== 'image/svg+xml';
-      const isVideo = file.type.startsWith('video/');
       const resultPromise = startAttachmentUpload(attachmentId, file, getTimeline, mediaOptions);
       const syncProgress = () =>
         setUploadProgress(getAttachmentUpload(attachmentId)?.progress ?? 0);
@@ -644,25 +701,84 @@ export function useComposer({
             )
           : null;
       await timeline.sendUploaded({
-        source: prepared.source,
-        size: prepared.size,
-        filename: prepared.filename,
-        mimetype: prepared.mimetype,
+        ...uploadedFile(prepared, file, spoiler),
         caption: caption.length > 0 ? caption : null,
         captionHtml: captionExtra?.html ?? null,
         mentions,
-        width: isImage || isVideo ? (prepared.width ?? null) : null,
-        height: isImage || isVideo ? (prepared.height ?? null) : null,
-        durationMs: isVideo ? (prepared.durationMs ?? null) : null,
-        thumbnail: isImage || isVideo ? prepared.thumbnail : null,
-        blurhash: isImage || isVideo ? (prepared.blurhash ?? null) : null,
-        isAnimated: isImage ? (prepared.isAnimated ?? false) : false,
-        spoiler: spoiler && (isImage || isVideo),
         replyTo: replyToEvent?.eventId ?? null,
       });
       setUploadProgress(1);
     },
     [getTimeline, myId, mediaOptions]
+  );
+
+  const uploadGallery = useCallback(
+    async (
+      { attachments: items, text }: GalleryUpload,
+      replyToEvent: ReplyTarget | null,
+      signal: AbortSignal
+    ): Promise<void> => {
+      const bytes = items.reduce((sum, a) => sum + a.file.size, 0);
+      const syncProgress = () => {
+        const done = items.reduce(
+          (sum, a) => sum + a.file.size * (getAttachmentUpload(a.id)?.progress ?? 0),
+          0
+        );
+        setUploadProgress(bytes > 0 ? done / bytes : 0);
+      };
+      const uploads = items.map((a) =>
+        startAttachmentUpload(a.id, a.file, getTimeline, mediaOptions)
+      );
+      syncProgress();
+      const unsubscribes = items.map((a) => subscribeAttachmentUpload(a.id, syncProgress));
+      const onAbort = () => items.forEach((a) => cancelAttachmentUpload(a.id));
+      signal.addEventListener('abort', onAbort);
+      let prepared: PreparedAttachment[];
+      try {
+        prepared = await Promise.all(uploads);
+      } finally {
+        unsubscribes.forEach((unsubscribe) => unsubscribe());
+        signal.removeEventListener('abort', onAbort);
+      }
+      if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+      const timeline = await getTimeline();
+      const mentions =
+        text || replyToEvent?.eventId
+          ? replyMentions(
+              { replyTo: replyToEvent, myId, mentionedUserIds: text?.mentionedUserIds },
+              text?.roomMentioned ?? false
+            )
+          : null;
+      await timeline.sendUploadedGallery(
+        prepared.map((p, i) => uploadedFile(p, items[i].file, items[i].spoiler)),
+        {
+          caption: text?.body ?? null,
+          captionHtml: text?.html ?? null,
+          mentions,
+          replyTo: replyToEvent?.eventId ?? null,
+        }
+      );
+      items.forEach((a) => forgetAttachmentUpload(a.id));
+      setUploadProgress(1);
+    },
+    [getTimeline, myId, mediaOptions]
+  );
+
+  const restoreCaption = useCallback(({ draftKey: key, draft }: GalleryUpload) => {
+    const current = drafts.get(key);
+    if (!draft || (current && toMarkdown(current).markdown.trim())) return;
+    drafts.set(key, draft);
+    if (shownDraftRef.current.key === key) shownDraftRef.current.show();
+  }, []);
+
+  const restoreGallery = useCallback(
+    (gallery: GalleryUpload) => {
+      const { attachments: items, draftKey: key } = gallery;
+      const restored = items.map((a) => ({ ...a, previewUrl: URL.createObjectURL(a.file) }));
+      setAllAttachments((all) => ({ ...all, [key]: [...restored, ...(all[key] ?? [])] }));
+      restoreCaption(gallery);
+    },
+    [setAllAttachments, restoreCaption]
   );
 
   const sendLeadingText = useCallback(
@@ -675,6 +791,17 @@ export function useComposer({
       }
     },
     [getTimeline, myId, toast, t]
+  );
+
+  const describeUpload = useCallback(
+    ({ gallery, file }: UploadQueueItem) =>
+      gallery
+        ? {
+            name: t('composer.photosVideos'),
+            size: gallery.attachments.reduce((sum, a) => sum + a.file.size, 0),
+          }
+        : { name: file.name, size: file.size },
+    [t]
   );
 
   const processUploadQueue = useCallback(async () => {
@@ -692,12 +819,7 @@ export function useComposer({
         const total = uploadQueueRef.current.length;
         const item = uploadQueueRef.current[index];
         uploadPosRef.current = index;
-        setUploadFileInfo({
-          name: item.file.name,
-          size: item.file.size,
-          current: index + 1,
-          total,
-        });
+        setUploadFileInfo({ ...describeUpload(item), current: index + 1, total });
         if (item.leadingText) {
           const leading = item.leadingText;
           item.leadingText = undefined;
@@ -713,19 +835,24 @@ export function useComposer({
           await sendLeadingText(leading);
         }
         try {
-          await uploadOne(
-            item.attachmentId,
-            item.file,
-            item.caption,
-            item.spoiler,
-            item.replyTo,
-            controller,
-            item.captionExtra
-          );
+          if (item.gallery) {
+            await uploadGallery(item.gallery, item.replyTo, controller.signal);
+          } else {
+            await uploadOne(
+              item.attachmentId,
+              item.file,
+              item.caption,
+              item.spoiler,
+              item.replyTo,
+              controller,
+              item.captionExtra
+            );
+          }
           onSent?.();
         } catch (err) {
           if (err instanceof DOMException && err.name === 'AbortError') break;
           failed += 1;
+          if (item.gallery) restoreGallery(item.gallery);
           toast.error(t('timeline.uploadFailed', { error: getErrorMessage(err) }));
         }
         index += 1;
@@ -742,7 +869,18 @@ export function useComposer({
       setUploadFileInfo(null);
       uploadAbortRef.current = null;
     }
-  }, [uploadOne, sendLeadingText, onSent, toast, t, getTimeline, mediaOptions]);
+  }, [
+    uploadOne,
+    uploadGallery,
+    restoreGallery,
+    describeUpload,
+    sendLeadingText,
+    onSent,
+    toast,
+    t,
+    getTimeline,
+    mediaOptions,
+  ]);
 
   const cancelUpload = useCallback(() => {
     // Cancelling drops the files, but text sent along with them still goes out
@@ -751,11 +889,14 @@ export function useComposer({
       item.leadingText = undefined;
       return leading ? [leading] : [];
     });
+    uploadQueueRef.current
+      .slice(uploadPosRef.current)
+      .forEach((item) => item.gallery && restoreCaption(item.gallery));
     uploadAbortRef.current?.abort();
-    uploadQueueRef.current.forEach((item) => cancelAttachmentUpload(item.attachmentId));
+    uploadQueueRef.current.flatMap(attachmentIdsOf).forEach(cancelAttachmentUpload);
     uploadQueueRef.current = [];
     texts.forEach((leading) => void sendLeadingText(leading));
-  }, [sendLeadingText]);
+  }, [sendLeadingText, restoreCaption]);
 
   const enqueueUploads = useCallback(
     (items: UploadQueueItem[]) => {
@@ -764,8 +905,7 @@ export function useComposer({
         const item = uploadQueueRef.current[uploadPosRef.current];
         if (item) {
           setUploadFileInfo({
-            name: item.file.name,
-            size: item.file.size,
+            ...describeUpload(item),
             current: uploadPosRef.current + 1,
             total: uploadQueueRef.current.length,
           });
@@ -774,7 +914,7 @@ export function useComposer({
         void processUploadQueue();
       }
     },
-    [processUploadQueue]
+    [processUploadQueue, describeUpload]
   );
   enqueueUploadsRef.current = enqueueUploads;
 

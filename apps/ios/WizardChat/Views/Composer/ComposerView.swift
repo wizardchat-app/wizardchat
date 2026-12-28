@@ -47,6 +47,7 @@ struct ComposerView: View {
     @State private var showFiles = false
     @State private var showPoll = false
     @State private var showPacks = false
+    @State private var showGalleryNote = false
     @State private var showLocation = false
     @State private var confirmingLeave = false
     @StateObject private var recorder = VoiceRecorder()
@@ -178,6 +179,7 @@ struct ComposerView: View {
                             .padding([.horizontal, .top], WZ.Space.space2)
                         }
                         if !attachments.isEmpty || preparing > 0 { attachmentTray }
+                        if canBeGallery && showGalleryNote { galleryNote }
                         if editing == nil {
                             PersonaChip(client: timeline.client, roomId: room.id, text: trimmed)
                         }
@@ -189,6 +191,7 @@ struct ComposerView: View {
                         }
                         HStack(alignment: .bottom, spacing: WZ.Space.space0) {
                             inputField
+                            if canBeGallery { galleryToggle }
                             panelToggle
                         }
                     }
@@ -340,6 +343,39 @@ struct ComposerView: View {
             draft.removeSubrange(match.range)
         } else if !draft.isEmpty {
             draft.removeLast()
+        }
+    }
+
+    private var galleryToggle: some View {
+        Button {
+            prefs.sendAsGallery.toggle()
+            withAnimation { showGalleryNote = prefs.sendAsGallery }
+        } label: {
+            Image("ph-images-regular")
+                .font(.system(size: WZ.SizeIcon.md))
+                .foregroundStyle(prefs.sendAsGallery ? theme.accent : theme.textMuted)
+                .frame(width: WZ.Space.space10, height: WZ.Size.composerMin)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("attachment.sendAsGallery")
+        .accessibilityHint("attachment.sendAsGalleryNote")
+        .accessibilityAddTraits(prefs.sendAsGallery ? .isSelected : [])
+    }
+
+    private var galleryNote: some View {
+        VStack(alignment: .leading, spacing: WZ.Space.space1) {
+            Text("attachment.sendAsGallery").foregroundStyle(theme.textPrimary)
+            Text("attachment.sendAsGalleryNote").foregroundStyle(theme.textMuted)
+        }
+        .font(.wizard(WZ.FontSize.sm))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, WZ.Space.space5)
+        .padding(.top, WZ.Space.space3)
+        .transition(.opacity)
+        .task {
+            try? await Task.sleep(for: .seconds(4))
+            withAnimation { showGalleryNote = false }
         }
     }
 
@@ -550,6 +586,8 @@ struct ComposerView: View {
         .padding(.top, WZ.Space.space4)
         .padding(.bottom, WZ.Space.space1)
     }
+
+    private var canBeGallery: Bool { attachments.filter(\.fitsGallery).count > 1 }
 
     private var attachmentTray: some View {
         ScrollView(.horizontal, showsIndicators: false) {
@@ -980,7 +1018,8 @@ struct ComposerView: View {
         }
 
         if !attachments.isEmpty {
-            let pending = attachments
+            var pending = attachments
+            let gallery = prefs.sendAsGallery && canBeGallery ? pending.filter(\.fitsGallery) : []
             attachments = []
             draft = ""
             replyTo = nil
@@ -989,9 +1028,15 @@ struct ComposerView: View {
             let room = RoomMention.isIn(text)
             usedEmotes = [:]
             mentions = [:]
-            await timeline.sendFiles(pending.map(\.url), caption: text.isEmpty ? nil : Self.withoutEmoteMarks(text), captionHtml: html,
-                                     mentions: Mentions(userIds: Array(Set(userIds)).sorted(), room: room ? true : nil),
-                                     replyTo: reply)
+            let caption = text.isEmpty ? nil : Self.withoutEmoteMarks(text)
+            let mentioned = Mentions(userIds: Array(Set(userIds)).sorted(), room: room ? true : nil)
+            if gallery.isEmpty {
+                await timeline.sendFiles(pending.map(\.url), caption: caption, captionHtml: html, mentions: mentioned, replyTo: reply)
+            } else {
+                pending.removeAll(where: \.fitsGallery)
+                await timeline.sendGalleries(gallery.map(\.url), caption: caption, captionHtml: html, mentions: mentioned, replyTo: reply)
+                await timeline.sendFiles(pending.map(\.url))
+            }
             return
         }
 
@@ -1109,6 +1154,7 @@ struct PendingAttachment: Identifiable {
     let url: URL
     let thumbnail: UIImage?
     let isVideo: Bool
+    var fitsGallery: Bool { isVideo || thumbnail != nil }
 }
 
 struct CameraPicker: UIViewControllerRepresentable {

@@ -15,6 +15,27 @@ export const tray = style({
   borderBottom: `1px solid ${vars.color.border}`,
 });
 
+export const trayAboveGalleryRow = style([tray, { borderBottom: 'none', paddingBottom: '4px' }]);
+
+export const galleryRow = style({
+  display: 'flex',
+  justifyContent: 'flex-end',
+  padding: '0 12px 8px',
+  borderBottom: `1px solid ${vars.color.border}`,
+});
+
+export const galleryToggle = style({
+  display: 'flex',
+  alignItems: 'center',
+  gap: '8px',
+});
+
+export const galleryLabel = style({
+  fontSize: vars.font.size.sm,
+  color: vars.color.textSecondary,
+  cursor: 'pointer',
+});
+
 export const tile = style({
   position: 'relative',
   flexShrink: 0,

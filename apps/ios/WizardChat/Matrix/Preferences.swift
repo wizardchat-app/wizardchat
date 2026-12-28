@@ -56,6 +56,7 @@ final class AppPreferences: ObservableObject {
     @Published private var openLastChat: Bool?
     @Published var reducedMotion: ReducedMotion { didSet { save("reducedMotion", reducedMotion.rawValue); syncIfNeeded() } }
     @Published var autoplayGifs: Bool { didSet { save("autoplayGifs", autoplayGifs) } }
+    @Published var sendAsGallery: Bool { didSet { save("sendAsGallery", sendAsGallery) } }
     @Published var typingIndicators: Bool { didSet { save("typingIndicators", typingIndicators); syncIfNeeded() } }
     @Published var sendReadReceipts: Bool { didSet { save("sendReadReceipts", sendReadReceipts); syncIfNeeded() } }
     @Published var mediaVisibility: MediaVisibility { didSet { save("mediaVisibility", mediaVisibility.rawValue); syncIfNeeded() } }
@@ -120,6 +121,7 @@ final class AppPreferences: ObservableObject {
         openLastChat = d.object(forKey: "openLastChat") as? Bool
         reducedMotion = ReducedMotion(rawValue: d.string(forKey: "reducedMotion") ?? "") ?? .system
         autoplayGifs = d.object(forKey: "autoplayGifs") as? Bool ?? true
+        sendAsGallery = d.bool(forKey: "sendAsGallery")
         typingIndicators = d.object(forKey: "typingIndicators") as? Bool ?? true
         sendReadReceipts = d.object(forKey: "sendReadReceipts") as? Bool ?? true
         mediaVisibility = MediaVisibility(rawValue: d.string(forKey: "mediaVisibility") ?? "") ?? .always

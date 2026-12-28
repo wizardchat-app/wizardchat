@@ -1655,6 +1655,7 @@ struct MessageRow: View {
             mediaStack(fitsMedia: framesMedia && !images.isEmpty) {
                 if images.count >= 2 {
                     GalleryGridView(items: images, isPrivateRoom: isPrivateRoom)
+                        .overlay { UploadOverlay(upload: entry.upload) }
                 } else if let image = images.first, case .image(let media) = image.kind {
                     ImageMessageView(media: media, entry: image, isPrivateRoom: isPrivateRoom, spoiler: image.mediaSpoiler)
                 }
