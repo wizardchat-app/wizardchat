@@ -676,7 +676,9 @@
     "upgrade": {
       "title": "升级房间",
       "currentVersion": "当前版本：{{version}}",
-      "confirm": "升级这个房间？一个新房间将会取代它，成员们会被指引向新的房间。"
+      "confirm": "升级这个房间？一个新房间将会取代它，成员们会被指引向新的房间。在完成之前请保持应用运行。",
+      "incomplete": "房间已升级，但并非所有东西都被迁移了",
+      "unchanged": "这些无法更改，所以它们仍然指向旧房间：{{names}}"
     },
     "notifications": {
       "default": "默认",
@@ -804,7 +806,17 @@
     "view": "查看",
     "viewList": "列表",
     "viewTree": "树",
-    "loadFailed": "无法加载此空间"
+    "loadFailed": "无法加载此空间",
+    "upgrade": {
+      "title": "升级空间",
+      "confirm": "将此空间升级为版本 {{version}}？一个新的空间将会取代它，这无法挽回。房间和消息依然保留，但成员必须加入新空间。在完成之前请保持应用运行。",
+      "done": "空间已升级",
+      "incomplete": "空间已升级，但并非所有东西都被迁移了",
+      "unchanged": "你无法更改这些房间和空间，因此它们仍属于旧空间：{{names}}",
+      "notInvited": "未能被邀请的成员：{{number}}",
+      "settingsMissing": "有些设置无法复制。",
+      "upgraded": "这个空间已经升级了。"
+    }
   },
   "composer": {
     "typeMessage": "输入你的消息......",
@@ -1533,11 +1545,11 @@
       "previewOtherMessage": "嘿，{{mention}}，这儿有个链接：https://wizardchat.org",
       "previewOwnMessage": "为 {{mention}} 分配消息",
       "themedAppIcon": "主题应用图标",
-      "roleColors": "角色颜色",
-      "roleColorsNames": "在名称中显示角色颜色",
-      "roleColorsDot": "在名称旁显示角色颜色",
-      "roleColorsUser": "给每个名字赋予自己的颜色",
-      "roleColorsOff": "不显示角色颜色",
+      "roleColors": "名字颜色",
+      "roleColorsNames": "角色颜色",
+      "roleColorsDot": "角色颜色作为圆点展示",
+      "roleColorsUser": "每个人有自己独有的颜色",
+      "roleColorsOff": "无",
       "avatarPlaceholder": "没有图片的头像",
       "avatarPlaceholderHat": "巫师帽",
       "avatarPlaceholderLetter": "信封",
@@ -1604,7 +1616,9 @@
       "previewRoomClubMessage": "妮缪：今晚的新咒语",
       "previewSpaceArcana": "奥术",
       "previewRoomLab": "魔药实验室",
-      "previewRoomLabMessage": "妮缪：谁拿走了龙鳞？"
+      "previewRoomLabMessage": "妮缪：谁拿走了龙鳞？",
+      "showCallUsers": "在通话中显示对方",
+      "showCallUsersNote": "他们的头像会出现在底部的通话面板中。"
     },
     "accessibility": {
       "title": "可访问性",
@@ -1994,7 +2008,8 @@
     "roomHint": "查找这个房间中的消息记录、文件和人。",
     "thisRoom": "搜索这个房间",
     "searchingOlder": "查找更早的消息记录...",
-    "encryptedRoomsHint": "加密房间无法被服务器搜索。请在房间设置中使用「搜索」。"
+    "encryptedRoomsHint": "加密房间只能在桌面和移动应用中搜索。",
+    "recent": "最近的搜索"
   },
   "explore": {
     "title": "探索",
