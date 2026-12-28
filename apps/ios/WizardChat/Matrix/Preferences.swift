@@ -53,6 +53,7 @@ final class AppPreferences: ObservableObject {
     @Published var sortRoomsByActivity: Bool { didSet { save("sortRoomsByActivity", sortRoomsByActivity); syncIfNeeded() } }
     @Published var keepSectionsByActivity: Bool { didSet { save("keepSectionsByActivity", keepSectionsByActivity); syncIfNeeded() } }
     @Published var navigation: NavigationStyle { didSet { save("navigation", navigation.rawValue); syncIfNeeded() } }
+    @Published private var openLastChat: Bool?
     @Published var reducedMotion: ReducedMotion { didSet { save("reducedMotion", reducedMotion.rawValue); syncIfNeeded() } }
     @Published var autoplayGifs: Bool { didSet { save("autoplayGifs", autoplayGifs) } }
     @Published var typingIndicators: Bool { didSet { save("typingIndicators", typingIndicators); syncIfNeeded() } }
@@ -116,6 +117,7 @@ final class AppPreferences: ObservableObject {
         sortRoomsByActivity = d.bool(forKey: "sortRoomsByActivity")
         keepSectionsByActivity = d.bool(forKey: "keepSectionsByActivity")
         navigation = NavigationStyle(rawValue: d.string(forKey: "navigation") ?? "") ?? .tabs
+        openLastChat = d.object(forKey: "openLastChat") as? Bool
         reducedMotion = ReducedMotion(rawValue: d.string(forKey: "reducedMotion") ?? "") ?? .system
         autoplayGifs = d.object(forKey: "autoplayGifs") as? Bool ?? true
         typingIndicators = d.object(forKey: "typingIndicators") as? Bool ?? true
@@ -136,6 +138,26 @@ final class AppPreferences: ObservableObject {
             save("theme.light", lightTheme.rawValue)
             save("theme.dark", darkTheme.rawValue)
         }
+    }
+
+    var opensLastChat: Bool {
+        get { openLastChat ?? (navigation == .sidebar) }
+        set {
+            openLastChat = newValue
+            save("openLastChat", newValue)
+        }
+    }
+
+    func lastChat(of userId: String?) -> String? {
+        userId.flatMap { defaults.string(forKey: "lastChat.\($0)") }
+    }
+
+    func saveLastChat(_ roomId: String, of userId: String?) {
+        if let userId { save("lastChat.\(userId)", roomId) }
+    }
+
+    static func forgetLastChat(_ userId: String) {
+        UserDefaults.standard.removeObject(forKey: "lastChat.\(userId)")
     }
 
     func loadChatBackground(for userId: String?) {

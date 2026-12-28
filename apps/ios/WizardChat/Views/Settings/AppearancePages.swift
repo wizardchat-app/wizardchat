@@ -145,6 +145,7 @@ struct AppLayoutSettings: View {
                 }
                 .pickerStyle(.segmented)
                 .padding(.vertical, WZ.Space.space3)
+                ToggleRow(label: "settings.appearance.openLastChat", isOn: $prefs.opensLastChat)
                 ToggleRow(label: "settings.appearance.mergeHomeAndDms", isOn: $prefs.mergeHomeAndDms)
             }
 

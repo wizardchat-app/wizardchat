@@ -69,6 +69,8 @@ class RoomListModel(val client: WizardClient, private val scope: CoroutineScope)
     private var spaceSections by mutableStateOf(mapOf<String, List<SpaceSection>>())
     var isLoaded by mutableStateOf(false)
         private set
+    var spacesLoaded by mutableStateOf(false)
+        private set
     var sections by mutableStateOf(listOf<RoomSection>())
         private set
     var roomTags by mutableStateOf(mapOf<String, Set<String>>())
@@ -89,6 +91,7 @@ class RoomListModel(val client: WizardClient, private val scope: CoroutineScope)
     private var graphJob: Job? = null
     private var roomsReceived = false
     private var dataLoaded = false
+    private var spacesReceived = false
 
     fun start() {
         subscriptions = listOf(
@@ -106,6 +109,7 @@ class RoomListModel(val client: WizardClient, private val scope: CoroutineScope)
             client.watchSpaces { diffs ->
                 diffs.forEach { it.applyTo(spaceList) }
                 spaces = spaceList.toList()
+                spacesReceived = true
                 refreshGraph()
             },
             client.watchAllSpaces { diffs ->
@@ -323,7 +327,7 @@ class RoomListModel(val client: WizardClient, private val scope: CoroutineScope)
     private fun refreshGraph() {
         graphJob?.cancel()
         graphJob = scope.launch {
-            delay(150)
+            if (spacesLoaded) delay(150)
             val graph = runCatching { client.spaceGraph() }.getOrNull() ?: return@launch
             val children = graph.associate { node -> node.spaceId to node.children.map { it.roomId } }
             fun descendants(id: String, seen: MutableSet<String>) {
@@ -332,6 +336,7 @@ class RoomListModel(val client: WizardClient, private val scope: CoroutineScope)
             spaceRooms = spaces.associate { space ->
                 space.id to mutableSetOf<String>().also { descendants(space.id, it) }
             }
+            if (roomsReceived && spacesReceived) spacesLoaded = true
             val sections = runCatching { client.spaceSections(spaces.map { it.id }) }.getOrNull() ?: return@launch
             spaceSections = sections.associate { it.spaceId to it.sections }
         }

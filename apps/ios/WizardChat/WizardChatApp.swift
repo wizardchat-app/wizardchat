@@ -58,7 +58,7 @@ struct WizardChatApp: App {
                     .background(theme.bgPrimary.ignoresSafeArea())
                 case .loggedIn:
                     if let roomList = session.roomList {
-                        MainTabView(roomList: roomList)
+                        MainTabView(roomList: roomList, userId: session.userId, prefs: prefs)
                             .id(session.userId)
                             .background(CallPictureInPictureSource())
                             .sheet(item: $verificationRequests.presented) { VerificationSheet(model: $0) }

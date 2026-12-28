@@ -34,7 +34,9 @@ struct MainTabView: View {
     @StateObject private var encryptionSetup = EncryptionSetupModel()
     @AppStorage(EncryptionSetupScreen.skippedKey) private var skippedVerificationDevice = ""
 
-    @State private var rail = RailNavigator()
+    @State private var rail: RailNavigator
+    @State private var startupChat: String?
+    private static var startedUserId: String?
     @State private var openedRooms = OpenedRooms()
     @ObservedObject private var layoutHold = LayoutHold.shared
 
@@ -42,6 +44,16 @@ struct MainTabView: View {
     @State private var voiceSheet: IdentifiedString?
     @State private var routeAfterVoiceSheet: Route?
     @ObservedObject private var upgrades = RoomUpgrades.shared
+
+    init(roomList: RoomListModel, userId: String?, prefs: AppPreferences) {
+        self.roomList = roomList
+        // The view is also rebuilt while the app runs, for example when the system text size changes
+        let isStart = Self.startedUserId != userId
+        let usesRail = (LayoutHold.shared.held ?? prefs.navigation) == .sidebar
+        let lastChat = (isStart ? prefs.opensLastChat : usesRail) ? prefs.lastChat(of: userId) : nil
+        _rail = State(initialValue: RailNavigator(restoring: usesRail ? lastChat : nil))
+        _startupChat = State(initialValue: lastChat)
+    }
 
     var body: some View {
         Group {
@@ -148,10 +160,20 @@ struct MainTabView: View {
         }
         .animation(.easeOut(duration: WZ.MotionDuration.normal), value: calls.isInCall)
         .onChange(of: notifier.roomToOpen) { _, _ in openNotificationRoom() }
-        .onAppear(perform: openNotificationRoom)
-        .onChange(of: roomList.isLoaded) { _, _ in openNotificationRoom() }
+        .onAppear {
+            Self.startedUserId = session.userId
+            openLastChat()
+            openNotificationRoom()
+        }
+        .onChange(of: roomList.isLoaded) { _, _ in
+            openLastChat()
+            openNotificationRoom()
+        }
         .onChange(of: notifier.linkToOpen, initial: true) { _, _ in openLink() }
         .onChange(of: roomList.isLoaded) { _, _ in openLink() }
+        .onChange(of: openRoomId) { _, id in
+            if let id { prefs.saveLastChat(id, of: session.userId) }
+        }
         .sheet(item: $linkedUser) { UserProfileSheet(userId: $0.id) }
         .sheet(item: $whatsNew) { entry in
             WhatsNewSheet(entry: entry)
@@ -407,9 +429,7 @@ struct MainTabView: View {
         let wasLeft = openedRooms.ids.remove(id) != nil
         try? await Task.sleep(for: wasLeft ? .milliseconds(300) : .seconds(8))
         guard !Task.isCancelled, roomList.isLoaded, roomList.room(id: id) == nil, rail.roomId == id else { return }
-        rail.room = nil
-        rail.path = []
-        rail.show(.list)
+        rail.close()
         if rail.restoredId != id, !wasLeft { preview = RoomPreviewRequest(id) }
     }
 
@@ -443,6 +463,47 @@ struct MainTabView: View {
         }
     }
 
+    private var openRoomId: String? {
+        if navigation == .sidebar { return rail.roomId }
+        return paths[tab]?.lazy.reversed().compactMap { route in
+            switch route {
+            case .room(let id), .chat(let id): id
+            default: nil
+            }
+        }.first
+    }
+
+    private func openLastChat() {
+        guard let id = startupChat, roomList.isLoaded else { return }
+        startupChat = nil
+        guard notifier.roomToOpen == nil, notifier.linkToOpen == nil, notifier.accountToOpen == nil else { return }
+        let isJoined = roomList.room(id: id) != nil
+        if navigation == .sidebar {
+            guard rail.restoredId == id else { return }
+            if isJoined {
+                selectRailList(of: id)
+            } else {
+                rail.close()
+                rail.selection = .home
+            }
+        } else if isJoined, tab == .home, paths[.home, default: []].isEmpty {
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) { show(id, chat: true) }
+        }
+    }
+
+    private func selectRailList(of roomId: String) {
+        guard !roomList.rooms(for: rail.selection).contains(where: { $0.id == roomId }) else { return }
+        if roomList.room(id: roomId)?.isDirect == true {
+            rail.selection = prefs.mergeHomeAndDms ? .home : .dms
+        } else if let space = roomList.space(containing: roomId) {
+            rail.selection = .space(space.id)
+        } else {
+            rail.selection = .home
+        }
+    }
+
     private func show(_ roomId: String, chat: Bool = false, sheet: Bool = true) {
         let room = roomList.room(id: roomId)
         if sheet, !chat, room?.isVoice == true, !calls.isInCall(roomId: roomId) {
@@ -451,15 +512,7 @@ struct MainTabView: View {
         }
         let route: Route = chat ? .chat(roomId) : .room(roomId)
         if navigation == .sidebar {
-            if !roomList.rooms(for: rail.selection).contains(where: { $0.id == roomId }) {
-                if room?.isDirect == true {
-                    rail.selection = prefs.mergeHomeAndDms ? .home : .dms
-                } else if let space = roomList.space(containing: roomId) {
-                    rail.selection = .space(space.id)
-                } else {
-                    rail.selection = .home
-                }
-            }
+            selectRailList(of: roomId)
             rail.open(route)
             return
         }
@@ -519,6 +572,7 @@ struct MainTabView: View {
 
     private func openLink() {
         guard let link = notifier.linkToOpen, notifier.accountToOpen == nil, roomList.isLoaded else { return }
+        startupChat = nil
         notifier.linkToOpen = nil
         let covered = showCreateSpace || showExplore || showInbox || preview != nil || voiceSheet != nil || linkedUser != nil
         showCreateSpace = false; showExplore = false; showInbox = false; preview = nil; voiceSheet = nil; linkedUser = nil
@@ -536,6 +590,7 @@ struct MainTabView: View {
 
     private func openNotificationRoom() {
         guard let roomId = notifier.roomToOpen, notifier.accountToOpen == nil, roomList.isLoaded else { return }
+        startupChat = nil
         notifier.roomToOpen = nil
         showCreateSpace = false; showExplore = false; preview = nil
         let invite = notifier.inviteToOpen

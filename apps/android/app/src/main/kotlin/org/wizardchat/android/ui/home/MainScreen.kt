@@ -1,5 +1,6 @@
 package org.wizardchat.android.ui.home
 
+import android.os.Process
 import androidx.compose.runtime.SideEffect
 import org.wizardchat.android.ui.PredictiveBackStack
 import kotlinx.coroutines.withContext
@@ -69,6 +70,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalViewConfiguration
@@ -179,14 +182,32 @@ fun MainScreen(roomList: RoomListModel) {
         if (roomList.isLoaded && whatsNew == null) whatsNew = org.wizardchat.android.ui.settings.WhatsNew.unseen(context)
     }
     val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-    val rail = remember { RailNavigator(context) }
     var voiceSheet by remember { mutableStateOf<String?>(null) }
     val railMode = (org.wizardchat.android.ui.settings.LayoutHold.held ?: prefs.navigation) == org.wizardchat.android.matrix.NavigationStyle.sidebar
+    // Restored in the same process only when the activity is rebuilt, for example after a language change
+    var startedIn by rememberSaveable { mutableIntStateOf(0) }
+    var startupChat by remember {
+        val isStart = startedIn != Process.myPid()
+        val opens = if (isStart) prefs.opensLastChat else railMode
+        mutableStateOf(if (opens) prefs.lastChat(session.userId) else null)
+    }
+    val rail = remember { RailNavigator(context, startupChat.takeIf { railMode }) }
+    SideEffect { startedIn = Process.myPid() }
 
     fun opensVoiceSheet(roomId: String): Boolean {
         if (roomList.room(roomId)?.isVoice != true || calls.isInCall(roomId)) return false
         voiceSheet = roomId
         return true
+    }
+
+    fun selectRailList(roomId: String) {
+        if (roomList.rooms(rail.selection).any { it.id == roomId }) return
+        val space = roomList.spaceContaining(roomId)
+        rail.selection = when {
+            roomList.room(roomId)?.isDirect == true -> if (prefs.mergeHomeAndDms) SidebarSelection.Home else SidebarSelection.Dms
+            space != null -> SidebarSelection.Space(space.id)
+            else -> SidebarSelection.Home
+        }
     }
 
     fun show(roomId: String, chat: Boolean = false, sheet: Boolean = true) {
@@ -195,13 +216,7 @@ fun MainScreen(roomList: RoomListModel) {
         val space = roomList.spaceContaining(roomId)
         val route = if (chat) Route.Chat(roomId) else Route.Room(roomId)
         if (railMode) {
-            if (roomList.rooms(rail.selection).none { it.id == roomId }) {
-                rail.selection = when {
-                    room?.isDirect == true -> if (prefs.mergeHomeAndDms) SidebarSelection.Home else SidebarSelection.Dms
-                    space != null -> SidebarSelection.Space(space.id)
-                    else -> SidebarSelection.Home
-                }
-            }
+            selectRailList(roomId)
             rail.open(route)
             return
         }
@@ -363,6 +378,7 @@ fun MainScreen(roomList: RoomListModel) {
         val roomId = notifier.roomToOpen ?: return@LaunchedEffect
         if (!roomList.isLoaded || notifier.accountToOpen != null) return@LaunchedEffect
         notifier.roomToOpen = null
+        startupChat = null
         showCreateSpace = false
         showExplore = false
         val thread = notifier.threadToOpen
@@ -382,6 +398,7 @@ fun MainScreen(roomList: RoomListModel) {
         val link = notifier.linkToOpen ?: return@LaunchedEffect
         if (!roomList.isLoaded || notifier.accountToOpen != null) return@LaunchedEffect
         notifier.linkToOpen = null
+        startupChat = null
         showCreateSpace = false
         showExplore = false
         showInbox = false
@@ -390,6 +407,26 @@ fun MainScreen(roomList: RoomListModel) {
         linkedUser = RoomLinks.userId(link)
         if (linkedUser == null) RoomLinks.open(link, roomList, navigator)
     }
+    LaunchedEffect(roomList.isLoaded && roomList.spacesLoaded) {
+        val id = startupChat ?: return@LaunchedEffect
+        if (!roomList.isLoaded || !roomList.spacesLoaded) return@LaunchedEffect
+        startupChat = null
+        if (notifier.roomToOpen != null || notifier.linkToOpen != null || notifier.accountToOpen != null) return@LaunchedEffect
+        val isJoined = roomList.room(id) != null
+        when {
+            railMode -> when {
+                rail.restoredId != id -> Unit
+                isJoined -> selectRailList(id)
+                else -> {
+                    rail.close(id)
+                    rail.selection = SidebarSelection.Home
+                }
+            }
+            isJoined && tab == Tab.home && paths[Tab.home].isNullOrEmpty() -> show(id, chat = true)
+        }
+    }
+    val openRoomId = if (railMode) rail.roomId else paths[tab]?.lastOrNull { it is Route.Room || it is Route.Chat }?.shownRoomId
+    LaunchedEffect(openRoomId) { openRoomId?.let { prefs.saveLastChat(session.userId, it) } }
     val readRooms = roomList.joinedRooms.filter { it.unreadCount == 0 && it.mentionCount == 0 }.map { "${it.id}|${it.latestEventTs ?: it.lastActivity}" }
     LaunchedEffect(readRooms) { notifier.clearRead(roomList.joinedRooms) }
 

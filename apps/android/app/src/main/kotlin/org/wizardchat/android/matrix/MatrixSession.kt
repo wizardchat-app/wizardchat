@@ -331,6 +331,7 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
         SessionStore.remove(userId)
         WizardApplication.instance.prefs.forgetChatBackground(userId)
         WizardApplication.instance.prefs.forgetRecentSearches(userId)
+        WizardApplication.instance.prefs.forgetLastChat(userId)
         MessageNotifier.shared.removeDelivered(userId)
         reloadAccounts()
     }
@@ -506,6 +507,7 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
         SessionStore.remove(stored.session.userId)
         WizardApplication.instance.prefs.forgetChatBackground(stored.session.userId)
         WizardApplication.instance.prefs.forgetRecentSearches(stored.session.userId)
+        WizardApplication.instance.prefs.forgetLastChat(stored.session.userId)
         MessageNotifier.shared.removeDelivered(stored.session.userId)
         reloadAccounts()
         state = State.Restoring

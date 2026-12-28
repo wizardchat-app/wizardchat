@@ -243,6 +243,8 @@ internal fun AppLayoutSettings(onBack: (() -> Unit)?, onDone: (() -> Unit)? = nu
                 )
             }
             SettingsDivider()
+            ToggleRow(tr("settings.appearance.openLastChat"), prefs.opensLastChat, { prefs.opensLastChat = it })
+            SettingsDivider()
             ToggleRow(tr("settings.appearance.mergeHomeAndDms"), prefs.mergeHomeAndDms, { prefs.mergeHomeAndDms = it })
         }
 

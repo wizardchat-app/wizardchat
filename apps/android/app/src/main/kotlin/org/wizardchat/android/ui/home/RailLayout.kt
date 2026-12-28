@@ -152,9 +152,9 @@ val LocalReplySwipesLeft = compositionLocalOf { false }
 val LocalRoomBesideList = compositionLocalOf { false }
 val LocalRoomSliding = staticCompositionLocalOf { { false } }
 
-class RailNavigator(context: Context) {
+class RailNavigator(context: Context, restoring: String?) {
     private val store = context.getSharedPreferences("rail", Context.MODE_PRIVATE)
-    private var selected by mutableStateOf(load())
+    private var selected by mutableStateOf(if (restoring == null) SidebarSelection.Home else load())
 
     var selection: SidebarSelection
         get() = selected
@@ -162,17 +162,11 @@ class RailNavigator(context: Context) {
             selected = value
             store.edit().putString("selection", key(value)).apply()
         }
-    var restoredId: String? = store.getString("room", null)
+    var restoredId: String? = restoring
         private set
-    private var current by mutableStateOf<Route?>(restoredId?.let { Route.Chat(it) })
-    var room: Route?
-        get() = current
-        set(value) {
-            current = value
-            store.edit().putString("room", roomOf(value)).apply()
-        }
+    var room by mutableStateOf<Route?>(restoring?.let { Route.Chat(it) })
     var path by mutableStateOf(listOf<Route>())
-    var panel by mutableStateOf(if (restoredId == null) RailPanel.list else RailPanel.chat)
+    var panel by mutableStateOf(if (restoring == null) RailPanel.list else RailPanel.chat)
     var isWide by mutableStateOf(false)
     var slidingIn by mutableStateOf(false)
     val showsOnlyList: Boolean

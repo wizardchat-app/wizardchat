@@ -88,6 +88,14 @@ class AppPreferences(context: Context) {
         putBoolean("keepSectionsByActivity", it)
     }
     var navigation by pref(enumPref("navigation", NavigationStyle.tabs), synced = true) { putString("navigation", it.name) }
+    private var openLastChat by pref(
+        if (defaults.contains("openLastChat")) defaults.getBoolean("openLastChat", false) else null,
+    ) { value -> value?.let { putBoolean("openLastChat", it) } }
+    var opensLastChat: Boolean
+        get() = openLastChat ?: (navigation == NavigationStyle.sidebar)
+        set(value) {
+            openLastChat = value
+        }
     var reducedMotion by pref(enumPref("reducedMotion", ReducedMotion.system), synced = true) { putString("reducedMotion", it.name) }
     var autoplayGifs by pref(defaults.getBoolean("autoplayGifs", true)) { putBoolean("autoplayGifs", it) }
     var typingIndicators by pref(defaults.getBoolean("typingIndicators", true), synced = true) { putBoolean("typingIndicators", it) }
@@ -145,6 +153,14 @@ class AppPreferences(context: Context) {
     }
 
     fun forgetRecentSearches(userId: String) = defaults.edit().remove("recentSearches.$userId").apply()
+
+    fun lastChat(userId: String?): String? = userId?.let { defaults.getString("lastChat.$it", null) }
+
+    fun saveLastChat(userId: String?, roomId: String) {
+        if (userId != null) defaults.edit().putString("lastChat.$userId", roomId).apply()
+    }
+
+    fun forgetLastChat(userId: String) = defaults.edit().remove("lastChat.$userId").apply()
 
     private fun chatBackgroundFile(userId: String) =
         File(filesDir, "chat-background-${userId.map { if (it.isLetterOrDigit()) it else '_' }.joinToString("")}.jpg")

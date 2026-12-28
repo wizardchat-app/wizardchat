@@ -1629,6 +1629,7 @@
       "navigation": "Navigation",
       "navigationTabs": "Tab-Leiste",
       "navigationSidebar": "Seitenleiste",
+      "openLastChat": "Letzten Chat beim Start öffnen",
       "appLayout": "App-Layout",
       "messages": "Nachrichten",
       "showInChat": "Im Chat anzeigen",

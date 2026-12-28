@@ -5,19 +5,25 @@ enum RailPanel { case list, chat, members }
 
 @Observable
 final class RailNavigator {
-    var selection: SidebarSelection = RailNavigator.savedSelection {
+    var selection: SidebarSelection {
         didSet { UserDefaults.standard.set(Self.key(selection), forKey: "rail.selection") }
     }
-    var room: Route? = RailNavigator.savedRoom {
-        didSet { UserDefaults.standard.set(roomId, forKey: "rail.room") }
-    }
+    var room: Route?
     var path: [Route] = []
-    private(set) var panel: RailPanel = RailNavigator.savedRoom == nil ? .list : .chat
-    private(set) var settledPanel: RailPanel = RailNavigator.savedRoom == nil ? .list : .chat
+    private(set) var panel: RailPanel
+    private(set) var settledPanel: RailPanel
     var drag: CGFloat = 0
     @ObservationIgnored var onSliding: ((Bool) -> Void)?
     @ObservationIgnored private var pendingOpen: Task<Void, Never>?
-    private(set) var restoredId = UserDefaults.standard.string(forKey: "rail.room")
+    private(set) var restoredId: String?
+
+    init(restoring roomId: String?) {
+        selection = roomId == nil ? .home : Self.savedSelection
+        room = roomId.map { .chat($0) }
+        panel = roomId == nil ? .list : .chat
+        settledPanel = roomId == nil ? .list : .chat
+        restoredId = roomId
+    }
 
     var roomId: String? {
         switch room {
@@ -52,6 +58,12 @@ final class RailNavigator {
             }
             self?.slide(to: .chat)
         }
+    }
+
+    func close() {
+        room = nil
+        path = []
+        show(.list)
     }
 
     func roomReady() {
@@ -104,10 +116,6 @@ final class RailNavigator {
         case .dms: "dms"
         case .space(let id): id
         }
-    }
-
-    private static var savedRoom: Route? {
-        UserDefaults.standard.string(forKey: "rail.room").map { .chat($0) }
     }
 
     private static var savedSelection: SidebarSelection {

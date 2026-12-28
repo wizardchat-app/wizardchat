@@ -1629,6 +1629,7 @@
       "navigation": "Navigation",
       "navigationTabs": "Tab bar",
       "navigationSidebar": "Sidebar",
+      "openLastChat": "Open last chat on startup",
       "appLayout": "App layout",
       "messages": "Messages",
       "showInChat": "Show in chat",
