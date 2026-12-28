@@ -2,7 +2,7 @@ import { useCallback, useMemo, useRef } from 'react';
 import { useQueries, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { SpaceChild, SpaceNode, WizardClient } from '@wizardchat/core';
 import { getMatrixClientOrNull } from '@/client/initMatrix';
-import { useAllJoinedSpaces, useRoomDetails, useSpaceGraph } from '@/app/data';
+import { parentSpacesOf, useAllJoinedSpaces, useRoomDetails, useSpaceGraph } from '@/app/data';
 import { compareSpaceChildren } from '@/app/features/room/roomOrder';
 import { accountStorageKey } from '@/const/accountStorage';
 
@@ -165,7 +165,7 @@ function findCachedSummary(queryClient: QueryClient, roomId: string): RoomSummar
   return undefined;
 }
 
-function knownParents(queryClient: QueryClient, spaceId: string): string[] {
+function knownParentsBySpace(queryClient: QueryClient): Map<string, string[]> {
   const levels = new Map<string, Iterable<string>>(
     Object.entries(readPersistedAll()).map(([id, { rooms }]) => [id, rooms.map((r) => r.room_id)])
   );
@@ -180,18 +180,32 @@ function knownParents(queryClient: QueryClient, spaceId: string): string[] {
       if (child !== parent) parentsOf.set(child, [...(parentsOf.get(child) ?? []), parent]);
     }
   }
+  return parentsOf;
+}
+
+/** The spaces above a space, outermost first: the shortest way up to `target`, or to a space that is in no other */
+function pathAbove(
+  spaceId: string,
+  parentsOf: (id: string) => string[],
+  target?: string
+): string[] | null {
   const seen = new Set([spaceId]);
   const paths = [[spaceId]];
   for (const path of paths) {
-    const parents = parentsOf.get(path[0]);
-    if (!parents) return path.slice(0, -1);
+    const parents = parentsOf(path[0]);
+    if (target ? path[0] === target : parents.length === 0) return path.slice(0, -1);
     for (const parent of parents) {
       if (seen.has(parent)) continue;
       seen.add(parent);
       paths.push([parent, ...path]);
     }
   }
-  return paths[paths.length - 1].slice(0, -1);
+  return target ? null : paths[paths.length - 1].slice(0, -1);
+}
+
+function knownParents(queryClient: QueryClient, spaceId: string): string[] {
+  const parentsBySpace = knownParentsBySpace(queryClient);
+  return pathAbove(spaceId, (id) => parentsBySpace.get(id) ?? []) ?? [];
 }
 
 async function fetchAndPersist(
@@ -340,6 +354,36 @@ export function useJoinedSpaceInfo(spaceIds: string[]): Map<string, JoinedSpaceI
     }
     return map;
   }, [spaces, key]);
+}
+
+/** The spaces above a space, outermost first, through `via` where a space is in several */
+export function useSpacePath(
+  spaceId: string,
+  via: string | undefined
+): { id: string; name: string | undefined }[] {
+  const queryClient = useQueryClient();
+  const graph = useSpaceGraph();
+  const joined = useAllJoinedSpaces();
+  const knownLevel = useKnownSpaceLevel();
+  const ids = useMemo(() => {
+    const cached = knownParentsBySpace(queryClient);
+    const joinedIds = new Set(graph.map((s) => s.spaceId));
+    const parentsOf = (id: string) => [
+      ...parentSpacesOf(graph, id).filter((parent) => parent !== id),
+      ...(cached.get(id) ?? []).filter((parent) => !joinedIds.has(parent)),
+    ];
+    const below = via && via !== spaceId ? pathAbove(spaceId, parentsOf, via) : null;
+    return below
+      ? [...(pathAbove(via!, parentsOf) ?? []), ...below]
+      : (pathAbove(spaceId, parentsOf) ?? []);
+  }, [queryClient, graph, spaceId, via]);
+  return ids.map((id, i) => ({
+    id,
+    name:
+      joined.find((s) => s.id === id)?.name ||
+      knownLevel(id)?.get(id)?.name ||
+      (i > 0 ? knownLevel(ids[i - 1])?.get(id)?.name : undefined),
+  }));
 }
 
 export function useSpaceSummary(spaceId: string) {

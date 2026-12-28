@@ -25,18 +25,54 @@ export const pageContent = style({
   paddingInline: 'max(16px, min(150px, calc((100% - 700px) / 2)))',
 });
 
-export const backButton = style({
+export const path = style({
   position: 'absolute',
   top: '8px',
   insetInlineStart: '8px',
   maxWidth: 'calc(100% - 16px)',
 });
 
-export const backLabel = style({
+export const pathList = style({
+  display: 'flex',
+  alignItems: 'center',
+  margin: 0,
+  padding: 0,
+  listStyle: 'none',
+});
+
+export const pathItem = style({
+  display: 'flex',
+  alignItems: 'center',
+  minWidth: 0,
+});
+
+export const pathMore = style([pathItem, { flexShrink: 0 }]);
+
+export const pathButton = style({
+  minWidth: 0,
+  selectors: { [`${pathItem} > &`]: { flexShrink: 1 } },
+});
+
+export const pathLabel = style({
   overflow: 'hidden',
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
 });
+
+export const pathCaret = style({
+  flexShrink: 0,
+  color: vars.color.textMuted,
+});
+
+export const pathCurrent = style([
+  pathLabel,
+  {
+    padding: '0 12px',
+    fontSize: vars.font.size.sm,
+    fontWeight: 500,
+    color: vars.color.textPrimary,
+  },
+]);
 
 export const viewBar = style({
   display: 'flex',

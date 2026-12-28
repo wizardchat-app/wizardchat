@@ -757,7 +757,7 @@
     }
   },
   "space": {
-    "backTo": "Back to {{name}}",
+    "path": "Path",
     "name": "Space name",
     "namePlaceholder": "e.g. My community",
     "leave": "Leave space",

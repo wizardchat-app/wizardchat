@@ -801,7 +801,6 @@
     "addSpaceHint": "为社区、团队或项目将房间分组。",
     "joinHint": "粘贴邀请链接或空间或房间地址。",
     "editProfile": "编辑每个空间的配置文件",
-    "backTo": "返回到「{{name}}」",
     "view": "查看",
     "viewList": "列表",
     "viewTree": "树",

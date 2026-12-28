@@ -14,7 +14,7 @@ import {
   PushPinIcon,
   StarIcon,
 } from '@phosphor-icons/react';
-import { ArrowLeftIcon, SignOutIcon } from '@/app/components/icons/directional';
+import { SignOutIcon } from '@/app/components/icons/directional';
 import { Avatar } from '@/app/components/Avatar';
 import { Button } from '@/app/components/Button';
 import {
@@ -48,6 +48,7 @@ import type { ContextMenuItem } from '@/app/features/contextMenu/contextMenuAtom
 import { getErrorMessage } from '@/util/error';
 import { useCanSendState } from '@/app/hooks/useCanSendState';
 import { AddButton, LoadingRows, type SpaceOverviewActions } from './SpaceOverviewRows';
+import { SpacePath } from './SpacePath';
 import { SpaceTree } from './SpaceTree';
 import { SpaceViewSwitch } from './SpaceViewSwitch';
 import * as css from './SpaceOverview.css';
@@ -99,14 +100,15 @@ export function SpaceOverview({ spaceId }: SpaceOverviewProps) {
     [setCurrentRoomId, navigate]
   );
 
-  const overviewName = isJoined ? spaceName : (spaceSummary?.name ?? spaceId);
-  const selectSpace = useCallback(
-    (targetSpaceId: string) => {
-      navigate(`/space/${encodeURIComponent(targetSpaceId)}`, {
-        state: { openedFrom: overviewName },
-      });
+  const openSpace = useCallback(
+    (targetSpaceId: string, from: string) => {
+      navigate(`/space/${encodeURIComponent(targetSpaceId)}`, { state: { openedFrom: from } });
     },
-    [navigate, overviewName]
+    [navigate]
+  );
+  const selectSpace = useCallback(
+    (targetSpaceId: string) => openSpace(targetSpaceId, spaceId),
+    [openSpace, spaceId]
   );
 
   const handleAddRoom = useCallback(
@@ -377,11 +379,13 @@ export function SpaceOverview({ spaceId }: SpaceOverviewProps) {
     buildAddMenu,
   };
 
-  const backButton = openedFrom && (
-    <Button variant="ghost" size="sm" className={css.backButton} onClick={() => navigate(-1)}>
-      <ArrowLeftIcon size={16} />
-      <span className={css.backLabel}>{t('space.backTo', { name: openedFrom })}</span>
-    </Button>
+  const path = (
+    <SpacePath
+      spaceId={spaceId}
+      name={isJoined ? spaceName : (spaceSummary?.name ?? t('common.unknown'))}
+      openedFrom={openedFrom}
+      onOpen={openSpace}
+    />
   );
 
   if (!isJoined) {
@@ -393,7 +397,7 @@ export function SpaceOverview({ spaceId }: SpaceOverviewProps) {
         <div className={css.container}>
           <div className={css.pageScroll}>
             <div className={css.pageContent}>
-              {backButton}
+              {path}
               <div className={css.skeletonHeader}>
                 <div className={css.skeletonAvatarCircle} />
                 <div className={css.skeletonLineWide} />
@@ -415,7 +419,7 @@ export function SpaceOverview({ spaceId }: SpaceOverviewProps) {
         <div className={css.container}>
           <div className={css.pageScroll}>
             <div className={css.pageContent}>
-              {backButton}
+              {path}
               <div className={css.noPreviewScreen}>
                 <div className={css.noPreviewText}>{t('space.noPreview')}</div>
                 <Button
@@ -438,7 +442,7 @@ export function SpaceOverview({ spaceId }: SpaceOverviewProps) {
       {isJoined && spaceId !== currentSpaceId && <SpaceUpgradeNotice spaceId={spaceId} />}
       <div className={css.pageScroll}>
         <div className={css.pageContent}>
-          {backButton}
+          {path}
           <div className={css.spaceHeader}>
             {isJoined ? (
               <>
