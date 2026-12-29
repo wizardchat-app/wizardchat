@@ -69,6 +69,10 @@ For the other apps:
 | The core's API (`crates/core/src/rpc`) | `npm run core:types` first     | `npm run core:types` first | `npm run core:types` first |
 | Translations, tokens, icons, emoji     | nothing                        | `npm run ios`              | `npm run android`          |
 
+The iOS and Android builds stop when the core they'd use was built from other sources, and name the command that rebuilds
+it. Set `WZ_ALLOW_OLD_CORE=1` to build with the old core anyway, for example while someone else is changing the core. In
+Xcode, add it to `apps/ios/Config/Local.xcconfig`.
+
 Desktop picks up every change by itself. Commit the regenerated API files with the change that caused them.
 
 ## Trying the core on its own

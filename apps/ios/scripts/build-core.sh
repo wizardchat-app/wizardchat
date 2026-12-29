@@ -21,6 +21,11 @@ for arg in "$@"; do
 done
 
 cd "$ROOT"
+rm -f "$OUT/core.sha256"
+# Hashed before building, so a change made meanwhile counts as new; the lock file is brought up to date first
+cargo metadata --format-version 1 >/dev/null
+CORE_HASH="$("$ROOT/scripts/core-hash.sh")"
+
 for target in "${TARGETS[@]}"; do
   rustup target add "$target" >/dev/null
   IPHONEOS_DEPLOYMENT_TARGET=18.0 cargo build -p wizardchat-core-ffi --lib --profile "$PROFILE" --target "$target"
@@ -43,4 +48,5 @@ for target in "${TARGETS[@]}"; do
 done
 xcodebuild -create-xcframework "${LIBRARIES[@]}" -output "$PKG/WizardChatCoreFFI.xcframework" >/dev/null
 
+echo "$CORE_HASH" >"$OUT/core.sha256"
 echo "WizardChatCore is ready ($PROFILE_DIR)"

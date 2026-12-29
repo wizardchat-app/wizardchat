@@ -24,6 +24,18 @@ kotlin {
     compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
 }
 
+val checkCore = tasks.register<Exec>("checkCore") {
+    description = "Fails when the built core is older than crates/"
+    commandLine(
+        "bash",
+        rootProject.file("../../scripts/check-core.sh").path,
+        file("build/generated/core.sha256").path,
+        "npm run android:core",
+    )
+}
+
+tasks.named("preBuild") { dependsOn(checkCore) }
+
 /** The native verifier component must be the version the core was built with */
 abstract class RustlsVersion : ValueSource<String, RustlsVersion.Params> {
     interface Params : ValueSourceParameters {

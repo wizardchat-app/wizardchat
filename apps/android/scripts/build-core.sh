@@ -29,8 +29,13 @@ fi
 [[ -d "${ANDROID_NDK_HOME:-}" ]] || { echo "No Android NDK found; see docs/DEVELOPMENT.md" >&2; exit 1; }
 
 cd "$ROOT"
+rm -f "$CORE/build/generated/core.sha256"
 command -v cargo-ndk >/dev/null || cargo install cargo-ndk --locked
 rustup target add aarch64-linux-android x86_64-linux-android >/dev/null
+
+# Hashed before building, so a change made meanwhile counts as new; the lock file is brought up to date first
+cargo metadata --format-version 1 >/dev/null
+CORE_HASH="$("$ROOT/scripts/core-hash.sh")"
 
 rm -rf "$CORE/src/main/jniLibs"
 CARGO_PROFILE_DEV_DEBUG=line-tables-only cargo ndk "${ABIS[@]}" -P 26 -o "$CORE/src/main/jniLibs" \
@@ -46,4 +51,5 @@ cargo run -q -p uniffi-bindgen -- \
   generate --library "$ROOT/target/aarch64-linux-android/$PROFILE/libwizardchat_core_ffi.so" --language kotlin \
   --out-dir "$CORE/build/generated/uniffi" --no-format
 
+echo "$CORE_HASH" >"$CORE/build/generated/core.sha256"
 echo "WizardChat core for Android is ready ($PROFILE)"

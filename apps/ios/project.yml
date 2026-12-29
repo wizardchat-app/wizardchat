@@ -78,6 +78,10 @@ targets:
       - target: WizardChatWidgets
       - target: WizardChatShare
       - target: WizardChatNotifications
+    preBuildScripts:
+      - name: Check that the core is current
+        script: ../../scripts/check-core.sh WizardChatCore/build/core.sha256 'npm run ios:core'
+        basedOnDependencyAnalysis: false
     postBuildScripts:
       - name: Version from package.json
         script: ./scripts/set-version.sh
