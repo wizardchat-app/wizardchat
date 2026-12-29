@@ -276,6 +276,18 @@ export const threadReactionChip = style([
   { backgroundColor: vars.color.bgSecondary },
 ]);
 
+export const threadReactionAdd = style([
+  threadReactionChip,
+  {
+    alignSelf: 'stretch',
+    color: vars.color.textMuted,
+    opacity: 0,
+    ':focus-visible': { opacity: 1 },
+    selectors: { [`${threadCard}:hover &`]: { opacity: 1 } },
+    '@media': { '(pointer: coarse)': { opacity: 1 } },
+  },
+]);
+
 export const threadReactionsMore = style({
   padding: '2px 6px',
   fontSize: vars.font.size.sm,

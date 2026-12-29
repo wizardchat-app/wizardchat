@@ -346,7 +346,7 @@ export function EmojiPicker({
       computePosition(reference, w, {
         placement: logicalPlacement(placement),
         strategy: 'fixed',
-        middleware: [offset(6), flip(), shift({ padding: 8 })],
+        middleware: [offset(6), flip(), shift({ padding: 8, crossAxis: true })],
       }).then(({ x, y }) => {
         if (!wrapRef.current) return;
         wrapRef.current.style.left = `${x}px`;

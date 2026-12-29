@@ -16,6 +16,7 @@ import {
   EnvelopeSimpleOpenIcon,
   ArrowsInSimpleIcon,
   ArrowsOutSimpleIcon,
+  SmileyIcon,
 } from '@phosphor-icons/react';
 import { Avatar } from '@/app/components/Avatar';
 import { Tooltip } from '@/app/components/Tooltip';
@@ -39,10 +40,11 @@ import {
   THREAD_PANEL_WIDTH_DEFAULT,
 } from '@/app/store/atoms';
 import { PanelResizer } from '@/app/components/PanelResizer/PanelResizer';
-import { ThreadReactions } from './ThreadReactions';
+import { ThreadReactions, useThreadReact } from './ThreadReactions';
 import * as css from './ThreadListPanel.css';
 import { SidePanelBack } from './SidePanel';
 import * as panelCss from './SidePanel.css';
+import type { ContextMenuItem } from '@/app/features/contextMenu/contextMenuAtom';
 import { anchorFromElement, isMenuOpenKey, useContextMenu } from '@/app/hooks/useContextMenu';
 import { ImagePacksProvider } from '@/app/hooks/useImagePacks';
 import { useUsernameColor } from '@/app/hooks/useUsernameColor';
@@ -208,6 +210,7 @@ export function ThreadListPanel({
 
   const details = useRoomDetails(roomId);
   const { data: settings } = useRoomSettings(roomId);
+  const { pick: pickReaction } = useThreadReact(client, roomId);
   const { canReact } = computeRoomPermissions(details, settings, client.userId() ?? '');
 
   const search = expanded ? query.trim().toLocaleLowerCase() : '';
@@ -589,7 +592,19 @@ export function ThreadListPanel({
                 </Tooltip>
               );
 
-              const menuItems = [
+              const menuItems: ContextMenuItem[] = [
+                ...(expanded && canReact && !thread.deleted
+                  ? [
+                      {
+                        label: t('timeline.react'),
+                        icon: <SmileyIcon size={16} />,
+                        keepOpen: true,
+                        onClick: (menu?: HTMLElement | null) => {
+                          if (menu) pickReaction(rootId, menu);
+                        },
+                      },
+                    ]
+                  : []),
                 {
                   label: t('common.markRead'),
                   icon: <EnvelopeSimpleOpenIcon size={16} />,
