@@ -303,6 +303,12 @@ fun RoomMediaViewer(
     autoplay: Boolean = false,
     onDismiss: () -> Unit,
 ) {
+    if (model != null) {
+        DisposableEffect(model) {
+            model.showsMediaViewer = true
+            onDispose { model.showsMediaViewer = false }
+        }
+    }
     val entries = model?.entries
     val all = remember(entries) { entries?.let(::roomMedia).orEmpty() }
     val found = all.any { it.id == start.id }

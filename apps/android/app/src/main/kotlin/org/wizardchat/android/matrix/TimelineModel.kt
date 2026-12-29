@@ -317,6 +317,7 @@ class TimelineModel(
         private set
     var openAt by mutableStateOf<String?>(null)
         private set
+    var showsMediaViewer by mutableStateOf(false)
 
     private val kind: TimelineKind = threadRoot?.let { TimelineKind.Thread(it) }
         ?: if (pinnedOnly) TimelineKind.Pinned else if (opensAtUnread) TimelineKind.Unread else TimelineKind.Main

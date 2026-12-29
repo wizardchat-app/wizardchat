@@ -1,4 +1,3 @@
-import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAtomValue, useSetAtom } from 'jotai';
 import type { WizardClient } from '@wizardchat/core';
@@ -9,7 +8,6 @@ import { callUiAtom } from '@/app/store/atoms/call';
 import { themeAtom } from '@/app/store/atoms/settings';
 import { RoomHeader } from '@/app/features/timeline/RoomHeader';
 import { useJoinVoiceRoom } from './useJoinVoiceRoom';
-import { useRoomReadReceipts } from '@/app/hooks/useRoomReadReceipts';
 import { buildCallBackground } from '@/app/features/calls/callBackground';
 import * as css from './VoiceRoomStage.css';
 
@@ -28,12 +26,6 @@ export function VoiceRoomStage({ client, roomId }: Props) {
   const room = useRoom(roomId);
   const background = buildCallBackground(theme);
   const callPoppedOut = callUi.roomId === roomId;
-
-  const markRead = useRoomReadReceipts(client, roomId);
-  const lastActivity = room?.lastActivity;
-  useEffect(() => {
-    markRead();
-  }, [markRead, lastActivity]);
 
   return (
     <div className={css.stageRoot}>

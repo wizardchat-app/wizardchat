@@ -77,12 +77,16 @@ private struct LiveMediaViewer: View {
 
     var body: some View {
         let live = MediaViewerItem.roomMedia(model.entries)
-        if live.contains(where: { $0.id == startId }) {
-            MediaViewerContent(items: withPlaceholders(live), startId: startId, actions: actions,
-                               canLoadOlder: !model.reachedStart, loadOlder: loadOlder)
-        } else {
-            MediaViewerContent(items: fallback, startId: startId, actions: actions)
+        Group {
+            if live.contains(where: { $0.id == startId }) {
+                MediaViewerContent(items: withPlaceholders(live), startId: startId, actions: actions,
+                                   canLoadOlder: !model.reachedStart, loadOlder: loadOlder)
+            } else {
+                MediaViewerContent(items: fallback, startId: startId, actions: actions)
+            }
         }
+        .onAppear { model.showsMediaViewer = true }
+        .onDisappear { model.showsMediaViewer = false }
     }
 
     private func withPlaceholders(_ items: [MediaViewerItem]) -> [MediaViewerItem] {

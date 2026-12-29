@@ -281,6 +281,7 @@ final class TimelineModel: ObservableObject {
     @Published private(set) var pinnedIds: Set<String> = []
     @Published private(set) var isLive = true
     @Published private(set) var openAt: String?
+    @Published var showsMediaViewer = false
 
     let client: WizardClient
     let roomId: String

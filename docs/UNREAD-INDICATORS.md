@@ -25,6 +25,7 @@ Notification settings (all messages, mentions only, mute, keywords) decide only 
 - Thread replies show on the thread itself: its pill in the timeline, the threads button in the room header, the thread list and the inbox.
 - A mention in any thread also counts on the room's red badge, so it can't be missed.
 - Reading the room sends a main-timeline receipt and leaves threads unread; reading a thread sends only that thread's receipt.
+- A room or thread counts as read only while its newest message is on screen: scrolled to the end, with the app focused and nothing covering it. In a room, the first message that arrives while you're not reading gets the "new messages" line.
 - A thread shows only people who read that thread or wrote in it. Reading the room, reacting, editing or deleting doesn't count.
 - "Mark as read" (room menu, swipe, space menu, inbox) reads the room and all its threads. It is offered whenever the room or a thread you're part of is unread.
 - The accent dot never depends on notification settings: it comes from unread main-timeline messages, mentions or the marked-unread flag, not from the notification count.

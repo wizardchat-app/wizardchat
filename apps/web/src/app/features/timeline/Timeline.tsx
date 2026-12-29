@@ -35,6 +35,7 @@ import {
   optimisticEditBodiesAtom,
   reportMessageAtom,
   callUiAtom,
+  callEffectiveViewAtom,
   callActionsAtom,
   isInCallAtom,
   roomSearchAtom,
@@ -48,7 +49,12 @@ import { useRoomReceipts } from '@/app/hooks/useRoomReceipts';
 import type { ReceiptUser } from '@/app/hooks/useRoomReceipts';
 import { sendReadReceiptsAtom } from '@/app/store/atoms/settings';
 import { markRoomAsRead } from '@/app/pages/client/markAsRead';
-import { useTimeline, itemContainsEvent, buildItems } from '@/app/hooks/useTimeline';
+import {
+  useTimeline,
+  isReceiptAnchorEntry,
+  itemContainsEvent,
+  buildItems,
+} from '@/app/hooks/useTimeline';
 import type { TimelineItem } from '@/app/hooks/useTimeline';
 import { itemMatchesQuery, useSearch } from '@/app/hooks/useSearch';
 import { useToast } from '@/app/hooks/useToast';
@@ -91,6 +97,7 @@ const EMPTY_RECEIPTS: ReceiptUser[] = [];
 const PAGINATION_LIMIT = 80;
 const MAX_EMPTY_REFILLS = 5;
 const STICK_TO_BOTTOM_PX = 4;
+const AT_BOTTOM_PX = 100;
 const EMPTY_SEARCH_ITEMS: TimelineItem[] = [];
 const NO_EXPANDED_GROUPS: ReadonlySet<string> = new Set();
 
@@ -169,6 +176,14 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
   const optimisticEditBodies = useAtomValue(optimisticEditBodiesAtom);
 
   const atBottomRef = useRef(true);
+  const followsRef = useRef(true);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const stickToBottomRef = useRef(false);
+  const isAtEnd = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el || stickToBottomRef.current) return true;
+    return el.scrollHeight - el.scrollTop - el.clientHeight <= AT_BOTTOM_PX;
+  }, []);
 
   const [expandedGroups, setExpandedGroups] = useState<{
     roomId: string;
@@ -207,6 +222,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
     firstUnreadEventId,
     readUpToEventId,
     clearUnreadDivider,
+    moveUnreadDivider,
     unreadStart,
     setRange,
     handlePaginate,
@@ -224,7 +240,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
     optimisticRedactedIds,
     optimisticEditBodies,
     expandedMemberGroups,
-    isAtBottom: () => atBottomRef.current,
+    isAtBottom: () => (followsRef.current = atBottomRef.current && isAtEnd()),
     isAtScrollEnd: () => {
       const el = scrollRef.current;
       return !!el && el.scrollHeight - el.scrollTop - el.clientHeight <= STICK_TO_BOTTOM_PX;
@@ -366,9 +382,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
     isSearching,
   } = useSearch(searchItems);
 
-  const scrollRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
-  const stickToBottomRef = useRef(false);
   const pinnedEventIdRef = useRef<string | null>(null);
   const atBottomAnchorRef = useRef<HTMLElement>(null);
   const [atBottom, setAtBottom] = useState(true);
@@ -431,16 +445,49 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
     }
     return null;
   }, [events]);
-  const sendReadReceiptIfAtBottom = useRoomReadReceipts(
-    client,
-    roomId,
-    timeline,
-    liveTimelineLinked ? latestEventId : null
+  const sendReadReceipt = useRoomReadReceipts(timeline, liveTimelineLinked ? latestEventId : null);
+
+  const callView = useAtomValue(callEffectiveViewAtom);
+  const isCovered =
+    isSearching || (!hideHeader && callUi.roomId === roomId && callView === 'fullscreen');
+  const isCoveredRef = useRef(isCovered);
+  isCoveredRef.current = isCovered;
+  const placeRef = useRef<string | null>(null);
+  const placeLostRef = useRef(false);
+  const lastReadRef = useRef<string | null>(null);
+  const latestEventIdRef = useRef(latestEventId);
+  latestEventIdRef.current = latestEventId;
+  const canRead = useCallback(
+    () =>
+      document.hasFocus() &&
+      atBottomRef.current &&
+      !isCoveredRef.current &&
+      !placeLostRef.current &&
+      isAtEnd(),
+    [isAtEnd]
   );
+  const sendReadReceiptIfAtBottom = useCallback(() => {
+    if (!canRead()) return;
+    lastReadRef.current = latestEventIdRef.current;
+    sendReadReceipt();
+  }, [canRead, sendReadReceipt]);
 
   useEffect(() => {
-    if (items.length > 0 && atBottomRef.current) sendReadReceiptIfAtBottom();
-  }, [items, sendReadReceiptIfAtBottom]);
+    if (items.length > 0 && !isCovered) sendReadReceiptIfAtBottom();
+  }, [items, isCovered, sendReadReceiptIfAtBottom]);
+
+  // The first message that arrived while you weren't reading gets the divider
+  useEffect(() => {
+    if (!lastReadRef.current || canRead()) return;
+    const readUpTo = events.findIndex((event) => entryEventId(event) === lastReadRef.current);
+    if (readUpTo === -1) return;
+    const first = events
+      .slice(readUpTo + 1)
+      .find((event) => event.eventId && event.sender !== myUserId && isReceiptAnchorEntry(event));
+    if (!first) return;
+    lastReadRef.current = null;
+    moveUnreadDivider(entryEventId(first));
+  }, [events, myUserId, canRead, moveUnreadDivider]);
 
   const tryAutoMarkAsRead = useCallback(() => {
     requestAnimationFrame(() => sendReadReceiptIfAtBottom());
@@ -472,9 +519,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
           debounceSetAtBottom(targetEntry);
           if (targetEntry.isIntersecting && atLiveEndRef.current) {
             setAtBottom(true);
-            if (document.hasFocus()) {
-              tryAutoMarkAsRead();
-            }
+            tryAutoMarkAsRead();
           }
         }
       },
@@ -483,7 +528,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
     useCallback(
       () => ({
         root: scrollRef.current,
-        rootMargin: '100px',
+        rootMargin: `${AT_BOTTOM_PX}px`,
       }),
       []
     ),
@@ -523,6 +568,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
       loadEventTimeline(
         eventId,
         (idx) => {
+          placeLostRef.current = false;
           setAtBottom(false);
           setFocusItem({ index: idx, scrollTo: true });
           if (flash) {
@@ -602,6 +648,8 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
 
   const handleJumpToLatest = useCallback(() => {
     setInitialTimeline();
+    placeRef.current = null;
+    placeLostRef.current = false;
     pinnedEventIdRef.current = null;
     stickToBottomRef.current = true;
     forceScrollToBottomRef.current.count += 1;
@@ -717,6 +765,19 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
   }, [epoch, eventsLength, openAtIndex, readUpToEventId, scrollToItem, getEventIndex]);
 
   const showsLiveRef = useRef(liveTimelineLinked);
+  const firstEventRef = useRef<string | null>(null);
+  // SDK workaround: after a gap in the sync only the newest messages stay, so go back to your place
+  useLayoutEffect(() => {
+    const first = firstEventRef.current;
+    firstEventRef.current = events[0]?.id ?? null;
+    const place = placeRef.current;
+    if (!place || !first || events.length === 0) return;
+    if (!liveTimelineLinked || !showsLiveRef.current) return;
+    if (events.some((event) => event.id === first) || getEventIndex(place) !== undefined) return;
+    placeRef.current = null;
+    placeLostRef.current = true;
+    void handleJumpToEvent(place, false);
+  }, [events, liveTimelineLinked, getEventIndex, handleJumpToEvent]);
   useEffect(() => {
     const wasLive = showsLiveRef.current;
     showsLiveRef.current = liveTimelineLinked;
@@ -766,7 +827,22 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
       scrollEl.style.overflowAnchor =
         stickToBottomRef.current && atLiveEndRef.current ? 'none' : 'auto';
     };
+    const notePlace = () => {
+      if (isAtEnd()) {
+        placeRef.current = null;
+        return;
+      }
+      const { left, top, width, height } = scrollEl.getBoundingClientRect();
+      const row = document
+        .elementsFromPoint(left + width / 2, top + height / 2)
+        .map((el) => el.closest<HTMLElement>('[data-message-item]'))
+        .find((el) => el && body.contains(el));
+      if (row?.dataset.eventId) placeRef.current = row.dataset.eventId;
+    };
+    let noting = 0;
     const onScroll = () => {
+      cancelAnimationFrame(noting);
+      noting = requestAnimationFrame(notePlace);
       const distance = scrollEl.scrollHeight - scrollEl.scrollTop - scrollEl.clientHeight;
       if (distance <= STICK_TO_BOTTOM_PX) {
         stickToBottomRef.current = atLiveEndRef.current;
@@ -790,17 +866,21 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
     observer.observe(scrollEl);
     const unpin = () => {
       pinnedEventIdRef.current = null;
+      if (!placeLostRef.current) return;
+      placeLostRef.current = false;
+      tryAutoMarkAsRead();
     };
     const userScrollEvents = ['wheel', 'touchstart', 'mousedown', 'keydown'] as const;
 
     scrollEl.addEventListener('scroll', onScroll, { passive: true });
     userScrollEvents.forEach((type) => scrollEl.addEventListener(type, unpin, { passive: true }));
     return () => {
+      cancelAnimationFrame(noting);
       observer.disconnect();
       scrollEl.removeEventListener('scroll', onScroll);
       userScrollEvents.forEach((type) => scrollEl.removeEventListener(type, unpin));
     };
-  }, [isInvite, getEventIndex]);
+  }, [isInvite, getEventIndex, isAtEnd, tryAutoMarkAsRead]);
 
   const liveIdsRef = useRef(new Set<string>());
   const lastEventRef = useRef<string | null>(null);
@@ -817,22 +897,16 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
 
   useLayoutEffect(() => {
     if (!liveArrival) return;
-    if (atBottomRef.current && atLiveEndRef.current) {
-      if (document.hasFocus()) {
-        requestAnimationFrame(() => sendReadReceiptIfAtBottom());
-      }
+    if (followsRef.current && atLiveEndRef.current) {
       const scrollEl = scrollRef.current;
       if (scrollEl) scrollToBottom(scrollEl, 'instant');
+      tryAutoMarkAsRead();
     }
-  }, [liveArrival, sendReadReceiptIfAtBottom]);
+  }, [liveArrival, tryAutoMarkAsRead]);
 
   useEffect(() => {
-    const onFocus = () => {
-      if (!atBottomRef.current) return;
-      tryAutoMarkAsRead();
-    };
-    window.addEventListener('focus', onFocus);
-    return () => window.removeEventListener('focus', onFocus);
+    window.addEventListener('focus', tryAutoMarkAsRead);
+    return () => window.removeEventListener('focus', tryAutoMarkAsRead);
   }, [tryAutoMarkAsRead]);
 
   useEffect(() => {

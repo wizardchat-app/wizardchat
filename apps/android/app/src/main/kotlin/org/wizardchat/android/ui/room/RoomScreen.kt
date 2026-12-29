@@ -87,6 +87,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
@@ -110,6 +111,8 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -308,6 +311,8 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
     var unreadEventId by remember { mutableStateOf<String?>(null) }
     var unreadSeen by remember { mutableStateOf(false) }
     var jumping by remember { mutableStateOf(false) }
+    var placeLost by remember { mutableStateOf(false) }
+    var lastReadId by remember { mutableStateOf<String?>(null) }
 
     var positioned by remember { mutableStateOf(false) }
     var userScrolledAway by remember { mutableStateOf(false) }
@@ -441,28 +446,34 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
         }
     }
 
-    suspend fun jump(eventId: String) {
+    suspend fun jump(eventId: String, isReturn: Boolean = false): Boolean {
         timeline.start()
         withTimeoutOrNull(5000) { snapshotFlow { opening }.first { !it } }
         if (notifier.opensAtMention(room.id) || timeline.entries.none { it.shows(eventId) }) timeline.goLive()
         val found = timeline.show(eventId)
         val entry = timeline.entries.firstOrNull { e -> e.eventId == eventId || e.galleryItems.any { it.eventId == eventId } }
         if (!found || entry == null) {
-            CopyToast.show(L10n.format("timeline.messageNotFound"))
-            return
+            if (!isReturn) CopyToast.show(L10n.format("timeline.messageNotFound"))
+            return false
         }
         timeline.unreadStart?.timestamp?.let { if (entry.timestamp.toEpochMilli() < it) unreadSeen = true }
         userScrolledAway = true
         entry.memberGroup?.let { expandedGroups = expandedGroups + it }
         if (timeline.entries.indexOf(entry) < 15) timeline.paginateBackwards()
         delay(100)
-        val target = listIndex(entry.id) ?: return
+        val target = listIndex(entry.id) ?: return false
         listState.scrollToItem(target)
         val item = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == target }
-        if (item != null) listState.animateScrollBy(item.offset - (viewport / 2 - item.size / 2f))
+        val toMiddle = if (item == null) 0f else item.offset - (viewport / 2 - item.size / 2f)
+        if (isReturn) {
+            listState.scrollBy(toMiddle)
+            return true
+        }
+        listState.animateScrollBy(toMiddle)
         highlightedId = entry.id
         delay(2000)
         highlightedId = null
+        return true
     }
 
     val hidden = org.wizardchat.android.ui.home.LocalRoomHidden.current
@@ -537,11 +548,55 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
         notifier.activeRoomId = room.id
         notifier.clear(room.id)
     }
+    val isShown = !hidden && !showThreads && !showSettings && !showMedia && !timeline.showsMediaViewer && !calls.showCallScreen
     // The newest message while it's on screen, which is when the room counts as read
     val readUpTo = timeline.entries.lastOrNull()?.id
-        ?.takeIf { positioned && !opening && !jumping && !hidden && isAtBottom && timeline.isLive }
+        ?.takeIf { positioned && !opening && !jumping && !placeLost && isShown && isAtBottom && timeline.isLive }
     LaunchedEffect(readUpTo) {
-        if (readUpTo != null) timeline.markAsRead(prefs.sendReadReceipts)
+        if (readUpTo == null) return@LaunchedEffect
+        lastReadId = timeline.entries.lastOrNull { it.eventId != null }?.eventId
+        timeline.markAsRead(prefs.sendReadReceipts)
+    }
+    // The first message that arrived while you weren't reading gets the line
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val currentlyShown by rememberUpdatedState(isShown)
+    LaunchedEffect(timeline) {
+        if (threadRoot != null) return@LaunchedEffect
+        snapshotFlow { timeline.entries }.collect { entries ->
+            val away = !currentlyShown || !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) ||
+                userScrolledAway || !timeline.isLive
+            val read = lastReadId?.takeIf { away }?.let { id -> entries.indexOfLast { it.shows(id) } } ?: -1
+            if (read < 0) return@collect
+            val first = entries.drop(read + 1).firstOrNull { it.isContent && !it.isOwn && it.eventId != null } ?: return@collect
+            lastReadId = null
+            unreadEventId = first.eventId
+        }
+    }
+    // SDK workaround: after a gap in the sync only the newest messages stay, so go back to your place
+    val before = remember(timeline) { ShownBefore() }
+    val currentEntries = timeline.entries
+    val currentlyLive = timeline.isLive
+    SideEffect {
+        val old = before.entries
+        val wasLive = before.live
+        before.entries = currentEntries
+        before.live = currentlyLive
+        if (old === currentEntries || currentEntries.isEmpty() || !wasLive || !currentlyLive || !userScrolledAway || jumping) return@SideEffect
+        val oldest = old.firstNotNullOfOrNull { it.eventId } ?: return@SideEffect
+        val byId = old.associateBy { it.id }
+        // The list isn't laid out again yet, so this is still what you were looking at
+        val seen = listState.layoutInfo.visibleItemsInfo.mapNotNull { byId[it.key]?.eventId }
+        val place = seen.getOrNull(seen.size / 2) ?: return@SideEffect
+        if (currentEntries.any { it.shows(oldest) || it.shows(place) }) return@SideEffect
+        placeLost = true
+        jumping = true
+        scope.launch {
+            try {
+                if (jump(place, isReturn = true)) placeLost = false
+            } finally {
+                jumping = false
+            }
+        }
     }
     val unreadLine by remember(timeline) {
         derivedStateOf { unreadEventId?.let { id -> timeline.entries.firstOrNull { it.shows(id) } }?.let { listIndex(it.id) } }
@@ -578,6 +633,7 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
         snapshotFlow { listOf(bottomGap, if (isDragged) 1f else 0f, if (listState.isScrollInProgress) 1f else 0f) }.collect {
             val scrolling = isDragged || listState.isScrollInProgress
             if (isDragged && dragStartGap == null) dragStartGap = bottomGap
+            if (isDragged) placeLost = false
             if (!scrolling) dragStartGap = null
             farFromBottom = bottomGap > viewport
             if (isAtBottom || (!scrolling && bottomGap < 150 * density.density)) {
@@ -776,6 +832,7 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
                 JumpToNewestButton(newWhileAway) {
                     newWhileAway = 0
                     userScrolledAway = false
+                    placeLost = false
                     scope.launch {
                         timeline.goLive()
                         scrollToNewest()
@@ -1069,6 +1126,8 @@ private fun AnnotatedString.Builder.appendPersonaVia(via: String?, scale: Float,
     append(" ")
     withStyle(SpanStyle(fontSize = WZ.FontSize.xs * scale, color = color)) { append(via) }
 }
+
+private class ShownBefore(var entries: List<ChatEntry> = emptyList(), var live: Boolean = true)
 
 @Composable
 private fun NewMessagesDivider(onDismiss: () -> Unit) {

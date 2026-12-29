@@ -97,6 +97,10 @@ struct RoomView: View {
     @State private var lineOnScreen = false
     @State private var callBarHeight: CGFloat = 0
     @State private var jumping = false
+    @State private var place = ReadingPlace()
+    @State private var placeLost = false
+    @State private var lastReadId: String?
+    @Environment(\.scenePhase) private var scenePhase
     @State private var threadJump: String?
     @Environment(\.dismiss) private var dismiss
     @State private var expandedMemberGroups: Set<String> = []
@@ -132,6 +136,7 @@ struct RoomView: View {
                     .environment(\.mediaTimeline, timeline)
                     .audioPlaybacks(audioPlaybacks)
                     .onReceive(timeline.$entries) { audioPlaybacks.stopDeleted(in: $0) }
+                    .onReceive(timeline.$entries) { returnToPlace(in: $0, proxy) }
                     // Flipped (newest first, at the visual bottom), so history and images
                     // loading in above can't move what you're reading. Safe areas are flipped
                     // too, so they're applied by hand: the composer at the visual bottom, the
@@ -160,6 +165,8 @@ struct RoomView: View {
                             JumpToNewestButton(newCount: newWhileAway) {
                                 newWhileAway = 0
                                 userScrolledAway = false
+                                place.eventId = nil
+                                placeLost = false
                                 Task { await timeline.goLive() }
                                 withAnimation(.easeOut(duration: WZ.MotionDuration.slow)) { scrollToNewest(proxy) }
                             }
@@ -640,7 +647,9 @@ struct RoomView: View {
                 }
                 .flippedVertically()
             }
+            .scrollTargetLayout()
         }
+        .onScrollTargetVisibilityChange(idType: String.self) { notePlace($0) }
         // Read the real scroll position: lazily built rows that leave the screen stop
         // reporting their own geometry, so they can't tell us what's visible.
         .onScrollGeometryChange(for: ScrollEdges.self) { geometry in
@@ -672,6 +681,7 @@ struct RoomView: View {
             } else if phase == .idle {
                 dragStartGap = nil
             }
+            if phase == .interacting { placeLost = false }
             if phase == .interacting, backAnchorVisible { loadOlder() }
         }
     }
@@ -768,8 +778,10 @@ struct RoomView: View {
         .animation(.easeOut(duration: WZ.MotionDuration.normal), value: showsUnreadBar)
         .onChange(of: readUpTo) { _, latest in
             guard latest != nil else { return }
+            lastReadId = timeline.entries.last { $0.eventId != nil }?.eventId
             Task { await timeline.markAsRead(sendReceipts: prefs.sendReadReceipts) }
         }
+        .onChange(of: timeline.entries.last?.id) { moveUnreadLine() }
         .onChange(of: settled && lineOnScreen) { _, seen in
             if seen { unreadSeen = true }
         }
@@ -781,8 +793,49 @@ struct RoomView: View {
 
     /// The newest message while it's on screen, which is when the room counts as read
     private var readUpTo: String? {
-        guard settled, !jumping, !roomHidden, isAtBottom, timeline.isLive else { return nil }
+        guard settled, !jumping, isShown, !placeLost, isAtBottom, timeline.isLive else { return nil }
         return timeline.entries.last?.id
+    }
+
+    private var isShown: Bool {
+        scenePhase == .active && !roomHidden && !showThreads && !showSettings && !showMedia
+            && !timeline.showsMediaViewer && !calls.showCallScreen && openThread == nil && openedPredecessor == nil
+    }
+
+    /// The first message that arrived while you weren't reading gets the line
+    private func moveUnreadLine() {
+        guard threadRoot == nil, settled, !isShown || userScrolledAway || !timeline.isLive,
+              let lastReadId, let read = timeline.entries.lastIndex(where: { $0.shows(lastReadId) }),
+              let first = timeline.entries[(read + 1)...].first(where: { $0.isContent && !$0.isOwn && $0.eventId != nil })
+        else { return }
+        self.lastReadId = nil
+        unreadEventId = first.eventId
+    }
+
+    // SDK workaround: after a gap in the sync only the newest messages stay, so go back to your place
+    private func returnToPlace(in entries: [ChatEntry], _ proxy: ScrollViewProxy) {
+        guard let eventId = place.eventId, place.isLive, timeline.isLive, !jumping, !entries.isEmpty,
+              let oldest = timeline.entries.first(where: { $0.eventId != nil })?.eventId,
+              !entries.contains(where: { $0.shows(oldest) || $0.shows(eventId) }) else { return }
+        place.eventId = nil
+        placeLost = true
+        jumping = true
+        Task {
+            if await jump(to: eventId, proxy, isReturn: true) { placeLost = false }
+            jumping = false
+        }
+    }
+
+    private func notePlace(_ visible: [String]) {
+        guard userScrolledAway else {
+            place.eventId = nil
+            return
+        }
+        let ids = Set(visible)
+        let shown = timeline.entries.filter { $0.eventId != nil && ids.contains($0.id) }
+        guard !shown.isEmpty else { return }
+        place.eventId = shown[shown.count / 2].eventId
+        place.isLive = timeline.isLive
     }
 
     private func loadNewer() {
@@ -794,7 +847,8 @@ struct RoomView: View {
         }
     }
 
-    private func jump(to eventId: String, _ proxy: ScrollViewProxy) async {
+    @discardableResult
+    private func jump(to eventId: String, _ proxy: ScrollViewProxy, isReturn: Bool = false) async -> Bool {
         await timeline.start()
         for _ in 0..<100 where !settled {
             try? await Task.sleep(for: .milliseconds(50))
@@ -803,8 +857,8 @@ struct RoomView: View {
         guard await timeline.show(eventId: eventId),
               let entry = timeline.entries.first(where: { $0.eventId == eventId || $0.galleryItems.contains { $0.eventId == eventId } })
         else {
-            CopyToast.shared.show(String(localized: "timeline.messageNotFound"))
-            return
+            if !isReturn { CopyToast.shared.show(String(localized: "timeline.messageNotFound")) }
+            return false
         }
         if let group = entry.memberGroup { expandedMemberGroups.insert(group) }
         if let start = timeline.unreadStart?.timestamp, entry.timestamp < Date(timeIntervalSince1970: TimeInterval(start) / 1000) {
@@ -812,10 +866,15 @@ struct RoomView: View {
         }
         userScrolledAway = true
         try? await Task.sleep(for: .milliseconds(100))
+        if isReturn {
+            proxy.scrollTo(visibleId(entry.id), anchor: .center)
+            return true
+        }
         withAnimation(.easeOut(duration: WZ.MotionDuration.slow)) { proxy.scrollTo(entry.id, anchor: .center) }
         withAnimation { highlightedId = entry.id }
         try? await Task.sleep(for: .seconds(2))
         withAnimation(.easeOut(duration: 0.6)) { highlightedId = nil }
+        return true
     }
 
     private func scrollToNewest(_ proxy: ScrollViewProxy) {
@@ -836,6 +895,13 @@ struct RoomView: View {
             } while !fillsScreen && !timeline.reachedStart && !Task.isCancelled
         }
     }
+}
+
+/// The message in the middle of the screen while you're scrolled up. A class, so noting it
+/// while scrolling doesn't redraw the chat.
+private final class ReadingPlace {
+    var eventId: String?
+    var isLive = true
 }
 
 private struct ScrollEdges: Equatable {

@@ -170,14 +170,17 @@ export function ThreadPanel({
     [timeline, rootId, sendReadReceipts, setThreadLastSeen, queryClient, roomId]
   );
 
-  useEffect(() => {
+  const stickToBottomRef = useRef(true);
+  const markReadIfAtBottom = useCallback(() => {
     const lastItem = items[items.length - 1];
-    if (!lastItem) return;
-    if (document.hasFocus()) markRead(lastItem.event);
-    const onFocus = () => markRead(lastItem.event);
-    window.addEventListener('focus', onFocus);
-    return () => window.removeEventListener('focus', onFocus);
+    if (lastItem && stickToBottomRef.current && document.hasFocus()) markRead(lastItem.event);
   }, [items, markRead]);
+
+  useEffect(() => {
+    markReadIfAtBottom();
+    window.addEventListener('focus', markReadIfAtBottom);
+    return () => window.removeEventListener('focus', markReadIfAtBottom);
+  }, [markReadIfAtBottom]);
 
   const memberById = useMemo(() => new Map((members ?? []).map((m) => [m.userId, m])), [members]);
 
@@ -300,7 +303,6 @@ export function ThreadPanel({
   );
 
   const replyListRef = useRef<HTMLDivElement>(null);
-  const stickToBottomRef = useRef(true);
   const keepFromBottomRef = useRef<number | null>(null);
   const emptyRefillsRef = useRef({ length: 0, count: 0 });
   const [jump, setJump] = useState<{ eventId: string; smooth: boolean } | null>(null);
@@ -398,14 +400,16 @@ export function ThreadPanel({
   const onReplyListScroll = useCallback(() => {
     const el = replyListRef.current;
     if (!el) return;
+    const wasAtBottom = stickToBottomRef.current;
     stickToBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+    if (!wasAtBottom) markReadIfAtBottom();
     if (flashEventId) return;
     heldAtRootRef.current = false;
     if (el.scrollTop < LOAD_OLDER_MARGIN) {
       emptyRefillsRef.current.count = 0;
       showOlder();
     }
-  }, [flashEventId, showOlder]);
+  }, [flashEventId, showOlder, markReadIfAtBottom]);
 
   const composerClass = expanded ? css.threadComposerExpanded : css.threadComposerBg;
 

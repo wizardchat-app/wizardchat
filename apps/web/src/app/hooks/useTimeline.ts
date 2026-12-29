@@ -481,6 +481,7 @@ export interface UseTimelineResult {
   firstUnreadEventId: string | null;
   readUpToEventId: string | null;
   clearUnreadDivider: () => void;
+  moveUnreadDivider: (eventId: string) => void;
   unreadStart: UnreadStart | null;
   setRange: (range: ItemRange) => void;
   handlePaginate: (backwards: boolean) => Promise<void>;
@@ -600,6 +601,7 @@ export function useTimeline(
   const [unreadStart, setUnreadStart] = useState<UnreadStart | null>(null);
   if (core.unreadStart && !unreadStart) setUnreadStart(core.unreadStart);
   const [dividerCleared, setDividerCleared] = useState(false);
+  const [movedDivider, setMovedDivider] = useState<string | null>(null);
   const checkedUnreadRef = useRef<string | null>(null);
   useEffect(() => {
     if (checkedUnreadRef.current === roomId || (!focusEventId && !timeline)) return;
@@ -633,6 +635,7 @@ export function useTimeline(
     checkedUnreadRef.current = null;
     setUnreadStart(null);
     setDividerCleared(false);
+    setMovedDivider(null);
     setJumpedIn(null);
   }, [roomId, baseKindKey]);
 
@@ -651,6 +654,10 @@ export function useTimeline(
   const clearUnreadDivider = useCallback(() => {
     unreadLatchRef.current = true;
     setDividerCleared(true);
+  }, []);
+  const moveUnreadDivider = useCallback((eventId: string) => {
+    setMovedDivider(eventId);
+    setDividerCleared(false);
   }, []);
 
   const prevItemsRef = useRef<TimelineItem[]>([]);
@@ -880,10 +887,13 @@ export function useTimeline(
     rangeAtEnd: range.end === eventsLength,
     isPaginating: isPaginating || core.loading,
     timelineResetEpoch: currentWindow.epoch,
-    firstUnreadEventId: dividerCleared ? null : (unreadStart?.eventId ?? unread.firstUnread),
+    firstUnreadEventId: dividerCleared
+      ? null
+      : (movedDivider ?? unreadStart?.eventId ?? unread.firstUnread),
     unreadStart,
     readUpToEventId: unread.readUpTo,
     clearUnreadDivider,
+    moveUnreadDivider,
     setRange,
     handlePaginate,
     getEventAtIndex,
