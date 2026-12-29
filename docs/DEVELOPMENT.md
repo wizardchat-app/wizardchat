@@ -89,13 +89,17 @@ each cover their area.
 npm run check
 ```
 
-This runs ESLint, Prettier, the translation check, rustfmt and clippy (native and wasm). A pre-commit hook formats the
-files you commit. For core changes, also run `cargo test -p wizardchat-core`.
+This runs ESLint, Prettier, the TypeScript and translation checks, rustfmt, clippy (native and wasm) and the core's unit
+tests. It prints the output of failed steps only; every step's full output is in `target/check`. ESLint warnings count
+as failures. A pre-commit hook formats the files you commit.
 
-CI runs the same checks on every merge request and branch, plus the core's unit tests and a check that the generated
-APIs match `crates/core/src/rpc` (run `npm run core:types` and commit the result if it fails). When a change touches the
-core, the shared packages or a native app, CI also compiles the Android app (both flavours) and the iOS app (unsigned)
-against a debug core.
+While you work, `npm run check:quick` checks only what your uncommitted and unpushed changes touch. It skips clippy for
+wasm, so run the full check before you push.
+
+CI runs the same checks on every merge request and branch, plus a check that the generated APIs match
+`crates/core/src/rpc` (run `npm run core:types` and commit the result if it fails). When a change touches the core, the
+shared packages or a native app, CI also compiles the Android app (both flavours) and the iOS app (unsigned) against a
+debug core.
 
 The Rust build cache in `target/` grows quickly (tens of GB once you build for several platforms). It's safe to delete
 at any time with `cargo clean`.

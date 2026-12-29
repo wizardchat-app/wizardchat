@@ -252,6 +252,7 @@ export function SpacesList({ sidebarView, currentSpaceId, onSelectView }: Spaces
   const spaceBarOrdersVersion = useSpaceBarOrders();
   const sortedSpaces = useMemo(
     () => sortSpaceBar(spaces, (s) => s.roomId),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the orders live outside React
     [spaces, spaceBarOrdersVersion]
   );
   const orderedSpaces = useMemo(

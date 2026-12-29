@@ -30,7 +30,7 @@ export function CrossSigningUiaModal() {
     setState({ open: false, offerSso: false, resolve: undefined });
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = (e: React.SubmitEvent) => {
     e.preventDefault();
     if (!password.trim()) return;
     setSubmitting(true);

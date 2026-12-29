@@ -405,7 +405,7 @@ export function UserProfilePopup() {
     } finally {
       setStartingDm(false);
     }
-  }, [client, profile, setCurrentRoom, navigate, handleClose, toast, t]);
+  }, [client, profile, setCurrentRoom, navigate, setSidebarView, handleClose, toast, t]);
 
   const handleVerifyUser = useCallback(async () => {
     if (!client || !profile) return;

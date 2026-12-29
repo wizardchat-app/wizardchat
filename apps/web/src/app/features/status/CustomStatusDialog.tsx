@@ -45,6 +45,7 @@ export function CustomStatusDialog() {
     setEmoji(split.emoji);
     setText(split.rest);
     setClearAfter(clearAfterOf(active));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a status change must not replace what is being typed
   }, [open]);
 
   const close = () => {

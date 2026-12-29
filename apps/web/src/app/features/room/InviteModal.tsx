@@ -80,7 +80,7 @@ export function InviteModal() {
         setLoading(false);
       }
     },
-    [userId, state, client, close, toast, t]
+    [userId, state, client, setRecentInvites, close, toast, t]
   );
 
   // Picking a suggestion fills the input, the user still confirms with Invite

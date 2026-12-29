@@ -855,6 +855,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
     const roomsPart = split === -1 ? collected : collected.slice(0, split);
     const subspacePart = split === -1 ? [] : collected.slice(split);
     return items.concat(roomsPart, sectionBlock(false), subspacePart);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the orders live outside React
   }, [
     groupBySection,
     isCollapsed,
@@ -1085,6 +1086,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
     pushSection(HOME_ROOMS_CATEGORY, otherEntries);
     pushSections(false);
     return items;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the orders live outside React
   }, [
     groupBySection,
     isCollapsed,

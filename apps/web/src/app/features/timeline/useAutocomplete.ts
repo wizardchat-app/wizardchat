@@ -400,7 +400,7 @@ export function useAutocomplete(
 
       setState(CLOSED);
     },
-    [disableCommands]
+    [disableCommands, freq]
   );
 
   const onArrow = useCallback(

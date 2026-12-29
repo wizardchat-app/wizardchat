@@ -17,6 +17,8 @@ export default [
       'crates/wasm/pkg*/**',
       'apps/desktop/src-tauri/**',
       'apps/android/**/build/**',
+      'apps/ios/build/**',
+      '.claude/worktrees/**',
       'apps/web/src/core/rpc/api.gen.ts',
       'packages/i18n/languages.d.ts',
     ],

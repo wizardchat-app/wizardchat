@@ -224,7 +224,7 @@ function loadSpaceHierarchy(
   spaceId: string
 ): Promise<Map<string, RoomSummary>> {
   getCachedSpaceHierarchy(queryClient, spaceId);
-  return queryClient.fetchQuery({
+  return queryClient.query({
     queryKey: spaceHierarchyQueryKey(spaceId),
     queryFn: () => fetchAndPersist(client, queryClient, spaceId),
     staleTime: HIERARCHY_STALE_MS,
