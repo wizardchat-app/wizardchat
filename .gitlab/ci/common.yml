@@ -38,6 +38,10 @@ workflow:
     - if: '$CI_COMMIT_BRANCH && $CI_PROJECT_ID != "88253244"'
       variables:
         LINT_ONLY: 'true'
+    # A later push may skip the jobs this one needs, so it mustn't cancel them
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+      auto_cancel:
+        on_new_commit: none
     - if: '$CI_COMMIT_BRANCH'
 
 .node-cache:
@@ -87,12 +91,6 @@ workflow:
       when: never
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_COMMIT_BRANCH'
-
-.checks-rules:
-  rules:
-    - if: '$LINT_ONLY == "true"'
-      when: never
-    - !reference [.branch-rules, rules]
 
 .release-rules:
   rules:

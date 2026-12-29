@@ -22,7 +22,7 @@ rust-check:
       when: never
     - if: '$RELEASE != "checks only"'
       when: never
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH || $CI_PIPELINE_SOURCE == "merge_request_event"'
       changes:
         - crates/**/*
         - apps/desktop/src-tauri/**/*
@@ -35,7 +35,6 @@ rust-check:
         - package-lock.json
         - .gitlab-ci.yml
         - .gitlab/ci/*
-    - if: '$CI_COMMIT_BRANCH'
   before_script:
     - !reference [.install-rust, script]
     - !reference [.install-sccache-linux, script]
@@ -50,19 +49,49 @@ rust-check:
     - git diff --exit-code -- apps/web/src/core/rpc/api.gen.ts apps/ios/WizardChatCore/Sources/WizardChatCore/Api.gen.swift apps/android/core/src/main/kotlin/org/wizardchat/core/Api.gen.kt
     - sccache --show-stats
 
+# rust-check compiles the core for wasm, and changes to its API show up in api.gen.ts
 build-web:
   stage: build
-  extends: [.checks-rules, .rust-web]
+  extends: .rust-web
   interruptible: true
   image: node:22-bookworm
+  rules:
+    - if: '$LINT_ONLY == "true"'
+      when: never
+    - if: '$RELEASE != "checks only"'
+      when: never
+    - if: '$CI_COMMIT_BRANCH || $CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes:
+        - apps/web/**/*
+        - packages/**/*
+        - crates/wasm/**/*
+        - crates/denoise/**/*
+        - crates/core/Cargo.toml
+        - Cargo.toml
+        - Cargo.lock
+        - rust-toolchain.toml
+        - package.json
+        - package-lock.json
+        - .gitlab-ci.yml
+        - .gitlab/ci/*
   script:
     - npm run build
 
 nginx-config:
   stage: lint
-  extends: .checks-rules
   interruptible: true
   image: nginx:alpine
+  rules:
+    - if: '$LINT_ONLY == "true"'
+      when: never
+    - if: '$RELEASE != "checks only"'
+      when: never
+    - if: '$CI_COMMIT_BRANCH || $CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes:
+        - apps/web/nginx.conf
+        - apps/web/nginx/*
+        - .gitlab-ci.yml
+        - .gitlab/ci/*
   script:
     - cp apps/web/nginx.conf /etc/nginx/conf.d/default.conf
     - mkdir -p /etc/nginx/snippets && cp apps/web/nginx/*.conf /etc/nginx/snippets/

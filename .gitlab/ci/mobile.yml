@@ -34,6 +34,7 @@
     - (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
     - '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;$ANDROID_NDK" > /dev/null'
 
+# rust-check compiles the core, and changes to its API show up in Api.gen.kt and Api.gen.swift
 android-check:
   stage: build
   extends: .android
@@ -47,7 +48,11 @@ android-check:
     - if: '$CI_COMMIT_BRANCH || $CI_PIPELINE_SOURCE == "merge_request_event"'
       changes:
         - apps/android/**/*
-        - crates/**/*
+        - crates/ffi/**/*
+        - crates/denoise/**/*
+        - crates/uniffi-bindgen/**/*
+        - crates/core/Cargo.toml
+        - scripts/*.sh
         - packages/**/*
         - Cargo.toml
         - Cargo.lock
@@ -111,7 +116,11 @@ ios-check:
     - if: '$CI_COMMIT_BRANCH || $CI_PIPELINE_SOURCE == "merge_request_event"'
       changes:
         - apps/ios/**/*
-        - crates/**/*
+        - crates/ffi/**/*
+        - crates/denoise/**/*
+        - crates/uniffi-bindgen/**/*
+        - crates/core/Cargo.toml
+        - scripts/*.sh
         - packages/**/*
         - Cargo.toml
         - Cargo.lock

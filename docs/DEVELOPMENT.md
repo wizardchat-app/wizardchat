@@ -101,10 +101,15 @@ formats the files you commit.
 While you work, `npm run check:quick` checks only what your uncommitted and unpushed changes touch. It skips clippy for
 wasm, so run the full check before you push.
 
-CI runs the same checks on every merge request and branch, plus a check that the generated APIs match
-`crates/core/src/rpc` (run `npm run core:types` and commit the result if it fails). When a change touches the core, the
-shared packages or a native app, CI also compiles the Android app (both flavours) and the iOS app (unsigned) against a
-debug core.
+CI runs lint, formatting and translations on every push and merge request, and the rest only for changes that can break
+it:
+
+- The Rust checks run when a crate, the desktop app's Rust code or a generated API changed. They also check that the
+  generated APIs match `crates/core/src/rpc` (run `npm run core:types` and commit the result if it fails).
+- The web app, the Android app (both flavours) and the iOS app (unsigned) are built when the app itself, its generated
+  API, the shared packages, its Rust bindings or the dependencies changed, not for changes inside the core.
+
+To run everything, start a pipeline by hand with **RELEASE** `checks only`.
 
 The Rust build cache in `target/` grows quickly (tens of GB once you build for several platforms). It's safe to delete
 at any time with `cargo clean`.
