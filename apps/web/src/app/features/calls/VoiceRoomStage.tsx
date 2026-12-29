@@ -7,6 +7,7 @@ import { openRoomChatAtom } from '@/app/store/atoms';
 import { callUiAtom } from '@/app/store/atoms/call';
 import { themeAtom } from '@/app/store/atoms/settings';
 import { RoomHeader } from '@/app/features/timeline/RoomHeader';
+import { ThreadsDotIcon } from '@/app/features/timeline/RoomPanelButtons';
 import { useJoinVoiceRoom } from './useJoinVoiceRoom';
 import { buildCallBackground } from '@/app/features/calls/callBackground';
 import * as css from './VoiceRoomStage.css';
@@ -56,7 +57,9 @@ export function VoiceRoomStage({ client, roomId }: Props) {
                 className={css.stageChatBtn}
                 onClick={() => openRoomChat(roomId)}
               >
-                <ChatTextIcon size={20} />
+                <ThreadsDotIcon roomId={roomId}>
+                  <ChatTextIcon size={20} />
+                </ThreadsDotIcon>
                 {t('room.openChat')}
               </button>
             </div>

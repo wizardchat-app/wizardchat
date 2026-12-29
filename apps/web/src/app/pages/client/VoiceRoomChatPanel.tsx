@@ -3,7 +3,10 @@ import { HashStraightIcon } from '@phosphor-icons/react';
 import type { WizardClient } from '@wizardchat/core';
 import { useRoom } from '@/app/data';
 import { Timeline } from '@/app/features/timeline';
+import { RoomPanelButtons } from '@/app/features/timeline/RoomPanelButtons';
+import { isVoiceRoom } from '@/util/matrix';
 import { SidePanel } from './SidePanel';
+import * as panelCss from './SidePanel.css';
 import * as css from './VoiceRoomChatPanel.css';
 
 interface VoiceRoomChatPanelProps {
@@ -27,6 +30,11 @@ export function VoiceRoomChatPanel({
       title={room?.name ?? roomId}
       label={t('room.openChat')}
       icon={<HashStraightIcon size={16} className={css.titleIcon} />}
+      actions={
+        isVoiceRoom(room) && (
+          <RoomPanelButtons roomId={roomId} className={panelCss.sidePanelClose} />
+        )
+      }
       className={className}
       onClose={onClose}
     >

@@ -22,7 +22,7 @@ Notification settings (all messages, mentions only, mute, keywords) decide only 
 ## Rooms and threads are separate
 
 - The room's dot only counts messages in the main timeline.
-- Thread replies show on the thread itself: its pill in the timeline, the threads button in the room header, the thread list and the inbox.
+- Thread replies show on the thread itself: its pill in the timeline, the threads button in the room header, the thread list and the inbox. In a web voice room the threads button is in the chat panel, and the button that opens the chat shows the dot too.
 - A mention in any thread also counts on the room's red badge, so it can't be missed.
 - Reading the room sends a main-timeline receipt and leaves threads unread; reading a thread sends only that thread's receipt.
 - A room or thread counts as read only while its newest message is on screen: scrolled to the end, with the app focused and nothing covering it. In a room, the first message that arrives while you're not reading gets the "new messages" line.

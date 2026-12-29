@@ -343,7 +343,9 @@
       "nextMatch": "Next match (Enter)",
       "typing_one": "{{names}} is typing...",
       "typing_other": "{{names}} are typing...",
-      "jumpToDate": "Jump to date"
+      "jumpToDate": "Jump to date",
+      "encrypted": "Encrypted",
+      "notEncrypted": "Not encrypted"
     },
     "settings": {
       "general": {

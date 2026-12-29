@@ -40,6 +40,7 @@ import {
 import { PanelResizer } from '@/app/components/PanelResizer/PanelResizer';
 import { ThreadReactions } from './ThreadReactions';
 import * as css from './ThreadListPanel.css';
+import { SidePanelBack } from './SidePanel';
 import * as panelCss from './SidePanel.css';
 import { anchorFromElement, isMenuOpenKey, useContextMenu } from '@/app/hooks/useContextMenu';
 import { ImagePacksProvider } from '@/app/hooks/useImagePacks';
@@ -55,6 +56,7 @@ interface ThreadListPanelProps {
   roomId: string;
   className?: string;
   onSelectThread: (rootEventId: string) => void;
+  onBack?: () => void;
   onClose: () => void;
 }
 
@@ -79,6 +81,7 @@ export function ThreadListPanel({
   roomId,
   className,
   onSelectThread,
+  onBack,
   onClose,
 }: ThreadListPanelProps) {
   const { t, i18n } = useTranslation();
@@ -271,6 +274,7 @@ export function ThreadListPanel({
         />
       )}
       <div className={panelCss.sidePanelHeader}>
+        {onBack && <SidePanelBack onBack={onBack} />}
         <h2 className={`${panelCss.sidePanelTitle} ${css.threadListTitle}`}>
           {t('timeline.threads')}
           {mentionCount > 0 && (

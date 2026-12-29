@@ -20,21 +20,44 @@ export const header = style({
 
 export const nameContainer = style({
   display: 'flex',
-  alignItems: 'center',
-  gap: '6px',
+  flexDirection: 'column',
+  alignItems: 'flex-start',
   flex: 1,
   minWidth: 0,
-  overflow: 'hidden',
 });
 
 export const nameRow = style({
   display: 'flex',
   alignItems: 'center',
   gap: '6px',
-  minWidth: 0,
+  maxWidth: '100%',
 });
 
-export const roomIcon = style({
+export const avatar = style({
+  position: 'relative',
+  display: 'flex',
+  flexShrink: 0,
+  marginInlineEnd: '4px',
+});
+
+export const typeBadge = style({
+  position: 'absolute',
+  insetInlineEnd: '-4px',
+  bottom: '-4px',
+  width: '16px',
+  height: '16px',
+  borderRadius: '50%',
+  backgroundColor: vars.color.bgPrimary,
+  color: vars.color.textMuted,
+  border: `1px solid ${vars.color.border}`,
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  pointerEvents: 'none',
+});
+
+export const status = style({
+  display: 'flex',
   color: vars.color.textMuted,
   flexShrink: 0,
 });
@@ -46,16 +69,8 @@ export const roomName = style({
   overflow: 'hidden',
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
-  flexShrink: 0,
-});
-
-export const topicDivider = style({
-  width: '3px',
-  height: '3px',
-  borderRadius: '50%',
-  backgroundColor: vars.color.textMuted,
-  flexShrink: 0,
-  opacity: 0.5,
+  minWidth: 0,
+  lineHeight: 1.3,
 });
 
 export const topicTrigger = style({
@@ -64,11 +79,10 @@ export const topicTrigger = style({
   overflow: 'hidden',
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
-  flex: 1,
-  minWidth: 0,
+  maxWidth: '100%',
+  lineHeight: 1.3,
   textAlign: 'start',
-  padding: '2px 4px',
-  margin: '0 -4px',
+  padding: 0,
   border: 'none',
   background: 'none',
   cursor: 'pointer',
@@ -181,7 +195,7 @@ const slideDown = keyframes({
 
 export const topicPanel = style({
   position: 'absolute',
-  top: '49px',
+  top: `${ROOM_HEADER_HEIGHT}px`,
   insetInlineStart: 0,
   insetInlineEnd: 0,
   zIndex: 20,

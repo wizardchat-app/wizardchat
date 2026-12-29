@@ -343,7 +343,9 @@
       "nextMatch": "Nächste Übereinstimmung (Enter)",
       "typing_one": "{{names}} tippt...",
       "typing_other": "{{names}} tippen...",
-      "jumpToDate": "Zu Datum springen"
+      "jumpToDate": "Zu Datum springen",
+      "encrypted": "Verschlüsselt",
+      "notEncrypted": "Nicht verschlüsselt"
     },
     "settings": {
       "general": {

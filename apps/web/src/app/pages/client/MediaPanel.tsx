@@ -240,10 +240,18 @@ interface MediaPanelProps {
   roomId: string;
   className?: string;
   onJumpToEvent: (eventId: string) => void;
+  onBack?: () => void;
   onClose: () => void;
 }
 
-export function MediaPanel({ client, roomId, className, onJumpToEvent, onClose }: MediaPanelProps) {
+export function MediaPanel({
+  client,
+  roomId,
+  className,
+  onJumpToEvent,
+  onBack,
+  onClose,
+}: MediaPanelProps) {
   const { t } = useTranslation();
   const [tab, setTab] = useState<(typeof TABS)[number]['id']>('media');
   const { entries, atStart, loading, loadOlder, timeline } = useTimeline(
@@ -299,7 +307,12 @@ export function MediaPanel({ client, roomId, className, onJumpToEvent, onClose }
   const { empty, Icon: EmptyIcon } = TABS.find(({ id }) => id === tab) ?? TABS[0];
 
   return (
-    <SidePanel title={t('timeline.mediaLinksAndDocs')} className={className} onClose={onClose}>
+    <SidePanel
+      title={t('timeline.mediaLinksAndDocs')}
+      className={className}
+      onBack={onBack}
+      onClose={onClose}
+    >
       <div className={listCss.threadTabs} role="tablist">
         {TABS.map(({ id, label }) => (
           <button

@@ -57,6 +57,7 @@ import {
 } from './watchTogether/watchTogether';
 import { useSoundboardEnabled } from '@/app/features/soundboard/useSoundboardEnabled';
 import * as css from './CallControlBar.css';
+import { ThreadsDotIcon } from '@/app/features/timeline/RoomPanelButtons';
 import * as layoutCss from './CallLayer.css';
 
 export function CallControlBar() {
@@ -147,7 +148,13 @@ export function CallControlBar() {
               aria-label={chatTitle}
               aria-pressed={chatOpen}
             >
-              <ChatTextIcon size={20} />
+              {isVoiceCall && !chatOpen && chatRoomId ? (
+                <ThreadsDotIcon roomId={chatRoomId}>
+                  <ChatTextIcon size={20} />
+                </ThreadsDotIcon>
+              ) : (
+                <ChatTextIcon size={20} />
+              )}
             </button>
           </Tooltip>
         </div>

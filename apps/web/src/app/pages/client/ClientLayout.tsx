@@ -418,6 +418,15 @@ export function ClientLayout() {
     },
     [currentRoomId, setPendingJump, callRoomId, callView, inVoiceRoom, openRoomChat]
   );
+  // In a voice room, media and threads are opened from the chat panel and take its place
+  const backToRoomChat =
+    inVoiceRoom && currentRoomId
+      ? () => {
+          setMediaPanelOpen(false);
+          setThreadsPanelView(null);
+          openRoomChat(currentRoomId);
+        }
+      : undefined;
   const [roomChatClosing, setRoomChatClosing] = useState(false);
   const roomChatCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -582,6 +591,7 @@ export function ClientLayout() {
                 roomId={currentRoom.id}
                 className={sidePanelCss.sidePanelOpen}
                 onJumpToEvent={jumpToRoomEvent}
+                onBack={backToRoomChat}
                 onClose={() => setMediaPanelOpen(false)}
               />
             )}
@@ -597,6 +607,7 @@ export function ClientLayout() {
                     onSelectThread={(rootEventId) =>
                       setThreadsPanelView({ type: 'thread', rootEventId })
                     }
+                    onBack={backToRoomChat}
                     onClose={closeThreads}
                   />
                 ) : (

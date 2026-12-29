@@ -6,28 +6,35 @@ import {
   HashStraightIcon,
   SpeakerHighIcon,
   UsersIcon,
-  ChatDotsIcon,
   ClockCounterClockwiseIcon,
-  ImagesIcon,
   PuzzlePieceIcon,
+  DotsThreeVerticalIcon,
+  GlobeIcon,
+  LockSimpleIcon,
+  LockSimpleOpenIcon,
 } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
+import { Avatar } from '@/app/components/Avatar';
 import { Tooltip } from '@/app/components/Tooltip';
 import {
-  mediaPanelOpenAtom,
   membersPanelOpenAtom,
-  threadsPanelViewAtom,
+  openRoomChatAtom,
+  presenceMapAtom,
+  presenceVisibleAtom,
   widgetsPanelOpenAtom,
 } from '@/app/store/atoms';
+import { mergeHomeAndDmsAtom } from '@/app/store/atoms/settings';
+import { useRoomMenu } from '@/app/pages/client/hooks/useRoomMenu';
+import { anchorFromElement, useContextMenu } from '@/app/hooks/useContextMenu';
 import { useWidgets } from '@/app/hooks/useWidgets';
 import { useCanSendState } from '@/app/hooks/useCanSendState';
-import { useRoomThreadsUnread } from '@/app/hooks/useHasUnreadThreads';
 import { useRoom, useRoomDetails } from '@/app/data';
 import { FormattedTopic } from '@/app/features/room/roomsettings/TopicEditor';
-import { isVoiceRoom } from '@/util/matrix';
+import { isDmRoom, isVoiceRoom } from '@/util/matrix';
 import { isModOnly } from '@/app/features/keyboardShortcuts/keyEvents';
 import { PinnedMessagesPopover } from './PinnedMessagesPopover';
+import { RoomPanelButtons } from './RoomPanelButtons';
 import { JumpToDateDialog } from './JumpToDateDialog';
 import { useEscape } from '@/app/hooks/useEscape';
 import * as css from './RoomHeader.css';
@@ -53,13 +60,9 @@ export function RoomHeader({
 }: RoomHeaderProps) {
   const { t } = useTranslation();
   const toggleMembersPanel = useSetAtom(membersPanelOpenAtom);
-  const setThreadsPanelView = useSetAtom(threadsPanelViewAtom);
   const membersPanelOpen = useAtomValue(membersPanelOpenAtom);
-  const threadsPanelView = useAtomValue(threadsPanelViewAtom);
-  const [mediaPanelOpen, setMediaPanelOpen] = useAtom(mediaPanelOpenAtom);
   const [widgetsPanelOpen, setWidgetsPanelOpen] = useAtom(widgetsPanelOpenAtom);
   const { widgets } = useWidgets(client, roomId);
-  const threadsUnread = useRoomThreadsUnread(roomId);
   const room = useRoom(roomId);
   const [showPinned, setShowPinned] = useState(false);
 
@@ -80,26 +83,21 @@ export function RoomHeader({
   // Calls are available in any joined room (DM or group) that isn't a space.
   const can = useCanSendState(roomId);
   const canJoinCall = can('org.matrix.msc3401.call.member');
-  const callSupported = (() => {
-    if (!room) return false;
-    return !room.isInvite;
-  })();
-  // Voice rooms are joined from the sidebar, so the header button is not an entry point there.
+  const joined = !!room && !room.isInvite;
   const isVoice = isVoiceRoom(room);
   const joinsRunningCall = othersInCall || inCallElsewhere;
   const callLive = callActive || joinsRunningCall;
-  const callDisabled = callActive || isVoice || !canJoinCall;
-  const callLabel = isVoice
-    ? t('room.joinVoice')
-    : callActive
-      ? t('call.callActive')
-      : inCallElsewhere
-        ? t('call.joinHere')
-        : othersInCall
-          ? t('call.joinCall')
-          : t('call.startCall');
+  // Voice rooms are joined from the sidebar
+  const showCall = joined && !!onStartCall && !isVoice && (canJoinCall || callActive);
+  const callLabel = callActive
+    ? t('call.callActive')
+    : inCallElsewhere
+      ? t('call.joinHere')
+      : othersInCall
+        ? t('call.joinCall')
+        : t('call.startCall');
   const callTooltip =
-    inCallElsewhere && !callActive && !isVoice ? (
+    inCallElsewhere && !callActive ? (
       <>
         {t('call.inCallElsewhere')}
         <br />
@@ -108,8 +106,7 @@ export function RoomHeader({
     ) : (
       callLabel
     );
-  const hasLeftHeaderActions =
-    (callSupported && onStartCall !== undefined) || onJumpToEvent !== undefined;
+  const hasLeftHeaderActions = showCall || onJumpToEvent !== undefined;
 
   const pinnedAnchorRef = useRef<HTMLDivElement>(null);
 
@@ -138,19 +135,57 @@ export function RoomHeader({
 
   const roomName = room?.name ?? roomId;
   const topic = room?.topic?.trim() ?? '';
-  const topicDetails = useRoomDetails(showTopic ? roomId : null);
+  const loadedDetails = useRoomDetails(roomId);
+  const details = loadedDetails?.id === roomId ? loadedDetails : null;
+
+  const isDm = isDmRoom(room);
+  const presenceVisible = useAtomValue(presenceVisibleAtom);
+  const presenceMap = useAtomValue(presenceMapAtom);
+  const avatarMxc = room?.avatarUrl ?? (isDm ? room?.dmUserAvatar : null);
+  const TypeIcon = isVoice ? SpeakerHighIcon : HashStraightIcon;
+  const typeWeight = isVoice ? 'fill' : 'bold';
+
+  const [StatusIcon, statusLabel] = details?.isPublic
+    ? [GlobeIcon, t('room.access.public')]
+    : details?.isEncrypted
+      ? [LockSimpleIcon, t('room.header.encrypted')]
+      : [LockSimpleOpenIcon, t('room.header.notEncrypted')];
+
+  const mergeHomeAndDms = useAtomValue(mergeHomeAndDmsAtom);
+  const { openContextMenuAt } = useContextMenu();
+  const openRoomChat = useSetAtom(openRoomChatAtom);
+  const buildMenu = useRoomMenu(roomId, {
+    name: roomName,
+    isDm,
+    organize: !isDm || mergeHomeAndDms,
+    onOpenChat: isVoice ? () => openRoomChat(roomId) : undefined,
+  });
 
   return (
     <div className={css.headerWrapper}>
       {/* Main header bar */}
       <div className={css.header}>
+        <span className={css.avatar}>
+          <Avatar
+            name={roomName}
+            id={isDm ? room?.dmUserId : roomId}
+            mxcUrl={avatarMxc}
+            client={client}
+            size="sm"
+            placeholder={isDm ? 'logo' : 'initial'}
+            presence={
+              isDm && presenceVisible && room?.dmUserId ? presenceMap[room.dmUserId] : undefined
+            }
+          />
+          {!isDm && (
+            <span className={css.typeBadge}>
+              <TypeIcon size={10} weight={typeWeight} />
+            </span>
+          )}
+        </span>
+
         <div className={css.nameContainer}>
           <div className={css.nameRow}>
-            {isVoice ? (
-              <SpeakerHighIcon size={16} className={css.roomIcon} weight="fill" />
-            ) : (
-              <HashStraightIcon size={16} className={css.roomIcon} />
-            )}
             <Tooltip content={roomId}>
               <h1 className={css.roomName}>
                 {room?.isEmpty ? (
@@ -160,35 +195,38 @@ export function RoomHeader({
                 )}
               </h1>
             </Tooltip>
+            {details && (
+              <Tooltip content={statusLabel}>
+                <span className={css.status} role="img" aria-label={statusLabel}>
+                  <StatusIcon size={14} />
+                </span>
+              </Tooltip>
+            )}
           </div>
           {topic && (
-            <>
-              <span className={css.topicDivider} />
-              <button
-                type="button"
-                className={css.topicTrigger}
-                data-topic-trigger="true"
-                aria-expanded={showTopic}
-                onClick={() => {
-                  setShowTopic((v) => !v);
-                  setShowPinned(false);
-                }}
-              >
-                <bdi>{topic}</bdi>
-              </button>
-            </>
+            <button
+              type="button"
+              className={css.topicTrigger}
+              data-topic-trigger="true"
+              aria-expanded={showTopic}
+              onClick={() => {
+                setShowTopic((v) => !v);
+                setShowPinned(false);
+              }}
+            >
+              <bdi>{topic}</bdi>
+            </button>
           )}
         </div>
 
-        {/* Call button - available in DM and group rooms */}
-        {callSupported && onStartCall && (
+        {showCall && (
           <Tooltip content={callTooltip}>
             <button
               type="button"
               className={callLive ? css.headerBtnActive : css.headerBtn}
               aria-label={callLabel}
               onClick={() => onStartCall(roomId, !joinsRunningCall)}
-              disabled={callDisabled}
+              disabled={callActive}
             >
               <PhoneIcon size={16} weight={callLive ? 'fill' : 'regular'} />
             </button>
@@ -230,37 +268,8 @@ export function RoomHeader({
         <div className={css.headerPanelButtons}>
           {hasLeftHeaderActions && <div className={`${css.headerDivider} ${css.hideOnMobile}`} />}
 
-          <Tooltip content={t('timeline.mediaLinksAndDocs')}>
-            <button
-              type="button"
-              className={mediaPanelOpen ? css.headerBtnActive : css.headerBtn}
-              aria-label={t('timeline.mediaLinksAndDocs')}
-              onClick={() => setMediaPanelOpen((v) => !v)}
-            >
-              <ImagesIcon size={16} weight={mediaPanelOpen ? 'fill' : 'regular'} />
-            </button>
-          </Tooltip>
-
-          {/* Threads toggle button */}
-          <Tooltip content={t('timeline.threads')}>
-            <button
-              type="button"
-              className={threadsPanelView ? css.headerBtnActive : css.headerBtn}
-              aria-label={t('timeline.threads')}
-              onClick={() => setThreadsPanelView((prev) => (prev ? null : { type: 'list' }))}
-            >
-              <span className={css.headerThreadIconWrap}>
-                <ChatDotsIcon size={16} weight={threadsPanelView ? 'fill' : 'regular'} />
-                {threadsUnread.unread && (
-                  <span
-                    className={
-                      threadsUnread.mentions > 0 ? css.headerThreadDotMention : css.headerThreadDot
-                    }
-                  />
-                )}
-              </span>
-            </button>
-          </Tooltip>
+          {/* A voice room has them in its chat panel */}
+          {!isVoice && <RoomPanelButtons roomId={roomId} />}
 
           {(widgets.length > 0 || widgetsPanelOpen) && (
             <Tooltip content={t('room.widgets.headerTooltip', { count: widgets.length })}>
@@ -286,6 +295,26 @@ export function RoomHeader({
               <UsersIcon size={16} weight={membersPanelOpen ? 'fill' : 'regular'} />
             </button>
           </Tooltip>
+
+          {joined && (
+            <Tooltip content={t('common.menu')}>
+              <button
+                type="button"
+                className={css.headerBtn}
+                aria-label={t('common.menu')}
+                aria-haspopup="menu"
+                onClick={(e) =>
+                  openContextMenuAt(
+                    buildMenu(),
+                    anchorFromElement(e.currentTarget),
+                    e.currentTarget
+                  )
+                }
+              >
+                <DotsThreeVerticalIcon size={16} weight="bold" />
+              </button>
+            </Tooltip>
+          )}
         </div>
       </div>
 
@@ -316,8 +345,8 @@ export function RoomHeader({
           <div className={css.topicPanel}>
             <FormattedTopic
               client={client}
-              topic={topicDetails?.topic ?? topic}
-              html={topicDetails?.topicHtml}
+              topic={details?.topic ?? topic}
+              html={details?.topicHtml}
               className={css.topicPanelText}
             />
           </div>
