@@ -589,13 +589,9 @@ pub(crate) async fn notification_for(
         persona_id: None,
         body: match kind {
             _ if spoiler => String::new(),
-            NotificationKind::Message => crate::persona::strip_body_fallback(
-                content
-                    .get("body")
-                    .and_then(Value::as_str)
-                    .unwrap_or_default(),
-                fallback,
-            ),
+            NotificationKind::Message => {
+                crate::content::preview_body(content, fallback).unwrap_or_default()
+            }
             NotificationKind::Poll => poll_question(content).unwrap_or_default(),
             _ => String::new(),
         },

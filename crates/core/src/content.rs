@@ -1161,6 +1161,24 @@ mod tests {
     }
 
     #[test]
+    fn previews_leave_out_the_quote_before_a_reply() {
+        let body = |body: &str| {
+            preview_body(
+                &serde_json::json!({ "msgtype": "m.text", "body": body }),
+                None,
+            )
+        };
+        assert_eq!(
+            body("> <@aria:example.org> original\n\nthe reply").as_deref(),
+            Some("the reply")
+        );
+        assert_eq!(
+            body("> a quote\n\nmy answer").as_deref(),
+            Some("> a quote\n\nmy answer")
+        );
+    }
+
+    #[test]
     fn unknown_msgtypes_show_their_body() {
         let typed: MessageType = serde_json::from_value(serde_json::json!({
             "msgtype": "org.example.custom", "body": "fallback"
