@@ -128,7 +128,7 @@ impl WizardClient {
     }
 
     async fn build_restored_client(homeserver_url: &str, store: &StoreConfig) -> Result<Client> {
-        // SDK workaround: two instances migrating the same store at once can break it for good
+        // SDK workaround (0.21): two instances migrating the same store at once can break it for good
         #[cfg(not(target_arch = "wasm32"))]
         let _opening = crate::store_lock::lock(&store.location).await;
         Self::finish_build(Client::builder().homeserver_url(homeserver_url), store).await

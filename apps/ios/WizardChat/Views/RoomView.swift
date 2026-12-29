@@ -812,7 +812,7 @@ struct RoomView: View {
         unreadEventId = first.eventId
     }
 
-    // SDK workaround: after a gap in the sync only the newest messages stay, so go back to your place
+    // SDK workaround (0.21): after a gap in the sync only the newest messages stay, so go back to your place
     private func returnToPlace(in entries: [ChatEntry], _ proxy: ScrollViewProxy) {
         guard let eventId = place.eventId, place.isLive, timeline.isLive, !jumping, !entries.isEmpty,
               let oldest = timeline.entries.first(where: { $0.eventId != nil })?.eventId,

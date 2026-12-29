@@ -1,4 +1,4 @@
-// SDK workaround: this whole file can go once matrix-sdk (0.21) keeps deleted replies in their thread
+// SDK workaround (0.21): this whole file can go once matrix-sdk keeps deleted replies in their thread
 
 use std::{
     borrow::Cow,

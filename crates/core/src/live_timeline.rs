@@ -1,4 +1,4 @@
-// SDK workaround: this whole file can go once matrix-sdk (0.21) keeps threads complete itself
+// SDK workaround (0.21): this whole file can go once matrix-sdk keeps threads complete itself
 
 //! Threads miss replies, edits and deletions that arrive in a gap of the room's sync, or before
 //! they were opened. They are compared with the server and repaired here.

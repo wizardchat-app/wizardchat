@@ -645,7 +645,7 @@ impl WizardClient {
                         })
                         .collect();
                     self.settle_joins(&rooms).await;
-                    // SDK workaround: an upgraded room stays listed when its replacement is joined later
+                    // SDK workaround (0.21): an upgraded room stays listed when its replacement is joined later
                     let replaced = rooms
                         .iter()
                         .filter(|room| room.state() == RoomState::Joined)
@@ -759,7 +759,7 @@ impl WizardClient {
         Ok(())
     }
 
-    // SDK workaround: a room purged on the server never syncs as left, and leaving it fails with a 404
+    // SDK workaround (0.21): a room purged on the server never syncs as left, and leaving it fails with a 404
     async fn leave_room(&self, room: &Room) -> Result<()> {
         let Err(error) = room.leave().await else {
             return Ok(());
@@ -790,7 +790,7 @@ impl WizardClient {
         Ok(())
     }
 
-    // SDK workaround: after a break, the sync can skip rooms that were left on another device
+    // SDK workaround (0.21): after a break, the sync can skip rooms that were left on another device
     fn missed_memberships(
         &self,
         service: &RoomListService,

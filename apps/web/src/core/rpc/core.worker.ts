@@ -27,7 +27,7 @@ function ownBuffers(blobs: Uint8Array[]): Transferable[] {
 
 const TIME_ZONE_TTL_MS = 60_000;
 
-// SDK workaround: the SDK's date library can't cache the time zone in wasm and reads it for every message on each timeline update
+// SDK workaround (0.21): the SDK's date library can't cache the time zone in wasm and reads it for every message on each timeline update
 function cacheTimeZone() {
   let options: Intl.ResolvedDateTimeFormatOptions | null = null;
   let expires = 0;

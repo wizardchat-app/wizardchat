@@ -93,9 +93,10 @@ each cover their area.
 npm run check
 ```
 
-This runs ESLint, Prettier, the TypeScript and translation checks, rustfmt, clippy (native and wasm) and the core's unit
-tests. It prints the output of failed steps only; every step's full output is in `target/check`. ESLint warnings count
-as failures. A pre-commit hook formats the files you commit.
+This runs ESLint, Prettier, the TypeScript and translation checks, rustfmt, clippy (native and wasm), the core's unit
+tests and a check that every SDK workaround was looked at since the last matrix-sdk update. It prints the output of
+failed steps only; every step's full output is in `target/check`. ESLint warnings count as failures. A pre-commit hook
+formats the files you commit.
 
 While you work, `npm run check:quick` checks only what your uncommitted and unpushed changes touch. It skips clippy for
 wasm, so run the full check before you push.

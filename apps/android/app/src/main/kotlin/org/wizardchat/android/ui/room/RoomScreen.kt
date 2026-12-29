@@ -572,7 +572,7 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
             unreadEventId = first.eventId
         }
     }
-    // SDK workaround: after a gap in the sync only the newest messages stay, so go back to your place
+    // SDK workaround (0.21): after a gap in the sync only the newest messages stay, so go back to your place
     val before = remember(timeline) { ShownBefore() }
     val currentEntries = timeline.entries
     val currentlyLive = timeline.isLive

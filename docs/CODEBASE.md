@@ -115,6 +115,10 @@ changes, also run the example for the area you changed (see [DEVELOPMENT.md](DEV
   above it what it does as a whole instead of commenting its steps.
 - A comment that no longer matches the code is worse than none: when you change code, correct or remove the comments
   that describe it. No commented-out code or leftover TODOs.
+- Code that only exists because of a bug or gap in matrix-sdk, or in a library it uses, gets a comment starting with
+  `SDK workaround (0.21): `, with the matrix-sdk version you checked it against. After an SDK update, `npm run check`
+  lists every workaround with an older version. Test each one or read the SDK's code: remove it if it's no longer
+  needed, otherwise update the version. Never update the version without checking.
 - If you have to switch off a lint or type rule, say next to it why that's fine there.
 - Don't edit generated files (`api.gen.ts`, `Api.gen.swift`, `Bridge.gen.swift`, `Api.gen.kt`, `dist/`,
   `crates/wasm/pkg`); change the source and regenerate.

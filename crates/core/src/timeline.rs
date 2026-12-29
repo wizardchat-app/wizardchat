@@ -559,7 +559,8 @@ fn item_id(item: &TimelineItem) -> &str {
     &item.unique_id().0
 }
 
-// SDK workaround: pair own remote echoes with pending sends when the server omits unsigned.transaction_id (matrix-sdk-ui 0.20); drop once the SDK matches these itself
+// SDK workaround (0.21): own messages show twice until the send response arrives when the server omits
+// unsigned.transaction_id, so pair the sent message with the pending one
 #[derive(Default)]
 struct Echoes {
     seen: HashMap<String, u64>,
@@ -1244,7 +1245,7 @@ pub(crate) async fn build_timeline(
         .await?)
 }
 
-// SDK workaround: at the start of a room or thread, the SDK (0.21) loads it all again and mixes up the
+// SDK workaround (0.21): at the start of a room or thread, the SDK loads it all again and mixes up the
 // order when a second gap is left and a page only has own messages
 async fn is_fully_loaded(room: &matrix_sdk::Room, thread_root: Option<&EventId>) -> bool {
     use matrix_sdk::{
@@ -1827,7 +1828,7 @@ impl RoomTimeline {
         }
     }
 
-    // SDK workaround: after a gap in the sync, the SDK (0.21) only keeps the newest messages
+    // SDK workaround (0.21): after a gap in the sync, the SDK only keeps the newest messages
     async fn stay_loaded(&self) {
         loop {
             self.start.outdated.notified().await;

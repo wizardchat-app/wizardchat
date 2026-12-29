@@ -1,4 +1,4 @@
-// SDK workaround: matrix-sdk (0.21) counts replies among the events it has stored, so deleted ones
+// SDK workaround (0.21): matrix-sdk counts replies among the events it has stored, so deleted ones
 // stay counted and missing ones don't count, and it has no unread threads for a gap in the sync
 
 //! What the server knows about threads: how many replies they have, and which ones came in while
@@ -864,7 +864,7 @@ fn preview(event: &Value) -> String {
         .unwrap_or_default()
 }
 
-// SDK workaround: matrix-sdk (0.21) leaves the edit of a thread's bundled latest reply encrypted
+// SDK workaround (0.21): matrix-sdk leaves the edit of a thread's bundled latest reply encrypted
 pub(crate) async fn decrypt_edit(room: &Room, event: &mut Value) {
     let Some(edit) = event.pointer_mut("/unsigned/m.relations/m.replace") else {
         return;

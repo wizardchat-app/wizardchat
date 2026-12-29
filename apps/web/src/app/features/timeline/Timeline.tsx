@@ -766,7 +766,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
 
   const showsLiveRef = useRef(liveTimelineLinked);
   const firstEventRef = useRef<string | null>(null);
-  // SDK workaround: after a gap in the sync only the newest messages stay, so go back to your place
+  // SDK workaround (0.21): after a gap in the sync only the newest messages stay, so go back to your place
   useLayoutEffect(() => {
     const first = firstEventRef.current;
     firstEventRef.current = events[0]?.id ?? null;

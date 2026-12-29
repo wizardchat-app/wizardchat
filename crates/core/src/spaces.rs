@@ -88,7 +88,7 @@ pub struct SpaceHierarchy {
 const HIERARCHY_PAGE_LIMIT: u32 = 100;
 const HIERARCHY_MAX_PAGES: usize = 50;
 
-// SDK workaround: Synapse omits `num_joined_members` for just-created rooms, which fails ruma's whole response
+// SDK workaround (0.21): Synapse omits `num_joined_members` for just-created rooms, which fails ruma's whole response
 #[derive(Clone, Debug)]
 struct HierarchyRequest(get_hierarchy::v1::Request);
 

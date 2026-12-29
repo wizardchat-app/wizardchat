@@ -32,6 +32,7 @@ const assets = {
   translations: node('packages/i18n/scripts/build.mjs'),
 };
 const types = node('node_modules/typescript/bin/tsc', '--noEmit', '-p', 'apps/web');
+const workarounds = node('scripts/sdk-workarounds.mjs');
 const rustFormat = ['cargo', 'fmt', '--all', '--check'];
 const rustTests = ['cargo', 'test', '-q', '-p', 'wizardchat-core', '-p', 'wizardchat-denoise'];
 
@@ -61,7 +62,7 @@ function changedFiles() {
 function fullPlan() {
   return {
     first: assets,
-    web: { lint: eslint('.'), format: prettier('.'), types },
+    web: { lint: eslint('.'), format: prettier('.'), types, 'SDK workarounds': workarounds },
     rust: {
       'rust format': rustFormat,
       clippy: clippy('--workspace', '--all-targets', '--all-features'),
@@ -93,6 +94,8 @@ function quickPlan() {
   if (any(/^(\.prettierrc|\.prettierignore|package-lock\.json)$/)) plan.web.format = prettier('.');
   else if (present.length) plan.web.format = prettier('--ignore-unknown', ...present);
   if (any(/^(apps\/web|packages)\/|^package-lock\.json$/)) plan.web.types = types;
+  if (any(/^(crates|apps|packages)\/|^scripts\/sdk-workarounds\.mjs$/))
+    plan.web['SDK workarounds'] = workarounds;
 
   const cargo = any(/^(Cargo\.(toml|lock)|rust-toolchain\.toml)$/);
   const crates = cargo || any(/^crates\//);

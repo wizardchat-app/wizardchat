@@ -1,4 +1,4 @@
-// SDK workaround: matrix-sdk (0.21) counts reactions, edits and deletions as reading up to the
+// SDK workaround (0.21): matrix-sdk counts reactions, edits and deletions as reading up to the
 // newest message, and shows receipts in threads that it no longer finds after a restart
 
 //! Who has read a room or thread how far: up to their read receipt or their own latest message.
