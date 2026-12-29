@@ -314,6 +314,7 @@ class CallManager {
     private val reactions = mutableMapOf<String, String>()
     private val raisedHands = mutableSetOf<String>()
     private var watchedScreens = setOf<String>()
+    private val screenSharers = mutableMapOf<String, RemoteParticipant>()
     private val streamWatchers = mutableSetOf<String>()
     private val requestedSubscriptions = java.util.IdentityHashMap<RemoteTrackPublication, Boolean>()
 
@@ -572,6 +573,7 @@ class CallManager {
         reactions.clear()
         raisedHands.clear()
         watchedScreens = emptySet()
+        screenSharers.clear()
         streamWatchers.clear()
         requestedSubscriptions.clear()
         handRaised = false
@@ -1002,6 +1004,19 @@ class CallManager {
         refresh()
     }
 
+    private fun forgetEndedScreens(remotes: Map<String, Pair<RemoteParticipant, LiveKitRoom>>) {
+        val sharing = remotes.mapValues { it.value.first }
+            .filterValues { participant -> participant.trackPublications.values.any { it.source == Track.Source.SCREEN_SHARE } }
+        val inCall = members.mapTo(mutableSetOf()) { it.identity }
+        watchedScreens = watchedScreens.filterTo(mutableSetOf()) { identity ->
+            // After a lost connection it's a new participant, and their stream goes on
+            val ended = identity !in sharing && screenSharers[identity].let { it != null && it === remotes[identity]?.first }
+            identity in inCall && !ended
+        }
+        screenSharers.putAll(sharing)
+        screenSharers.keys.retainAll(inCall)
+    }
+
     private fun applySubscriptions(remotes: Map<String, Pair<RemoteParticipant, LiveKitRoom>>) {
         val seen = mutableSetOf<RemoteTrackPublication>()
         for ((identity, remote) in remotes) {
@@ -1048,6 +1063,7 @@ class CallManager {
         val local = publisher?.localParticipant
         if (local != null && screenSharing && !local.isScreenShareEnabled) screenSharing = false
         if (screenSharing) streamWatchers.retainAll(remotes.keys) else streamWatchers.clear()
+        forgetEndedScreens(remotes)
         applySubscriptions(remotes)
         val list = mutableListOf<CallParticipantInfo>()
         val seen = mutableSetOf<String>()

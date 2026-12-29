@@ -150,6 +150,7 @@ final class CallManager: NSObject, ObservableObject {
     private static let streamWatchTopic = "org.wizardchat.stream-watch"
     private static let senderKey = "sender"
     private var watchedScreens: Set<String> = []
+    private var screenSharers: [String: RemoteParticipant] = [:]
     private var streamWatchers: Set<String> = []
     private var requestedSubscriptions: [ObjectIdentifier: Bool] = [:]
 
@@ -409,6 +410,7 @@ final class CallManager: NSObject, ObservableObject {
         reactions = [:]
         raisedHands = []
         watchedScreens = []
+        screenSharers = [:]
         streamWatchers = []
         requestedSubscriptions = [:]
         handRaised = false
@@ -756,6 +758,19 @@ final class CallManager: NSObject, ObservableObject {
         refresh()
     }
 
+    private func forgetEndedScreens(_ remotes: [String: RemoteParticipant]) {
+        let sharing = remotes.filter { _, participant in
+            participant.videoTracks.contains { $0.source == .screenShareVideo }
+        }
+        let inCall = Set(members.map(\.identity))
+        watchedScreens = watchedScreens.filter { identity in
+            // After a lost connection it's a new participant, and their stream goes on
+            let ended = sharing[identity] == nil && screenSharers[identity].map { $0 === remotes[identity] } == true
+            return inCall.contains(identity) && !ended
+        }
+        screenSharers = screenSharers.merging(sharing) { _, new in new }.filter { inCall.contains($0.key) }
+    }
+
     private func applySubscriptions(_ remotes: [String: RemoteParticipant]) {
         var seen = Set<ObjectIdentifier>()
         for (identity, participant) in remotes {
@@ -800,6 +815,7 @@ final class CallManager: NSObject, ObservableObject {
         let local = publisher?.localParticipant
         if let local, screenSharing, !local.isScreenShareEnabled() { screenSharing = false }
         if screenSharing { streamWatchers.formIntersection(remotes.keys) } else { streamWatchers = [] }
+        forgetEndedScreens(remotes)
         applySubscriptions(remotes)
         var list: [CallParticipantInfo] = []
         var seen = Set<String>()
