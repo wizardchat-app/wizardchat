@@ -71,6 +71,7 @@ class MessageNotifier {
     private var tapped: Tapped? = null
     private val shown = ConcurrentHashMap.newKeySet<String>()
     private val justPosted = mutableMapOf<Pair<String, Int>, Long>()
+    private val justCancelled = mutableMapOf<Pair<String, Int>, Long>()
 
     private data class Arriving(val userId: String?, val roomId: String, val eventId: String)
     private data class Tapped(val roomId: String, val at: Long, val mention: Boolean)
@@ -100,6 +101,7 @@ class MessageNotifier {
     internal fun open(userId: String?, roomId: String, threadId: String?, invite: Boolean, eventId: String?, mention: Boolean) {
         val current = WizardApplication.instance.session.userId
         if (userId != null && userId != current) accountToOpen = userId
+        if (userId != null) synchronized(this) { justPosted.remove("$userId|$roomId" to ROOM_ID) }
         threadToOpen = threadId
         inviteToOpen = invite
         val focus = eventId?.takeIf { mention && threadId == null }
@@ -166,24 +168,31 @@ class MessageNotifier {
     @Synchronized
     private fun cancel(matches: (StatusBarNotification) -> Boolean) {
         val system = context.getSystemService(NotificationManager::class.java) ?: return
-        val (cancelled, kept) = system.activeNotifications.filter { it.tag?.startsWith("summary|") != true }.partition(matches)
+        val now = SystemClock.elapsedRealtime()
+        justPosted.values.removeAll { now - it > SETTLE_MS }
+        justCancelled.values.removeAll { now - it > SETTLE_MS }
+        val (summaries, messages) = system.activeNotifications.partition { it.tag?.startsWith("summary|") == true }
+        val (cancelled, kept) = messages.filter { it.tag != null }.partition(matches)
         cancelled.forEach {
             manager.cancel(it.tag, it.id)
             justPosted.remove(it.tag to it.id)
+            justCancelled[it.tag to it.id] = now
         }
-        justPosted.values.removeAll { SystemClock.elapsedRealtime() - it > POST_SETTLE_MS }
-        val keptTags = kept.mapNotNull { it.tag } + justPosted.keys.map { it.first }
-        cancelled.mapNotNull { it.tag?.substringBefore('|') }.distinct().forEach { userId ->
+        val keptTags = (kept.map { it.tag to it.id } - justCancelled.keys + justPosted.keys).map { it.first }
+        // Not only after cancelling: a tapped or expired message is removed by the system, which can leave the summary
+        val userIds = summaries.map { it.tag.substringAfter('|') } + cancelled.map { it.tag.substringBefore('|') }
+        userIds.distinct().forEach { userId ->
             if (keptTags.none { it.startsWith("$userId|") }) manager.cancel("summary|$userId", SUMMARY_ID)
         }
     }
 
-    // Android lists posted notifications with a delay, and cancelling the summary takes all of its group with it
+    // Android lists posted and cancelled notifications with a delay, and cancelling the summary takes all of its group with it
     @Synchronized
     private fun deliver(userId: String, tag: String, id: Int, notification: android.app.Notification) {
         try {
             manager.notify(tag, id, notification)
             justPosted[tag to id] = SystemClock.elapsedRealtime()
+            justCancelled.remove(tag to id)
             showSummary(userId)
         } catch (_: SecurityException) {
         }
@@ -583,7 +592,7 @@ class MessageNotifier {
         internal const val EXTRA_EVENT = "org.wizardchat.eventId"
         internal const val EXTRA_MENTION = "mention"
         private const val MAX_SHOWN = 500
-        private const val POST_SETTLE_MS = 2_000L
+        private const val SETTLE_MS = 2_000L
         private const val ROOM_ID = 1
         private const val SUMMARY_ID = 0
     }
