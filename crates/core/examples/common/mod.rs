@@ -1,5 +1,6 @@
 //! Shared by the examples: throwaway accounts and stores, so they only need a local homeserver
-//! with open registration (`WZ_SERVER`, default http://localhost:8008).
+//! with open registration (`WZ_SERVER`, default http://localhost:8008) or a registration token
+//! (`WZ_REGISTRATION_TOKEN`).
 
 #![allow(dead_code)]
 
@@ -61,7 +62,7 @@ pub async fn register_in(
         &account.username,
         &account.password,
         &format!("{example} test {device}"),
-        None,
+        std::env::var("WZ_REGISTRATION_TOKEN").ok().as_deref(),
         store,
     )
     .await?;

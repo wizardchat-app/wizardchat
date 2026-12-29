@@ -1,7 +1,8 @@
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     future::IntoFuture,
     sync::{Arc, Mutex},
+    time::Duration,
 };
 
 use futures_util::{stream, Stream, StreamExt};
@@ -11,14 +12,16 @@ use matrix_sdk::{
         api::client::{
             membership::joined_rooms::v3::Request as JoinedRoomsRequest,
             state::get_state_event_for_key::v3::{Request as StateEventRequest, StateEventFormat},
+            sync::sync_events::msc4186,
         },
         events::{AnySyncStateEvent, StateEventType},
         serde::Raw,
-        OwnedRoomId, RoomId,
+        uint, OwnedRoomId, RoomId,
     },
     Room, RoomState,
 };
 use matrix_sdk_base::{RawStateEventWithKeys, RoomInfoNotableUpdateReasons};
+use matrix_sdk_ui::room_list_service::{self, RoomList, RoomListLoadingState, RoomListService};
 use serde::{Deserialize, Serialize};
 use tokio::sync::broadcast::error::RecvError;
 
@@ -57,9 +60,17 @@ impl JoinedHere {
 
 type Rooms = HashMap<OwnedRoomId, JoinedHere>;
 
-pub(crate) struct JoinedElsewhere {
+struct JoinedElsewhere {
     room: Room,
+    shown_as: RoomState,
     state: Vec<Raw<AnySyncStateEvent>>,
+}
+
+/// Rooms whose membership the sync got wrong, with the state they were wrongly shown in
+#[derive(Default)]
+pub(crate) struct ChangedElsewhere {
+    left: Vec<(Room, RoomState)>,
+    joined: Vec<JoinedElsewhere>,
 }
 
 /// Rooms known to be joined whose `m.room.create` hasn't synced yet. A remote join with partial
@@ -199,48 +210,181 @@ impl WizardClient {
         }
     }
 
-    pub(crate) fn joins_elsewhere(&self) -> impl Stream<Item = Vec<JoinedElsewhere>> + '_ {
+    // SDK workaround (0.21): it only believes the sync, which can miss joins and leaves elsewhere
+    /// Rooms joined or left on another device that the sync didn't tell about. Synapse skips rooms
+    /// left during a break and can send joined ones without their state. Continuwuity never tells
+    /// sliding sync about left rooms, nor that a known room is joined now: the room count drops, or
+    /// the room gets an update.
+    pub(crate) fn memberships_elsewhere(
+        &self,
+        service: &RoomListService,
+        list: &RoomList,
+    ) -> impl Stream<Item = ChangedElsewhere> + '_ {
+        use room_list_service::State;
+        enum Hint {
+            Sync(State),
+            Count(Option<u32>),
+            Room,
+        }
+        let states = service.state();
+        let states = stream::iter([states.get()]).chain(states).map(Hint::Sync);
+        let counts = list.loading_state().map(|state| {
+            Hint::Count(match state {
+                RoomListLoadingState::Loaded {
+                    maximum_number_of_rooms,
+                } => maximum_number_of_rooms,
+                RoomListLoadingState::NotLoaded => None,
+            })
+        });
+        let hints = stream::select(
+            stream::select(states, counts),
+            self.unexpected_room_updates().map(|()| Hint::Room),
+        )
+        .ready_chunks(64);
+        stream::unfold(
+            (Box::pin(hints), true, None),
+            move |(mut hints, mut behind, mut count)| async move {
+                loop {
+                    let mut check = false;
+                    for hint in hints.next().await? {
+                        match hint {
+                            Hint::Sync(state) => {
+                                behind |= state != State::Running;
+                                check |= behind
+                                    && matches!(
+                                        state,
+                                        State::SettingUp | State::Recovering | State::Running
+                                    );
+                            }
+                            Hint::Count(new) => {
+                                check |= new.is_some() && count.is_some() && new != count;
+                                count = new;
+                            }
+                            Hint::Room => check = true,
+                        }
+                    }
+                    if !check {
+                        continue;
+                    }
+                    match self.changed_elsewhere(count).await {
+                        Ok(changed) => return Some((changed, (hints, false, count))),
+                        Err(e) => {
+                            tracing::warn!("Couldn't check for missed joins and leaves: {e}");
+                            behind = true;
+                        }
+                    }
+                }
+            },
+        )
+    }
+
+    /// Rooms that got something new but aren't joined as far as we know, or lack their state
+    fn unexpected_room_updates(&self) -> impl Stream<Item = ()> + '_ {
         let changes = self.sdk().room_info_notable_update_receiver();
         stream::unfold(changes, move |mut changes| async move {
             loop {
-                let candidates = match changes.recv().await {
-                    Ok(update) => self.sdk().get_room(&update.room_id).into_iter().collect(),
-                    Err(RecvError::Lagged(_)) => self.sdk().joined_rooms(),
+                let update = match changes.recv().await {
+                    Ok(update) => update,
+                    Err(RecvError::Lagged(_)) => return Some(((), changes)),
                     Err(RecvError::Closed) => return None,
                 };
-                let mut stateless: Vec<Room> = candidates
-                    .into_iter()
-                    .filter(|room| {
-                        room.state() == RoomState::Joined && room.create_content().is_none()
-                    })
-                    .collect();
-                if stateless.is_empty() {
+                let Some(room) = self.sdk().get_room(&update.room_id) else {
                     continue;
-                }
-                let known = self.joined_here_filter().await;
-                stateless.retain(|room| !known(room.room_id()));
-                if stateless.is_empty() {
-                    continue;
-                }
-                match self.sdk().send(JoinedRoomsRequest::new()).await {
-                    Ok(response) => {
-                        stateless.retain(|room| {
-                            response.joined_rooms.iter().any(|id| id == room.room_id())
-                        });
-                        if !stateless.is_empty() {
-                            return Some((self.load_missing_state(stateless).await, changes));
-                        }
-                    }
-                    Err(e) => tracing::warn!("Couldn't check a room without state: {e}"),
+                };
+                let unexpected = if room.state() == RoomState::Joined {
+                    room.create_content().is_none()
+                        && !self.joined_here_filter().await(room.room_id())
+                } else {
+                    let reasons = update.reasons;
+                    reasons.intersects(
+                        RoomInfoNotableUpdateReasons::RECENCY_STAMP
+                            | RoomInfoNotableUpdateReasons::NONE,
+                    ) && !reasons.contains(RoomInfoNotableUpdateReasons::MEMBERSHIP)
+                };
+                if unexpected {
+                    return Some(((), changes));
                 }
             }
         })
     }
 
+    async fn changed_elsewhere(&self, count: Option<u32>) -> Result<ChangedElsewhere> {
+        let rooms: Vec<(Room, RoomState)> = self
+            .sdk()
+            .rooms()
+            .into_iter()
+            .map(|room| {
+                let state = room.state();
+                (room, state)
+            })
+            .collect();
+        let joined: HashSet<OwnedRoomId> = self
+            .sdk()
+            .send(JoinedRoomsRequest::new())
+            .await?
+            .joined_rooms
+            .into_iter()
+            .collect();
+        let mut left = Vec::new();
+        let mut missed = Vec::new();
+        let mut invites = Vec::new();
+        for (room, state) in rooms {
+            match (state, joined.contains(room.room_id())) {
+                (RoomState::Joined, false) => left.push((room, state)),
+                (RoomState::Joined, true) if room.create_content().is_some() => {}
+                (_, true) => missed.push((room, state)),
+                (RoomState::Invited, false) => invites.push((room, state)),
+                _ => {}
+            }
+        }
+        let expected = joined.len() + invites.len();
+        if !invites.is_empty() && count.is_none_or(|count| (count as usize) < expected) {
+            match self.open_invites().await {
+                Ok(open) => left.extend(
+                    invites
+                        .into_iter()
+                        .filter(|(room, _)| !open.contains(room.room_id())),
+                ),
+                Err(e) => tracing::warn!("Couldn't check for invites answered elsewhere: {e}"),
+            }
+        }
+        Ok(ChangedElsewhere {
+            left,
+            joined: self.load_missing_state(missed).await,
+        })
+    }
+
+    async fn open_invites(&self) -> Result<HashSet<OwnedRoomId>> {
+        let mut list = msc4186::request::List::default();
+        list.ranges = vec![(uint!(0), uint!(999))];
+        let mut filters = msc4186::request::ListFilters::default();
+        filters.is_invite = Some(true);
+        list.filters = Some(filters);
+        let mut request = msc4186::Request::new();
+        request.conn_id = Some("invites".to_owned());
+        request.timeout = Some(Duration::ZERO);
+        request.lists.insert("invites".to_owned(), list);
+        Ok(self.sdk().send(request).await?.rooms.into_keys().collect())
+    }
+
+    pub(crate) async fn apply_elsewhere(&self, changed: ChangedElsewhere) {
+        for (room, shown_as) in changed.left {
+            if room.state() != shown_as {
+                continue;
+            }
+            if let Err(e) = self.mark_left(&room).await {
+                tracing::warn!("Couldn't mark {} as left: {e}", room.room_id());
+            }
+        }
+        for joined in changed.joined {
+            self.show_joined_elsewhere(joined).await;
+        }
+    }
+
     /// Skips rooms whose encryption is unknown: messages there could be sent in plain text
-    pub(crate) async fn load_missing_state(&self, rooms: Vec<Room>) -> Vec<JoinedElsewhere> {
+    async fn load_missing_state(&self, rooms: Vec<(Room, RoomState)>) -> Vec<JoinedElsewhere> {
         stream::iter(rooms)
-            .map(|room| async move {
+            .map(|(room, shown_as)| async move {
                 let load = |event_type: StateEventType| {
                     let mut request = StateEventRequest::new(
                         room.room_id().to_owned(),
@@ -273,7 +417,11 @@ impl WizardClient {
                     .flatten()
                     .map(|response| Raw::from_json(response.event_or_content))
                     .collect();
-                Some(JoinedElsewhere { room, state })
+                Some(JoinedElsewhere {
+                    room,
+                    shown_as,
+                    state,
+                })
             })
             .buffer_unordered(4)
             .filter_map(|joined| async { joined })
@@ -281,13 +429,22 @@ impl WizardClient {
             .await
     }
 
-    pub(crate) async fn show_joined_elsewhere(&self, joined: JoinedElsewhere) {
-        let JoinedElsewhere { room, state } = joined;
-        if room.state() != RoomState::Joined || room.create_content().is_some() {
+    async fn show_joined_elsewhere(&self, joined: JoinedElsewhere) {
+        let JoinedElsewhere {
+            room,
+            shown_as,
+            state,
+        } = joined;
+        let complete = shown_as == RoomState::Joined && room.create_content().is_some();
+        if room.state() != shown_as || complete {
             return;
         }
         let saved = room
             .update_and_save_room_info(|mut info| {
+                info.mark_as_joined();
+                if shown_as != RoomState::Joined {
+                    info.mark_members_missing();
+                }
                 for mut event in state
                     .into_iter()
                     .filter_map(RawStateEventWithKeys::try_from_raw_state_event)
