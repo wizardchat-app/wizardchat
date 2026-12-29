@@ -58,6 +58,8 @@ open a merge request.
 - **You own what you submit.** Understand it, be able to explain it, and make sure it works.
 - **The same bar applies to everyone.** Every contribution goes through the same review and checks. Merge requests that
   dont show minimal effort, like code that doesnt build or doesnt do what it says, will be closed.
+- **No issues or merge requests opened by AI.** Tools and agents may not open or comment on them on their own. Do it
+  yourself, after checking the work.
 - **Write descriptions yourself.** Keep issues and merge requests short and in your own words. We dont have the time
   to read generated essays.
 
