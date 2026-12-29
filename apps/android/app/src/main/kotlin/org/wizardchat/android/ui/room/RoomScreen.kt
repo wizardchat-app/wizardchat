@@ -161,6 +161,7 @@ import org.wizardchat.android.matrix.MessageMention
 import org.wizardchat.android.matrix.MessageNotifier
 import org.wizardchat.android.matrix.PacksStore
 import org.wizardchat.android.matrix.RecentEmoji
+import org.wizardchat.android.matrix.RoomMention
 import org.wizardchat.android.matrix.TimelineModel
 import org.wizardchat.android.matrix.displayName
 import org.wizardchat.android.matrix.canSendEvent
@@ -2161,7 +2162,9 @@ private fun TextLayoutResult.linkAt(position: Offset, text: AnnotatedString): Li
 
 /** Styled runs as one annotated string: bold, italic, strikethrough, code, links, mention pills and hidden spoilers */
 private fun richText(spans: List<RichSpan>, style: RichStyle): AnnotatedString = buildAnnotatedString {
+    val plain = mutableListOf<IntRange>()
     for (span in spans) {
+        val start = length
         val decorations = listOfNotNull(
             if (span.strike) TextDecoration.LineThrough else null,
             if (span.underline) TextDecoration.Underline else null,
@@ -2219,6 +2222,12 @@ private fun richText(spans: List<RichSpan>, style: RichStyle): AnnotatedString =
                 pop()
             }
             else -> withStyle(spanStyle) { append(MessageText.attributed(span.text, style.prettifyLinks, style.linkColor, onRoomLink = style.onRoomLink)) }
+        }
+        if (!hidden && !span.code && mention == null && link == null) plain += start until length
+    }
+    for (range in RoomMention.ranges(toAnnotatedString().text)) {
+        if (plain.any { range.first in it && range.last in it }) {
+            addStyle(style.mentionColors.pill(isOwn = true), range.first, range.last + 1)
         }
     }
 }
