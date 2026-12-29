@@ -20,11 +20,12 @@ import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
-import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.magnifier
 import androidx.compose.ui.input.pointer.PointerEventPass
+import kotlin.math.abs
+import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.pointerInput
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.first
@@ -1199,12 +1200,13 @@ private fun Modifier.slidesCursor(
             }
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
-                val start = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ -> change.consume() }
-                    ?: return@awaitEachGesture
+                val start = awaitSlide(down, scrolls = scroll.maxValue > 0) ?: return@awaitEachGesture
                 try {
                     moveTo(start.position)
-                    horizontalDrag(start.id) { change ->
+                    while (true) {
+                        val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == start.id } ?: break
                         change.consume()
+                        if (!change.pressed) break
                         moveTo(change.position)
                     }
                 } finally {
@@ -1213,6 +1215,22 @@ private fun Modifier.slidesCursor(
             }
         }
 }
+
+private suspend fun AwaitPointerEventScope.awaitSlide(down: PointerInputChange, scrolls: Boolean): PointerInputChange? =
+    withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+        while (true) {
+            val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
+            if (change == null || !change.pressed || change.isConsumed) break
+            val moved = change.position - down.position
+            val vertical = abs(moved.y) > viewConfiguration.touchSlop
+            if (vertical && scrolls) break
+            if (vertical || abs(moved.x) > viewConfiguration.touchSlop) {
+                change.consume()
+                return@withTimeoutOrNull change
+            }
+        }
+        null
+    }
 
 /** Custom emoji are typed as `:shortcode:` but shown as one character */
 private fun typedOffset(text: CharSequence, emotes: Map<String, PackImage>, shown: Int): Int {
