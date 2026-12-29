@@ -36,6 +36,9 @@ final class CallKitController: NSObject {
     }
 
     func reportIncoming(_ id: UUID, caller: String, video: Bool) async -> Bool {
+        #if targetEnvironment(simulator)
+        return false
+        #else
         let update = CXCallUpdate()
         update.remoteHandle = CXHandle(type: .generic, value: caller)
         update.localizedCallerName = caller
@@ -50,6 +53,7 @@ final class CallKitController: NSObject {
         } catch {
             return false
         }
+        #endif
     }
 
     func reportEndedRing(caller: String, video: Bool, reason: CXCallEndedReason) async {
@@ -58,6 +62,10 @@ final class CallKitController: NSObject {
     }
 
     func start(_ id: UUID, name: String, video: Bool) {
+        // The simulator ends every CallKit call right after it starts
+        #if targetEnvironment(simulator)
+        Self.configureAudioSession()
+        #else
         let action = CXStartCallAction(call: id, handle: CXHandle(type: .generic, value: name))
         action.isVideo = video
         action.contactIdentifier = name
@@ -67,6 +75,7 @@ final class CallKitController: NSObject {
             Runtime.log("calls", "CallKit refused to start a call: \(error)", warning: true)
             Task { @MainActor in self?.releaseAudio(for: id) }
         }
+        #endif
     }
 
     func update(_ id: UUID, name: String, video: Bool) {
