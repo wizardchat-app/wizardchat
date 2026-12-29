@@ -27,6 +27,7 @@ mod encryption;
 mod error;
 mod extras;
 mod features;
+mod forum;
 mod image_groups;
 mod joining;
 mod link_label;

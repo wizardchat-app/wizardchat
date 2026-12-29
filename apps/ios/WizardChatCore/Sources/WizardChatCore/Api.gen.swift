@@ -378,6 +378,8 @@ public struct CreateRoomOptions: Codable, Hashable, Sendable {
     public var isSpace: Bool?
     /// A room that is a call: joining it joins the call (MSC3417)
     public var isVoice: Bool?
+    /// A room of posts, each with its own thread
+    public var isForum: Bool?
     /// Adds the new room to this space
     public var parentSpaceId: String?
     public var invite: [String]?
@@ -397,13 +399,14 @@ public struct CreateRoomOptions: Codable, Hashable, Sendable {
     /// Extra state at creation: `{ type, state_key, content }`
     public var initialState: [JSONValue]?
 
-    public init(name: String? = nil, topic: String? = nil, isPublic: Bool? = nil, alias: String? = nil, isSpace: Bool? = nil, isVoice: Bool? = nil, parentSpaceId: String? = nil, invite: [String]? = nil, encrypted: Bool? = nil, federate: Bool? = nil, access: String? = nil, founders: [String]? = nil, roomVersion: String? = nil, powerLevels: JSONValue? = nil, initialState: [JSONValue]? = nil) {
+    public init(name: String? = nil, topic: String? = nil, isPublic: Bool? = nil, alias: String? = nil, isSpace: Bool? = nil, isVoice: Bool? = nil, isForum: Bool? = nil, parentSpaceId: String? = nil, invite: [String]? = nil, encrypted: Bool? = nil, federate: Bool? = nil, access: String? = nil, founders: [String]? = nil, roomVersion: String? = nil, powerLevels: JSONValue? = nil, initialState: [JSONValue]? = nil) {
         self.name = name
         self.topic = topic
         self.isPublic = isPublic
         self.alias = alias
         self.isSpace = isSpace
         self.isVoice = isVoice
+        self.isForum = isForum
         self.parentSpaceId = parentSpaceId
         self.invite = invite
         self.encrypted = encrypted
@@ -2492,6 +2495,8 @@ public struct RoomSummary: Codable, Hashable, Sendable {
     public var unreadNotifications: Int
     public var markedUnread: Bool
     public var isVoice: Bool
+    /// Every message is a post with its own thread
+    public var isForum: Bool
     public var isLowPriority: Bool
     /// Replaced by a newer room (upgraded)
     public var isTombstoned: Bool
@@ -2525,7 +2530,7 @@ public struct RoomSummary: Codable, Hashable, Sendable {
     public var isEmpty: Bool
     public var canSendMessages: Bool
 
-    public init(id: String, name: String? = nil, avatarUrl: String? = nil, isDirect: Bool, isInvite: Bool, isFavourite: Bool, unreadMessages: Int, unreadMentions: Int, unreadThreads: Int, unreadNotifications: Int, markedUnread: Bool, isVoice: Bool, isLowPriority: Bool, isTombstoned: Bool, isEncrypted: Bool, dmUserId: String? = nil, topic: String? = nil, canonicalAlias: String? = nil, memberCount: Int, notificationMode: NotificationMode? = nil, callParticipants: [String], inCall: Bool, inCallElsewhere: Bool, lastActivity: Int? = nil, latestEventTs: Int? = nil, isSpace: Bool, isKnocked: Bool, dmUserName: String? = nil, dmUserAvatar: String? = nil, lastMessage: LastMessage? = nil, isEmpty: Bool, canSendMessages: Bool) {
+    public init(id: String, name: String? = nil, avatarUrl: String? = nil, isDirect: Bool, isInvite: Bool, isFavourite: Bool, unreadMessages: Int, unreadMentions: Int, unreadThreads: Int, unreadNotifications: Int, markedUnread: Bool, isVoice: Bool, isForum: Bool, isLowPriority: Bool, isTombstoned: Bool, isEncrypted: Bool, dmUserId: String? = nil, topic: String? = nil, canonicalAlias: String? = nil, memberCount: Int, notificationMode: NotificationMode? = nil, callParticipants: [String], inCall: Bool, inCallElsewhere: Bool, lastActivity: Int? = nil, latestEventTs: Int? = nil, isSpace: Bool, isKnocked: Bool, dmUserName: String? = nil, dmUserAvatar: String? = nil, lastMessage: LastMessage? = nil, isEmpty: Bool, canSendMessages: Bool) {
         self.id = id
         self.name = name
         self.avatarUrl = avatarUrl
@@ -2538,6 +2543,7 @@ public struct RoomSummary: Codable, Hashable, Sendable {
         self.unreadNotifications = unreadNotifications
         self.markedUnread = markedUnread
         self.isVoice = isVoice
+        self.isForum = isForum
         self.isLowPriority = isLowPriority
         self.isTombstoned = isTombstoned
         self.isEncrypted = isEncrypted
@@ -3177,7 +3183,7 @@ public struct ThreadInfo: Codable, Hashable, Sendable {
     public var sender: String
     public var persona: PersonaView?
     public var body: String
-    /// The first line of `body`, without Markdown
+    /// A forum post's title, or the first line of `body`, without Markdown
     public var title: String
     /// The rest of `body` on one line
     public var preview: String
@@ -5077,6 +5083,21 @@ public final class WizardClient: Remote, @unchecked Sendable {
     /// The room's threads; `mine` only those the user took part in.
     public func threads(roomId: String, mine: Bool, from: String? = nil) async throws -> ThreadPage {
         try await call("WizardClient.threads", [.value(roomId), .value(mine), .value(from)])
+    }
+
+    /// A forum room's posts, with and without replies. A later page can repeat a post.
+    public func forumPosts(roomId: String, from: String? = nil) async throws -> ThreadPage {
+        try await call("WizardClient.forumPosts", [.value(roomId), .value(from)])
+    }
+
+    /// Starts a post in a forum room; `body` is Markdown. Returns its event ID.
+    public func sendPost(roomId: String, title: String, body: String) async throws -> String {
+        try await call("WizardClient.sendPost", [.value(roomId), .value(title), .value(body)])
+    }
+
+    /// The post an event belongs to: the event itself, or the start of its thread.
+    public func postOf(roomId: String, eventId: String) async throws -> String {
+        try await call("WizardClient.postOf", [.value(roomId), .value(eventId)])
     }
 
     /// A message's reactions from the server, most used first, for messages outside a timeline.

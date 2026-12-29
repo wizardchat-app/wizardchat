@@ -27,6 +27,7 @@ Notification settings (all messages, mentions only, mute, keywords) decide only 
 - Reading the room sends a main-timeline receipt and leaves threads unread; reading a thread sends only that thread's receipt.
 - A room or thread counts as read only while its newest message is on screen: scrolled to the end, with the app focused and nothing covering it. In a room, the first message that arrives while you're not reading gets the "new messages" line.
 - A thread shows only people who read that thread or wrote in it. Reading the room, reacting, editing or deleting doesn't count.
+- Forum rooms (web): a thread's first message is a main-timeline message, so seeing the list reads the room; replies are thread replies. Threads that are new since the last visit and threads with unread replies get the accent dot on their card.
 - "Mark as read" (room menu, swipe, space menu, inbox) reads the room and all its threads. It is offered whenever the room or a thread you're part of is unread.
 - The accent dot never depends on notification settings: it comes from unread main-timeline messages, mentions or the marked-unread flag, not from the notification count.
 

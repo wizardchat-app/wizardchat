@@ -3,6 +3,7 @@
 use std::time::Duration;
 
 use matrix_sdk::{
+    deserialized_responses::TimelineEvent,
     room::{IncludeRelations, ListThreadsOptions, RelationsOptions},
     ruma::{
         api::client::threads::get_threads::v1::IncludeThreads, events::relation::RelationType,
@@ -13,6 +14,7 @@ use matrix_sdk::{
 use serde::Serialize;
 use serde_json::{json, Value};
 
+use crate::forum::title_and_preview;
 use crate::server_threads::{current_version, decrypt_edit};
 use crate::thread_title::thread_title;
 use crate::{Error, Reaction, Result, WizardClient};
@@ -43,7 +45,7 @@ pub struct ThreadInfo {
     pub sender: String,
     pub persona: Option<crate::PersonaView>,
     pub body: String,
-    /// The first line of `body`, without Markdown
+    /// A forum post's title, or the first line of `body`, without Markdown
     pub title: String,
     /// The rest of `body` on one line
     pub preview: String,
@@ -154,6 +156,64 @@ fn text(value: &Value, pointer: &str) -> Option<String> {
         .map(ToOwned::to_owned)
 }
 
+pub(crate) async fn thread_roots(room: &Room, events: &[TimelineEvent]) -> Vec<Value> {
+    let mut roots: Vec<Value> = events
+        .iter()
+        .filter_map(|event| event.raw().deserialize_as_unchecked().ok())
+        .collect();
+    for root in &mut roots {
+        if let Some(latest) = root.pointer_mut("/unsigned/m.relations/m.thread/latest_event") {
+            decrypt_edit(room, latest).await;
+        }
+    }
+    roots
+}
+
+pub(crate) fn thread_info(root: &Value, own: &str) -> Option<ThreadInfo> {
+    let summary = root.pointer("/unsigned/m.relations/m.thread");
+    let latest = summary
+        .and_then(|s| s.get("latest_event"))
+        .map(current_version);
+    let latest = latest.as_deref();
+    let sender = text(root, "/sender")?;
+    let shown = current_version(root);
+    let body = crate::persona::authored_body(&shown).unwrap_or_default();
+    let (title, preview) = title_and_preview(shown.get("content"), &body);
+    let latest_body = latest.and_then(crate::persona::authored_body);
+    Some(ThreadInfo {
+        root_event_id: text(root, "/event_id")?,
+        participated: sender == own
+            || summary
+                .and_then(|s| s.get("current_user_participated"))
+                .and_then(Value::as_bool)
+                .unwrap_or(false),
+        sender,
+        persona: crate::persona::persona_in(shown.get("content")),
+        body,
+        title,
+        preview,
+        deleted: root.pointer("/unsigned/redacted_because").is_some(),
+        timestamp: root
+            .get("origin_server_ts")
+            .and_then(Value::as_u64)
+            .unwrap_or_default(),
+        replies: summary
+            .and_then(|s| s.get("count"))
+            .and_then(Value::as_u64)
+            .unwrap_or_default(),
+        latest_sender: latest.and_then(|l| text(l, "/sender")),
+        latest_persona: latest.and_then(|l| crate::persona::persona_in(l.get("content"))),
+        latest_title: latest_body
+            .as_deref()
+            .map(|body| thread_title(body).0)
+            .filter(|title| !title.is_empty()),
+        latest_body,
+        latest_timestamp: latest
+            .and_then(|l| l.get("origin_server_ts"))
+            .and_then(Value::as_u64),
+    })
+}
+
 impl WizardClient {
     /// A preview of a link, if the server can make one.
     pub async fn url_preview(&self, url: &str) -> Result<Option<UrlPreview>> {
@@ -218,63 +278,10 @@ impl WizardClient {
             limit: Some(30u32.into()),
         };
         let page = room.list_threads(options).await?;
-        let mut roots: Vec<Value> = page
-            .chunk
-            .iter()
-            .filter_map(|event| event.raw().deserialize_as_unchecked().ok())
-            .collect();
-        for root in &mut roots {
-            if let Some(latest) = root.pointer_mut("/unsigned/m.relations/m.thread/latest_event") {
-                decrypt_edit(&room, latest).await;
-            }
-        }
+        let roots = thread_roots(&room, &page.chunk).await;
         let threads = roots
             .iter()
-            .filter_map(|root| {
-                let summary = root.pointer("/unsigned/m.relations/m.thread");
-                let latest = summary
-                    .and_then(|s| s.get("latest_event"))
-                    .map(current_version);
-                let latest = latest.as_deref();
-                let sender = text(root, "/sender")?;
-                let shown = current_version(root);
-                let body = crate::persona::authored_body(&shown).unwrap_or_default();
-                let (title, preview) = thread_title(&body);
-                let latest_body = latest.and_then(crate::persona::authored_body);
-                Some(ThreadInfo {
-                    root_event_id: text(root, "/event_id")?,
-                    participated: sender == own
-                        || summary
-                            .and_then(|s| s.get("current_user_participated"))
-                            .and_then(Value::as_bool)
-                            .unwrap_or(false),
-                    sender,
-                    persona: crate::persona::persona_in(shown.get("content")),
-                    body,
-                    title,
-                    preview,
-                    deleted: root.pointer("/unsigned/redacted_because").is_some(),
-                    timestamp: root
-                        .get("origin_server_ts")
-                        .and_then(Value::as_u64)
-                        .unwrap_or_default(),
-                    replies: summary
-                        .and_then(|s| s.get("count"))
-                        .and_then(Value::as_u64)
-                        .unwrap_or_default(),
-                    latest_sender: latest.and_then(|l| text(l, "/sender")),
-                    latest_persona: latest
-                        .and_then(|l| crate::persona::persona_in(l.get("content"))),
-                    latest_title: latest_body
-                        .as_deref()
-                        .map(|body| thread_title(body).0)
-                        .filter(|title| !title.is_empty()),
-                    latest_body,
-                    latest_timestamp: latest
-                        .and_then(|l| l.get("origin_server_ts"))
-                        .and_then(Value::as_u64),
-                })
-            })
+            .filter_map(|root| thread_info(root, &own))
             .collect();
         Ok(ThreadPage {
             threads,

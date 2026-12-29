@@ -198,6 +198,10 @@ export type CreateRoomOptions = {
    */
   isVoice?: boolean;
   /**
+   * A room of posts, each with its own thread
+   */
+  isForum?: boolean;
+  /**
    * Adds the new room to this space
    */
   parentSpaceId?: string | null;
@@ -1229,6 +1233,10 @@ export type RoomSummary = {
   unreadNotifications: number;
   markedUnread: boolean;
   isVoice: boolean;
+  /**
+   * Every message is a post with its own thread
+   */
+  isForum: boolean;
   isLowPriority: boolean;
   /**
    * Replaced by a newer room (upgraded)
@@ -1704,7 +1712,7 @@ export type ThreadInfo = {
   persona: PersonaView | null;
   body: string;
   /**
-   * The first line of `body`, without Markdown
+   * A forum post's title, or the first line of `body`, without Markdown
    */
   title: string;
   /**
@@ -3574,6 +3582,21 @@ export class WizardClient extends Remote {
   /** The room's threads; `mine` only those the user took part in. */
   threads(roomId: string, mine: boolean, from?: string | null): Promise<ThreadPage> {
     return runtime.call('WizardClient.threads', this, [roomId, mine, from]) as Promise<ThreadPage>;
+  }
+
+  /** A forum room's posts, with and without replies. A later page can repeat a post. */
+  forumPosts(roomId: string, from?: string | null): Promise<ThreadPage> {
+    return runtime.call('WizardClient.forumPosts', this, [roomId, from]) as Promise<ThreadPage>;
+  }
+
+  /** Starts a post in a forum room; `body` is Markdown. Returns its event ID. */
+  sendPost(roomId: string, title: string, body: string): Promise<string> {
+    return runtime.call('WizardClient.sendPost', this, [roomId, title, body]) as Promise<string>;
+  }
+
+  /** The post an event belongs to: the event itself, or the start of its thread. */
+  postOf(roomId: string, eventId: string): Promise<string> {
+    return runtime.call('WizardClient.postOf', this, [roomId, eventId]) as Promise<string>;
   }
 
   /** A message's reactions from the server, most used first, for messages outside a timeline. */

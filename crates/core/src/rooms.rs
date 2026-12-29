@@ -58,6 +58,8 @@ pub struct RoomSummary {
     pub unread_notifications: u64,
     pub marked_unread: bool,
     pub is_voice: bool,
+    /// Every message is a post with its own thread
+    pub is_forum: bool,
     pub is_low_priority: bool,
     /// Replaced by a newer room (upgraded)
     pub is_tombstoned: bool,
@@ -210,6 +212,7 @@ impl RoomSummary {
             is_voice: room
                 .room_type()
                 .is_some_and(|t| t.to_string() == crate::calls::VOICE_ROOM_TYPE),
+            is_forum: crate::forum::is_forum(room),
             call_participants: extras
                 .map(|e| e.call.participants.clone())
                 .unwrap_or_default(),
@@ -277,6 +280,9 @@ pub struct CreateRoomOptions {
     /// A room that is a call: joining it joins the call (MSC3417)
     #[cfg_attr(feature = "typegen", specta(optional))]
     pub is_voice: bool,
+    /// A room of posts, each with its own thread
+    #[cfg_attr(feature = "typegen", specta(optional))]
+    pub is_forum: bool,
     /// Adds the new room to this space
     #[cfg_attr(feature = "typegen", specta(optional))]
     pub parent_space_id: Option<String>,
@@ -994,11 +1000,16 @@ impl WizardClient {
                 .initial_state
                 .push(InitialStateEvent::new(parent.clone(), link).to_raw_any());
         }
-        if options.is_space
-            || options.is_voice
-            || options.federate == Some(false)
-            || !options.founders.is_empty()
-        {
+        let room_type = if options.is_space {
+            Some(RoomType::Space)
+        } else if options.is_voice {
+            Some(RoomType::from(crate::calls::VOICE_ROOM_TYPE))
+        } else if options.is_forum {
+            Some(RoomType::from(crate::forum::FORUM_ROOM_TYPE))
+        } else {
+            None
+        };
+        if room_type.is_some() || options.federate == Some(false) || !options.founders.is_empty() {
             let mut creation = CreationContent::new();
             creation.federate = options.federate != Some(false);
             if !options.founders.is_empty() {
@@ -1008,13 +1019,7 @@ impl WizardClient {
                     .map(|id| parse_user_id(id).map(ToOwned::to_owned))
                     .collect::<Result<_>>()?;
             }
-            if options.is_space || options.is_voice {
-                creation.room_type = Some(if options.is_space {
-                    RoomType::Space
-                } else {
-                    RoomType::from(crate::calls::VOICE_ROOM_TYPE)
-                });
-            }
+            creation.room_type = room_type;
             request.creation_content =
                 Some(Raw::new(&creation).map_err(|e| Error::Sdk(e.to_string()))?);
         }

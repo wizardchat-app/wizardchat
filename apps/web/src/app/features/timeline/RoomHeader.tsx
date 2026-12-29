@@ -3,8 +3,6 @@ import type { WizardClient as MatrixClient } from '@wizardchat/core';
 import {
   PushPinIcon,
   PhoneIcon,
-  HashStraightIcon,
-  SpeakerHighIcon,
   UsersIcon,
   ClockCounterClockwiseIcon,
   PuzzlePieceIcon,
@@ -15,6 +13,7 @@ import {
 } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
+import { RoomTypeIcon } from '@/app/components/icons/RoomTypeIcon';
 import { Avatar } from '@/app/components/Avatar';
 import { Tooltip } from '@/app/components/Tooltip';
 import {
@@ -31,7 +30,7 @@ import { useWidgets } from '@/app/hooks/useWidgets';
 import { useCanSendState } from '@/app/hooks/useCanSendState';
 import { useRoom, useRoomDetails } from '@/app/data';
 import { FormattedTopic } from '@/app/features/room/roomsettings/TopicEditor';
-import { isDmRoom, isVoiceRoom } from '@/util/matrix';
+import { isDmRoom, isForumRoom, isVoiceRoom } from '@/util/matrix';
 import { isModOnly } from '@/app/features/keyboardShortcuts/keyEvents';
 import { PinnedMessagesPopover } from './PinnedMessagesPopover';
 import { RoomPanelButtons } from './RoomPanelButtons';
@@ -85,6 +84,7 @@ export function RoomHeader({
   const canJoinCall = can('org.matrix.msc3401.call.member');
   const joined = !!room && !room.isInvite;
   const isVoice = isVoiceRoom(room);
+  const isForum = isForumRoom(room);
   const joinsRunningCall = othersInCall || inCallElsewhere;
   const callLive = callActive || joinsRunningCall;
   // Voice rooms are joined from the sidebar
@@ -142,8 +142,6 @@ export function RoomHeader({
   const presenceVisible = useAtomValue(presenceVisibleAtom);
   const presenceMap = useAtomValue(presenceMapAtom);
   const avatarMxc = room?.avatarUrl ?? (isDm ? room?.dmUserAvatar : null);
-  const TypeIcon = isVoice ? SpeakerHighIcon : HashStraightIcon;
-  const typeWeight = isVoice ? 'fill' : 'bold';
 
   const [StatusIcon, statusLabel] = details?.isPublic
     ? [GlobeIcon, t('room.access.public')]
@@ -179,7 +177,7 @@ export function RoomHeader({
           />
           {!isDm && (
             <span className={css.typeBadge}>
-              <TypeIcon size={10} weight={typeWeight} />
+              <RoomTypeIcon isVoice={isVoice} isForum={isForum} size={10} />
             </span>
           )}
         </span>
@@ -252,7 +250,7 @@ export function RoomHeader({
           </div>
         )}
 
-        {onJumpToEvent && (
+        {onJumpToEvent && !isForum && (
           <Tooltip content={t('room.header.jumpToDate')}>
             <button
               type="button"
@@ -269,7 +267,7 @@ export function RoomHeader({
           {hasLeftHeaderActions && <div className={`${css.headerDivider} ${css.hideOnMobile}`} />}
 
           {/* A voice room has them in its chat panel */}
-          {!isVoice && <RoomPanelButtons roomId={roomId} />}
+          {!isVoice && <RoomPanelButtons roomId={roomId} hideThreads={isForum} />}
 
           {(widgets.length > 0 || widgetsPanelOpen) && (
             <Tooltip content={t('room.widgets.headerTooltip', { count: widgets.length })}>

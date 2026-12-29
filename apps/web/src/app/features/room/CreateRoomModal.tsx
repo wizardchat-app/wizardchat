@@ -7,12 +7,16 @@ import { canSendState, useRoomSettings } from '@/app/data';
 import { useToast } from '@/app/hooks/useToast';
 import { getErrorMessage } from '@/util/error';
 import {
+  type Icon,
+  ChatsIcon,
+  FlaskIcon,
   HashStraightIcon,
   SpeakerHighIcon,
   UsersThreeIcon,
   LockSimpleIcon,
   GlobeHemisphereWestIcon,
 } from '@phosphor-icons/react';
+import { RoomTypeIcon } from '@/app/components/icons/RoomTypeIcon';
 import { Modal } from '@/app/components/Modal';
 import { Button } from '@/app/components/Button';
 import { Input } from '@/app/components/Input';
@@ -23,6 +27,7 @@ import { ToggleRow } from '@/app/components/Toggle';
 import { FoundersField, useFoundersRoomVersion, type Founder } from './FoundersField';
 import * as css from './CreateRoomModal.css';
 
+type RoomType = 'chat' | 'voice' | 'forum';
 type AccessOption = 'space' | 'invite' | 'public';
 
 export function CreateRoomModal() {
@@ -38,7 +43,8 @@ export function CreateRoomModal() {
   const [topic, setTopic] = useState('');
   const [encrypted, setEncrypted] = useState(true);
   const [federated, setFederated] = useState(true);
-  const [voiceRoom, setVoiceRoom] = useState(false);
+  const [type, setType] = useState<RoomType>('chat');
+  const voiceRoom = type === 'voice';
   const [roomAlias, setRoomAlias] = useState('');
   const [founders, setFounders] = useState<Founder[]>([]);
   const [loading, setLoading] = useState(false);
@@ -51,7 +57,7 @@ export function CreateRoomModal() {
     setTopic('');
     setEncrypted(true);
     setFederated(true);
-    setVoiceRoom(false);
+    setType('chat');
     setRoomAlias('');
     setAccess('invite');
     setFounders([]);
@@ -92,6 +98,7 @@ export function CreateRoomModal() {
         topic: topic.trim() || undefined,
         isPublic: access === 'public',
         isVoice: voiceRoom,
+        isForum: type === 'forum',
         parentSpaceId: spaceId,
         encrypted: encrypted && access !== 'public',
         federate: federated,
@@ -157,6 +164,34 @@ export function CreateRoomModal() {
         { value: 'public', label: t('room.create.accessPublic') },
       ];
 
+  const typeOptions: {
+    value: RoomType;
+    Icon: Icon;
+    label: string;
+    note: string;
+    labs?: boolean;
+  }[] = [
+    {
+      value: 'chat',
+      Icon: HashStraightIcon,
+      label: t('room.create.typeChat'),
+      note: t('room.create.typeChatNote'),
+    },
+    {
+      value: 'voice',
+      Icon: SpeakerHighIcon,
+      label: t('room.create.typeVoice'),
+      note: t('room.create.typeVoiceNote'),
+    },
+    {
+      value: 'forum',
+      Icon: ChatsIcon,
+      label: t('room.create.typeForum'),
+      note: t('room.create.typeForumNote'),
+      labs: true,
+    },
+  ];
+
   const accessIcon: Record<AccessOption, React.ReactNode> = {
     space: <UsersThreeIcon size={16} />,
     invite: <LockSimpleIcon size={16} />,
@@ -170,7 +205,7 @@ export function CreateRoomModal() {
       size="md"
       title={t('room.create.title')}
       titleIcon={
-        voiceRoom ? <SpeakerHighIcon size={20} weight="fill" /> : <HashStraightIcon size={20} />
+        <RoomTypeIcon isVoice={voiceRoom} isForum={type === 'forum'} size={20} weight="regular" />
       }
       footer={
         <>
@@ -184,34 +219,32 @@ export function CreateRoomModal() {
       }
     >
       <div className={css.typeList} role="radiogroup" aria-label={t('room.create.title')}>
-        <button
-          type="button"
-          role="radio"
-          aria-checked={!voiceRoom}
-          className={voiceRoom ? css.typeOption : css.typeOptionActive}
-          onClick={() => setVoiceRoom(false)}
-        >
-          <span className={voiceRoom ? css.typeRadio : css.typeRadioActive} />
-          <HashStraightIcon size={20} className={voiceRoom ? css.typeIcon : css.typeIconActive} />
-          <span className={css.typeText}>
-            <span>{t('room.create.typeChat')}</span>
-            <span className={css.typeNote}>{t('room.create.typeChatNote')}</span>
-          </span>
-        </button>
-        <button
-          type="button"
-          role="radio"
-          aria-checked={voiceRoom}
-          className={voiceRoom ? css.typeOptionActive : css.typeOption}
-          onClick={() => setVoiceRoom(true)}
-        >
-          <span className={voiceRoom ? css.typeRadioActive : css.typeRadio} />
-          <SpeakerHighIcon size={20} className={voiceRoom ? css.typeIconActive : css.typeIcon} />
-          <span className={css.typeText}>
-            <span>{t('room.create.typeVoice')}</span>
-            <span className={css.typeNote}>{t('room.create.typeVoiceNote')}</span>
-          </span>
-        </button>
+        {typeOptions.map(({ value, Icon, label, note, labs }) => {
+          const active = type === value;
+          return (
+            <button
+              key={value}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              className={active ? css.typeOptionActive : css.typeOption}
+              onClick={() => setType(value)}
+            >
+              <span className={active ? css.typeRadioActive : css.typeRadio} />
+              <Icon size={20} className={active ? css.typeIconActive : css.typeIcon} />
+              <span className={css.typeText}>
+                <span>{label}</span>
+                <span className={css.typeNote}>{note}</span>
+              </span>
+              {labs && (
+                <span className={css.labsBadge}>
+                  <FlaskIcon size={12} weight="fill" />
+                  {t('common.labs')}
+                </span>
+              )}
+            </button>
+          );
+        })}
       </div>
 
       <Input

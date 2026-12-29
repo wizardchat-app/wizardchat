@@ -66,6 +66,7 @@ export const RoomListItem = memo(function RoomListItem({
       isActive={isActive}
       unread={entry.unread}
       hasVoiceRoom={entry.hasVoiceRoom}
+      isForum={entry.room.isForum}
       hasActiveCall={hasActiveCall}
       isInCall={isInCall}
       voiceMembers={voiceMembers}

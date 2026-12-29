@@ -699,7 +699,7 @@ struct RoomView: View {
         openedPredecessor = RoomSummary(
             id: details.id, name: details.name, avatarUrl: details.avatarUrl, isDirect: details.isDirect,
             isInvite: false, isFavourite: details.isFavourite, unreadMessages: 0, unreadMentions: 0, unreadThreads: 0,
-            unreadNotifications: 0, markedUnread: false, isVoice: false, isLowPriority: false,
+            unreadNotifications: 0, markedUnread: false, isVoice: false, isForum: false, isLowPriority: false,
             isTombstoned: settings?.tombstone != nil, isEncrypted: details.isEncrypted, topic: details.topic,
             canonicalAlias: details.canonicalAlias, memberCount: details.memberCount, callParticipants: [],
             inCall: false, inCallElsewhere: false, isSpace: details.isSpace, isKnocked: false, isEmpty: false,

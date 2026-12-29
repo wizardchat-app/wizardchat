@@ -80,7 +80,8 @@
     "off": "Aus",
     "moveUp": "Nach oben",
     "moveDown": "Nach unten",
-    "beta": "Beta"
+    "beta": "Beta",
+    "labs": "Labs"
   },
   "auth": {
     "sessionLoadFailed": "Sitzung konnte nicht wiederhergestellt werden",
@@ -314,6 +315,8 @@
       "typeChatNote": "Nachrichten, Bilder, Videos, GIFs und Emoji senden",
       "typeVoice": "Sprachraum",
       "typeVoiceNote": "Live-Sprache, Video und Bildschirmfreigabe",
+      "typeForum": "Forum",
+      "typeForumNote": "Threads mit Titel und jeweils eigenen Antworten",
       "access": "Wer kann diesem Raum beitreten?",
       "accessStandardNote": "Mitglieder des Space können diesen Raum finden und betreten.",
       "accessInvite": "Privater Raum (Nur mit Einladung)",
@@ -1205,6 +1208,12 @@
     "editHistoryFailed": "Der Bearbeitungsverlauf konnte nicht geladen werden.",
     "editHistoryCurrent": "Aktuell",
     "editHistoryOriginal": "Original"
+  },
+  "forum": {
+    "newThread": "Neuer Thread",
+    "publish": "Posten",
+    "title": "Titel",
+    "message": "Nachricht"
   },
   "call": {
     "event": {

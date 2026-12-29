@@ -81,6 +81,7 @@ import { MemberSummaryCollapse, MemberSummaryLine } from './message/memberSummar
 import { RoomMediaViewerProvider } from './message/RoomMediaViewer';
 import { Composer, ComposerBlocked } from './composer';
 import { RoomHeader } from './RoomHeader';
+import { RoomUpgradeBanner } from './RoomUpgradeBanner';
 import { getErrorMessage } from '@/util/error';
 import { AudioPlaybacks, AudioPlaybacksContext } from '@/app/hooks/useAudioPlayback';
 import { ImagePacksProvider } from '@/app/hooks/useImagePacks';
@@ -308,32 +309,9 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
 
   const { data: roomSettings } = useRoomSettings(roomId);
   const canSendMessage = useCanSendMessage(roomId);
-  const tombstoneReplacementRoomId = roomSettings?.tombstone?.replacementRoom ?? null;
   const predecessorRoomId = roomSettings?.predecessor ?? null;
 
   const navigate = useNavigate();
-
-  const [joiningReplacement, setJoiningReplacement] = useState(false);
-  const replacedRoom = useRoom(tombstoneReplacementRoomId);
-  const isInReplacement = !!replacedRoom && !replacedRoom.isInvite;
-
-  const handleJoinReplacement = useCallback(async () => {
-    if (!tombstoneReplacementRoomId) return;
-    setJoiningReplacement(true);
-    try {
-      const joined = await client.joinUpgradedRoom(roomId);
-      navigate(`/r/${encodeURIComponent(joined)}`);
-    } catch (err) {
-      toast.error(getErrorMessage(err));
-    } finally {
-      setJoiningReplacement(false);
-    }
-  }, [tombstoneReplacementRoomId, roomId, client, navigate, toast]);
-
-  const handleOpenReplacement = useCallback(() => {
-    if (!tombstoneReplacementRoomId) return;
-    navigate(`/r/${encodeURIComponent(tombstoneReplacementRoomId)}`);
-  }, [tombstoneReplacementRoomId, navigate]);
 
   const handleOpenPredecessor = useCallback(() => {
     if (!predecessorRoomId) return;
@@ -1253,29 +1231,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
                 </div>
               )}
 
-              {tombstoneReplacementRoomId && (
-                <div className={css.tombstoneBanner}>
-                  <span className={css.tombstoneBannerText}>{t('timeline.roomUpgraded')}</span>
-                  {isInReplacement ? (
-                    <button
-                      type="button"
-                      className={css.tombstoneBannerBtn}
-                      onClick={handleOpenReplacement}
-                    >
-                      {t('timeline.viewNewRoom')}
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      className={css.tombstoneBannerBtn}
-                      onClick={handleJoinReplacement}
-                      disabled={joiningReplacement}
-                    >
-                      {joiningReplacement ? t('explore.joining') : t('common.join')}
-                    </button>
-                  )}
-                </div>
-              )}
+              <RoomUpgradeBanner client={client} roomId={roomId} />
 
               {!hideHeader && (
                 <RoomHeader

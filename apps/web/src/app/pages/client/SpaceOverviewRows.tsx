@@ -3,14 +3,13 @@ import { useTranslation } from 'react-i18next';
 import {
   CaretDownIcon,
   DotsThreeVerticalIcon,
-  HashStraightIcon,
   PlusIcon,
-  SpeakerHighIcon,
   StackIcon,
   StarIcon,
   UsersIcon,
 } from '@phosphor-icons/react';
 import { CaretDoubleRightIcon } from '@/app/components/icons/directional';
+import { RoomTypeIcon } from '@/app/components/icons/RoomTypeIcon';
 import { Avatar } from '@/app/components/Avatar';
 import { Button, IconButton } from '@/app/components/Button';
 import { Tooltip } from '@/app/components/Tooltip';
@@ -18,7 +17,6 @@ import { getMatrixClientOrNull } from '@/client/initMatrix';
 import type { ContextMenuItem } from '@/app/features/contextMenu/contextMenuAtom';
 import type { SpaceRoomEntry, SpaceSection } from '@/app/features/space/spaceLevel';
 import { useContextMenu } from '@/app/hooks/useContextMenu';
-import { isVoiceRoom } from '@/util/matrix';
 import * as css from './SpaceOverview.css';
 import * as treeCss from './SpaceTree.css';
 
@@ -188,11 +186,7 @@ export function RoomRowContent({
           size="sm"
         />
         <span className={css.typeBadge}>
-          {isVoiceRoom(entry.room) ? (
-            <SpeakerHighIcon size={10} weight="fill" />
-          ) : (
-            <HashStraightIcon size={10} weight="bold" />
-          )}
+          <RoomTypeIcon isVoice={entry.room?.isVoice} isForum={entry.room?.isForum} size={10} />
         </span>
       </span>
 

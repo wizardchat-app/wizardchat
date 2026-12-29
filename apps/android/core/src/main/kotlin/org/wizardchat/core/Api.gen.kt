@@ -258,6 +258,8 @@ data class CreateRoomOptions(
     val isSpace: Boolean? = null,
     /** A room that is a call: joining it joins the call (MSC3417) */
     val isVoice: Boolean? = null,
+    /** A room of posts, each with its own thread */
+    val isForum: Boolean? = null,
     /** Adds the new room to this space */
     val parentSpaceId: String? = null,
     val invite: List<String>? = null,
@@ -1598,6 +1600,8 @@ data class RoomSummary(
     val unreadNotifications: Long,
     val markedUnread: Boolean,
     val isVoice: Boolean,
+    /** Every message is a post with its own thread */
+    val isForum: Boolean,
     val isLowPriority: Boolean,
     /** Replaced by a newer room (upgraded) */
     val isTombstoned: Boolean,
@@ -2041,7 +2045,7 @@ data class ThreadInfo(
     val sender: String,
     val persona: PersonaView? = null,
     val body: String,
-    /** The first line of `body`, without Markdown */
+    /** A forum post's title, or the first line of `body`, without Markdown */
     val title: String,
     /** The rest of `body` on one line */
     val preview: String,
@@ -3566,6 +3570,18 @@ class WizardClient(handle: Long, props: JsonObject) : Remote(handle, props) {
     /** The room's threads; `mine` only those the user took part in. */
     suspend fun threads(roomId: String, mine: Boolean, from: String? = null): ThreadPage =
         Runtime.call("WizardClient.threads", handle, listOf(Arg.value<String>(roomId), Arg.value<Boolean>(mine), Arg.value<String?>(from)))
+
+    /** A forum room's posts, with and without replies. A later page can repeat a post. */
+    suspend fun forumPosts(roomId: String, from: String? = null): ThreadPage =
+        Runtime.call("WizardClient.forumPosts", handle, listOf(Arg.value<String>(roomId), Arg.value<String?>(from)))
+
+    /** Starts a post in a forum room; `body` is Markdown. Returns its event ID. */
+    suspend fun sendPost(roomId: String, title: String, body: String): String =
+        Runtime.call("WizardClient.sendPost", handle, listOf(Arg.value<String>(roomId), Arg.value<String>(title), Arg.value<String>(body)))
+
+    /** The post an event belongs to: the event itself, or the start of its thread. */
+    suspend fun postOf(roomId: String, eventId: String): String =
+        Runtime.call("WizardClient.postOf", handle, listOf(Arg.value<String>(roomId), Arg.value<String>(eventId)))
 
     /** A message's reactions from the server, most used first, for messages outside a timeline. */
     suspend fun messageReactions(roomId: String, eventId: String): List<Reaction> =

@@ -11,7 +11,6 @@ import {
   HashStraightIcon,
   HouseIcon,
   MagnifyingGlassIcon,
-  SpeakerHighIcon,
   StackIcon,
 } from '@phosphor-icons/react';
 import { ArrowRightIcon } from '@/app/components/icons/directional';
@@ -33,6 +32,7 @@ import type { MessageSearch, SearchHit } from '@/core/rpc/api.gen';
 import { useAllRooms, useRoom, useSpaceGraph } from '@/app/data';
 import { findParentSpaceId } from '@/util/matrix';
 import { formatRelativeTime } from '@/util/format';
+import { RoomTypeIcon } from '@/app/components/icons/RoomTypeIcon';
 import { Avatar } from '@/app/components/Avatar';
 import {
   HighlightedText,
@@ -420,10 +420,13 @@ function GlobalSearchPanel({ onClose }: { onClose: () => void }) {
               />
             ) : entry.kind === 'space' ? (
               <StackIcon size={16} />
-            ) : entry.isVoice ? (
-              <SpeakerHighIcon size={16} weight="fill" />
             ) : (
-              <HashStraightIcon size={16} />
+              <RoomTypeIcon
+                isVoice={entry.isVoice}
+                isForum={entry.isForum}
+                size={16}
+                weight="regular"
+              />
             )}
           </span>
           <span className={css.itemText}>

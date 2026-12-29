@@ -13,6 +13,10 @@ export function isVoiceRoom(room: RoomSummary | null | undefined): boolean {
   return !!room?.isVoice;
 }
 
+export function isForumRoom(room: RoomSummary | null | undefined): boolean {
+  return !!room?.isForum;
+}
+
 export function joinRuleToAccess(rule: string): 'invite' | 'restricted' | 'public' | 'knock' {
   if (rule === 'public') return 'public';
   if (rule === 'knock' || rule === 'knock_restricted') return 'knock';

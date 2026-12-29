@@ -68,8 +68,10 @@ interface ThreadPanelProps {
   rootEventId: string;
   className?: string;
   onJumpToRoomEvent: (eventId: string) => void;
-  onClose: () => void;
+  onClose?: () => void;
   onBack?: () => void;
+  /** Shown as a forum post in place of the room's timeline */
+  fillsRoom?: boolean;
 }
 
 export function ThreadPanel({
@@ -80,6 +82,7 @@ export function ThreadPanel({
   onJumpToRoomEvent,
   onClose,
   onBack,
+  fillsRoom = false,
 }: ThreadPanelProps) {
   const { t, i18n } = useTranslation();
   const [droppedFile, setDroppedFile] = useState<File[] | null>(null);
@@ -100,7 +103,8 @@ export function ThreadPanel({
   const setProfile = useSetAtom(userProfileAtom);
   const colorFor = useUsernameColor(roomId);
   const [threadPanelWidth, setThreadPanelWidth] = useAtom(threadPanelWidthAtom);
-  const [expanded, setExpanded] = useAtom(threadPanelExpandedAtom);
+  const [panelExpanded, setExpanded] = useAtom(threadPanelExpandedAtom);
+  const expanded = fillsRoom || panelExpanded;
 
   const { entries, atStart, loading, loadOlder, timeline } = useTimeline(client, roomId, {
     type: 'thread',
@@ -116,16 +120,28 @@ export function ThreadPanel({
     setFirstShown(null);
   }, [roomId, rootEventId]);
 
-  const loaded = entries.length > 0 || atStart || (timeline !== null && !loading);
-
+  const rootMissing =
+    !atStart && !entries.some((entry) => entry.kind === 'event' && entryEventId(entry) === rootId);
+  // A thread's first messages can take seconds: the room's timeline lends the root until then,
+  // a forum has none on screen and loads it by itself
+  const { entries: aroundRoot } = useTimeline(
+    client,
+    roomId,
+    { type: 'event', eventId: rootId },
+    fillsRoom && rootMissing
+  );
   const borrowedRoot = useMemo(() => {
-    if (
-      atStart ||
-      entries.some((entry) => entry.kind === 'event' && entryEventId(entry) === rootId)
-    )
-      return null;
-    return findPublishedEntry(roomId, rootId);
-  }, [atStart, entries, roomId, rootId]);
+    if (!rootMissing) return null;
+    const own = aroundRoot.find(
+      (entry): entry is EventEntry => entry.kind === 'event' && entryEventId(entry) === rootId
+    );
+    return own ?? findPublishedEntry(roomId, rootId);
+  }, [rootMissing, aroundRoot, roomId, rootId]);
+  const loaded =
+    entries.length > 0 ||
+    borrowedRoot !== null ||
+    atStart ||
+    (!fillsRoom && timeline !== null && !loading);
 
   const buildContext = useBuildContext(client, roomId);
   const allItems = useMemo<TimelineItem[]>(
@@ -453,27 +469,31 @@ export function ThreadPanel({
         <span className={css.threadPanelReplies}>
           {t('timeline.threadReplies', { count: replyCount })}
         </span>
-        <Tooltip content={expanded ? t('common.collapse') : t('common.expand')}>
-          <button
-            type="button"
-            className={css.threadPanelClose}
-            onClick={() => setExpanded((prev) => !prev)}
-            aria-label={expanded ? t('common.collapse') : t('common.expand')}
-          >
-            {expanded ? <ArrowsInSimpleIcon size={16} /> : <ArrowsOutSimpleIcon size={16} />}
-          </button>
-        </Tooltip>
+        {!fillsRoom && (
+          <>
+            <Tooltip content={expanded ? t('common.collapse') : t('common.expand')}>
+              <button
+                type="button"
+                className={css.threadPanelClose}
+                onClick={() => setExpanded((prev) => !prev)}
+                aria-label={expanded ? t('common.collapse') : t('common.expand')}
+              >
+                {expanded ? <ArrowsInSimpleIcon size={16} /> : <ArrowsOutSimpleIcon size={16} />}
+              </button>
+            </Tooltip>
 
-        <Tooltip content={t('common.close')}>
-          <button
-            type="button"
-            className={css.threadPanelClose}
-            onClick={onClose}
-            aria-label={t('common.close')}
-          >
-            <XIcon size={16} />
-          </button>
-        </Tooltip>
+            <Tooltip content={t('common.close')}>
+              <button
+                type="button"
+                className={css.threadPanelClose}
+                onClick={onClose}
+                aria-label={t('common.close')}
+              >
+                <XIcon size={16} />
+              </button>
+            </Tooltip>
+          </>
+        )}
       </div>
 
       {!loaded ? (
@@ -489,7 +509,7 @@ export function ThreadPanel({
             className={expanded ? css.threadReplyListExpanded : css.threadReplyList}
             onScroll={onReplyListScroll}
           >
-            {starter && starterName && (
+            {!fillsRoom && starter && starterName && (
               <div className={css.threadStartedBy}>
                 <ChatDotsIcon size={16} />
                 <span>

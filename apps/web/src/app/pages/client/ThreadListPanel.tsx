@@ -7,6 +7,7 @@ import { sendReadReceiptsAtom } from '@/app/store/atoms/settings';
 import {
   ChatDotsIcon,
   XIcon,
+  PlusIcon,
   MagnifyingGlassIcon,
   FunnelSimpleIcon,
   SortAscendingIcon,
@@ -45,6 +46,7 @@ import * as panelCss from './SidePanel.css';
 import { anchorFromElement, isMenuOpenKey, useContextMenu } from '@/app/hooks/useContextMenu';
 import { ImagePacksProvider } from '@/app/hooks/useImagePacks';
 import { useUsernameColor } from '@/app/hooks/useUsernameColor';
+import { useCanSendMessage } from '@/app/hooks/useCanSendState';
 import { useQueryClient } from '@tanstack/react-query';
 import { useThreadUnreads } from '@/app/hooks/useHasUnreadThreads';
 import { personaAvatar, personaColorId } from '@/app/features/timeline/message/entry';
@@ -57,7 +59,33 @@ interface ThreadListPanelProps {
   className?: string;
   onSelectThread: (rootEventId: string) => void;
   onBack?: () => void;
-  onClose: () => void;
+  onClose?: () => void;
+  forum?: ForumOptions;
+}
+
+interface ForumOptions {
+  /** The list is on screen, with no post open over it */
+  active: boolean;
+  /** When the first post sent since the last visit was sent */
+  newSince: number | null;
+  onNewPost: () => void;
+}
+
+/** Newer pages win, unless the server left the replies out */
+function mergedPosts(fresh: ThreadInfo[], known: ThreadInfo[]): ThreadInfo[] {
+  const byId = new Map(known.map((th) => [th.rootEventId, th]));
+  for (const th of fresh) {
+    const old = byId.get(th.rootEventId);
+    if (!old || th.replies > 0 || old.replies === 0) byId.set(th.rootEventId, th);
+  }
+  return [...byId.values()];
+}
+
+/** Drops the posts without replies that a reloaded first page should have had: deleted ones */
+function withoutDeleted(known: ThreadInfo[], fresh: ThreadInfo[]): ThreadInfo[] {
+  const ids = new Set(fresh.map((th) => th.rootEventId));
+  const backTo = Math.min(...fresh.filter((th) => th.replies === 0).map((th) => th.timestamp));
+  return known.filter((th) => th.replies > 0 || th.timestamp < backTo || ids.has(th.rootEventId));
 }
 
 function latestTs(th: ThreadInfo): number {
@@ -83,6 +111,7 @@ export function ThreadListPanel({
   onSelectThread,
   onBack,
   onClose,
+  forum,
 }: ThreadListPanelProps) {
   const { t, i18n } = useTranslation();
   const colorFor = useUsernameColor(roomId);
@@ -94,7 +123,11 @@ export function ThreadListPanel({
   const { openContextMenu, openContextMenuAt } = useContextMenu();
   const [threadLastSeen, setThreadLastSeen] = useAtom(threadLastSeenAtom);
   const [threadPanelWidth, setThreadPanelWidth] = useAtom(threadPanelWidthAtom);
-  const [expanded, setExpanded] = useAtom(threadPanelExpandedAtom);
+  const [panelExpanded, setExpanded] = useAtom(threadPanelExpandedAtom);
+  const isForum = !!forum;
+  const active = forum?.active ?? true;
+  const expanded = isForum || panelExpanded;
+  const [seenPosts, setSeenPosts] = useState<ReadonlySet<string>>(new Set());
   const [allThreads, setAllThreads] = useState<ThreadInfo[]>([]);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [retryTick, setRetryTick] = useState(0);
@@ -112,17 +145,25 @@ export function ThreadListPanel({
   const queryClient = useQueryClient();
   const hasAnyUnread = allThreads.some((th) => threadUnreads.has(th.rootEventId));
 
+  const fetchPage = useCallback(
+    (from: string | null) =>
+      isForum ? client.forumPosts(roomId, from) : client.threads(roomId, false, from),
+    [client, roomId, isForum]
+  );
+
   useEffect(() => {
+    if (!active) return;
     let cancelled = false;
     const load = async () => {
       try {
-        const page = await client.threads(roomId, false, null);
+        const page = await fetchPage(null);
         if (cancelled) return;
         setAllThreads((prev) => {
           if (prev.length === 0) {
             nextRef.current = page.next;
             return page.threads;
           }
+          if (isForum) return mergedPosts(page.threads, withoutDeleted(prev, page.threads));
           const fresh = new Set(page.threads.map((th) => th.rootEventId));
           return [...page.threads, ...prev.filter((th) => !fresh.has(th.rootEventId))];
         });
@@ -136,7 +177,7 @@ export function ThreadListPanel({
     return () => {
       cancelled = true;
     };
-  }, [client, roomId, lastActivity, retryTick]);
+  }, [fetchPage, isForum, active, lastActivity, retryTick]);
 
   const loadMore = useCallback(async () => {
     const from = nextRef.current;
@@ -144,9 +185,10 @@ export function ThreadListPanel({
     paginatingRef.current = true;
     setLoadingMore(true);
     try {
-      const page = await client.threads(roomId, false, from);
+      const page = await fetchPage(from);
       nextRef.current = page.next;
       setAllThreads((prev) => {
+        if (isForum) return mergedPosts(page.threads, prev);
         const known = new Set(prev.map((th) => th.rootEventId));
         return [...prev, ...page.threads.filter((th) => !known.has(th.rootEventId))];
       });
@@ -156,7 +198,7 @@ export function ThreadListPanel({
       paginatingRef.current = false;
       setLoadingMore(false);
     }
-  }, [client, roomId]);
+  }, [fetchPage, isForum]);
 
   const nameOf = useCallback(
     (userId: string, persona?: ThreadInfo['persona']) =>
@@ -176,7 +218,7 @@ export function ThreadListPanel({
       .filter((th) => {
         if (filter === 'my' && !th.participated) return false;
         if (words.length === 0) return true;
-        const text = [th.body, nameOf(th.sender, th.persona), th.latestBody ?? '']
+        const text = [th.title, th.body, nameOf(th.sender, th.persona), th.latestBody ?? '']
           .join('\n')
           .toLocaleLowerCase();
         return words.every((word) => text.includes(word));
@@ -220,6 +262,19 @@ export function ThreadListPanel({
       anchorFromElement(el),
       el
     );
+
+  const canPost = useCanSendMessage(roomId);
+  const searchLabel = t('timeline.threadsSearch');
+  const myUserId = client.userId();
+  const isNewPost = (th: ThreadInfo) =>
+    !!forum?.newSince &&
+    th.timestamp >= forum.newSince &&
+    th.sender !== myUserId &&
+    !seenPosts.has(th.rootEventId);
+  const selectThread = (rootEventId: string) => {
+    if (isForum) setSeenPosts((prev) => new Set(prev).add(rootEventId));
+    onSelectThread(rootEventId);
+  };
 
   const viewToggleLabel =
     view === 'grid' ? t('timeline.threadsListView') : t('timeline.threadsGridView');
@@ -273,87 +328,91 @@ export function ThreadListPanel({
           onSnap={() => setExpanded(true)}
         />
       )}
-      <div className={panelCss.sidePanelHeader}>
-        {onBack && <SidePanelBack onBack={onBack} />}
-        <h2 className={`${panelCss.sidePanelTitle} ${css.threadListTitle}`}>
-          {t('timeline.threads')}
-          {mentionCount > 0 && (
-            <span className={css.threadMentionCount}>
-              {mentionCount > 99 ? '99+' : mentionCount}
-            </span>
-          )}
-        </h2>
-        {hasAnyUnread && (
-          <Tooltip content={t('common.markAllRead')}>
-            <button
-              type="button"
-              className={css.headerAction}
-              onClick={markAllRead}
-              aria-label={t('common.markAllRead')}
-            >
-              <EnvelopeSimpleOpenIcon size={16} />
-            </button>
-          </Tooltip>
-        )}
-        {!expanded && (
-          <>
-            <Tooltip content={t('explore.filterLabel')}>
-              <button
-                type="button"
-                className={filter === 'my' ? css.headerActionActive : css.headerAction}
-                onClick={(e) => openChoices(e.currentTarget, filterOptions, filter, setFilter)}
-                aria-label={t('explore.filterLabel')}
-                aria-haspopup="menu"
-              >
-                <FunnelSimpleIcon size={16} />
-              </button>
-            </Tooltip>
-            <Tooltip content={t('nav.sortBy')}>
+      {!isForum && (
+        <div className={panelCss.sidePanelHeader}>
+          {onBack && <SidePanelBack onBack={onBack} />}
+          <h2 className={`${panelCss.sidePanelTitle} ${css.threadListTitle}`}>
+            {t('timeline.threads')}
+            {mentionCount > 0 && (
+              <span className={css.threadMentionCount}>
+                {mentionCount > 99 ? '99+' : mentionCount}
+              </span>
+            )}
+          </h2>
+          {hasAnyUnread && (
+            <Tooltip content={t('common.markAllRead')}>
               <button
                 type="button"
                 className={css.headerAction}
-                onClick={(e) => openChoices(e.currentTarget, sortOptions, sort, setSort)}
-                aria-label={t('nav.sortBy')}
-                aria-haspopup="menu"
+                onClick={markAllRead}
+                aria-label={t('common.markAllRead')}
               >
-                <SortAscendingIcon size={16} />
+                <EnvelopeSimpleOpenIcon size={16} />
               </button>
             </Tooltip>
-          </>
-        )}
-        <Tooltip content={expanded ? t('common.collapse') : t('common.expand')}>
-          <button
-            type="button"
-            className={panelCss.sidePanelClose}
-            onClick={() => setExpanded((prev) => !prev)}
-            aria-label={expanded ? t('common.collapse') : t('common.expand')}
-          >
-            {expanded ? <ArrowsInSimpleIcon size={16} /> : <ArrowsOutSimpleIcon size={16} />}
-          </button>
-        </Tooltip>
+          )}
+          {!expanded && (
+            <>
+              <Tooltip content={t('explore.filterLabel')}>
+                <button
+                  type="button"
+                  className={filter === 'my' ? css.headerActionActive : css.headerAction}
+                  onClick={(e) => openChoices(e.currentTarget, filterOptions, filter, setFilter)}
+                  aria-label={t('explore.filterLabel')}
+                  aria-haspopup="menu"
+                >
+                  <FunnelSimpleIcon size={16} />
+                </button>
+              </Tooltip>
+              <Tooltip content={t('nav.sortBy')}>
+                <button
+                  type="button"
+                  className={css.headerAction}
+                  onClick={(e) => openChoices(e.currentTarget, sortOptions, sort, setSort)}
+                  aria-label={t('nav.sortBy')}
+                  aria-haspopup="menu"
+                >
+                  <SortAscendingIcon size={16} />
+                </button>
+              </Tooltip>
+            </>
+          )}
+          <Tooltip content={expanded ? t('common.collapse') : t('common.expand')}>
+            <button
+              type="button"
+              className={panelCss.sidePanelClose}
+              onClick={() => setExpanded((prev) => !prev)}
+              aria-label={expanded ? t('common.collapse') : t('common.expand')}
+            >
+              {expanded ? <ArrowsInSimpleIcon size={16} /> : <ArrowsOutSimpleIcon size={16} />}
+            </button>
+          </Tooltip>
 
-        <Tooltip content={t('common.close')}>
-          <button
-            type="button"
-            className={panelCss.sidePanelClose}
-            onClick={onClose}
-            aria-label={t('common.close')}
-          >
-            <XIcon size={16} />
-          </button>
-        </Tooltip>
-      </div>
+          <Tooltip content={t('common.close')}>
+            <button
+              type="button"
+              className={panelCss.sidePanelClose}
+              onClick={onClose}
+              aria-label={t('common.close')}
+            >
+              <XIcon size={16} />
+            </button>
+          </Tooltip>
+        </div>
+      )}
 
       {expanded && (
-        <div className={css.threadSearch}>
-          <Input
-            type="search"
-            value={query}
-            onChange={(e) => setSavedSearch({ roomId, query: e.target.value })}
-            placeholder={t('timeline.threadsSearch')}
-            aria-label={t('timeline.threadsSearch')}
-            leadingIcon={<MagnifyingGlassIcon size={16} />}
-          />
+        <div className={isForum ? css.forumToolbar : css.threadSearch}>
+          <div className={css.forumSearch}>
+            <Input
+              type="search"
+              value={query}
+              onChange={(e) => setSavedSearch({ roomId, query: e.target.value })}
+              placeholder={searchLabel}
+              aria-label={searchLabel}
+              leadingIcon={<MagnifyingGlassIcon size={16} />}
+            />
+          </div>
           <Select
             value={filter}
             onChange={setFilter}
@@ -378,6 +437,24 @@ export function ThreadListPanel({
           >
             {view === 'grid' ? <RowsIcon size={20} /> : <SquaresFourIcon size={20} />}
           </IconButton>
+          {isForum && hasAnyUnread && (
+            <IconButton
+              type="button"
+              size="lg"
+              bordered
+              tooltip={t('common.markAllRead')}
+              aria-label={t('common.markAllRead')}
+              onClick={markAllRead}
+            >
+              <EnvelopeSimpleOpenIcon size={20} />
+            </IconButton>
+          )}
+          {forum && canPost && (
+            <Button variant="primary" className={css.newPostButton} onClick={forum.onNewPost}>
+              <PlusIcon size={16} weight="bold" />
+              {t('forum.newThread')}
+            </Button>
+          )}
         </div>
       )}
 
@@ -445,9 +522,12 @@ export function ThreadListPanel({
                   {relativeTime(sort === 'newest' ? thread.timestamp : lastTs, i18n.language)}
                 </span>
               );
-              const dot = unread && (
+              const isNew = !!unread || isNewPost(thread);
+              const dot = isNew && (
                 <span
-                  className={unread.mentions > 0 ? css.threadItemDotDanger : css.threadItemDot}
+                  className={
+                    unread && unread.mentions > 0 ? css.threadItemDotDanger : css.threadItemDot
+                  }
                 />
               );
               const author = (
@@ -524,7 +604,7 @@ export function ThreadListPanel({
                   className={expanded ? css.threadCard : css.threadListItem}
                   role="button"
                   tabIndex={0}
-                  onClick={() => onSelectThread(rootId)}
+                  onClick={() => selectThread(rootId)}
                   onContextMenu={(e) => openContextMenu(e, menuItems)}
                   {...prefetchThreadOnHover(client, roomId, rootId)}
                   onKeyDown={(e) => {
@@ -540,13 +620,13 @@ export function ThreadListPanel({
                     }
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault();
-                      onSelectThread(rootId);
+                      selectThread(rootId);
                     }
                   }}
                 >
                   {expanded ? (
                     <>
-                      <div className={unread ? css.threadCardTitleUnread : css.threadCardTitle}>
+                      <div className={isNew ? css.threadCardTitleUnread : css.threadCardTitle}>
                         {shownTitle}
                       </div>
                       {author}

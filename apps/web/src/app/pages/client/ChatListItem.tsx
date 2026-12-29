@@ -1,12 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  SpeakerHighIcon,
-  HashStraightIcon,
-  BellSlashIcon,
-  DotsThreeVerticalIcon,
-  PhoneIcon,
-} from '@phosphor-icons/react';
+import { BellSlashIcon, DotsThreeVerticalIcon, PhoneIcon } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
+import { RoomTypeIcon } from '@/app/components/icons/RoomTypeIcon';
 import { Avatar } from '@/app/components/Avatar';
 import type { PresenceState } from '@/app/store/atoms';
 import { Tooltip } from '@/app/components/Tooltip';
@@ -28,6 +23,7 @@ interface ChatListItemProps {
   isActive: boolean;
   unread?: UnreadState;
   hasVoiceRoom?: boolean;
+  isForum?: boolean;
   hasActiveCall?: boolean;
   isInCall?: boolean;
   isMuted?: boolean;
@@ -54,6 +50,7 @@ export function ChatListItem({
   isActive,
   unread,
   hasVoiceRoom,
+  isForum,
   hasActiveCall,
   isInCall,
   isMuted,
@@ -135,11 +132,7 @@ export function ChatListItem({
             }
             title={hasVoiceRoom ? t('room.joinVoice') : undefined}
           >
-            {hasVoiceRoom ? (
-              <SpeakerHighIcon size={20} weight="fill" />
-            ) : (
-              <HashStraightIcon size={20} weight="bold" />
-            )}
+            <RoomTypeIcon isVoice={hasVoiceRoom} isForum={isForum} size={20} />
           </span>
         ) : (
           <span className={css.avatarWrap}>
@@ -170,11 +163,7 @@ export function ChatListItem({
                 }
                 title={hasVoiceRoom ? t('room.joinVoice') : undefined}
               >
-                {hasVoiceRoom ? (
-                  <SpeakerHighIcon size={12} weight="fill" />
-                ) : (
-                  <HashStraightIcon size={12} weight="bold" />
-                )}
+                <RoomTypeIcon isVoice={hasVoiceRoom} isForum={isForum} size={12} />
               </span>
             )}
           </span>

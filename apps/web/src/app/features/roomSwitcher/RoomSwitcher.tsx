@@ -3,8 +3,6 @@ import { useAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import {
   MagnifyingGlassIcon,
-  HashStraightIcon,
-  SpeakerHighIcon,
   StackIcon,
   CubeIcon,
   CheckCircleIcon,
@@ -21,6 +19,7 @@ import {
 } from '@/app/store/atoms';
 import { useToast } from '@/app/hooks/useToast';
 import { getErrorMessage } from '@/util/error';
+import { RoomTypeIcon } from '@/app/components/icons/RoomTypeIcon';
 import { Avatar } from '@/app/components/Avatar';
 import { Button } from '@/app/components/Button/Button';
 import { Dialog } from '@/app/components/Dialog/Dialog';
@@ -351,11 +350,7 @@ export function RoomSwitcher() {
                 )}
                 {entry.kind === 'room' && (
                   <span className={css.typeIcon}>
-                    {entry.isVoice ? (
-                      <SpeakerHighIcon size={16} weight="fill" />
-                    ) : (
-                      <HashStraightIcon size={16} weight="bold" />
-                    )}
+                    <RoomTypeIcon isVoice={entry.isVoice} isForum={entry.isForum} size={16} />
                   </span>
                 )}
                 {entry.kind === 'space' && (

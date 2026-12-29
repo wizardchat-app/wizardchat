@@ -631,6 +631,7 @@ private fun replacedRoomSummary(details: RoomDetails) = RoomSummary(
     unreadNotifications = 0,
     markedUnread = false,
     isVoice = false,
+    isForum = false,
     isLowPriority = false,
     isTombstoned = true,
     isEncrypted = details.isEncrypted,

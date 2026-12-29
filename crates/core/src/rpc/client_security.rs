@@ -110,6 +110,21 @@ rpc_methods! {
             this.threads(&room_id, mine, from.as_deref()).await
         }
 
+        /// A forum room's posts, with and without replies. A later page can repeat a post.
+        call fn forumPosts(room_id: String, from: Option<String>) -> ThreadPage {
+            this.forum_posts(&room_id, from.as_deref()).await
+        }
+
+        /// Starts a post in a forum room; `body` is Markdown. Returns its event ID.
+        call fn sendPost(room_id: String, title: String, body: String) -> String {
+            this.send_post(&room_id, &title, &body).await
+        }
+
+        /// The post an event belongs to: the event itself, or the start of its thread.
+        call fn postOf(room_id: String, event_id: String) -> String {
+            this.post_of(&room_id, &event_id).await
+        }
+
         /// A message's reactions from the server, most used first, for messages outside a timeline.
         call fn messageReactions(room_id: String, event_id: String) -> Vec<Reaction> {
             this.message_reactions(&room_id, &event_id).await

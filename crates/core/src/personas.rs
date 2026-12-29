@@ -585,7 +585,16 @@ pub(crate) fn stamp_edit(content: &mut Value, outgoing: &Outgoing) {
     if let Some(body) = new_content.get("body").and_then(Value::as_str) {
         remember_sent(body, outgoing.view());
     }
-    let new_content = new_content.clone();
+    let profile = new_content[PROFILE_KEY].clone();
+    edit_fallback(content);
+    if let Some(map) = content.as_object_mut() {
+        map.insert(PROFILE_KEY.into(), profile);
+    }
+}
+
+/// The text of an edit for apps that don't know edits
+pub(crate) fn edit_fallback(content: &mut Value) {
+    let new_content = content["m.new_content"].clone();
     let Some(map) = content.as_object_mut() else {
         return;
     };
@@ -595,7 +604,6 @@ pub(crate) fn stamp_edit(content: &mut Value, outgoing: &Outgoing) {
             None => map.remove(key),
         };
     }
-    map.insert(PROFILE_KEY.into(), new_content[PROFILE_KEY].clone());
 }
 
 pub(crate) fn register_encrypted_avatar(file: &Value) -> Option<String> {

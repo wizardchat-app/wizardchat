@@ -1,5 +1,6 @@
 import { atom, type Getter, type Setter } from 'jotai';
 import { atomWithStorage } from 'jotai/utils';
+import { roomsByIdAtom } from '@/app/data/atoms';
 import type { VerificationEmoji, VerificationFlow, WizardClient } from '@wizardchat/core';
 import {
   STORAGE_KEY_SIDEBAR_VIEW,
@@ -493,9 +494,24 @@ export const enterRoomSidePanelAtom = atom(
   }
 );
 
+const openPostsAtom = atom<Record<string, string | null>>({});
+
+/** The post shown in each forum room; none while it shows the list */
+export const openPostAtom = atom(
+  (get) => get(openPostsAtom),
+  (get, set, { roomId, rootEventId }: { roomId: string; rootEventId: string | null }) => {
+    set(openPostsAtom, { ...get(openPostsAtom), [roomId]: rootEventId });
+    if (rootEventId) set(activeChatPaneAtom, { roomId, pane: 'thread' });
+  }
+);
+
 export const openRoomThreadAtom = atom(
   null,
   (get, set, { roomId, rootEventId }: { roomId: string; rootEventId: string }) => {
+    if (get(roomsByIdAtom).get(roomId)?.isForum) {
+      set(openPostAtom, { roomId, rootEventId });
+      return;
+    }
     set(roomThreadsAtom, { ...get(roomThreadsAtom), [roomId]: { type: 'thread', rootEventId } });
     set(activeChatPaneAtom, { roomId, pane: 'thread' });
     if (get(panelRoomIdAtom) === roomId) {

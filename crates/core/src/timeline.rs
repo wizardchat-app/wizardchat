@@ -446,7 +446,13 @@ fn event_entry(
                     }),
                 }
             }),
-        thread_title: None,
+        thread_title: raw
+            .as_ref()
+            .and_then(|raw| {
+                raw.pointer("/content/m.new_content")
+                    .or_else(|| raw.get("content"))
+            })
+            .and_then(crate::forum::post_title),
         edited,
         forwarded: original
             .as_ref()
@@ -689,7 +695,9 @@ impl TimelineEntry {
         } = &mut self
         {
             if root.is_some_and(|root| root == id.as_str()) {
-                *thread_title = crate::thread_title::content_title(content);
+                *thread_title = thread_title
+                    .take()
+                    .or_else(|| crate::thread_title::content_title(content));
             }
         }
         self
@@ -2440,6 +2448,9 @@ impl RoomTimeline {
                 .pointer("/m.relates_to/event_id")
                 .and_then(serde_json::Value::as_str)
                 .map(ToOwned::to_owned);
+            if let (Some(id), Some(new_content)) = (&original, content.get_mut("m.new_content")) {
+                self.keep_post_title(id, new_content).await;
+            }
             if let Some(outgoing) = match original {
                 Some(id) => self.kept_persona(&id).await,
                 None => None,
@@ -2572,12 +2583,23 @@ impl RoomTimeline {
         if let Some(mentions) = mentions {
             content = content.add_mentions(mentions_of(mentions));
         }
+        let mut new_content =
+            serde_json::to_value(&content).map_err(|e| Error::Sdk(e.to_string()))?;
+        let titled = match parse_item_key(item_key)? {
+            TimelineEventItemId::EventId(id)
+                if self.keep_post_title(id.as_str(), &mut new_content).await =>
+            {
+                Some(id.to_string())
+            }
+            _ => None,
+        };
         if let Some((event_id, _, outgoing)) = self.persona_edit(item_key).await {
-            let new_content =
-                serde_json::to_value(&content).map_err(|e| Error::Sdk(e.to_string()))?;
             return self
-                .send_persona_edit(&event_id, new_content, &outgoing)
+                .send_raw_edit(&event_id, new_content, Some(&outgoing))
                 .await;
+        }
+        if let Some(event_id) = titled {
+            return self.send_raw_edit(&event_id, new_content, None).await;
         }
         self.shown()
             .await
@@ -2636,7 +2658,7 @@ impl RoomTimeline {
                 map.insert("m.mentions".into(), mentions);
             }
             return self
-                .send_persona_edit(&event_id, new_content, &outgoing)
+                .send_raw_edit(&event_id, new_content, Some(&outgoing))
                 .await;
         }
         self.shown()
@@ -2774,11 +2796,29 @@ impl RoomTimeline {
         ))
     }
 
-    async fn send_persona_edit(
+    async fn keep_post_title(&self, event_id: &str, new_content: &mut serde_json::Value) -> bool {
+        let room = self.timeline.room();
+        let Ok(event_id) = parse_event_id(event_id) else {
+            return false;
+        };
+        if !crate::forum::is_forum(room) {
+            return false;
+        }
+        let Ok(event) = room.load_or_fetch_event(&event_id, None).await else {
+            return false;
+        };
+        let Ok(original) = event.raw().deserialize_as_unchecked::<serde_json::Value>() else {
+            return false;
+        };
+        crate::forum::keep_title(new_content, &original["content"]);
+        crate::forum::post_title(new_content).is_some()
+    }
+
+    async fn send_raw_edit(
         &self,
         event_id: &str,
         new_content: serde_json::Value,
-        outgoing: &crate::personas::Outgoing,
+        outgoing: Option<&crate::personas::Outgoing>,
     ) -> Result<()> {
         let mut content = serde_json::json!({
             "msgtype": new_content.get("msgtype").cloned().unwrap_or_default(),
@@ -2788,7 +2828,10 @@ impl RoomTimeline {
         if let Some(format) = content.pointer("/m.new_content/format").cloned() {
             content["format"] = format;
         }
-        crate::personas::stamp_edit(&mut content, outgoing);
+        match outgoing {
+            Some(outgoing) => crate::personas::stamp_edit(&mut content, outgoing),
+            None => crate::personas::edit_fallback(&mut content),
+        }
         let raw =
             serde_json::value::to_raw_value(&content).map_err(|e| Error::Sdk(e.to_string()))?;
         self.timeline

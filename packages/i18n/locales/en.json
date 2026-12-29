@@ -80,7 +80,8 @@
     "off": "Off",
     "moveUp": "Move up",
     "moveDown": "Move down",
-    "beta": "Beta"
+    "beta": "Beta",
+    "labs": "Labs"
   },
   "auth": {
     "sessionLoadFailed": "Couldn't restore your session",
@@ -314,6 +315,8 @@
       "typeChatNote": "Send messages, images, videos, GIFs, and emoji",
       "typeVoice": "Voice room",
       "typeVoiceNote": "Live voice, video, and screen sharing",
+      "typeForum": "Forum",
+      "typeForumNote": "Threads with titles, each with its own replies",
       "access": "Who can join this room?",
       "accessStandardNote": "Members of the space can find and join this room.",
       "accessInvite": "Private room (invite only)",
@@ -1205,6 +1208,12 @@
     "editHistoryFailed": "Couldn't load the edit history.",
     "editHistoryCurrent": "Current",
     "editHistoryOriginal": "Original"
+  },
+  "forum": {
+    "newThread": "New thread",
+    "publish": "Post",
+    "title": "Title",
+    "message": "Message"
   },
   "call": {
     "event": {

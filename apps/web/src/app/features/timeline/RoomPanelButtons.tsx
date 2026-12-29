@@ -23,12 +23,14 @@ interface Props {
   roomId: string;
   className?: string;
   activeClassName?: string;
+  hideThreads?: boolean;
 }
 
 export function RoomPanelButtons({
   roomId,
   className = css.headerBtn,
   activeClassName = css.headerBtnActive,
+  hideThreads = false,
 }: Props) {
   const { t } = useTranslation();
   const [mediaOpen, setMediaOpen] = useAtom(mediaPanelOpenAtom);
@@ -46,18 +48,20 @@ export function RoomPanelButtons({
           <ImagesIcon size={16} weight={mediaOpen ? 'fill' : 'regular'} />
         </button>
       </Tooltip>
-      <Tooltip content={t('timeline.threads')}>
-        <button
-          type="button"
-          className={threadsView ? activeClassName : className}
-          aria-label={t('timeline.threads')}
-          onClick={() => setThreadsView((prev) => (prev ? null : { type: 'list' }))}
-        >
-          <ThreadsDotIcon roomId={roomId}>
-            <ChatDotsIcon size={16} weight={threadsView ? 'fill' : 'regular'} />
-          </ThreadsDotIcon>
-        </button>
-      </Tooltip>
+      {!hideThreads && (
+        <Tooltip content={t('timeline.threads')}>
+          <button
+            type="button"
+            className={threadsView ? activeClassName : className}
+            aria-label={t('timeline.threads')}
+            onClick={() => setThreadsView((prev) => (prev ? null : { type: 'list' }))}
+          >
+            <ThreadsDotIcon roomId={roomId}>
+              <ChatDotsIcon size={16} weight={threadsView ? 'fill' : 'regular'} />
+            </ThreadsDotIcon>
+          </button>
+        </Tooltip>
+      )}
     </>
   );
 }

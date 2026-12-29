@@ -344,3 +344,9 @@ export const threadItemReplyCount = style({
   gap: '4px',
   flexShrink: 0,
 });
+
+export const newPostButton = style({ flexShrink: 0, whiteSpace: 'nowrap' });
+
+export const forumToolbar = style([threadSearch, { flexWrap: 'wrap' }]);
+
+export const forumSearch = style({ flex: '1 1 160px', minWidth: 0 });

@@ -42,7 +42,7 @@ import { useGlobalKeysPermissionWatch, useVoiceKeybinds } from '@/app/hooks/useK
 import { IS_MAC } from '@/app/util/platform';
 import { getMatrixClientOrNull, logout, onSessionInvalid } from '@/client/initMatrix';
 import { roomsByIdAtom, useRoom, useSpaceGraph } from '@/app/data';
-import { isChildOfSpace, findParentSpaceId, isVoiceRoom } from '@/util/matrix';
+import { isChildOfSpace, findParentSpaceId, isForumRoom, isVoiceRoom } from '@/util/matrix';
 import { Timeline } from '@/app/features/timeline';
 import { TitleBar, TitleBarSearch } from '@/app/components/TitleBar';
 import { Inbox } from '@/app/features/inbox';
@@ -79,6 +79,7 @@ import * as sidebarCss from './MembersSidebar.css';
 import * as threadPanelCss from './ThreadPanel.css';
 import * as sidePanelCss from './SidePanel.css';
 import { ThreadPanel } from './ThreadPanel';
+import { ForumRoom } from './ForumRoom';
 import { ThreadListPanel } from './ThreadListPanel';
 import { MediaPanel } from './MediaPanel';
 import { VoiceRoomChatPanel } from './VoiceRoomChatPanel';
@@ -114,6 +115,9 @@ const RoomPage = memo(function RoomPage() {
   if (preview === 'pending' || room?.isInvite) return null;
   if (room && isVoiceRoom(room)) {
     return <VoiceRoomStage key={decodedRoomId} client={client} roomId={decodedRoomId} />;
+  }
+  if (isForumRoom(room)) {
+    return <ForumRoom key={decodedRoomId} client={client} roomId={decodedRoomId} />;
   }
   return <Timeline key={decodedRoomId} client={client} roomId={decodedRoomId} />;
 });
