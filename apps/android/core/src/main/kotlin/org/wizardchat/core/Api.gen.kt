@@ -615,7 +615,7 @@ data class IdentityProvider(
     /** `None` for the server's generic SSO without a provider list */
     val id: String? = null,
     val name: String,
-    val icon: String? = null,
+    val iconUrl: String? = null,
 )
 
 /**
@@ -1722,6 +1722,8 @@ data class ServerInfo(
     val sso: List<IdentityProvider>,
     /** Signing in by scanning a QR code with another device (MSC4108) works with this server */
     val qrLogin: Boolean,
+    /** The server's page for managing the account (next-generation auth) */
+    val accountManagementUrl: String? = null,
 )
 
 /**

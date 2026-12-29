@@ -8,7 +8,6 @@ import { getErrorMessage, MatrixErrorCode } from '@/util/error';
 import { passwordStrength } from '@/util/password';
 import { matrixErrcode } from '@/app/features/auth/matrixError';
 import {
-  resolveIdpIconUrl,
   isPopupClosed,
   startOAuthPopupLogin,
   startSsoPopupLogin,
@@ -336,20 +335,17 @@ export function RegisterForm({
                   {t('common.continueWithSso')}
                 </Button>
               ) : (
-                idps.map((idp) => {
-                  const iconUrl = resolveIdpIconUrl(serverUrl, idp.icon);
-                  return (
-                    <Button
-                      key={idp.id}
-                      fullWidth
-                      variant="secondary"
-                      onClick={() => handleSso(idp.id)}
-                    >
-                      {iconUrl && <img src={iconUrl} alt="" className={css.idpIcon} />}
-                      {t('auth.continueWithIdp', { name: idp.name })}
-                    </Button>
-                  );
-                })
+                idps.map((idp) => (
+                  <Button
+                    key={idp.id}
+                    fullWidth
+                    variant="secondary"
+                    onClick={() => handleSso(idp.id)}
+                  >
+                    {idp.iconUrl && <img src={idp.iconUrl} alt="" className={css.idpIcon} />}
+                    {t('auth.continueWithIdp', { name: idp.name })}
+                  </Button>
+                ))
               )}
             </>
           )}

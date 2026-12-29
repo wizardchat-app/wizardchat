@@ -15,7 +15,7 @@ use matrix_sdk::{
             FeatureFlag,
         },
         serde::Raw,
-        OwnedDeviceId,
+        MxcUri, OwnedDeviceId,
     },
     utils::UrlOrQuery,
     Client, SessionChange,
@@ -37,6 +37,8 @@ pub struct ServerInfo {
     pub sso: Vec<IdentityProvider>,
     /// Signing in by scanning a QR code with another device (MSC4108) works with this server
     pub qr_login: bool,
+    /// The server's page for managing the account (next-generation auth)
+    pub account_management_url: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -46,7 +48,7 @@ pub struct IdentityProvider {
     /// `None` for the server's generic SSO without a provider list
     pub id: Option<String>,
     pub name: String,
-    pub icon: Option<String>,
+    pub icon_url: Option<String>,
 }
 
 /// How the app presents itself on the server's sign-in page
@@ -81,6 +83,14 @@ pub enum SessionEvent {
 
 fn parse_url(url: &str) -> Result<Url> {
     Url::parse(url).map_err(|e| Error::InvalidId(format!("url: {e}")))
+}
+
+fn idp_icon_url(homeserver: &Url, icon: &MxcUri) -> Option<String> {
+    let (server, id) = icon.parts().ok()?;
+    let base = homeserver.as_str().trim_end_matches('/');
+    Some(format!(
+        "{base}/_matrix/media/v3/thumbnail/{server}/{id}?width=96&height=96&method=crop&allow_redirect=false"
+    ))
 }
 
 /// A sign-in that continues in the browser (OAuth or SSO) and finishes with the redirect URL
@@ -131,6 +141,7 @@ impl WizardClient {
             Err(error) => return Err(Error::Homeserver(error.to_string())),
         };
         let token_login = login_types.iter().any(|t| matches!(t, LoginType::Token(_)));
+        let homeserver = client.homeserver();
         let mut password = false;
         let mut sso = Vec::new();
         for login_type in login_types {
@@ -142,7 +153,7 @@ impl WizardClient {
                         sso.push(IdentityProvider {
                             id: None,
                             name: String::new(),
-                            icon: None,
+                            icon_url: None,
                         });
                     }
                 }
@@ -151,14 +162,14 @@ impl WizardClient {
                         sso.push(IdentityProvider {
                             id: None,
                             name: String::new(),
-                            icon: None,
+                            icon_url: None,
                         });
                     }
                     sso.extend(sso_type.identity_providers.into_iter().map(|idp| {
                         IdentityProvider {
                             id: Some(idp.id),
                             name: idp.name,
-                            icon: idp.icon.map(|icon| icon.to_string()),
+                            icon_url: idp.icon.and_then(|icon| idp_icon_url(&homeserver, &icon)),
                         }
                     }));
                 }
@@ -166,7 +177,7 @@ impl WizardClient {
             }
         }
         Ok(ServerInfo {
-            homeserver_url: client.homeserver().to_string(),
+            homeserver_url: homeserver.to_string(),
             // With next-generation auth the legacy flows only exist for compatibility
             password: password && !oauth,
             // SSO ends with a login token, so it needs token login too
@@ -177,6 +188,9 @@ impl WizardClient {
             },
             oauth,
             qr_login,
+            account_management_url: metadata
+                .and_then(|m| m.account_management_uri)
+                .map(|url| url.to_string()),
         })
     }
 
@@ -510,4 +524,24 @@ pub(crate) fn registration_data(
     Ok(ClientRegistrationData::new(
         Raw::new(&metadata).map_err(|e| Error::Sdk(e.to_string()))?,
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use matrix_sdk::ruma::mxc_uri;
+
+    use super::*;
+
+    #[test]
+    fn idp_icons_load_from_the_homeserver() {
+        let homeserver = Url::parse("https://matrix.example.org/").unwrap();
+        assert_eq!(
+            idp_icon_url(&homeserver, mxc_uri!("mxc://example.org/abc")).as_deref(),
+            Some("https://matrix.example.org/_matrix/media/v3/thumbnail/example.org/abc?width=96&height=96&method=crop&allow_redirect=false")
+        );
+        assert_eq!(
+            idp_icon_url(&homeserver, "https://example.org/a.png".into()),
+            None
+        );
+    }
 }

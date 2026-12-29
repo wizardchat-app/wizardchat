@@ -7,13 +7,6 @@ import { isDesktop } from '@/bridge/desktop';
 
 export type { IdentityProvider };
 
-export function resolveIdpIconUrl(homeserverUrl: string, icon: string | null): string | null {
-  const match = icon?.match(/^mxc:\/\/([^/]+)\/([^/?#]+)/);
-  if (!match) return null;
-  const base = homeserverUrl.replace(/\/+$/, '');
-  return `${base}/_matrix/media/v3/thumbnail/${match[1]}/${match[2]}?width=96&height=96&method=crop&allow_redirect=false`;
-}
-
 export enum RegisterStatus {
   Available = 'available',
   Disabled = 'disabled',
@@ -39,29 +32,7 @@ export interface AuthCapabilities {
   delegatedAuth: boolean;
   /** Signing in by scanning a QR code with another device works with this server */
   qrLogin: boolean;
-  accountManagementUri?: string;
-}
-
-const AUTH_METADATA_PATHS = [
-  '/_matrix/client/v1/auth_metadata',
-  '/_matrix/client/unstable/org.matrix.msc2965/auth_metadata',
-];
-
-async function fetchAccountManagementUri(baseUrl: string): Promise<string | undefined> {
-  const base = baseUrl.replace(/\/+$/, '');
-  for (const path of AUTH_METADATA_PATHS) {
-    try {
-      const res = await fetch(`${base}${path}`);
-      if (!res.ok) continue;
-      const body = (await res.json()) as { account_management_uri?: unknown };
-      return typeof body.account_management_uri === 'string'
-        ? body.account_management_uri
-        : undefined;
-    } catch {
-      // try the next one
-    }
-  }
-  return undefined;
+  accountManagementUrl?: string;
 }
 
 function isRateLimited(err: unknown): boolean {
@@ -79,7 +50,7 @@ export async function discoverAuthCapabilities(homeserverUrl: string): Promise<A
     discoveryStatus: DiscoveryStatus.Ok,
     delegatedAuth: false,
     qrLogin: false,
-    accountManagementUri: undefined,
+    accountManagementUrl: undefined,
   };
 
   let info;
@@ -99,29 +70,17 @@ export async function discoverAuthCapabilities(homeserverUrl: string): Promise<A
   result.ssoProviders = info.sso;
   result.delegatedAuth = info.oauth;
   result.qrLogin = info.qrLogin;
+  result.accountManagementUrl = info.accountManagementUrl ?? undefined;
 
-  const [registration, accountManagementUri] = await Promise.allSettled([
-    WizardClient.registrationInfo(info.homeserverUrl),
-    info.oauth ? fetchAccountManagementUri(info.homeserverUrl) : Promise.resolve(undefined),
-  ]);
-
-  if (registration.status === 'fulfilled') {
-    result.registerStatus = registration.value.enabled
+  try {
+    const registration = await WizardClient.registrationInfo(info.homeserverUrl);
+    result.registerStatus = registration.enabled
       ? RegisterStatus.Available
       : RegisterStatus.Disabled;
-    result.registerFlows = registration.value.flows;
-  } else if (isRateLimited(registration.reason)) {
-    result.registerStatus = RegisterStatus.RateLimited;
-  } else {
-    console.warn(
-      '[auth] register flow discovery failed for',
-      info.homeserverUrl,
-      registration.reason
-    );
-  }
-
-  if (accountManagementUri.status === 'fulfilled') {
-    result.accountManagementUri = accountManagementUri.value;
+    result.registerFlows = registration.flows;
+  } catch (err) {
+    if (isRateLimited(err)) result.registerStatus = RegisterStatus.RateLimited;
+    else console.warn('[auth] register flow discovery failed for', info.homeserverUrl, err);
   }
 
   return result;

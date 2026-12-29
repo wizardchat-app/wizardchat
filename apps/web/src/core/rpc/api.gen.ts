@@ -494,7 +494,7 @@ export type IdentityProvider = {
    */
   id: string | null;
   name: string;
-  icon: string | null;
+  iconUrl: string | null;
 };
 
 /**
@@ -1385,6 +1385,10 @@ export type ServerInfo = {
    * Signing in by scanning a QR code with another device (MSC4108) works with this server
    */
   qrLogin: boolean;
+  /**
+   * The server's page for managing the account (next-generation auth)
+   */
+  accountManagementUrl: string | null;
 };
 
 /**

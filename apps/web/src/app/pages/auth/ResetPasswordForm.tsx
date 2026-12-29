@@ -58,12 +58,12 @@ export function ResetPasswordForm({
   const [sid, setSid] = useState('');
 
   // Check if this server uses delegated auth (OIDC/MAS)
-  const isDelegatedAuth = capabilities?.delegatedAuth && capabilities.accountManagementUri;
+  const isDelegatedAuth = capabilities?.delegatedAuth && capabilities.accountManagementUrl;
   const isChecking = capabilitiesLoading && !capabilities;
 
   const handleOpenAccountPortal = () => {
-    if (capabilities?.accountManagementUri) {
-      window.open(capabilities.accountManagementUri, '_blank', 'noopener');
+    if (capabilities?.accountManagementUrl) {
+      window.open(capabilities.accountManagementUrl, '_blank', 'noopener');
     }
   };
 

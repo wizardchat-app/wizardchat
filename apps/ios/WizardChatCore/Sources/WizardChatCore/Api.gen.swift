@@ -967,12 +967,12 @@ public struct IdentityProvider: Codable, Hashable, Sendable {
     /// `None` for the server's generic SSO without a provider list
     public var id: String?
     public var name: String
-    public var icon: String?
+    public var iconUrl: String?
 
-    public init(id: String? = nil, name: String, icon: String? = nil) {
+    public init(id: String? = nil, name: String, iconUrl: String? = nil) {
         self.id = id
         self.name = name
-        self.icon = icon
+        self.iconUrl = iconUrl
     }
 }
 
@@ -2686,13 +2686,16 @@ public struct ServerInfo: Codable, Hashable, Sendable {
     public var sso: [IdentityProvider]
     /// Signing in by scanning a QR code with another device (MSC4108) works with this server
     public var qrLogin: Bool
+    /// The server's page for managing the account (next-generation auth)
+    public var accountManagementUrl: String?
 
-    public init(homeserverUrl: String, oauth: Bool, password: Bool, sso: [IdentityProvider], qrLogin: Bool) {
+    public init(homeserverUrl: String, oauth: Bool, password: Bool, sso: [IdentityProvider], qrLogin: Bool, accountManagementUrl: String? = nil) {
         self.homeserverUrl = homeserverUrl
         self.oauth = oauth
         self.password = password
         self.sso = sso
         self.qrLogin = qrLogin
+        self.accountManagementUrl = accountManagementUrl
     }
 }
 

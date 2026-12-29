@@ -7,7 +7,6 @@ import { credentialsAtom } from '@/app/store/atoms';
 import { login } from '@/client/initMatrix';
 import { getErrorMessage } from '@/util/error';
 import {
-  resolveIdpIconUrl,
   isPopupClosed,
   startOAuthPopupLogin,
   startSsoPopupLogin,
@@ -112,8 +111,8 @@ export function LoginForm({
   };
 
   const handleForgotPassword = () => {
-    if (capabilities?.delegatedAuth && capabilities.accountManagementUri) {
-      window.open(capabilities.accountManagementUri, '_blank', 'noopener');
+    if (capabilities?.delegatedAuth && capabilities.accountManagementUrl) {
+      window.open(capabilities.accountManagementUrl, '_blank', 'noopener');
     } else {
       onShowReset();
     }
@@ -222,20 +221,17 @@ export function LoginForm({
                   {t('common.continueWithSso')}
                 </Button>
               ) : (
-                idps.map((idp) => {
-                  const iconUrl = resolveIdpIconUrl(serverUrl, idp.icon);
-                  return (
-                    <Button
-                      key={idp.id}
-                      fullWidth
-                      variant="secondary"
-                      onClick={() => handleSso(idp.id)}
-                    >
-                      {iconUrl && <img src={iconUrl} alt="" className={css.idpIcon} />}
-                      {t('auth.continueWithIdp', { name: idp.name })}
-                    </Button>
-                  );
-                })
+                idps.map((idp) => (
+                  <Button
+                    key={idp.id}
+                    fullWidth
+                    variant="secondary"
+                    onClick={() => handleSso(idp.id)}
+                  >
+                    {idp.iconUrl && <img src={idp.iconUrl} alt="" className={css.idpIcon} />}
+                    {t('auth.continueWithIdp', { name: idp.name })}
+                  </Button>
+                ))
               )}
             </>
           )}
