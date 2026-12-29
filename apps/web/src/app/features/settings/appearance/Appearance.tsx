@@ -16,6 +16,7 @@ import {
   mergeHomeAndDmsAtom,
   showPresenceDotsAtom,
   showCallUsersAtom,
+  roomListTreeAtom,
   roleColorsAtom,
   groupImagesAtom,
   largeEmojiAtom,
@@ -242,6 +243,7 @@ export function Appearance() {
   const [mergeHomeAndDms, setMergeHomeAndDms] = useAtom(mergeHomeAndDmsAtom);
   const [showPresenceDots, setShowPresenceDots] = useAtom(showPresenceDotsAtom);
   const [showCallUsers, setShowCallUsers] = useAtom(showCallUsersAtom);
+  const [roomListTree, setRoomListTree] = useAtom(roomListTreeAtom);
   const [roleColors, setRoleColors] = useAtom(roleColorsAtom);
   const [groupImages, setGroupImages] = useAtom(groupImagesAtom);
   const [largeEmoji, setLargeEmoji] = useAtom(largeEmojiAtom);
@@ -461,6 +463,11 @@ export function Appearance() {
           description={t('settings.appearance.showCallUsersNote')}
           checked={showCallUsers}
           onChange={setShowCallUsers}
+        />
+        <ToggleRow
+          label={t('settings.appearance.roomListTree')}
+          checked={roomListTree}
+          onChange={setRoomListTree}
         />
       </div>
     </div>

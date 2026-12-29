@@ -100,6 +100,7 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
   ['appearance', 'settings.appearance.showSpaceAvatars'],
   ['appearance', 'settings.appearance.mergeHomeAndDms'],
   ['appearance', 'settings.appearance.showCallUsers', 'settings.appearance.showCallUsersNote'],
+  ['appearance', 'settings.appearance.roomListTree'],
   [
     'appearance',
     'settings.appearance.showPresenceDots',

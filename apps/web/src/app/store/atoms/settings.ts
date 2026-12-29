@@ -73,6 +73,7 @@ export interface Preferences {
   keepSectionsByActivity: boolean;
   showPresenceDots: boolean;
   showCallUsers: boolean;
+  roomListTree: boolean;
   roleColors: RoleColors;
   avatarPlaceholder: AvatarPlaceholder;
   groupImages: boolean;
@@ -158,6 +159,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   keepSectionsByActivity: false,
   showPresenceDots: true,
   showCallUsers: false,
+  roomListTree: false,
   roleColors: 'names',
   avatarPlaceholder: 'hat',
   groupImages: true,
@@ -217,6 +219,7 @@ export const sortRoomsByActivityAtom = preferenceFieldAtom('sortRoomsByActivity'
 export const keepSectionsByActivityAtom = preferenceFieldAtom('keepSectionsByActivity');
 export const showPresenceDotsAtom = preferenceFieldAtom('showPresenceDots');
 export const showCallUsersAtom = preferenceFieldAtom('showCallUsers');
+export const roomListTreeAtom = preferenceFieldAtom('roomListTree');
 export const roleColorsAtom = preferenceFieldAtom('roleColors');
 export const avatarPlaceholderAtom = preferenceFieldAtom('avatarPlaceholder');
 export const groupImagesAtom = preferenceFieldAtom('groupImages');
