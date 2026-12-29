@@ -1612,6 +1612,7 @@
       "showPresenceDotsNote": "Online, away and offline dots on avatars, including your own.",
       "showCallUsers": "Show people in your call",
       "showCallUsersNote": "Their avatars appear in the call panel at the bottom.",
+      "roomListTree": "Show rooms as a tree",
       "themeMode": "Mode",
       "themeModeSystem": "System",
       "themeModeLight": "Light",

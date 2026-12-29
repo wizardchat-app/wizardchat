@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react';
 import {
   ArrowDownIcon,
   ArrowUpIcon,
@@ -69,6 +77,7 @@ import {
   showSpaceAvatarsAtom,
   sortRoomsByActivityAtom,
   keepSectionsByActivityAtom,
+  roomListTreeAtom,
 } from '@/app/store/atoms/settings';
 import {
   buildSpaceMenu,
@@ -84,6 +93,7 @@ import { PanelResizer } from '@/app/components/PanelResizer/PanelResizer';
 import { SpaceUpgradeNotice } from '@/app/features/space/SpaceUpgradeNotice';
 import * as css from './RoomListPanel.css';
 import * as itemCss from './ChatListItem.css';
+import * as treeCss from './RoomListTree.css';
 import {
   saveFavouriteOrder,
   saveHomeOrder,
@@ -149,9 +159,9 @@ type HomeListItem =
 type HomeRow = { kind: 'room'; entry: RoomEntry } | { kind: 'dm'; entry: DmEntry };
 
 type SpaceListItem =
-  | { kind: 'header'; item: HierarchySpaceItem }
+  | { kind: 'header'; item: HierarchySpaceItem; level?: number }
   | SectionListItem
-  | { kind: 'room'; item: HierarchyRoomItem; compact?: boolean };
+  | { kind: 'room'; item: HierarchyRoomItem; compact?: boolean; level?: number };
 
 type SectionListItem = {
   kind: 'section';
@@ -161,6 +171,11 @@ type SectionListItem = {
 };
 
 const SECTION_ROWS = 'section';
+
+const nameOf = (row: SpaceListItem) => {
+  if (row.kind === 'section') return row.section.name;
+  return row.kind === 'room' ? row.item.entry.name : row.item.name;
+};
 
 interface RoomListPanelProps {
   onVoiceJoin: (roomId: string) => void;
@@ -257,6 +272,16 @@ function SubspaceCategoryHeader({
         </Tooltip>
       )}
     </div>
+  );
+}
+
+function TreeGuides({ level }: { level: number }) {
+  return (
+    <span className={treeCss.guides} aria-hidden="true">
+      {Array.from({ length: level }, (_, i) => (
+        <span key={i} className={treeCss.guide} />
+      ))}
+    </span>
   );
 }
 
@@ -374,6 +399,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
   const setSpaceSettingsHighlight = useSetAtom(spaceSettingsHighlightAtom);
   const sendReadReceipts = useAtomValue(sendReadReceiptsAtom);
   const showSpaceAvatars = useAtomValue(showSpaceAvatarsAtom);
+  const isTree = useAtomValue(roomListTreeAtom);
   const { spaces } = useSpaces();
   const [roomListWidth, setRoomListWidth] = useAtom(roomListWidthAtom);
 
@@ -847,8 +873,42 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
       return out;
     };
 
+    const collectTree = (list: HierarchyItem[]): SpaceListItem[] => {
+      const out: SpaceListItem[] = [];
+      for (let i = 0; i < list.length; i++) {
+        const head = list[i];
+        const level = Math.max(0, head.depth - 1);
+        if (head.kind === 'room') {
+          out.push({ kind: 'room', item: head, level });
+          continue;
+        }
+        const closed = isCollapsed(head.categoryKey);
+        const next = list.findIndex(
+          (h, k) => k > i && (head.isRoot ? h.kind === 'space' : h.depth <= head.depth)
+        );
+        const inside = list
+          .slice(i + 1, next === -1 ? undefined : next)
+          .filter((h) => h.kind === 'room');
+        const covered = closed ? inside : inside.filter((h) => h.parentSpaceId === head.roomId);
+        const unread = sumUnread(covered.map((h) => h.entry.unread));
+        out.push({ kind: 'header', item: { ...head, unread }, level });
+        if (!closed) continue;
+        for (const room of inside) {
+          if (!keepVisible(room.roomId)) continue;
+          out.push({
+            kind: 'room',
+            item: room,
+            compact: true,
+            level: head.isRoot ? level : level + 1,
+          });
+        }
+        i = next === -1 ? list.length : next - 1;
+      }
+      return out;
+    };
+
     const hasRootRoom = rest.some((i) => i.kind === 'room' && i.parentSpaceId === currentSpaceId);
-    const collected = collect(
+    const collected = (isTree ? collectTree : collect)(
       hasRootRoom ? rest : rest.filter((i) => i.kind !== 'space' || !i.isRoot)
     );
     const split = collected.findIndex((it) => it.kind === 'header' && !it.item.isRoot);
@@ -868,6 +928,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
     spaceFavKey,
     favouriteOrdersVersion,
     byActivity,
+    isTree,
     t,
   ]);
 
@@ -1259,6 +1320,10 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
         (it) => (it.kind === 'room' ? it.item.roomId : null)
       ),
     [spaceItemsBase, spaceReorderRows, pendingOrder, pendingSectionIds]
+  );
+  const treeDepth = useMemo(
+    () => Math.max(1, ...hierarchyItems.map((it) => it.depth - 1)),
+    [hierarchyItems]
   );
   const homeItems = useMemo(
     () =>
@@ -1658,23 +1723,45 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
           onDropGroupChange={setDropGroup}
           renderOverlay={renderReorderOverlay}
         >
-          <div style={{ height: spaceVirtualizer.getTotalSize(), position: 'relative' }}>
+          <div
+            className={isTree ? treeCss.container : undefined}
+            style={
+              {
+                height: spaceVirtualizer.getTotalSize(),
+                position: 'relative',
+                '--tree-depth': treeDepth,
+              } as CSSProperties
+            }
+          >
             {renderDropBlock(spaceVirtualizer)}
             {spaceVirtualizer.getVirtualItems().map((virtualRow) => {
               const item = spaceItems[virtualRow.index];
+              const level = (item.kind !== 'section' && item.level) || 0;
               return (
                 <div
                   key={virtualRow.key}
-                  style={{
-                    position: 'absolute',
-                    top: 0,
-                    left: 0,
-                    width: '100%',
-                    boxSizing: 'border-box',
-                    height: `${virtualRow.size}px`,
-                    transform: `translateY(${virtualRow.start}px)`,
-                  }}
+                  className={
+                    level > 0
+                      ? item.kind === 'room'
+                        ? treeCss.roomRow
+                        : treeCss.spaceRow
+                      : undefined
+                  }
+                  title={level > 0 ? nameOf(item) : undefined}
+                  style={
+                    {
+                      position: 'absolute',
+                      top: 0,
+                      left: 0,
+                      width: '100%',
+                      boxSizing: 'border-box',
+                      height: `${virtualRow.size}px`,
+                      transform: `translateY(${virtualRow.start}px)`,
+                      '--tree-level': level,
+                    } as CSSProperties
+                  }
                 >
+                  {level > 0 && <TreeGuides level={level} />}
                   {item.kind === 'section' ? (
                     renderSectionHeader(item)
                   ) : item.kind === 'header' ? (
