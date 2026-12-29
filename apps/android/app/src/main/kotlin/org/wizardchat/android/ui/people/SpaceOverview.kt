@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -54,6 +53,7 @@ import org.wizardchat.android.ui.GroupedSection
 import org.wizardchat.android.ui.L10n
 import org.wizardchat.android.ui.PhIcon
 import org.wizardchat.android.ui.PhWeight
+import org.wizardchat.android.ui.Spinner
 import org.wizardchat.android.ui.TypeBadge
 import org.wizardchat.android.ui.RowDivider
 import org.wizardchat.android.ui.WizardSheet
@@ -66,6 +66,7 @@ import org.wizardchat.android.ui.home.SwipeActionRow
 import org.wizardchat.android.ui.home.joinTarget
 import org.wizardchat.android.ui.home.knockTarget
 import org.wizardchat.android.ui.home.needsKnock
+import org.wizardchat.android.ui.room.EmptyState
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
 import org.wizardchat.android.ui.tr
@@ -299,7 +300,7 @@ internal fun SpaceOverviewScreen(
                     }
                 }
             }
-            child.id in busy -> CircularProgressIndicator(Modifier.size(WZ.SizeIcon.md), color = theme.textMuted, strokeWidth = WZ.Space.space1)
+            child.id in busy -> Spinner(size = WZ.SizeIcon.md, color = theme.textMuted)
             child.knocked -> Text(tr("explore.knocking"), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
             child.invited -> Pill(tr("common.accept")) { preview = RoomPreviewRequest(child.id, child.via) }
             !child.joined -> if (needsKnock(child.joinRule)) {

@@ -42,10 +42,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.Slider
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.runtime.mutableFloatStateOf
 import org.wizardchat.android.ui.composer.SearchBar
 import androidx.compose.animation.core.RepeatMode
@@ -165,30 +161,7 @@ internal fun SoundboardSheet(onDismiss: () -> Unit) {
                     size = WZ.SizeIcon.md,
                     tint = if (showVolume) theme.accent else theme.textMuted,
                 )
-                DropdownMenu(
-                    expanded = showVolume,
-                    onDismissRequest = { showVolume = false },
-                    shape = RoundedCornerShape(WZ.Radius.lg),
-                    containerColor = theme.bgTertiary,
-                ) {
-                    Column(
-                        Modifier.width(240.dp).padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space3),
-                        verticalArrangement = Arrangement.spacedBy(WZ.Space.space2),
-                    ) {
-                        Text(volumeLabel, style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold), color = theme.textPrimary)
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3)) {
-                            PhIcon("speaker-none", tint = theme.textMuted)
-                            Slider(
-                                value = volume,
-                                onValueChange = { volume = it },
-                                onValueChangeFinished = { Soundboard.volume = volume },
-                                modifier = Modifier.weight(1f),
-                                colors = SliderDefaults.colors(thumbColor = theme.accent, activeTrackColor = theme.accent, inactiveTrackColor = theme.fill),
-                            )
-                            PhIcon("speaker-high", PhWeight.regular, tint = theme.textMuted)
-                        }
-                    }
-                }
+                VolumeMenu(showVolume, { showVolume = false }, volumeLabel, volume, { volume = it }, { Soundboard.volume = volume })
             }
         }
         if (search.isEmpty() && sections != null && sections.size > 1) {

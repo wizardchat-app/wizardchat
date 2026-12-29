@@ -17,8 +17,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,6 +35,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.wizardchat.android.ui.people.PickMenu
+import org.wizardchat.android.ui.people.PickItem
 import org.wizardchat.android.BrowserLogin
 import org.wizardchat.android.LocalSession
 import org.wizardchat.android.ui.L10n
@@ -342,6 +342,10 @@ fun LoginScreen() {
 }
 
 @Composable
+private fun serverLabel(choice: String) =
+    if (choice == CUSTOM) tr("auth.customServer") else android.net.Uri.parse(choice).host ?: choice
+
+@Composable
 private fun ServerPicker(choice: String, onChoice: (String) -> Unit, custom: String, onCustom: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(WZ.Space.space3)) {
@@ -357,30 +361,20 @@ private fun ServerPicker(choice: String, onChoice: (String) -> Unit, custom: Str
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    if (choice == CUSTOM) tr("auth.customServer") else android.net.Uri.parse(choice).host ?: choice,
+                    serverLabel(choice),
                     Modifier.weight(1f),
                     style = wizardFont(WZ.FontSize.lg),
                     color = theme.textPrimary,
                 )
                 PhIcon("caret-up-down", tint = theme.textMuted)
             }
-            DropdownMenu(open, { open = false }, containerColor = theme.bgTertiary) {
-                (PRESETS + CUSTOM).forEach { preset ->
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                if (preset == CUSTOM) tr("auth.customServer") else android.net.Uri.parse(preset).host ?: preset,
-                                style = wizardFont(WZ.FontSize.lg),
-                                color = theme.textPrimary,
-                            )
-                        },
-                        onClick = {
-                            onChoice(preset)
-                            open = false
-                        },
-                    )
-                }
-            }
+            PickMenu(
+                open,
+                { open = false },
+                (PRESETS + CUSTOM).map { preset ->
+                    PickItem(serverLabel(preset), checked = preset == choice) { onChoice(preset) }
+                },
+            )
         }
         if (choice == CUSTOM) {
             WizardTextField(custom, onCustom, tr("auth.serverUrl"), keyboardType = KeyboardType.Uri)

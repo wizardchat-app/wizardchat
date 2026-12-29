@@ -177,7 +177,10 @@ struct RoomPacksView: View {
                     }
                 }
                 if canEdit {
-                    Button { showNewPack = true } label: { Label(String(localized: "room.settings.emojis.newPack"), image: "ph-plus-regular") }
+                    Button {
+                        newPackName = ""
+                        showNewPack = true
+                    } label: { Label(String(localized: "room.settings.emojis.newPack"), image: "ph-plus-regular") }
                 }
             } footer: {
                 Text(String(localized: "room.settings.emojis.packsHint"))
@@ -192,10 +195,9 @@ struct RoomPacksView: View {
         .navigationBarTitleDisplayMode(.inline)
         .tint(theme.control)
         .task { await load() }
-        .alert(String(localized: "room.settings.emojis.newPack"), isPresented: $showNewPack) {
-            TextField(String(localized: "common.name"), text: $newPackName)
-            Button(String(localized: "common.create")) { Task { await create() } }
-            Button(String(localized: "common.cancel"), role: .cancel) { newPackName = "" }
+        .textEntryAlert("room.settings.emojis.newPack", isPresented: $showNewPack, text: $newPackName,
+                        placeholder: String(localized: "common.name"), confirm: "common.create", capitalization: .sentences) { _ in
+            Task { await create() }
         }
     }
 
@@ -309,7 +311,7 @@ private struct PackEditorView: View {
                         TextField(String(localized: "room.settings.emojis.shortcode"), text: $shortcode)
                             .textInputAutocapitalization(.never).autocorrectionDisabled()
                         Button(String(localized: "common.add")) { Task { await addImage() } }
-                            .disabled(shortcode.trimmingCharacters(in: CharacterSet(charactersIn: ": ")).isEmpty)
+                            .disabled(cleanShortcode(shortcode).isEmpty)
                     }
                 }
             } header: {
@@ -338,10 +340,10 @@ private struct PackEditorView: View {
             guard let item else { return }
             Task { await upload(item) }
         }
-        .alert(String(localized: "common.rename"), isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
-            TextField(String(localized: "room.settings.emojis.shortcode"), text: $newCode).textInputAutocapitalization(.never)
-            Button(String(localized: "common.save")) { if let old = renaming { Task { await rename(old, to: newCode) } } }
-            Button(String(localized: "common.cancel"), role: .cancel) {}
+        .textEntryAlert("common.rename", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }), text: $newCode,
+                        placeholder: String(localized: "room.settings.emojis.shortcode"), confirm: "common.save",
+                        isValid: { !cleanShortcode($0).isEmpty }) { code in
+            if let old = renaming { Task { await rename(old, to: code) } }
         }
     }
 
@@ -357,25 +359,18 @@ private struct PackEditorView: View {
         })
     }
 
-    private func clean(_ code: String) -> String {
-        code.trimmingCharacters(in: CharacterSet(charactersIn: ": ")).replacingOccurrences(of: " ", with: "_")
-    }
-
     private func upload(_ item: PhotosPickerItem) async {
         defer { photo = nil }
         do {
-            guard let data = try await item.loadTransferable(type: Data.self), let image = UIImage(data: data) else { return }
-            let isGif = data.starts(with: [0x47, 0x49, 0x46])
-            let payload = isGif ? data : (image.pngData() ?? data)
-            let mime = isGif ? "image/gif" : "image/png"
-            pending = (try await session.uploadMedia(payload, mimeType: mime), mime)
+            guard let image = try await session.uploadIcon(item) else { return }
+            pending = image
             shortcode = ""
         } catch { self.error = error.localizedDescription }
     }
 
     private func addImage() async {
         guard let pending else { return }
-        let code = clean(shortcode)
+        let code = cleanShortcode(shortcode)
         var all = content["images"] as? [String: Any] ?? [:]
         all[code] = ["url": pending.url, "body": code, "info": ["mimetype": pending.mime]]
         content["images"] = all
@@ -384,7 +379,7 @@ private struct PackEditorView: View {
     }
 
     private func rename(_ old: String, to new: String) async {
-        let code = clean(new)
+        let code = cleanShortcode(new)
         guard !code.isEmpty, code != old else { return }
         var all = content["images"] as? [String: Any] ?? [:]
         guard var image = all.removeValue(forKey: old) as? [String: Any] else { return }

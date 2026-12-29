@@ -119,7 +119,7 @@ import org.wizardchat.android.ui.PresenceDot
 import org.wizardchat.android.ui.RowDivider
 import org.wizardchat.android.ui.SheetTopBar
 import org.wizardchat.android.ui.UnreadDot
-import org.wizardchat.android.ui.WizardMenu
+import org.wizardchat.android.ui.WizardActionSheet
 import org.wizardchat.android.ui.WizardSearchField
 import org.wizardchat.android.ui.WizardSheet
 import org.wizardchat.android.ui.WizardTopBar
@@ -661,20 +661,17 @@ private fun RailSidebar(
                 }
             }
         }
-        Box {
-            RailItem(UnreadState(), selected = false, label = tr("space.chooseCreateJoin"), onClick = { addOpen = true }) {
-                RailGlyph("plus", selected = false)
-            }
-            WizardMenu(
-                addOpen,
-                { addOpen = false },
-                listOf(
-                    MenuItem(tr("space.create.title"), "plus", onClick = onCreateSpace),
-                    MenuItem(tr("space.join.title"), "link-simple", onClick = onJoin),
-                    MenuItem(tr("explore.title"), "compass", onClick = onExplore),
-                ),
-            )
+        RailItem(UnreadState(), selected = false, label = tr("space.chooseCreateJoin"), onClick = { addOpen = true }) {
+            RailGlyph("plus", selected = false)
         }
+        if (addOpen) WizardActionSheet(
+            { addOpen = false },
+            listOf(
+                MenuItem(tr("space.create.title"), "plus", onClick = onCreateSpace),
+                MenuItem(tr("space.join.title"), "link-simple", onClick = onJoin),
+                MenuItem(tr("explore.title"), "compass", onClick = onExplore),
+            ),
+        )
     }
 }
 

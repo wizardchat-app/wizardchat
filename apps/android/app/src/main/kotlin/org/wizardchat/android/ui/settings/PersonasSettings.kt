@@ -47,7 +47,7 @@ import org.wizardchat.android.ui.ConfirmDialog
 import org.wizardchat.android.ui.L10n
 import org.wizardchat.android.ui.MenuItem
 import org.wizardchat.android.ui.Spinner
-import org.wizardchat.android.ui.WizardMenu
+import org.wizardchat.android.ui.WizardActionSheet
 import org.wizardchat.android.ui.WizardSheet
 import org.wizardchat.android.ui.people.FormField
 import org.wizardchat.android.ui.people.FormList
@@ -236,7 +236,7 @@ private fun PersonaEditor(persona: SavedPersona?, onDone: () -> Unit) {
                         Box(
                             Modifier
                                 .clip(CircleShape)
-                                .clickable(enabled = !busy) { avatarMenu = true }
+                                .clickable(enabled = !busy) { if (avatarUrl == null) pickAvatar() else avatarMenu = true }
                                 .semantics { contentDescription = label },
                             contentAlignment = Alignment.Center,
                         ) {
@@ -244,8 +244,7 @@ private fun PersonaEditor(persona: SavedPersona?, onDone: () -> Unit) {
                             if (busy) Spinner(color = theme.textOnAccent)
                         }
                         EditBadge(Modifier.align(Alignment.TopEnd))
-                        WizardMenu(
-                            avatarMenu,
+                        if (avatarMenu) WizardActionSheet(
                             { avatarMenu = false },
                             listOfNotNull(
                                 MenuItem(L10n.format("settings.profile.changeAvatar"), "image", onClick = pickAvatar),

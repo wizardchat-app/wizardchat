@@ -1,11 +1,14 @@
 package org.wizardchat.android.ui.people
 
+import org.wizardchat.android.matrix.UploadedImage
+import org.wizardchat.android.matrix.cleanShortcode
+import org.wizardchat.android.matrix.string
+import org.wizardchat.android.matrix.uploadIcon
 import org.wizardchat.android.ui.ActionSheetHeader
 import org.wizardchat.android.ui.WizardActionSheet
 import org.wizardchat.android.ui.WizardSheet
 import androidx.compose.foundation.layout.fillMaxHeight
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -38,10 +41,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import java.io.ByteArrayOutputStream
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -54,7 +54,6 @@ import org.wizardchat.android.matrix.ImagePacks
 import org.wizardchat.android.matrix.canSendState
 import org.wizardchat.android.matrix.setStateEvent
 import org.wizardchat.android.matrix.stateEvents
-import org.wizardchat.android.matrix.uploadMedia
 import org.wizardchat.android.ui.BarTextButton
 import org.wizardchat.android.ui.GroupedSection
 import org.wizardchat.android.ui.L10n
@@ -62,8 +61,8 @@ import org.wizardchat.android.ui.MenuItem
 import org.wizardchat.android.ui.ConfirmDialog
 import org.wizardchat.android.ui.PhIcon
 import org.wizardchat.android.ui.RowDivider
-import org.wizardchat.android.ui.WizardMenu
 import org.wizardchat.android.ui.WizardTopBar
+import org.wizardchat.android.ui.room.EmptyState
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
 import org.wizardchat.android.ui.tr
@@ -166,9 +165,7 @@ internal fun RoomPacksScreen(roomId: String, onBack: () -> Unit, onOpenPack: (ke
     }
 }
 
-private data class PendingImage(val url: String, val mime: String)
 
-private fun cleanCode(code: String) = code.trim(':', ' ').replace(" ", "_")
 
 /** Edits one pack: its name, usage and images */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
@@ -178,7 +175,7 @@ internal fun PackEditorScreen(roomId: String, stateKey: String, initial: JsonObj
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var content by remember { mutableStateOf(initial) }
-    var pending by remember { mutableStateOf<PendingImage?>(null) }
+    var pending by remember { mutableStateOf<UploadedImage?>(null) }
     var shortcode by remember { mutableStateOf("") }
     var renaming by remember { mutableStateOf<String?>(null) }
     var newCode by remember { mutableStateOf("") }
@@ -225,11 +222,7 @@ internal fun PackEditorScreen(roomId: String, stateKey: String, initial: JsonObj
     val pickImage = rememberImagePicker { uri ->
         scope.launch {
             try {
-                val data = readBytes(context, uri) ?: return@launch
-                val isGif = data.size >= 3 && data[0] == 0x47.toByte() && data[1] == 0x49.toByte() && data[2] == 0x46.toByte()
-                val payload = if (isGif) data else withContext(Dispatchers.Default) { pngData(data) } ?: data
-                val mime = if (isGif) "image/gif" else "image/png"
-                pending = PendingImage(session.uploadMedia(payload, mime), mime)
+                pending = session.uploadIcon(context, uri) ?: return@launch
                 shortcode = ""
             } catch (e: Exception) {
                 error = errorText(e)
@@ -239,7 +232,7 @@ internal fun PackEditorScreen(roomId: String, stateKey: String, initial: JsonObj
 
     fun addImage() {
         val image = pending ?: return
-        val code = cleanCode(shortcode)
+        val code = cleanShortcode(shortcode)
         withImages {
             this[code] = buildJsonObject {
                 put("url", image.url)
@@ -252,7 +245,7 @@ internal fun PackEditorScreen(roomId: String, stateKey: String, initial: JsonObj
     }
 
     fun rename(old: String, new: String) {
-        val code = cleanCode(new)
+        val code = cleanShortcode(new)
         if (code.isEmpty() || code == old) return
         val image = allImages[old] as? JsonObject ?: return
         withImages {
@@ -362,7 +355,7 @@ internal fun PackEditorScreen(roomId: String, stateKey: String, initial: JsonObj
                         RowDivider()
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             FormField(shortcode, { shortcode = it }, tr("room.settings.emojis.shortcode"), Modifier.weight(1f), plain = true)
-                            BarTextButton(tr("common.add"), ::addImage, enabled = cleanCode(shortcode).isNotEmpty())
+                            BarTextButton(tr("common.add"), ::addImage, enabled = cleanShortcode(shortcode).isNotEmpty())
                         }
                     }
                 }
@@ -399,14 +392,6 @@ internal fun PackEditorScreen(roomId: String, stateKey: String, initial: JsonObj
             onDismiss = { renaming = null },
             plain = true,
         )
-    }
-}
-
-internal fun pngData(data: ByteArray): ByteArray? {
-    val image = BitmapFactory.decodeByteArray(data, 0, data.size) ?: return null
-    return ByteArrayOutputStream().use { out ->
-        image.compress(Bitmap.CompressFormat.PNG, 100, out)
-        out.toByteArray()
     }
 }
 

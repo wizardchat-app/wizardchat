@@ -939,21 +939,7 @@ private struct WatchControlStrip: View {
             showVolume = true
         }
         .popover(isPresented: $showVolume, arrowEdge: .bottom) {
-            VStack(alignment: .leading, spacing: WZ.Space.space3) {
-                Text(String(localized: "call.volume"))
-                    .font(.wizard(WZ.FontSize.md, .semibold))
-                    .foregroundStyle(theme.textPrimary)
-                HStack(spacing: WZ.Space.space3) {
-                    Image("ph-speaker-none-regular").foregroundStyle(theme.textMuted)
-                    Slider(value: $watch.volume, in: 0...1)
-                        .tint(theme.accent)
-                        .accessibilityLabel(String(localized: "call.volume"))
-                    Image("ph-speaker-high-regular").foregroundStyle(theme.textMuted)
-                }
-            }
-            .padding(WZ.Space.space5)
-            .frame(width: 260)
-            .presentationCompactAdaptation(.popover)
+            VolumePopover(label: "call.volume", volume: $watch.volume)
         }
     }
 

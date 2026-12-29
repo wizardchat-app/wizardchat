@@ -42,8 +42,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -106,9 +104,17 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.PaddingValues
+import org.wizardchat.android.matrix.number
+import org.wizardchat.android.matrix.string
+import org.wizardchat.android.ui.people.PersonRow
+import org.wizardchat.android.ui.WizardActionSheet
+import org.wizardchat.android.ui.MenuItem
+import org.wizardchat.android.ui.ActionSheetHeader
 import org.wizardchat.android.LocalPrefs
 import org.wizardchat.android.matrix.rtc.WatchState
 import org.wizardchat.android.matrix.rtc.WatchTogether
@@ -132,8 +138,6 @@ import org.wizardchat.android.ui.trPlural
 import org.wizardchat.core.RoomSummary
 import org.wizardchat.tokens.WZ
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import org.wizardchat.android.WizardApplication
 import kotlin.math.roundToInt
 
@@ -360,32 +364,32 @@ private class YouTubeCoordinator(val watch: WatchTogether) {
     }
 
     private fun received(message: JsonObject) {
-        when (message.text("type")) {
+        when (message["type"].string) {
             "ready" -> {
                 ready = true
                 volume(WatchPlayback.volume)
                 apply()
             }
             "status" -> {
-                time = message.number("time") ?: time
-                duration = message.number("duration") ?: duration
-                playerState = YT.of(message.number("state")?.toInt()) ?: playerState
-                videoId = message.text("videoId") ?: videoId
-                message.number("rate")?.let {
+                time = message["time"].number ?: time
+                duration = message["duration"].number ?: duration
+                playerState = YT.of(message["state"].number?.toInt()) ?: playerState
+                videoId = message["videoId"].string ?: videoId
+                message["rate"].number?.let {
                     rate = it
                     reportsRate = true
                 }
-                loaded = message.number("loaded") ?: loaded
-                WatchPlayback.reported(message.text("videoId"), message.number("duration")?.takeIf { it > 0 })
+                loaded = message["loaded"].number ?: loaded
+                WatchPlayback.reported(message["videoId"].string, message["duration"].number?.takeIf { it > 0 })
             }
             "state" -> {
                 val newState = YT.of((message["state"] as? JsonPrimitive)?.intOrNull) ?: YT.unstarted
-                val eventVideoId = message.text("videoId")
-                if (eventVideoId == null || eventVideoId == state?.videoId) message.number("time")?.let { time = it }
+                val eventVideoId = message["videoId"].string
+                if (eventVideoId == null || eventVideoId == state?.videoId) message["time"].number?.let { time = it }
                 playerState = newState
                 handle(newState, eventVideoId)
             }
-            "rate" -> message.number("rate")?.let { rateChanged(it) }
+            "rate" -> message["rate"].number?.let { rateChanged(it) }
             "error" -> WatchPlayback.failed(state?.videoId)
         }
     }
@@ -556,10 +560,6 @@ private class YouTubeCoordinator(val watch: WatchTogether) {
         """.trimIndent()
     }
 }
-
-private fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
-
-private fun JsonObject.number(key: String): Double? = (this[key] as? JsonPrimitive)?.takeIf { !it.isString }?.doubleOrNull
 
 @Composable
 internal fun rememberReducedMotion(): Boolean {
@@ -773,23 +773,17 @@ private fun WatchMenu(watch: WatchTogether, state: WatchState) {
     var open by remember { mutableStateOf(false) }
     var confirmStop by remember { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
-    Box {
-        WatchIconButton("dots-three-vertical", tr("common.moreOptions"), weight = PhWeight.bold) { open = true }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = theme.bgTertiary) {
-            MenuRow(tr("call.watchTogether.openOnYouTube"), "arrow-square-out") {
-                open = false
+    WatchIconButton("dots-three-vertical", tr("common.moreOptions"), weight = PhWeight.bold) { open = true }
+    if (open) WizardActionSheet(
+        { open = false },
+        listOf(
+            MenuItem(tr("call.watchTogether.openOnYouTube"), "arrow-square-out") {
                 runCatching { uriHandler.openUri(WatchTogether.watchUrl(state.videoId, state.expectedPosition())) }
-            }
-            MenuRow(tr("call.stopWatching"), "eye-slash") {
-                open = false
-                watch.watchingVideoId = null
-            }
-            MenuRow(tr("call.watchTogether.stopForEveryone"), "stop", PhWeight.fill, color = theme.danger) {
-                open = false
-                confirmStop = true
-            }
-        }
-    }
+            },
+            MenuItem(tr("call.stopWatching"), "eye-slash") { watch.watchingVideoId = null },
+            MenuItem(tr("call.watchTogether.stopForEveryone"), "x-circle", destructive = true, divider = true) { confirmStop = true },
+        ),
+    ) { ActionSheetHeader(tr("call.watchTogether.name")) }
     if (confirmStop) {
         ConfirmDialog(
             title = tr("call.watchTogether.stopConfirm"),
@@ -913,34 +907,7 @@ private fun VolumeButton() {
             iconSize = 18.dp,
             background = Color.Transparent,
         ) { open = true }
-        DropdownMenu(
-            expanded = open,
-            onDismissRequest = { open = false },
-            shape = RoundedCornerShape(WZ.Radius.lg),
-            containerColor = theme.bgTertiary,
-        ) {
-            Column(
-                Modifier.width(240.dp).padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space3),
-                verticalArrangement = Arrangement.spacedBy(WZ.Space.space2),
-            ) {
-                Text(label, style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold), color = theme.textPrimary)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3)) {
-                    PhIcon("speaker-none", tint = theme.textMuted)
-                    Slider(
-                        value = WatchPlayback.volume,
-                        onValueChange = { WatchPlayback.changeVolume(it) },
-                        onValueChangeFinished = { WatchPlayback.saveVolume() },
-                        modifier = Modifier.weight(1f),
-                        colors = SliderDefaults.colors(
-                            thumbColor = theme.accent,
-                            activeTrackColor = theme.accent,
-                            inactiveTrackColor = theme.fill,
-                        ),
-                    )
-                    PhIcon("speaker-high", PhWeight.regular, tint = theme.textMuted)
-                }
-            }
-        }
+        VolumeMenu(open, { open = false }, label, WatchPlayback.volume, { WatchPlayback.changeVolume(it) }, { WatchPlayback.saveVolume() })
     }
 }
 
@@ -1139,14 +1106,13 @@ private fun WatchViewers(watch: WatchTogether, roomId: String, onDark: Boolean, 
             PhIcon("eye", PhWeight.bold, size = 13.dp, tint = content)
             Text("${viewers.size}", style = wizardFont(WZ.FontSize.xs, FontWeight.Bold).copy(fontFeatureSettings = "tnum"), color = content)
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = theme.bgTertiary) {
-            viewers.forEach { userId ->
-                val name = rememberMemberProfile(userId, roomId).name ?: userId
-                DropdownMenuItem(
-                    text = { Text(name, style = wizardFont(WZ.FontSize.lg), color = theme.textPrimary) },
-                    leadingIcon = { PhIcon("eye", tint = theme.textMuted) },
-                    onClick = { open = false },
-                )
+        if (open) WizardSheet({ open = false }) {
+            ActionSheetHeader(label)
+            LazyColumn(contentPadding = PaddingValues(start = WZ.Space.space3, end = WZ.Space.space3, bottom = WZ.Space.space6)) {
+                items(viewers, key = { it }) { userId ->
+                    val profile = rememberMemberProfile(userId, roomId)
+                    PersonRow(profile.name, userId, profile.avatarUrl, onClick = null, showUserId = false)
+                }
             }
         }
     }

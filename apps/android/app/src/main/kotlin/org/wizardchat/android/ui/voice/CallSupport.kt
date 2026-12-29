@@ -14,12 +14,18 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -209,5 +215,40 @@ internal fun IconLabel(
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3), verticalAlignment = Alignment.CenterVertically) {
         PhIcon(icon, iconWeight, size = WZ.SizeIcon.sm, tint = iconTint)
         Text(text, style = wizardFont(size, weight), color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+internal fun VolumeMenu(
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    label: String,
+    value: Float,
+    onChange: (Float) -> Unit,
+    onChangeFinished: () -> Unit,
+) {
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(WZ.Radius.lg),
+        containerColor = theme.bgTertiary,
+    ) {
+        Column(
+            Modifier.width(240.dp).padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space3),
+            verticalArrangement = Arrangement.spacedBy(WZ.Space.space2),
+        ) {
+            Text(label, style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold), color = theme.textPrimary)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3)) {
+                PhIcon("speaker-none", tint = theme.textMuted)
+                Slider(
+                    value = value,
+                    onValueChange = onChange,
+                    onValueChangeFinished = onChangeFinished,
+                    modifier = Modifier.weight(1f),
+                    colors = SliderDefaults.colors(thumbColor = theme.accent, activeTrackColor = theme.accent, inactiveTrackColor = theme.fill),
+                )
+                PhIcon("speaker-high", tint = theme.textMuted)
+            }
+        }
     }
 }

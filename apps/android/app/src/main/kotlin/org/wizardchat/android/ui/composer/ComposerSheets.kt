@@ -9,9 +9,6 @@ import android.graphics.BitmapFactory
 import android.location.Location
 import android.location.LocationManager
 import android.os.CancellationSignal
-import androidx.compose.ui.graphics.Color
-import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.TextField
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
@@ -24,14 +21,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -47,7 +41,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
@@ -75,10 +68,11 @@ import org.wizardchat.android.ui.SheetTopBar
 import org.wizardchat.android.ui.CloseButton
 import org.wizardchat.android.ui.GroupedRow
 import org.wizardchat.android.ui.GroupedSection
-import org.wizardchat.android.ui.MenuItem
 import org.wizardchat.android.ui.PhIcon
 import org.wizardchat.android.ui.RowDivider
-import org.wizardchat.android.ui.WizardMenu
+import org.wizardchat.android.ui.people.FormField
+import org.wizardchat.android.ui.people.PickItem
+import org.wizardchat.android.ui.people.PickMenu
 import org.wizardchat.android.ui.WizardSheet
 import org.wizardchat.android.ui.BarTextButton
 import org.wizardchat.android.ui.L10n
@@ -95,36 +89,6 @@ private fun SheetBar(title: String, onCancel: () -> Unit, confirm: String, enabl
         leading = { CloseButton(onCancel) },
         trailing = { BarTextButton(confirm, onConfirm, enabled = enabled, bold = true) },
     )
-
-/** A text field row inside a grouped section */
-@Composable
-private fun FormField(
-    value: String,
-    onChange: (String) -> Unit,
-    placeholder: String,
-    modifier: Modifier = Modifier,
-    singleLine: Boolean = true,
-    keyboardType: KeyboardType = KeyboardType.Text,
-) {
-    TextField(
-        value,
-        onChange,
-        modifier.fillMaxWidth().padding(horizontal = WZ.Space.space2, vertical = WZ.Space.space1),
-        label = { Text(placeholder, style = wizardFont(WZ.FontSize.md)) },
-        textStyle = wizardFont(WZ.FontSize.lg).copy(color = theme.textPrimary),
-        singleLine = singleLine,
-        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-        colors = TextFieldDefaults.colors(
-            focusedContainerColor = Color.Transparent,
-            unfocusedContainerColor = Color.Transparent,
-            focusedIndicatorColor = theme.control,
-            unfocusedIndicatorColor = theme.border,
-            focusedLabelColor = theme.control,
-            unfocusedLabelColor = theme.textMuted,
-            cursorColor = theme.control,
-        ),
-    )
-}
 
 /** Creates a poll */
 @Composable
@@ -148,7 +112,7 @@ fun PollCreatorSheet(onSend: suspend (String, List<String>, Boolean) -> Unit, on
             }
             Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = WZ.Space.space8)) {
                 GroupedSection(header = tr("composer.poll.questionLabel")) {
-                    FormField(question, { question = it }, tr("composer.poll.questionPlaceholder"), singleLine = false)
+                    FormField(question, { question = it }, tr("composer.poll.questionPlaceholder"), maxLines = Int.MAX_VALUE)
                 }
                 GroupedSection(header = tr("composer.poll.optionsLabel")) {
                     options.forEachIndexed { index, option ->
@@ -187,12 +151,12 @@ fun PollCreatorSheet(onSend: suspend (String, List<String>, Boolean) -> Unit, on
                             )
                             PhIcon("caret-down", size = WZ.SizeIcon.sm, tint = theme.textMuted)
                         }
-                        WizardMenu(
+                        PickMenu(
                             kindMenu,
                             { kindMenu = false },
                             listOf(
-                                MenuItem(tr("composer.poll.kindDisclosed"), icon = if (disclosed) "check" else null) { disclosed = true },
-                                MenuItem(tr("composer.poll.kindUndisclosed"), icon = if (!disclosed) "check" else null) { disclosed = false },
+                                PickItem(tr("composer.poll.kindDisclosed"), checked = disclosed) { disclosed = true },
+                                PickItem(tr("composer.poll.kindUndisclosed"), checked = !disclosed) { disclosed = false },
                             ),
                         )
                     }

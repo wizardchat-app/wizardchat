@@ -48,7 +48,8 @@ import org.wizardchat.android.ui.PhIcon
 import org.wizardchat.android.ui.SegmentedPicker
 import org.wizardchat.android.ui.Spinner
 import org.wizardchat.android.ui.WizardActionSheet
-import org.wizardchat.android.ui.WizardMenu
+import org.wizardchat.android.ui.people.PickItem
+import org.wizardchat.android.ui.people.PickMenu
 import org.wizardchat.android.ui.WizardSheet
 import org.wizardchat.android.ui.theme.SenderName
 import org.wizardchat.android.ui.theme.senderStyle
@@ -130,12 +131,12 @@ fun ThreadListSheet(
                 Box(Modifier.align(Alignment.CenterStart)) { CloseButton(onDismiss) }
                 Box(Modifier.align(Alignment.CenterEnd)) {
                     BarButton("sort-ascending", tr("nav.sortBy"), { sortOpen = true })
-                    WizardMenu(
+                    PickMenu(
                         sortOpen,
                         { sortOpen = false },
                         listOf(
-                            MenuItem(tr("nav.sortActivity"), checked = prefs.threadSort == ThreadSort.activity) { prefs.threadSort = ThreadSort.activity },
-                            MenuItem(tr("timeline.threadsSortNewest"), checked = prefs.threadSort == ThreadSort.newest) { prefs.threadSort = ThreadSort.newest },
+                            PickItem(tr("nav.sortActivity"), checked = prefs.threadSort == ThreadSort.activity) { prefs.threadSort = ThreadSort.activity },
+                            PickItem(tr("timeline.threadsSortNewest"), checked = prefs.threadSort == ThreadSort.newest) { prefs.threadSort = ThreadSort.newest },
                         ),
                     )
                 }

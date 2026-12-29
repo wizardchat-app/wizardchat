@@ -36,12 +36,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.wizardchat.android.LocalSession
 import org.wizardchat.android.matrix.PacksStore
-import org.wizardchat.android.matrix.uploadMedia
+import org.wizardchat.android.matrix.uploadIcon
 import org.wizardchat.android.ui.BarTextButton
 import org.wizardchat.android.ui.ConfirmDialog
 import org.wizardchat.android.ui.GroupedRow
@@ -318,10 +316,7 @@ private fun RoleTagSheet(
         scope.launch {
             uploading = true
             try {
-                val data = readBytes(context, uri) ?: return@launch
-                val isGif = data.size >= 3 && data[0] == 0x47.toByte() && data[1] == 0x49.toByte() && data[2] == 0x46.toByte()
-                val payload = if (isGif) data else withContext(Dispatchers.Default) { pngData(data) } ?: data
-                icon = session.uploadMedia(payload, if (isGif) "image/gif" else "image/png")
+                icon = session.uploadIcon(context, uri)?.url ?: return@launch
                 uploadError = null
             } catch (e: Exception) {
                 uploadError = errorText(e)

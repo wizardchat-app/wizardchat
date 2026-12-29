@@ -52,7 +52,7 @@ import org.wizardchat.android.ui.PhIcon
 import org.wizardchat.android.ui.RowDivider
 import org.wizardchat.android.ui.Spinner
 import org.wizardchat.android.ui.settings.EditBadge
-import org.wizardchat.android.ui.WizardMenu
+import org.wizardchat.android.ui.WizardActionSheet
 import org.wizardchat.android.ui.MenuItem
 import org.wizardchat.android.ui.L10n
 import org.wizardchat.android.ui.SegmentedPicker
@@ -161,14 +161,13 @@ internal fun RoomEditScreen(
                             Box(
                                 Modifier
                                     .clip(if (cornerRadius == null) CircleShape else RoundedCornerShape(cornerRadius))
-                                    .clickable(enabled = !saving) { avatarMenu = true }
+                                    .clickable(enabled = !saving) { if (preview != null || hasSaved) avatarMenu = true else pickAvatar() }
                                     .semantics { contentDescription = label },
                             ) {
                                 Avatar(displayName, shown, WZ.SizeAvatar.xl, cornerRadius, fallback = preview, initial = initial, id = avatarId)
                             }
                             EditBadge(Modifier.align(Alignment.TopEnd))
-                            WizardMenu(
-                                avatarMenu,
+                            if (avatarMenu) WizardActionSheet(
                                 { avatarMenu = false },
                                 listOfNotNull(
                                     MenuItem(L10n.format("settings.profile.changeAvatar"), "image", onClick = pickAvatar),

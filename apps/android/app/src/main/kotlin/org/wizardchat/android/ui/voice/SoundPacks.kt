@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -27,8 +26,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -53,7 +50,7 @@ import org.wizardchat.android.ui.CloseButton
 import org.wizardchat.android.ui.WizardSheet
 import org.wizardchat.android.ui.WizardTopBar
 import org.wizardchat.android.ui.people.ActionRow
-import org.wizardchat.android.ui.people.EmptyState
+import org.wizardchat.android.ui.room.EmptyState
 import org.wizardchat.android.ui.people.ErrorText
 import org.wizardchat.android.ui.people.FormList
 import org.wizardchat.android.ui.people.NavRow
@@ -61,6 +58,7 @@ import org.wizardchat.android.ui.people.SheetPage
 import org.wizardchat.android.ui.people.TextFieldDialog
 import org.wizardchat.android.ui.people.ToggleRow
 import org.wizardchat.android.ui.people.errorText
+import org.wizardchat.android.ui.settings.IconAction
 import org.wizardchat.android.ui.settings.SettingsPage
 import androidx.compose.foundation.layout.fillMaxHeight
 import org.wizardchat.android.ui.theme.theme
@@ -284,12 +282,12 @@ internal fun SoundPackEditorScreen(
                             val playing = previewing == sound.url
                             IconAction(
                                 if (playing) "stop" else "play",
-                                PhWeight.fill,
                                 tr(if (playing) "call.soundboard.stopPreview" else "common.play"),
+                                PhWeight.fill,
                                 theme.textMuted,
                             ) { toggle(sound) }
                             if (canEdit) {
-                                IconAction("trash", PhWeight.regular, tr("room.settings.sounds.removeSound"), theme.danger) {
+                                IconAction("trash", tr("room.settings.sounds.removeSound"), tint = theme.danger) {
                                     sounds = sounds.filterIndexed { i, _ -> i != index }
                                 }
                             }
@@ -339,20 +337,6 @@ internal fun SoundPackEditorScreen(
             onDismiss = { confirmDelete = false },
             message = L10n.format("room.settings.sounds.deletePackConfirm", name.ifBlank { soundPackTitle(initial) }),
         )
-    }
-}
-
-@Composable
-private fun IconAction(icon: String, weight: PhWeight, label: String, tint: androidx.compose.ui.graphics.Color, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .size(WZ.Space.space10)
-            .clip(CircleShape)
-            .clickable(onClickLabel = label, onClick = onClick)
-            .semantics { contentDescription = label },
-        contentAlignment = Alignment.Center,
-    ) {
-        PhIcon(icon, weight, size = WZ.SizeIcon.md, tint = tint)
     }
 }
 
@@ -438,7 +422,7 @@ internal fun SoundboardSettings(onBack: (() -> Unit)?, onDone: (() -> Unit)? = n
             favorites.forEachIndexed { index, pack ->
                 if (index > 0) RowDivider()
                 GroupedRow(pack.name ?: "", subtitle = pack.roomName ?: pack.roomId) {
-                    IconAction("star", PhWeight.fill, tr("room.removeFavourite"), theme.accent) { toggle(pack) }
+                    IconAction("star", tr("room.removeFavourite"), PhWeight.fill, theme.accent) { toggle(pack) }
                 }
             }
             RowDivider()

@@ -19,12 +19,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import kotlinx.coroutines.launch
 import org.wizardchat.android.LocalSession
 import org.wizardchat.android.ui.Avatar
 import org.wizardchat.android.ui.MenuItem
 import org.wizardchat.android.ui.PhIcon
-import org.wizardchat.android.ui.WizardMenu
+import org.wizardchat.android.ui.ActionSheetHeader
+import org.wizardchat.android.ui.WizardActionSheet
 import org.wizardchat.android.ui.settings.rememberPersonaCatalog
 import org.wizardchat.android.ui.theme.SenderStyle
 import org.wizardchat.android.ui.theme.appendSender
@@ -34,6 +36,7 @@ import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
 import org.wizardchat.android.ui.tr
 import org.wizardchat.core.DraftPersona
+import org.wizardchat.core.SavedPersona
 import org.wizardchat.core.RoomPersona
 import org.wizardchat.core.WizardClient
 import org.wizardchat.tokens.WZ
@@ -53,7 +56,8 @@ internal fun PersonaChip(client: WizardClient, roomId: String, text: String) {
     if (personas.isEmpty()) return
     val persona = draft?.persona
     val yourself = tr("composer.persona.yourself")
-    val fallback = personas.firstOrNull { it.id == catalog?.defaultId }?.displayName ?: yourself
+    val defaultPersona = personas.firstOrNull { it.id == catalog?.defaultId }
+    val fallback = defaultPersona?.displayName ?: yourself
     val followLabel = tr("composer.persona.followDefault", fallback)
     fun choose(id: String?) = scope.launch { runCatching { client.setRoomPersona(roomId, id) }.onSuccess { room = it } }
 
@@ -67,11 +71,7 @@ internal fun PersonaChip(client: WizardClient, roomId: String, text: String) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3),
         ) {
-            if (persona != null) {
-                Avatar(persona.displayName ?: "?", persona.avatarUrl, WZ.SizeAvatar.xs, id = persona.id)
-            } else {
-                Avatar(session.displayName ?: session.userId ?: "", session.avatarUrl, WZ.SizeAvatar.xs, id = session.userId)
-            }
+            SenderAvatar(persona, WZ.SizeAvatar.xs)
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3)) {
                 val style = senderStyle(session.userId, colorId = persona?.id)
                 Text(
@@ -89,16 +89,25 @@ internal fun PersonaChip(client: WizardClient, roomId: String, text: String) {
             }
             PhIcon("caret-up-down", size = WZ.SizeIcon.sm, tint = theme.textMuted, contentDescription = tr("composer.persona.choose"))
         }
-        WizardMenu(
-            open,
+        if (open) WizardActionSheet(
             { open = false },
             listOf(
-                MenuItem(followLabel, checked = room?.roomDefault == null) { choose(null) },
-                MenuItem(yourself, checked = room?.roomDefault == "", divider = true) { choose("") },
+                MenuItem(followLabel, checked = room?.roomDefault == null, leading = { SenderAvatar(defaultPersona, WZ.SizeIcon.lg) }) { choose(null) },
+                MenuItem(yourself, checked = room?.roomDefault == "", divider = true, leading = { SenderAvatar(null, WZ.SizeIcon.lg) }) { choose("") },
             ) + personas.map { p ->
-                MenuItem(p.displayName ?: p.id, checked = room?.roomDefault == p.id) { choose(p.id) }
+                MenuItem(p.displayName ?: p.id, checked = room?.roomDefault == p.id, leading = { SenderAvatar(p, WZ.SizeIcon.lg) }) { choose(p.id) }
             },
-        )
+        ) { ActionSheetHeader(tr("composer.persona.choose")) }
+    }
+}
+
+@Composable
+private fun SenderAvatar(persona: SavedPersona?, size: Dp) {
+    val session = LocalSession.current
+    if (persona != null) {
+        Avatar(persona.displayName ?: "?", persona.avatarUrl, size, id = persona.id)
+    } else {
+        Avatar(session.displayName ?: session.userId ?: "", session.avatarUrl, size, id = session.userId)
     }
 }
 

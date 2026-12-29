@@ -1,9 +1,6 @@
 package org.wizardchat.android.ui.settings
 
-import org.wizardchat.android.matrix.MediaMetadata
-import android.content.Context
 import android.graphics.Bitmap
-import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -41,10 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import java.io.ByteArrayOutputStream
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.wizardchat.android.LocalSession
 import org.wizardchat.android.matrix.MatrixSession
 import org.wizardchat.android.matrix.Pronouns
@@ -57,6 +51,8 @@ import org.wizardchat.android.matrix.deactivateAccount
 import org.wizardchat.android.matrix.emailAddresses
 import org.wizardchat.android.matrix.isOAuthAccount
 import org.wizardchat.android.matrix.pronouns
+import org.wizardchat.android.matrix.readBytes
+import org.wizardchat.android.matrix.reencode
 import org.wizardchat.android.matrix.removeAvatar
 import org.wizardchat.android.matrix.removeEmail
 import org.wizardchat.android.matrix.requestEmailToken
@@ -97,7 +93,7 @@ import org.wizardchat.android.LocalMedia
 import org.wizardchat.android.ui.ConfirmDialog
 import org.wizardchat.android.ui.MenuItem
 import org.wizardchat.android.ui.PhWeight
-import org.wizardchat.android.ui.WizardMenu
+import org.wizardchat.android.ui.WizardActionSheet
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.border
 import androidx.compose.ui.geometry.Rect
@@ -112,20 +108,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import org.wizardchat.tokens.WZ
 import org.wizardchat.android.ui.PresenceStatusMenu
 import org.wizardchat.android.matrix.PresenceStore
-
-/** Reads a picked image as bytes (off the main thread) */
-internal suspend fun readBytes(context: Context, uri: Uri): ByteArray? = withContext(Dispatchers.IO) {
-    runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
-}
-
-/** Re-encodes an image */
-internal suspend fun reencode(data: ByteArray, format: Bitmap.CompressFormat, quality: Int): ByteArray? = withContext(Dispatchers.Default) {
-    val bitmap = MediaMetadata.decodeImage(data, null) ?: return@withContext null
-    ByteArrayOutputStream().use { out ->
-        bitmap.compress(format, quality, out)
-        out.toByteArray()
-    }
-}
 
 @Composable
 internal fun ProfileSettings(onBack: () -> Unit) {
@@ -329,9 +311,8 @@ private fun ProfileCard(
                     Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 }
                 Box(Modifier.align(Alignment.TopEnd).padding(WZ.Space.space4)) {
-                    EditBadge(Modifier.clickable { bannerMenu = true })
-                    WizardMenu(
-                        bannerMenu,
+                    EditBadge(Modifier.clickable { if (onRemoveBanner == null) onBanner() else bannerMenu = true })
+                    if (bannerMenu) WizardActionSheet(
                         { bannerMenu = false },
                         listOfNotNull(
                             MenuItem(L10n.format("settings.profile.changeBanner"), "image", onClick = onBanner),
@@ -351,7 +332,7 @@ private fun ProfileCard(
                             .clip(CircleShape)
                             .background(theme.groupedRow)
                             .padding(ring)
-                            .clickable { avatarMenu = true },
+                            .clickable { if (onRemoveAvatar == null) onAvatar() else avatarMenu = true },
                     ) {
                         Avatar(name, session.avatarUrl, size = avatarSize, id = session.userId)
                     }
@@ -359,8 +340,7 @@ private fun ProfileCard(
                     if (PresenceStore.visible) {
                         PresenceStatusMenu(theme.groupedRow, Modifier.align(Alignment.BottomEnd).padding(8.dp))
                     }
-                    WizardMenu(
-                        avatarMenu,
+                    if (avatarMenu) WizardActionSheet(
                         { avatarMenu = false },
                         listOfNotNull(
                             MenuItem(L10n.format("settings.profile.changeAvatar"), "image", onClick = onAvatar),

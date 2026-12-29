@@ -1,8 +1,11 @@
 package org.wizardchat.android.ui.settings
 
+import org.wizardchat.android.matrix.UploadedImage
+import org.wizardchat.android.matrix.cleanShortcode
+import org.wizardchat.android.matrix.string
+import org.wizardchat.android.matrix.uploadIcon
 import org.wizardchat.android.ui.ActionSheetHeader
 import org.wizardchat.android.ui.WizardActionSheet
-import android.graphics.Bitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -46,7 +49,6 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
 import org.wizardchat.android.LocalMedia
 import org.wizardchat.android.LocalSession
 import org.wizardchat.android.matrix.ImagePacks
@@ -55,7 +57,6 @@ import org.wizardchat.android.matrix.accountDataJSON
 import org.wizardchat.android.matrix.displayName
 import org.wizardchat.android.matrix.setAccountDataJSON
 import org.wizardchat.android.matrix.stateEvents
-import org.wizardchat.android.matrix.uploadMedia
 import org.wizardchat.android.ui.BarTextButton
 import org.wizardchat.android.ui.L10n
 import org.wizardchat.android.ui.MenuItem
@@ -64,7 +65,6 @@ import org.wizardchat.android.ui.PhWeight
 import org.wizardchat.android.ui.SheetTopBar
 import org.wizardchat.android.ui.CloseButton
 import org.wizardchat.android.ui.Spinner
-import org.wizardchat.android.ui.WizardMenu
 import org.wizardchat.android.ui.WizardSheet
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
@@ -80,7 +80,6 @@ private data class Favorite(val roomId: String, val stateKey: String, val name: 
 
 private val JsonObject.images: JsonObject get() = this["images"] as? JsonObject ?: JsonObject(emptyMap())
 
-private fun JsonObject.string(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
 
 /** The account's own emoji pack and favourite room packs */
 @Composable
@@ -91,13 +90,13 @@ internal fun EmojisSettings(onBack: () -> Unit) {
 
     var pack by remember { mutableStateOf(JsonObject(emptyMap())) }
     var favorites by remember { mutableStateOf(listOf<Favorite>()) }
-    var pendingImage by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var pendingImage by remember { mutableStateOf<UploadedImage?>(null) }
     var shortcode by remember { mutableStateOf("") }
     var namingImage by remember { mutableStateOf(false) }
     var showSelectPacks by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    val images = pack.images.mapNotNull { (key, value) -> (value as? JsonObject)?.string("url")?.let { key to it } }.sortedBy { it.first }
+    val images = pack.images.mapNotNull { (key, value) -> (value as? JsonObject)?.get("url").string?.let { key to it } }.sortedBy { it.first }
 
     fun roomName(roomId: String) = session.roomList?.room(roomId)?.name ?: roomId
 
@@ -143,7 +142,7 @@ internal fun EmojisSettings(onBack: () -> Unit) {
 
     fun addImage() = scope.launch {
         val (url, mime) = pendingImage ?: return@launch
-        val code = shortcode.trim(':', ' ').replace(" ", "_")
+        val code = cleanShortcode(shortcode)
         val images = pack.images.toMutableMap()
         images[code] = JsonObject(
             mapOf(
@@ -168,12 +167,7 @@ internal fun EmojisSettings(onBack: () -> Unit) {
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
             try {
-                val data = readBytes(context, uri) ?: return@launch
-                val isGif = data.size >= 3 && data[0] == 0x47.toByte() && data[1] == 0x49.toByte() && data[2] == 0x46.toByte()
-                val payload = if (isGif) data else reencode(data, Bitmap.CompressFormat.PNG, 100) ?: return@launch
-                val mime = if (isGif) "image/gif" else "image/png"
-                val url = session.uploadMedia(payload, mime)
-                pendingImage = url to mime
+                pendingImage = session.uploadIcon(context, uri) ?: return@launch
                 shortcode = ""
                 namingImage = true
             } catch (failure: Exception) {
@@ -263,7 +257,7 @@ internal fun EmojisSettings(onBack: () -> Unit) {
             onConfirm = { addImage() },
             onDismiss = { namingImage = false },
             plain = true,
-            confirmEnabled = shortcode.trim(':', ' ').isNotEmpty(),
+            confirmEnabled = cleanShortcode(shortcode).isNotEmpty(),
         )
     }
     if (showSelectPacks) {
@@ -358,7 +352,7 @@ private fun PackImageThumb(url: String) {
 private suspend fun MatrixSession.packName(roomId: String, stateKey: String): String? {
     for (type in listOf("im.ponies.room_emotes", "m.room.image_pack")) {
         val content = stateEvents(type, roomId).firstOrNull { it.first == stateKey }?.second ?: continue
-        (content["pack"] as? JsonObject)?.string("display_name")?.takeIf { it.isNotEmpty() }?.let { return it }
+        (content["pack"] as? JsonObject)?.get("display_name").string?.takeIf { it.isNotEmpty() }?.let { return it }
     }
     return null
 }
@@ -388,7 +382,7 @@ private fun SelectPacksSheet(
                     for ((key, content) in session.stateEvents(type, room.id)) {
                         val count = (content["images"] as? JsonObject)?.size ?: 0
                         if (count <= 0 || found.any { it.roomId == room.id && it.stateKey == key }) continue
-                        val name = (content["pack"] as? JsonObject)?.string("display_name") ?: key.ifEmpty { room.displayName }
+                        val name = (content["pack"] as? JsonObject)?.get("display_name").string ?: key.ifEmpty { room.displayName }
                         found += FoundPack(room.id, room.displayName, key, name, count)
                         if (isFavorite(room.id, key)) selected = selected + "${room.id}|$key"
                     }

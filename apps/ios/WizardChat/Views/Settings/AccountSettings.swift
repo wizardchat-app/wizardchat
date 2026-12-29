@@ -116,7 +116,7 @@ struct ProfileSettings: View {
             guard let item else { return }
             Task {
                 await run {
-                    guard let jpeg = try await Self.jpeg(item) else { return }
+                    guard let jpeg = try await item.jpeg() else { return }
                     try await session.setAvatar(jpeg, mimeType: "image/jpeg")
                 }
                 avatarPhoto = nil
@@ -126,18 +126,13 @@ struct ProfileSettings: View {
             guard let item, let client = session.client, let userId = session.userId else { return }
             Task {
                 await run {
-                    guard let jpeg = try await Self.jpeg(item) else { return }
+                    guard let jpeg = try await item.jpeg() else { return }
                     try await client.setBanner(data: jpeg, mimetype: "image/jpeg")
                     banner = try await client.banner(userId: userId)
                 }
                 bannerPhoto = nil
             }
         }
-    }
-
-    private static func jpeg(_ item: PhotosPickerItem) async throws -> Data? {
-        guard let data = try await item.loadTransferable(type: Data.self) else { return nil }
-        return UIImage(data: data)?.jpegData(compressionQuality: 0.85)
     }
 
     private func run(_ work: () async throws -> Void) async {

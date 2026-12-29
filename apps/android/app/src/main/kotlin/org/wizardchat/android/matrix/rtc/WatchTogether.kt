@@ -22,10 +22,11 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import org.wizardchat.android.WizardApplication
+import org.wizardchat.android.matrix.number
+import org.wizardchat.android.matrix.string
 
 /** Orders changes to the shared state: a higher version wins, ties go to the larger user ID */
 data class WatchClock(val version: Int, val by: String) {
@@ -328,32 +329,32 @@ class WatchTogether(
 
     fun receive(data: ByteArray, from: String) {
         val message = runCatching { Json.parseToJsonElement(data.decodeToString()).jsonObject }.getOrNull() ?: return
-        when (message.string("t")) {
+        when (message["t"].string) {
             "request" -> state?.let { broadcast(it.copy(position = it.expectedPosition(), at = now)) }
             "who" -> watchingState?.let { send(viewerMessage(it)) }
             "viewer" -> {
-                val videoId = message.string("videoId")?.takeIf(::isVideoId)
+                val videoId = message["videoId"].string?.takeIf(::isVideoId)
                 if (videoId != null) viewerVideos[from] = videoId else viewerVideos.remove(from)
             }
             "stop" -> {
-                if (message.number("sentAt") == null) return
-                val version = message.number("version")?.toInt() ?: 0
-                val incoming = WatchClock(version, message.string("by") ?: "")
+                if (message["sentAt"].number == null) return
+                val version = message["version"].number?.toInt() ?: 0
+                val incoming = WatchClock(version, message["by"].string ?: "")
                 if (version > 0 && !incoming.isNewerThan(clock)) return
                 clock = if (version > 0) incoming else nextClock()
                 apply(null)
                 watchingVideoId = null
             }
             "state" -> {
-                val sentAt = message.number("sentAt") ?: return
+                val sentAt = message["sentAt"].number ?: return
                 val raw = runCatching { message["state"]?.jsonObject }.getOrNull() ?: return
-                val videoId = raw.string("videoId")?.takeIf(::isVideoId) ?: return
-                val startedBy = raw.string("startedBy") ?: return
+                val videoId = raw["videoId"].string?.takeIf(::isVideoId) ?: return
+                val startedBy = raw["startedBy"].string ?: return
                 val playing = (raw["playing"] as? JsonPrimitive)?.booleanOrNull ?: return
-                val position = raw.number("position")?.takeIf { it.isFinite() } ?: return
-                val at = raw.number("at") ?: return
+                val position = raw["position"].number?.takeIf { it.isFinite() } ?: return
+                val at = raw["at"].number ?: return
                 val current = state
-                val incomingAddedBy = raw.string("addedBy")
+                val incomingAddedBy = raw["addedBy"].string
                 val samples = ((offsets[from] ?: emptyList()) + (now - sentAt)).takeLast(OFFSET_SAMPLES)
                 offsets[from] = samples
                 var incoming = WatchState(
@@ -362,10 +363,10 @@ class WatchTogether(
                     playing = playing,
                     position = max(0.0, position),
                     at = at + (samples.minOrNull() ?: 0.0),
-                    rate = raw.number("rate")?.takeIf { it in 0.25..2.0 } ?: 1.0,
-                    version = raw.number("version")?.toInt() ?: 0,
-                    by = raw.string("by") ?: startedBy,
-                    waitingFor = raw.string("waitingFor"),
+                    rate = raw["rate"].number?.takeIf { it in 0.25..2.0 } ?: 1.0,
+                    version = raw["version"].number?.toInt() ?: 0,
+                    by = raw["by"].string ?: startedBy,
+                    waitingFor = raw["waitingFor"].string,
                     addedBy = incomingAddedBy ?: current?.takeIf { it.videoId == videoId }?.addedBy ?: startedBy,
                     queue = parseQueue(raw["queue"]) ?: current?.queue ?: emptyList(),
                     history = parseQueue(raw["history"])?.take(HISTORY_LIMIT) ?: current?.history ?: emptyList(),
@@ -405,9 +406,9 @@ class WatchTogether(
             val array = value as? JsonArray ?: return null
             return array.take(QUEUE_LIMIT).mapNotNull { raw ->
                 val item = raw as? JsonObject ?: return@mapNotNull null
-                val id = item.string("id") ?: return@mapNotNull null
-                val videoId = item.string("videoId")?.takeIf(::isVideoId) ?: return@mapNotNull null
-                val addedBy = item.string("addedBy") ?: return@mapNotNull null
+                val id = item["id"].string ?: return@mapNotNull null
+                val videoId = item["videoId"].string?.takeIf(::isVideoId) ?: return@mapNotNull null
+                val addedBy = item["addedBy"].string ?: return@mapNotNull null
                 QueueItem(id, videoId, addedBy)
             }
         }
@@ -455,9 +456,3 @@ class WatchTogether(
         }
     }
 }
-
-private fun JsonObject.string(key: String): String? =
-    (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
-
-private fun JsonObject.number(key: String): Double? =
-    (this[key] as? JsonPrimitive)?.takeIf { !it.isString }?.doubleOrNull

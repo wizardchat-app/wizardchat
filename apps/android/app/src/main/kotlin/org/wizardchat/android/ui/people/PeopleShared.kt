@@ -1,5 +1,6 @@
 package org.wizardchat.android.ui.people
 
+import org.wizardchat.android.matrix.readBytes
 import org.wizardchat.android.ui.WizardSwitch
 import org.wizardchat.android.matrix.MediaMetadata
 import android.graphics.Bitmap
@@ -62,7 +63,6 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -70,11 +70,7 @@ import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.doubleOrNull
 import org.wizardchat.android.matrix.MatrixSession
 import org.wizardchat.android.ui.SheetTopBar
 import org.wizardchat.android.ui.GroupedRow
@@ -106,9 +102,6 @@ internal val Member.name: String get() = displayName ?: userId
 
 internal fun errorText(error: Throwable): String = error.message ?: error.toString()
 
-internal val JsonElement.number: Double? get() = (this as? JsonPrimitive)?.takeIf { it !is JsonNull && !it.isString }?.doubleOrNull
-internal val JsonElement?.string: String? get() = (this as? JsonPrimitive)?.takeIf { it.isString }?.content
-
 /** Opens the photo picker and hands back the picked image's bytes */
 @Composable
 internal fun rememberImagePicker(onPicked: (Uri) -> Unit): () -> Unit {
@@ -116,10 +109,6 @@ internal fun rememberImagePicker(onPicked: (Uri) -> Unit): () -> Unit {
         if (uri != null) onPicked(uri)
     }
     return { launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
-}
-
-internal suspend fun readBytes(context: android.content.Context, uri: Uri): ByteArray? = withContext(Dispatchers.IO) {
-    runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
 }
 
 /** A picked picture scaled down to `width` pixels as JPEG, for room and space avatars */
@@ -251,7 +240,7 @@ internal fun FormField(
             maxLines = maxLines,
             visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
             keyboardOptions = keyboardOptions,
-            keyboardActions = KeyboardActions(onDone = { onSubmit?.invoke() }),
+            keyboardActions = KeyboardActions(onDone = onSubmit?.let { submit -> { submit() } }),
             colors = TextFieldDefaults.colors(
                 focusedContainerColor = Color.Transparent,
                 unfocusedContainerColor = Color.Transparent,
@@ -277,7 +266,7 @@ internal fun FormField(
         cursorBrush = SolidColor(theme.control),
         visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
         keyboardOptions = keyboardOptions,
-        keyboardActions = KeyboardActions(onDone = { onSubmit?.invoke() }),
+        keyboardActions = KeyboardActions(onDone = onSubmit?.let { submit -> { submit() } }),
         decorationBox = { inner ->
             Box {
                 if (value.isEmpty()) Text(placeholder, style = wizardFont(WZ.FontSize.lg), color = theme.textMuted)
@@ -296,19 +285,6 @@ internal fun ErrorText(error: String?) {
         style = wizardFont(WZ.FontSize.sm),
         color = theme.error,
     )
-}
-
-/** An icon and a title in the middle of an empty page */
-@Composable
-internal fun EmptyState(title: String, icon: String, modifier: Modifier = Modifier) {
-    Column(
-        modifier.fillMaxWidth().padding(WZ.Space.space9),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(WZ.Space.space5),
-    ) {
-        PhIcon(icon, size = WZ.SizeIcon.xxl, tint = theme.textMuted)
-        Text(title, style = wizardFont(WZ.FontSize.xl, FontWeight.Bold), color = theme.textPrimary, textAlign = TextAlign.Center)
-    }
 }
 
 /** The small role capsule in a profile: label, colour and icon */

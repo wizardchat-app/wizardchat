@@ -79,7 +79,6 @@ import org.wizardchat.android.ui.PhWeight
 import org.wizardchat.android.ui.PrimaryButton
 import org.wizardchat.android.ui.RowDivider
 import org.wizardchat.android.ui.SheetTopBar
-import org.wizardchat.android.ui.WizardMenu
 import org.wizardchat.android.ui.WizardSheet
 import org.wizardchat.android.ui.WizardTextField
 import org.wizardchat.android.ui.WizardSearchField

@@ -61,21 +61,7 @@ struct SoundboardSheet: View {
                     .padding(.leading, -WZ.Space.space3)
                     .padding(.trailing, WZ.Space.space3)
                     .popover(isPresented: $showVolume, arrowEdge: .top) {
-                        VStack(alignment: .leading, spacing: WZ.Space.space3) {
-                            Text(String(localized: "call.soundboard.volume"))
-                                .font(.wizard(WZ.FontSize.md, .semibold))
-                                .foregroundStyle(theme.textPrimary)
-                            HStack(spacing: WZ.Space.space3) {
-                                Image("ph-speaker-none-regular").foregroundStyle(theme.textMuted)
-                                Slider(value: $volume, in: 0...1)
-                                    .tint(theme.accent)
-                                    .accessibilityLabel(String(localized: "call.soundboard.volume"))
-                                Image("ph-speaker-high-regular").foregroundStyle(theme.textMuted)
-                            }
-                        }
-                        .padding(WZ.Space.space5)
-                        .frame(width: 260)
-                        .presentationCompactAdaptation(.popover)
+                        VolumePopover(label: "call.soundboard.volume", volume: $volume)
                     }
                 }
                 ScrollViewReader { proxy in
@@ -254,5 +240,29 @@ struct SoundboardSheet: View {
             try? await Task.sleep(for: Soundboard.cooldown)
             coolingDown = false
         }
+    }
+}
+
+struct VolumePopover: View {
+    let label: LocalizedStringKey
+    @Binding var volume: Double
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: WZ.Space.space3) {
+            Text(label)
+                .font(.wizard(WZ.FontSize.md, .semibold))
+                .foregroundStyle(theme.textPrimary)
+            HStack(spacing: WZ.Space.space3) {
+                Image("ph-speaker-none-regular").foregroundStyle(theme.textMuted)
+                Slider(value: $volume, in: 0...1)
+                    .tint(theme.accent)
+                    .accessibilityLabel(Text(label))
+                Image("ph-speaker-high-regular").foregroundStyle(theme.textMuted)
+            }
+        }
+        .padding(WZ.Space.space5)
+        .frame(width: 260)
+        .presentationCompactAdaptation(.popover)
     }
 }

@@ -464,7 +464,10 @@ struct RoomSoundPacksView: View {
                     }
                 }
                 if data?.canEdit == true {
-                    Button { showNewPack = true } label: {
+                    Button {
+                        newPackName = ""
+                        showNewPack = true
+                    } label: {
                         Label(String(localized: "packs.create"), image: "ph-plus-regular")
                     }
                 }
@@ -484,10 +487,10 @@ struct RoomSoundPacksView: View {
         .navigationBarTitleDisplayMode(.inline)
         .tint(theme.control)
         .task { await load() }
-        .alert(String(localized: "packs.create"), isPresented: $showNewPack) {
-            TextField(String(localized: "room.settings.sounds.packNamePlaceholder"), text: $newPackName)
-            Button(String(localized: "common.create")) { Task { await create() } }
-            Button(String(localized: "common.cancel"), role: .cancel) { newPackName = "" }
+        .textEntryAlert("packs.create", isPresented: $showNewPack, text: $newPackName,
+                        placeholder: String(localized: "room.settings.sounds.packNamePlaceholder"), confirm: "common.create",
+                        capitalization: .sentences) { _ in
+            Task { await create() }
         }
     }
 

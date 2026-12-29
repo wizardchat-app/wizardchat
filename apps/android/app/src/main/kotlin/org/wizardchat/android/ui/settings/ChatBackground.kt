@@ -64,6 +64,7 @@ import kotlinx.coroutines.withContext
 import org.wizardchat.android.LocalPrefs
 import org.wizardchat.android.matrix.ChatBackgroundStyle
 import org.wizardchat.android.matrix.MediaMetadata
+import org.wizardchat.android.matrix.readBytes
 import org.wizardchat.android.ui.BarButton
 import org.wizardchat.android.ui.CloseButton
 import org.wizardchat.android.ui.L10n

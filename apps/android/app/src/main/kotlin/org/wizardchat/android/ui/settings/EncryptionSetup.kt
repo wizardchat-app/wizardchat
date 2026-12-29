@@ -59,8 +59,8 @@ import org.wizardchat.android.ui.PhIcon
 import org.wizardchat.android.ui.PrimaryButton
 import org.wizardchat.android.ui.SecondaryButton
 import org.wizardchat.android.ui.Spinner
-import org.wizardchat.android.ui.WizardTextField
 import org.wizardchat.android.ui.copyToClipboard
+import org.wizardchat.android.ui.people.TextFieldDialog
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
 import org.wizardchat.android.ui.tr
@@ -113,23 +113,17 @@ fun EncryptionSetupPrompts(state: EncryptionSetupState) {
     val uriHandler = LocalUriHandler.current
     if (state.askPassword) {
         var password by remember { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { state.askPassword = false },
-            containerColor = theme.bgPrimary,
-            title = { Text(tr("settings.keyBackup.uiaTitle"), style = wizardFont(WZ.FontSize.lg), color = theme.textPrimary) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(WZ.Space.space4)) {
-                    Text(tr("settings.keyBackup.uiaDescription"), style = wizardFont(WZ.FontSize.md), color = theme.textMuted)
-                    WizardTextField(password, { password = it }, tr("settings.keyBackup.uiaPasswordLabel"), password = true)
-                }
-            },
-            confirmButton = {
-                BarTextButton(tr("common.confirm"), {
-                    state.askPassword = false
-                    state.run(session, scope, password)
-                }, enabled = password.isNotEmpty(), bold = true)
-            },
-            dismissButton = { BarTextButton(tr("common.cancel"), { state.askPassword = false }) },
+        TextFieldDialog(
+            title = tr("settings.keyBackup.uiaTitle"),
+            value = password,
+            onValueChange = { password = it },
+            placeholder = tr("settings.keyBackup.uiaPasswordLabel"),
+            confirmLabel = tr("common.confirm"),
+            onConfirm = { state.run(session, scope, password) },
+            onDismiss = { state.askPassword = false },
+            confirmEnabled = password.isNotEmpty(),
+            message = tr("settings.keyBackup.uiaDescription"),
+            password = true,
         )
     }
     state.approvalUrl?.let { url ->

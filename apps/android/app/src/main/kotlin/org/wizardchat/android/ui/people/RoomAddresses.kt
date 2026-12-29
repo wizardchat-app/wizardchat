@@ -1,5 +1,8 @@
 package org.wizardchat.android.ui.people
 
+import org.wizardchat.android.ui.WizardActionSheet
+import org.wizardchat.android.ui.MenuItem
+import org.wizardchat.android.ui.ActionSheetHeader
 import org.wizardchat.android.ui.WizardSwitch
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Text
@@ -98,14 +101,13 @@ internal fun RoomAddressesScreen(roomId: String, onBack: () -> Unit) {
             GroupedRow(alias, onClick = if (canEdit) ({ menuFor = alias }) else null) {
                 if (isMain) Text(tr("room.settings.addresses.mainAddress"), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
             }
-            PickMenu(
-                menuFor == alias,
+            if (menuFor == alias) WizardActionSheet(
                 { menuFor = null },
                 listOfNotNull(
-                    if (isMain) null else PickItem(tr("room.settings.addresses.mainAddress")) { run({ it.setMainAddress(roomId, alias) }) },
-                    PickItem(tr("common.remove")) { run({ it.removeAddress(roomId, alias) }) },
+                    if (isMain) null else MenuItem(tr("room.settings.addresses.mainAddress"), "star") { run({ it.setMainAddress(roomId, alias) }) },
+                    MenuItem(tr("common.remove"), "trash", destructive = true) { run({ it.removeAddress(roomId, alias) }) },
                 ),
-            )
+            ) { ActionSheetHeader(alias) }
         }
     }
 

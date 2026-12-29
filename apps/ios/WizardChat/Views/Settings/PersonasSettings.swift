@@ -285,9 +285,7 @@ struct PersonaEditor: View {
         busy = true
         defer { busy = false }
         do {
-            guard let data = try await item.loadTransferable(type: Data.self),
-                  let image = UIImage(data: data),
-                  let jpeg = image.jpegData(compressionQuality: 0.85) else { return }
+            guard let jpeg = try await item.jpeg() else { return }
             avatarUrl = try await session.uploadMedia(jpeg, mimeType: "image/jpeg")
         } catch {
             self.error = error.localizedDescription

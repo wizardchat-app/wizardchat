@@ -26,7 +26,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,7 +47,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
-import org.wizardchat.android.ui.RadioMark
 import org.wizardchat.android.LocalPrefs
 import org.wizardchat.android.LocalSession
 import org.wizardchat.android.matrix.MessageNotifier
@@ -62,7 +60,6 @@ import org.wizardchat.android.ui.BarButton
 import org.wizardchat.android.ui.BarTextButton
 import org.wizardchat.android.ui.ConfirmDialog
 import org.wizardchat.android.ui.CopyToast
-import org.wizardchat.android.ui.GroupedRow
 import org.wizardchat.android.ui.L10n
 import org.wizardchat.android.ui.LocalBottomBarInset
 import org.wizardchat.android.ui.NewFab
@@ -72,14 +69,13 @@ import org.wizardchat.android.ui.PhIcon
 import org.wizardchat.android.ui.PhWeight
 import org.wizardchat.android.ui.SkeletonRow
 import org.wizardchat.android.ui.TypeBadge
+import org.wizardchat.android.ui.people.TextFieldDialog
 import org.wizardchat.core.SpaceSection
 import org.wizardchat.android.ui.UnreadIndicator
 import org.wizardchat.android.ui.UnreadDot
 import org.wizardchat.android.ui.VerificationBanner
-import org.wizardchat.android.ui.WizardMenu
 import org.wizardchat.android.ui.WizardActionSheet
 import org.wizardchat.android.ui.ActionSheetDivider
-import org.wizardchat.android.ui.WizardTextField
 import org.wizardchat.android.ui.WizardSearchField
 import org.wizardchat.android.ui.WizardTopBar
 import org.wizardchat.android.ui.avatarId
@@ -199,6 +195,16 @@ fun RoomListScreen(
         if (spaceId != null) add(MenuItem(tr("space.browseRooms"), "stack") { showBrowseRooms = true })
         if (selection != SidebarSelection.Dms && spaceId == null && onJoin != null) add(MenuItem(tr("space.join.title"), "link-simple", onClick = onJoin))
     }
+    val newLabel = newItems.singleOrNull()?.label ?: tr("nav.new")
+    val openNew = newItems.singleOrNull()?.onClick ?: { menuOpen = true }
+    val optionItems = buildList {
+        if (selection != SidebarSelection.Dms) add(MenuItem(tr("nav.sortBy"), "sort-ascending") { sortOpen = true })
+        add(MenuItem(tr("nav.interfaceSettings"), "gear") { showInterfaceSettings = true })
+        if (selection != SidebarSelection.Dms && !(selection == SidebarSelection.Home && roomList.showsFlatHome)) {
+            add(MenuItem(tr("room.sections.new"), "list-bullets", divider = true) { newSectionFor = "" })
+            add(MenuItem(tr("nav.reorderRooms"), "caret-up-down") { reordering = true })
+        }
+    }
     val listState = rememberLazyListState()
     val scrolled by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0 } }
     Column(Modifier.fillMaxSize().background(theme.bgPrimary)) {
@@ -209,37 +215,10 @@ fun RoomListScreen(
             onBack = if (spaceId != null && !embedded) navigator.pop else null,
         ) {
             if (embedded && !reordering) {
-                Box {
-                    BarButton("plus", tr("nav.new"), { menuOpen = true })
-                    WizardMenu(menuOpen, { menuOpen = false }, newItems)
-                }
+                BarButton("plus", newLabel, openNew)
             }
-            Box {
-                BarButton("dots-three-vertical", tr("nav.viewOptions"), { optionsOpen = true })
-                WizardMenu(
-                    optionsOpen,
-                    { optionsOpen = false },
-                    buildList {
-                        if (selection != SidebarSelection.Dms) add(MenuItem(tr("nav.sortBy"), "sort-ascending") { sortOpen = true })
-                        add(MenuItem(tr("nav.interfaceSettings"), "gear") { showInterfaceSettings = true })
-                        if (selection != SidebarSelection.Dms && !(selection == SidebarSelection.Home && roomList.showsFlatHome)) {
-                            add(MenuItem(tr("room.sections.new"), "list-bullets", divider = true) { newSectionFor = "" })
-                            add(MenuItem(tr("nav.reorderRooms"), "caret-up-down") { reordering = true })
-                        }
-                    },
-                )
-                WizardMenu(
-                    sortOpen,
-                    { sortOpen = false },
-                    listOfNotNull(
-                        MenuItem(tr("nav.sortCustom"), "hand-grabbing", checked = !prefs.sortRoomsByActivity) { prefs.sortRoomsByActivity = false },
-                        MenuItem(tr("nav.sortActivity"), "clock-counter-clockwise", checked = prefs.sortRoomsByActivity) { prefs.sortRoomsByActivity = true },
-                        MenuItem(tr("nav.keepSections"), "list-bullets", divider = true, checked = prefs.keepSectionsByActivity) {
-                            prefs.keepSectionsByActivity = !prefs.keepSectionsByActivity
-                        }.takeIf { selection == SidebarSelection.Home && prefs.sortRoomsByActivity },
-                    ),
-                )
-            }
+            optionItems.singleOrNull()?.let { BarButton(it.icon!!, it.label, it.onClick) }
+                ?: BarButton("dots-three-vertical", tr("nav.viewOptions"), { optionsOpen = true })
             if (spaceId != null) BarButton("gear", tr("space.settingsTitle"), { showSpaceSettings = true })
             if (reordering) BarTextButton(tr("common.done"), { reordering = false }, bold = true)
             if (onOpenInbox != null) InboxButton(roomList, onOpenInbox)
@@ -347,43 +326,51 @@ fun RoomListScreen(
                         Modifier.align(Alignment.BottomEnd)
                             .padding(end = WZ.Space.space6, bottom = LocalBottomBarInset.current + WZ.Space.space6),
                     ) {
-                        NewFab(tr("nav.new"), listState) { menuOpen = true }
-                        WizardMenu(menuOpen, { menuOpen = false }, newItems)
+                        NewFab(newLabel, listState, openNew)
                     }
                 }
             }
         }
     }
 
+    if (menuOpen) WizardActionSheet({ menuOpen = false }, newItems)
+    if (optionsOpen) WizardActionSheet({ optionsOpen = false }, optionItems)
+    if (sortOpen) WizardActionSheet(
+        { sortOpen = false },
+        listOfNotNull(
+            MenuItem(tr("nav.sortCustom"), "hand-grabbing", checked = !prefs.sortRoomsByActivity) { prefs.sortRoomsByActivity = false },
+            MenuItem(tr("nav.sortActivity"), "clock-counter-clockwise", checked = prefs.sortRoomsByActivity) { prefs.sortRoomsByActivity = true },
+            MenuItem(tr("nav.keepSections"), "list-bullets", divider = true, checked = prefs.keepSectionsByActivity) {
+                prefs.keepSectionsByActivity = !prefs.keepSectionsByActivity
+            }.takeIf { selection == SidebarSelection.Home && prefs.sortRoomsByActivity },
+        ),
+    ) { ActionSheetHeader(tr("nav.sortBy")) }
     movingRoom?.let { room ->
-        SectionPickerDialog(
-            sections = roomList.sections.filter { it.spaceId == roomList.sectionContext(selection) || it.tag == roomList.sectionTag(room.id) },
-            current = roomList.sectionTag(room.id),
-            onDismiss = { movingRoom = null },
-            onPick = { tag ->
-                movingRoom = null
-                sectionTask { roomList.client.setRoomSection(room.id, tag) }
-            },
-            onNew = {
-                movingRoom = null
-                newSectionFor = room.id
-            },
-        )
+        val current = roomList.sectionTag(room.id)
+        fun moveTo(tag: String?) = sectionTask { roomList.client.setRoomSection(room.id, tag) }
+        WizardActionSheet(
+            { movingRoom = null },
+            roomList.sections.filter { it.spaceId == roomList.sectionContext(selection) || it.tag == current }.map { section ->
+                MenuItem(section.name, "list-bullets", checked = section.tag == current) { moveTo(section.tag) }
+            } + listOfNotNull(
+                MenuItem(tr("room.sections.new"), "plus", divider = true) { newSectionFor = room.id },
+                if (current != null) MenuItem(tr("room.sections.remove"), "x") { moveTo(null) } else null,
+            ),
+        ) { RoomSheetHeader(room, tr("room.sections.moveTo")) }
     }
     if (newSectionFor != null || renaming != null) {
-        SectionNameDialog(
-            title = tr(if (renaming != null) "room.sections.renameTitle" else "room.sections.new"),
-            initial = renaming?.name ?: "",
-            onDismiss = {
-                newSectionFor = null
-                renaming = null
-            },
-            onSave = { name ->
-                val section = renaming
-                val roomId = newSectionFor
-                newSectionFor = null
-                renaming = null
-                if (name.isNotBlank()) sectionTask {
+        val section = renaming
+        val roomId = newSectionFor
+        val title = tr(if (section != null) "room.sections.renameTitle" else "room.sections.new")
+        var name by remember { mutableStateOf(section?.name ?: "") }
+        TextFieldDialog(
+            title,
+            name,
+            { name = it },
+            title,
+            tr("common.save"),
+            onConfirm = {
+                sectionTask {
                     if (section != null) {
                         roomList.client.renameRoomSection(section.tag, name.trim())
                     } else {
@@ -392,6 +379,12 @@ fun RoomListScreen(
                     }
                 }
             },
+            onDismiss = {
+                newSectionFor = null
+                renaming = null
+            },
+            plain = true,
+            confirmEnabled = name.isNotBlank(),
         )
     }
     deleting?.let { section ->
@@ -676,61 +669,18 @@ private fun GroupHeader(
             }
         }
         if (index >= 0 && (anchors.size > 1 || section != null)) {
-            Box {
-                BarButton("dots-three-vertical", tr("room.sections.options"), { menuOpen = true }, weight = PhWeight.bold, size = WZ.SizeIcon.sm, tint = theme.textMuted)
-                WizardMenu(
-                    menuOpen,
-                    { menuOpen = false },
-                    listOfNotNull(
-                        section?.let { MenuItem(tr("common.rename"), "pencil-simple") { onRename(it) } },
-                        MenuItem(tr("common.moveUp"), "caret-up-down") { onMove(-1) }.takeIf { index > 0 },
-                        MenuItem(tr("common.moveDown"), "caret-up-down") { onMove(1) }.takeIf { index < anchors.size - 1 },
-                        section?.let { MenuItem(tr("room.sections.delete"), "trash", destructive = true, divider = true) { onDelete(it) } },
-                    ),
-                )
-            }
+            BarButton("dots-three-vertical", tr("room.sections.options"), { menuOpen = true }, weight = PhWeight.bold, size = WZ.SizeIcon.sm, tint = theme.textMuted)
+            if (menuOpen) WizardActionSheet(
+                { menuOpen = false },
+                listOfNotNull(
+                    section?.let { MenuItem(tr("common.rename"), "pencil-simple") { onRename(it) } },
+                    MenuItem(tr("common.moveUp"), "arrow-up") { onMove(-1) }.takeIf { index > 0 },
+                    MenuItem(tr("common.moveDown"), "arrow-down") { onMove(1) }.takeIf { index < anchors.size - 1 },
+                    section?.let { MenuItem(tr("room.sections.delete"), "trash", destructive = true, divider = true) { onDelete(it) } },
+                ),
+            ) { ActionSheetHeader(title) }
         }
     }
-}
-
-@Composable
-private fun SectionPickerDialog(
-    sections: List<RoomSection>,
-    current: String?,
-    onDismiss: () -> Unit,
-    onPick: (String?) -> Unit,
-    onNew: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = theme.bgPrimary,
-        title = { Text(tr("room.sections.moveTo"), style = wizardFont(WZ.FontSize.lg), color = theme.textPrimary) },
-        text = {
-            Column {
-                sections.forEach { section ->
-                    GroupedRow(section.name, onClick = { onPick(section.tag) }) {
-                        RadioMark(section.tag == current)
-                    }
-                }
-                GroupedRow(tr("room.sections.new"), icon = "plus", onClick = onNew)
-                if (current != null) GroupedRow(tr("room.sections.remove"), icon = "x", onClick = { onPick(null) })
-            }
-        },
-        confirmButton = { BarTextButton(tr("common.cancel"), onDismiss) },
-    )
-}
-
-@Composable
-private fun SectionNameDialog(title: String, initial: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
-    var name by remember { mutableStateOf(initial) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = theme.bgPrimary,
-        title = { Text(title, style = wizardFont(WZ.FontSize.lg), color = theme.textPrimary) },
-        text = { WizardTextField(name, { name = it }, title) },
-        confirmButton = { BarTextButton(tr("common.save"), { onSave(name) }, bold = true) },
-        dismissButton = { BarTextButton(tr("common.cancel"), onDismiss) },
-    )
 }
 
 @Composable

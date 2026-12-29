@@ -1,4 +1,6 @@
 import Foundation
+import PhotosUI
+import SwiftUI
 import WizardChatCore
 
 typealias ImagePack = EmojiPack
@@ -110,5 +112,26 @@ struct Emoji: Identifiable, Decodable {
     static func search(_ query: String) -> [Emoji] {
         let query = query.lowercased()
         return all.indices.filter { searchText[$0].contains(query) }.map { all[$0] }
+    }
+}
+
+func cleanShortcode(_ code: String) -> String {
+    code.trimmingCharacters(in: CharacterSet(charactersIn: ": ")).replacingOccurrences(of: " ", with: "_")
+}
+
+extension MatrixSession {
+    /// Uploads a picked emoji, sticker or role icon: GIFs as they are, anything else as PNG
+    func uploadIcon(_ item: PhotosPickerItem) async throws -> (url: String, mime: String)? {
+        guard let data = try await item.loadTransferable(type: Data.self), let image = UIImage(data: data) else { return nil }
+        let isGif = data.starts(with: [0x47, 0x49, 0x46])
+        let mime = isGif ? "image/gif" : "image/png"
+        return (try await uploadMedia(isGif ? data : (image.pngData() ?? data), mimeType: mime), mime)
+    }
+}
+
+extension PhotosPickerItem {
+    func jpeg() async throws -> Data? {
+        guard let data = try await loadTransferable(type: Data.self) else { return nil }
+        return UIImage(data: data)?.jpegData(compressionQuality: 0.85)
     }
 }

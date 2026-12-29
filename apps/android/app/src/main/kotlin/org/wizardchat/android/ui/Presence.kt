@@ -14,9 +14,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -140,30 +137,20 @@ internal fun PresenceStatusMenu(dotRing: Color? = null, modifier: Modifier = Mod
                 }
             }
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, containerColor = theme.bgTertiary) {
-            if (PresenceStore.supported == false) {
-                DropdownMenuItem(
-                    text = { Text(tr("presence.unsupported"), style = wizardFont(WZ.FontSize.lg), color = theme.danger) },
-                    leadingIcon = { PhIcon("warning-circle", tint = theme.danger) },
-                    onClick = {
-                        expanded = false
-                        explainUnsupported = true
-                    },
-                )
-                HorizontalDivider(color = theme.border)
-            }
-            PresenceOverride.entries.forEach { option ->
-                DropdownMenuItem(
-                    text = { Text(presenceLabel(option), style = wizardFont(WZ.FontSize.lg), color = theme.textPrimary) },
-                    leadingIcon = { PresenceDot(option, 12.dp) },
-                    trailingIcon = { if (prefs.presenceOverride == option) PhIcon("check", PhWeight.bold, tint = theme.textPrimary) },
-                    onClick = {
-                        expanded = false
-                        prefs.presenceOverride = option
-                    },
-                )
-            }
-        }
+        if (expanded) WizardActionSheet(
+            { expanded = false },
+            listOfNotNull(
+                if (PresenceStore.supported == false) {
+                    MenuItem(tr("presence.unsupported"), "warning-circle", destructive = true) { explainUnsupported = true }
+                } else {
+                    null
+                },
+            ) + PresenceOverride.entries.map { option ->
+                MenuItem(presenceLabel(option), checked = prefs.presenceOverride == option, leading = { PresenceDot(option, 12.dp) }) {
+                    prefs.presenceOverride = option
+                }
+            },
+        ) { ActionSheetHeader(changeStatus) }
     }
     if (explainUnsupported) {
         val server = session.userId.orEmpty().split(":").drop(1).joinToString(":")

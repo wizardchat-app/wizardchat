@@ -1,5 +1,8 @@
 package org.wizardchat.android.matrix
 
+import android.content.Context
+import android.graphics.Bitmap
+import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -30,6 +33,19 @@ object ImagePacks {
         return packs
     }
 }
+
+internal data class UploadedImage(val url: String, val mime: String)
+
+/** Uploads a picked emoji, sticker or role icon: GIFs as they are, anything else as PNG */
+internal suspend fun MatrixSession.uploadIcon(context: Context, uri: Uri): UploadedImage? {
+    val data = readBytes(context, uri) ?: return null
+    val isGif = MediaMetadata.webImageType(data)?.first == "image/gif"
+    val payload = if (isGif) data else reencode(data, Bitmap.CompressFormat.PNG, 100) ?: return null
+    val mime = if (isGif) "image/gif" else "image/png"
+    return UploadedImage(uploadMedia(payload, mime), mime)
+}
+
+internal fun cleanShortcode(code: String) = code.trim(':', ' ').replace(" ", "_")
 
 class PacksStore {
     var packs by mutableStateOf(listOf<ImagePack>())

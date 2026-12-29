@@ -570,10 +570,8 @@ private struct RoleTagEditor: View {
         busy = true
         defer { busy = false }
         do {
-            guard let data = try await item.loadTransferable(type: Data.self), let image = UIImage(data: data) else { return }
-            let isGif = data.starts(with: [0x47, 0x49, 0x46])
-            let payload = isGif ? data : (image.pngData() ?? data)
-            draft.icon = try await session.uploadMedia(payload, mimeType: isGif ? "image/gif" : "image/png")
+            guard let image = try await session.uploadIcon(item) else { return }
+            draft.icon = image.url
         } catch {
             self.error = error.localizedDescription
         }

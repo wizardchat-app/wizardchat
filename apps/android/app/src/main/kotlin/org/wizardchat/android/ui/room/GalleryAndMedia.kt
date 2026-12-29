@@ -125,7 +125,6 @@ import org.wizardchat.android.ui.PhIcon
 import org.wizardchat.android.ui.PhWeight
 import org.wizardchat.android.ui.SegmentedPicker
 import org.wizardchat.android.ui.Spinner
-import org.wizardchat.android.ui.WizardMenu
 import org.wizardchat.android.ui.WizardTopBar
 import org.wizardchat.android.ui.copyToClipboard
 import org.wizardchat.android.ui.theme.theme
@@ -452,10 +451,8 @@ fun MediaViewer(
                         if (openAllMedia != null) add(MenuItem(tr("timeline.allMedia"), "images") { close(openAllMedia) })
                     }
                     if (menuItems.isNotEmpty()) {
-                        Box {
-                            BarButton("dots-three-vertical", tr("common.moreOptions"), { menu = true }, weight = PhWeight.bold, tint = Color.White)
-                            WizardMenu(menu, { menu = false }, menuItems)
-                        }
+                        BarButton("dots-three-vertical", tr("common.moreOptions"), { menu = true }, weight = PhWeight.bold, tint = Color.White)
+                        if (menu) WizardActionSheet({ menu = false }, menuItems)
                     } else {
                         Spacer(Modifier.size(WZ.Space.space11))
                     }

@@ -40,7 +40,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -321,24 +320,6 @@ private fun CallReactionRow(onReact: (CallReaction) -> Unit) {
         }
     }
     ActionSheetDivider()
-}
-
-@Composable
-internal fun MenuRow(
-    text: String,
-    icon: String,
-    weight: PhWeight = PhWeight.regular,
-    color: Color = theme.textPrimary,
-    trailing: (@Composable () -> Unit)? = null,
-    iconTint: Color = color,
-    onClick: () -> Unit,
-) {
-    DropdownMenuItem(
-        text = { Text(text, style = wizardFont(WZ.FontSize.lg), color = color) },
-        leadingIcon = { PhIcon(icon, weight, tint = iconTint) },
-        trailingIcon = trailing,
-        onClick = onClick,
-    )
 }
 
 @Composable

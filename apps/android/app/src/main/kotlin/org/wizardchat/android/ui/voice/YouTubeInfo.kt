@@ -22,10 +22,9 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import org.wizardchat.android.matrix.rtc.WatchTogether
+import org.wizardchat.android.matrix.string
 import org.wizardchat.android.ui.composer.download
 import org.wizardchat.android.ui.theme.theme
 
@@ -56,15 +55,13 @@ internal fun trackInfo(title: String, author: String): TrackInfo {
     return TrackInfo(clean, author.replace(vevoSuffix, ""), music = false)
 }
 
-private fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
-
 private suspend fun fetchVideoInfo(videoId: String): VideoInfo? {
     videoInfos[videoId]?.let { return it }
     val watch = URLEncoder.encode(WatchTogether.watchUrl(videoId), "UTF-8")
     val data = download("https://www.youtube.com/oembed?url=$watch&format=json") ?: return null
     val info = withContext(Dispatchers.Default) {
         runCatching { Json.parseToJsonElement(data.decodeToString()).jsonObject }.getOrNull()?.let { json ->
-            json.text("title")?.let { VideoInfo(it, json.text("author_name").orEmpty()) }
+            json["title"].string?.let { VideoInfo(it, json["author_name"].string.orEmpty()) }
         }
     } ?: return null
     videoInfos[videoId] = info

@@ -68,7 +68,7 @@ import org.wizardchat.android.ui.PhIcon
 import org.wizardchat.android.ui.PhWeight
 import org.wizardchat.android.ui.PrimaryButton
 import org.wizardchat.android.ui.Spinner
-import org.wizardchat.android.ui.WizardMenu
+import org.wizardchat.android.ui.WizardActionSheet
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
 import org.wizardchat.android.ui.tr
@@ -220,8 +220,7 @@ fun GifPicker(search: String? = null, onPick: suspend (GifFavourite) -> Unit) {
                                 .combinedClickable(onLongClick = { menu = true }) { send(gif) },
                         )
                         GifStar(gif.gif)
-                        WizardMenu(
-                            menu,
+                        if (menu) WizardActionSheet(
                             { menu = false },
                             listOf(
                                 MenuItem(tr(if (isFavourite) "room.removeFavourite" else "room.addFavourite"), "star") { GifFavourites.shared.toggle(gif.gif) },

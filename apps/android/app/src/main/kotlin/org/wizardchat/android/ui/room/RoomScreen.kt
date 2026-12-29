@@ -38,6 +38,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.TextLayoutResult
+import org.wizardchat.android.ui.ActionSheetHeader
 import org.wizardchat.android.ui.home.LocalRoomBesideList
 import org.wizardchat.android.ui.home.LocalRoomSliding
 import org.wizardchat.android.ui.home.RoomSwipe
@@ -78,8 +79,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -1662,16 +1661,13 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
                                     Box(Modifier.clip(CircleShape).clickable { showFailed = true }) {
                                         PhIcon("warning-circle", size = WZ.SizeIcon.md, tint = theme.danger, contentDescription = tr("timeline.notSent"))
                                     }
-                                    if (showFailed) {
-                                        MenuDialog(
-                                            title = tr("timeline.notSentTitle"),
-                                            onDismiss = { showFailed = false },
-                                            options = listOf(
-                                                tr("composer.voice.retry") to { actions?.retry?.invoke(); Unit },
-                                            ),
-                                            destructive = tr("common.delete") to { actions?.delete?.invoke(entry); Unit },
-                                        )
-                                    }
+                                    if (showFailed) WizardActionSheet(
+                                        { showFailed = false },
+                                        listOf(
+                                            MenuItem(tr("composer.voice.retry"), "arrow-counter-clockwise") { actions?.retry?.invoke() },
+                                            MenuItem(tr("common.delete"), "trash", destructive = true) { actions?.delete?.invoke(entry) },
+                                        ),
+                                    ) { ActionSheetHeader(tr("timeline.notSentTitle")) }
                                 }
                             }
                         }
@@ -2455,40 +2451,6 @@ private fun MessageMenu(entry: ChatEntry, link: String?, actions: MessageActions
             }
         }
     }
-}
-
-/** A titled list of choices */
-@Composable
-private fun MenuDialog(title: String, onDismiss: () -> Unit, options: List<Pair<String, () -> Unit>>, destructive: Pair<String, () -> Unit>? = null) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = theme.bgTertiary,
-        title = { Text(title, style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold), color = theme.textPrimary) },
-        text = {
-            Column {
-                options.forEach { (label, action) ->
-                    TextButton(onClick = {
-                        onDismiss()
-                        action()
-                    }, Modifier.fillMaxWidth()) {
-                        Text(label, style = wizardFont(WZ.FontSize.lg), color = theme.accent)
-                    }
-                }
-                destructive?.let { (label, action) ->
-                    TextButton(onClick = {
-                        onDismiss()
-                        action()
-                    }, Modifier.fillMaxWidth()) {
-                        Text(label, style = wizardFont(WZ.FontSize.lg), color = theme.danger)
-                    }
-                }
-            }
-        },
-        confirmButton = {},
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(tr("common.cancel"), style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold), color = theme.accent) }
-        },
-    )
 }
 
 /** "Report message" (or a room) with an optional reason */

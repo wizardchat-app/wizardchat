@@ -8,9 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -20,7 +18,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.launch
@@ -28,6 +25,7 @@ import org.wizardchat.android.LocalSession
 import org.wizardchat.android.matrix.enableRecovery
 import org.wizardchat.android.matrix.hasEncryptionIdentity
 import org.wizardchat.android.matrix.resetRecoveryKey
+import org.wizardchat.android.ui.ConfirmDialog
 import org.wizardchat.android.ui.L10n
 import org.wizardchat.android.ui.PhIcon
 import org.wizardchat.android.ui.PhWeight
@@ -126,8 +124,8 @@ internal fun EncryptionSettings(onBack: (() -> Unit)?) {
         ConfirmDialog(
             title = tr("settings.encryption.excludeInsecure"),
             message = tr("settings.encryption.excludeInsecureReload"),
-            confirm = tr("common.reloadNow"),
-            danger = false,
+            confirmLabel = tr("common.reloadNow"),
+            destructive = false,
             onConfirm = { scope.launch { session.restart() } },
             onDismiss = { confirmReload = false },
         )
@@ -136,7 +134,7 @@ internal fun EncryptionSettings(onBack: (() -> Unit)?) {
         ConfirmDialog(
             title = tr("settings.encryption.changeRecoveryKey"),
             message = tr("settings.encryption.changeRecoveryKeyConfirm"),
-            confirm = tr("settings.encryption.changeRecoveryKey"),
+            confirmLabel = tr("settings.encryption.changeRecoveryKey"),
             onConfirm = { createRecoveryKey(replace = true) },
             onDismiss = { confirmChangeKey = false },
         )
@@ -145,7 +143,7 @@ internal fun EncryptionSettings(onBack: (() -> Unit)?) {
         ConfirmDialog(
             title = tr("verification.setupOverwritesTitle"),
             message = tr("verification.setupOverwritesConfirm"),
-            confirm = tr("settings.encryption.reset"),
+            confirmLabel = tr("settings.encryption.reset"),
             onConfirm = { setup.run(session, scope) },
             onDismiss = { confirmReset = false },
         )
@@ -169,34 +167,4 @@ internal fun EncryptionSettings(onBack: (() -> Unit)?) {
             }
         }
     }
-}
-
-@Composable
-private fun ConfirmDialog(
-    title: String,
-    message: String,
-    confirm: String,
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit,
-    danger: Boolean = true,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = theme.bgTertiary,
-        title = { Text(title, style = wizardFont(WZ.FontSize.xl, FontWeight.SemiBold), color = theme.textPrimary) },
-        text = { Text(message, style = wizardFont(WZ.FontSize.md), color = theme.textMuted) },
-        confirmButton = {
-            TextButton(onClick = {
-                onDismiss()
-                onConfirm()
-            }) {
-                Text(confirm, color = if (danger) theme.danger else theme.accent, style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(tr("common.cancel"), color = theme.accent, style = wizardFont(WZ.FontSize.lg))
-            }
-        },
-    )
 }

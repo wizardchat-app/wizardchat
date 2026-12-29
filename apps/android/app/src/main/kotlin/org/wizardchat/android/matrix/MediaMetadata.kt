@@ -1,5 +1,6 @@
 package org.wizardchat.android.matrix
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
@@ -227,5 +228,18 @@ object MediaMetadata {
         } finally {
             runCatching { retriever.release() }
         }
+    }
+}
+
+/** Reads a picked image as bytes (off the main thread) */
+internal suspend fun readBytes(context: Context, uri: Uri): ByteArray? = withContext(Dispatchers.IO) {
+    runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
+}
+
+internal suspend fun reencode(data: ByteArray, format: Bitmap.CompressFormat, quality: Int): ByteArray? = withContext(Dispatchers.Default) {
+    val bitmap = MediaMetadata.decodeImage(data, null) ?: return@withContext null
+    ByteArrayOutputStream().use { out ->
+        bitmap.compress(format, quality, out)
+        out.toByteArray()
     }
 }

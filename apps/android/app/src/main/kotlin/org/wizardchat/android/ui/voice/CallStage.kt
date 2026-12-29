@@ -1,7 +1,11 @@
 package org.wizardchat.android.ui.voice
 
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import org.wizardchat.android.ui.ActionSheetDivider
 import org.wizardchat.android.ui.ActionSheetHeader
+import org.wizardchat.android.ui.ActionSheetRow
 import org.wizardchat.android.ui.BarButton
 import org.wizardchat.android.ui.WizardActionSheet
 import org.wizardchat.android.ui.WizardSwitch
@@ -43,7 +47,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -74,8 +77,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -139,7 +140,6 @@ import org.wizardchat.android.ui.MenuItem
 import org.wizardchat.android.ui.PhIcon
 import org.wizardchat.android.ui.PhWeight
 import org.wizardchat.android.ui.Spinner
-import org.wizardchat.android.ui.WizardMenu
 import org.wizardchat.android.ui.WizardSheet
 import org.wizardchat.android.ui.home.LocalRoomHidden
 import org.wizardchat.android.ui.theme.theme
@@ -474,26 +474,27 @@ internal fun StagePill(modifier: Modifier = Modifier, content: @Composable RowSc
 }
 
 @Composable
-internal fun TileMenuButton(modifier: Modifier = Modifier, onOpen: (Boolean) -> Unit = {}, menu: @Composable ColumnScope.(close: () -> Unit) -> Unit) {
+private fun TileMenuButton(title: String, onOpen: (Boolean) -> Unit, menu: @Composable (close: () -> Unit) -> Unit) {
     var open by remember { mutableStateOf(false) }
     DisposableEffect(open) {
         onOpen(open)
         onDispose { onOpen(false) }
     }
     val label = tr("common.moreOptions")
-    Box(modifier) {
-        Box(
-            Modifier
-                .size(28.dp)
-                .clip(CircleShape)
-                .background(Color.Black.copy(alpha = 0.6f))
-                .clickable { open = true }
-                .semantics { contentDescription = label },
-            contentAlignment = Alignment.Center,
-        ) {
-            PhIcon("dots-three-vertical", PhWeight.bold, size = 16.dp, tint = Color.White)
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = theme.bgTertiary) {
+    Box(
+        Modifier
+            .size(28.dp)
+            .clip(CircleShape)
+            .background(Color.Black.copy(alpha = 0.6f))
+            .clickable { open = true }
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        PhIcon("dots-three-vertical", PhWeight.bold, size = 16.dp, tint = Color.White)
+    }
+    if (open) WizardSheet({ open = false }) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = WZ.Space.space6)) {
+            ActionSheetHeader(title)
             menu { open = false }
         }
     }
@@ -1098,7 +1099,7 @@ private fun ScreenTile(
                             fullscreen.enter?.let { FullscreenButton("corners-out", tr("common.fullscreen"), it) }
                         }
                     }
-                    TileMenuButton(onOpen = onMenu) { close -> ScreenMenu(participant, watching, close) }
+                    TileMenuButton(tr("call.userScreen", name), onMenu) { close -> ScreenMenu(participant, watching, close) }
                 }
             }
         }
@@ -1124,15 +1125,14 @@ private fun FullscreenButton(icon: String, label: String, onClick: () -> Unit) {
 private fun ScreenMenu(participant: CallParticipantInfo, watching: Boolean, close: () -> Unit) {
     val calls = CallManager.shared
     if (participant.isLocal) {
-        MenuRow(
+        ActionSheetRow(
             tr("call.showOwnScreen"),
             "monitor",
             trailing = {
                 WizardSwitch(calls.showOwnScreen, { calls.showOwnScreen = it })
             },
         ) { calls.showOwnScreen = !calls.showOwnScreen }
-        HorizontalDivider(color = theme.border)
-        MenuRow(tr("call.stopShare"), "monitor-arrow-up", color = theme.danger) {
+        ActionSheetRow(tr("call.stopShare"), "monitor-arrow-up", destructive = true) {
             close()
             if (calls.screenSharing) calls.toggleScreenShare()
         }
@@ -1141,23 +1141,23 @@ private fun ScreenMenu(participant: CallParticipantInfo, watching: Boolean, clos
     if (watching && participant.screenAudio) {
         val streamVolume = tr("call.streamVolume")
         Row(
-            Modifier.padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space2),
-            horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4),
+            Modifier.fillMaxWidth().padding(horizontal = WZ.Space.space7),
+            horizontalArrangement = Arrangement.spacedBy(WZ.Space.space6),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            PhIcon("speaker-high", PhWeight.regular, tint = theme.textPrimary)
+            PhIcon("speaker-high", size = WZ.SizeIcon.lg, tint = theme.textSecondary)
             Slider(
                 value = participant.streamVolume.toFloat(),
                 onValueChange = { calls.setStreamVolume(it.toDouble(), participant.userId) },
                 valueRange = 0f..1f,
-                modifier = Modifier.width(180.dp).semantics { contentDescription = streamVolume },
+                modifier = Modifier.weight(1f).semantics { contentDescription = streamVolume },
                 colors = SliderDefaults.colors(thumbColor = theme.accent, activeTrackColor = theme.accent, inactiveTrackColor = theme.fill),
             )
         }
-        HorizontalDivider(color = theme.border)
+        ActionSheetDivider()
     }
     if (watching) {
-        MenuRow(tr("call.stopWatching"), "eye-slash") {
+        ActionSheetRow(tr("call.stopWatching"), "eye-slash") {
             close()
             calls.setWatchingScreen(participant.identity, false)
         }

@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -357,39 +356,6 @@ internal fun StatusText(text: String, isError: Boolean = true) {
         style = wizardFont(WZ.FontSize.sm),
         color = if (isError) theme.error else theme.success,
     )
-}
-
-/** A primary or secondary capsule button with an icon */
-@Composable
-internal fun LabelButton(
-    text: String,
-    icon: String?,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    primary: Boolean = false,
-    enabled: Boolean = true,
-    color: Color? = null,
-) {
-    val background = if (primary) color ?: theme.accent else theme.fill
-    val content = if (primary) theme.textOnAccent else color ?: theme.control
-    Row(
-        modifier
-            .fillMaxWidth()
-            .heightIn(min = WZ.Space.space11)
-            .alpha(if (enabled) 1f else 0.4f)
-            .clip(CircleShape)
-            .background(background)
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = WZ.Space.space5),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
-    ) {
-        if (icon != null) {
-            PhIcon(icon, size = WZ.SizeIcon.md, tint = content)
-            Spacer(Modifier.width(WZ.Space.space4))
-        }
-        Text(text, style = wizardFont(WZ.FontSize.lg, if (primary) FontWeight.SemiBold else FontWeight.Medium), color = content, maxLines = 1)
-    }
 }
 
 /** A filled red button for destructive confirmations (deactivate, remove session) */

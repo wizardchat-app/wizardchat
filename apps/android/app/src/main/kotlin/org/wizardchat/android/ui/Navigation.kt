@@ -30,18 +30,7 @@ import kotlin.coroutines.cancellation.CancellationException
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.Velocity
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupProperties
-import androidx.compose.ui.window.PopupPositionProvider
-import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.material3.Surface
-import androidx.compose.material3.MenuDefaults
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.width
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -62,8 +51,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ModalBottomSheet
@@ -296,13 +283,14 @@ private object KeepFlingInSheet : NestedScrollConnection {
         if (available.y < 0) available else Velocity.Zero
 }
 
-/** An item in a menu (long-press menus, "+" menus) */
+/** An item in a `WizardActionSheet`; `leading` takes the place of the icon */
 data class MenuItem(
     val label: String,
     val icon: String? = null,
     val destructive: Boolean = false,
     val divider: Boolean = false,
     val checked: Boolean = false,
+    val leading: (@Composable () -> Unit)? = null,
     val onClick: () -> Unit,
 )
 
@@ -313,7 +301,7 @@ fun WizardActionSheet(onDismiss: () -> Unit, items: List<MenuItem>, header: (@Co
             header?.invoke()
             items.forEach { item ->
                 if (item.divider) ActionSheetDivider()
-                ActionSheetRow(item.label, item.icon, item.destructive, item.checked) {
+                ActionSheetRow(item.label, item.icon, item.destructive, item.checked, item.leading) {
                     onDismiss()
                     item.onClick()
                 }
@@ -323,7 +311,15 @@ fun WizardActionSheet(onDismiss: () -> Unit, items: List<MenuItem>, header: (@Co
 }
 
 @Composable
-fun ActionSheetRow(label: String, icon: String?, destructive: Boolean = false, checked: Boolean = false, onClick: () -> Unit) {
+fun ActionSheetRow(
+    label: String,
+    icon: String?,
+    destructive: Boolean = false,
+    checked: Boolean = false,
+    leading: (@Composable () -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
+    onClick: () -> Unit,
+) {
     val color = if (destructive) theme.danger else theme.textPrimary
     Row(
         Modifier
@@ -334,9 +330,14 @@ fun ActionSheetRow(label: String, icon: String?, destructive: Boolean = false, c
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(WZ.Space.space6),
     ) {
-        if (icon != null) PhIcon(icon, size = WZ.SizeIcon.lg, tint = if (destructive) theme.danger else theme.textSecondary)
+        if (leading != null) {
+            Box(Modifier.size(WZ.SizeIcon.lg), contentAlignment = Alignment.Center) { leading() }
+        } else if (icon != null) {
+            PhIcon(icon, size = WZ.SizeIcon.lg, tint = if (destructive) theme.danger else theme.textSecondary)
+        }
         Text(label, Modifier.weight(1f), style = wizardFont(WZ.FontSize.lg), color = color)
         if (checked) PhIcon("check", PhWeight.bold, tint = theme.accent)
+        trailing?.invoke()
     }
 }
 
@@ -349,7 +350,7 @@ fun ActionSheetHeader(title: String, subtitle: String? = null, leading: (@Compos
     ) {
         leading?.invoke()
         Column(Modifier.weight(1f)) {
-            Text(title, style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold), color = theme.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, style = wizardFont(WZ.FontSize.lg, FontWeight.SemiBold), color = theme.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (subtitle != null) Text(subtitle, style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
         }
     }
@@ -358,63 +359,6 @@ fun ActionSheetHeader(title: String, subtitle: String? = null, leading: (@Compos
 
 @Composable
 fun ActionSheetDivider() = HorizontalDivider(Modifier.padding(vertical = WZ.Space.space3), color = theme.border)
-
-@Composable
-fun WizardMenu(expanded: Boolean, onDismiss: () -> Unit, items: List<MenuItem>, above: Boolean = false) {
-    if (above) {
-        if (!expanded) return
-        val gap = with(LocalDensity.current) { WZ.Space.space3.roundToPx() }
-        Popup(
-            popupPositionProvider = remember(gap) { AboveAnchor(gap) },
-            onDismissRequest = onDismiss,
-            properties = PopupProperties(focusable = true),
-        ) {
-            Surface(
-                shape = MenuDefaults.shape,
-                color = theme.bgTertiary,
-                shadowElevation = MenuDefaults.ShadowElevation,
-                tonalElevation = MenuDefaults.TonalElevation,
-            ) {
-                Column(Modifier.width(IntrinsicSize.Max).padding(vertical = WZ.Space.space3)) { MenuItems(items, onDismiss) }
-            }
-        }
-        return
-    }
-    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, containerColor = theme.bgTertiary) {
-        MenuItems(items, onDismiss)
-    }
-}
-
-@Composable
-private fun MenuItems(items: List<MenuItem>, onDismiss: () -> Unit) {
-    items.forEach { item ->
-        if (item.divider) HorizontalDivider(color = theme.border)
-        val color = if (item.destructive) theme.danger else theme.textPrimary
-        DropdownMenuItem(
-            text = { Text(item.label, style = wizardFont(WZ.FontSize.lg), color = color) },
-            leadingIcon = item.icon?.let { { PhIcon(it, tint = color) } },
-            trailingIcon = if (item.checked) ({ PhIcon("check", PhWeight.bold, tint = theme.control) }) else null,
-            onClick = {
-                onDismiss()
-                item.onClick()
-            },
-        )
-    }
-}
-
-// The dropdown keeps a large margin when it flips above its anchor; this sits right on top of it
-private class AboveAnchor(private val gap: Int) : PopupPositionProvider {
-    override fun calculatePosition(
-        anchorBounds: IntRect,
-        windowSize: IntSize,
-        layoutDirection: LayoutDirection,
-        popupContentSize: IntSize,
-    ): IntOffset {
-        val x = anchorBounds.left.coerceIn(0, maxOf(0, windowSize.width - popupContentSize.width))
-        val y = maxOf(0, anchorBounds.top - gap - popupContentSize.height)
-        return IntOffset(x, y)
-    }
-}
 
 /** Asks before something destructive */
 @Composable

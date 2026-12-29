@@ -248,12 +248,11 @@ struct RoomListScreen: View {
                 SpaceSettingsView(space: space, roomList: roomList)
             }
         }
-        .alert(String(localized: renaming == nil ? "room.sections.new" : "room.sections.renameTitle"),
-               isPresented: Binding(get: { newSectionFor != nil || renaming != nil },
-                                    set: { if !$0 { newSectionFor = nil; renaming = nil } })) {
-            TextField("", text: $sectionName)
-            Button(String(localized: "common.save")) { Task { await saveSectionName() } }
-            Button(String(localized: "common.cancel"), role: .cancel) {}
+        .textEntryAlert(renaming == nil ? "room.sections.new" : "room.sections.renameTitle",
+                        isPresented: Binding(get: { newSectionFor != nil || renaming != nil },
+                                             set: { if !$0 { newSectionFor = nil; renaming = nil } }),
+                        text: $sectionName, placeholder: "", confirm: "common.save", capitalization: .sentences) { _ in
+            Task { await saveSectionName() }
         }
         .confirmationDialog(L10n.format("room.sections.deleteTitle", deleting?.name ?? ""),
                             isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),

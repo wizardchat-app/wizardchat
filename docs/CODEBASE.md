@@ -33,12 +33,17 @@ look.
 
 | For                            | Web                                                   | iOS                                                           | Android                                     |
 | ------------------------------ | ----------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------- |
-| Actions behind a button        | `useContextMenu`, opened at the button                | `Menu`, also for the composer's plus                          | `WizardMenu`                                |
+| Actions behind a button        | `useContextMenu`, opened at the button                | `Menu`, also for the composer's plus                          | `WizardActionSheet`                         |
 | Actions on an item             | right click: `useContextMenu`                         | long press: `.contextMenu`, for messages `MessageMenuOverlay` | long press: `WizardActionSheet`             |
 | Picking one of several values  | `Select`                                              | `PickerRow` in a form, `Picker` elsewhere                     | `PickerRow` in a form, `PickMenu` elsewhere |
 | A page over the current screen | `Modal`, for full-size windows like settings `Dialog` | `.sheet`                                                      | `WizardSheet`                               |
 | Confirming                     | `useConfirm`                                          | `.confirmationDialog` or `.alert`                             | `ConfirmDialog`                             |
 | Asking for a short text        | `usePrompt`                                           | `.alert` with a text field                                    | `TextFieldDialog`                           |
+
+On Android, actions always open in a bottom sheet, never in a dropdown. `PickMenu`, the only dropdown, is for a short
+list of values; lists that can grow, or that need avatars, go in a `WizardActionSheet` with the current one checked. A
+small control like a volume slider may still pop up at its button. When only one harmless action applies, a button can do
+it directly.
 
 ## Layout
 

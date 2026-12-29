@@ -106,7 +106,7 @@ struct EmojisSettings: View {
         .task { await reload() }
         .textEntryAlert("room.settings.emojis.shortcode", isPresented: $namingImage, text: $shortcode,
                         placeholder: String(localized: "room.settings.emojis.shortcode"),
-                        isValid: { !$0.trimmingCharacters(in: CharacterSet(charactersIn: ": ")).isEmpty }) { _ in
+                        isValid: { !cleanShortcode($0).isEmpty }) { _ in
             Task { await addImage() }
         }
         .photosPicker(isPresented: $pickingPhoto, selection: $photo, matching: .images)
@@ -154,13 +154,8 @@ struct EmojisSettings: View {
     private func upload(_ item: PhotosPickerItem) async {
         defer { photo = nil }
         do {
-            guard let data = try await item.loadTransferable(type: Data.self),
-                  let image = UIImage(data: data) else { return }
-            let isGif = data.starts(with: [0x47, 0x49, 0x46])
-            let payload = isGif ? data : (image.pngData() ?? data)
-            let mime = isGif ? "image/gif" : "image/png"
-            let url = try await session.uploadMedia(payload, mimeType: mime)
-            pendingImage = (url, mime)
+            guard let image = try await session.uploadIcon(item) else { return }
+            pendingImage = image
             shortcode = ""
             namingImage = true
         } catch {
@@ -170,8 +165,7 @@ struct EmojisSettings: View {
 
     private func addImage() async {
         guard let pendingImage else { return }
-        let code = shortcode.trimmingCharacters(in: CharacterSet(charactersIn: ": "))
-            .replacingOccurrences(of: " ", with: "_")
+        let code = cleanShortcode(shortcode)
         var content = pack
         var images = content["images"] as? [String: Any] ?? [:]
         images[code] = ["url": pendingImage.url, "body": code, "info": ["mimetype": pendingImage.mime]]
