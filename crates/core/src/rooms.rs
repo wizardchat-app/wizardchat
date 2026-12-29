@@ -89,6 +89,7 @@ pub struct RoomSummary {
     pub last_message: Option<LastMessage>,
     /// Everyone else left; `name` is what the room was called before
     pub is_empty: bool,
+    pub can_send_messages: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -148,6 +149,7 @@ pub(crate) struct RoomExtras {
     last_message: Option<LastMessage>,
     call: crate::calls::RoomCallState,
     counted: Option<std::sync::Arc<CountedUnreads>>,
+    can_send_messages: bool,
 }
 
 /// Kept for the inbox, because the counted events may have left memory since
@@ -222,6 +224,7 @@ impl RoomSummary {
             dm_user_name: extras.and_then(|e| e.dm_user_name.clone()),
             dm_user_avatar: extras.and_then(|e| e.dm_user_avatar.clone()),
             last_message: extras.and_then(|e| e.last_message.clone()),
+            can_send_messages: extras.is_none_or(|e| e.can_send_messages),
         }
     }
 }
@@ -1616,6 +1619,7 @@ async fn own_invite(room: &Room) -> Option<Value> {
 pub(crate) async fn room_extras(room: &Room, missed: Vec<TimelineEvent>) -> RoomExtras {
     let mut extras = RoomExtras {
         avatar_url: room_avatar(room).await,
+        can_send_messages: crate::room_details::can_send(room, "m.room.message").await,
         ..Default::default()
     };
     let partner = if room.state() == RoomState::Invited {

@@ -243,10 +243,10 @@ struct MessageMenuOverlay: View {
                 copyToClipboard(link.absoluteString, message: String(localized: "timeline.linkCopied"))
             })
         }
-        if canReact, entry.canBeRepliedTo {
+        if canReact, actions.canSendMessage, entry.canBeRepliedTo {
             main.append(.init(title: String(localized: "timeline.reply"), icon: "ph-arrow-bend-up-left-regular") { actions.reply(entry) })
         }
-        if canReact, entry.canBeRepliedTo, let openThread = actions.openThread {
+        if canReact, actions.canSendMessage, entry.canBeRepliedTo, let openThread = actions.openThread {
             main.append(.init(title: String(localized: "timeline.replyInThread"), icon: "ph-chat-dots-regular") { openThread(entry) })
         }
         if let eventId = entry.eventId, actions.canPin {

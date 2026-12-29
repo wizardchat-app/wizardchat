@@ -232,7 +232,7 @@ extension MatrixSession {
     }
 
     func canSendMessage(in roomId: String) async -> Bool {
-        await canSendEvent("m.room.message", in: roomId)
+        (try? await client?.canSendEvent(roomId: roomId, eventType: "m.room.message")) ?? true
     }
 
     func canSendEvent(_ eventType: String, in roomId: String) async -> Bool {

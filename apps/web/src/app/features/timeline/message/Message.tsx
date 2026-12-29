@@ -140,6 +140,7 @@ export interface MessageProps {
   isEdited: boolean;
   isRedacted: boolean;
   isPinned: boolean;
+  canReply: boolean;
   canEdit: boolean;
   canRedact: boolean;
   canPin: boolean;
@@ -187,6 +188,7 @@ export const Message = memo(function Message({
   isEdited,
   isRedacted,
   isPinned,
+  canReply,
   canEdit,
   canRedact,
   canPin,
@@ -619,6 +621,7 @@ export const Message = memo(function Message({
     openMessageContextMenu(e, target, {
       roomId,
       isOwn,
+      canReply,
       canEdit: canEdit && canEditMessageType,
       canRedact,
       canPin,
@@ -860,6 +863,7 @@ export const Message = memo(function Message({
   const actionToolbar = showActions && !isRedacted && !showEncryptedBanner && !showFailedUI && (
     <MessageActionToolbar
       event={event}
+      canReply={canReply}
       canEdit={canEdit && canEditMessageType}
       canPin={canPin}
       canReact={canReact}

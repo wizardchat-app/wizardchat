@@ -3,6 +3,7 @@ import { canSendEvent } from '@/app/data';
 import type { EventEntry } from './entry';
 
 export interface MessagePermissions {
+  canReply: boolean;
   canEdit: boolean;
   canRedact: boolean;
   canPin: boolean;
@@ -50,6 +51,7 @@ export function computeMessagePermissions(
 ): MessagePermissions {
   if (!perms.canPin && !perms.canSendMessage) {
     return {
+      canReply: false,
       canEdit: false,
       canRedact: getCanRedact(event, perms),
       canPin: false,
@@ -57,6 +59,7 @@ export function computeMessagePermissions(
     };
   }
   return {
+    canReply: perms.canSendMessage,
     canEdit: event.isOwn && perms.canSendMessage,
     canRedact: getCanRedact(event, perms),
     canPin: perms.canPin && event.eventId !== null,

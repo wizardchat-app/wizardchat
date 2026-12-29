@@ -57,7 +57,7 @@ internal fun ForwardSheet(fromRoomId: String, eventId: String, preview: String, 
     var sending by remember { mutableStateOf(false) }
     val query = search.trim()
     val eligible = session.roomList?.joinedRooms.orEmpty()
-        .filter { !it.isInvite && !it.isSpace && (it.isDirect || !it.isVoice) }
+        .filter { !it.isInvite && !it.isSpace && it.canSendMessages && (it.isDirect || !it.isVoice) }
         .filter { query.isEmpty() || it.displayName.contains(query, ignoreCase = true) }
     val rooms = if (query.isEmpty()) {
         eligible.sortedWith(

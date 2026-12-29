@@ -213,6 +213,19 @@ export const inputRow = style({
   padding: '0 14px',
 });
 
+export const composerBlocked = style({
+  display: 'flex',
+  alignItems: 'center',
+  gap: '12px',
+  minHeight: '50px',
+  padding: '6px 14px',
+  border: `1px solid ${vars.color.border}`,
+  borderRadius: vars.radius.md,
+  color: vars.color.textMuted,
+  cursor: 'not-allowed',
+  userSelect: 'none',
+});
+
 export const attachBtn = style({
   width: '28px',
   height: '28px',

@@ -88,6 +88,7 @@ export interface TimelineItem {
   isEdited: boolean;
   isRedacted: boolean;
   isPinned: boolean;
+  canReply: boolean;
   canEdit: boolean;
   canRedact: boolean;
   canPin: boolean;
@@ -249,6 +250,7 @@ function itemsRenderEq(a: TimelineItem, b: TimelineItem): boolean {
     a.reactionVersion === b.reactionVersion &&
     a.isEdited === b.isEdited &&
     a.isPinned === b.isPinned &&
+    a.canReply === b.canReply &&
     a.canEdit === b.canEdit &&
     a.canRedact === b.canRedact &&
     a.canPin === b.canPin &&

@@ -17,6 +17,7 @@ import * as css from '../Timeline.css';
 
 interface MessageActionToolbarProps {
   event: MatrixEvent;
+  canReply: boolean;
   canEdit: boolean;
   canPin: boolean;
   canReact: boolean;
@@ -36,6 +37,7 @@ interface MessageActionToolbarProps {
 
 export const MessageActionToolbar = memo(function MessageActionToolbar({
   event,
+  canReply,
   canEdit,
   canPin,
   canReact,
@@ -67,17 +69,19 @@ export const MessageActionToolbar = memo(function MessageActionToolbar({
     <div
       className={`${css.msgActions} ${css.actionsVisible}${beside ? ` ${css.msgActionsBeside}` : ''}`}
     >
-      <Tooltip content={t('timeline.reply')} placement="top">
-        <button
-          type="button"
-          className={css.msgActionBtn}
-          aria-label={t('timeline.reply')}
-          onClick={handleReply}
-        >
-          <ArrowBendUpLeftIcon size={16} />
-        </button>
-      </Tooltip>
-      {onThreadClick && (
+      {canReply && (
+        <Tooltip content={t('timeline.reply')} placement="top">
+          <button
+            type="button"
+            className={css.msgActionBtn}
+            aria-label={t('timeline.reply')}
+            onClick={handleReply}
+          >
+            <ArrowBendUpLeftIcon size={16} />
+          </button>
+        </Tooltip>
+      )}
+      {canReply && onThreadClick && (
         <Tooltip content={t('timeline.replyInThread')} placement="top">
           <button
             type="button"

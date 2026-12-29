@@ -202,7 +202,8 @@ export function RoomSwitcher() {
       b.lastActiveTs - a.lastActiveTs;
 
     if (inForwardMode) {
-      const matchesKind = (e: RoomEntry) => e.kind === 'dm' || (e.kind === 'room' && !e.isVoice);
+      const matchesKind = (e: RoomEntry) =>
+        e.canSendMessages && (e.kind === 'dm' || (e.kind === 'room' && !e.isVoice));
       const eligible = entries.filter(matchesKind).filter(matchesScope).filter(matchesText);
       return searchText
         ? [...eligible].sort((a, b) => a.name.localeCompare(b.name))

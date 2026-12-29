@@ -920,6 +920,7 @@
     "pasteImage": "Bild einfügen",
     "saveEdit": "Änderung speichern",
     "messageRoom": "Nachricht an {{displayName}}",
+    "noPermission": "Du kannst in diesem Raum keine Nachrichten senden.",
     "editMessage": "Nachricht bearbeiten",
     "preparing": "Wird vorbereitet",
     "gifSendFailed": "Das GIF konnte nicht gesendet werden.",

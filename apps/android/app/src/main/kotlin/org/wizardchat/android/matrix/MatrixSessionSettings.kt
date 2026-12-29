@@ -202,7 +202,8 @@ suspend fun MatrixSession.setStateEvent(eventType: String, key: String, content:
 suspend fun MatrixSession.canSendState(eventType: String, roomId: String): Boolean =
     runCatching { client?.canSendState(roomId, eventType) }.getOrNull() ?: false
 
-suspend fun MatrixSession.canSendMessage(roomId: String): Boolean = canSendEvent(roomId, "m.room.message")
+suspend fun MatrixSession.canSendMessage(roomId: String): Boolean =
+    runCatching { client?.canSendEvent(roomId, "m.room.message") }.getOrNull() ?: true
 
 suspend fun MatrixSession.canSendEvent(roomId: String, eventType: String): Boolean =
     runCatching { client?.canSendEvent(roomId, eventType) }.getOrNull() ?: false

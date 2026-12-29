@@ -920,6 +920,7 @@
     "pasteImage": "Paste image",
     "saveEdit": "Save edit",
     "messageRoom": "Message {{displayName}}",
+    "noPermission": "You can't send messages in this room.",
     "editMessage": "Edit message",
     "preparing": "Preparing",
     "gifSendFailed": "Couldn't send the GIF.",

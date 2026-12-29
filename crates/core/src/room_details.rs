@@ -69,6 +69,12 @@ pub struct Member {
     pub is_invite: bool,
 }
 
+pub(crate) async fn can_send(room: &Room, event_type: &str) -> bool {
+    room.power_levels_or_default()
+        .await
+        .user_can_send_message(room.own_user_id(), MessageLikeEventType::from(event_type))
+}
+
 fn level(level: UserPowerLevel) -> Option<i64> {
     match level {
         UserPowerLevel::Infinite => None,
@@ -194,9 +200,7 @@ impl WizardClient {
 
     pub async fn can_send_event(&self, room_id: &str, event_type: &str) -> Result<bool> {
         let room = self.room(room_id)?;
-        Ok(room.power_levels().await.ok().is_some_and(|pl| {
-            pl.user_can_send_message(room.own_user_id(), MessageLikeEventType::from(event_type))
-        }))
+        Ok(can_send(&room, event_type).await)
     }
 
     /// Reports the room's details now and whenever its state changes.

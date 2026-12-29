@@ -125,7 +125,7 @@ struct MainTabView: View {
         }
         .onChange(of: badgeCounts, initial: true) { _, counts in notifier.updateBadge(counts[0], marked: counts[1]) }
         .onChange(of: readRooms, initial: true) { _, _ in notifier.clearRead(roomList.joinedRooms) }
-        .onChange(of: roomList.joinedRooms.map(\.id), initial: true) { _, _ in ShareSender.publishRooms(roomList) }
+        .onChange(of: shareRooms, initial: true) { _, _ in ShareSender.publishRooms(roomList) }
         .onChange(of: prefs.mergeHomeAndDms, initial: true) { _, merged in
             if merged, tab == .dms { tab = .home }
         }
@@ -269,6 +269,9 @@ struct MainTabView: View {
         return [rooms.filter { $0.unreadNotifications > 0 }.count,
                 rooms.filter { $0.markedUnread && $0.unreadNotifications == 0 }.count]
     }
+
+    @MainActor
+    private var shareRooms: [String] { roomList.joinedRooms.filter(\.canSendMessages).map(\.id) }
 
     @MainActor
     private var readRooms: [String] {

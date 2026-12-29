@@ -52,7 +52,7 @@ enum ShareSender {
     private static var avatarTask: Task<Void, Never>?
 
     static func publishRooms(_ roomList: RoomListModel) {
-        let rooms = Array(roomList.joinedRooms.prefix(200))
+        let rooms = Array(roomList.joinedRooms.filter(\.canSendMessages).prefix(200))
         let client = roomList.client
         func save() {
             ShareInbox.saveRooms(rooms.map { room in

@@ -33,7 +33,7 @@ object ShareShortcuts {
         val prefs = WizardApplication.instance.prefs
         val theme = placeholderTheme(context, prefs)
         val style = prefs.avatarPlaceholder
-        val key = top.map { "${it.id}|${it.displayName}|${it.avatarUrl}|$style|${theme.avatarColor(it.id, it.displayName).toArgb()}" }
+        val key = top.map { "${it.id}|${it.displayName}|${it.avatarUrl}|${it.canSendMessages}|$style|${theme.avatarColor(it.id, it.displayName).toArgb()}" }
         if (key == published) return
         val shortcuts = top.map { room ->
             val avatar = room.avatarUrl?.let { media?.thumbnail(it) }
@@ -42,7 +42,7 @@ object ShareShortcuts {
                 .setShortLabel(room.displayName)
                 .setIcon(icon)
                 .setLongLived(true)
-                .setCategories(setOf(CATEGORY))
+                .setCategories(if (room.canSendMessages) setOf(CATEGORY) else emptySet())
                 .setPerson(Person.Builder().setName(room.displayName).setKey(room.id).setIcon(icon).build())
                 .setIntent(
                     Intent(context, NotifierActivity::class.java)

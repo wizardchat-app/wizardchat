@@ -23,7 +23,7 @@ struct ForwardSheet: View {
     private var rooms: [RoomSummary] {
         let query = search.trimmingCharacters(in: .whitespaces)
         let eligible = (session.roomList?.allJoinedRooms ?? [])
-            .filter { !$0.isInvite && !$0.isSpace && ($0.isDirect || !$0.isVoice) }
+            .filter { !$0.isInvite && !$0.isSpace && $0.canSendMessages && ($0.isDirect || !$0.isVoice) }
             .filter { query.isEmpty || $0.displayName.localizedCaseInsensitiveContains(query) }
         guard query.isEmpty else {
             return eligible.sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }

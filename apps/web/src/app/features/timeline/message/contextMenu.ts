@@ -54,6 +54,7 @@ export function openMessageContextMenu(
   {
     roomId,
     isOwn,
+    canReply,
     canEdit,
     canRedact,
     canPin,
@@ -72,6 +73,7 @@ export function openMessageContextMenu(
   }: {
     roomId: string;
     isOwn: boolean;
+    canReply: boolean;
     canEdit: boolean;
     canRedact: boolean;
     canPin: boolean;
@@ -92,12 +94,16 @@ export function openMessageContextMenu(
   if (isDecrypting || isUndecryptable || isRedacted) return;
 
   const baseItems = [
-    {
-      label: t('timeline.reply'),
-      icon: createElement(ArrowBendUpLeftIcon, { size: 14 }),
-      onClick: () => callbacks.onReply(event),
-    },
-    ...(callbacks.onThreadClick
+    ...(canReply
+      ? [
+          {
+            label: t('timeline.reply'),
+            icon: createElement(ArrowBendUpLeftIcon, { size: 14 }),
+            onClick: () => callbacks.onReply(event),
+          },
+        ]
+      : []),
+    ...(canReply && callbacks.onThreadClick
       ? [
           {
             label: t('timeline.replyInThread'),

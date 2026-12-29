@@ -263,6 +263,8 @@ struct RoomView: View {
                 }
                 if let replacementRoom {
                     TombstoneBar(roomId: room.id, replacementRoom: replacementRoom, client: timeline.client)
+                } else if !canSendMessage {
+                    ComposerBlocked()
                 } else {
                     ComposerView(timeline: timeline, room: room, replyTo: $replyTo, editing: $editing, threadRoot: threadRoot) { typing in
                         if prefs.typingIndicators { timeline.setTyping(typing) }
@@ -407,13 +409,15 @@ struct RoomView: View {
             if details?.isEncrypted == false {
                 linkPreviews = LinkPreviewLoader(client: timeline.client)
             }
-            if let permissions = details?.permissions {
-                canPin = permissions.pin
-                canRedactOthers = permissions.redactOthers
+        }
+        .task {
+            let (changes, continuation) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
+            let subscription = timeline.client.watchStateChanges { [roomId = room.id] change in
+                if change.roomId == roomId && change.eventType == "m.room.power_levels" { continuation.yield() }
             }
-            canSendMessage = await session.canSendMessage(in: room.id)
-            canReact = await session.canSendEvent("m.reaction", in: room.id)
-            canRedactOwn = await session.canSendEvent("m.room.redaction", in: room.id)
+            continuation.onTermination = { _ in subscription.cancel() }
+            await loadPermissions()
+            for await _ in changes { await loadPermissions() }
         }
         .sheet(item: Binding(get: { profileUserId.map(IdentifiedString.init) }, set: { profileUserId = $0?.id })) { item in
             UserProfileSheet(userId: item.id, roomId: room.id)
@@ -499,6 +503,16 @@ struct RoomView: View {
         showMedia = false
         showSettings = false
         entry.eventId.map { notifier.eventToFocus = (room.id, $0) }
+    }
+
+    private func loadPermissions() async {
+        if let permissions = (try? await timeline.client.roomDetails(roomId: room.id))?.permissions {
+            canPin = permissions.pin
+            canRedactOthers = permissions.redactOthers
+        }
+        canSendMessage = await session.canSendMessage(in: room.id)
+        canReact = await session.canSendEvent("m.reaction", in: room.id)
+        canRedactOwn = await session.canSendEvent("m.room.redaction", in: room.id)
     }
 
     private var viewerActions: MediaViewerActions {
@@ -678,7 +692,8 @@ struct RoomView: View {
             unreadNotifications: 0, markedUnread: false, isVoice: false, isLowPriority: false,
             isTombstoned: settings?.tombstone != nil, isEncrypted: details.isEncrypted, topic: details.topic,
             canonicalAlias: details.canonicalAlias, memberCount: details.memberCount, callParticipants: [],
-            inCall: false, inCallElsewhere: false, isSpace: details.isSpace, isKnocked: false, isEmpty: false
+            inCall: false, inCallElsewhere: false, isSpace: details.isSpace, isKnocked: false, isEmpty: false,
+            canSendMessages: false
         )
     }
 
@@ -1478,7 +1493,7 @@ struct MessageRow: View {
 
     private var swipeToReply: SwipeToReplyGesture {
         SwipeToReplyGesture(trailing: replySwipesLeft) { dx in
-            guard actions != nil, entry.canBeRepliedTo, entry.allowsActions, entry.itemKey != nil else { return }
+            guard actions?.canSendMessage == true, entry.canBeRepliedTo, entry.allowsActions, entry.itemKey != nil else { return }
             swipe = min(max(dx, 0) * 0.6, Self.replyThreshold + 20)
         } onEnd: {
             if swipe >= Self.replyThreshold { actions?.reply(entry) }
@@ -2398,6 +2413,29 @@ extension MessageText {
             let isEmoji = character.unicodeScalars.contains { !$0.isASCII && ($0.properties.isEmoji || $0.value == 0xFE0F) }
             return isEmoji ? "M" : character
         })
+    }
+}
+
+private struct ComposerBlocked: View {
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        HStack(spacing: WZ.Space.space4) {
+            Image("ph-prohibit-regular")
+                .font(.system(size: WZ.SizeIcon.md))
+            Text(String(localized: "composer.noPermission"))
+                .font(.wizard(WZ.FontSize.md))
+            Spacer(minLength: WZ.Space.space0)
+        }
+        .foregroundStyle(theme.textMuted)
+        .padding(.horizontal, WZ.Space.space5)
+        .padding(.vertical, WZ.Space.space3)
+        .frame(minHeight: WZ.Size.composerMin)
+        .background(theme.bgTertiary, in: RoundedRectangle(cornerRadius: WZ.Radius.xl, style: .continuous))
+        .padding(.horizontal, WZ.Space.space4)
+        .padding(.bottom, WZ.Space.space4)
+        .padding(.top, WZ.Space.space2)
+        .accessibilityElement(children: .combine)
     }
 }
 

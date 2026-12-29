@@ -1280,6 +1280,7 @@ export type RoomSummary = {
    * Everyone else left; `name` is what the room was called before
    */
   isEmpty: boolean;
+  canSendMessages: boolean;
 };
 
 /**

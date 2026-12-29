@@ -146,6 +146,7 @@ import androidx.core.view.WindowCompat
 import java.time.Instant
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -481,13 +482,27 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
     LaunchedEffect(timeline) {
         val details = runCatching { client.roomDetails(room.id) }.getOrNull()
         if (details?.isEncrypted == false) linkPreviews = LinkPreviewLoader(client)
-        details?.permissions?.let {
-            canPin = it.pin
-            canRedactOthers = it.redactOthers
+    }
+    LaunchedEffect(timeline) {
+        suspend fun load() {
+            runCatching { client.roomDetails(room.id) }.getOrNull()?.permissions?.let {
+                canPin = it.pin
+                canRedactOthers = it.redactOthers
+            }
+            canSendMessage = session.canSendMessage(room.id)
+            canReact = session.canSendEvent(room.id, "m.reaction")
+            canRedactOwn = session.canSendEvent(room.id, "m.room.redaction")
         }
-        canSendMessage = session.canSendMessage(room.id)
-        canReact = session.canSendEvent(room.id, "m.reaction")
-        canRedactOwn = session.canSendEvent(room.id, "m.room.redaction")
+        val changes = Channel<Unit>(Channel.CONFLATED)
+        val subscription = client.watchStateChanges {
+            if (it.roomId == room.id && it.eventType == "m.room.power_levels") changes.trySend(Unit)
+        }
+        try {
+            load()
+            for (change in changes) load()
+        } finally {
+            subscription.cancel()
+        }
     }
     LaunchedEffect(room.id) {
         predecessorRoom = runCatching { client.roomSettings(room.id) }.getOrNull()?.predecessor
@@ -778,7 +793,7 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
                 .fillMaxWidth()
                 .background(theme.bgSecondary)
                 .padding(bottom = LocalBottomBarInset.current)
-                .then(if (replacementRoom != null) Modifier.navigationBarsPadding().imePadding() else Modifier),
+                .then(if (replacementRoom != null || !canSendMessage) Modifier.navigationBarsPadding().imePadding() else Modifier),
             verticalArrangement = Arrangement.spacedBy(WZ.Space.space2),
         ) {
             if (threadRoot != null && timeline.reachedStart && timeline.entries.count { it.isContent } <= 1) {
@@ -808,6 +823,8 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
             val replacement = replacementRoom
             if (replacement != null) {
                 TombstoneBar(room.id, replacement, client) { navigator.openRoom(it) }
+            } else if (!canSendMessage) {
+                ComposerBlocked()
             } else {
                 ComposerView(
                     timeline = timeline,
@@ -1409,7 +1426,7 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
             menuLink = link
         }
     }
-    val canSwipe = actions != null && entry.canBeRepliedTo && entry.itemKey != null
+    val canSwipe = actions?.canSendMessage == true && entry.canBeRepliedTo && entry.itemKey != null
     val swipesLeft = org.wizardchat.android.ui.home.LocalReplySwipesLeft.current
     var crossed by remember { mutableStateOf(false) }
     var touched by remember { mutableStateOf(false) }
@@ -2330,9 +2347,9 @@ private fun MessageMenu(entry: ChatEntry, link: String?, actions: MessageActions
                     }
                 }
                 if (actions.canReact) divider()
-                if (entry.canBeRepliedTo) item(tr("timeline.reply"), "arrow-bend-up-left") { actions.reply(entry) }
+                if (actions.canSendMessage && entry.canBeRepliedTo) item(tr("timeline.reply"), "arrow-bend-up-left") { actions.reply(entry) }
                 val openThread = actions.openThread
-                if (entry.canBeRepliedTo && openThread != null) item(tr("timeline.replyInThread"), "chat-dots") { openThread(entry) }
+                if (actions.canSendMessage && entry.canBeRepliedTo && openThread != null) item(tr("timeline.replyInThread"), "chat-dots") { openThread(entry) }
                 if (eventId != null && actions.canPin) {
                     val pinned = eventId in actions.pinnedIds
                     item(if (pinned) tr("timeline.unpin") else tr("timeline.pin"), if (pinned) "push-pin-slash" else "push-pin") {
@@ -2446,6 +2463,25 @@ internal fun ReportDialog(
             TextButton(onClick = onDismiss) { Text(tr("common.cancel"), style = wizardFont(WZ.FontSize.lg), color = theme.accent) }
         },
     )
+}
+
+@Composable
+private fun ComposerBlocked() {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = WZ.Space.space5)
+            .padding(top = WZ.Space.space2, bottom = WZ.Space.space4)
+            .clip(RoundedCornerShape(WZ.Radius.xl))
+            .background(theme.bgTertiary)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space3),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4),
+    ) {
+        PhIcon("prohibit", size = WZ.SizeIcon.md, tint = theme.textMuted)
+        Text(tr("composer.noPermission"), style = wizardFont(WZ.FontSize.md), color = theme.textMuted)
+    }
 }
 
 @Composable

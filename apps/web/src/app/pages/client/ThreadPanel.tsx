@@ -18,7 +18,8 @@ import { scrollBehavior } from '@/app/hooks/useReducedMotion';
 import { useConfirm } from '@/app/hooks/useConfirm';
 import { getErrorMessage } from '@/util/error';
 import { useMembers, useTimeline } from '@/app/data';
-import { Composer } from '@/app/features/timeline';
+import { useCanSendMessage } from '@/app/hooks/useCanSendState';
+import { Composer, ComposerBlocked } from '@/app/features/timeline';
 import { Message } from '@/app/features/timeline/message/Message';
 import {
   threadLastSeenAtom,
@@ -84,6 +85,7 @@ export function ThreadPanel({
   const [droppedFile, setDroppedFile] = useState<File[] | null>(null);
   const clearDroppedFile = useCallback(() => setDroppedFile(null), []);
   const { isDragging, dropProps } = useFileDrop(setDroppedFile);
+  const canSendMessage = useCanSendMessage(roomId);
   const toast = useToast();
   const sendReadReceipts = useAtomValue(sendReadReceiptsAtom);
   const confirmDialog = useConfirm();
@@ -405,13 +407,15 @@ export function ThreadPanel({
     }
   }, [flashEventId, showOlder]);
 
+  const composerClass = expanded ? css.threadComposerExpanded : css.threadComposerBg;
+
   return (
     <aside
       data-chat-pane="thread"
       className={`${css.threadPanel}${className ? ` ${className}` : ''}${expanded ? ` ${css.threadPanelExpanded}` : ''}`}
       aria-label={t('timeline.threadPanel')}
       style={!expanded ? { width: `${threadPanelWidth}px` } : undefined}
-      {...dropProps}
+      {...(canSendMessage ? dropProps : {})}
     >
       {isDragging && (
         <div className={chatDropZone}>
@@ -538,6 +542,7 @@ export function ThreadPanel({
                     isEdited={item.isEdited}
                     isRedacted={item.isRedacted}
                     isPinned={item.isPinned}
+                    canReply={item.canReply}
                     canEdit={item.canEdit}
                     canRedact={item.canRedact}
                     canPin={item.canPin}
@@ -570,17 +575,21 @@ export function ThreadPanel({
         </ImagePacksProvider>
       )}
 
-      <Composer
-        client={client}
-        roomId={roomId}
-        threadId={rootId}
-        replyTo={replyTo}
-        onClearReply={() => setReplyTo(null)}
-        className={expanded ? css.threadComposerExpanded : css.threadComposerBg}
-        onSent={() => {}}
-        droppedFile={droppedFile}
-        onDroppedFileConsumed={clearDroppedFile}
-      />
+      {canSendMessage ? (
+        <Composer
+          client={client}
+          roomId={roomId}
+          threadId={rootId}
+          replyTo={replyTo}
+          onClearReply={() => setReplyTo(null)}
+          className={composerClass}
+          onSent={() => {}}
+          droppedFile={droppedFile}
+          onDroppedFileConsumed={clearDroppedFile}
+        />
+      ) : (
+        <ComposerBlocked className={composerClass} />
+      )}
     </aside>
   );
 }

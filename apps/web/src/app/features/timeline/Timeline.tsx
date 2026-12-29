@@ -24,6 +24,7 @@ import { useFileDrop } from './useFileDrop';
 import { formatUserId, isDmRoom } from '@/util/matrix';
 import { scrollToBottom } from '@/util/dom';
 import { useRoom, useRoomSettings, useTimeline as useLiveTimeline } from '@/app/data';
+import { useCanSendMessage } from '@/app/hooks/useCanSendState';
 import {
   messageLayoutAtom,
   editMessageAtom,
@@ -72,7 +73,7 @@ import {
 import { useLoadedMembers } from './message/members';
 import { MemberSummaryCollapse, MemberSummaryLine } from './message/memberSummary';
 import { RoomMediaViewerProvider } from './message/RoomMediaViewer';
-import { Composer } from './composer';
+import { Composer, ComposerBlocked } from './composer';
 import { RoomHeader } from './RoomHeader';
 import { getErrorMessage } from '@/util/error';
 import { AudioPlaybacks, AudioPlaybacksContext } from '@/app/hooks/useAudioPlayback';
@@ -290,6 +291,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
     : null;
 
   const { data: roomSettings } = useRoomSettings(roomId);
+  const canSendMessage = useCanSendMessage(roomId);
   const tombstoneReplacementRoomId = roomSettings?.tombstone?.replacementRoom ?? null;
   const predecessorRoomId = roomSettings?.predecessor ?? null;
 
@@ -1029,6 +1031,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
       isEdited: timelineItem.isEdited,
       isRedacted: timelineItem.isRedacted,
       isPinned: timelineItem.isPinned,
+      canReply: timelineItem.canReply,
       canEdit: timelineItem.canEdit,
       canRedact: timelineItem.canRedact,
       canPin: timelineItem.canPin,
@@ -1163,7 +1166,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
                 overflow: 'hidden',
                 position: 'relative',
               }}
-              {...dropProps}
+              {...(canSendMessage ? dropProps : {})}
             >
               {isDragging && (
                 <div className={css.chatDropZone}>
@@ -1333,7 +1336,8 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
                 )}
               </div>
 
-              {!isSearching && (
+              {!isSearching && !canSendMessage && <ComposerBlocked />}
+              {!isSearching && canSendMessage && (
                 <Composer
                   client={client}
                   roomId={roomId}

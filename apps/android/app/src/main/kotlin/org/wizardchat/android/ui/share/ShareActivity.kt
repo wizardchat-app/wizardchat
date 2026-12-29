@@ -238,7 +238,7 @@ private fun ShareScreen(
     var search by remember { mutableStateOf("") }
     var selectedIds by remember { mutableStateOf(listOfNotNull(suggestedRoom)) }
     val roomList = session.roomList
-    val allRooms = roomList?.joinedRooms.orEmpty().take(200).sortedByDescending { it.id == suggestedRoom }
+    val allRooms = roomList?.joinedRooms.orEmpty().filter { it.canSendMessages }.take(200).sortedByDescending { it.id == suggestedRoom }
     val selected = selectedIds.mapNotNull { id -> allRooms.firstOrNull { it.id == id } }
     val rooms = if (search.isEmpty()) allRooms else allRooms.filter { it.displayName.contains(search, ignoreCase = true) }
     val restoring = session.state == MatrixSession.State.Restoring || (roomList != null && !roomList.isLoaded)

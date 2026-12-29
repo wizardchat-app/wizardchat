@@ -643,6 +643,7 @@ private fun replacedRoomSummary(details: RoomDetails) = RoomSummary(
     isSpace = details.isSpace,
     isKnocked = false,
     isEmpty = false,
+    canSendMessages = false,
 )
 
 @Composable
