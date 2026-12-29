@@ -52,10 +52,13 @@ export const stageMain = style({
   flexShrink: 0,
 });
 
+// --focus-ratio is the focused video's width divided by its height
+const FOCUS_RATIO = `var(--focus-ratio, ${16 / 9})`;
+
 export const stageFocus = style({
   position: 'relative',
-  aspectRatio: '16 / 9',
-  width: 'min(100cqw, calc(100cqh * 16 / 9))',
+  aspectRatio: FOCUS_RATIO,
+  width: `min(100cqw, calc(100cqh * ${FOCUS_RATIO}))`,
   flexShrink: 0,
 });
 
@@ -74,7 +77,7 @@ export const stageFocusFill = style({
 
 export const stageFocusWithStrip = style([
   stageFocus,
-  { width: `min(100cqw, calc((100cqh - ${STRIP_HEIGHT + AREA_GAP}px) * 16 / 9))` },
+  { width: `min(100cqw, calc((100cqh - ${STRIP_HEIGHT + AREA_GAP}px) * ${FOCUS_RATIO}))` },
 ]);
 
 export const strip = style({
@@ -188,7 +191,7 @@ export const video = style({
   backgroundColor: '#000',
 });
 
-export const videoContain = style({ objectFit: 'contain' });
+export const videoContain = style({ objectFit: 'contain', backgroundColor: 'transparent' });
 
 export const mirrored = style({ transform: 'scaleX(-1)' });
 

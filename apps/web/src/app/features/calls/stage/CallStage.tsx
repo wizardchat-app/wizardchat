@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -60,12 +60,31 @@ function VideoTrack({
   track,
   mirror,
   contain,
+  onRatio,
 }: {
   track: TrackHandle;
   mirror: boolean;
   contain: boolean;
+  onRatio?: (ratio: number | null) => void;
 }) {
   const ref = useRef<HTMLVideoElement>(null);
+  const [ratio, setRatio] = useState(() => {
+    const { width, height } = track.mediaStreamTrack.getSettings();
+    return width && height ? width / height : null;
+  });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => {
+      if (el.videoHeight) setRatio(el.videoWidth / el.videoHeight);
+    };
+    el.addEventListener('resize', measure);
+    return () => el.removeEventListener('resize', measure);
+  }, []);
+  useLayoutEffect(() => {
+    onRatio?.(ratio);
+    return () => onRatio?.(null);
+  }, [ratio, onRatio]);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -74,7 +93,9 @@ function VideoTrack({
       track.detach(el);
     };
   }, [track]);
-  const className = [css.video, contain ? css.videoContain : '', mirror ? css.mirrored : '']
+  // Filling a wide tile would cut away most of a portrait video
+  const whole = contain || (ratio !== null && ratio < 1);
+  const className = [css.video, whole ? css.videoContain : '', mirror ? css.mirrored : '']
     .filter(Boolean)
     .join(' ');
   return <video ref={ref} className={className} autoPlay playsInline muted />;
@@ -119,6 +140,7 @@ function Tile({
   onSelect,
   onMenu,
   onWatch,
+  onRatio,
 }: {
   tile: ParticipantTile;
   lookup: (userId: string) => MemberInfo;
@@ -127,6 +149,7 @@ function Tile({
   onSelect?: () => void;
   onMenu?: (x: number, y: number) => void;
   onWatch?: () => void;
+  onRatio?: (ratio: number | null) => void;
 }) {
   const showOwnScreen = useAtomValue(showOwnScreenShareAtom);
   const { t } = useTranslation();
@@ -200,7 +223,12 @@ function Tile({
       ) : previewHidden ? (
         <span className={css.previewHidden}>{t('call.ownScreenHidden')}</span>
       ) : track ? (
-        <VideoTrack track={track} mirror={participant.isLocal && !screen} contain={screen} />
+        <VideoTrack
+          track={track}
+          mirror={participant.isLocal && !screen}
+          contain={screen || !!focused}
+          onRatio={onRatio}
+        />
       ) : (
         !screen && (
           <span className={participant.connected ? css.avatar : `${css.avatar} ${css.connecting}`}>
@@ -606,6 +634,7 @@ export function CallStage() {
     setUi((prev) => (prev.isSpotlight ? prev : { ...prev, isSpotlight: true }));
   }, [focusRequest, setUi]);
 
+  const [focusedRatio, setFocusedRatio] = useState<number | null>(null);
   const compact = view === 'tile';
   const docked = view === 'docked';
   const gridTiles = tiles.filter((tile) => tile.kind !== 'watch');
@@ -697,6 +726,7 @@ export function CallStage() {
         onSelect={opts.onSelect}
         onWatch={watchFor(tile)}
         onMenu={opts.menu === false ? undefined : openMenu(tile)}
+        onRatio={opts.focused && !opts.compact ? setFocusedRatio : undefined}
       />
     );
 
@@ -765,6 +795,9 @@ export function CallStage() {
                 : showStrip
                   ? css.stageFocusWithStrip
                   : css.stageFocus
+            }
+            style={
+              focusedRatio ? ({ '--focus-ratio': focusedRatio } as React.CSSProperties) : undefined
             }
           >
             {renderTile(focused, {
