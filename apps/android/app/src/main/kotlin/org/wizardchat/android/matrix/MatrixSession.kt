@@ -15,6 +15,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.wizardchat.android.WizardApplication
 import org.wizardchat.android.push.Push
 import org.wizardchat.android.ui.L10n
@@ -81,6 +83,7 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
 
     private var stored: StoredSession? = null
     private var isRestoring = false
+    private val syncSwitch = Mutex()
     private var subscriptions = listOf<Subscription>()
     private var pendingLogin: Triple<PendingLogin, String, StoreConfig>? = null
 
@@ -251,17 +254,16 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
     }
 
     /** Leaving the app: stop syncing so coming back starts a fresh connection. Calls keep syncing. */
-    suspend fun pauseSync(keepRunning: Boolean) {
-        val client = client ?: return
-        if (keepRunning || syncState != SyncState.running) return
-        runCatching { client.stopSync() }
+    suspend fun pauseSync(keepRunning: Boolean): Unit = syncSwitch.withLock {
+        if (keepRunning || onScreen()) return@withLock
+        runCatching { client?.stopSync() }
     }
 
-    suspend fun resumeSync() {
-        val client = client ?: return
-        if (syncState == SyncState.running) return
-        runCatching { client.startSync() }
+    suspend fun resumeSync(): Unit = syncSwitch.withLock {
+        runCatching { client?.startSync() }
     }
+
+    private fun onScreen() = ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
 
     init {
         val manager = WizardApplication.instance.getSystemService(ConnectivityManager::class.java)
@@ -310,7 +312,7 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
         updateConnection()
         val client = client ?: return
         if (state != SyncState.error && state != SyncState.offline) return
-        if (!ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return
+        if (!onScreen()) return
         scope.launch {
             delay(3000)
             if (syncState == SyncState.error || syncState == SyncState.offline) runCatching { client.startSync() }
