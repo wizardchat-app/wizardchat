@@ -137,7 +137,10 @@ export function Dialog({
   const surfaceClass = surface === 'primary' ? css.panelPrimary : undefined;
   const panelStyle: React.CSSProperties = {};
   if (maxWidth) panelStyle.maxWidth = maxWidth;
-  if (height) panelStyle.height = height;
+  if (height) {
+    panelStyle.height = height;
+    panelStyle.maxHeight = '100%';
+  }
 
   const overlay = (
     <div

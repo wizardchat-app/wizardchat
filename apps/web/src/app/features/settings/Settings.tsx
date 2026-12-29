@@ -282,7 +282,7 @@ export function Settings() {
       size="xl"
       zIndex={7000}
       maxWidth="1080px"
-      height="800px"
+      height="850px"
       surface="primary"
       bodyClassName={css.dialogBody}
       ariaLabel={t('settings.title')}
