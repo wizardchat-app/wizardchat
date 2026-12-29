@@ -47,7 +47,11 @@ final class MatrixSession: ObservableObject {
 
     static let deviceName = "WizardChat on \(DeviceModel.name)"
     static let callbackScheme = "org.wizardchat"
-    static let app = AppInfo(name: "WizardChat", clientUri: "https://wizardchat.org")
+    static let app = AppInfo(
+        name: "WizardChat",
+        clientUri: "https://wizardchat.org",
+        logoUri: "https://wizardchat.org/assets/favicon.svg"
+    )
 
     var requireClient: WizardClient {
         get throws {

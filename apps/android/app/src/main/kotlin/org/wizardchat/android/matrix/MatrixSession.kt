@@ -522,6 +522,10 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
         }
         const val CALLBACK_SCHEME = "org.wizardchat"
         const val REDIRECT_URI = "$CALLBACK_SCHEME:/callback"
-        val APP = AppInfo(name = "WizardChat", clientUri = "https://wizardchat.org")
+        val APP = AppInfo(
+            name = "WizardChat",
+            clientUri = "https://wizardchat.org",
+            logoUri = "https://wizardchat.org/assets/favicon.svg",
+        )
     }
 }

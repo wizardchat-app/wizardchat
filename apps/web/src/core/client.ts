@@ -205,12 +205,17 @@ async function signInWithBrowser(
   }
 }
 
-export const appInfo = () => ({
-  name: 'WizardChat',
-  // Servers only accept a public https client URI, so local builds use the homepage
-  clientUri:
-    isDesktop || location.protocol !== 'https:' ? import.meta.env.APP_HOME_URL : location.origin,
-});
+export const appInfo = () => {
+  // Servers only accept public https URIs, with the logo on the client URI's host, so local builds use the homepage
+  const useHomepage = isDesktop || location.protocol !== 'https:';
+  const clientUri = useHomepage ? import.meta.env.APP_HOME_URL : location.origin;
+  return {
+    name: 'WizardChat',
+    clientUri,
+    logoUri: new URL(useHomepage ? '/assets/favicon.svg' : '/assets/images/logo.svg', clientUri)
+      .href,
+  };
+};
 
 /** Removes an account locally (also used when the server ended the session) */
 export async function forgetAccount(userId: string): Promise<string | null> {
