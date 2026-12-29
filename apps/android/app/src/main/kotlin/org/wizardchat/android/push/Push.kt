@@ -38,7 +38,7 @@ object Push {
     private const val READ_CHECK_TIMEOUT_MS = 8_000L
     private const val REGISTER_TIMEOUT_MS = 30_000L
     private const val TAG = "Push"
-    private const val RULES_VERSION = 2
+    private const val RULES_VERSION = 3
 
     private val mutex = Mutex()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

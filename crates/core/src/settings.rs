@@ -189,6 +189,28 @@ fn push_rule_level(level: NotificationLevel, actions: &[Action]) -> &'static str
     }
 }
 
+fn mention_actions(sound: bool) -> Vec<Action> {
+    let mut actions = vec![Action::Notify];
+    if sound {
+        actions.push(Action::SetTweak(Tweak::Sound("default".into())));
+    }
+    actions.push(Action::SetTweak(Tweak::Highlight(HighlightTweakValue::Yes)));
+    actions
+}
+
+/// Whether one of our `<room>.mentions.<suffix>` rules should make a sound; `None` for other rules.
+/// A mention that is switched off for the account is loud, as the room asks for it.
+fn room_mention_sound(ruleset: &Ruleset, rule_id: &str) -> Option<bool> {
+    let (room, suffix) = rule_id.rsplit_once(".mentions.")?;
+    let group = match suffix {
+        _ if !room.starts_with('!') => return None,
+        "displayname" | "user_ids" => NotificationGroup::UserMentions,
+        "at_room" => NotificationGroup::RoomMentions,
+        _ => return None,
+    };
+    Some(group.level(ruleset) != Some(NotificationLevel::On))
+}
+
 fn notification_error(error: impl std::fmt::Display) -> Error {
     Error::Sdk(error.to_string())
 }
@@ -313,10 +335,7 @@ impl WizardClient {
             let rule = NewPatternedPushRule::new(
                 keyword.to_owned(),
                 keyword.to_owned(),
-                vec![
-                    Action::Notify,
-                    Action::SetTweak(Tweak::Highlight(HighlightTweakValue::Yes)),
-                ],
+                mention_actions(true),
             );
             self.sdk()
                 .send(set_pushrule::v3::Request::new(NewPushRule::Content(rule)))
@@ -379,6 +398,7 @@ impl WizardClient {
         .map_err(notification_error)?;
         if mode == Some(NotificationMode::Mentions) {
             let own_user = self.sdk().user_id().ok_or(Error::NotSignedIn)?.to_string();
+            let ruleset = settings.ruleset().await;
             let in_room = || {
                 PushCondition::EventMatch(EventMatchConditionData::new(
                     "room_id".into(),
@@ -404,13 +424,12 @@ impl WizardClient {
                 ),
             ];
             for (suffix, condition) in rules {
+                let rule_id = format!("{room_id}.mentions.{suffix}");
+                let sound = room_mention_sound(&ruleset, &rule_id).unwrap_or(true);
                 let rule = NewConditionalPushRule::new(
-                    format!("{room_id}.mentions.{suffix}"),
+                    rule_id,
                     vec![in_room(), condition],
-                    vec![
-                        Action::Notify,
-                        Action::SetTweak(Tweak::Highlight(HighlightTweakValue::Yes)),
-                    ],
+                    mention_actions(sound),
                 );
                 self.sdk()
                     .send(set_pushrule::v3::Request::new(NewPushRule::Override(rule)))
@@ -482,7 +501,39 @@ impl WizardClient {
             self.send_push_rule_level(&ruleset, kind, rule_id, level)
                 .await?;
         }
+        if matches!(
+            group,
+            NotificationGroup::UserMentions | NotificationGroup::RoomMentions
+        ) {
+            self.update_room_mention_sounds().await?;
+        }
         self.refresh_push_rules().await
+    }
+
+    /// Makes the mention rules of rooms set to "Mentions" as loud as the account's own
+    pub(crate) async fn update_room_mention_sounds(&self) -> Result<()> {
+        let ruleset = self
+            .sdk()
+            .send(get_pushrules_all::v3::Request::new())
+            .await?
+            .global;
+        for rule in &ruleset.override_ {
+            let Some(sound) = room_mention_sound(&ruleset, &rule.rule_id) else {
+                continue;
+            };
+            let has_sound = rule.actions.iter().any(|a| a.sound().is_some());
+            if has_sound == sound || !rule.actions.iter().any(Action::should_notify) {
+                continue;
+            }
+            self.sdk()
+                .send(set_pushrule_actions::v3::Request::new(
+                    RuleKind::Override,
+                    rule.rule_id.clone(),
+                    mention_actions(sound),
+                ))
+                .await?;
+        }
+        Ok(())
     }
 
     async fn send_push_rule_level(
@@ -622,7 +673,10 @@ mod tests {
         user_id,
     };
 
-    use super::{push_rule_level, NotificationGroup, NotificationLevel, NotificationRules};
+    use super::{
+        push_rule_level, room_mention_sound, NotificationGroup, NotificationLevel,
+        NotificationRules,
+    };
 
     fn server_default() -> Ruleset {
         Ruleset::server_default(user_id!("@wizard:example.org"))
@@ -636,6 +690,20 @@ mod tests {
         assert_eq!(rules.user_mentions, Some(NotificationLevel::Noisy));
         assert_eq!(rules.room_mentions, Some(NotificationLevel::On));
         assert!(rules.keywords.is_empty());
+    }
+
+    #[test]
+    fn room_mentions_are_as_loud_as_the_accounts() {
+        let mut ruleset = server_default();
+        let sound = |ruleset: &Ruleset, id: &str| room_mention_sound(ruleset, id);
+        assert_eq!(sound(&ruleset, "!a:b.mentions.user_ids"), Some(true));
+        assert_eq!(sound(&ruleset, "!a:b.mentions.at_room"), Some(false));
+        assert_eq!(sound(&ruleset, "!a:b"), None);
+        assert_eq!(sound(&ruleset, "other.mentions.user_ids"), None);
+        for (kind, id) in NotificationGroup::UserMentions.rules() {
+            let _ = ruleset.set_enabled(RuleKind::from(*kind), *id, false);
+        }
+        assert_eq!(sound(&ruleset, "!a:b.mentions.user_ids"), Some(true));
     }
 
     #[test]

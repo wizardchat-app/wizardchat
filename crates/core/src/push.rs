@@ -87,6 +87,9 @@ impl WizardClient {
         if let Err(error) = self.remove_reference_push_rule().await {
             tracing::warn!("couldn't remove the old push rule for references: {error}");
         }
+        if let Err(error) = self.update_room_mention_sounds().await {
+            tracing::warn!("couldn't update the sounds of room mentions: {error}");
+        }
         Ok(())
     }
 

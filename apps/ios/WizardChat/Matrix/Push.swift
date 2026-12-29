@@ -8,7 +8,7 @@ import WizardChatCore
 enum Push {
     private static let gateway = "https://push.wizardchat.org/_matrix/push/v1/notify"
     private static let registered = UserDefaults(suiteName: "push") ?? .standard
-    private static let rulesVersion = 2
+    private static let rulesVersion = 3
     private static var token: String?
     private static var registering = false
     private static var again = false

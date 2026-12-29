@@ -16,7 +16,7 @@ use std::{
 use serde_json::json;
 use wizardchat_core::{
     Attachment, CreateRoomOptions, EntryContent, LinkPreviewChoice, ListDiff, MentionsInput,
-    MessageKind, NotificationGroup, NotificationLevel, NotificationMode, StoreConfig,
+    MessageKind, NotificationGroup, NotificationLevel, NotificationMode, PusherConfig, StoreConfig,
     TimelineEntry, WizardClient,
 };
 
@@ -473,6 +473,11 @@ async fn main() -> Result<(), BoxError> {
         .as_array()
         .unwrap()
         .contains(&json!({ "set_tweak": "highlight" })));
+    assert!(keyword["actions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|a| a["set_tweak"] == "sound"));
     me.remove_notification_keyword("wizardword").await?;
     assert!(rule_of(&me.push_rules().await?, "content", "wizardword").is_none());
     println!("keyword rule highlights, visible without waiting for sync, removed");
@@ -487,6 +492,25 @@ async fn main() -> Result<(), BoxError> {
         me.room_notification_mode(&room).await?,
         Some(NotificationMode::Mentions)
     );
+    let has_sound = |rules: &serde_json::Value, suffix: &str| {
+        rule_of(rules, "override", &format!("{room}.mentions.{suffix}")).unwrap()["actions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|a| a["set_tweak"] == "sound")
+    };
+    assert!(has_sound(&rules, "user_ids") && has_sound(&rules, "displayname"));
+    assert!(!has_sound(&rules, "at_room"));
+    me.set_notification_level(NotificationGroup::RoomMentions, NotificationLevel::Noisy)
+        .await?;
+    me.set_notification_level(NotificationGroup::UserMentions, NotificationLevel::On)
+        .await?;
+    let rules = me.push_rules().await?;
+    assert!(has_sound(&rules, "at_room") && !has_sound(&rules, "user_ids"));
+    me.set_notification_level(NotificationGroup::UserMentions, NotificationLevel::Noisy)
+        .await?;
+    assert!(has_sound(&me.push_rules().await?, "user_ids"));
+    println!("room mention rules are as loud as the account's own");
     me.set_room_notification_mode(&room, None).await?;
     let rules = me.push_rules().await?;
     assert!(rule_of(&rules, "override", &format!("{room}.mentions.user_ids")).is_none());
@@ -522,6 +546,83 @@ async fn main() -> Result<(), BoxError> {
         other
             .set_room_notification_mode(&room, Some(NotificationMode::Mentions))
             .await?;
+        // Their sound while the app syncs and when a push wakes it
+        let sounds = async |body: &str, user_ids: Vec<String>, room_mention: bool| {
+            mine.send_message(
+                MessageKind::Text,
+                body,
+                None,
+                None,
+                Some(MentionsInput {
+                    user_ids,
+                    room: room_mention,
+                }),
+                None,
+            )
+            .await?;
+            let shown = eventually(body, async || {
+                notifications
+                    .lock()
+                    .unwrap()
+                    .iter()
+                    .find(|n| n.body == body)
+                    .cloned()
+            })
+            .await?;
+            let pushed = other
+                .pushed_notification(&room, &shown.event_id)
+                .await?
+                .ok_or("the push shows nothing")?;
+            assert!(shown.highlight && pushed.highlight, "{body}");
+            Ok::<_, BoxError>((shown.sound, pushed.sound))
+        };
+        let them = || vec![other_id.clone()];
+        assert_eq!(sounds("loud mention", them(), false).await?, (true, true));
+        assert_eq!(sounds("room mention", vec![], true).await?, (false, false));
+        other.add_notification_keyword("wizardword").await?;
+        assert_eq!(sounds("a wizardword", vec![], false).await?, (true, true));
+        other.remove_notification_keyword("wizardword").await?;
+        println!("mentions and keywords sound in a \"mentions\" room, synced and pushed");
+
+        for suffix in ["user_ids", "displayname"] {
+            other
+                .set_push_rule_level("override", &format!("{room}.mentions.{suffix}"), "on")
+                .await?;
+        }
+        assert_eq!(
+            sounds("silent mention", them(), false).await?,
+            (false, false)
+        );
+        other
+            .set_pusher(PusherConfig {
+                app_id: "org.wizardchat.test".into(),
+                pushkey: other_id.clone(),
+                gateway_url: "http://localhost:9/_matrix/push/v1/notify".into(),
+                app_name: "WizardChat".into(),
+                device_name: "extras".into(),
+                lang: "en".into(),
+                alert_key: None,
+            })
+            .await?;
+        let rule = format!("{room}.mentions.user_ids");
+        eventually("the repaired rule", async || {
+            let rules = other.push_rules().await.ok()?;
+            rule_of(&rules, "override", &rule)?["actions"]
+                .as_array()?
+                .iter()
+                .any(|a| a["set_tweak"] == "sound")
+                .then_some(())
+        })
+        .await?;
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        assert_eq!(
+            sounds("repaired mention", them(), false).await?,
+            (true, true)
+        );
+        other
+            .remove_pusher("org.wizardchat.test".into(), other_id.clone())
+            .await?;
+        println!("registering for pushes makes older silent mention rules loud");
         theirs
             .send_message(MessageKind::Text, "my question", None, None, None, None)
             .await?;
