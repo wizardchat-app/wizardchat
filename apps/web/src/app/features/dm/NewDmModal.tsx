@@ -104,7 +104,7 @@ export function NewDmModal() {
           onValueChange={setUserId}
           onPick={handleSelect}
           onSubmit={() => void handleStart()}
-          label={t('invite.userId')}
+          label={t('room.members.searchPlaceholder')}
           autoFocus
         />
       )}

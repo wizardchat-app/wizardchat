@@ -1424,8 +1424,6 @@
   },
   "invite": {
     "inviteTo": "Пригласить в {{name}}",
-    "hint": "Нажмите на пользователя или введите его ID выше, затем нажмите «Пригласить»",
-    "userId": "ID пользователя",
     "userIdPlaceholder": "@user:your.server.org",
     "recent": "Недавние",
     "directory": "Каталог",

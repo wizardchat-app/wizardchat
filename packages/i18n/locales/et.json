@@ -1348,8 +1348,6 @@
   },
   "invite": {
     "inviteTo": "",
-    "hint": "",
-    "userId": "",
     "userIdPlaceholder": "@kasutaja:sinu.toreserver.ee",
     "recent": "Hiljutine",
     "directory": "Kataloog",

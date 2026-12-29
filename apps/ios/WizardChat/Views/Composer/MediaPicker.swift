@@ -547,12 +547,16 @@ struct SearchBar: View {
     let prompt: LocalizedStringKey
     var inset = true
     var autoFocus = false
+    var loading = false
     @Environment(\.theme) private var theme
     @FocusState private var focused: Bool
 
     var body: some View {
         HStack(spacing: WZ.Space.space3) {
-            Image("ph-magnifying-glass-regular").foregroundStyle(theme.textMuted)
+            Image("ph-magnifying-glass-regular")
+                .foregroundStyle(theme.textMuted)
+                .opacity(loading ? 0 : 1)
+                .overlay { if loading { ProgressView().controlSize(.small).tint(theme.textMuted) } }
             TextField("", text: $text, prompt: Text(prompt).foregroundColor(theme.textMuted))
                 .font(.wizard(WZ.FontSize.lg))
                 .foregroundStyle(theme.textPrimary)

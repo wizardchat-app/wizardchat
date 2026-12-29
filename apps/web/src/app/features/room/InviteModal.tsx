@@ -120,7 +120,7 @@ export function InviteModal() {
           onValueChange={setUserId}
           onPick={handleSelect}
           onSubmit={() => void handleInvite()}
-          label={t('invite.userId')}
+          label={t('room.members.searchPlaceholder')}
           autoFocus
           excludeUserIds={memberIds}
         />

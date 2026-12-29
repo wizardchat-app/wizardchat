@@ -1348,8 +1348,6 @@
   },
   "invite": {
     "inviteTo": "دعوت به {{name}}",
-    "hint": "روی یک کاربر کلیک کنید یا شناسهٔ او را در بالا بنویسید، سپس «دعوت» را بزنید",
-    "userId": "شناسهٔ کاربری",
     "userIdPlaceholder": "@user:your.server.org",
     "recent": "اخیر",
     "directory": "فهرست",

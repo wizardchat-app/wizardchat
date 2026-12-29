@@ -127,7 +127,6 @@ export function InviteAutocompleteDropdown({
       )}
 
       {/* Hint */}
-      {(hasRecent || hasDirectory) && <div className={css.selectHint}>{t('invite.hint')}</div>}
     </div>
   );
 }

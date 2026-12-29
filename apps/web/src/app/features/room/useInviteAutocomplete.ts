@@ -240,5 +240,11 @@ export function useInviteAutocomplete(client: WizardClient) {
     };
   }, []);
 
-  return { state, open, close, onInput, onArrow, confirm };
+  const noneFound =
+    !!debouncedQuery &&
+    directoryQuery.isSuccess &&
+    !state.loading &&
+    state.suggestions.length === 0;
+
+  return { state, noneFound, open, close, onInput, onArrow, confirm };
 }

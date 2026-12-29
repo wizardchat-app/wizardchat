@@ -6,6 +6,7 @@ import { useInviteAutocomplete, type UserSuggestion } from './useInviteAutocompl
 import { InviteAutocompleteDropdown } from './InviteAutocompleteDropdown';
 
 const MAX_RECENT_SHOWN = 3;
+export const USER_ID_PATTERN = /^@[^:\s]+:\S+$/;
 
 interface UserPickerInputProps {
   client: MatrixClient;
@@ -81,7 +82,11 @@ export function UserPickerInput({
     <>
       <Input
         label={label}
-        helperText={helperText}
+        helperText={
+          autocomplete.noneFound && !USER_ID_PATTERN.test(value.trim())
+            ? t('room.members.noOneFound')
+            : (helperText ?? t('room.members.searchHint'))
+        }
         placeholder={t('invite.userIdPlaceholder')}
         value={value}
         onChange={(e) => {

@@ -1467,8 +1467,6 @@
   },
   "invite": {
     "inviteTo": "邀请 {{name}}",
-    "hint": "点击用户或在上方输入他们的 ID，然后按「邀请」",
-    "userId": "用户 ID",
     "userIdPlaceholder": "@user:your.server.org",
     "recent": "最近",
     "directory": "目录",

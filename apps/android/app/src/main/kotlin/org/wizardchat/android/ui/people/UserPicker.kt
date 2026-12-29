@@ -29,6 +29,7 @@ import kotlinx.serialization.json.Json
 import org.wizardchat.android.ui.CloseButton
 import org.wizardchat.android.matrix.MatrixSession
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import org.wizardchat.android.LocalSession
 import org.wizardchat.android.matrix.searchUsers
@@ -69,7 +70,7 @@ fun UserPickerSheet(
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf(listOf<UserResult>()) }
     var selected by remember { mutableStateOf(listOf<UserResult>()) }
-    var searching by remember { mutableStateOf(false) }
+    var searchedTerm by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var members by remember { mutableStateOf(setOf<String>()) }
@@ -78,6 +79,7 @@ fun UserPickerSheet(
 
     val excluded = exclude + members + listOfNotNull(session.userId)
     val trimmed = query.trim()
+    val searching = trimmed.isNotEmpty() && searchedTerm != trimmed
     val recent = RecentPeople.suggestions(context, session).filter { it.userId !in excluded }.let { all ->
         if (trimmed.isEmpty()) {
             all.take(RecentPeople.LIMIT)
@@ -97,9 +99,10 @@ fun UserPickerSheet(
 
     LaunchedEffect(query) {
         delay(300)
-        searching = true
-        results = session.searchUsers(trimmed)
-        searching = false
+        val found = session.searchUsers(trimmed)
+        ensureActive()
+        results = found
+        searchedTerm = trimmed
     }
 
     LaunchedEffect(roomId) {
@@ -196,6 +199,7 @@ fun UserPickerSheet(
                 tr("room.members.searchPlaceholder"),
                 Modifier.padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space3),
                 keyboardType = KeyboardType.Email,
+                loading = searching,
             )
             FormList(Modifier.weight(1f)) {
                 if (selected.isNotEmpty()) {
@@ -210,19 +214,9 @@ fun UserPickerSheet(
                         }
                     }
                 }
-                if (recent.isNotEmpty()) {
-                    item {
-                        GroupedSection(header = tr("invite.recent")) { PeopleRows(recent) }
-                    }
-                }
-                if (directory.isNotEmpty()) {
-                    item {
-                        GroupedSection(header = if (recent.isEmpty()) null else tr("invite.directory")) { PeopleRows(directory) }
-                    }
-                }
                 val hint = when {
-                    trimmed.isEmpty() -> if (recent.isEmpty()) "room.members.searchHint" else null
-                    recent.isEmpty() && directory.isEmpty() && !searching -> "room.members.noOneFound"
+                    trimmed.isEmpty() -> "room.members.searchHint"
+                    recent.isEmpty() && directory.isEmpty() && results.isEmpty() && !searching -> "room.members.noOneFound"
                     else -> null
                 }
                 hint?.let {
@@ -233,6 +227,16 @@ fun UserPickerSheet(
                             style = wizardFont(WZ.FontSize.sm),
                             color = theme.textMuted,
                         )
+                    }
+                }
+                if (recent.isNotEmpty()) {
+                    item {
+                        GroupedSection(header = tr("invite.recent")) { PeopleRows(recent) }
+                    }
+                }
+                if (directory.isNotEmpty()) {
+                    item {
+                        GroupedSection(header = if (recent.isEmpty()) null else tr("invite.directory")) { PeopleRows(directory) }
                     }
                 }
                 item { ErrorText(error) }

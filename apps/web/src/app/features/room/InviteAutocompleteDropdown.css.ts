@@ -80,11 +80,3 @@ export const emptyRow = style({
   color: vars.color.textMuted,
   fontStyle: 'italic',
 });
-
-export const selectHint = style({
-  padding: '5px 12px',
-  fontSize: vars.font.size.xs,
-  color: vars.color.textMuted,
-  backgroundColor: vars.color.bgTertiary,
-  borderTop: `1px solid ${vars.color.border}`,
-});

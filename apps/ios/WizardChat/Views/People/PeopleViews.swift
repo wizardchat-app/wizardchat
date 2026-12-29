@@ -714,7 +714,7 @@ struct UserPickerView: View {
     @State private var results: [UserResult] = []
     @State private var selected: [UserResult] = []
     @State private var members: Set<String> = []
-    @State private var searching = false
+    @State private var searchedTerm: String?
     @State private var busy = false
     @State private var error: String?
 
@@ -784,36 +784,44 @@ struct UserPickerView: View {
                         }
                     }
                 }
+                if let hint {
+                    Section {} header: {
+                        Text(hint).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.textMuted)
+                    }
+                    .listSectionSpacing(WZ.Space.space3)
+                }
                 if !recent.isEmpty {
                     Section(String(localized: "invite.recent")) {
                         ForEach(recent, id: \.userId) { row($0) }
                     }
                 }
                 if !directory.isEmpty {
-                    Section {
-                        ForEach(directory, id: \.userId) { row($0) }
-                    } header: {
-                        if !recent.isEmpty { Text(String(localized: "invite.directory")) }
+                    if recent.isEmpty {
+                        Section { ForEach(directory, id: \.userId) { row($0) } }
+                    } else {
+                        Section(String(localized: "invite.directory")) {
+                            ForEach(directory, id: \.userId) { row($0) }
+                        }
                     }
-                }
-                if let hint {
-                    Section {} footer: { Text(hint) }
                 }
                 if let error {
                     Text(error).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.error)
                 }
             }
+            .contentMargins(.top, WZ.Space.space3, for: .scrollContent)
             .safeAreaInset(edge: .top, spacing: 0) {
-                SearchBar(text: $query, prompt: "room.members.searchPlaceholder")
+                SearchBar(text: $query, prompt: "room.members.searchPlaceholder", loading: searching)
                     .keyboardType(.emailAddress)
                     .background(theme.groupedBackground)
             }
             .task(id: query) {
                 try? await Task.sleep(for: .milliseconds(300))
                 guard !Task.isCancelled else { return }
-                searching = true
-                results = await session.searchUsers(trimmed)
-                searching = false
+                let term = trimmed
+                let found = await session.searchUsers(term)
+                guard !Task.isCancelled else { return }
+                results = found
+                searchedTerm = term
             }
             .task {
                 guard case .invite(let roomId) = mode, let client = session.client else { return }
@@ -842,9 +850,11 @@ struct UserPickerView: View {
         }
     }
 
+    private var searching: Bool { !trimmed.isEmpty && searchedTerm != trimmed }
+
     private var hint: String? {
-        if trimmed.isEmpty { return recent.isEmpty ? String(localized: "room.members.searchHint") : nil }
-        if recent.isEmpty && directory.isEmpty && !searching { return String(localized: "room.members.noOneFound") }
+        if trimmed.isEmpty { return String(localized: "room.members.searchHint") }
+        if recent.isEmpty && directory.isEmpty && results.isEmpty && !searching { return String(localized: "room.members.noOneFound") }
         return nil
     }
 

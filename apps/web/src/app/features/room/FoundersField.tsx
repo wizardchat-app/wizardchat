@@ -6,7 +6,7 @@ import { Avatar } from '@/app/components/Avatar';
 import { IconButton } from '@/app/components/Button';
 import { useProfile, useServerCapabilities } from '@/app/data';
 import { formatUserId } from '@/util/matrix';
-import { UserPickerInput } from './UserPickerInput';
+import { USER_ID_PATTERN, UserPickerInput } from './UserPickerInput';
 import * as css from './FoundersField.css';
 
 const FOUNDERS_ROOM_VERSION = 12;
@@ -23,8 +23,6 @@ export function useFoundersRoomVersion(enabled: boolean): string | null | undefi
     ? String(FOUNDERS_ROOM_VERSION)
     : null;
 }
-
-const USER_ID_PATTERN = /^@[^:\s]+:\S+$/;
 
 export interface Founder {
   userId: string;
