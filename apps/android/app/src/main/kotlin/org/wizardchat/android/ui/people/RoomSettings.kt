@@ -60,6 +60,7 @@ import org.wizardchat.android.ui.RowDivider
 import org.wizardchat.android.ui.Spinner
 import org.wizardchat.android.ui.WizardSheet
 import org.wizardchat.android.ui.home.LocalNavigator
+import org.wizardchat.android.matrix.MessageNotifier
 import org.wizardchat.android.ui.room.PinnedMessagesScreen
 import org.wizardchat.android.ui.room.ReportDialog
 import org.wizardchat.android.ui.room.RoomMediaScreen
@@ -240,7 +241,15 @@ fun RoomSettingsSheet(
                                 onJump(eventId)
                             }, pop)
                             PeoplePage.Media -> RoomMediaScreen(room, client, onMediaReply, { entry -> entry.eventId?.let(onJump) }, pop)
-                            is PeoplePage.Pinned -> PinnedMessagesScreen(room, client, page.canPin, pop)
+                            is PeoplePage.Pinned -> PinnedMessagesScreen(room, client, page.canPin, { entry ->
+                                onDismiss()
+                                if (entry.threadRoot != null) {
+                                    MessageNotifier.shared.threadToOpen = entry.threadRoot
+                                    MessageNotifier.shared.roomToOpen = room.id
+                                } else {
+                                    entry.eventId?.let(onJump)
+                                }
+                            }, pop)
                             PeoplePage.Bridges -> RoomBridgesScreen(room.id, bridges, pop)
                             else -> {}
                         }

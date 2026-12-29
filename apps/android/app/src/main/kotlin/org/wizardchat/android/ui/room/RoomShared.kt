@@ -3,10 +3,9 @@ package org.wizardchat.android.ui.room
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
 import java.time.Instant
-import org.wizardchat.android.ui.home.SwipeAction
-import org.wizardchat.android.ui.home.SwipeActionRow
 import org.wizardchat.core.MessageVersion
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,6 +19,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -28,13 +28,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import org.wizardchat.android.matrix.ChatEntry
@@ -44,6 +48,8 @@ import org.wizardchat.android.ui.BarTextButton
 import org.wizardchat.android.ui.CloseButton
 import org.wizardchat.android.ui.CopyToastView
 import org.wizardchat.android.ui.LocalBottomBarInset
+import org.wizardchat.android.ui.MenuItem
+import org.wizardchat.android.ui.WizardActionSheet
 import org.wizardchat.android.ui.WizardSheet
 import org.wizardchat.android.ui.WizardTopBar
 import org.wizardchat.android.ui.copyToClipboard
@@ -56,36 +62,58 @@ import org.wizardchat.tokens.WZ
 
 /** The room's pinned messages, newest first */
 @Composable
-fun PinnedMessagesScreen(room: RoomSummary, client: WizardClient, canPin: Boolean, onBack: () -> Unit) {
+fun PinnedMessagesScreen(room: RoomSummary, client: WizardClient, canPin: Boolean, onJump: (ChatEntry) -> Unit, onBack: () -> Unit) {
     val timeline = remember(room.id) { TimelineModel(client, room.id, pinnedOnly = true) }
     DisposableEffect(timeline) { onDispose { timeline.close() } }
     LaunchedEffect(timeline) { timeline.start() }
     val audioPlaybacks = rememberAudioPlaybacks(timeline)
     val scope = rememberCoroutineScope()
+    var menuFor by remember { mutableStateOf<ChatEntry?>(null) }
     val messages = timeline.entries
         .filter { it.kind !is ChatEntry.Kind.DateDivider && it.kind !is ChatEntry.Kind.System && it.kind !is ChatEntry.Kind.Call }
         .map { it.copy(isGrouped = false) }
         .asReversed()
 
-    Column(Modifier.fillMaxSize().background(theme.bgSecondary)) {
-        WizardTopBar(tr("room.header.pinnedMessages"), onBack = onBack)
+    menuFor?.let { entry ->
+        val text = entry.copyableText
+        WizardActionSheet(
+            { menuFor = null },
+            buildList {
+                add(MenuItem(tr("room.header.jumpToMessage"), "chat-circle") { onJump(entry) })
+                if (text != null) add(MenuItem(tr("timeline.copyText"), "copy") { copyToClipboard(text) })
+                if (canPin) add(MenuItem(tr("timeline.unpin"), "push-pin-slash") { scope.launch { timeline.togglePin(entry) } })
+            },
+        )
+    }
+
+    Column(Modifier.fillMaxSize().background(theme.groupedBackground)) {
+        WizardTopBar(tr("room.header.pinnedMessages"), onBack = onBack, background = theme.groupedBackground)
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            CompositionLocalProvider(LocalAudioPlaybacks provides audioPlaybacks) {
-                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalBottomBarInset.current)) {
-                    items(messages, key = { it.id }) { entry ->
-                        if (canPin) {
-                            SwipeActionRow(
-                                end = SwipeAction(theme.accent, { scope.launch { timeline.togglePin(entry) } }) {
-                                    Text(tr("timeline.unpin"), style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold), color = theme.textOnAccent)
-                                },
-                            ) {
-                                Box(Modifier.background(theme.bgSecondary).padding(vertical = WZ.Space.space2)) {
-                                    MessageRow(entry, isPrivateRoom = room.isDirect)
-                                }
-                            }
-                        } else {
-                            Box(Modifier.padding(vertical = WZ.Space.space2)) { MessageRow(entry, isPrivateRoom = room.isDirect) }
-                        }
+            CompositionLocalProvider(LocalAudioPlaybacks provides audioPlaybacks, LocalMessageInList provides true) {
+                LazyColumn(
+                    Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = WZ.Space.space6,
+                        top = WZ.Space.space6,
+                        end = WZ.Space.space6,
+                        bottom = LocalBottomBarInset.current + WZ.Space.space6,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(WZ.Space.space1),
+                ) {
+                    itemsIndexed(messages, key = { _, entry -> entry.id }) { index, entry ->
+                        val top = if (index == 0) WZ.Radius.xl else 0.dp
+                        val bottom = if (index == messages.lastIndex) WZ.Radius.xl else 0.dp
+                        Box(
+                            Modifier
+                                .clip(RoundedCornerShape(top, top, bottom, bottom))
+                                .background(theme.groupedRow)
+                                .combinedClickable(
+                                    onClickLabel = tr("room.header.jumpToMessage"),
+                                    onLongClick = { menuFor = entry },
+                                    onClick = { onJump(entry) },
+                                )
+                                .padding(top = WZ.Space.space2, bottom = WZ.Space.space3),
+                        ) { MessageRow(entry, isPrivateRoom = room.isDirect) }
                     }
                 }
             }

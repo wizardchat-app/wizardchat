@@ -1329,6 +1329,8 @@ struct MessageRow: View {
     var isPrivateRoom = true
     var roomId: String?
     var sampleRole: MemberRole?
+    /// Outside the chat: no bubbles, and the date next to the time
+    var isListItem = false
     @EnvironmentObject private var prefs: AppPreferences
     @EnvironmentObject private var roles: RoleStore
     @Environment(\.theme) private var theme
@@ -1342,8 +1344,8 @@ struct MessageRow: View {
 
     private var scale: CGFloat { prefs.chatScale }
     private var spacing: CGFloat { prefs.chatSpacing }
-    private var isClassic: Bool { prefs.messageLayout == .classic }
-    private var isCompact: Bool { prefs.messageLayout == .compact }
+    private var isClassic: Bool { !isListItem && prefs.messageLayout == .classic }
+    private var isCompact: Bool { !isListItem && prefs.messageLayout == .compact }
     private var alignRight: Bool { isClassic && entry.isOwn && prefs.alignOwnRight }
     private static let editedURL = URL(string: "wizardchat-internal://edit-history")!
     private var editedLink: AttributedString {
@@ -1376,6 +1378,7 @@ struct MessageRow: View {
                 AvatarView(name: entry.senderName, url: entry.senderAvatarUrl, id: entry.colorId, size: WZ.SizeAvatar.md)
                     .padding(.top, WZ.Space.space1)
                     .onTapGesture { actions?.openProfile(entry.sender) }
+                    .allowsHitTesting(actions != nil)
                     .accessibilityAddTraits(.isButton)
             }
             VStack(alignment: .trailing, spacing: WZ.Space.space0) {
@@ -1389,6 +1392,7 @@ struct MessageRow: View {
                                 RoleNameLabel(name: entry.senderName, role: senderRole, userId: entry.colorId,
                                               font: .wizard(WZ.FontSize.md * scale, .semibold), size: WZ.FontSize.md * scale)
                                     .onTapGesture { actions?.openProfile(entry.sender) }
+                                    .allowsHitTesting(actions != nil)
                                 personaVia
                             }
                         }
@@ -1398,10 +1402,12 @@ struct MessageRow: View {
                                 RoleNameLabel(name: entry.senderName, role: senderRole, userId: entry.colorId,
                                               font: .wizard(WZ.FontSize.md * scale, .semibold), size: WZ.FontSize.md * scale)
                                     .onTapGesture { actions?.openProfile(entry.sender) }
+                                    .allowsHitTesting(actions != nil)
                                 personaVia
                             }
-                            Text(entry.timestamp.timeText(timeFormat))
+                            Text(isListItem ? entry.timestamp.dateTimeText(timeFormat) : entry.timestamp.timeText(timeFormat))
                                 .font(.wizard(WZ.FontSize.sm * scale))
+                                .lineLimit(1)
                                 .foregroundStyle(theme.textMuted)
                             if let eventId = entry.eventId, actions?.pinnedIds.contains(eventId) == true {
                                 Image("ph-push-pin-regular")
@@ -1419,6 +1425,7 @@ struct MessageRow: View {
                                 guard let actions, !quote.eventId.isEmpty else { return }
                                 actions.jump(quote.eventId)
                             }
+                            .allowsHitTesting(actions != nil)
                     }
                     HStack(alignment: .bottom, spacing: WZ.Space.space3) {
                         forwardedFrame
@@ -1591,6 +1598,7 @@ struct MessageRow: View {
                 .foregroundStyle(theme.textMuted)
                 .lineLimit(1)
                 .onTapGesture { actions?.openProfile(entry.sender) }
+                .allowsHitTesting(actions != nil)
                 .accessibilityLabel(L10n.plain("timeline.personaViaLabel", entry.sender))
                 .accessibilityAddTraits(.isButton)
         }
@@ -2155,7 +2163,8 @@ enum MessageText {
             let start = plain.distance(from: plain.startIndex, to: token.startIndex)
             let lower = text.characters.index(text.startIndex, offsetBy: start)
             let upper = text.characters.index(lower, offsetBy: token.count)
-            guard text[lower..<upper].link == nil else { continue }
+            let isCode = text[lower..<upper].runs.contains { $0.inlinePresentationIntent?.contains(.code) == true }
+            guard text[lower..<upper].link == nil, !isCode else { continue }
             text[lower..<upper].foregroundColor = theme.danger
             text[lower..<upper].backgroundColor = theme.danger.opacity(0.16)
             text[lower..<upper].inlinePresentationIntent = .stronglyEmphasized

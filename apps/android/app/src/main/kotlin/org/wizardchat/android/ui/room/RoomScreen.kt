@@ -88,6 +88,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableFloatStateOf
@@ -1107,7 +1108,7 @@ internal fun RoomTitle(room: RoomSummary, avatarSize: Dp = WZ.SizeIcon.xl) {
 }
 
 @Composable
-private fun PersonaVia(entry: ChatEntry, scale: Float, onClick: () -> Unit) {
+private fun PersonaVia(entry: ChatEntry, scale: Float, modifier: Modifier) {
     val account = entry.personaAccountName ?: return
     val label = tr("timeline.personaViaLabel", entry.sender)
     Text(
@@ -1116,7 +1117,7 @@ private fun PersonaVia(entry: ChatEntry, scale: Float, onClick: () -> Unit) {
         color = theme.textMuted,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.clickable(onClick = onClick).semantics { contentDescription = label },
+        modifier = modifier.semantics { contentDescription = label },
     )
 }
 
@@ -1441,6 +1442,12 @@ private fun CallRow(call: CallHistoryView, roomId: String, joinCall: (() -> Unit
 }
 
 /** One message: avatar, name and time, content, link preview, reactions and read receipts */
+/** Messages in a list outside the chat: no bubbles, and the date next to the time */
+internal val LocalMessageInList = compositionLocalOf { false }
+
+@Composable
+private fun messageLayout() = if (LocalMessageInList.current) MessageLayout.modern else LocalPrefs.current.messageLayout
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom: Boolean = true, modifier: Modifier = Modifier) {
@@ -1449,8 +1456,8 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
     val density = LocalDensity.current
     val scale = prefs.chatScale
     val spacing = prefs.chatSpacing
-    val isCompact = prefs.messageLayout == MessageLayout.compact
-    val alignRight = prefs.messageLayout == MessageLayout.classic && entry.isOwn && prefs.alignOwnRight
+    val isCompact = messageLayout() == MessageLayout.compact
+    val alignRight = messageLayout() == MessageLayout.classic && entry.isOwn && prefs.alignOwnRight
     var showFailed by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
     var menuEntry by remember { mutableStateOf<ChatEntry?>(null) }
@@ -1484,6 +1491,7 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
             menuLink = link
         }
     }
+    val openProfile: Modifier = if (actions == null) Modifier else Modifier.clickable { actions.openProfile(entry.sender) }
     val canSwipe = actions?.canSendMessage == true && entry.canBeRepliedTo && entry.itemKey != null
     val swipesLeft = org.wizardchat.android.ui.home.LocalReplySwipesLeft.current
     var crossed by remember { mutableStateOf(false) }
@@ -1559,12 +1567,19 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
                             }
                         }
                     }
-                    .combinedClickable(
-                        interactionSource = null,
-                        indication = null,
-                        enabled = longPress != null,
-                        onLongClick = longPress,
-                        onClick = {},
+                    .then(
+                        // Even disabled, it would take taps from a list that opens the message
+                        if (actions == null) {
+                            Modifier
+                        } else {
+                            Modifier.combinedClickable(
+                                interactionSource = null,
+                                indication = null,
+                                enabled = longPress != null,
+                                onLongClick = longPress,
+                                onClick = {},
+                            )
+                        },
                     )
                     .padding(horizontal = WZ.Space.space6)
                     .padding(
@@ -1580,7 +1595,7 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
                         entry.senderName,
                         entry.senderAvatarUrl,
                         WZ.SizeAvatar.md,
-                        modifier = Modifier.padding(top = WZ.Space.space1).clickable(enabled = actions != null) { actions?.openProfile?.invoke(entry.sender) },
+                        modifier = Modifier.padding(top = WZ.Space.space1).then(openProfile),
                         id = entry.colorId,
                     )
                 }
@@ -1598,10 +1613,10 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
                                         entry.senderName,
                                         entry.sender,
                                         wizardFont(WZ.FontSize.md * scale, FontWeight.SemiBold),
-                                        Modifier.clickable(enabled = actions != null) { actions?.openProfile?.invoke(entry.sender) },
+                                        openProfile,
                                         sender = senderStyle(entry.sender, colorId = entry.colorId),
                                     )
-                                    PersonaVia(entry, scale) { actions?.openProfile?.invoke(entry.sender) }
+                                    PersonaVia(entry, scale, openProfile)
                                 }
                             }
                         } else if (!entry.isGrouped) {
@@ -1615,12 +1630,17 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
                                         entry.senderName,
                                         entry.sender,
                                         wizardFont(WZ.FontSize.md * scale, FontWeight.SemiBold),
-                                        Modifier.weight(1f, fill = false).clickable(enabled = actions != null) { actions?.openProfile?.invoke(entry.sender) },
+                                        Modifier.weight(1f, fill = false).then(openProfile),
                                         sender = senderStyle(entry.sender, colorId = entry.colorId),
                                     )
-                                    PersonaVia(entry, scale) { actions?.openProfile?.invoke(entry.sender) }
+                                    PersonaVia(entry, scale, openProfile)
                                 }
-                                Text(Formats.time(entry.timestamp), style = wizardFont(WZ.FontSize.sm * scale), color = theme.textMuted)
+                                Text(
+                                    if (LocalMessageInList.current) Formats.abbreviatedDateTime(entry.timestamp) else Formats.time(entry.timestamp),
+                                    style = wizardFont(WZ.FontSize.sm * scale),
+                                    color = theme.textMuted,
+                                    maxLines = 1,
+                                )
                                 val eventId = entry.eventId
                                 if (eventId != null && actions?.pinnedIds?.contains(eventId) == true) {
                                     PhIcon(
@@ -1703,7 +1723,7 @@ private fun MessageContent(entry: ChatEntry, actions: MessageActions?, isPrivate
     val prefs = LocalPrefs.current
     val scale = prefs.chatScale
     if (isText) {
-        val isClassic = prefs.messageLayout == MessageLayout.classic
+        val isClassic = messageLayout() == MessageLayout.classic
         val contentTheme = if (isClassic && entry.isOwn) theme.ownBubble else theme
         CompositionLocalProvider(LocalTheme provides contentTheme) {
             Box(
@@ -1735,7 +1755,7 @@ private fun MessageContent(entry: ChatEntry, actions: MessageActions?, isPrivate
         else -> null
     }
     // Media with a caption is one message, so in Classic it gets a bubble, as on web
-    val framed = prefs.messageLayout == MessageLayout.classic && caption != null
+    val framed = messageLayout() == MessageLayout.classic && caption != null
     // Only the caption and cards take the bubble's colours: overlays on pictures keep the theme's
     val bubbleTheme = if (framed && entry.isOwn) theme.ownBubble else theme
     val linkOnAccent = framed && entry.isOwn && (theme.isDark || theme.hasSolidOwnBubble)
@@ -1915,7 +1935,7 @@ private fun TextContent(
     }
     val size = WZ.FontSize.lg * scale * (if (emojiOnly) 2.5f else 1f)
     val style = wizardFont(size).copy(lineHeight = (size.value + 3 * scale + 4).sp, textDirection = TextDirection.Content)
-    val fillWidth = prefs.messageLayout != MessageLayout.classic
+    val fillWidth = messageLayout() != MessageLayout.classic
     val rich = entry.rich
     val message = entry.kind as? ChatEntry.Kind.Message
     if (rich != null && message != null) {
@@ -1928,7 +1948,7 @@ private fun TextContent(
                 .then(if (hint != null) Modifier.clearAndSetSemantics { contentDescription = "${entry.masked} $hint" } else Modifier),
             verticalArrangement = Arrangement.spacedBy(WZ.Space.space3),
         ) {
-            if (prefs.messageLayout == MessageLayout.compact) {
+            if (messageLayout() == MessageLayout.compact) {
                 val sender = senderStyle(entry.sender, colorId = entry.colorId)
                 val personaVia = entry.personaAccountName?.let { tr("timeline.personaVia", it) }
                 Text(
@@ -1985,7 +2005,7 @@ private fun TextContent(
                 roomName = { link, text -> RoomLinks.knownName(link, text, session.roomList) },
             )
             val edited = tr("timeline.edited")
-            val compact = prefs.messageLayout == MessageLayout.compact
+            val compact = messageLayout() == MessageLayout.compact
             val sender = senderStyle(entry.sender, colorId = entry.colorId)
             val personaVia = entry.personaAccountName?.let { tr("timeline.personaVia", it) }
             val textMuted = theme.textMuted

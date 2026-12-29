@@ -39,6 +39,16 @@ struct RoomSettingsView: View {
     @State private var showJumpToDate = false
     @State private var notificationMode: NotificationMode?
 
+    private func openPinned(_ entry: ChatEntry, _ jump: (String) -> Void) {
+        if let root = entry.threadRoot {
+            dismiss()
+            notifier.threadToOpen = root
+            openRoom(room.id, notifier: notifier)
+        } else if let eventId = entry.eventId {
+            jump(eventId)
+        }
+    }
+
     private var canEdit: Bool { canEditName || canEditTopic || canEditAvatar }
 
     private var showsAdminSection: Bool {
@@ -106,7 +116,7 @@ struct RoomSettingsView: View {
                         Label(String(localized: "timeline.mediaLinksAndDocs"), image: "ph-images-regular")
                     }
                     NavigationLink {
-                        PinnedMessagesView(room: room, client: client, canPin: canPin)
+                        PinnedMessagesView(room: room, client: client, canPin: canPin, onJump: onJump.map { jump in { openPinned($0, jump) } })
                     } label: {
                         LabeledContent { Text("\(pinnedCount)") } label: { Label(String(localized: "room.header.pinnedMessages"), image: "ph-push-pin-regular") }
                     }

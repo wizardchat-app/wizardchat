@@ -4,15 +4,17 @@ import SwiftUI
 struct PinnedMessagesView: View {
     let room: RoomSummary
     let canPin: Bool
+    let onJump: ((ChatEntry) -> Void)?
 
     @StateObject private var timeline: TimelineModel
     @State private var audioPlaybacks = AudioPlaybacks()
     @Environment(\.dismiss) private var dismiss
     @Environment(\.theme) private var theme
 
-    init(room: RoomSummary, client: WizardClient, canPin: Bool) {
+    init(room: RoomSummary, client: WizardClient, canPin: Bool, onJump: ((ChatEntry) -> Void)?) {
         self.room = room
         self.canPin = canPin
+        self.onJump = onJump
         _timeline = StateObject(wrappedValue: TimelineModel(client: client, roomId: room.id, pinnedOnly: true))
     }
 
@@ -30,21 +32,19 @@ struct PinnedMessagesView: View {
     var body: some View {
             List {
                 ForEach(messages) { entry in
-                    MessageRow(entry: entry, isPrivateRoom: room.isDirect, roomId: room.id)
-                        .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
-                        .listRowBackground(theme.bgSecondary)
-                        .swipeActions {
-                            if canPin {
-                                Button(String(localized: "timeline.unpin")) { Task { await timeline.togglePin(entry) } }
-                                    .tint(theme.accent)
-                            }
-                        }
+                    MessageRow(entry: entry, isPrivateRoom: room.isDirect, roomId: room.id, isListItem: true)
+                        .contentShape(Rectangle())
+                        .onTapGesture { onJump?(entry) }
+                        .accessibilityAction(named: String(localized: "room.header.jumpToMessage")) { onJump?(entry) }
+                        .contextMenu { menu(for: entry) }
+                        .listRowInsets(EdgeInsets(top: WZ.Space.space3, leading: 0, bottom: WZ.Space.space4, trailing: 0))
+                        .listRowBackground(theme.groupedRow)
                 }
             }
-            .listStyle(.plain)
+            .listStyle(.insetGrouped)
             .audioPlaybacks(audioPlaybacks)
             .scrollContentBackground(.hidden)
-            .background(theme.bgSecondary)
+            .background(theme.groupedBackground.ignoresSafeArea())
             .overlay {
                 if messages.isEmpty {
                     ContentUnavailableView(String(localized: "timeline.pinnedEmpty"), image: "ph-push-pin-regular",
@@ -55,6 +55,25 @@ struct PinnedMessagesView: View {
             .navigationBarTitleDisplayMode(.inline)
             .tint(theme.control)
             .task { await timeline.start() }
+    }
+
+    @ViewBuilder
+    private func menu(for entry: ChatEntry) -> some View {
+        if let onJump {
+            Button { onJump(entry) } label: {
+                Label(menu: String(localized: "room.header.jumpToMessage"), icon: "ph-chat-circle-regular")
+            }
+        }
+        if let text = entry.copyableText {
+            Button { copyToClipboard(text) } label: {
+                Label(menu: String(localized: "timeline.copyText"), icon: "ph-copy-regular")
+            }
+        }
+        if canPin {
+            Button { Task { await timeline.togglePin(entry) } } label: {
+                Label(menu: String(localized: "timeline.unpin"), icon: "ph-push-pin-slash-regular")
+            }
+        }
     }
 }
 
