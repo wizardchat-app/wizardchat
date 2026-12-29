@@ -38,6 +38,7 @@ import {
   useSpaceGraph,
 } from '@/app/data';
 import { useQueryClient } from '@tanstack/react-query';
+import { FormattedTopic } from '@/app/features/room/roomsettings/TopicEditor';
 import { useSpaceSummary } from '@/app/features/space/spaceHierarchy';
 import type { SpaceRoomEntry, SpaceSection } from '@/app/features/space/spaceLevel';
 import { SpaceUpgradeNotice } from '@/app/features/space/SpaceUpgradeNotice';
@@ -90,7 +91,7 @@ export function SpaceOverview({ spaceId }: SpaceOverviewProps) {
   const spaceName = space?.name ?? topLevel?.name ?? spaceId;
   const spaceAvatarMxc = space?.avatarUrl ?? topLevel?.avatarUrl ?? null;
 
-  const spaceTopic = space?.topic ?? null;
+  const spaceTopic = space?.topic?.trim();
 
   const selectRoom = useCallback(
     (roomId: string) => {
@@ -461,10 +462,13 @@ export function SpaceOverview({ spaceId }: SpaceOverviewProps) {
                       {memberCount.toLocaleString()} {t('common.members').toLowerCase()}
                     </div>
                   )}
-                  {spaceTopic && (
-                    <div dir="auto" className={css.spaceTopic}>
-                      {spaceTopic}
-                    </div>
+                  {client && spaceTopic && (
+                    <FormattedTopic
+                      client={client}
+                      topic={spaceTopic}
+                      html={space?.topicHtml}
+                      className={css.spaceTopic}
+                    />
                   )}
                 </div>
                 <div className={css.spaceActions}>
@@ -504,10 +508,13 @@ export function SpaceOverview({ spaceId }: SpaceOverviewProps) {
                       {t('common.members').toLowerCase()}
                     </div>
                   )}
-                  {spaceSummary.topic != null && spaceSummary.topic !== '' && (
-                    <div dir="auto" className={css.spaceTopic}>
-                      {spaceSummary.topic}
-                    </div>
+                  {client && spaceSummary.topic && (
+                    <FormattedTopic
+                      client={client}
+                      topic={spaceSummary.topic}
+                      html={null}
+                      className={css.spaceTopic}
+                    />
                   )}
                 </div>
                 <div className={css.spaceActions}>

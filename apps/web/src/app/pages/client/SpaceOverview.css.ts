@@ -1,4 +1,4 @@
-import { style, keyframes } from '@vanilla-extract/css';
+import { globalStyle, style, keyframes } from '@vanilla-extract/css';
 import { laneCentred } from '@/theme/scrollbar';
 import { vars } from '@/theme/vars.css';
 import { roomTypeBadge } from './ChatListItem.css';
@@ -110,12 +110,17 @@ export const spaceName = style({
 
 export const spaceTopic = style({
   fontSize: vars.font.size.sm,
+  lineHeight: 1.5,
   color: vars.color.textMuted,
   marginTop: '4px',
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-  maxWidth: '100%',
+  maxHeight: '200px',
+  ...laneCentred,
+});
+
+globalStyle(`${spaceTopic} > :is(ul, ol)`, {
+  width: 'fit-content',
+  marginInline: 'auto',
+  textAlign: 'start',
 });
 
 export const spaceMeta = style({
