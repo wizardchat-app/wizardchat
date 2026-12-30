@@ -919,28 +919,29 @@ impl WizardClient {
                 };
                 let mut timeline = self.room_timeline(live, true);
                 if let Some(marker) = marker {
-                    let loaded = has_event(&*timeline.timeline.get().await, &marker).await;
-                    if !loaded {
-                        let focused =
-                            build_timeline(&room, event_focus(marker.clone(), UNREAD_CONTEXT))
-                                .await
-                                .ok()
-                                .map(Arc::new);
-                        timeline.focused.send_replace(focused);
-                    }
-                    let mut start = unread_start(&*timeline.shown().await, &marker).await;
-                    if !loaded {
-                        let start = start.get_or_insert_default();
-                        start.more =
-                            !same_end(&*timeline.shown().await, &*timeline.timeline.get().await)
-                                .await;
-                        if start.more {
+                    let live = timeline.timeline.get().await;
+                    let start = if has_event(&live, &marker).await {
+                        unread_start(&live, &marker).await
+                    } else {
+                        let (mut start, more) = match first_unread(&room, &marker).await {
+                            Ok(Some((focused, start))) => {
+                                let more = !same_end(&focused, &live).await;
+                                timeline.focused.send_replace(Some(Arc::new(focused)));
+                                (Some(start), more)
+                            }
+                            Ok(None) => (None, false),
+                            Err(_) => (Some(UnreadStart::default()), true),
+                        };
+                        if let Some(start) = start.as_mut().filter(|_| more) {
+                            start.more = true;
                             start.count = start
                                 .count
                                 .max(room.num_unread_messages())
                                 .max(room.unread_notification_counts().notification_count);
                         }
-                    }
+                        start
+                    };
+                    drop(live);
                     timeline.unread = start.map(|start| UnreadSince { marker, start });
                 }
                 return Ok(timeline);
@@ -1089,6 +1090,7 @@ impl WizardClient {
 
 const UNREAD_CONTEXT: u16 = 60;
 const EVENT_CONTEXT: u16 = 40;
+const CONTEXT_BEFORE_REPLY: u32 = 100;
 
 fn event_focus(target: OwnedEventId, num_context_events: u16) -> TimelineFocus {
     TimelineFocus::Event {
@@ -1148,6 +1150,28 @@ async fn has_event(timeline: &Timeline, event_id: &EventId) -> bool {
         .any(|item| item.as_event().and_then(EventTimelineItem::event_id) == Some(event_id))
 }
 
+/// Whether the event is loaded. A live timeline shows only the newest of its items at first, so
+/// this makes it show them up to the event.
+async fn reveal(timeline: &Timeline, event_id: &EventId) -> Result<bool> {
+    let items = timeline.items().await;
+    let Some(at) = items
+        .iter()
+        .position(|item| item.as_event().and_then(EventTimelineItem::event_id) == Some(event_id))
+    else {
+        return Ok(false);
+    };
+    let hidden = items
+        .len()
+        .saturating_sub(timeline.subscribe().await.0.len());
+    if at < hidden {
+        let revealed = hidden - at.saturating_sub(MIN_NEW_ITEMS);
+        timeline
+            .paginate_backwards(revealed.try_into().unwrap_or(u16::MAX))
+            .await?;
+    }
+    Ok(true)
+}
+
 async fn same_end(focused: &Timeline, live: &Timeline) -> bool {
     let items = live.items().await;
     let latest = items
@@ -1158,6 +1182,41 @@ async fn same_end(focused: &Timeline, live: &Timeline) -> bool {
         Some(latest) => has_event(focused, latest).await,
         None => false,
     }
+}
+
+/// The messages around the read marker, loaded up to the first unread one, or `None` if nothing
+/// is unread
+async fn first_unread(
+    room: &matrix_sdk::Room,
+    marker: &EventId,
+) -> Result<Option<(Timeline, UnreadStart)>> {
+    let mut marker = marker.to_owned();
+    let mut focused = build_timeline(room, event_focus(marker.clone(), UNREAD_CONTEXT)).await?;
+    if focused.is_threaded() {
+        // Other apps also put the marker on thread replies, and around those there's only the thread
+        let context = room
+            .event_with_context(&marker, true, CONTEXT_BEFORE_REPLY.into(), None)
+            .await?;
+        let Some(before) = context
+            .events_before
+            .iter()
+            .find_map(|event| receiptable(event.raw(), false))
+        else {
+            return Ok(None);
+        };
+        marker = before;
+        focused = build_timeline(room, event_focus(marker.clone(), UNREAD_CONTEXT)).await?;
+    }
+    for _ in 0..MAIN_ROUNDS {
+        if let Some(start) = unread_start(&focused, &marker).await {
+            return Ok(Some((focused, start)));
+        }
+        if focused.paginate_forwards(MAX_MAIN_BATCH).await? {
+            break;
+        }
+    }
+    let start = unread_start(&focused, &marker).await;
+    Ok(start.map(|start| (focused, start)))
 }
 
 /// The unread messages after `marker`, or `None` if it isn't loaded or nothing follows it
@@ -1181,11 +1240,18 @@ async fn unread_start(timeline: &Timeline, marker: &EventId) -> Option<UnreadSta
         .filter_map(|item| item.as_event())
         .filter(|event| event.sender() != own)
         .filter_map(|event| Some((receiptable(event.original_json()?, false)?, event)));
-    let (event_id, first) = unread.next()?;
+    let (mut event_id, mut first) = unread.next()?;
+    let count = 1 + unread.count() as u64;
+    // A ring is hidden, its call shows on another item
+    if let Some((id, tile)) = crate::call_history::tile_of(&items, &event_id)
+        .and_then(|tile| Some((tile.event_id()?.to_owned(), tile)))
+    {
+        (event_id, first) = (id, tile);
+    }
     Some(UnreadStart {
         event_id: Some(event_id.to_string()),
         timestamp: Some(first.timestamp().0.into()),
-        count: 1 + unread.count() as u64,
+        count,
         more: false,
     })
 }
@@ -1238,6 +1304,11 @@ pub(crate) async fn build_timeline(
     room: &matrix_sdk::Room,
     focus: TimelineFocus,
 ) -> Result<Timeline> {
+    // SDK workaround (0.21): if loading around an event fails, every later try for it fails too
+    if let TimelineFocus::Event { target, .. } = &focus {
+        room.event_with_context(target, true, 0u32.into(), None)
+            .await?;
+    }
     let prefix = matches!(focus, TimelineFocus::Event { .. }).then(|| "focused-".to_owned());
     let builder = room.timeline_builder().with_focus(focus);
     let builder = match prefix {
@@ -1924,33 +1995,31 @@ impl RoomTimeline {
         };
         if let Some(first) = &start.event_id {
             let first = parse_event_id(first)?;
-            if has_event(&*self.shown().await, &first).await {
+            if reveal(&*self.shown().await, &first).await? {
                 return Ok(start.event_id.clone());
             }
-            if has_event(&*self.timeline.get().await, &first).await {
+            if reveal(&*self.timeline.get().await, &first).await? {
                 self.go_live();
                 return Ok(start.event_id.clone());
             }
         }
-        let focus = event_focus(marker.clone(), UNREAD_CONTEXT);
-        let focused = build_timeline(self.timeline.room(), focus).await?;
-        let first = unread_start(&focused, marker).await;
-        if first.is_some() {
-            self.focused.send_replace(Some(Arc::new(focused)));
-        }
-        Ok(first.and_then(|start| start.event_id))
+        let Some((focused, start)) = first_unread(self.timeline.room(), marker).await? else {
+            return Ok(None);
+        };
+        self.focused.send_replace(Some(Arc::new(focused)));
+        Ok(start.event_id)
     }
 
     /// `false` if the event isn't part of this timeline.
     pub async fn show_event(&self, event_id: &str) -> Result<bool> {
         let event_id = parse_event_id(event_id)?;
-        if has_event(&*self.shown().await, &event_id).await {
+        if reveal(&*self.shown().await, &event_id).await? {
             return Ok(true);
         }
         if let Some(root) = &self.thread_root {
             return self.show_in_thread(root, &event_id).await;
         }
-        if has_event(&*self.timeline.get().await, &event_id).await {
+        if reveal(&*self.timeline.get().await, &event_id).await? {
             self.go_live();
             return Ok(true);
         }

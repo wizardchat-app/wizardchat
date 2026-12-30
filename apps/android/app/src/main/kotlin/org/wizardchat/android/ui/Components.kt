@@ -59,6 +59,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -438,18 +439,17 @@ fun Note(text: String, modifier: Modifier = Modifier) {
 object CopyToast {
     var message by mutableStateOf<String?>(null)
         private set
-    private var shownAt = 0L
+    internal var timesShown by mutableIntStateOf(0)
+        private set
 
     fun show(text: String) {
         message = text
-        shownAt = System.currentTimeMillis()
+        timesShown++
     }
 
-    internal fun hideIfStale(at: Long) {
-        if (shownAt == at) message = null
+    internal fun hide() {
+        message = null
     }
-
-    internal val stamp get() = shownAt
 }
 
 fun copyToClipboard(text: String, message: String = L10n.format("common.copied")) {
@@ -461,12 +461,9 @@ fun copyToClipboard(text: String, message: String = L10n.format("common.copied")
 @Composable
 fun CopyToastView(modifier: Modifier = Modifier) {
     val message = CopyToast.message
-    LaunchedEffect(message) {
-        if (message != null) {
-            val stamp = CopyToast.stamp
-            delay(1600)
-            CopyToast.hideIfStale(stamp)
-        }
+    LaunchedEffect(CopyToast.timesShown) {
+        delay(1600)
+        CopyToast.hide()
     }
     AnimatedVisibility(message != null, modifier, enter = slideInVertically() + fadeIn(), exit = slideOutVertically() + fadeOut()) {
         Surface(shape = CircleShape, color = theme.bgTertiary, shadowElevation = 6.dp) {

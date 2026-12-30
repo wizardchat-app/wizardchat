@@ -1,8 +1,10 @@
 //! Calls in a timeline: the call membership and ring events of one call become a single tile
 //! on the first of them; the rest are hidden.
 
-use std::collections::HashMap;
+use std::{collections::HashMap, sync::Arc};
 
+use eyeball_im::Vector;
+use matrix_sdk::ruma::EventId;
 use matrix_sdk_ui::timeline::{
     EventTimelineItem, TimelineDetails, TimelineItem, TimelineItemContent,
 };
@@ -289,6 +291,25 @@ pub(crate) fn call_tiles(
             (call.head, call.view)
         })
         .collect()
+}
+
+/// The item that shows the call an event belongs to
+pub(crate) fn tile_of<'a>(
+    items: &'a Vector<Arc<TimelineItem>>,
+    event_id: &EventId,
+) -> Option<&'a EventTimelineItem> {
+    let end = items
+        .iter()
+        .position(|item| item.as_event().and_then(EventTimelineItem::event_id) == Some(event_id))?;
+    classify(items[end].as_event()?)?;
+    let calls = call_items(items.iter().take(end + 1));
+    let tiles = call_tiles(&calls, false, "");
+    items
+        .iter()
+        .take(end + 1)
+        .rev()
+        .find(|item| tiles.contains_key(&item.unique_id().0))?
+        .as_event()
 }
 
 fn outcome(call: &Building, own_user: &str) -> CallOutcome {
