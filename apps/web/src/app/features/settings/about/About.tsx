@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Trans, useTranslation } from 'react-i18next';
+import { useTranslation } from 'react-i18next';
 import { LogoHover } from '@/app/components/AppLoading';
+import { ArrowSquareOutIcon } from '@/app/components/icons/directional';
 import {
   CaretDownIcon,
   CaretUpIcon,
@@ -26,6 +27,46 @@ import { downloadLogs } from '@/util/appLog';
 
 const LIBERAPAY_URL = 'https://liberapay.com/JPK/donate';
 
+const CREDITS = [
+  {
+    name: 'matrix-rust-sdk',
+    details: '© The Matrix.org Foundation C.I.C. · Apache License 2.0',
+    url: 'https://github.com/matrix-org/matrix-rust-sdk',
+  },
+  {
+    name: 'Phosphor Icons',
+    details: '© Phosphor Icons · MIT License',
+    url: 'https://phosphoricons.com',
+  },
+  {
+    name: 'Roboto',
+    details: '© The Roboto Project Authors · SIL Open Font License 1.1',
+    url: 'https://fonts.google.com/specimen/Roboto',
+  },
+  {
+    name: 'RNNoise',
+    details: '© Jean-Marc Valin, Xiph.Org Foundation, Mozilla, Amazon · BSD 3-Clause License',
+    url: 'https://github.com/xiph/rnnoise',
+  },
+  {
+    name: 'nnnoiseless',
+    details: '© Joe Neeman · BSD 3-Clause License',
+    url: 'https://github.com/jneem/nnnoiseless',
+  },
+];
+
+function CreditRow({ name, details, url }: { name: string; details: string; url: string }) {
+  return (
+    <a href={url} target="_blank" rel="noopener noreferrer" className={heroCss.credit}>
+      <span className={heroCss.creditText}>
+        <span className={heroCss.creditName}>{name}</span>
+        <span className={heroCss.creditDetails}>{details}</span>
+      </span>
+      <ArrowSquareOutIcon size={16} className={heroCss.creditIcon} />
+    </a>
+  );
+}
+
 function SoundCredits() {
   const { t } = useTranslation();
   const client = useClient();
@@ -43,7 +84,7 @@ function SoundCredits() {
     <>
       <button
         type="button"
-        className={css.accessTokenBtn}
+        className={heroCss.soundsBtn}
         aria-expanded={expanded}
         onClick={() => setExpanded(!expanded)}
       >
@@ -52,19 +93,12 @@ function SoundCredits() {
       </button>
       {expanded &&
         credits.map((credit) => (
-          <div key={credit.url} className={css.settingRow}>
-            <span className={css.settingLabel}>
-              <a
-                href={credit.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={css.externalLink}
-              >
-                {credit.title}
-              </a>{' '}
-              {t('settings.about.creditSound', { author: credit.author })}
-            </span>
-          </div>
+          <CreditRow
+            key={credit.url}
+            name={credit.title}
+            details={`${credit.author} · Freesound · CC0 1.0`}
+            url={credit.url}
+          />
         ))}
     </>
   );
@@ -137,61 +171,12 @@ export function About() {
 
       <div className={css.section}>
         <h3 className={css.sectionTitle}>{t('settings.about.credits')}</h3>
-        <div className={css.settingRow}>
-          <span className={css.settingLabel}>
-            <Trans
-              i18nKey="settings.about.matrixSdk"
-              components={{
-                sdkLink: (
-                  // eslint-disable-next-line jsx-a11y/anchor-has-content
-                  <a
-                    href="https://github.com/matrix-org/matrix-rust-sdk"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={css.externalLink}
-                  />
-                ),
-              }}
-            />
-          </span>
+        <div className={heroCss.credits}>
+          {CREDITS.map((credit) => (
+            <CreditRow key={credit.name} {...credit} />
+          ))}
+          <SoundCredits />
         </div>
-        <div className={css.settingRow}>
-          <span className={css.settingLabel}>
-            <Trans
-              i18nKey="settings.about.phosphorIcons"
-              components={{
-                phosphorLink: (
-                  // eslint-disable-next-line jsx-a11y/anchor-has-content
-                  <a
-                    href="https://phosphoricons.com"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={css.externalLink}
-                  />
-                ),
-              }}
-            />
-          </span>
-        </div>
-        <div className={css.settingRow}>
-          <span className={css.settingLabel}>
-            <Trans
-              i18nKey="settings.about.rnnoise"
-              components={{
-                rnnoiseLink: (
-                  // eslint-disable-next-line jsx-a11y/anchor-has-content
-                  <a
-                    href="https://github.com/xiph/rnnoise"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={css.externalLink}
-                  />
-                ),
-              }}
-            />
-          </span>
-        </div>
-        <SoundCredits />
       </div>
 
       <div className={heroCss.footerLinks}>

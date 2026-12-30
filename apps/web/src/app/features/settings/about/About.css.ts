@@ -94,6 +94,57 @@ export const donateBtn = style([
   },
 ]);
 
+export const credits = style({
+  display: 'flex',
+  flexDirection: 'column',
+  margin: '0 -12px',
+});
+
+export const credit = style({
+  display: 'flex',
+  alignItems: 'center',
+  gap: '12px',
+  padding: '8px 12px',
+  borderRadius: vars.radius.sm,
+  color: vars.color.textMuted,
+  textDecoration: 'none',
+  transition: `background-color ${fast}`,
+  ':hover': { backgroundColor: vars.color.bgTertiary, textDecoration: 'none' },
+  ':focus-visible': { outline: `2px solid ${vars.color.accent}`, outlineOffset: '-2px' },
+});
+
+export const creditText = style({
+  flex: 1,
+  minWidth: 0,
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '2px',
+});
+
+export const creditName = style({
+  fontSize: vars.font.size.md,
+  fontWeight: 500,
+  color: vars.color.textPrimary,
+});
+
+export const creditDetails = style({ fontSize: vars.font.size.sm });
+
+export const creditIcon = style({ flexShrink: 0 });
+
+export const soundsBtn = style([
+  credit,
+  {
+    border: 'none',
+    background: 'none',
+    cursor: 'pointer',
+    font: 'inherit',
+    fontSize: vars.font.size.md,
+    fontWeight: 500,
+    color: vars.color.textPrimary,
+    gap: '8px',
+  },
+]);
+
 export const footerLinks = style({
   display: 'flex',
   flexWrap: 'wrap',

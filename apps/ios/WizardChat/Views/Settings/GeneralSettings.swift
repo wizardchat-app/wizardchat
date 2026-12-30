@@ -462,7 +462,6 @@ struct AboutSettings: View {
     @EnvironmentObject private var session: MatrixSession
     @Environment(\.theme) private var theme
     @State private var showWhatsNew = false
-    @State private var soundCredits: [SoundCredit] = []
 
     private var version: String {
         let info = Bundle.main.infoDictionary
@@ -507,27 +506,67 @@ struct AboutSettings: View {
             .foregroundStyle(theme.control)
 
             SettingsSection(title: "settings.about.credits") {
-                credit("matrix-rust-sdk", url: "https://github.com/matrix-org/matrix-rust-sdk",
-                       text: String(localized: "settings.about.creditMatrix"))
-                credit("Roboto", url: "https://fonts.google.com/specimen/Roboto",
-                       text: String(localized: "settings.about.creditRoboto"))
-                credit("RNNoise", url: "https://github.com/xiph/rnnoise",
-                       text: String(localized: "settings.about.creditRnnoise"))
-                DisclosureGroup(String(localized: "settings.about.sounds")) {
-                    ForEach(soundCredits, id: \.url) { sound in
-                        credit(sound.title, url: sound.url,
-                               text: L10n.format("settings.about.creditSound", sound.author))
-                    }
+                CreditRow(name: "matrix-rust-sdk", url: "https://github.com/matrix-org/matrix-rust-sdk",
+                          details: "© The Matrix.org Foundation C.I.C. · Apache License 2.0")
+                CreditRow(name: "Phosphor Icons", url: "https://phosphoricons.com",
+                          details: "© Phosphor Icons · MIT License")
+                CreditRow(name: "Roboto", url: "https://fonts.google.com/specimen/Roboto",
+                          details: "© The Roboto Project Authors · SIL Open Font License 1.1")
+                CreditRow(name: "RNNoise", url: "https://github.com/xiph/rnnoise",
+                          details: "© Jean-Marc Valin, Xiph.Org Foundation, Mozilla, Amazon · BSD 3-Clause License")
+                CreditRow(name: "nnnoiseless", url: "https://github.com/jneem/nnnoiseless",
+                          details: "© Joe Neeman · BSD 3-Clause License")
+                NavigationLink {
+                    SoundCreditsPage()
+                } label: {
+                    Text(String(localized: "settings.about.sounds"))
                 }
-                .tint(theme.textMuted)
-                .task { soundCredits = (try? await session.client?.soundboardCredits()) ?? [] }
             }
         }
     }
+}
 
-    private func credit(_ name: String, url: String, text: String) -> some View {
-        (Text(.init("[\(name)](\(url))")).foregroundColor(theme.accent)
-         + Text(" ") + Text(LocalizedStringKey(text)).foregroundColor(theme.textMuted))
-            .font(.wizard(WZ.FontSize.sm))
+private struct SoundCreditsPage: View {
+    @EnvironmentObject private var session: MatrixSession
+    @State private var sounds: [SoundCredit] = []
+
+    var body: some View {
+        SettingsPage(title: "settings.about.sounds") {
+            SettingsSection {
+                ForEach(sounds, id: \.url) { sound in
+                    CreditRow(name: sound.title, url: sound.url, details: "\(sound.author) · Freesound · CC0 1.0")
+                }
+            }
+        }
+        .task { sounds = (try? await session.client?.soundboardCredits()) ?? [] }
+    }
+}
+
+private struct CreditRow: View {
+    let name: String
+    let url: String
+    let details: String
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        if let destination = URL(string: url) {
+            Link(destination: destination) {
+                HStack(spacing: WZ.Space.space4) {
+                    VStack(alignment: .leading, spacing: WZ.Space.space1) {
+                        Text(verbatim: name)
+                            .font(.wizard(WZ.FontSize.lg))
+                            .foregroundStyle(theme.textPrimary)
+                        Text(verbatim: details)
+                            .font(.wizard(WZ.FontSize.sm))
+                            .foregroundStyle(theme.textMuted)
+                    }
+                    .multilineTextAlignment(.leading)
+                    Spacer(minLength: 0)
+                    Icon("arrow-square-out", size: WZ.SizeIcon.sm)
+                        .foregroundStyle(theme.textMuted)
+                        .accessibilityHidden(true)
+                }
+            }
+        }
     }
 }

@@ -76,6 +76,7 @@ internal enum class SettingsPageId(val titleKey: String, val icon: String) {
     accounts("settings.accounts.switch", "users"),
     chatAppearance("settings.appearance.chat", "chat-text"),
     appLayout("settings.appearance.appLayout", "squares-four"),
+    soundCredits("settings.about.sounds", "music-note"),
 }
 
 private val stackSaver = Saver<List<SettingsPageId>, ArrayList<String>>(
@@ -111,10 +112,11 @@ internal fun SettingsScreen(isTab: Boolean, onDismiss: (() -> Unit)? = null, sta
             SettingsPageId.sessions -> SessionsSettings(pop)
             SettingsPageId.encryption -> EncryptionSettings(pop)
             SettingsPageId.developer -> DeveloperSettings(pop)
-            SettingsPageId.about -> AboutSettings(pop)
+            SettingsPageId.about -> AboutSettings(pop) { stack = stack + it }
             SettingsPageId.accounts -> AccountsPage(pop)
             SettingsPageId.chatAppearance -> ChatAppearanceSettings(pop)
             SettingsPageId.appLayout -> AppLayoutSettings(pop)
+            SettingsPageId.soundCredits -> SoundCreditsSettings(pop)
         }
     }
 }

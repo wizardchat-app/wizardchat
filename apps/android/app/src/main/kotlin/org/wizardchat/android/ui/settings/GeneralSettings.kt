@@ -53,15 +53,9 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.LinkAnnotation
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextLinkStyles
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withLink
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.core.content.pm.PackageInfoCompat
 import java.time.Instant
@@ -725,7 +719,7 @@ internal fun DeveloperSettings(onBack: () -> Unit) {
 }
 
 @Composable
-internal fun AboutSettings(onBack: () -> Unit) {
+internal fun AboutSettings(onBack: () -> Unit, open: (SettingsPageId) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val uriHandler = LocalUriHandler.current
@@ -766,58 +760,51 @@ internal fun AboutSettings(onBack: () -> Unit) {
         }
 
         SettingsSection(tr("settings.about.credits")) {
-            SettingsItem { Credit("matrix-rust-sdk", "https://github.com/matrix-org/matrix-rust-sdk", tr("settings.about.creditMatrix")) }
+            CreditRow(
+                "matrix-rust-sdk",
+                "© The Matrix.org Foundation C.I.C. · Apache License 2.0",
+                "https://github.com/matrix-org/matrix-rust-sdk",
+            )
             SettingsDivider()
-            SettingsItem { Credit("Roboto", "https://fonts.google.com/specimen/Roboto", tr("settings.about.creditRoboto")) }
+            CreditRow("Phosphor Icons", "© Phosphor Icons · MIT License", "https://phosphoricons.com")
             SettingsDivider()
-            SettingsItem { Credit("RNNoise", "https://github.com/xiph/rnnoise", tr("settings.about.creditRnnoise")) }
+            CreditRow(
+                "RNNoise",
+                "© Jean-Marc Valin, Xiph.Org Foundation, Mozilla, Amazon · BSD 3-Clause License",
+                "https://github.com/xiph/rnnoise",
+            )
             SettingsDivider()
-            SoundCredits()
+            CreditRow("nnnoiseless", "© Joe Neeman · BSD 3-Clause License", "https://github.com/jneem/nnnoiseless")
+            SettingsDivider()
+            GroupedRow(tr("settings.about.sounds"), onClick = { open(SettingsPageId.soundCredits) })
         }
     }
     if (showWhatsNew && whatsNew != null) WhatsNewSheet(whatsNew) { showWhatsNew = false }
 }
 
 @Composable
-private fun SoundCredits() {
+internal fun SoundCreditsSettings(onBack: () -> Unit) {
     val client = LocalSession.current.client
-    var expanded by remember { mutableStateOf(false) }
     var credits by remember { mutableStateOf<List<SoundCredit>>(emptyList()) }
-    LaunchedEffect(expanded, client) {
-        if (expanded && credits.isEmpty() && client != null) credits = runCatching { client.soundboardCredits() }.getOrDefault(emptyList())
+    LaunchedEffect(client) {
+        credits = runCatching { client?.soundboardCredits() }.getOrNull().orEmpty()
     }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clickable { expanded = !expanded }
-            .padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space4),
-        horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(tr("settings.about.sounds"), Modifier.weight(1f), style = wizardFont(WZ.FontSize.lg), color = theme.textPrimary)
-        PhIcon("caret-down", size = WZ.SizeIcon.sm, tint = theme.textMuted, modifier = Modifier.rotate(if (expanded) 180f else 0f))
-    }
-    AnimatedVisibility(expanded) {
-        Column {
-            credits.forEach {
-                SettingsDivider()
-                SettingsItem { Credit(it.title, it.url, tr("settings.about.creditSound", it.author)) }
+    SettingsPage(tr("settings.about.sounds"), onBack) {
+        SettingsSection {
+            credits.forEachIndexed { index, sound ->
+                if (index > 0) SettingsDivider()
+                CreditRow(sound.title, "${sound.author} · Freesound · CC0 1.0", sound.url)
             }
         }
     }
 }
 
 @Composable
-private fun Credit(name: String, url: String, text: String) {
-    val accent = theme.accent
-    val muted = theme.textMuted
-    Text(
-        buildAnnotatedString {
-            withLink(LinkAnnotation.Url(url, TextLinkStyles(SpanStyle(color = accent)))) { append(name) }
-            withStyle(SpanStyle(color = muted)) { append(" $text") }
-        },
-        style = wizardFont(WZ.FontSize.sm),
-    )
+private fun CreditRow(name: String, details: String, url: String) {
+    val uriHandler = LocalUriHandler.current
+    GroupedRow(name, subtitle = details, onClick = { uriHandler.openUri(url) }) {
+        PhIcon("arrow-square-out", size = WZ.SizeIcon.sm, tint = theme.textMuted)
+    }
 }
 
 private fun languageLabel(code: String): String {
