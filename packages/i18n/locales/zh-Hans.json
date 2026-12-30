@@ -2090,7 +2090,6 @@
   "profile": {
     "unignoreReloadTitle": "重新加载以显示他们的消息？",
     "unignoreReloadBody": "来自 {{name}} 的消息在被忽略时隐藏，只有在完全重载后才会重新出现。",
-    "message": "简介",
     "viewFullScreen": "查看全屏",
     "removeBanner": "移除横幅",
     "removeBannerConfirm": "移除你的个人资料横幅？这无法挽回。",

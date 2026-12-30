@@ -687,6 +687,7 @@
       "directMessages": "Direktnachrichten",
       "newDm": "Neue Direktnachricht",
       "startChat": "Chat starten",
+      "goToChat": "Zum Chat",
       "leaveDm": "DM verlassen",
       "resetAvatarConfirm": "Für diese Direktnachricht wieder das Profilbild von {{name}} verwenden?"
     },
@@ -2137,7 +2138,6 @@
   "profile": {
     "unignoreReloadTitle": "Neu laden, um die Nachrichten anzuzeigen?",
     "unignoreReloadBody": "Nachrichten von {{name}}, die während des Ignorierens ausgeblendet waren, erscheinen erst nach einem vollständigen Neuladen wieder.",
-    "message": "Nachricht",
     "viewFullScreen": "Vollbild anzeigen",
     "removeBanner": "Banner entfernen",
     "removeBannerConfirm": "Möchtest du dein Profilbanner entfernen? Dies kann nicht rückgängig gemacht werden.",

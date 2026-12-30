@@ -4042,6 +4042,11 @@ public final class WizardClient: Remote, @unchecked Sendable {
         try await call("WizardClient.startDm", [.value(userId)])
     }
 
+    /// The direct chat `startDm` opens instead of starting a new one.
+    public func existingDm(userId: String) async throws -> String? {
+        try await call("WizardClient.existingDm", [.value(userId)])
+    }
+
     /// Lists a room as the direct chat with `user_id`, or with its only other member.
     public func convertToDm(roomId: String, userId: String? = nil) async throws {
         _ = try await call("WizardClient.convertToDm", [.value(roomId), .value(userId)]) as Empty

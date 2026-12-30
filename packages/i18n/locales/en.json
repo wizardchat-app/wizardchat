@@ -687,6 +687,7 @@
       "directMessages": "Direct messages",
       "newDm": "New direct message",
       "startChat": "Start chat",
+      "goToChat": "Go to chat",
       "leaveDm": "Leave DM",
       "resetAvatarConfirm": "Use {{name}}'s profile picture for this DM again?"
     },
@@ -2137,7 +2138,6 @@
   "profile": {
     "unignoreReloadTitle": "Reload to show their messages?",
     "unignoreReloadBody": "Messages from {{name}} that were hidden while they were ignored only come back after a full reload.",
-    "message": "Message",
     "viewFullScreen": "View full screen",
     "removeBanner": "Remove banner",
     "removeBannerConfirm": "Remove your profile banner? This cannot be undone.",

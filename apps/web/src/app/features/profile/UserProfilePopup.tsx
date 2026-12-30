@@ -65,7 +65,7 @@ import { useProfile } from '@/app/hooks/useProfile';
 import { useBannerGradient } from '@/app/hooks/useBannerGradient';
 import { useToast } from '@/app/hooks/useToast';
 import { useIgnoredUsers, useUnignoreUser } from '@/app/hooks/useIgnoredUsers';
-import { startDm } from '@/app/hooks/useDms';
+import { startDm, useExistingDm } from '@/app/hooks/useDms';
 import { useUserVerification } from '@/app/hooks/useUserVerification';
 import { startUserVerification } from '@/app/features/device/sessionVerification';
 import { fetchMediaBlobUrl, useAvatarBlobUrl } from '@/app/components/Avatar';
@@ -103,7 +103,7 @@ const POPUP_MARGIN = 12;
 export function UserProfilePopup() {
   const { t } = useTranslation();
   const [profileState, setProfileState] = useAtom(userProfileAtom);
-  const [, setCurrentRoom] = useAtom(roomAtom);
+  const [currentRoomId, setCurrentRoom] = useAtom(roomAtom);
   const setSidebarView = useSetAtom(sidebarViewAtom);
   const setPrompt = useSetAtom(promptModalAtom);
   const toast = useToast();
@@ -391,6 +391,7 @@ export function UserProfilePopup() {
     openStatusDialog(true);
   }, [handleClose, openStatusDialog]);
 
+  const existingDm = useExistingDm(profile?.userId);
   const handleStartDm = useCallback(async () => {
     if (!client || !profile) return;
     setStartingDm(true);
@@ -854,9 +855,10 @@ export function UserProfilePopup() {
               className={css.primaryBtn}
               loading={startingDm}
               onClick={handleStartDm}
+              disabled={!!existingDm && existingDm === currentRoomId}
             >
               <ChatCircleIcon size={16} />
-              {t('profile.message')}
+              {t(existingDm ? 'room.dm.goToChat' : 'room.dm.startChat')}
             </Button>
             {userVerification.canVerify && !userVerification.verified && (
               <IconButton

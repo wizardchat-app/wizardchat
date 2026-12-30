@@ -326,6 +326,7 @@ fun UserProfileSheet(userId: String, roomId: String?, onDismiss: () -> Unit, onC
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var reloads by remember { mutableIntStateOf(0) }
+    var existingDm by remember { mutableStateOf<String?>(null) }
     var mutualRooms by remember { mutableStateOf<List<MutualRoom>>(emptyList()) }
     var mutualOpen by remember { mutableStateOf(false) }
     var trust by remember { mutableStateOf<UserTrust?>(null) }
@@ -344,6 +345,7 @@ fun UserProfileSheet(userId: String, roomId: String?, onDismiss: () -> Unit, onC
     }
 
     LaunchedEffect(userId) {
+        if (!isMe) existingDm = runCatching { session.client?.existingDm(userId) }.getOrNull()
         pronouns = session.pronouns(userId)
         if (!isMe) mutualRooms = runCatching { session.client?.mutualRooms(userId) }.getOrNull().orEmpty()
     }
@@ -637,7 +639,12 @@ fun UserProfileSheet(userId: String, roomId: String?, onDismiss: () -> Unit, onC
             if (!isMe) {
                 item {
                     GroupedSection {
-                        ActionRow(tr("profile.message"), "chat-circle", ::message, enabled = !busy)
+                        ActionRow(
+                            tr(if (existingDm == null) "room.dm.startChat" else "room.dm.goToChat"),
+                            "chat-circle",
+                            ::message,
+                            enabled = !busy && (existingDm == null || existingDm != roomId),
+                        )
                         trust?.takeIf { it.hasIdentity && !it.verified }?.let {
                             RowDivider()
                             ActionRow(tr("verification.verifyUser"), "shield-check", { verification = VerificationModel(VerificationModel.Start.User(userId, name ?: userId)) })

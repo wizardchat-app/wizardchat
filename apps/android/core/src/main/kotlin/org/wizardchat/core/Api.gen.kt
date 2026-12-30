@@ -2672,6 +2672,10 @@ class WizardClient(handle: Long, props: JsonObject) : Remote(handle, props) {
     suspend fun startDm(userId: String): String =
         Runtime.call("WizardClient.startDm", handle, listOf(Arg.value<String>(userId)))
 
+    /** The direct chat `startDm` opens instead of starting a new one. */
+    suspend fun existingDm(userId: String): String? =
+        Runtime.call("WizardClient.existingDm", handle, listOf(Arg.value<String>(userId)))
+
     /** Lists a room as the direct chat with `user_id`, or with its only other member. */
     suspend fun convertToDm(roomId: String, userId: String? = null) {
         Runtime.callUnit("WizardClient.convertToDm", handle, listOf(Arg.value<String>(roomId), Arg.value<String?>(userId)))

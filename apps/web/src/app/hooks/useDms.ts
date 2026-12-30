@@ -1,7 +1,9 @@
 import { useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import type { RoomSummary } from '@wizardchat/core';
-import { getMatrixClient } from '@/client/initMatrix';
+import { getMatrixClient, getMatrixClientOrNull } from '@/client/initMatrix';
 import { useAllRooms } from '@/app/data';
+import { USER_ID_PATTERN } from '@/app/features/room/UserPickerInput';
 import { formatUserId } from '@/util/matrix';
 import { roomUnreadState, type UnreadState } from '@/util/mentions';
 
@@ -57,6 +59,18 @@ export function useDms(): DmEntry[] {
         }),
     [rooms]
   );
+}
+
+/** The chat {@link startDm} opens with this user instead of starting a new one */
+export function useExistingDm(userId: string | undefined): string | null {
+  const client = getMatrixClientOrNull();
+  const { data } = useQuery({
+    queryKey: ['existingDm', client?.userId(), userId],
+    queryFn: () => getMatrixClient().existingDm(userId!),
+    enabled: !!client && !!userId && USER_ID_PATTERN.test(userId),
+    staleTime: 0,
+  });
+  return data ?? null;
 }
 
 /** Opens the existing direct chat with a user, or starts one; resolves to its room id */

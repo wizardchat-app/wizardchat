@@ -164,6 +164,11 @@ rpc_methods! {
             this.start_dm(&user_id).await
         }
 
+        /// The direct chat `startDm` opens instead of starting a new one.
+        call fn existingDm(user_id: String) -> Option<String> {
+            this.existing_dm(&user_id)
+        }
+
         /// Lists a room as the direct chat with `user_id`, or with its only other member.
         call fn convertToDm(room_id: String, user_id: Option<String>) -> () {
             this.convert_to_dm(&room_id, user_id.as_deref()).await

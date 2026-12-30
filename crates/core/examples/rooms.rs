@@ -303,7 +303,13 @@ async fn main() -> Result<(), BoxError> {
     .await?;
     println!("removed {} recent messages of the other user", recent.len());
 
+    assert_eq!(other.existing_dm(&me_id)?, None);
     let dm = other.start_dm(&me_id).await?;
+    eventually("the chat partner", async || {
+        (other.existing_dm(&me_id).ok()?.as_deref() == Some(dm.as_str())).then_some(())
+    })
+    .await?;
+    assert_eq!(other.start_dm(&me_id).await?, dm);
     let rooms = room_list_until(&me, "the DM invite", |rooms| {
         find(rooms, &dm).is_some_and(|r| r.is_invite && r.is_direct)
     })
@@ -375,6 +381,27 @@ async fn main() -> Result<(), BoxError> {
     me.convert_to_room(&chat).await?;
     listed_as(None).await?;
     println!("room converted to a DM and back");
+
+    let named = other
+        .create_room_with(CreateRoomOptions {
+            name: "Named".into(),
+            invite: vec![me_id.clone()],
+            ..Default::default()
+        })
+        .await?;
+    other.convert_to_dm(&named, None).await?;
+    room_list_until(&other, "the second DM", |rooms| {
+        find(rooms, &named).is_some_and(|r| r.is_direct)
+    })
+    .await?;
+    assert_eq!(other.start_dm(&me_id).await?, dm);
+    other.convert_to_room(&dm).await?;
+    room_list_until(&other, "the first DM as a room", |rooms| {
+        find(rooms, &dm).is_some_and(|r| !r.is_direct)
+    })
+    .await?;
+    assert_eq!(other.start_dm(&me_id).await?, named);
+    println!("starting a chat prefers the DM without a name");
 
     let space = other
         .create_room_with(CreateRoomOptions {

@@ -14,10 +14,6 @@ import { useConfirm } from './useConfirm';
 import { useSyncReady } from './useSync';
 import { useToast } from './useToast';
 
-function existingDmRoomId(rooms: RoomSummary[], userId: string): string | null {
-  return rooms.find((r) => r.isDirect && !r.isInvite && r.dmUserId === userId)?.id ?? null;
-}
-
 export function useMatrixToLinks(client: WizardClient | null): void {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -55,7 +51,7 @@ export function useMatrixToLinks(client: WizardClient | null): void {
             });
             return;
           }
-          let roomId = existingDmRoomId(roomsRef.current, target.userId);
+          let roomId = await client.existingDm(target.userId);
           if (!roomId) {
             const ok = await confirm({
               title: t('link.startDmTitle'),

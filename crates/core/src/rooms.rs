@@ -107,6 +107,10 @@ pub struct LastMessage {
     pub timestamp: u64,
 }
 
+fn has_own_name(room: &Room) -> bool {
+    room.name().is_some_and(|name| !name.is_empty())
+}
+
 fn remove_direct(content: &mut DirectEventContent, room_id: &RoomId) {
     for rooms in content.values_mut() {
         rooms.retain(|id| id != room_id);
@@ -201,7 +205,7 @@ impl RoomSummary {
             avatar_url: extras
                 .and_then(|e| e.avatar_url.clone().or_else(|| e.dm_user_avatar.clone()))
                 .or_else(|| dm_avatar(room).map(|url| url.to_string())),
-            has_own_name: room.name().is_some_and(|name| !name.is_empty()),
+            has_own_name: has_own_name(room),
             is_direct,
             is_invite: room.state() == RoomState::Invited,
             is_favourite: room.is_favourite(),
@@ -1033,11 +1037,26 @@ impl WizardClient {
 
     /// Opens the existing direct chat with a user, or starts a new encrypted one.
     pub async fn start_dm(&self, user_id: &str) -> Result<String> {
-        let user_id = parse_user_id(user_id)?;
-        if let Some(room) = self.sdk().get_dm_room(user_id) {
-            return Ok(room.room_id().to_string());
+        if let Some(room_id) = self.existing_dm(user_id)? {
+            return Ok(room_id);
         }
+        let user_id = parse_user_id(user_id)?;
         Ok(self.sdk().create_dm(user_id).await?.room_id().to_string())
+    }
+
+    /// The direct chat [`Self::start_dm`] opens instead of starting a new one. Of several, one
+    /// without a name of its own comes first, then the most recently active.
+    pub fn existing_dm(&self, user_id: &str) -> Result<Option<String>> {
+        Ok(self
+            .sdk()
+            .get_dm_rooms(parse_user_id(user_id)?)
+            .min_by_key(|room| {
+                (
+                    has_own_name(room),
+                    std::cmp::Reverse(latest_event_activity(room, true)),
+                )
+            })
+            .map(|room| room.room_id().to_string()))
     }
 
     /// Lists a room as the direct chat with `user_id`, or with its only other member.

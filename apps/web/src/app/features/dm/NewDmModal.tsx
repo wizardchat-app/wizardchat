@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { newDmOpenAtom, currentRoomIdAtom as roomAtom, recentInvitesAtom } from '@/app/store/atoms';
 import { getMatrixClient, getMatrixClientOrNull } from '@/client/initMatrix';
 import { useToast } from '@/app/hooks/useToast';
-import { startDm } from '@/app/hooks/useDms';
+import { startDm, useExistingDm } from '@/app/hooks/useDms';
 import { getErrorMessage } from '@/util/error';
 import { isInviteBlockedError } from '@/app/hooks/useInviteBlocking';
 import { formatUserId } from '@/util/matrix';
@@ -31,6 +31,7 @@ export function NewDmModal() {
     setUserId('');
   }, [setOpen]);
 
+  const existingDm = useExistingDm(userId.trim() || undefined);
   const canStart = userId.trim().length > 0;
 
   const handleStart = useCallback(
@@ -92,7 +93,7 @@ export function NewDmModal() {
             onClick={() => handleStart()}
             disabled={!canStart}
           >
-            {t('room.dm.startChat')}
+            {t(existingDm ? 'room.dm.goToChat' : 'room.dm.startChat')}
           </Button>
         </>
       }

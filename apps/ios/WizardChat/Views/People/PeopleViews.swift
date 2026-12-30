@@ -259,6 +259,7 @@ struct UserProfileSheet: View {
     @State private var avatarUrl: String?
     @State private var statusText: String?
     @State private var pronouns: String?
+    @State private var existingDm: String?
     @State private var mutualRooms: [MutualRoom] = []
     @State private var rights = RoleRights(ownLevel: 0, canEditLevels: false)
     @State private var level: Int64 = 0
@@ -405,9 +406,9 @@ struct UserProfileSheet: View {
                 if !isMe {
                     Section {
                         Button { Task { await message() } } label: {
-                            Label(String(localized: "profile.message"), image: "ph-chat-circle-regular")
+                            Label(String(localized: existingDm == nil ? "room.dm.startChat" : "room.dm.goToChat"), image: "ph-chat-circle-regular")
                         }
-                        .disabled(busy)
+                        .disabled(busy || (existingDm != nil && existingDm == roomId))
                         if let trust, trust.hasIdentity, !trust.verified {
                             Button { verification = VerificationModel(.user(id: userId, name: name ?? userId)) } label: {
                                 Label(String(localized: "verification.verifyUser"), image: "ph-shield-check-regular")
@@ -482,6 +483,7 @@ struct UserProfileSheet: View {
         }
         .presentationDetents([.medium, .large])
         .task { await load() }
+        .task { if !isMe { existingDm = try? await session.client?.existingDm(userId: userId) } }
         .task { await watchTrust() }
     }
 

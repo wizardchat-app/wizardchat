@@ -2225,6 +2225,11 @@ export class WizardClient extends Remote {
     return runtime.call('WizardClient.startDm', this, [userId]) as Promise<string>;
   }
 
+  /** The direct chat `startDm` opens instead of starting a new one. */
+  existingDm(userId: string): Promise<string | null> {
+    return runtime.call('WizardClient.existingDm', this, [userId]) as Promise<string | null>;
+  }
+
   /** Lists a room as the direct chat with `user_id`, or with its only other member. */
   convertToDm(roomId: string, userId?: string | null): Promise<void> {
     return runtime.call('WizardClient.convertToDm', this, [roomId, userId]) as Promise<void>;
