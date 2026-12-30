@@ -71,7 +71,14 @@ fn set_unread(window: WebviewWindow, unread: bool, icon: Option<String>) {
 
 pub(crate) fn focus_main<R: Runtime>(app: &tauri::AppHandle<R>) {
     if let Some(window) = app.get_webview_window("main") {
-        let _ = window.unminimize();
+        // On Wayland, unminimize also un-maximizes the window
+        #[cfg(target_os = "linux")]
+        let restore = !wayland_window() || window.is_minimized().unwrap_or(false);
+        #[cfg(not(target_os = "linux"))]
+        let restore = true;
+        if restore {
+            let _ = window.unminimize();
+        }
         let _ = window.show();
         let _ = window.set_focus();
     }
