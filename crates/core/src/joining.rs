@@ -14,7 +14,7 @@ use matrix_sdk::{
             state::get_state_event_for_key::v3::{Request as StateEventRequest, StateEventFormat},
             sync::sync_events::msc4186,
         },
-        events::{AnySyncStateEvent, StateEventType},
+        events::{direct::DirectEventContent, AnySyncStateEvent, StateEventType},
         serde::Raw,
         uint, OwnedRoomId, RoomId,
     },
@@ -474,8 +474,21 @@ impl WizardClient {
 
     /// Adds a room to the user's DMs with `user_id`, without loading its members first
     pub(crate) async fn mark_direct(&self, room_id: &RoomId, user_id: &str) -> Result<()> {
-        use matrix_sdk::ruma::events::direct::DirectEventContent;
         let user = parse_user_id(user_id)?;
+        self.update_direct(|content| {
+            let rooms = content.entry(user.to_owned().into()).or_default();
+            if !rooms.iter().any(|id| id == room_id) {
+                rooms.push(room_id.to_owned());
+            }
+        })
+        .await
+    }
+
+    /// Changes the user's DM list, and saves it only if that made a difference
+    pub(crate) async fn update_direct(
+        &self,
+        change: impl FnOnce(&mut DirectEventContent),
+    ) -> Result<()> {
         let account = self.sdk().account();
         let mut content = account
             .account_data::<DirectEventContent>()
@@ -484,12 +497,11 @@ impl WizardClient {
             .transpose()
             .map_err(|e| Error::Sdk(e.to_string()))?
             .unwrap_or_default();
-        let rooms = content.entry(user.to_owned().into()).or_default();
-        if rooms.iter().any(|id| id == room_id) {
-            return Ok(());
+        let before = content.clone();
+        change(&mut content);
+        if content.0 != before.0 {
+            account.set_account_data(content).await?;
         }
-        rooms.push(room_id.to_owned());
-        account.set_account_data(content).await?;
         Ok(())
     }
 

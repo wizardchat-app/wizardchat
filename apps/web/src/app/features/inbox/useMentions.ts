@@ -3,6 +3,7 @@ import { useQueries, useQueryClient } from '@tanstack/react-query';
 import type { RoomSummary } from '@wizardchat/core';
 import { getMatrixClientOrNull } from '@/client/initMatrix';
 import { useAllRooms } from '@/app/data';
+import { dmName } from '@/app/hooks/useDms';
 import { formatUserId } from '@/util/matrix';
 import { roomHasUnreadMention } from '@/util/mentions';
 
@@ -52,10 +53,8 @@ export function useMentions(enabled: boolean): UseMentionsResult {
     mentioned.forEach((room, i) => {
       const dmPartnerId = room.isDirect ? room.dmUserId : null;
       const kind: Mention['kind'] = dmPartnerId ? 'dm' : 'room';
-      const roomName = dmPartnerId
-        ? (room.dmUserName ?? formatUserId(dmPartnerId))
-        : (room.name ?? room.id);
-      const roomAvatarMxc = dmPartnerId ? room.dmUserAvatar : room.avatarUrl;
+      const roomName = dmPartnerId ? dmName(room) : (room.name ?? room.id);
+      const roomAvatarMxc = room.avatarUrl;
       for (const event of results[i]?.data ?? []) {
         list.push({
           eventId: event.eventId,

@@ -164,6 +164,16 @@ rpc_methods! {
             this.start_dm(&user_id).await
         }
 
+        /// Lists a room as the direct chat with `user_id`, or with its only other member.
+        call fn convertToDm(room_id: String, user_id: Option<String>) -> () {
+            this.convert_to_dm(&room_id, user_id.as_deref()).await
+        }
+
+        /// Lists a direct chat as a normal room again.
+        call fn convertToRoom(room_id: String) -> () {
+            this.convert_to_room(&room_id).await
+        }
+
         call fn invite(room_id: String, user_id: String) -> () {
             this.invite(&room_id, &user_id).await
         }

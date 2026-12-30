@@ -112,7 +112,7 @@ export const DmListItem = memo(function DmListItem({
   const partnerPresence = useAtomValue(presenceMapAtom)[entry.partnerId];
   const showLastMessage = useAtomValue(showLastMessageAtom);
   const buildMenu = useRoomMenu(entry.roomId, {
-    name: entry.partnerName,
+    name: entry.name,
     isDm: true,
     organize: !!organize,
   });
@@ -125,12 +125,12 @@ export const DmListItem = memo(function DmListItem({
 
   return (
     <ChatListItem
-      name={entry.partnerName}
+      name={entry.name}
       formerName={entry.room.isEmpty}
       roomId={entry.roomId}
       avatarMxc={entry.avatarMxc}
-      avatarPlaceholder="logo"
-      avatarId={entry.partnerId}
+      avatarPlaceholder={entry.room.hasOwnName ? 'initial' : 'logo'}
+      avatarId={entry.room.hasOwnName ? entry.roomId : entry.partnerId}
       isActive={isActive}
       unread={entry.unread}
       hasActiveCall={hasActiveCall}

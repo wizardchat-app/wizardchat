@@ -27,8 +27,11 @@ fun avatarColorIndex(key: String): Int {
 fun WizardTheme.avatarColor(id: String?, name: String): Color =
     avatarColors[avatarColorIndex(id?.takeIf { it.isNotEmpty() } ?: name.ifEmpty { "?" })]
 
+/** A DM with a name of its own looks like a room */
+val RoomSummary.showsPerson: Boolean get() = isDirect && !hasOwnName
+
 val RoomSummary.avatarId: String
-    get() = if (isDirect) dmUserId ?: id else id
+    get() = if (showsPerson) dmUserId ?: id else id
 
 private fun firstGrapheme(text: String): String? {
     if (text.isEmpty()) return null

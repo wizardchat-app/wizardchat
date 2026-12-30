@@ -36,6 +36,7 @@ import { RoomTypeIcon } from '@/app/components/icons/RoomTypeIcon';
 import { Avatar } from '@/app/components/Avatar';
 import {
   HighlightedText,
+  entryMatches,
   useRoomEntries,
   type RoomEntry,
 } from '@/app/features/roomSwitcher/roomEntries';
@@ -74,7 +75,7 @@ const byActivity = (a: RoomEntry, b: RoomEntry) =>
 // Names starting with the query rank above ones that only contain it
 function rankByName(entries: RoomEntry[], text: string): RoomEntry[] {
   return entries
-    .filter((e) => e.name.toLowerCase().includes(text))
+    .filter((e) => entryMatches(e, text))
     .sort((a, b) => {
       const aStarts = a.name.toLowerCase().startsWith(text);
       const bStarts = b.name.toLowerCase().startsWith(text);
@@ -416,7 +417,7 @@ function GlobalSearchPanel({ onClose }: { onClose: () => void }) {
                 mxcUrl={entry.avatarMxc}
                 client={client}
                 size="xs"
-                placeholder="logo"
+                placeholder={entry.showsPerson ? 'logo' : 'initial'}
               />
             ) : entry.kind === 'space' ? (
               <StackIcon size={16} />

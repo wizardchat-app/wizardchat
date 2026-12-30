@@ -697,7 +697,7 @@ struct RoomView: View {
         }
         let settings = try? await timeline.client.roomSettings(roomId: roomId)
         openedPredecessor = RoomSummary(
-            id: details.id, name: details.name, avatarUrl: details.avatarUrl, isDirect: details.isDirect,
+            id: details.id, name: details.name, hasOwnName: false, avatarUrl: details.avatarUrl, isDirect: details.isDirect,
             isInvite: false, isFavourite: details.isFavourite, unreadMessages: 0, unreadMentions: 0, unreadThreads: 0,
             unreadNotifications: 0, markedUnread: false, isVoice: false, isForum: false, isLowPriority: false,
             isTombstoned: settings?.tombstone != nil, isEncrypted: details.isEncrypted, topic: details.topic,
@@ -1188,7 +1188,7 @@ struct RoomTitle: View {
         VStack(alignment: .leading, spacing: WZ.Space.space0) {
             HStack(spacing: WZ.Space.space3) {
                 if prefs.showRoomAvatars || room.isDirect {
-                    AvatarView(name: room.displayName, url: room.avatarUrl, id: room.avatarId, size: avatarSize, initial: !room.isDirect)
+                    AvatarView(name: room.displayName, url: room.avatarUrl, id: room.avatarId, size: avatarSize, initial: !room.showsPerson)
                 }
                 Text(room.title)
                     .italic(room.isEmpty)
@@ -1235,7 +1235,7 @@ private struct TimelineStart: View {
 
     var body: some View {
         VStack(spacing: WZ.Space.space4) {
-            AvatarView(name: room.displayName, url: room.avatarUrl, id: room.avatarId, size: WZ.SizeAvatar.xl, initial: !room.isDirect)
+            AvatarView(name: room.displayName, url: room.avatarUrl, id: room.avatarId, size: WZ.SizeAvatar.xl, initial: !room.showsPerson)
                 .padding(.bottom, WZ.Space.space2)
             Text(room.title)
                 .italic(room.isEmpty)

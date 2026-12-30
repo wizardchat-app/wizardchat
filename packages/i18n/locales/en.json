@@ -1071,6 +1071,15 @@
       },
       "roomNotFound": "Room not found: {{alias}}",
       "callUnavailable": "Calls are not available right now",
+      "converttodm": {
+        "description": "Show this room under your direct messages. Example: /converttodm @user:server.org",
+        "done": "This room is now under your direct messages",
+        "personNeeded": "Name one person from this room. Example: /converttodm @user:server.org"
+      },
+      "converttoroom": {
+        "description": "Show this direct message as a normal room again. Example: /converttoroom",
+        "done": "This is a normal room again"
+      },
       "part": {
         "description": "Leave the current room. Example: /part"
       },

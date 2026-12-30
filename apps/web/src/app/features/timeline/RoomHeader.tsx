@@ -141,7 +141,8 @@ export function RoomHeader({
   const isDm = isDmRoom(room);
   const presenceVisible = useAtomValue(presenceVisibleAtom);
   const presenceMap = useAtomValue(presenceMapAtom);
-  const avatarMxc = room?.avatarUrl ?? (isDm ? room?.dmUserAvatar : null);
+  const showsPerson = isDm && !room?.hasOwnName;
+  const avatarMxc = room?.avatarUrl ?? null;
 
   const [StatusIcon, statusLabel] = details?.isPublic
     ? [GlobeIcon, t('room.access.public')]
@@ -166,11 +167,11 @@ export function RoomHeader({
         <span className={css.avatar}>
           <Avatar
             name={roomName}
-            id={isDm ? room?.dmUserId : roomId}
+            id={showsPerson ? room?.dmUserId : roomId}
             mxcUrl={avatarMxc}
             client={client}
             size="sm"
-            placeholder={isDm ? 'logo' : 'initial'}
+            placeholder={showsPerson ? 'logo' : 'initial'}
             presence={
               isDm && presenceVisible && room?.dmUserId ? presenceMap[room.dmUserId] : undefined
             }

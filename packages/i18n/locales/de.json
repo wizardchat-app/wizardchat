@@ -1071,6 +1071,15 @@
       },
       "roomNotFound": "Raum nicht gefunden: {{alias}}",
       "callUnavailable": "Anrufe sind derzeit nicht verfügbar",
+      "converttodm": {
+        "description": "Diesen Raum bei deinen Direktnachrichten anzeigen. Beispiel: /converttodm @user:server.org",
+        "done": "Dieser Raum ist jetzt bei deinen Direktnachrichten",
+        "personNeeded": "Nenne eine Person aus diesem Raum. Beispiel: /converttodm @user:server.org"
+      },
+      "converttoroom": {
+        "description": "Diese Direktnachricht wieder als normalen Raum anzeigen. Beispiel: /converttoroom",
+        "done": "Das ist jetzt wieder ein normaler Raum"
+      },
       "part": {
         "description": "Aktuellen Raum verlassen. Beispiel: /part"
       },

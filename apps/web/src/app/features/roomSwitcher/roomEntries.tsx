@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useAllJoinedSpaces, useAllRooms } from '@/app/data';
-import { formatUserId } from '@/util/matrix';
+import { dmName } from '@/app/hooks/useDms';
 import { roomUnreadState } from '@/util/mentions';
 import * as css from './RoomSwitcher.css';
 
@@ -10,6 +10,10 @@ export type RoomEntry = {
   roomId: string;
   avatarId: string;
   name: string;
+  /** The other person in a DM, who can be searched for when the DM has its own name */
+  partnerName: string | null;
+  /** Without a picture, drawn like a person */
+  showsPerson: boolean;
   kind: RoomKind;
   isVoice: boolean;
   isForum: boolean;
@@ -19,6 +23,10 @@ export type RoomEntry = {
   unread: boolean;
   lastActiveTs: number;
 };
+
+export function entryMatches(entry: RoomEntry, text: string): boolean {
+  return [entry.name, entry.partnerName].some((name) => name?.toLowerCase().includes(text));
+}
 
 export function useRoomEntries(): RoomEntry[] {
   const rooms = useAllRooms();
@@ -30,18 +38,19 @@ export function useRoomEntries(): RoomEntry[] {
       if (room.isInvite || room.isSpace || room.isTombstoned) continue;
       const dm = room.isDirect;
       const partnerId = dm ? room.dmUserId : null;
-      const name = dm
-        ? room.dmUserName || (partnerId ? formatUserId(partnerId) : room.name || '(unknown)')
-        : room.name || '(unknown)';
+      const showsPerson = dm && !room.hasOwnName;
+      const name = dm ? dmName(room) : room.name || '(unknown)';
       entries.push({
         roomId: room.id,
-        avatarId: partnerId ?? room.id,
+        avatarId: showsPerson && partnerId ? partnerId : room.id,
         name,
+        showsPerson,
+        partnerName: dm ? room.dmUserName : null,
         kind: dm ? 'dm' : 'room',
         isVoice: room.isVoice,
         isForum: room.isForum,
         canSendMessages: room.canSendMessages,
-        avatarMxc: dm ? room.dmUserAvatar : room.avatarUrl,
+        avatarMxc: room.avatarUrl,
         ...roomUnreadState(room),
         lastActiveTs: room.lastActivity ?? 0,
       });
@@ -51,6 +60,8 @@ export function useRoomEntries(): RoomEntry[] {
         roomId: space.id,
         avatarId: space.id,
         name: space.name || '(unknown)',
+        showsPerson: false,
+        partnerName: null,
         kind: 'space',
         isVoice: false,
         isForum: false,

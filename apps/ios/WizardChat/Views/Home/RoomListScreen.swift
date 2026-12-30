@@ -703,7 +703,7 @@ struct RoomRow: View {
                     .foregroundStyle(inCall ? theme.success : theme.textMuted)
                     .frame(width: avatarSize, height: avatarSize)
             } else {
-                AvatarView(name: room.displayName, url: room.avatarUrl, id: room.avatarId, size: avatarSize, initial: !room.isDirect,
+                AvatarView(name: room.displayName, url: room.avatarUrl, id: room.avatarId, size: avatarSize, initial: !room.showsPerson,
                            presenceOf: room.isDirect && !inCall ? room.dmUserId : nil, presenceRing: theme.bgPrimary,
                            presenceSize: WZ.SizeAvatar.md)
                     .typeBadge(!room.isDirect || inCall ? typeIcon : nil, typeWeight, active: inCall)

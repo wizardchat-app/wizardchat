@@ -13,6 +13,8 @@ struct SlashCommand {
         .init(name: "spoiler", description: String(localized: "timeline.commands.spoiler.description")),
         .init(name: "join", description: String(localized: "timeline.commands.join.description")),
         .init(name: "part", description: String(localized: "timeline.commands.part.description")),
+        .init(name: "converttodm", description: String(localized: "timeline.commands.converttodm.description")),
+        .init(name: "converttoroom", description: String(localized: "timeline.commands.converttoroom.description")),
         .init(name: "invite", description: String(localized: "timeline.commands.invite.description")),
         .init(name: "kick", description: String(localized: "timeline.commands.kick.description")),
         .init(name: "ban", description: String(localized: "timeline.commands.ban.description")),
@@ -57,6 +59,11 @@ struct SlashCommand {
                 _ = try await session.join(args)
             case "part":
                 return .confirmLeave
+            case "converttodm":
+                let user = firstWord().0
+                try await client.convertToDm(roomId: roomId, userId: user.isEmpty ? nil : user)
+            case "converttoroom":
+                try await client.convertToRoom(roomId: roomId)
             case "invite":
                 try await client.invite(roomId: roomId, userId: firstWord().0)
             case "kick":
@@ -76,6 +83,8 @@ struct SlashCommand {
             default:
                 return .unknown
             }
+        } catch let error as WizardError where error.code == "dmPersonNeeded" {
+            timeline.sendError = String(localized: "timeline.commands.converttodm.personNeeded")
         } catch {
             timeline.sendError = readableError(error)
         }

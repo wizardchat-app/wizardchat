@@ -70,6 +70,7 @@ import org.wizardchat.android.ui.PhWeight
 import org.wizardchat.android.ui.SkeletonRow
 import org.wizardchat.android.ui.TypeBadge
 import org.wizardchat.android.ui.people.TextFieldDialog
+import org.wizardchat.android.ui.showsPerson
 import org.wizardchat.core.SpaceSection
 import org.wizardchat.android.ui.UnreadIndicator
 import org.wizardchat.android.ui.UnreadDot
@@ -528,7 +529,7 @@ private fun SwipeableRoomRow(
 @Composable
 private fun RoomSheetHeader(room: RoomSummary, subtitle: String? = null) {
     ActionSheetHeader(room.title, subtitle) {
-        Avatar(room.displayName, room.avatarUrl, WZ.SizeAvatar.md, initial = !room.isDirect, id = room.avatarId)
+        Avatar(room.displayName, room.avatarUrl, WZ.SizeAvatar.md, initial = !room.showsPerson, id = room.avatarId)
     }
 }
 
@@ -544,7 +545,7 @@ fun RoomRow(room: RoomSummary, showsHashIcon: Boolean, modifier: Modifier = Modi
 
     @Composable
     fun RoomAvatar() = Avatar(
-        room.displayName, room.avatarUrl, avatarSize, initial = !room.isDirect,
+        room.displayName, room.avatarUrl, avatarSize, initial = !room.showsPerson,
         presenceOf = if (room.isDirect && !inCall) room.dmUserId else null,
         presenceRing = theme.bgPrimary,
         presenceSize = WZ.SizeAvatar.md,

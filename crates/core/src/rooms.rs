@@ -13,6 +13,7 @@ use matrix_sdk::{
             Visibility,
         },
         events::{
+            direct::DirectEventContent,
             receipt::{ReceiptThread, SyncReceiptEvent},
             room::encryption::RoomEncryptionEventContent,
             space::{child::SpaceChildEventContent, parent::SpaceParentEventContent},
@@ -22,7 +23,7 @@ use matrix_sdk::{
         serde::Raw,
         EventId, OwnedEventId, OwnedRoomId, OwnedServerName, RoomId, RoomOrAliasId, UserId,
     },
-    Room, RoomDisplayName, RoomState,
+    Room, RoomDisplayName, RoomMemberships, RoomState,
 };
 use matrix_sdk_base::RoomInfoNotableUpdateReasons;
 use matrix_sdk_ui::room_list_service::{
@@ -47,6 +48,8 @@ use matrix_sdk::notification_settings::RoomNotificationMode;
 pub struct RoomSummary {
     pub id: String,
     pub name: Option<String>,
+    /// The name was set for the room, not made from its members
+    pub has_own_name: bool,
     pub avatar_url: Option<String>,
     pub is_direct: bool,
     pub is_invite: bool,
@@ -102,6 +105,13 @@ pub struct LastMessage {
     pub kind: String,
     pub body: String,
     pub timestamp: u64,
+}
+
+fn remove_direct(content: &mut DirectEventContent, room_id: &RoomId) {
+    for rooms in content.values_mut() {
+        rooms.retain(|id| id != room_id);
+    }
+    content.retain(|_, rooms| !rooms.is_empty());
 }
 
 /// A DM without its own picture shows the other person's, from the room's heroes
@@ -189,8 +199,9 @@ impl RoomSummary {
                 Some(RoomDisplayName::EmptyWas(_))
             ),
             avatar_url: extras
-                .and_then(|e| e.avatar_url.clone())
+                .and_then(|e| e.avatar_url.clone().or_else(|| e.dm_user_avatar.clone()))
                 .or_else(|| dm_avatar(room).map(|url| url.to_string())),
+            has_own_name: room.name().is_some_and(|name| !name.is_empty()),
             is_direct,
             is_invite: room.state() == RoomState::Invited,
             is_favourite: room.is_favourite(),
@@ -1027,6 +1038,36 @@ impl WizardClient {
             return Ok(room.room_id().to_string());
         }
         Ok(self.sdk().create_dm(user_id).await?.room_id().to_string())
+    }
+
+    /// Lists a room as the direct chat with `user_id`, or with its only other member.
+    pub async fn convert_to_dm(&self, room_id: &str, user_id: Option<&str>) -> Result<()> {
+        let room = self.room(room_id)?;
+        let mut people: Vec<_> = room
+            .members(RoomMemberships::ACTIVE)
+            .await?
+            .into_iter()
+            .map(|member| member.user_id().to_owned())
+            .filter(|id| id != room.own_user_id() && user_id.is_none_or(|wanted| id == wanted))
+            .collect();
+        let (Some(person), true) = (people.pop(), people.is_empty()) else {
+            return Err(Error::DmPersonNeeded);
+        };
+        self.update_direct(|content| {
+            remove_direct(content, room.room_id());
+            content
+                .entry(person.into())
+                .or_default()
+                .push(room.room_id().to_owned());
+        })
+        .await
+    }
+
+    /// Lists a direct chat as a normal room again.
+    pub async fn convert_to_room(&self, room_id: &str) -> Result<()> {
+        let room = self.room(room_id)?;
+        self.update_direct(|content| remove_direct(content, room.room_id()))
+            .await
     }
 
     pub async fn invite(&self, room_id: &str, user_id: &str) -> Result<()> {

@@ -1,3 +1,4 @@
+import { errorCode } from '@/core/client';
 import type {
   Member,
   MessageKind,
@@ -245,6 +246,22 @@ const handlePart: CommandHandler = async (
   navigate('/');
 };
 
+const handleConvertToDm: CommandHandler = async (args, { client, roomId, members, t, toast }) => {
+  const raw = args.trim();
+  try {
+    await client.convertToDm(roomId, raw ? resolveUserId(members, raw).userId : null);
+  } catch (error) {
+    if (errorCode(error) !== 'dmPersonNeeded') throw error;
+    throw new Error(t('timeline.commands.converttodm.personNeeded'), { cause: error });
+  }
+  toast.success(t('timeline.commands.converttodm.done'));
+};
+
+const handleConvertToRoom: CommandHandler = async (_args, { client, roomId, t, toast }) => {
+  await client.convertToRoom(roomId);
+  toast.success(t('timeline.commands.converttoroom.done'));
+};
+
 const handleKick: CommandHandler = async (args, { client, roomId, members }) => {
   const parts = args.trim().split(/\s+/);
   if (!parts[0]) throw new Error('Usage: /kick <user> [reason]');
@@ -380,6 +397,20 @@ export const COMMANDS: CommandDefinition[] = [
     description: (t) => t('timeline.commands.part.description'),
     usage: '/part',
     fn: handlePart,
+  },
+  {
+    command: 'converttodm',
+    aliases: [],
+    description: (t) => t('timeline.commands.converttodm.description'),
+    usage: '/converttodm [user]',
+    fn: handleConvertToDm,
+  },
+  {
+    command: 'converttoroom',
+    aliases: [],
+    description: (t) => t('timeline.commands.converttoroom.description'),
+    usage: '/converttoroom',
+    fn: handleConvertToRoom,
   },
   {
     command: 'kick',

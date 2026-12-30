@@ -1590,6 +1590,8 @@ data class RoomSoundPacks(
 data class RoomSummary(
     val id: String,
     val name: String? = null,
+    /** The name was set for the room, not made from its members */
+    val hasOwnName: Boolean,
     val avatarUrl: String? = null,
     val isDirect: Boolean,
     val isInvite: Boolean,
@@ -2669,6 +2671,16 @@ class WizardClient(handle: Long, props: JsonObject) : Remote(handle, props) {
     /** Opens or creates the direct chat with a user; resolves to the room ID. */
     suspend fun startDm(userId: String): String =
         Runtime.call("WizardClient.startDm", handle, listOf(Arg.value<String>(userId)))
+
+    /** Lists a room as the direct chat with `user_id`, or with its only other member. */
+    suspend fun convertToDm(roomId: String, userId: String? = null) {
+        Runtime.callUnit("WizardClient.convertToDm", handle, listOf(Arg.value<String>(roomId), Arg.value<String?>(userId)))
+    }
+
+    /** Lists a direct chat as a normal room again. */
+    suspend fun convertToRoom(roomId: String) {
+        Runtime.callUnit("WizardClient.convertToRoom", handle, listOf(Arg.value<String>(roomId)))
+    }
 
     suspend fun invite(roomId: String, userId: String) {
         Runtime.callUnit("WizardClient.invite", handle, listOf(Arg.value<String>(roomId), Arg.value<String>(userId)))

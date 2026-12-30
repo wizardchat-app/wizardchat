@@ -621,6 +621,7 @@ private fun TabContent(
 private fun replacedRoomSummary(details: RoomDetails) = RoomSummary(
     id = details.id,
     name = details.name,
+    hasOwnName = false,
     avatarUrl = details.avatarUrl,
     isDirect = details.isDirect,
     isInvite = false,

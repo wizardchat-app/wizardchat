@@ -54,6 +54,7 @@ import org.wizardchat.android.ui.MentionBadge
 import org.wizardchat.android.ui.UnreadDot
 import org.wizardchat.android.ui.WizardSheet
 import org.wizardchat.android.ui.avatarId
+import org.wizardchat.android.ui.showsPerson
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
 import org.wizardchat.android.ui.tr
@@ -286,7 +287,7 @@ private fun RoomAvatar(room: RoomSummary) {
     fun Picture() = Avatar(
         room.displayName, room.avatarUrl, WZ.SizeAvatar.md,
         cornerRadius = if (room.isSpace) WZ.Radius.md else null,
-        initial = !room.isDirect,
+        initial = !room.showsPerson,
         id = room.avatarId,
     )
     if (room.isDirect) {

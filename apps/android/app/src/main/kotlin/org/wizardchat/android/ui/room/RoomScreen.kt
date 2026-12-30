@@ -197,6 +197,7 @@ import org.wizardchat.android.ui.home.LocalNavigator
 import org.wizardchat.android.ui.home.Route
 import org.wizardchat.android.ui.people.RoomSettingsSheet
 import org.wizardchat.android.ui.people.UserProfileSheet
+import org.wizardchat.android.ui.showsPerson
 import org.wizardchat.android.ui.theme.LocalRoomRoles
 import org.wizardchat.android.ui.theme.LocalTheme
 import org.wizardchat.android.ui.theme.SenderName
@@ -1093,7 +1094,7 @@ internal fun RoomTitle(room: RoomSummary, avatarSize: Dp = WZ.SizeIcon.xl) {
             horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3),
         ) {
             if (prefs.showRoomAvatars || room.isDirect) {
-                Avatar(room.displayName, room.avatarUrl, avatarSize, initial = !room.isDirect, id = room.avatarId)
+                Avatar(room.displayName, room.avatarUrl, avatarSize, initial = !room.showsPerson, id = room.avatarId)
             }
             Text(
                 room.title,
@@ -1292,7 +1293,7 @@ private fun TimelineStart(room: RoomSummary, predecessorRoom: String?, onOpenRoo
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(WZ.Space.space4),
         ) {
-            Avatar(room.displayName, room.avatarUrl, WZ.SizeAvatar.xl, modifier = Modifier.padding(bottom = WZ.Space.space2), initial = !room.isDirect, id = room.avatarId)
+            Avatar(room.displayName, room.avatarUrl, WZ.SizeAvatar.xl, modifier = Modifier.padding(bottom = WZ.Space.space2), initial = !room.showsPerson, id = room.avatarId)
             Text(
                 room.title,
                 style = wizardFont(WZ.FontSize.xxl, FontWeight.Bold),

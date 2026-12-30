@@ -30,6 +30,7 @@ import org.wizardchat.android.ui.Avatar
 import org.wizardchat.android.ui.PhIcon
 import org.wizardchat.android.ui.PhWeight
 import org.wizardchat.android.ui.avatarId
+import org.wizardchat.android.ui.showsPerson
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
 import org.wizardchat.android.ui.tr
@@ -75,7 +76,7 @@ fun JumpBackInSection(rooms: List<RoomSummary>) {
                     verticalArrangement = Arrangement.spacedBy(WZ.Space.space2),
                 ) {
                     Box {
-                        Avatar(room.displayName, room.avatarUrl, WZ.SizeAvatar.lg, initial = !room.isDirect, id = room.avatarId)
+                        Avatar(room.displayName, room.avatarUrl, WZ.SizeAvatar.lg, initial = !room.showsPerson, id = room.avatarId)
                         if (unread) {
                             Box(
                                 Modifier

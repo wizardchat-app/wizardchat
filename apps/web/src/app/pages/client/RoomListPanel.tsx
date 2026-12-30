@@ -1009,7 +1009,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
 
     if (mergeHomeAndDms) {
       const items: HomeListItem[] = [];
-      const rowName = (r: HomeRow) => (r.kind === 'room' ? r.entry.name : r.entry.partnerName);
+      const rowName = (r: HomeRow) => r.entry.name;
       const joined: HomeRow[] = [
         ...homeRooms.map((entry) => ({ kind: 'room' as const, entry })),
         ...dms.map((entry) => ({ kind: 'dm' as const, entry })),

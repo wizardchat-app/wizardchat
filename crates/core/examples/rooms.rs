@@ -309,12 +309,72 @@ async fn main() -> Result<(), BoxError> {
     })
     .await?;
     let invite = find(&rooms, &dm).unwrap();
+    assert!(!invite.has_own_name);
     assert_eq!(invite.dm_user_id.as_deref(), Some(other_id.as_str()));
     let info = me.invite_info(&dm).await?;
     println!(
         "DM invite is a DM from {:?} ({:?}), invited at {:?}",
         invite.dm_user_id, invite.dm_user_name, info.timestamp
     );
+
+    let person_avatar = other.set_avatar(b"person".to_vec(), "image/png").await?;
+    let chat = me
+        .create_room_with(CreateRoomOptions {
+            name: "Converted".into(),
+            invite: vec![other_id.clone()],
+            ..Default::default()
+        })
+        .await?;
+    let listed_as = async |dm_user: Option<&str>| {
+        room_list_until(&me, "the converted room", |rooms| {
+            find(rooms, &chat).is_some_and(|r| {
+                r.has_own_name
+                    && r.is_direct == dm_user.is_some()
+                    && r.dm_user_id.as_deref() == dm_user
+            })
+        })
+        .await
+    };
+    listed_as(None).await?;
+    let shows_avatar = async |url: Option<&str>| {
+        room_list_until(&me, "the converted room's picture", |rooms| {
+            find(rooms, &chat).is_some_and(|r| r.avatar_url.as_deref() == url)
+        })
+        .await
+    };
+    me.convert_to_dm(&chat, None).await?;
+    me.convert_to_dm(&chat, None).await?;
+    listed_as(Some(&other_id)).await?;
+    shows_avatar(Some(&person_avatar)).await?;
+    me.set_room_avatar(&chat, b"room".to_vec(), "image/png")
+        .await?;
+    let rooms = room_list_until(&me, "the room's own picture", |rooms| {
+        find(rooms, &chat).is_some_and(|r| r.avatar_url != r.dm_user_avatar)
+    })
+    .await?;
+    assert!(find(&rooms, &chat).unwrap().avatar_url.is_some());
+    me.remove_room_avatar(&chat).await?;
+    shows_avatar(Some(&person_avatar)).await?;
+    me.convert_to_room(&chat).await?;
+    listed_as(None).await?;
+    shows_avatar(None).await?;
+
+    let third_id = other_id.replacen(':', "-third:", 1);
+    me.invite(&chat, &third_id).await?;
+    for person in [None, Some(me_id.as_str()), Some("@nobody:example.org")] {
+        let result = me.convert_to_dm(&chat, person).await;
+        assert!(
+            matches!(result, Err(wizardchat_core::Error::DmPersonNeeded)),
+            "{person:?}: {result:?}"
+        );
+    }
+    me.convert_to_dm(&chat, Some(&third_id)).await?;
+    listed_as(Some(&third_id)).await?;
+    me.convert_to_dm(&chat, Some(&other_id)).await?;
+    listed_as(Some(&other_id)).await?;
+    me.convert_to_room(&chat).await?;
+    listed_as(None).await?;
+    println!("room converted to a DM and back");
 
     let space = other
         .create_room_with(CreateRoomOptions {

@@ -61,7 +61,7 @@ struct RoomSettingsView: View {
                 Section {
                     VStack(spacing: WZ.Space.space1) {
                         ViewableAvatar(url: avatarUrl, name: room.displayName) {
-                            AvatarView(name: room.displayName, url: avatarUrl, id: room.avatarId, size: WZ.SizeAvatar.xl, initial: !room.isDirect)
+                            AvatarView(name: room.displayName, url: avatarUrl, id: room.avatarId, size: WZ.SizeAvatar.xl, initial: !room.showsPerson)
                         }
                         .padding(.bottom, WZ.Space.space3)
                         Text(name.isEmpty ? room.displayName : name)
@@ -232,7 +232,7 @@ struct RoomSettingsView: View {
             }
             .sheet(isPresented: $editing) {
                 RoomEditView(roomId: room.id, displayName: room.displayName, avatarId: room.avatarId,
-                             avatarUrl: avatarUrl, initial: !room.isDirect,
+                             avatarUrl: avatarUrl, initial: !room.showsPerson,
                              originalName: name, originalTopic: topic,
                              canEditName: canEditName, canEditTopic: canEditTopic, canEditAvatar: canEditAvatar,
                              resetAvatarConfirm: room.isDirect && hasCustomAvatar

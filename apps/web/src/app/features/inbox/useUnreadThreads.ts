@@ -3,6 +3,7 @@ import { useQueries, useQueryClient } from '@tanstack/react-query';
 import type { RoomSummary } from '@wizardchat/core';
 import { getMatrixClientOrNull } from '@/client/initMatrix';
 import { useAllRooms } from '@/app/data';
+import { dmName } from '@/app/hooks/useDms';
 import { formatUserId } from '@/util/matrix';
 
 const MAX_THREADS = 50;
@@ -46,15 +47,13 @@ export function useUnreadThreads(enabled: boolean) {
     const list: UnreadThreadEntry[] = [];
     withThreads.forEach((room, i) => {
       const dmPartnerId = room.isDirect ? room.dmUserId : null;
-      const roomName = dmPartnerId
-        ? (room.dmUserName ?? formatUserId(dmPartnerId))
-        : (room.name ?? room.id);
+      const roomName = dmPartnerId ? dmName(room) : (room.name ?? room.id);
       for (const thread of results[i]?.data ?? []) {
         list.push({
           roomId: room.id,
           rootEventId: thread.rootEventId,
           roomName,
-          roomAvatarMxc: dmPartnerId ? room.dmUserAvatar : room.avatarUrl,
+          roomAvatarMxc: room.avatarUrl,
           rootBody: thread.rootBody,
           senderName:
             thread.latestPersona?.displayName ??

@@ -65,6 +65,7 @@ import org.wizardchat.android.ui.room.PinnedMessagesScreen
 import org.wizardchat.android.ui.room.ReportDialog
 import org.wizardchat.android.ui.room.RoomMediaScreen
 import org.wizardchat.android.ui.search.RoomSearchScreen
+import org.wizardchat.android.ui.showsPerson
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
 import org.wizardchat.android.ui.tr
@@ -229,7 +230,7 @@ fun RoomSettingsSheet(
                     canEditName, canEditTopic, canEditAvatar,
                     onSaved = { reloads++ },
                     pop = pop,
-                    initial = !room.isDirect,
+                    initial = !room.showsPerson,
                     resetAvatarConfirm = if (room.isDirect && hasCustomAvatar) tr("room.dm.resetAvatarConfirm", room.dmUserName ?: room.displayName) else null,
                 )
             } else if (page != null) {
@@ -271,7 +272,7 @@ fun RoomSettingsSheet(
                         RoomInfoHeader(
                             {
                                 ViewableAvatar(avatarUrl, room.displayName) {
-                                    Avatar(room.displayName, avatarUrl, WZ.SizeAvatar.xl, initial = !room.isDirect, id = room.id)
+                                    Avatar(room.displayName, avatarUrl, WZ.SizeAvatar.xl, initial = !room.showsPerson, id = room.id)
                                 }
                             },
                             name.ifEmpty { room.displayName },

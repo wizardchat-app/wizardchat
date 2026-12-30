@@ -72,6 +72,7 @@ import org.wizardchat.android.ui.WizardSearchField
 import org.wizardchat.android.ui.WizardTopBar
 import org.wizardchat.android.ui.home.LocalNavigator
 import org.wizardchat.android.ui.home.Route
+import org.wizardchat.android.ui.showsPerson
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
 import org.wizardchat.android.ui.tr
@@ -258,7 +259,7 @@ fun GlobalSearchResults(roomList: RoomListModel, query: String, onOpenMessage: (
                 GroupedSection(header = tr("search.global.roomsAndDms")) {
                     rooms.forEachIndexed { index, room ->
                         if (index > 0) RowDivider()
-                        ResultRow(room.id, room.displayName, room.avatarUrl, isSpace = false, initial = !room.isDirect, icon = roomIcon(room), query = text) {
+                        ResultRow(room.id, room.displayName, room.avatarUrl, isSpace = false, initial = !room.showsPerson, icon = roomIcon(room), query = text) {
                             saveSearch()
                             onOpenRoom(room.id)
                         }

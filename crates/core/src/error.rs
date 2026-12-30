@@ -33,6 +33,9 @@ pub enum Error {
     /// The pasted link doesn't fit the chosen widget
     #[error("this link can't be used for this widget")]
     InvalidWidgetLink,
+    /// The room has no other member, several, or not the one asked for
+    #[error("name one person from this room")]
+    DmPersonNeeded,
     #[error("the recovery key or passphrase is wrong")]
     WrongRecoveryKey,
     #[error("{0}")]

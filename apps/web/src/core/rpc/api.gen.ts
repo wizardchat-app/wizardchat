@@ -1223,6 +1223,10 @@ export type RoomSoundPacks = { canEdit: boolean; packs: Array<SoundPack> };
 export type RoomSummary = {
   id: string;
   name: string | null;
+  /**
+   * The name was set for the room, not made from its members
+   */
+  hasOwnName: boolean;
   avatarUrl: string | null;
   isDirect: boolean;
   isInvite: boolean;
@@ -2219,6 +2223,16 @@ export class WizardClient extends Remote {
   /** Opens or creates the direct chat with a user; resolves to the room ID. */
   startDm(userId: string): Promise<string> {
     return runtime.call('WizardClient.startDm', this, [userId]) as Promise<string>;
+  }
+
+  /** Lists a room as the direct chat with `user_id`, or with its only other member. */
+  convertToDm(roomId: string, userId?: string | null): Promise<void> {
+    return runtime.call('WizardClient.convertToDm', this, [roomId, userId]) as Promise<void>;
+  }
+
+  /** Lists a direct chat as a normal room again. */
+  convertToRoom(roomId: string): Promise<void> {
+    return runtime.call('WizardClient.convertToRoom', this, [roomId]) as Promise<void>;
   }
 
   invite(roomId: string, userId: string): Promise<void> {

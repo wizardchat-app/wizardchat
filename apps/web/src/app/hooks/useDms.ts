@@ -8,11 +8,17 @@ import { roomUnreadState, type UnreadState } from '@/util/mentions';
 export interface DmEntry {
   room: RoomSummary;
   roomId: string;
+  name: string;
   partnerId: string;
   partnerName: string;
   partnerAvatarMxc: string | null;
   avatarMxc: string | null;
   unread: UnreadState;
+}
+
+/** A DM's own name if it has one, else the other person's */
+export function dmName(room: RoomSummary): string {
+  return room.name || room.dmUserName || formatUserId(room.dmUserId ?? room.id);
 }
 
 const entryCache = new WeakMap<RoomSummary, DmEntry>();
@@ -23,10 +29,11 @@ function dmEntry(room: RoomSummary): DmEntry {
     entry = {
       room,
       roomId: room.id,
+      name: dmName(room),
       partnerId: room.dmUserId ?? '',
       partnerName: room.dmUserName ?? formatUserId(room.dmUserId ?? room.id),
       partnerAvatarMxc: room.dmUserAvatar,
-      avatarMxc: room.avatarUrl ?? room.dmUserAvatar,
+      avatarMxc: room.avatarUrl,
       unread: roomUnreadState(room),
     };
     entryCache.set(room, entry);
@@ -46,7 +53,7 @@ export function useDms(): DmEntry[] {
           const at = a.room.lastActivity ?? 0;
           const bt = b.room.lastActivity ?? 0;
           if (at !== bt) return bt - at;
-          return a.partnerName.localeCompare(b.partnerName);
+          return a.name.localeCompare(b.name);
         }),
     [rooms]
   );

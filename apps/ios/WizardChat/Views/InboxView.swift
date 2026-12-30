@@ -152,7 +152,7 @@ struct InboxView: View {
     /// The room's avatar with the same type badge the room list shows
     private func avatar(_ room: RoomSummary) -> some View {
         AvatarView(name: room.displayName, url: room.avatarUrl, id: room.avatarId, size: WZ.SizeAvatar.md,
-                   cornerRadius: room.isSpace ? WZ.Radius.md : nil, initial: !room.isDirect)
+                   cornerRadius: room.isSpace ? WZ.Radius.md : nil, initial: !room.showsPerson)
             .typeBadge(room.isDirect ? nil : room.isSpace ? "stack" : room.isVoice ? "speaker-high" : "hash-straight",
                        room.isVoice ? .regular : .bold)
     }

@@ -2485,6 +2485,8 @@ public struct RoomSoundPacks: Codable, Hashable, Sendable {
 public struct RoomSummary: Codable, Hashable, Sendable {
     public var id: String
     public var name: String?
+    /// The name was set for the room, not made from its members
+    public var hasOwnName: Bool
     public var avatarUrl: String?
     public var isDirect: Bool
     public var isInvite: Bool
@@ -2530,9 +2532,10 @@ public struct RoomSummary: Codable, Hashable, Sendable {
     public var isEmpty: Bool
     public var canSendMessages: Bool
 
-    public init(id: String, name: String? = nil, avatarUrl: String? = nil, isDirect: Bool, isInvite: Bool, isFavourite: Bool, unreadMessages: Int, unreadMentions: Int, unreadThreads: Int, unreadNotifications: Int, markedUnread: Bool, isVoice: Bool, isForum: Bool, isLowPriority: Bool, isTombstoned: Bool, isEncrypted: Bool, dmUserId: String? = nil, topic: String? = nil, canonicalAlias: String? = nil, memberCount: Int, notificationMode: NotificationMode? = nil, callParticipants: [String], inCall: Bool, inCallElsewhere: Bool, lastActivity: Int? = nil, latestEventTs: Int? = nil, isSpace: Bool, isKnocked: Bool, dmUserName: String? = nil, dmUserAvatar: String? = nil, lastMessage: LastMessage? = nil, isEmpty: Bool, canSendMessages: Bool) {
+    public init(id: String, name: String? = nil, hasOwnName: Bool, avatarUrl: String? = nil, isDirect: Bool, isInvite: Bool, isFavourite: Bool, unreadMessages: Int, unreadMentions: Int, unreadThreads: Int, unreadNotifications: Int, markedUnread: Bool, isVoice: Bool, isForum: Bool, isLowPriority: Bool, isTombstoned: Bool, isEncrypted: Bool, dmUserId: String? = nil, topic: String? = nil, canonicalAlias: String? = nil, memberCount: Int, notificationMode: NotificationMode? = nil, callParticipants: [String], inCall: Bool, inCallElsewhere: Bool, lastActivity: Int? = nil, latestEventTs: Int? = nil, isSpace: Bool, isKnocked: Bool, dmUserName: String? = nil, dmUserAvatar: String? = nil, lastMessage: LastMessage? = nil, isEmpty: Bool, canSendMessages: Bool) {
         self.id = id
         self.name = name
+        self.hasOwnName = hasOwnName
         self.avatarUrl = avatarUrl
         self.isDirect = isDirect
         self.isInvite = isInvite
@@ -4037,6 +4040,16 @@ public final class WizardClient: Remote, @unchecked Sendable {
     /// Opens or creates the direct chat with a user; resolves to the room ID.
     public func startDm(userId: String) async throws -> String {
         try await call("WizardClient.startDm", [.value(userId)])
+    }
+
+    /// Lists a room as the direct chat with `user_id`, or with its only other member.
+    public func convertToDm(roomId: String, userId: String? = nil) async throws {
+        _ = try await call("WizardClient.convertToDm", [.value(roomId), .value(userId)]) as Empty
+    }
+
+    /// Lists a direct chat as a normal room again.
+    public func convertToRoom(roomId: String) async throws {
+        _ = try await call("WizardClient.convertToRoom", [.value(roomId)]) as Empty
     }
 
     public func invite(roomId: String, userId: String) async throws {

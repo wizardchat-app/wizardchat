@@ -345,7 +345,7 @@ struct GlobalSearchResults: View {
     private func remember() { RecentSearches.add(query, for: session.userId) }
 
     private func roomRow(_ room: RoomSummary) -> some View {
-        row(name: room.displayName, avatarUrl: room.avatarUrl, id: room.avatarId, isSpace: false, initial: !room.isDirect,
+        row(name: room.displayName, avatarUrl: room.avatarUrl, id: room.avatarId, isSpace: false, initial: !room.showsPerson,
             icon: room.isDirect ? "ph-user-regular" : room.isVoice ? "ph-speaker-high-regular" : "ph-hash-straight-regular")
     }
 

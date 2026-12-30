@@ -26,7 +26,7 @@ import { Dialog } from '@/app/components/Dialog/Dialog';
 import { KeyCaps } from '@/app/components/KeyCaps';
 import { EmptyState } from '@/app/components/EmptyState';
 import * as css from './RoomSwitcher.css';
-import { HighlightedText, useRoomEntries, type RoomEntry } from './roomEntries';
+import { entryMatches, HighlightedText, useRoomEntries, type RoomEntry } from './roomEntries';
 import { useKeyboardHints } from '@/app/hooks/useKeyboardHints';
 
 function pickerEligible(
@@ -194,7 +194,7 @@ export function RoomSwitcher() {
 
   const displayed = useMemo(() => {
     const matchesScope = (e: RoomEntry) => scope === null || e.kind === scope;
-    const matchesText = (e: RoomEntry) => !searchText || e.name.toLowerCase().includes(searchText);
+    const matchesText = (e: RoomEntry) => !searchText || entryMatches(e, searchText);
     const byActivity = (a: RoomEntry, b: RoomEntry) =>
       b.mentions - a.mentions ||
       Number(b.unread) - Number(a.unread) ||

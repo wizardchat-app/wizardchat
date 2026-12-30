@@ -78,6 +78,7 @@ import org.wizardchat.android.ui.WizardTextField
 import org.wizardchat.android.ui.avatarId
 import org.wizardchat.android.ui.followBlockCapture
 import org.wizardchat.android.ui.followReducedMotion
+import org.wizardchat.android.ui.showsPerson
 import org.wizardchat.android.ui.theme.WizardThemeRoot
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
@@ -315,7 +316,7 @@ private fun ShareScreen(
                                 .padding(start = WZ.Space.space5, end = WZ.Space.space2, top = WZ.Space.space2, bottom = WZ.Space.space2),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Avatar(room.displayName, room.avatarUrl, WZ.SizeAvatar.sm, initial = !room.isDirect, id = room.avatarId)
+                            Avatar(room.displayName, room.avatarUrl, WZ.SizeAvatar.sm, initial = !room.showsPerson, id = room.avatarId)
                             Spacer(Modifier.width(WZ.Space.space5))
                             Text(
                                 room.displayName,

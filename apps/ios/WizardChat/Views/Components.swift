@@ -79,7 +79,9 @@ struct AvatarView: View {
 }
 
 extension RoomSummary {
-    var avatarId: String { isDirect ? dmUserId ?? id : id }
+    /// A DM with a name of its own looks like a room
+    var showsPerson: Bool { isDirect && !hasOwnName }
+    var avatarId: String { showsPerson ? dmUserId ?? id : id }
 }
 
 extension WizardTheme {
