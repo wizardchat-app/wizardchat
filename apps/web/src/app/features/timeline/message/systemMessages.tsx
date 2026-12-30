@@ -16,7 +16,7 @@ interface SystemMessageProps {
 
 function useProfileOpener(userId: string, roomId: string | null | undefined) {
   const setProfile = useSetAtom(userProfileAtom);
-  return (e: React.MouseEvent) => {
+  return (e: React.SyntheticEvent) => {
     e.stopPropagation();
     const rect = e.currentTarget.getBoundingClientRect();
     setProfile({
@@ -44,9 +44,21 @@ export function ProfileNameLink({
 }) {
   const openProfile = useProfileOpener(userId, roomId);
   const link = (
-    <button type="button" className={css.systemMsgName} onClick={openProfile}>
+    // Not a button element: its text can't wrap along with the sentence
+    <span
+      role="button"
+      tabIndex={0}
+      className={css.systemMsgName}
+      onClick={openProfile}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          openProfile(e);
+        }
+      }}
+    >
       {children}
-    </button>
+    </span>
   );
 
   if (!showAvatar || !client) return link;

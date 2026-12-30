@@ -1747,19 +1747,20 @@ export const memberSummaryToggle = style({
 export const callLine = style({
   display: 'flex',
   alignItems: 'center',
-  gap: '12px',
-  paddingBlock: `${chatSpace(6)} ${chatSpace(4)}`,
-  paddingInline: `16px ${rowPadEnd}`,
+  gap: '6px',
+  paddingBlock: '4px',
+  paddingInline: `${TEXT_COLUMN_START} ${rowPadEnd}`,
   color: vars.color.textMuted,
-  fontSize: chatSize(0.95),
-  lineHeight: 1.375,
+  fontSize: chatSize(0.82),
+  fontStyle: 'italic',
+  lineHeight: 1.5,
+  userSelect: 'none',
 });
 
 export const callLineIcon = style({
-  flexShrink: 0,
-  width: '36px',
-  display: 'flex',
-  justifyContent: 'center',
+  display: 'inline-flex',
+  verticalAlign: 'middle',
+  marginInlineEnd: '6px',
   color: vars.color.success,
 });
 
@@ -1768,17 +1769,6 @@ export const callLineIconMissed = style([callLineIcon, { color: vars.color.error
 export const callLineText = style({
   minWidth: 0,
   wordBreak: 'break-word',
-});
-
-export const callLineName = style({
-  font: 'inherit',
-  fontWeight: 600,
-  color: vars.color.textPrimary,
-  background: 'none',
-  border: 'none',
-  padding: 0,
-  cursor: 'pointer',
-  ':hover': { textDecoration: 'underline' },
 });
 
 export const callLineTime = style({
@@ -1791,6 +1781,7 @@ export const callLineTime = style({
 
 export const callLineJoin = style({
   padding: '3px 12px',
+  marginInlineStart: '6px',
   borderRadius: vars.radius.sm,
   border: 'none',
   backgroundColor: vars.color.success,

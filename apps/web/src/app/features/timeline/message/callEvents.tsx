@@ -1,4 +1,4 @@
-import { useAtomValue, useSetAtom } from 'jotai';
+import { useAtomValue } from 'jotai';
 import { Trans, useTranslation } from 'react-i18next';
 import { useTimeFormat } from '@/app/hooks/useTimeFormat';
 import type { TFunction } from 'i18next';
@@ -6,9 +6,8 @@ import { PhoneIcon, PhoneXIcon, VideoCameraIcon } from '@phosphor-icons/react';
 import type { CallHistoryView, WizardClient as MatrixClient } from '@wizardchat/core';
 import { useRoom } from '@/app/data';
 import { callActionsAtom, callUiAtom } from '@/app/store/atoms/call';
-import { userProfileAtom } from '@/app/store/atoms';
-import { useUsernameColor } from '@/app/hooks/useUsernameColor';
 import { useLoadedMembers } from './members';
+import { ProfileNameLink } from './systemMessages';
 import { formatUserId } from '@/util/matrix';
 import * as css from '../Timeline.css';
 
@@ -60,8 +59,6 @@ export function CallHistoryDisplay({ call, client, roomId }: CallHistoryProps) {
   const callUi = useAtomValue(callUiAtom);
   const callActions = useAtomValue(callActionsAtom);
   const members = useLoadedMembers(roomId);
-  const colorFor = useUsernameColor(roomId);
-  const setProfile = useSetAtom(userProfileAtom);
 
   const isOngoing = call.outcome === 'ongoing';
   const answered = isOngoing || call.outcome === 'ended';
@@ -74,44 +71,25 @@ export function CallHistoryDisplay({ call, client, roomId }: CallHistoryProps) {
 
   return (
     <div className={css.callLine}>
-      <span
-        className={answered ? css.callLineIcon : css.callLineIconMissed}
-        role="img"
-        aria-label={t(call.video ? 'timeline.videoCall' : 'timeline.voiceCall')}
-      >
-        {!answered ? (
-          <PhoneXIcon size={20} weight="fill" />
-        ) : call.video ? (
-          <VideoCameraIcon size={20} weight="fill" />
-        ) : (
-          <PhoneIcon size={20} weight="fill" />
-        )}
-      </span>
       <span className={css.callLineText}>
+        <span
+          className={answered ? css.callLineIcon : css.callLineIconMissed}
+          role="img"
+          aria-label={t(call.video ? 'timeline.videoCall' : 'timeline.voiceCall')}
+        >
+          {!answered ? (
+            <PhoneXIcon size={16} weight="fill" />
+          ) : call.video ? (
+            <VideoCameraIcon size={16} weight="fill" />
+          ) : (
+            <PhoneIcon size={16} weight="fill" />
+          )}
+        </span>
         <Trans
           i18nKey={key}
           values={{ name, duration }}
           components={{
-            name: (
-              <button
-                type="button"
-                className={css.callLineName}
-                style={{ color: colorFor(call.startedBy) }}
-                onClick={(e) => {
-                  const rect = e.currentTarget.getBoundingClientRect();
-                  setProfile({
-                    userId: call.startedBy,
-                    roomId,
-                    anchorRect: {
-                      top: rect.top,
-                      left: rect.left,
-                      width: rect.width,
-                      height: rect.height,
-                    },
-                  });
-                }}
-              />
-            ),
+            name: <ProfileNameLink userId={call.startedBy} roomId={roomId} />,
           }}
         />{' '}
         <span className={css.callLineTime}>{timeFormat.time(call.startedAt)}</span>

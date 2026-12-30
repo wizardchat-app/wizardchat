@@ -201,7 +201,6 @@ import org.wizardchat.android.ui.showsPerson
 import org.wizardchat.android.ui.theme.LocalRoomRoles
 import org.wizardchat.android.ui.theme.LocalTheme
 import org.wizardchat.android.ui.theme.SenderName
-import org.wizardchat.android.ui.theme.appendRoleDot
 import org.wizardchat.android.ui.theme.appendSender
 import org.wizardchat.android.ui.theme.rememberRoomRoles
 import org.wizardchat.android.ui.theme.roleInlineContent
@@ -1392,40 +1391,48 @@ private fun CallRow(call: CallHistoryView, roomId: String, joinCall: (() -> Unit
         }
         CallOutcome.unanswered -> if (mine) tr("call.event.unansweredYours") else tr("call.event.unansweredOther", name)
     }.replace(Regex("</?name>"), "")
-    val starter = senderStyle(call.startedBy)
     val text = buildAnnotatedString {
+        appendInlineContent("icon", " ")
+        append("  ")
         val start = if (mine) -1 else line.indexOf(name)
         if (start < 0) {
             append(line)
         } else {
             append(line.substring(0, start))
-            appendRoleDot(starter)
             val link = LinkAnnotation.Clickable(
                 "profile",
-                TextLinkStyles(SpanStyle(color = starter.color, fontWeight = FontWeight.SemiBold)),
+                TextLinkStyles(SpanStyle(color = theme.textMuted, textDecoration = TextDecoration.None)),
             ) { openProfile(call.startedBy) }
             withLink(link) { append(name) }
             append(line.substring(start + name.length))
         }
         withStyle(SpanStyle(fontSize = WZ.FontSize.xs.value.sp)) {
             append("  ")
-            append(Formats.time(Instant.ofEpochMilli(call.startedAt)))
+            append(Formats.time(Instant.ofEpochMilli(call.startedAt)).replace(' ', '\u00A0'))
         }
     }
+    val iconSize = with(LocalDensity.current) { WZ.SizeIcon.sm.toSp() }
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space3),
-        horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
+        Modifier.fillMaxWidth().padding(start = timelineTextStart(), end = WZ.Space.space6, top = WZ.Space.space1, bottom = WZ.Space.space1),
+        horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.width(WZ.SizeAvatar.md), contentAlignment = Alignment.Center) {
-            PhIcon(
-                if (!answered) "phone-x" else if (call.video) "video-camera" else "phone",
-                if (answered) PhWeight.fill else PhWeight.regular,
-                size = WZ.SizeIcon.md,
-                tint = if (answered) theme.success else theme.danger,
-            )
-        }
-        Text(text, Modifier.weight(1f), style = wizardFont(WZ.FontSize.md), color = theme.textMuted, inlineContent = roleInlineContent(listOf(starter)))
+        Text(
+            text,
+            Modifier.weight(1f),
+            style = wizardFont(WZ.FontSize.sm),
+            color = theme.textMuted,
+            inlineContent = mapOf(
+                "icon" to InlineTextContent(Placeholder(iconSize, iconSize, PlaceholderVerticalAlign.TextCenter)) {
+                    PhIcon(
+                        if (!answered) "phone-x" else if (call.video) "video-camera" else "phone",
+                        if (answered) PhWeight.fill else PhWeight.regular,
+                        size = WZ.SizeIcon.sm,
+                        tint = if (answered) theme.success else theme.danger,
+                    )
+                },
+            ),
+        )
         if (call.outcome == CallOutcome.ongoing && joinCall != null) {
             Text(
                 tr("common.join"),

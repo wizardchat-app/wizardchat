@@ -1308,7 +1308,8 @@ private struct TimelineRow: View {
         case .call(let call):
             CallTile(call: call, roomId: actions.roomId, openProfile: actions.openProfile)
                 .frame(maxWidth: .infinity)
-                .padding(.horizontal, WZ.Space.space6)
+                .padding(.leading, InlineAvatarText.leadingInset)
+                .padding(.trailing, WZ.Space.space6)
                 .padding(.vertical, WZ.Space.space1)
         default:
             MessageRow(entry: entry, actions: actions, isPrivateRoom: isPrivateRoom)

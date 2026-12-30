@@ -7,10 +7,8 @@ struct CallTile: View {
     let roomId: String
     var openProfile: (String) -> Void = { _ in }
 
-    @EnvironmentObject private var prefs: AppPreferences
     @EnvironmentObject private var calls: CallManager
     @EnvironmentObject private var session: MatrixSession
-    @EnvironmentObject private var roles: RoleStore
     @Environment(\.theme) private var theme
     @State private var starterName: String?
 
@@ -59,35 +57,26 @@ struct CallTile: View {
         return L10n.format("call.event.hours", hours)
     }
 
-    private var starterStyle: NameStyle {
-        theme.nameStyle(roles.role(of: call.startedBy, in: roomId), mode: prefs.roleColors, userId: call.startedBy)
-    }
-
     private var text: AttributedString {
         var text = AttributedString(line)
         text.foregroundColor = theme.textMuted
-        if call.startedBy != session.userId {
-            text = withNameStyles(text, [(name, starterStyle)], size: WZ.FontSize.md) { name in
-                name.font = .wizard(WZ.FontSize.md, .semibold)
-                name.link = URL(string: "wizardchat-profile:open")
-            }
+        if call.startedBy != session.userId, let range = text.range(of: name) {
+            text[range].link = URL(string: "wizardchat-profile:open")
         }
         let start = Date(timeIntervalSince1970: TimeInterval(call.startedAt) / 1000)
-        var time = AttributedString("  " + start.timeText(timeFormat))
+        var time = AttributedString("  " + start.timeText(timeFormat).replacingOccurrences(of: " ", with: "\u{00A0}"))
         time.font = .wizard(WZ.FontSize.xs)
         time.foregroundColor = theme.textMuted
         return text + time
     }
 
     var body: some View {
-        HStack(alignment: .center, spacing: WZ.Space.space5) {
-            Image(icon)
-                .font(.system(size: WZ.SizeIcon.md, weight: .semibold))
-                .foregroundStyle(answered ? theme.success : theme.danger)
-                .frame(width: WZ.SizeAvatar.md)
-            Text(text)
-                .font(.wizard(WZ.FontSize.md))
-                .tint(starterStyle.color)
+        HStack(alignment: .center, spacing: WZ.Space.space3) {
+            (Text(Image(decorative: icon))
+                .font(.system(size: WZ.SizeIcon.sm, weight: .semibold))
+                .foregroundStyle(answered ? theme.success : theme.danger) + Text(verbatim: "  ") + Text(text))
+                .font(.wizard(WZ.FontSize.sm))
+                .tint(theme.textMuted)
                 .environment(\.openURL, OpenURLAction { _ in
                     openProfile(call.startedBy)
                     return .handled
