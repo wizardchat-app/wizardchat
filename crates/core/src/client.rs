@@ -86,6 +86,7 @@ pub struct WizardClient {
     client: Client,
     restored: bool,
     extra_tab: bool,
+    single_room: bool,
     /// The newest tokens another instance on the same store refreshed (another browser tab)
     shared_tokens: Arc<Mutex<Option<SessionTokens>>>,
     #[cfg(not(target_arch = "wasm32"))]
@@ -193,6 +194,7 @@ impl WizardClient {
             client,
             restored: false,
             extra_tab: false,
+            single_room: false,
             shared_tokens: Arc::new(Mutex::new(None)),
             #[cfg(not(target_arch = "wasm32"))]
             token_file: None,
@@ -301,6 +303,7 @@ impl WizardClient {
         Ok(Self {
             restored: true,
             extra_tab: store.extra_tab,
+            single_room: store.push_room.is_some(),
             shared_tokens,
             #[cfg(not(target_arch = "wasm32"))]
             token_file,
@@ -487,6 +490,11 @@ impl WizardClient {
                 .with_room_list_conn_id(format!("{:.15}", TransactionId::new().as_str()));
         }
         let service = Arc::new(builder.build().await?);
+        // SDK workaround (0.21): the sync position is stored with the encryption keys, so it
+        // outlives a lost room store and the server would only send what changed since
+        if self.restored && !self.extra_tab && !self.single_room && self.client.rooms().is_empty() {
+            service.expire_sessions().await;
+        }
         let mut sync = self.sync.lock().unwrap();
         Ok(sync.get_or_insert(service).clone())
     }
