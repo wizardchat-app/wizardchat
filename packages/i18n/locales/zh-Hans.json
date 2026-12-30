@@ -816,7 +816,8 @@
       "notInvited": "未能被邀请的成员：{{number}}",
       "settingsMissing": "有些设置无法复制。",
       "upgraded": "这个空间已经升级了。"
-    }
+    },
+    "path": "路径"
   },
   "composer": {
     "typeMessage": "输入你的消息......",
@@ -920,7 +921,8 @@
       "choose": "选择在此房间中要发送的身份",
       "followDefault": "默认（{{name}}）",
       "yourself": "你自己"
-    }
+    },
+    "noPermission": "你无法在这个房间里发消息。"
   },
   "timeline": {
     "copyText": "复制文本",
@@ -1425,7 +1427,9 @@
     "removeOversized": "删除超过 {{limit}} 上传限制以发送的文件",
     "captionPlaceholder": "添加说明文字...（可选）",
     "captionLabel": "说明",
-    "fileTooLarge": "超出服务器限制（最大{{limit}}）"
+    "fileTooLarge": "超出服务器限制（最大{{limit}}）",
+    "sendAsGallery": "作为一个画廊发送",
+    "sendAsGalleryNote": "有些应用只显示说明文字，不显示照片和视频。"
   },
   "imageCrop": {
     "title": "编辑图片",
@@ -1616,7 +1620,8 @@
       "previewRoomLab": "魔药实验室",
       "previewRoomLabMessage": "妮缪：谁拿走了龙鳞？",
       "showCallUsers": "在通话中显示对方",
-      "showCallUsersNote": "他们的头像会出现在底部的通话面板中。"
+      "showCallUsersNote": "他们的头像会出现在底部的通话面板中。",
+      "openLastChat": "启动时打开最后聊天"
     },
     "accessibility": {
       "title": "可访问性",
