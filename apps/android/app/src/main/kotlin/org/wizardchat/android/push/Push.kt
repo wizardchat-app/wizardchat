@@ -66,7 +66,8 @@ object Push {
         val userId = stored.session.userId
         val current = "$pushkey|$gateway|$RULES_VERSION"
         val previous = registered.getString(userId, null)
-        if (previous == current) return
+        // The server can drop a pusher, so the open account's is renewed at every start
+        if (previous == current && WizardApplication.instance.session.userId != userId) return
         try {
             val client = SessionClients.restore(stored)
             client.setPusher(
