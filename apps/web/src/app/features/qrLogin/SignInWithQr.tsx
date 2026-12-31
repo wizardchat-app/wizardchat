@@ -1,13 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { useSetAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import { QrLoginControl, WizardClient } from '@wizardchat/core';
-import { QrCodeIcon } from '@phosphor-icons/react';
-import { credentialsAtom } from '@/app/store/atoms';
-import { Modal } from '@/app/components/Modal';
 import { Button } from '@/app/components/Button';
 import { Input } from '@/app/components/Input';
 import { Spinner } from '@/app/components/Spinner';
+import { SetupStep } from '@/app/features/setup/SetupPage';
+import type { MatrixCredentials } from '@/client/types';
 import { appInfo, loadCore } from '@/client/initMatrix';
 import { toCredentials } from '@/client/accounts';
 import { activeAccount, deleteStore, newStoreConfig } from '@/core/storage';
@@ -25,17 +23,16 @@ type Phase =
   | { kind: 'finishing' }
   | { kind: 'error'; messageKey: string };
 
-export function SignInWithQrModal({
+export function SignInWithQr({
   serverUrl,
-  onClose,
+  onBack,
   onSuccess,
 }: {
   serverUrl: string;
-  onClose: () => void;
-  onSuccess: () => void;
+  onBack: () => void;
+  onSuccess: (credentials: MatrixCredentials) => void;
 }) {
   const { t } = useTranslation();
-  const setCredentials = useSetAtom(credentialsAtom);
   const [phase, setPhase] = useState<Phase>({ kind: 'starting' });
   const onSuccessRef = useRef(onSuccess);
   onSuccessRef.current = onSuccess;
@@ -95,8 +92,7 @@ export function SignInWithQrModal({
       setPhase({ kind: 'finishing' });
       rememberSignIn(client.session(), store);
       client.free();
-      setCredentials(toCredentials(activeAccount()!));
-      onSuccessRef.current();
+      onSuccessRef.current(toCredentials(activeAccount()!));
     })().catch(async (err: unknown) => {
       console.error('[qrLogin]', err);
       await deleteStore(store);
@@ -106,7 +102,7 @@ export function SignInWithQrModal({
       aborted = true;
       void control.cancel().catch(() => {});
     };
-  }, [serverUrl, setCredentials]);
+  }, [serverUrl]);
 
   const sendCheckCode = async () => {
     const control = controlRef.current;
@@ -157,8 +153,10 @@ export function SignInWithQrModal({
               }}
               error={codeError ? t('auth.qr.codeMismatch') : undefined}
               aria-label={t('auth.qr.enterCode')}
-              data-dialog-autofocus
             />
+            <Button size="lg" disabled={enteredCode.length !== 2} onClick={sendCheckCode}>
+              {t('common.continue')}
+            </Button>
           </>
         );
       case 'showCheckCode':
@@ -193,30 +191,8 @@ export function SignInWithQrModal({
   };
 
   return (
-    <Modal
-      open
-      onClose={onClose}
-      size="sm"
-      title={t('auth.qr.signInTitle')}
-      titleIcon={<QrCodeIcon size={20} />}
-      footer={
-        phase.kind === 'enterCheckCode' ? (
-          <>
-            <Button variant="secondary" onClick={onClose}>
-              {t('common.cancel')}
-            </Button>
-            <Button variant="primary" disabled={enteredCode.length !== 2} onClick={sendCheckCode}>
-              {t('common.continue')}
-            </Button>
-          </>
-        ) : (
-          <Button variant="secondary" onClick={onClose}>
-            {phase.kind === 'error' ? t('common.close') : t('common.cancel')}
-          </Button>
-        )
-      }
-    >
+    <SetupStep title={t('auth.qr.signInTitle')} onBack={onBack}>
       <div className={css.body}>{renderBody()}</div>
-    </Modal>
+    </SetupStep>
   );
 }

@@ -8,7 +8,8 @@ import {
   saveAccount,
 } from './storage';
 import { STORAGE_KEY_OIDC_CLIENT_ID_PREFIX } from '@/const/storageKeys';
-import { isDesktop, signInInBrowser } from '@/bridge/desktop';
+import { isDesktop, signInInBrowser, type SignInPage } from '@/bridge/desktop';
+import { writeSetupStage } from './setupStage';
 
 let ready: Promise<unknown> | null = null;
 
@@ -80,6 +81,7 @@ export function rememberSignIn(session: Session, store: ReturnType<typeof newSto
       account.session.userId === session.userId && account.store.location !== store.location
   );
   saveAccount({ session, store });
+  writeSetupStage(session.userId, 'start');
   if (session.oauthClientId) {
     localStorage.setItem(
       `${STORAGE_KEY_OIDC_CLIENT_ID_PREFIX}${session.homeserverUrl}`,
@@ -164,9 +166,10 @@ function waitForCallback(popup: Window): Promise<string> {
  */
 export async function signInWithPopup(
   popup: Window | null,
-  start: (store: ReturnType<typeof newStoreConfig>, redirectUri: string) => Promise<PendingLogin>
+  start: (store: ReturnType<typeof newStoreConfig>, redirectUri: string) => Promise<PendingLogin>,
+  page?: SignInPage
 ) {
-  if (isDesktop) return signInWithBrowser(start);
+  if (isDesktop) return signInWithBrowser(start, page);
   if (!popup) throw Object.assign(new Error('popup blocked'), { code: 'popupBlocked' });
   await loadCore();
   const store = newStoreConfig();
@@ -187,14 +190,16 @@ export async function signInWithPopup(
 }
 
 async function signInWithBrowser(
-  start: (store: ReturnType<typeof newStoreConfig>, redirectUri: string) => Promise<PendingLogin>
+  start: (store: ReturnType<typeof newStoreConfig>, redirectUri: string) => Promise<PendingLogin>,
+  page?: SignInPage
 ) {
   const store = newStoreConfig();
   let pending: PendingLogin | null = null;
   try {
     const client = await signInInBrowser(
       async (redirectUri) => (pending = await start(store, redirectUri)),
-      (callback) => pending!.finish(callback, DEVICE_NAME)
+      (callback) => pending!.finish(callback, DEVICE_NAME),
+      page
     );
     pending = null;
     remember(client, store);

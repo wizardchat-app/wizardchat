@@ -563,7 +563,7 @@ struct VerificationBanner: View {
                     .font(.system(size: WZ.SizeIcon.lg))
                     .foregroundStyle(theme.danger)
                 VStack(alignment: .leading, spacing: WZ.Space.space1) {
-                    Text(String(localized: "verification.session.title"))
+                    Text(String(localized: "verification.thisDevice.title"))
                         .font(.wizard(WZ.FontSize.md, .semibold))
                         .foregroundStyle(theme.textPrimary)
                     Text(String(localized: "verification.unlockHint"))

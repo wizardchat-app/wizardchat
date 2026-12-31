@@ -40,6 +40,7 @@ export function useSessionVerification(client: MatrixClient | null, syncReady: b
       cancelled = true;
       if (retryTimer) clearTimeout(retryTimer);
       subscriptions.forEach((s) => s.cancel());
+      setState({ status: 'checking', hasOtherVerifiedSession: false, hasRecoveryKey: false });
     };
   }, [client, syncReady, setState]);
 }

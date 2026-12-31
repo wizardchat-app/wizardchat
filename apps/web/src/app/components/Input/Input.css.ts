@@ -50,6 +50,8 @@ export const passwordToggle = style({
   transform: 'translateY(-50%)',
 });
 
+export const trailingButton = style([passwordToggle, { display: 'flex' }]);
+
 export const inputWithLeadingIcon = style({
   paddingInlineStart: '32px',
 });

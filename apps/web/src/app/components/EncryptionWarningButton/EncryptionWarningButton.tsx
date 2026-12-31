@@ -14,7 +14,9 @@ export function EncryptionWarningButton() {
   if (status !== 'no-identity' && status !== 'unverified') return null;
 
   const notSetUp = status === 'no-identity';
-  const label = notSetUp ? t('verification.session.setupButton') : t('verification.session.title');
+  const label = notSetUp
+    ? t('verification.thisDevice.setupButton')
+    : t('verification.thisDevice.title');
 
   const handleClick = () => {
     setSettingsPage(notSetUp ? 'encryption' : 'sessions');

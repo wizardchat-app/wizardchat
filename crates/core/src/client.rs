@@ -115,6 +115,7 @@ pub struct WizardClient {
     pub(crate) message_texts: crate::message_search::MessageTexts,
     #[cfg(not(target_arch = "wasm32"))]
     history: Mutex<Option<futures_util::future::AbortHandle>>,
+    key_upload: Mutex<Option<futures_util::future::AbortHandle>>,
 }
 
 impl WizardClient {
@@ -221,6 +222,7 @@ impl WizardClient {
             message_texts: Default::default(),
             #[cfg(not(target_arch = "wasm32"))]
             history: Mutex::default(),
+            key_upload: Mutex::default(),
         }
     }
 
@@ -467,6 +469,10 @@ impl WizardClient {
         let _open = self.stores.open().await;
         let service = self.built_sync_service().await?;
         self.server_threads.start(&self.client);
+        self.key_upload
+            .lock()
+            .unwrap()
+            .get_or_insert_with(|| crate::key_upload::start(&self.client));
         service.start().await;
         #[cfg(not(target_arch = "wasm32"))]
         self.history.lock().unwrap().get_or_insert_with(|| {
@@ -506,6 +512,9 @@ impl WizardClient {
 
     pub async fn stop_sync(&self) {
         self.server_threads.stop();
+        if let Some(upload) = self.key_upload.lock().unwrap().take() {
+            upload.abort();
+        }
         #[cfg(not(target_arch = "wasm32"))]
         {
             if let Some(history) = self.history.lock().unwrap().take() {
@@ -577,6 +586,7 @@ impl WizardClient {
     /// Signs out and invalidates the session on the server. The stores should be deleted after.
     pub async fn logout(&self) -> Result<()> {
         self.stop_sync().await;
+        crate::key_upload::finish(&self.client, LOGOUT_TIMEOUT).await;
         self.client.logout().await?;
         Ok(())
     }

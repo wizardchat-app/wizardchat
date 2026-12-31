@@ -57,9 +57,11 @@ final class MessageNotifier: NSObject, ObservableObject, UNUserNotificationCente
             }
         }
         if let arriving { Task { await catchUp(roomList.client, roomId: arriving.roomId) } }
-        if prefs.notificationBanners || prefs.notificationSounds {
-            Task { _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) }
-        }
+    }
+
+    func askForPermission(_ prefs: AppPreferences) {
+        guard prefs.notificationBanners || prefs.notificationSounds else { return }
+        Task { _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) }
     }
 
     func stop() {

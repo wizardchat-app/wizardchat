@@ -174,15 +174,21 @@ private struct PreviewRoom: Identifiable {
     var isDirect = false
 }
 
-private struct AppLayoutPreview: View {
+struct AppLayoutPreview: View {
+    /// Shows this layout instead of the current settings
+    var layout: SetupLayout?
     @EnvironmentObject private var prefs: AppPreferences
     @EnvironmentObject private var session: MatrixSession
     @Environment(\.theme) private var theme
 
+    private var showsRoomAvatars: Bool { layout?.showRoomAvatars ?? prefs.showRoomAvatars }
+    private var mergesDms: Bool { layout?.mergeHomeAndDms ?? prefs.mergeHomeAndDms }
+    private var navigation: NavigationStyle { layout?.navigation ?? prefs.navigation }
+
     private var rooms: [PreviewRoom] {
         var rooms = [PreviewRoom(id: "!tower", name: "settings.appearance.previewRoomTower",
                                  message: "settings.appearance.previewRoomTowerMessage")]
-        if prefs.mergeHomeAndDms {
+        if mergesDms {
             rooms.append(PreviewRoom(id: "@morgana", name: "settings.appearance.previewRoomMorgana",
                                      message: "settings.appearance.previewRoomMorganaMessage", isDirect: true))
         } else {
@@ -196,7 +202,7 @@ private struct AppLayoutPreview: View {
 
     var body: some View {
         HStack(spacing: WZ.Space.space0) {
-            if prefs.navigation == .sidebar { rail }
+            if navigation == .sidebar { rail }
             VStack(spacing: WZ.Space.space0) {
                 VStack(spacing: WZ.Space.space0) {
                     ForEach(rooms) { row($0) }
@@ -204,13 +210,18 @@ private struct AppLayoutPreview: View {
                 .padding(.horizontal, WZ.Space.space6)
                 .padding(.vertical, WZ.Space.space3)
                 .frame(maxHeight: .infinity, alignment: .top)
-                if prefs.navigation == .tabs { tabBar }
+                if navigation == .tabs {
+                    tabBar
+                } else if layout != nil {
+                    // Setup shows both layouts side by side, at the same height
+                    tabBar.hidden()
+                }
             }
         }
         .fixedSize(horizontal: false, vertical: true)
         .background(theme.bgPrimary)
-        .animation(.snappy, value: prefs.navigation)
-        .animation(.snappy, value: prefs.mergeHomeAndDms)
+        .animation(.snappy, value: navigation)
+        .animation(.snappy, value: mergesDms)
         .animation(.snappy, value: prefs.uiDensity)
         .animation(.snappy, value: prefs.showLastMessage)
     }
@@ -219,7 +230,7 @@ private struct AppLayoutPreview: View {
         let size = prefs.roomAvatarSize
         let name = String(localized: room.name)
         return HStack(spacing: WZ.Space.space5) {
-            if !prefs.showRoomAvatars && !room.isDirect {
+            if !showsRoomAvatars && !room.isDirect {
                 Icon("hash-straight", .bold, size: size * 0.45)
                     .foregroundStyle(theme.textMuted)
                     .frame(width: size, height: size)
@@ -255,7 +266,7 @@ private struct AppLayoutPreview: View {
     private var tabBar: some View {
         HStack(spacing: WZ.Space.space0) {
             tab("house", "nav.home", selected: true)
-            if !prefs.mergeHomeAndDms { tab("chat-circle", "nav.dms") }
+            if !mergesDms { tab("chat-circle", "nav.dms") }
             tab("stack", "room.settings.permissions.groups.spaces")
             AvatarView(name: session.displayName ?? session.userId ?? "", url: session.avatarUrl, id: session.userId,
                        size: WZ.SizeIcon.xl)
@@ -283,7 +294,7 @@ private struct AppLayoutPreview: View {
     private var rail: some View {
         VStack(spacing: WZ.Space.space4) {
             railIcon("house", selected: true)
-            if !prefs.mergeHomeAndDms { railIcon("chat-circle") }
+            if !mergesDms { railIcon("chat-circle") }
             Capsule().fill(theme.border).frame(width: WZ.Space.space9, height: WZ.BorderWidth.thick)
             AvatarView(name: String(localized: "settings.appearance.previewSpaceArcana"), url: nil, id: "!arcana",
                        size: WZ.SizeAvatar.md, cornerRadius: WZ.Radius.lg, initial: true)

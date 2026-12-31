@@ -176,9 +176,7 @@ export function Sessions() {
           passwordAuth(uiaChallenge, password)
         );
         if (outcome.status !== 'done') throw new Error('Additional auth stages required');
-        toastRef.current.success(
-          t('settings.sessions.sessionRemoved', { name: uiaChallenge.displayName })
-        );
+        toastRef.current.success(t('settings.devices.removed', { name: uiaChallenge.displayName }));
         setUiaChallenge(null);
         setActionLoading(null);
         await loadDevicesRef.current();
@@ -197,15 +195,13 @@ export function Sessions() {
       const outcome = await tryDeleteDevice(uiaChallenge.deviceId, auth);
       if (outcome.status !== 'done') throw new Error('Additional auth stages required');
 
-      toastRef.current.success(
-        t('settings.sessions.sessionRemoved', { name: uiaChallenge.displayName })
-      );
+      toastRef.current.success(t('settings.devices.removed', { name: uiaChallenge.displayName }));
       setUiaChallenge(null);
       setActionLoading(null);
       await loadDevicesRef.current();
     } catch (err) {
       const message = isSsoCancelled(err)
-        ? t('settings.sessions.ssoCancelled')
+        ? t('settings.devices.ssoCancelled')
         : t('common.error', { error: getErrorMessage(err) });
       toastRef.current.error(message);
     } finally {
@@ -223,7 +219,7 @@ export function Sessions() {
       if (!client) return;
       if (managementUrl) {
         window.open(managementUrl, '_blank', 'noopener,noreferrer');
-        toastRef.current.info(t('settings.sessions.accountManagementOpened'));
+        toastRef.current.info(t('settings.devices.accountManagementOpened'));
         return;
       }
       try {
@@ -239,7 +235,7 @@ export function Sessions() {
       } catch {
         // fall through to error toast
       }
-      toastRef.current.error(t('settings.sessions.sessionNotSupported'));
+      toastRef.current.error(t('settings.devices.removeNotSupported'));
     },
     [client, tryDeleteDevice, t]
   );
@@ -248,8 +244,8 @@ export function Sessions() {
     async (deviceId: string, displayName: string) => {
       if (!client) return;
       const ok = await confirm(
-        t('settings.sessions.removeSession'),
-        t('settings.sessions.removeSessionConfirm', { name: displayName }),
+        t('settings.devices.remove'),
+        t('settings.devices.removeConfirm', { name: displayName }),
         true
       );
       if (!ok) return;
@@ -266,7 +262,7 @@ export function Sessions() {
       try {
         const outcome = await tryDeleteDevice(deviceId);
         if (outcome.status === 'done') {
-          toastRef.current.success(t('settings.sessions.sessionRemoved', { name: displayName }));
+          toastRef.current.success(t('settings.devices.removed', { name: displayName }));
           await loadDevicesRef.current();
           setActionLoading(null);
           return;
@@ -325,7 +321,7 @@ export function Sessions() {
 
   return (
     <div>
-      <h2 className={layoutCss.panelTitle}>{t('settings.sessions.title')}</h2>
+      <h2 className={layoutCss.panelTitle}>{t('settings.devices.title')}</h2>
       {linkingDevice && client && (
         <LinkDeviceModal
           client={client}
@@ -359,8 +355,8 @@ export function Sessions() {
                       <div className={css.verifyFooter}>
                         <p className={css.verifyHint}>
                           {canVerify
-                            ? t('settings.sessions.verifyThisSession')
-                            : t('verification.session.noWayToVerify')}
+                            ? t('settings.devices.confirmThisDevice')
+                            : t('verification.thisDevice.noWayToConfirm')}
                         </p>
                         <div className={css.verifyActions}>
                           {hasOtherVerifiedSession && (
@@ -372,7 +368,7 @@ export function Sessions() {
                               onClick={verifyWithOtherDevice}
                             >
                               <DevicesIcon size={16} />
-                              {t('verification.session.useOtherDevice')}
+                              {t('verification.thisDevice.useOtherDevice')}
                             </Button>
                           )}
                           {hasRecoveryKey && (
@@ -387,7 +383,7 @@ export function Sessions() {
                               }}
                             >
                               <KeyIcon size={16} />
-                              {t('verification.session.useRecoveryKey')}
+                              {t('verification.thisDevice.useRecoveryKey')}
                             </Button>
                           )}
                           {!canVerify && (
@@ -413,14 +409,14 @@ export function Sessions() {
                   ]}
                 />
               ) : (
-                <EmptyState>{t('settings.sessions.noSessionsFound')}</EmptyState>
+                <EmptyState>{t('settings.devices.noneFound')}</EmptyState>
               )}
             </div>
 
             <div className={layoutCss.section}>
               <div className={css.devicesHeader}>
                 <h3 className={css.devicesTitle}>
-                  {t('settings.sessions.otherDevices')}
+                  {t('settings.devices.otherDevices')}
                   {!loading && <span className={css.devicesCount}>{otherDevices.length}</span>}
                 </h3>
                 {!uiaChallenge && (
@@ -460,7 +456,7 @@ export function Sessions() {
                   <Spinner size="sm" />
                 </div>
               ) : otherDevices.length === 0 ? (
-                <EmptyState>{t('settings.sessions.noSessionsFound')}</EmptyState>
+                <EmptyState>{t('settings.devices.noneFound')}</EmptyState>
               ) : (
                 <div className={css.deviceList}>
                   {otherDevices.map((d) => (

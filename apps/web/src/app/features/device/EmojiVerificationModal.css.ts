@@ -6,6 +6,8 @@ export const emojiGrid = style({
   flexWrap: 'wrap',
   gap: '12px',
   justifyContent: 'center',
+  maxWidth: '292px',
+  margin: '0 auto',
   padding: '8px 0',
 });
 

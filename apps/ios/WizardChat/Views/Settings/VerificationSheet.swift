@@ -100,9 +100,9 @@ final class VerificationModel: ObservableObject, Identifiable {
         case .sasStarted, .confirmed: step = .waitingForEmojis
         case .emojis(let sas): step = .compare(sas.emojis)
         case .done: step = .done
-        case .cancelled(let cancelled):
+        case .cancelled:
             if case .done = step { return }
-            step = cancelled.reason.isEmpty ? .cancelled : .failed(cancelled.reason)
+            step = .cancelled
         }
     }
 
@@ -134,11 +134,12 @@ struct VerificationSheet: View {
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var model: VerificationModel
+    @State private var fitHeight: CGFloat?
 
     private var title: String {
-        if case .ownDevice = model.start { return String(localized: "settings.encryption.verifyWithDevice") }
+        if case .ownDevice = model.start { return String(localized: "settings.encryption.confirmWithDevice") }
         if model.otherUser != nil { return String(localized: "verification.verifyUser") }
-        return String(localized: "verification.verifyDevice")
+        return String(localized: "verification.confirmDevice")
     }
 
     var body: some View {
@@ -186,18 +187,7 @@ struct VerificationSheet: View {
                          ?? String(localized: "verification.compareEmojis"))
                         .foregroundStyle(theme.textMuted)
                         .multilineTextAlignment(.center)
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .top), count: 4), spacing: WZ.Space.space6) {
-                        ForEach(Array(emojis.enumerated()), id: \.offset) { _, emoji in
-                            VStack(spacing: WZ.Space.space2) {
-                                Text(emoji.symbol).font(.system(size: WZ.SizeIcon.xxl))
-                                Text(emoji.description)
-                                    .font(.wizard(WZ.FontSize.xs))
-                                    .foregroundStyle(theme.textMuted)
-                                    .multilineTextAlignment(.center)
-                                    .lineLimit(2)
-                            }
-                        }
-                    }
+                    VerificationEmojiGrid(emojis: emojis)
                     VStack(spacing: WZ.Space.space4) {
                         Button(String(localized: "verification.theyMatch")) { Task { await model.confirm(true) } }
                             .buttonStyle(PrimaryButtonStyle())
@@ -208,8 +198,8 @@ struct VerificationSheet: View {
                     Image("ph-shield-check-regular").font(.system(size: WZ.SizeIcon.xxl)).foregroundStyle(theme.success)
                     Text(String(localized: "verification.complete")).font(.wizard(WZ.FontSize.lg, .bold))
                         .multilineTextAlignment(.center)
-                    Text(model.otherUser.map { L10n.format("verification.deviceVerified", $0) }
-                         ?? String(localized: "verification.deviceVerifiedOther"))
+                    Text(model.otherUser.map { L10n.format("verification.userVerified", $0) }
+                         ?? String(localized: "verification.deviceConfirmed"))
                         .foregroundStyle(theme.textMuted)
                         .multilineTextAlignment(.center)
                     Button(String(localized: "common.done")) { dismiss() }.buttonStyle(PrimaryButtonStyle())
@@ -232,23 +222,39 @@ struct VerificationSheet: View {
             .foregroundStyle(theme.textPrimary)
             .padding(.horizontal, WZ.Space.space7)
             .padding(.bottom, WZ.Space.space7)
-            .padding(.top, WZ.Space.space4)
+            .padding(.top, isOver ? WZ.Space.space9 : WZ.Space.space4)
             .frame(maxWidth: .infinity)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                // The detent adds the bottom safe area itself
+                (geometry.contentSize.height + geometry.contentInsets.top).rounded(.up)
+            } action: { _, height in
+                if height > 0 { fitHeight = height }
             }
             .background(theme.bgSecondary)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "common.cancel")) {
-                        Task { await model.cancel() }
-                        dismiss()
+                if !isOver {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(String(localized: "common.cancel")) {
+                            Task { await model.cancel() }
+                            dismiss()
+                        }
                     }
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([fitHeight.map { .height($0) } ?? .medium])
         .interactiveDismissDisabled(isWaitingOnYou)
         .task { await model.begin(client: session.client) }
+    }
+
+    private var isOver: Bool {
+        switch model.step {
+        case .done, .failed, .cancelled: return true
+        default: return false
+        }
     }
 
     /// Swiping away mid-comparison would leave the other device waiting, so Cancel is the way out
@@ -257,6 +263,38 @@ struct VerificationSheet: View {
         case .incoming, .compare: return true
         default: return false
         }
+    }
+}
+
+struct VerificationEmojiGrid: View {
+    let emojis: [VerificationEmoji]
+    @Environment(\.theme) private var theme
+    @State private var width: CGFloat = 0
+
+    private static let columns = 4
+
+    var body: some View {
+        VStack(spacing: WZ.Space.space6) {
+            ForEach(Array(stride(from: 0, to: emojis.count, by: Self.columns)), id: \.self) { start in
+                HStack(alignment: .top, spacing: 0) {
+                    ForEach(start..<min(start + Self.columns, emojis.count), id: \.self) { cell(emojis[$0]) }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    }
+
+    private func cell(_ emoji: VerificationEmoji) -> some View {
+        VStack(spacing: WZ.Space.space2) {
+            Text(emoji.symbol).font(.system(size: WZ.SizeIcon.xxl))
+            Text(emoji.description)
+                .font(.wizard(WZ.FontSize.xs))
+                .foregroundStyle(theme.textMuted)
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+        }
+        .frame(width: width / CGFloat(Self.columns))
     }
 }
 

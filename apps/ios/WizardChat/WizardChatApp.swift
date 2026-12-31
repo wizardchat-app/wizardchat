@@ -39,7 +39,7 @@ struct WizardChatApp: App {
                     }
                     .task { await session.restore() }
                 case .loggedOut:
-                    LoginView()
+                    WelcomeView()
                 case .restoreFailed(let message):
                     VStack(spacing: WZ.Space.space6) {
                         WizardLogo(size: WZ.SizeAvatar.xl)
@@ -59,10 +59,16 @@ struct WizardChatApp: App {
                     .background(theme.bgPrimary.ignoresSafeArea())
                 case .loggedIn:
                     if let roomList = session.roomList {
-                        MainTabView(roomList: roomList, userId: session.userId, prefs: prefs)
-                            .id(session.userId)
-                            .background(CallPictureInPictureSource())
-                            .sheet(item: $verificationRequests.presented) { VerificationSheet(model: $0) }
+                        Group {
+                            if session.setupStage != nil {
+                                AccountSetup()
+                            } else {
+                                MainTabView(roomList: roomList, userId: session.userId, prefs: prefs)
+                                    .background(CallPictureInPictureSource())
+                            }
+                        }
+                        .id(session.userId)
+                        .sheet(item: $verificationRequests.presented) { VerificationSheet(model: $0) }
                     }
                 }
             }
@@ -162,6 +168,13 @@ enum AppServices {
             roomList.prefs = prefs
             notifier.start(roomList: roomList, prefs: prefs)
         }
+        // Before the requests below, which can wait long for the server's rate limit
+        if let client = session.client {
+            let notifier = notifier
+            calls.watchIncoming(client, session: session) { call in notifier.notifyMissedCall(call) }
+            recentEmoji.start(client: client)
+            verificationRequests.start(client: client)
+        }
         if let synced = await session.loadSyncedSettings() {
             prefs.applySynced(synced)
         }
@@ -172,12 +185,6 @@ enum AppServices {
         await session.applyPresence(prefs.ownPresence(active: active))
         await presence.start(session.client, userId: session.userId)
         await session.applyPresence(prefs.ownPresence(active: active))
-        if let client = session.client {
-            let notifier = notifier
-            calls.watchIncoming(client, session: session) { call in notifier.notifyMissedCall(call) }
-            recentEmoji.start(client: client)
-            verificationRequests.start(client: client)
-        }
     }
 
     @discardableResult

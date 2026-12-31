@@ -16,6 +16,7 @@ import { fromCoreSettings, pickSyncedPreferences } from '@/client/settingsSync';
 import { resume, loadCredentials, logout, getMatrixClientOrNull } from '@/client/initMatrix';
 import { AppLoading, FADE_OUT_MS } from '@/app/components/AppLoading';
 import { DataSync } from '@/app/data';
+import { SetupGate } from '@/app/features/setup/SetupGate';
 import { fetchServerUploadLimit } from '@/util/serverCapabilities';
 import { getErrorMessage } from '@/util/error';
 import { SessionError } from './SessionError';
@@ -134,7 +135,7 @@ export function RequireAuth({ children }: Props) {
   return (
     <>
       {client && <DataSync client={client} />}
-      {children}
+      {client && <SetupGate client={client}>{children}</SetupGate>}
       {(status === 'syncing' || status === 'hiding') && <AppLoading hiding={status === 'hiding'} />}
     </>
   );

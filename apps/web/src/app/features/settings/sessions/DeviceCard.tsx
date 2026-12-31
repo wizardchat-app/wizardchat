@@ -116,19 +116,19 @@ export function DeviceCard({
             <DevicesIcon size={20} />
           </div>
           {d.isVerified === false ? (
-            <Tooltip content={t('settings.sessions.unverified')}>
+            <Tooltip content={t('settings.devices.notConfirmed')}>
               <span
                 className={css.deviceDotUnverified}
                 role="img"
-                aria-label={t('settings.sessions.unverified')}
+                aria-label={t('settings.devices.notConfirmed')}
               />
             </Tooltip>
           ) : d.isVerified === true ? (
-            <Tooltip content={t('common.verified')}>
+            <Tooltip content={t('settings.devices.confirmed')}>
               <span
                 className={css.deviceDotVerified}
                 role="img"
-                aria-label={t('common.verified')}
+                aria-label={t('settings.devices.confirmed')}
               />
             </Tooltip>
           ) : null}
@@ -174,7 +174,7 @@ export function DeviceCard({
                   {t('common.cancel')}
                 </button>
               </div>
-              <p className={css.renameHint}>{t('settings.sessions.renameSessionHint')}</p>
+              <p className={css.renameHint}>{t('settings.devices.renameHint')}</p>
             </div>
           ) : (
             <div className={css.deviceName}>
@@ -189,8 +189,8 @@ export function DeviceCard({
               <Tooltip
                 content={
                   detailsOpen
-                    ? t('settings.sessions.hideDetails')
-                    : t('settings.sessions.showDetails')
+                    ? t('settings.devices.hideDetails')
+                    : t('settings.devices.showDetails')
                 }
               >
                 <button
@@ -199,8 +199,8 @@ export function DeviceCard({
                   aria-expanded={detailsOpen}
                   aria-label={
                     detailsOpen
-                      ? t('settings.sessions.hideDetails')
-                      : t('settings.sessions.showDetails')
+                      ? t('settings.devices.hideDetails')
+                      : t('settings.devices.showDetails')
                   }
                   onClick={() => setDetailsOpen((v) => !v)}
                 >
@@ -210,13 +210,13 @@ export function DeviceCard({
             </div>
           )}
           {d.isCurrentDevice && !editing && (
-            <span className={css.deviceSubtitle}>{t('settings.sessions.currentDevice')}</span>
+            <span className={css.deviceSubtitle}>{t('settings.devices.currentDevice')}</span>
           )}
         </div>
 
         {d.isCurrentDevice && d.isVerified !== null && (
           <span className={d.isVerified ? css.statusPillVerified : css.statusPillUnverified}>
-            {d.isVerified ? t('common.verified') : t('settings.sessions.unverified')}
+            {d.isVerified ? t('settings.devices.confirmed') : t('settings.devices.notConfirmed')}
           </span>
         )}
 
@@ -230,7 +230,7 @@ export function DeviceCard({
             {actionLoading === d.deviceId ? (
               <SpinnerGapIcon size={16} className="icon-spin" />
             ) : (
-              t('common.verify')
+              t('common.confirm')
             )}
           </button>
         )}
@@ -251,17 +251,17 @@ export function DeviceCard({
       {detailsOpen && (
         <div className={css.deviceDetails}>
           <div className={css.detailRow}>
-            <span className={css.detailLabel}>{t('settings.sessions.lastActivity')}</span>
+            <span className={css.detailLabel}>{t('settings.devices.lastActivity')}</span>
             <span className={css.detailValue}>{lastActivity}</span>
           </div>
           <div className={css.detailRow}>
-            <span className={css.detailLabel}>{t('settings.sessions.deviceId')}</span>
+            <span className={css.detailLabel}>{t('settings.devices.deviceId')}</span>
             <span className={`${css.detailValue} ${css.detailValueMono}`}>
               {hide ? HIDDEN_TEXT : d.deviceId}
             </span>
           </div>
           <div className={css.detailRow}>
-            <span className={css.detailLabel}>{t('settings.sessions.lastSeenIp')}</span>
+            <span className={css.detailLabel}>{t('settings.devices.lastSeenIp')}</span>
             <span className={css.detailValue}>
               {hide && d.lastSeenIp ? HIDDEN_TEXT : (d.lastSeenIp ?? '-')}
             </span>

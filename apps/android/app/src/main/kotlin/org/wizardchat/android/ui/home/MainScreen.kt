@@ -356,15 +356,16 @@ fun MainScreen(roomList: RoomListModel) {
         val client = session.client ?: return@LaunchedEffect
         notifier.start(roomList, prefs)
         GifFavourites.shared.start(client)
+        // Before the requests below, which can wait long for the server's rate limit
+        calls.watchIncoming(client)
+        RecentEmoji.shared.start(client)
+        VerificationRequests.shared.start(client)
         session.loadSyncedSettings()?.let(prefs::applySynced)
         prefs.onSyncedSettingsChange = { settings -> session.saveSyncedSettings(settings) }
         prefs.watchSynced(client)
         PresenceStore.start(client, session.userId, prefs)
         val active = ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
         session.applyPresence(prefs.ownPresence(active))
-        calls.watchIncoming(client)
-        RecentEmoji.shared.start(client)
-        VerificationRequests.shared.start(client)
     }
     // Also runs when the activity is recreated (rotation), so calls end on sign-out instead (MatrixSession)
     DisposableEffect(Unit) {

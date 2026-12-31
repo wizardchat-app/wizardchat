@@ -1,31 +1,51 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { GlobeSimpleIcon } from '@phosphor-icons/react';
-import { ArrowLeftIcon } from '@/app/components/icons/directional';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useSetAtom } from 'jotai';
+import { CUSTOM_SERVER, homeserverOptions, initialHomeserver } from '@/client/config';
+import {
+  discoverAuthCapabilities,
+  isPopupClosed,
+  type AuthCapabilities,
+  type PendingSignIn,
+} from '@/app/features/sso/sso';
+import { ArrowLeftIcon, ArrowSquareOutIcon } from '@/app/components/icons/directional';
+import { Button } from '@/app/components/Button';
+import { Select } from '@/app/components/Select';
+import { Spinner } from '@/app/components/Spinner';
+import { ContextMenu } from '@/app/features/contextMenu/ContextMenu';
+import { SignInWithQr } from '@/app/features/qrLogin/SignInWithQr';
+import { SetupPage, SetupStep } from '@/app/features/setup/SetupPage';
+import * as css from '@/app/features/setup/Setup.css';
+import { isDesktop } from '@/bridge/desktop';
+import { errorCode } from '@/core/client';
+import { loadCredentials, loadCore, normalizeUrl } from '@/client/initMatrix';
+import type { MatrixCredentials } from '@/client/types';
+import { getErrorMessage } from '@/util/error';
+import { displayVersion } from '@/util/versionCheck';
+import { credentialsAtom, languageAtom } from '@/app/store/atoms';
+import { SUPPORTED_LANGUAGES, languageFlag, languageHint, languageLabel } from '@/i18n/languages';
+import { GITLAB_URL, PRIVACY_POLICY_URL } from '@/const/links';
 import { LoginForm } from './LoginForm';
 import { RegisterForm } from './RegisterForm';
 import { ResetPasswordForm } from './ResetPasswordForm';
-import { CUSTOM_SERVER, initialHomeserver } from '@/client/config';
-import {
-  discoverAuthCapabilities,
-  DiscoveryStatus,
-  type AuthCapabilities,
-} from '@/app/features/sso/sso';
-import { LogoHover } from '@/app/components/AppLoading';
-import { Select } from '@/app/components/Select';
-import { TitleBar } from '@/app/components/TitleBar';
-import { ContextMenu } from '@/app/features/contextMenu/ContextMenu';
-import { isDesktop } from '@/bridge/desktop';
-import { loadCredentials, loadCore, normalizeUrl } from '@/client/initMatrix';
-import { displayVersion } from '@/util/versionCheck';
-import { languageAtom } from '@/app/store/atoms';
-import { SUPPORTED_LANGUAGES, languageFlag, languageHint, languageLabel } from '@/i18n/languages';
-import { GITLAB_URL, PRIVACY_POLICY_URL } from '@/const/links';
-import * as css from './WelcomePage.css';
+import type { ServerChoice } from './server';
 
-type View = 'login' | 'register' | 'reset';
+type Form = 'login' | 'register';
+type View = Form | 'serverPage' | 'qr' | 'reset';
+
+const SERVER_CHECK_DELAY_MS = 600;
+
+const withoutScheme = (url: string) =>
+  url
+    .trim()
+    .replace(/^https?:\/\//, '')
+    .replace(/\/+$/, '');
+
+const serverUrlOf = (address: string) =>
+  homeserverOptions('').find((option) => option.label === address.trim())?.value ??
+  normalizeUrl(address);
 
 export function WelcomePage() {
   const [searchParams] = useSearchParams();
@@ -40,177 +60,234 @@ export function WelcomePage() {
 }
 
 function WelcomeContent({ canGoBack }: { canGoBack: boolean }) {
-  const { t, i18n } = useTranslation();
-  const [view, setView] = useState<View>('login');
+  const { t } = useTranslation();
   const navigate = useNavigate();
-  const setLanguage = useSetAtom(languageAtom);
+  const setCredentials = useSetAtom(credentialsAtom);
   const { homeserver } = useParams<{ homeserver?: string }>();
 
-  const handleLanguageChange = useCallback(
-    (code: string) => {
-      if (code === i18n.language) return;
-      i18n.changeLanguage(code);
-      setLanguage(code);
-    },
-    [i18n, setLanguage]
-  );
+  const [address, setAddress] = useState(() => {
+    const { select, customUrl } = initialHomeserver(homeserver);
+    return select === CUSTOM_SERVER ? customUrl : withoutScheme(select);
+  });
+  const serverUrl = serverUrlOf(address);
+  const [capabilities, setCapabilities] = useState<AuthCapabilities | null>(null);
+  const [form, setForm] = useState<Form>('login');
+  const [view, setView] = useState<View>('login');
+  const [username, setUsername] = useState('');
+  const [notice, setNotice] = useState<string>();
+  const [error, setError] = useState<string>();
+  const [signIn, setSignIn] = useState<PendingSignIn | null>(null);
+
+  const checkSeq = useRef(0);
+  const checkTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const check = useCallback((url: string) => {
+    clearTimeout(checkTimer.current);
+    checkTimer.current = undefined;
+    const seq = ++checkSeq.current;
+    setCapabilities(null);
+    if (!url) return;
+    void discoverAuthCapabilities(url).then((found) => {
+      if (seq === checkSeq.current) setCapabilities(found);
+    });
+  }, []);
 
   useEffect(() => {
     void loadCore();
+    check(serverUrl);
+    return () => clearTimeout(checkTimer.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- later servers are checked when entered
   }, []);
 
-  const [initial] = useState(() => initialHomeserver(homeserver));
-  const [serverSelect, setServerSelect] = useState(initial.select);
-  const [customUrl, setCustomUrl] = useState(initial.customUrl);
-  const [version, setVersion] = useState(import.meta.env.APP_VERSION ?? 'unknown');
+  const show = (next: View) => {
+    if (next === 'login' || next === 'register') setForm(next);
+    setNotice(undefined);
+    setError(undefined);
+    setView(next);
+  };
 
-  useEffect(() => {
-    window.desktopAPI?.getAppVersion?.().then((v) => v && setVersion(v));
-  }, []);
-
-  const rawServerUrl = serverSelect === CUSTOM_SERVER ? customUrl : serverSelect;
-  const serverUrl = normalizeUrl(rawServerUrl);
-
-  const [capabilities, setCapabilities] = useState<AuthCapabilities | null>(null);
-  const [capabilitiesLoading, setCapabilitiesLoading] = useState(true);
-  const discoverSeq = useRef(0);
-  // Address whose last check failed: only then does leaving the field retry
-  const failedUrlRef = useRef<string | null>(null);
-
-  const discover = useCallback(async (url: string) => {
-    const seq = ++discoverSeq.current;
-    if (!url) {
-      setCapabilities(null);
-      setCapabilitiesLoading(false);
-      return;
-    }
-    setCapabilitiesLoading(true);
+  const editServer = (next: string) => {
+    setAddress(next);
+    setNotice(undefined);
+    setError(undefined);
+    if (serverUrlOf(next) === serverUrl) return;
+    checkSeq.current++;
     setCapabilities(null);
-    try {
-      const caps = await discoverAuthCapabilities(url);
-      if (seq !== discoverSeq.current) return;
-      failedUrlRef.current = caps.discoveryStatus === DiscoveryStatus.Ok ? null : url;
-      setCapabilities(caps);
-    } catch (err) {
-      console.warn('[auth] capability discovery failed', err);
-      if (seq !== discoverSeq.current) return;
-      failedUrlRef.current = url;
-      setCapabilities(null);
-    } finally {
-      if (seq === discoverSeq.current) setCapabilitiesLoading(false);
-    }
-  }, []);
+    clearTimeout(checkTimer.current);
+    checkTimer.current = setTimeout(() => check(serverUrlOf(next)), SERVER_CHECK_DELAY_MS);
+  };
 
-  useEffect(() => {
-    const timer = setTimeout(() => discover(serverUrl), 300);
-    return () => clearTimeout(timer);
-  }, [serverUrl, discover]);
+  const onSuccess = (credentials: MatrixCredentials) => {
+    setCredentials(credentials);
+    navigate('/', { replace: true });
+  };
 
-  const effectiveServerUrl = capabilities?.resolvedBaseUrl ?? serverUrl;
-
-  const retryDiscovery = useCallback(() => {
-    if (failedUrlRef.current === serverUrl) void discover(serverUrl);
-  }, [discover, serverUrl]);
+  const onServerPage = (pending: PendingSignIn) => {
+    show('serverPage');
+    setSignIn(pending);
+    pending.done.then(onSuccess, (err: unknown) => {
+      show(form);
+      if (errorCode(err) === 'popupBlocked') setError(t('setup.popupBlocked'));
+      else if (!isPopupClosed(err)) setError(getErrorMessage(err));
+    });
+  };
 
   const goBack = () => {
     if (((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0) navigate(-1);
     else navigate('/', { replace: true });
   };
 
-  const onLoginSuccess = () => navigate('/', { replace: true });
-  const onRegisterSuccess = () => navigate('/', { replace: true });
+  const server: ServerChoice = {
+    address,
+    name: withoutScheme(address),
+    url: capabilities?.resolvedBaseUrl ?? serverUrl,
+    capabilities,
+    onEdit: editServer,
+    onCommit: () => {
+      if (checkTimer.current) check(serverUrl);
+    },
+    onSelect: (next) => {
+      editServer(next);
+      if (checkTimer.current) check(serverUrlOf(next));
+    },
+    onRetry: () => check(serverUrl),
+  };
+  const formProps = {
+    server,
+    username,
+    onUsernameChange: setUsername,
+    error,
+    onError: setError,
+    onServerPage,
+    onSuccess,
+  };
+
+  const renderView = () => {
+    switch (view) {
+      case 'login':
+        return (
+          <LoginForm
+            {...formProps}
+            notice={notice}
+            onShowQr={() => show('qr')}
+            onShowRegister={() => show('register')}
+            onShowReset={() => show('reset')}
+          />
+        );
+      case 'register':
+        return <RegisterForm {...formProps} onShowLogin={() => show('login')} />;
+      case 'serverPage':
+        return (
+          <SetupStep
+            title={t('setup.continueOn', { server: server.name })}
+            text={t('setup.serverPageText')}
+          >
+            <div className={css.waiting}>
+              <Spinner size="sm" />
+              {t('setup.waitingForServerPage')}
+            </div>
+            <Button variant="secondary" size="lg" onClick={() => signIn?.reopen()}>
+              {t('setup.showServerPage')}
+              <ArrowSquareOutIcon size={16} />
+            </Button>
+            <Button variant="ghost" size="lg" onClick={() => signIn?.cancel()}>
+              {t('common.cancel')}
+            </Button>
+          </SetupStep>
+        );
+      case 'qr':
+        return (
+          <SignInWithQr serverUrl={server.url} onBack={() => show('login')} onSuccess={onSuccess} />
+        );
+      case 'reset':
+        return (
+          <ResetPasswordForm
+            serverUrl={server.url}
+            onBack={() => show('login')}
+            onDone={() => {
+              show('login');
+              setNotice(t('auth.resetSuccess'));
+            }}
+          />
+        );
+    }
+  };
 
   return (
-    <div className={css.page}>
-      {isDesktop && <TitleBar fixed />}
+    <>
       {isDesktop && <ContextMenu />}
-      {canGoBack && (
-        <button type="button" className={css.backButton} onClick={goBack}>
-          <ArrowLeftIcon size={16} />
-          {t('common.back')}
-        </button>
-      )}
-      <div className={css.container}>
-        <LogoHover size={72} />
-        <h1 className={css.title}>{t('auth.title')}</h1>
-        <p className={css.tagline}>{t('auth.tagline')}</p>
+      <SetupPage
+        step={0}
+        pageEnd={
+          <>
+            {canGoBack && (
+              <button type="button" className={css.action} onClick={goBack}>
+                <ArrowLeftIcon size={16} />
+                {t('setup.backToApp')}
+              </button>
+            )}
+            <LanguageSelect />
+          </>
+        }
+        footer={<Footer />}
+      >
+        <div key={view} className={css.content}>
+          {renderView()}
+        </div>
+      </SetupPage>
+    </>
+  );
+}
 
-        {view === 'login' ? (
-          <LoginForm
-            onSuccess={onLoginSuccess}
-            onShowRegister={() => setView('register')}
-            onShowReset={() => setView('reset')}
-            serverSelect={serverSelect}
-            customUrl={customUrl}
-            onServerSelect={setServerSelect}
-            onCustomUrlChange={setCustomUrl}
-            serverUrl={effectiveServerUrl}
-            capabilities={capabilities}
-            capabilitiesLoading={capabilitiesLoading}
-            onRetryDiscovery={retryDiscovery}
-          />
-        ) : view === 'register' ? (
-          <RegisterForm
-            onSuccess={onRegisterSuccess}
-            onShowLogin={() => setView('login')}
-            serverSelect={serverSelect}
-            customUrl={customUrl}
-            onServerSelect={setServerSelect}
-            onCustomUrlChange={setCustomUrl}
-            serverUrl={effectiveServerUrl}
-            capabilities={capabilities}
-            capabilitiesLoading={capabilitiesLoading}
-            onRetryDiscovery={retryDiscovery}
-          />
-        ) : (
-          <ResetPasswordForm
-            onBackToLogin={() => setView('login')}
-            serverSelect={serverSelect}
-            customUrl={customUrl}
-            onServerSelect={setServerSelect}
-            onCustomUrlChange={setCustomUrl}
-            serverUrl={effectiveServerUrl}
-            capabilities={capabilities}
-            capabilitiesLoading={capabilitiesLoading}
-            onRetryDiscovery={retryDiscovery}
-          />
-        )}
+function LanguageSelect() {
+  const { t, i18n } = useTranslation();
+  const setLanguage = useSetAtom(languageAtom);
+  return (
+    <Select
+      icon={<GlobeSimpleIcon size={16} weight="regular" />}
+      aria-label={t('settings.language.languageDisplay')}
+      value={i18n.language}
+      options={SUPPORTED_LANGUAGES.map((code) => ({
+        value: code,
+        label: languageLabel(code),
+        icon: languageFlag(code) || undefined,
+        hint: languageHint(code, i18n.language),
+      }))}
+      onChange={(code) => {
+        if (code === i18n.language) return;
+        void i18n.changeLanguage(code);
+        setLanguage(code);
+      }}
+    />
+  );
+}
 
-        <Select
-          icon={<GlobeSimpleIcon size={16} weight="regular" />}
-          aria-label={t('settings.language.languageDisplay')}
-          value={i18n.language}
-          options={SUPPORTED_LANGUAGES.map((code) => ({
-            value: code,
-            label: languageLabel(code),
-            icon: languageFlag(code) || undefined,
-            hint: languageHint(code, i18n.language),
-          }))}
-          onChange={handleLanguageChange}
-        />
-      </div>
-      <footer className={css.footer}>
-        <a href={GITLAB_URL} target="_blank" rel="noopener noreferrer" className={css.footerLink}>
-          {t('auth.sourceCode')}
-        </a>
+function Footer() {
+  const { t } = useTranslation();
+  const [version, setVersion] = useState(import.meta.env.APP_VERSION ?? 'unknown');
+
+  useEffect(() => {
+    window.desktopAPI?.getAppVersion?.().then((v) => v && setVersion(v));
+  }, []);
+
+  const links = [
+    { href: GITLAB_URL, label: t('auth.sourceCode') },
+    { href: PRIVACY_POLICY_URL, label: t('settings.about.privacyPolicy') },
+    { href: 'https://matrix.org', label: t('auth.poweredByMatrix') },
+  ];
+  return (
+    <footer className={css.footer}>
+      {links.map(({ href, label }) => (
         <a
-          href={PRIVACY_POLICY_URL}
+          key={href}
+          href={href}
           target="_blank"
           rel="noopener noreferrer"
           className={css.footerLink}
         >
-          {t('settings.about.privacyPolicy')}
+          {label}
         </a>
-        <span className={css.footerText}>v{displayVersion(version)}</span>
-        <a
-          href="https://matrix.org"
-          target="_blank"
-          rel="noopener noreferrer"
-          className={css.footerLink}
-        >
-          {t('auth.poweredByMatrix')}
-        </a>
-      </footer>
-    </div>
+      ))}
+      <span>v{displayVersion(version)}</span>
+    </footer>
   );
 }

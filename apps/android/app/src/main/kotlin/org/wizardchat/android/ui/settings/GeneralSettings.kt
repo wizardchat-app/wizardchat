@@ -698,7 +698,7 @@ internal fun DeveloperSettings(onBack: () -> Unit) {
                 CopyRow(tr("developer.homeserverUrl"), session.client?.session?.homeserverUrl ?: "")
                 session.deviceId?.let { deviceId ->
                     SettingsDivider()
-                    CopyRow(tr("settings.sessions.deviceId"), deviceId)
+                    CopyRow(tr("settings.devices.deviceId"), deviceId)
                 }
             }
             SettingsSection {

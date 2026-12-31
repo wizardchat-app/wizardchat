@@ -272,13 +272,17 @@ fun WizardTextField(
     keyboardType: KeyboardType = KeyboardType.Text,
     singleLine: Boolean = true,
     enabled: Boolean = true,
+    label: String? = null,
+    trailingIcon: (@Composable () -> Unit)? = null,
     onSubmit: (() -> Unit)? = null,
 ) {
     TextField(
         value = value,
         onValueChange = onValueChange,
         modifier = modifier.fillMaxWidth().heightIn(min = WZ.Space.space11),
+        label = label?.let { { Text(it, style = wizardFont(WZ.FontSize.sm)) } },
         placeholder = { Text(placeholder, color = theme.textMuted, style = wizardFont(WZ.FontSize.lg)) },
+        trailingIcon = trailingIcon,
         textStyle = wizardFont(WZ.FontSize.lg).copy(color = theme.textPrimary),
         singleLine = singleLine,
         enabled = enabled,
@@ -296,6 +300,9 @@ fun WizardTextField(
             focusedIndicatorColor = theme.control,
             unfocusedIndicatorColor = theme.textMuted,
             disabledIndicatorColor = theme.textMuted.copy(alpha = 0.38f),
+            focusedLabelColor = theme.control,
+            unfocusedLabelColor = theme.textMuted,
+            disabledLabelColor = theme.textMuted.copy(alpha = 0.38f),
             cursorColor = theme.control,
         ),
     )
@@ -627,7 +634,7 @@ fun VerificationBanner(onVerify: () -> Unit) {
     ) {
         PhIcon("shield-warning", size = WZ.SizeIcon.lg, tint = theme.danger)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(WZ.Space.space1)) {
-            Text(tr("verification.session.title"), style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold), color = theme.textPrimary)
+            Text(tr("verification.thisDevice.title"), style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold), color = theme.textPrimary)
             Text(tr("verification.unlockHint"), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
         }
         Box(

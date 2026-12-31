@@ -1,9 +1,9 @@
 package org.wizardchat.android.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -128,10 +128,7 @@ internal class VerificationModel(val start: Start) {
             VerificationStatus.SasStarted, VerificationStatus.Confirmed -> step = Step.WaitingForEmojis
             is VerificationStatus.Emojis -> step = Step.Compare(status.emojis)
             VerificationStatus.Done -> step = Step.Done
-            is VerificationStatus.Cancelled -> {
-                if (step == Step.Done) return
-                step = if (status.reason.isEmpty()) Step.Cancelled else Step.Failed(status.reason)
-            }
+            is VerificationStatus.Cancelled -> if (step != Step.Done) step = Step.Cancelled
         }
     }
 
@@ -170,9 +167,9 @@ internal fun VerificationSheet(model: VerificationModel, onDismiss: () -> Unit) 
     DisposableEffect(model) { onDispose { model.stopWatching() } }
     val otherUser = model.otherUser
     val title = when {
-        model.start is VerificationModel.Start.OwnDevice -> tr("settings.encryption.verifyWithDevice")
+        model.start is VerificationModel.Start.OwnDevice -> tr("settings.encryption.confirmWithDevice")
         otherUser != null -> tr("verification.verifyUser")
-        else -> tr("verification.verifyDevice")
+        else -> tr("verification.confirmDevice")
     }
     // Swiping away mid-comparison would leave the other device waiting, so Cancel is the way out
     val waitingOnYou = model.step is VerificationModel.Step.Incoming || model.step is VerificationModel.Step.Compare
@@ -232,28 +229,7 @@ internal fun VerificationSheet(model: VerificationModel, onDismiss: () -> Unit) 
                 is VerificationModel.Step.Compare -> {
                     val compare = otherUser?.let { L10n.format("verification.compareEmojisUser", it) } ?: tr("verification.compareEmojis")
                     Text(compare, style = body, color = theme.textMuted, textAlign = TextAlign.Center)
-                    step.emojis.chunked(4).forEach { row ->
-                        Row(Modifier.fillMaxWidth()) {
-                            row.forEach { emoji ->
-                                Column(
-                                    Modifier.weight(1f).padding(vertical = WZ.Space.space2),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(WZ.Space.space2),
-                                ) {
-                                    Text(emoji.symbol, style = TextStyle(fontSize = WZ.FontSize.display))
-                                    Text(
-                                        emoji.description,
-                                        style = wizardFont(WZ.FontSize.xs),
-                                        color = theme.textMuted,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                        textAlign = TextAlign.Center,
-                                    )
-                                }
-                            }
-                            repeat(4 - row.size) { Box(Modifier.weight(1f)) }
-                        }
-                    }
+                    VerificationEmojiGrid(step.emojis)
                     Column(verticalArrangement = Arrangement.spacedBy(WZ.Space.space4)) {
                         PrimaryButton(tr("verification.theyMatch"), { scope.launch { model.confirm(true) } })
                         SecondaryButton(tr("verification.theyDontMatch"), { scope.launch { model.confirm(false) } })
@@ -262,7 +238,7 @@ internal fun VerificationSheet(model: VerificationModel, onDismiss: () -> Unit) 
                 VerificationModel.Step.Done -> {
                     PhIcon("shield-check", size = WZ.SizeIcon.xxl, tint = theme.success)
                     Text(tr("verification.complete"), style = wizardFont(WZ.FontSize.lg, FontWeight.Bold), color = theme.textPrimary, textAlign = TextAlign.Center)
-                    val verified = otherUser?.let { L10n.format("verification.deviceVerified", it) } ?: tr("verification.deviceVerifiedOther")
+                    val verified = otherUser?.let { L10n.format("verification.userVerified", it) } ?: tr("verification.deviceConfirmed")
                     Text(verified, style = body, color = theme.textMuted, textAlign = TextAlign.Center)
                     PrimaryButton(tr("common.done"), onDismiss)
                 }
@@ -278,6 +254,34 @@ internal fun VerificationSheet(model: VerificationModel, onDismiss: () -> Unit) 
                     SecondaryButton(tr("common.done"), onDismiss)
                 }
             }
+        }
+    }
+}
+
+@Composable
+internal fun VerificationEmojiGrid(emojis: List<VerificationEmoji>) {
+    emojis.chunked(4).forEach { row ->
+        val side = (4 - row.size) / 2f
+        Row(Modifier.fillMaxWidth()) {
+            if (side > 0) Spacer(Modifier.weight(side))
+            row.forEach { emoji ->
+                Column(
+                    Modifier.weight(1f).padding(vertical = WZ.Space.space2),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(WZ.Space.space2),
+                ) {
+                    Text(emoji.symbol, style = TextStyle(fontSize = WZ.FontSize.display))
+                    Text(
+                        emoji.description,
+                        style = wizardFont(WZ.FontSize.xs),
+                        color = theme.textMuted,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+            if (side > 0) Spacer(Modifier.weight(side))
         }
     }
 }

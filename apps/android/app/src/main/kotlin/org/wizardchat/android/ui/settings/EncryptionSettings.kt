@@ -70,7 +70,7 @@ internal fun EncryptionSettings(onBack: (() -> Unit)?) {
     }
 
     SettingsPage(tr("settings.encryption.title"), onBack) {
-        SettingsSection(note = if (hasIdentity == false) tr("verification.session.setupBody") else null) {
+        SettingsSection(note = if (hasIdentity == false) tr("verification.thisDevice.setupBody") else null) {
             ValueRow(tr("room.settings.general.e2ee")) {
                 when (hasIdentity) {
                     null -> Spinner(size = WZ.SizeIcon.md)
@@ -83,7 +83,7 @@ internal fun EncryptionSettings(onBack: (() -> Unit)?) {
             }
             if (hasIdentity == false) {
                 SettingsDivider()
-                ActionRow(tr("verification.session.setupButton"), enabled = !setup.busy) { setup.run(session, scope) }
+                ActionRow(tr("verification.thisDevice.setupButton"), enabled = !setup.busy) { setup.run(session, scope) }
             }
         }
 

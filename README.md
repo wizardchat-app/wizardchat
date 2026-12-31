@@ -15,7 +15,7 @@ macOS and Linux, and as a native app for iOS and Android. All apps share one Rus
 
 ## Features
 
-- End-to-end encryption, with device verification and key backup
+- End-to-end encryption, with device confirmation and key storage
 - Direct messages and Spaces
 - Custom roles with colours and icons, and fine-grained permissions
 - Voice and video calls (1:1 and group, via MatrixRTC + LiveKit) with screen sharing, push-to-talk and Watch Together

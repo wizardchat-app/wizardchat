@@ -11,6 +11,7 @@ interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   error?: string;
   showPasswordToggle?: boolean;
   leadingIcon?: React.ReactNode;
+  trailingButton?: React.ReactNode;
 }
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
@@ -23,6 +24,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
     type,
     showPasswordToggle,
     leadingIcon,
+    trailingButton,
     ...rest
   },
   ref
@@ -50,7 +52,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
           className={[
             css.input,
             leadingIcon ? css.inputWithLeadingIcon : undefined,
-            isPassword ? css.inputWithToggle : undefined,
+            isPassword || trailingButton ? css.inputWithToggle : undefined,
             className,
           ]
             .filter(Boolean)
@@ -69,6 +71,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
             {visible ? <EyeIcon size={16} /> : <EyeSlashIcon size={16} />}
           </IconButton>
         )}
+        {trailingButton && <span className={css.trailingButton}>{trailingButton}</span>}
       </div>
     </Field>
   );

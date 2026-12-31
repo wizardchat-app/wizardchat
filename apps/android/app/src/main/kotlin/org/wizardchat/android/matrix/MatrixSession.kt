@@ -14,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -58,6 +59,7 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
     var ownPresence by mutableStateOf(Presence.online)
         private set
     private var statusExpiry: Job? = null
+    private var identityCheck: Job? = null
     var accounts by mutableStateOf<List<Account>>(emptyList())
         private set
     var isAddingAccount by mutableStateOf(false)
@@ -72,6 +74,11 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
     var needsEncryptionSetup by mutableStateOf(false)
         private set
     var needsVerification by mutableStateOf(false)
+        private set
+    /** Whether the two above are known yet */
+    var identityChecked by mutableStateOf(false)
+        private set
+    var setupStage by mutableStateOf<SetupStage?>(null)
         private set
 
     var client: WizardClient? = null
@@ -331,6 +338,7 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
         runCatching { WizardClient.logoutSession(other.session) }
         Push.forget(userId)
         SessionStore.remove(userId)
+        SetupStage.write(null, userId)
         WizardApplication.instance.prefs.forgetChatBackground(userId)
         WizardApplication.instance.prefs.forgetRecentSearches(userId)
         WizardApplication.instance.prefs.forgetLastChat(userId)
@@ -405,6 +413,7 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
             ?.let { SessionStore.removeStore(it.storeFolder) }
         SessionStore.save(stored)
         SessionStore.setActive(stored.session.userId)
+        SetupStage.write(SetupStage.start, stored.session.userId)
         SessionClients.add(client)
         reloadAccounts()
         isAddingAccount = false
@@ -427,10 +436,12 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
         displayName = null
         avatarUrl = null
         statusExpiry?.cancel()
+        identityCheck?.cancel()
         customStatus = null
         encryption = null
         needsEncryptionSetup = false
         needsVerification = false
+        identityChecked = false
         syncState = SyncState.idle
         runCatching { client?.stopSync() }
     }
@@ -439,6 +450,7 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
         this.client = client
         this.stored = stored
         userId = client.userId
+        setupStage = SetupStage.read(client.userId ?: "")
         displayName = stored.displayName
         avatarUrl = stored.avatarUrl
         val roomList = RoomListModel(client, scope)
@@ -449,7 +461,7 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
             client.watchSession { sessionChanged(it) },
             client.watchEncryptionStatus {
                 encryption = it
-                checkIdentity(client, it)
+                checkIdentity()
             },
         )
         scope.launch {
@@ -463,23 +475,39 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
             if (this@MatrixSession.client !== client) return@launch
             subscriptions = subscriptions + client.watchSyncState { syncStateChanged(it) }
             roomList.start()
-            encryption = runCatching { client.encryptionStatus() }.getOrNull()
-            checkIdentity(client, encryption)
+            checkIdentity()
             refreshProfile()
             Push.register()
         }
         state = State.LoggedIn
     }
 
-    fun checkIdentity(client: WizardClient? = this.client, status: EncryptionStatus? = encryption) {
+    fun checkIdentity() {
+        val client = client ?: return
         val userId = userId ?: return
-        if (client == null || status == null || status.recovery == "unknown") return
-        scope.launch {
-            val hasIdentity = runCatching { client.userTrust(userId).hasIdentity }.getOrNull() ?: return@launch
-            if (this@MatrixSession.client !== client) return@launch
-            needsEncryptionSetup = !hasIdentity
-            needsVerification = hasIdentity && encryption?.deviceVerified == false
+        identityCheck?.cancel()
+        identityCheck = scope.launch {
+            while (true) {
+                val status = runCatching { client.encryptionStatus() }.getOrNull()?.takeIf { it.recovery != "unknown" }
+                val hasIdentity = status?.let { runCatching { client.userTrust(userId).hasIdentity }.getOrNull() }
+                ensureActive()
+                if (status != null && hasIdentity != null) {
+                    if (this@MatrixSession.client !== client) return@launch
+                    encryption = status
+                    needsEncryptionSetup = !hasIdentity
+                    needsVerification = hasIdentity && !status.deviceVerified
+                    identityChecked = true
+                    return@launch
+                }
+                delay(5000)
+            }
         }
+    }
+
+    fun updateSetupStage(stage: SetupStage?) {
+        val userId = userId ?: return
+        SetupStage.write(stage, userId)
+        setupStage = stage
     }
 
     private fun sessionChanged(event: SessionEvent) {
@@ -507,6 +535,7 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
         SessionClients.remove(stored.session.userId)
         Push.forget(stored.session.userId)
         SessionStore.remove(stored.session.userId)
+        SetupStage.write(null, stored.session.userId)
         WizardApplication.instance.prefs.forgetChatBackground(stored.session.userId)
         WizardApplication.instance.prefs.forgetRecentSearches(stored.session.userId)
         WizardApplication.instance.prefs.forgetLastChat(stored.session.userId)

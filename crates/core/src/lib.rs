@@ -30,6 +30,7 @@ mod features;
 mod forum;
 mod image_groups;
 mod joining;
+mod key_upload;
 mod link_label;
 mod link_previews;
 mod live_timeline;

@@ -24,8 +24,8 @@ struct SessionsSettings: View {
     private var recoveryDisabled: Bool { session.encryption?.recovery == "disabled" }
 
     var body: some View {
-        SettingsPage(title: "settings.sessions.title") {
-            SettingsSection(title: "settings.sessions.currentDevice",
+        SettingsPage(title: "settings.devices.title") {
+            SettingsSection(title: "settings.devices.currentDevice",
                             note: isVerified ? nil : "settings.encryption.enterRecoveryKeyNote") {
                 if let current = devices.first(where: { $0.id == session.deviceId }) {
                     NavigationLink {
@@ -37,7 +37,7 @@ struct SessionsSettings: View {
                     ProgressView().tint(theme.accent).frame(maxWidth: .infinity)
                 }
                 if !isVerified {
-                    ActionRow(label: String(localized: "settings.encryption.verifyWithDevice")) {
+                    ActionRow(label: String(localized: "settings.encryption.confirmWithDevice")) {
                         verification = VerificationModel(.ownDevice)
                     }
                 }
@@ -59,9 +59,9 @@ struct SessionsSettings: View {
                 }
             }
             let others = devices.filter { $0.id != session.deviceId }
-            SettingsSection(title: "settings.sessions.yourDevices", note: "settings.sessions.devicesDescription") {
+            SettingsSection(title: "settings.devices.yourDevices", note: "settings.devices.description") {
                 if others.isEmpty && !loading {
-                    Text(String(localized: "settings.sessions.noSessionsFound")).foregroundStyle(theme.textMuted)
+                    Text(String(localized: "settings.devices.noneFound")).foregroundStyle(theme.textMuted)
                 }
                 ForEach(others) { device in
                     NavigationLink {
@@ -159,7 +159,7 @@ private struct DeviceSummary: View {
     private var subtitle: Text {
         var text = Text("")
         if let verified {
-            text = Text(String(localized: verified ? "common.verified" : "settings.sessions.unverified"))
+            text = Text(String(localized: verified ? "settings.devices.confirmed" : "settings.devices.notConfirmed"))
                 .foregroundColor(verified ? theme.success : theme.danger)
         }
         if let lastSeen = device.lastSeen {
@@ -187,7 +187,7 @@ private struct DeviceDetailView: View {
 
     var body: some View {
         SettingsPage(title: "\(name ?? device.name ?? device.id)") {
-            SettingsSection(note: "settings.sessions.renameSessionHint") {
+            SettingsSection(note: "settings.devices.renameHint") {
                 Button { newName = name ?? device.name ?? ""; renaming = true } label: {
                     LabeledContent(String(localized: "common.name")) {
                         Text(name ?? device.name ?? device.id).foregroundStyle(theme.textMuted).lineLimit(1)
@@ -196,34 +196,34 @@ private struct DeviceDetailView: View {
                 .foregroundStyle(theme.textPrimary)
             }
             SettingsSection {
-                LabeledContent(String(localized: "settings.sessions.sessionId")) {
+                LabeledContent(String(localized: "settings.devices.id")) {
                     Text(device.id).foregroundStyle(theme.textMuted).textSelection(.enabled)
                 }
                 if let ip = device.lastSeenIp {
-                    LabeledContent(String(localized: "settings.sessions.lastSeenIp")) {
+                    LabeledContent(String(localized: "settings.devices.lastSeenIp")) {
                         Text(ip).foregroundStyle(theme.textMuted).textSelection(.enabled)
                     }
                 }
                 if let lastSeen = device.lastSeen {
-                    LabeledContent(String(localized: "settings.sessions.lastSeen")) {
+                    LabeledContent(String(localized: "settings.devices.lastSeen")) {
                         Text(lastSeen.formatted(.relative(presentation: .named))).foregroundStyle(theme.textMuted)
                     }
                 }
                 if let verified {
                     LabeledContent(String(localized: "settings.encryption.title")) {
-                        Text(String(localized: verified ? "common.verified" : "settings.sessions.unverified"))
+                        Text(String(localized: verified ? "settings.devices.confirmed" : "settings.devices.notConfirmed"))
                             .foregroundStyle(verified ? theme.success : theme.danger)
                     }
                 }
             }
             if !isCurrent, verified == false, let onVerify {
                 SettingsSection {
-                    ActionRow(label: String(localized: "common.verify")) { onVerify(device) }
+                    ActionRow(label: String(localized: "common.confirm")) { onVerify(device) }
                 }
             }
             if !isCurrent, onRemoved != nil {
                 SettingsSection {
-                    ActionRow(label: String(localized: "settings.sessions.removeSession"), role: .destructive) { removing = true }
+                    ActionRow(label: String(localized: "settings.devices.remove"), role: .destructive) { removing = true }
                 }
             }
         }
@@ -236,7 +236,7 @@ private struct DeviceDetailView: View {
                 Task { await onRename(device, value) }
             }
         } message: {
-            Text(String(localized: "settings.sessions.renameSessionHint"))
+            Text(String(localized: "settings.devices.renameHint"))
         }
         .sheet(isPresented: $removing) {
             RemoveDeviceSheet(device: device) {
@@ -262,11 +262,11 @@ private struct RemoveDeviceSheet: View {
     var body: some View {
         NavigationStack {
             VStack(alignment: .leading, spacing: WZ.Space.space5) {
-                Text(L10n.format("settings.sessions.removeSessionConfirm", "\(device.name ?? device.id)"))
+                Text(L10n.format("settings.devices.removeConfirm", "\(device.name ?? device.id)"))
                     .font(.wizard(WZ.FontSize.md))
                     .foregroundStyle(theme.textPrimary)
                 if session.isOAuthAccount {
-                    Text(String(localized: "settings.sessions.sessionNotSupported"))
+                    Text(String(localized: "settings.devices.removeNotSupported"))
                         .font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.textMuted)
                     Button(String(localized: "settings.account.manageAccount")) {
                         Task {
@@ -278,9 +278,9 @@ private struct RemoveDeviceSheet: View {
                     }
                     .buttonStyle(PrimaryButtonStyle())
                 } else {
-                    SecureField("", text: $password, prompt: Text(String(localized: "settings.sessions.passwordPlaceholder")).foregroundColor(theme.textMuted))
+                    SecureField("", text: $password, prompt: Text(String(localized: "settings.devices.passwordPlaceholder")).foregroundColor(theme.textMuted))
                         .wizardField()
-                    Button(String(localized: "settings.sessions.confirmRemove")) { Task { await remove() } }
+                    Button(String(localized: "settings.devices.confirmRemove")) { Task { await remove() } }
                         .font(.wizard(WZ.FontSize.md, .semibold))
                         .foregroundStyle(theme.textOnAccent)
                         .frame(maxWidth: .infinity, minHeight: WZ.Space.space10)
@@ -292,7 +292,7 @@ private struct RemoveDeviceSheet: View {
             }
             .padding(WZ.Space.space6)
             .background(theme.bgSecondary)
-            .navigationTitle(String(localized: "settings.sessions.removeSession"))
+            .navigationTitle(String(localized: "settings.devices.remove"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(String(localized: "common.cancel")) { dismiss() } } }
         }
@@ -306,7 +306,7 @@ private struct RemoveDeviceSheet: View {
             await onRemoved()
             dismiss()
         } catch {
-            self.error = String(localized: "settings.sessions.incorrectPassword")
+            self.error = String(localized: "settings.devices.incorrectPassword")
         }
     }
 }
@@ -341,7 +341,7 @@ struct RecoveryKeyEntrySheet: View {
                             if try await session.recover(with: key) {
                                 dismiss()
                             } else {
-                                self.error = String(localized: "verification.session.noIdentityBackup")
+                                self.error = String(localized: "verification.thisDevice.noIdentityBackup")
                             }
                         } catch {
                             self.error = String(localized: "settings.encryption.wrongKey")

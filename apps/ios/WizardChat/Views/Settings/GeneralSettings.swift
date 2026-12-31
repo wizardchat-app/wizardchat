@@ -438,7 +438,7 @@ struct DeveloperSettings: View {
                     CopyRow(label: "developer.homeserverUrl", value: session.client?.session.homeserverUrl ?? "")
                     if let deviceId = session.deviceId {
                         SettingsDivider()
-                        CopyRow(label: "settings.sessions.deviceId", value: deviceId)
+                        CopyRow(label: "settings.devices.deviceId", value: deviceId)
                     }
                 }
                 SettingsSection {

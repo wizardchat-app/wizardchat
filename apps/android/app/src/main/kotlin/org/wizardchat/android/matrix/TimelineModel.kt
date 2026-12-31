@@ -1187,9 +1187,9 @@ class TimelineModel(
             "sentBeforeWeJoined" -> L10n.format("timeline.decryptBeforeJoined")
             "malformed" -> L10n.format("timeline.decryptMalformed")
             "verificationViolation" -> L10n.format("timeline.decryptSenderIdentityReset")
-            "unsignedDevice", "unknownDevice" -> L10n.format("timeline.decryptUnverifiedSender")
+            "unsignedDevice", "unknownDevice" -> L10n.format("timeline.decryptUnconfirmedDevice")
             "withheldForUnverifiedOrInsecureDevice", "withheldBySender" -> L10n.format("timeline.decryptWithheld")
-            "historicalMessageAndDeviceIsUnverified" -> L10n.format("timeline.decryptUnverifiedSession")
+            "historicalMessageAndDeviceIsUnverified" -> L10n.format("timeline.decryptConfirmDevice")
             else -> L10n.format("timeline.couldNotDecrypt")
         }
 

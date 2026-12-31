@@ -57,7 +57,7 @@ export async function resetIdentityWithUia(
         await waitForSsoFallback(challenge.ssoUrl, client.session().homeserverUrl);
       } catch (ssoErr: unknown) {
         if (ssoErr instanceof Error && ssoErr.message === 'sso_popup_closed') {
-          modalError = t('settings.sessions.ssoCancelled');
+          modalError = t('settings.devices.ssoCancelled');
           continue;
         }
         throw ssoErr;
@@ -71,7 +71,7 @@ export async function resetIdentityWithUia(
       modalError = undefined;
     } catch (retryErr: unknown) {
       if (errorCode(retryErr) !== 'invalidCredentials') throw retryErr;
-      modalError = t('settings.sessions.incorrectPassword');
+      modalError = t('auth.errors.credentials');
     }
   }
   setCrossSigningUia({ open: false, offerSso: false });

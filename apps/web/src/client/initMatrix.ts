@@ -19,6 +19,7 @@ import {
   deleteStore,
 } from '@/core/storage';
 import { clearMediaCache, mediaCacheDbName } from '@/app/features/timeline/message/mediaCache';
+import type { SignInPage } from '@/bridge/desktop';
 import { toCredentials } from './accounts';
 import type { MatrixCredentials } from './types';
 
@@ -201,9 +202,10 @@ export async function login(
 /** Signs in on the server's page (OAuth or SSO) in a popup opened synchronously by the caller */
 export async function loginWithPopup(
   popup: Window | null,
-  start: (store: ReturnType<typeof newStoreConfig>, redirectUri: string) => Promise<PendingLogin>
+  start: (store: ReturnType<typeof newStoreConfig>, redirectUri: string) => Promise<PendingLogin>,
+  page?: SignInPage
 ): Promise<MatrixCredentials> {
-  await signInWithPopup(popup, start);
+  await signInWithPopup(popup, start, page);
   return loadCredentials()!;
 }
 

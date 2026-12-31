@@ -74,14 +74,14 @@ export function Encryption() {
           <div className={css.settingInfo}>
             <span className={css.settingLabel}>{t('room.settings.general.e2ee')}</span>
             {status === 'no-identity' && (
-              <span className={css.settingNote}>{t('verification.session.setupBody')}</span>
+              <span className={css.settingNote}>{t('verification.thisDevice.setupBody')}</span>
             )}
           </div>
           {status === 'checking' ? (
             <Spinner size="sm" />
           ) : status === 'no-identity' ? (
             <Button variant="primary" loading={recovery.loading} onClick={resetIdentity}>
-              {t('verification.session.setupButton')}
+              {t('verification.thisDevice.setupButton')}
             </Button>
           ) : (
             <span className={encryptionCss.activeBadge}>

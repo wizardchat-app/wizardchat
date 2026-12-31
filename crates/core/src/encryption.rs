@@ -314,7 +314,21 @@ impl VerificationFlow {
 
 impl WizardClient {
     pub async fn encryption_status(&self) -> EncryptionStatus {
-        status_of(self.sdk()).await
+        let mut status = status_of(self.sdk()).await;
+        // SDK workaround (0.21): matrix-sdk asks the server only once, so a failed request leaves it unknown
+        if status.recovery == "unknown" {
+            let storage = self.sdk().encryption().secret_storage();
+            if let Ok(enabled) = storage.is_enabled().await {
+                let unlocked = status.cross_signing_complete && status.backup_enabled;
+                status.recovery = recovery_name(match (enabled, unlocked) {
+                    (false, _) => RecoveryState::Disabled,
+                    (true, true) => RecoveryState::Enabled,
+                    (true, false) => RecoveryState::Incomplete,
+                })
+                .to_owned();
+            }
+        }
+        status
     }
 
     /// Reports the encryption status now and whenever recovery or verification changes.
@@ -340,9 +354,15 @@ impl WizardClient {
     /// Protects the encryption keys with a new recovery key, which is returned to show once.
     pub async fn enable_recovery(&self) -> Result<String> {
         self.require_identity_keys().await?;
-        Ok(self
-            .sdk()
-            .encryption()
+        let encryption = self.sdk().encryption();
+        encryption.wait_for_e2ee_initialization_tasks().await;
+        // SDK workaround (0.21): refuses while the server has a backup this device has no key for,
+        // like one left by an interrupted setup. A newer version takes over and deletes nothing
+        let backups = encryption.backups();
+        if !backups.are_enabled().await && backups.fetch_exists_on_server().await? {
+            backups.create().await?;
+        }
+        Ok(encryption
             .recovery()
             .enable()
             .wait_for_backups_to_upload()
