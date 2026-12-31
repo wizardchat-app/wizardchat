@@ -134,8 +134,8 @@ internal fun SessionsSettings(onBack: (() -> Unit)?, onDone: (() -> Unit)? = nul
             onRemove = { removing = it },
         )
     } else {
-        SettingsPage(tr("settings.sessions.title"), onBack, onDone) {
-            SettingsSection(tr("settings.sessions.currentDevice"), if (isVerified) null else tr("settings.encryption.enterRecoveryKeyNote")) {
+        SettingsPage(tr("settings.devices.title"), onBack, onDone) {
+            SettingsSection(tr("settings.devices.currentDevice"), if (isVerified) null else tr("settings.encryption.enterRecoveryKeyNote")) {
                 if (current != null) {
                     DeviceSummaryRow(current, isVerified) { detail = current.deviceId }
                     SettingsDivider()
@@ -144,7 +144,7 @@ internal fun SessionsSettings(onBack: (() -> Unit)?, onDone: (() -> Unit)? = nul
                     SettingsDivider()
                 }
                 if (!isVerified) {
-                    ActionRow(tr("settings.encryption.verifyWithDevice"), "devices") { verification = VerificationModel(VerificationModel.Start.OwnDevice) }
+                    ActionRow(tr("settings.encryption.confirmWithDevice"), "devices") { verification = VerificationModel(VerificationModel.Start.OwnDevice) }
                     if (!recoveryDisabled) SettingsDivider()
                 }
                 if (recoveryDisabled) {
@@ -158,9 +158,9 @@ internal fun SessionsSettings(onBack: (() -> Unit)?, onDone: (() -> Unit)? = nul
                     ActionRow(tr("auth.qr.linkTitle"), "qr-code") { linkingDevice = true }
                 }
             }
-            SettingsSection(tr("settings.sessions.yourDevices"), tr("settings.sessions.devicesDescription")) {
+            SettingsSection(tr("settings.devices.yourDevices"), tr("settings.devices.description")) {
                 if (others.isEmpty() && !loading) {
-                    SettingsItem { Text(tr("settings.sessions.noSessionsFound"), style = wizardFont(WZ.FontSize.lg), color = theme.textMuted) }
+                    SettingsItem { Text(tr("settings.devices.noneFound"), style = wizardFont(WZ.FontSize.lg), color = theme.textMuted) }
                 }
                 others.forEachIndexed { index, device ->
                     if (index > 0) SettingsDivider()
@@ -247,7 +247,7 @@ private fun DeviceSummaryRow(device: DeviceInfo, verified: Boolean, onClick: () 
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            val status = if (verified) tr("common.verified") else tr("settings.sessions.unverified")
+            val status = if (verified) tr("settings.devices.confirmed") else tr("settings.devices.notConfirmed")
             val statusColor = if (verified) theme.success else theme.danger
             val muted = theme.textMuted
             Text(
@@ -276,7 +276,7 @@ private fun DeviceDetailPage(
     var renaming by remember { mutableStateOf(false) }
     var newName by remember { mutableStateOf("") }
     SettingsPage(device.name ?: device.deviceId, onBack) {
-        SettingsSection(note = tr("settings.sessions.renameSessionHint")) {
+        SettingsSection(note = tr("settings.devices.renameHint")) {
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -301,29 +301,29 @@ private fun DeviceDetailPage(
             }
         }
         SettingsSection {
-            ValueRow(tr("settings.sessions.sessionId")) { DetailValue(device.deviceId) }
+            ValueRow(tr("settings.devices.id")) { DetailValue(device.deviceId) }
             device.lastSeenIp?.let {
                 SettingsDivider()
-                ValueRow(tr("settings.sessions.lastSeenIp")) { DetailValue(it) }
+                ValueRow(tr("settings.devices.lastSeenIp")) { DetailValue(it) }
             }
             lastSeen(device)?.let {
                 SettingsDivider()
-                ValueRow(tr("settings.sessions.lastSeen")) { DetailValue(it) }
+                ValueRow(tr("settings.devices.lastSeen")) { DetailValue(it) }
             }
             SettingsDivider()
             ValueRow(tr("settings.encryption.title")) {
                 Text(
-                    if (verified) tr("common.verified") else tr("settings.sessions.unverified"),
+                    if (verified) tr("settings.devices.confirmed") else tr("settings.devices.notConfirmed"),
                     style = wizardFont(WZ.FontSize.lg),
                     color = if (verified) theme.success else theme.danger,
                 )
             }
         }
         if (!isCurrent && !verified) {
-            SettingsSection { ActionRow(tr("common.verify"), "shield-check") { onVerify(device) } }
+            SettingsSection { ActionRow(tr("common.confirm"), "shield-check") { onVerify(device) } }
         }
         if (!isCurrent) {
-            SettingsSection { ActionRow(tr("settings.sessions.removeSession"), "trash", destructive = true) { onRemove(device) } }
+            SettingsSection { ActionRow(tr("settings.devices.remove"), "trash", destructive = true) { onRemove(device) } }
         }
     }
     if (renaming) {
@@ -372,10 +372,10 @@ private fun RemoveDeviceSheet(device: DeviceInfo, onRemoved: suspend () -> Unit,
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    SmallSheet(tr("settings.sessions.removeSession"), onDismiss) {
-        Text(tr("settings.sessions.removeSessionConfirm", device.name ?: device.deviceId), style = wizardFont(WZ.FontSize.md), color = theme.textPrimary)
+    SmallSheet(tr("settings.devices.remove"), onDismiss) {
+        Text(tr("settings.devices.removeConfirm", device.name ?: device.deviceId), style = wizardFont(WZ.FontSize.md), color = theme.textPrimary)
         if (session.isOAuthAccount) {
-            Text(tr("settings.sessions.sessionNotSupported"), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
+            Text(tr("settings.devices.removeNotSupported"), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
             PrimaryButton(tr("settings.account.manageAccount"), {
                 scope.launch {
                     session.accountManagementUrl()?.let(uriHandler::openUri)
@@ -383,9 +383,9 @@ private fun RemoveDeviceSheet(device: DeviceInfo, onRemoved: suspend () -> Unit,
                 }
             })
         } else {
-            WizardTextField(password, { password = it }, tr("settings.sessions.passwordPlaceholder"), password = true)
+            WizardTextField(password, { password = it }, tr("settings.devices.passwordPlaceholder"), password = true)
             DangerButton(
-                tr("settings.sessions.confirmRemove"),
+                tr("settings.devices.confirmRemove"),
                 {
                     scope.launch {
                         busy = true
@@ -394,7 +394,7 @@ private fun RemoveDeviceSheet(device: DeviceInfo, onRemoved: suspend () -> Unit,
                             onRemoved()
                             onDismiss()
                         } catch (_: Exception) {
-                            error = L10n.format("settings.sessions.incorrectPassword")
+                            error = L10n.format("settings.devices.incorrectPassword")
                         } finally {
                             busy = false
                         }
@@ -444,7 +444,7 @@ internal fun RecoveryKeyEntrySheet(onDismiss: () -> Unit) {
                 scope.launch {
                     busy = true
                     try {
-                        if (session.recover(key)) onDismiss() else error = L10n.format("verification.session.noIdentityBackup")
+                        if (session.recover(key)) onDismiss() else error = L10n.format("verification.thisDevice.noIdentityBackup")
                     } catch (_: Exception) {
                         error = L10n.format("settings.encryption.wrongKey")
                     } finally {

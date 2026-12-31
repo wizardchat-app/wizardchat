@@ -128,8 +128,8 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
   ['language', 'settings.language.timeFormat'],
   ['language', 'settings.language.mirrorRtl'],
 
-  ['sessions', 'settings.sessions.currentDevice'],
-  ['sessions', 'settings.sessions.yourDevices', 'settings.sessions.devicesDescription'],
+  ['sessions', 'settings.devices.currentDevice'],
+  ['sessions', 'settings.devices.yourDevices', 'settings.devices.description'],
 
   ['encryption', 'room.settings.general.e2ee'],
   ['encryption', 'settings.encryption.excludeInsecure', 'settings.encryption.excludeInsecureNote'],

@@ -58,6 +58,9 @@ export const STORAGE_KEY_SCREEN_SHARE_QUALITY = 'wz_screen_share_quality';
 // Device ID whose session verification was skipped on purpose
 export const STORAGE_KEY_VERIFY_SKIPPED_DEVICE = 'wz_verify_skipped_device';
 
+// How far this account's sign-in got through the setup page, unset once it's done
+export const STORAGE_KEY_SETUP_STAGE = 'wz_setup_stage';
+
 // Newest What's new version this account has seen on this device
 export const STORAGE_KEY_WHATS_NEW_SEEN = 'wz_whats_new_seen';
 

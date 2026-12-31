@@ -49,7 +49,7 @@ import org.wizardchat.android.ui.WizardSheet
 import org.wizardchat.android.ui.WizardTopBar
 import org.wizardchat.android.ui.L10n
 import org.wizardchat.android.ui.WizardSearchField
-import org.wizardchat.android.ui.login.LoginScreen
+import org.wizardchat.android.ui.setup.WelcomeScreen
 import org.wizardchat.android.ui.room.FullScreenDialog
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
@@ -69,7 +69,7 @@ internal enum class SettingsPageId(val titleKey: String, val icon: String) {
     appearance("settings.appearance.title", "palette"),
     accessibility("settings.accessibility.title", "person-simple-circle"),
     language("settings.language.title", "globe-simple"),
-    sessions("settings.sessions.title", "devices"),
+    sessions("settings.devices.title", "devices"),
     encryption("settings.encryption.title", "lock-key"),
     developer("developer.title", "wrench"),
     about("settings.about.title", "info"),
@@ -189,12 +189,7 @@ fun AddAccountScreen() {
         scope.launch { session.cancelBrowserLogin() }
         Unit
     }
-    FullScreenDialog(close) {
-        Column(Modifier.fillMaxSize().background(theme.bgPrimary)) {
-            WizardTopBar(tr("auth.addAccountTitle"), onBack = close)
-            Box(Modifier.weight(1f)) { LoginScreen() }
-        }
-    }
+    FullScreenDialog(close) { WelcomeScreen(onCancel = close) }
 }
 
 @Composable

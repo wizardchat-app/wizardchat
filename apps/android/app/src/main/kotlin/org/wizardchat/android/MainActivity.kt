@@ -50,14 +50,17 @@ import org.wizardchat.android.matrix.CallManager
 import org.wizardchat.android.matrix.MatrixSession
 import org.wizardchat.android.matrix.MessageNotifier
 import org.wizardchat.android.ui.settings.AddAccountScreen
-import org.wizardchat.android.ui.settings.EncryptionSetupScreen
 import org.wizardchat.android.ui.settings.EncryptionSetupState
+import org.wizardchat.android.ui.setup.AccountSetup
+import org.wizardchat.android.ui.setup.LocalSetupOverApp
+import org.wizardchat.android.ui.setup.SetupScreen
+import org.wizardchat.android.ui.setup.WelcomeScreen
+import org.wizardchat.android.ui.room.FullScreenDialog
 import org.wizardchat.android.ui.PrimaryButton
 import org.wizardchat.android.ui.WizardLogo
 import org.wizardchat.android.ui.followBlockCapture
 import org.wizardchat.android.ui.followReducedMotion
 import org.wizardchat.android.ui.home.MainScreen
-import org.wizardchat.android.ui.login.LoginScreen
 import org.wizardchat.android.ui.theme.WizardThemeRoot
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
@@ -247,7 +250,7 @@ private fun Root() {
             }
             LaunchedEffect(Unit) { session.restore() }
         }
-        MatrixSession.State.LoggedOut -> LoginScreen()
+        MatrixSession.State.LoggedOut -> WelcomeScreen()
         is MatrixSession.State.RestoreFailed -> {
             Column(
                 Modifier.fillMaxSize().background(theme.bgPrimary).padding(WZ.Space.space9),
@@ -264,15 +267,23 @@ private fun Root() {
             val roomList = session.roomList
             val prefs = LocalPrefs.current
             LaunchedEffect(session.userId) { prefs.loadChatBackground(session.userId) }
+            val setup = remember(session.userId) { EncryptionSetupState() }
             if (roomList != null) {
                 CompositionLocalProvider(LocalMedia provides session.media) {
-                    key(session.userId) { MainScreen(roomList) }
+                    key(session.userId) {
+                        if (session.setupStage != null) {
+                            AccountSetup(setup)
+                        } else {
+                            MainScreen(roomList)
+                            val verifyPending = session.needsVerification && prefs.verifySkippedDevice != session.deviceId
+                            if (session.needsEncryptionSetup || setup.makingKey || verifyPending) {
+                                FullScreenDialog({}) {
+                                    CompositionLocalProvider(LocalSetupOverApp provides true) { SetupScreen(setup) }
+                                }
+                            }
+                        }
+                    }
                 }
-            }
-            val encryptionSetup = remember(session.userId) { EncryptionSetupState() }
-            val verifyPending = session.needsVerification && prefs.verifySkippedDevice != session.deviceId
-            if (session.needsEncryptionSetup || encryptionSetup.busy || encryptionSetup.recoveryKey != null || verifyPending) {
-                EncryptionSetupScreen(encryptionSetup)
             }
             if (session.isAddingAccount) AddAccountScreen()
         }

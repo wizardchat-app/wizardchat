@@ -20,6 +20,7 @@ final class MatrixSession: ObservableObject {
     @Published private(set) var customStatus: CustomStatus?
     @Published private(set) var ownPresence: Presence = .online
     private var statusExpiry: Task<Void, Never>?
+    private var identityCheck: Task<Void, Never>?
     @Published private(set) var syncState: SyncState = .idle
     @Published private(set) var connectionLost = false
     private var networkAvailable = true
@@ -28,6 +29,9 @@ final class MatrixSession: ObservableObject {
     @Published private(set) var encryption: EncryptionStatus?
     @Published private(set) var needsEncryptionSetup = false
     @Published private(set) var needsVerification = false
+    /// Whether the two above are known yet
+    @Published private(set) var identityChecked = false
+    @Published private(set) var setupStage: SetupStage?
     @Published private(set) var accounts: [Account] = []
 
     struct Account: Identifiable, Equatable {
@@ -72,6 +76,12 @@ final class MatrixSession: ObservableObject {
         }
         isRestoring = true
         defer { isRestoring = false }
+        // Deleting the app removes its encryption keys but not the keychain. Servers keep the old
+        // signature of a device that returns with new keys, so it could never be confirmed again
+        for stored in SessionStore.all() where !stored.hasKeys {
+            forgetAccount(stored.session.userId)
+            Task { try? await WizardClient.logoutSession(session: stored.session) }
+        }
         reloadAccounts()
         while let stored = SessionStore.active() {
             do {
@@ -296,13 +306,28 @@ final class MatrixSession: ObservableObject {
     }
 
     func checkIdentity() {
-        guard let client, let userId, let status = encryption, status.recovery != "unknown" else { return }
-        Task { [weak self] in
-            guard let hasIdentity = try? await client.userTrust(userId: userId).hasIdentity,
-                  let self, self.client === client else { return }
-            needsEncryptionSetup = !hasIdentity
-            needsVerification = hasIdentity && encryption?.deviceVerified == false
+        guard let client, let userId else { return }
+        identityCheck?.cancel()
+        identityCheck = Task { [weak self] in
+            while !Task.isCancelled {
+                if let status = try? await client.encryptionStatus(), status.recovery != "unknown",
+                   let hasIdentity = try? await client.userTrust(userId: userId).hasIdentity {
+                    guard let self, self.client === client, !Task.isCancelled else { return }
+                    encryption = status
+                    needsEncryptionSetup = !hasIdentity
+                    needsVerification = hasIdentity && !status.deviceVerified
+                    identityChecked = true
+                    return
+                }
+                try? await Task.sleep(for: .seconds(5))
+            }
         }
+    }
+
+    func setSetupStage(_ stage: SetupStage?) {
+        guard let userId else { return }
+        SetupStage.write(stage, for: userId)
+        setupStage = stage
     }
 
     func logout() async {
@@ -314,13 +339,18 @@ final class MatrixSession: ObservableObject {
         guard userId != self.userId else { return await logout() }
         guard let other = SessionStore.all().first(where: { $0.session.userId == userId }) else { return }
         try? await WizardClient.logoutSession(session: other.session)
+        forgetAccount(userId)
+        reloadAccounts()
+    }
+
+    private func forgetAccount(_ userId: String) {
         SessionStore.remove(userId)
+        SetupStage.write(nil, for: userId)
         AppPreferences.forgetChatBackground(userId)
         AppPreferences.forgetLastChat(userId)
         RecentSearches.forget(userId)
         Push.forget(userId)
         MessageNotifier.removeDelivered(userId: userId)
-        reloadAccounts()
     }
 
     func loadSyncedSettings() async -> SyncedSettings? {
@@ -380,6 +410,7 @@ final class MatrixSession: ObservableObject {
         if let replaced, replaced.storeFolder != folder { SessionStore.removeStore(replaced.storeFolder) }
         SessionStore.save(stored)
         SessionStore.setActive(stored.session.userId)
+        SetupStage.write(.start, for: stored.session.userId)
         reloadAccounts()
         start(client, stored: stored)
     }
@@ -397,10 +428,12 @@ final class MatrixSession: ObservableObject {
         displayName = nil
         avatarUrl = nil
         statusExpiry?.cancel()
+        identityCheck?.cancel()
         customStatus = nil
         encryption = nil
         needsEncryptionSetup = false
         needsVerification = false
+        identityChecked = false
         syncState = .idle
         try? await client?.pause(finishSending: false)
     }
@@ -409,6 +442,7 @@ final class MatrixSession: ObservableObject {
         self.client = client
         self.stored = stored
         userId = client.userId
+        setupStage = SetupStage.read(client.userId ?? "")
         displayName = stored.displayName
         avatarUrl = stored.avatarUrl
         roomList = RoomListModel(client: client)
@@ -442,7 +476,6 @@ final class MatrixSession: ObservableObject {
                 MainActor.assumeIsolated { self?.syncStateChanged(state) }
             })
             roomList?.start()
-            encryption = try? await client.encryptionStatus()
             checkIdentity()
             await refreshProfile()
         }
@@ -473,12 +506,7 @@ final class MatrixSession: ObservableObject {
 
     private func forget(_ stored: StoredSession) async {
         await close()
-        SessionStore.remove(stored.session.userId)
-        AppPreferences.forgetChatBackground(stored.session.userId)
-        AppPreferences.forgetLastChat(stored.session.userId)
-        RecentSearches.forget(stored.session.userId)
-        Push.forget(stored.session.userId)
-        MessageNotifier.removeDelivered(userId: stored.session.userId)
+        forgetAccount(stored.session.userId)
         reloadAccounts()
         state = .restoring
         await restore()

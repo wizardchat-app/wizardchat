@@ -47,11 +47,15 @@ extension MatrixSession {
     }
 
     func requestEmailToken(_ email: String) async throws -> (sid: String, secret: String) {
-        var bytes = [UInt8](repeating: 0, count: 16)
-        _ = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
-        let secret = bytes.map { String(format: "%02x", $0) }.joined()
+        let secret = Self.newClientSecret()
         let sid = try await requireClient.requestEmailToken(email: email, secret: secret, attempt: 1)
         return (sid, secret)
+    }
+
+    static func newClientSecret() -> String {
+        var bytes = [UInt8](repeating: 0, count: 16)
+        _ = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
+        return bytes.map { String(format: "%02x", $0) }.joined()
     }
 
     func addEmail(sid: String, secret: String, password: String?) async throws {

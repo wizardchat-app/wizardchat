@@ -3,7 +3,7 @@ import { appInfo, loadCore, loginWithPopup } from '@/client/initMatrix';
 import type { MatrixCredentials } from '@/client/types';
 import { matrixErrcode } from '@/app/features/auth/matrixError';
 import { errorCode, knownOAuthClients } from '@/core/client';
-import { isDesktop } from '@/bridge/desktop';
+import { isDesktop, type SignInPage } from '@/bridge/desktop';
 
 export type { IdentityProvider };
 
@@ -93,13 +93,26 @@ function openSignInPopup(): Window | null {
   return window.open('about:blank', 'wizardchat-sign-in');
 }
 
-/** Signs in on the server's own page (OAuth). Call synchronously from the click handler. */
-export function startOAuthPopupLogin(
-  homeserverUrl: string,
-  createAccount = false
-): Promise<MatrixCredentials> {
+/** A sign-in running on the server's own page */
+export interface PendingSignIn {
+  done: Promise<MatrixCredentials>;
+  reopen(): void;
+  cancel(): void;
+}
+
+function signInOnServerPage(start: Parameters<typeof loginWithPopup>[1]): PendingSignIn {
   const popup = openSignInPopup();
-  return loginWithPopup(popup, (store, redirectUri) =>
+  const page: SignInPage = {};
+  return {
+    done: loginWithPopup(popup, start, page),
+    reopen: () => (popup ? popup.focus() : page.reopen?.()),
+    cancel: () => (popup ? popup.close() : page.cancel?.()),
+  };
+}
+
+/** Signs in on the server's own page (OAuth). Call synchronously from the click handler. */
+export function startOAuthLogin(homeserverUrl: string, createAccount = false): PendingSignIn {
+  return signInOnServerPage((store, redirectUri) =>
     WizardClient.startOAuthLogin(
       homeserverUrl,
       store,
@@ -112,12 +125,8 @@ export function startOAuthPopupLogin(
 }
 
 /** Signs in through SSO. Call synchronously from the click handler. */
-export function startSsoPopupLogin(
-  homeserverUrl: string,
-  idpId?: string | null
-): Promise<MatrixCredentials> {
-  const popup = openSignInPopup();
-  return loginWithPopup(popup, (store, redirectUri) =>
+export function startSsoLogin(homeserverUrl: string, idpId?: string | null): PendingSignIn {
+  return signInOnServerPage((store, redirectUri) =>
     WizardClient.startSsoLogin(homeserverUrl, store, redirectUri, idpId ?? undefined)
   );
 }

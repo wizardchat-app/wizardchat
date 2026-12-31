@@ -326,26 +326,24 @@ function MediaSkeleton({ className, style, children }: MediaSkeletonProps) {
 function decryptionFailureKey(reason: UtdReason | null, sessionVerified: boolean): string {
   switch (reason) {
     case 'withheldForUnverifiedOrInsecureDevice':
-      return 'timeline.decryptUnverifiedSession';
+      return 'timeline.decryptConfirmDevice';
     case 'withheldBySender':
       return 'timeline.decryptWithheld';
     case 'malformed':
       return 'timeline.decryptMalformed';
     case 'unsignedDevice':
     case 'unknownDevice':
-      return 'timeline.decryptUnverifiedSender';
+      return 'timeline.decryptUnconfirmedDevice';
     case 'verificationViolation':
       return 'timeline.decryptSenderIdentityReset';
     case 'sentBeforeWeJoined':
       return 'timeline.decryptBeforeJoined';
     case 'historicalMessageAndDeviceIsUnverified':
-      return 'timeline.decryptHistoryVerify';
+      return 'timeline.decryptHistoryConfirm';
     case 'historicalMessageAndBackupIsDisabled':
       return 'timeline.decryptHistoryNoKey';
     case 'unknown':
-      return sessionVerified
-        ? 'timeline.decryptWaitingForKey'
-        : 'timeline.decryptUnverifiedSession';
+      return sessionVerified ? 'timeline.decryptWaitingForKey' : 'timeline.decryptConfirmDevice';
     default:
       return 'timeline.couldNotDecrypt';
   }

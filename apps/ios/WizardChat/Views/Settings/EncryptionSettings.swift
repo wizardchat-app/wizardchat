@@ -20,7 +20,7 @@ struct EncryptionSettings: View {
 
     var body: some View {
         SettingsPage(title: "settings.encryption.title") {
-            SettingsSection(note: hasIdentity == false ? "verification.session.setupBody" : nil) {
+            SettingsSection(note: hasIdentity == false ? "verification.thisDevice.setupBody" : nil) {
                 LabeledContent {
                     switch hasIdentity {
                     case nil:
@@ -38,7 +38,7 @@ struct EncryptionSettings: View {
                     Text(String(localized: "room.settings.general.e2ee"))
                 }
                 if hasIdentity == false {
-                    ActionRow(label: String(localized: "verification.session.setupButton"), busy: setup.busy) { setup.run(session) }
+                    ActionRow(label: String(localized: "verification.thisDevice.setupButton"), busy: setup.busy) { setup.run(session) }
                         .disabled(setup.busy)
                 }
             }

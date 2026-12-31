@@ -48,6 +48,7 @@ import org.wizardchat.android.ui.PhWeight
 import org.wizardchat.android.ui.SegmentedPicker
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
+import org.wizardchat.android.ui.setup.SetupLayout
 import org.wizardchat.android.ui.tr
 import org.wizardchat.tokens.WZ
 
@@ -274,10 +275,12 @@ internal fun AppLayoutSettings(onBack: (() -> Unit)?, onDone: (() -> Unit)? = nu
 
 private class PreviewRoom(val id: String, val name: String, val message: String, val isDirect: Boolean = false)
 
+/** Shows `layout` instead of the current settings if there is one */
 @Composable
-private fun AppLayoutPreview() {
+internal fun AppLayoutPreview(layout: SetupLayout? = null, modifier: Modifier = Modifier) {
     val prefs = LocalPrefs.current
-    val merged = prefs.mergeHomeAndDms
+    val merged = layout?.mergeHomeAndDms ?: prefs.mergeHomeAndDms
+    val roomAvatars = layout?.showRoomAvatars ?: prefs.showRoomAvatars
     val rooms = listOf(
         PreviewRoom("preview-tower", tr("settings.appearance.previewRoomTower"), tr("settings.appearance.previewRoomTowerMessage")),
         if (merged) {
@@ -289,11 +292,11 @@ private fun AppLayoutPreview() {
     )
     val list: @Composable (Modifier) -> Unit = { modifier ->
         Column(modifier.padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space3)) {
-            rooms.forEach { PreviewRoomRow(it) }
+            rooms.forEach { PreviewRoomRow(it, roomAvatars) }
         }
     }
-    Box(Modifier.background(theme.bgPrimary)) {
-        if (prefs.navigation == NavigationStyle.sidebar) {
+    Box(modifier.background(theme.bgPrimary), propagateMinConstraints = true) {
+        if ((layout?.navigation ?: prefs.navigation) == NavigationStyle.sidebar) {
             Row(Modifier.height(IntrinsicSize.Min)) {
                 PreviewRail(merged)
                 list(Modifier.weight(1f))
@@ -308,7 +311,7 @@ private fun AppLayoutPreview() {
 }
 
 @Composable
-private fun PreviewRoomRow(room: PreviewRoom) {
+private fun PreviewRoomRow(room: PreviewRoom, roomAvatars: Boolean) {
     val prefs = LocalPrefs.current
     val size = prefs.roomAvatarSize
     Row(
@@ -316,7 +319,7 @@ private fun PreviewRoomRow(room: PreviewRoom) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
     ) {
-        if (!prefs.showRoomAvatars && !room.isDirect) {
+        if (!roomAvatars && !room.isDirect) {
             Box(Modifier.size(size), contentAlignment = Alignment.Center) {
                 PhIcon("hash-straight", PhWeight.bold, size = size * 0.45f, tint = theme.textMuted)
             }

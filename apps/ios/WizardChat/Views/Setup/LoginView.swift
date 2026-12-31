@@ -5,192 +5,129 @@ import SwiftUI
 /// Sign in or create an account. It asks the server what it supports first and only offers
 /// that: the server's own page (OIDC), a password form, or single sign-on.
 struct LoginView: View {
+    enum Mode { case login, register }
+
+    let mode: Mode
+    @Binding var server: String
+    @Binding var username: String
+    let passwordWasReset: Bool
+    let onSwitch: () -> Void
+    let onForgotPassword: (String) -> Void
+
     @EnvironmentObject private var session: MatrixSession
     @Environment(\.webAuthenticationSession) private var webAuthenticationSession
     @Environment(\.theme) private var theme
 
-    private enum Mode { case login, register }
-
     private enum UsernameState { case idle, checking, available, taken, reserved, invalid }
 
-    private static let presets = ["https://matrix.org", "https://mozilla.org", "https://unredacted.org"]
+    static let minPasswordLength = 8
     private static let serverListURL = URL(string: "https://servers.joinmatrix.org")!
-    private static let custom = "custom"
     private static let localpartCharacters = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyz0123456789._=-/+")
 
-    @State private var mode = Mode.login
-    @State private var serverChoice = presets[0]
-    @State private var customServer = ""
-    @State private var viewportHeight: CGFloat = 0
     @State private var info: ServerInfo?
     @State private var registration: RegistrationInfo?
     @State private var registrationRateLimited = false
     @State private var unreachable = false
     @State private var checking = false
-    @State private var username = ""
     @State private var password = ""
     @State private var usernameState = UsernameState.idle
     @State private var busy = false
     @State private var errorMessage: String?
     @State private var showQrSignIn = false
+    @FocusState private var typing: Bool
 
-    private var server: String {
-        serverChoice == Self.custom ? customServer.trimmingCharacters(in: .whitespaces) : serverChoice
-    }
+    private var address: String { server.trimmingCharacters(in: .whitespaces) }
 
     private var serverName: String {
-        let url = server.contains("://") ? server : "https://\(server)"
+        let url = address.contains("://") ? address : "https://\(address)"
         return URL(string: url)?.host ?? ""
     }
 
+    private var registersWithPassword: Bool { info?.oauth == false && registration?.enabled == true }
+
     var body: some View {
-        ScrollView {
-            VStack(spacing: WZ.Space.space6) {
-                WizardLogo(size: WZ.SizeAvatar.xl)
-                VStack(spacing: WZ.Space.space2) {
-                    Text(String(localized: "auth.title"))
-                        .font(.wizard(WZ.FontSize.display, .bold))
-                        .foregroundStyle(theme.textPrimary)
-                    Text(String(localized: "auth.tagline"))
-                        .font(.wizard(WZ.FontSize.md))
-                        .foregroundStyle(theme.textMuted)
+        SetupPage(step: 0, title: String(localized: mode == .login ? "auth.login" : "setup.registerTitle")) {
+            VStack(alignment: .leading, spacing: WZ.Space.space5) {
+                ServerField(server: $server)
+                if mode == .register {
+                    Link(String(localized: "auth.whichServer"), destination: Self.serverListURL)
+                        .font(.wizard(WZ.FontSize.sm))
+                        .foregroundStyle(theme.linkColor)
                 }
-                .multilineTextAlignment(.center)
-                .padding(.bottom, WZ.Space.space4)
-
-                VStack(alignment: .leading, spacing: WZ.Space.space5) {
-                    Text(mode == .login ? String(localized: "auth.login") : String(localized: "auth.register"))
-                        .font(.wizard(WZ.FontSize.lg, .semibold))
-                        .foregroundStyle(theme.textPrimary)
-
-                    serverPicker
-
-                    if mode == .register {
-                        Link(String(localized: "auth.whichServer"), destination: Self.serverListURL)
-                            .font(.wizard(WZ.FontSize.sm))
-                            .foregroundStyle(theme.accent)
-                            .frame(maxWidth: .infinity)
-                    }
-
-                    if checking {
-                        HStack(spacing: WZ.Space.space3) {
-                            ProgressView()
-                            Text(String(localized: "auth.checkingServer"))
-                                .font(.wizard(WZ.FontSize.sm))
-                                .foregroundStyle(theme.textMuted)
-                        }
+                if checking {
+                    SetupWaiting(text: String(localized: "auth.checkingServer"))
+                        .padding(.top, WZ.Space.space4)
+                } else if unreachable {
+                    SetupError(text: String(localized: "auth.serverUnreachable"))
+                } else if let info {
+                    if mode == .login { loginFields(info) } else { registerFields(info) }
+                }
+                if let errorMessage {
+                    SetupError(text: errorMessage)
+                } else if passwordWasReset, mode == .login {
+                    Text(String(localized: "auth.resetSuccess"))
+                        .font(.wizard(WZ.FontSize.sm))
+                        .foregroundStyle(theme.success)
+                        .multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity)
-                    } else if unreachable {
-                        note(String(localized: "auth.serverUnreachable"))
-                    } else if let info {
-                        if mode == .login {
-                            loginOptions(info)
-                        } else {
-                            registerOptions(info)
-                        }
-                    }
-
-                    if let errorMessage {
-                        Text(errorMessage)
-                            .font(.wizard(WZ.FontSize.sm))
-                            .foregroundStyle(theme.error)
-                            .multilineTextAlignment(.center)
-                            .frame(maxWidth: .infinity)
-                    }
-
-                    switchMode
                 }
             }
-            .padding(.horizontal, WZ.Space.space8)
-            .padding(.vertical, WZ.Space.space10)
-            .frame(maxWidth: WZ.SizeMedia.maxWidth)
-            .padding(WZ.Space.space6)
-            .frame(maxWidth: .infinity)
-            .frame(minHeight: viewportHeight)
+            .disabled(busy)
+        } actions: {
+            if let info, !checking {
+                if mode == .login { loginActions(info) } else { registerActions(info) }
+            }
+            // Leaves room for the fields above the keyboard
+            if !typing { switchMode }
         }
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewportHeight = $0 }
-        .scrollDismissesKeyboard(.interactively)
-        .background(theme.bgPrimary.ignoresSafeArea())
-        .tint(theme.control)
-        .task(id: server) { await discover() }
-        .task(id: "\(server)|\(username)|\(mode == .register)|\(registration?.enabled == true)") {
+        .task(id: address) { await discover() }
+        .task(id: "\(address)|\(username)|\(registration?.enabled == true)") {
             await checkUsername()
+        }
+        .sheet(isPresented: $showQrSignIn) {
+            if let info { QrSignInSheet(server: info.homeserverUrl) }
         }
     }
 
     // MARK: Sections
 
-    private var serverPicker: some View {
-        VStack(spacing: WZ.Space.space3) {
-            Picker(String(localized: "auth.customServer"), selection: $serverChoice) {
-                ForEach(Self.presets, id: \.self) { preset in
-                    Text(URL(string: preset)?.host ?? preset).tag(preset)
-                }
-                Text(String(localized: "auth.customServer")).tag(Self.custom)
-            }
-            .pickerStyle(.menu)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .wizardField()
-
-            if serverChoice == Self.custom {
-                TextField("", text: $customServer, prompt: Text(String(localized: "auth.serverUrl")).foregroundColor(theme.textMuted))
-                    .textContentType(.URL)
-                    .keyboardType(.URL)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .wizardField()
-            }
-        }
-    }
-
     @ViewBuilder
-    private func loginOptions(_ info: ServerInfo) -> some View {
-        if info.oauth {
-            Button(busy ? String(localized: "auth.redirecting") : String(localized: "common.continue")) {
-                Task { await signInWithBrowser() }
-            }
-            .buttonStyle(PrimaryButtonStyle())
-            .disabled(busy)
-            if info.qrLogin {
-                Button { showQrSignIn = true } label: {
-                    Label(String(localized: "auth.qr.signInTitle"), image: "ph-qr-code-regular")
-                }
-                .buttonStyle(SecondaryButtonStyle())
-                .disabled(busy)
-                .sheet(isPresented: $showQrSignIn) { QrSignInSheet(server: info.homeserverUrl) }
-            }
-        }
-
-        if info.password {
+    private func loginFields(_ info: ServerInfo) -> some View {
+        if info.password, !info.oauth {
             usernameField
             passwordField(submit: { Task { await logInWithPassword() } })
-            Button(busy ? String(localized: "auth.loggingIn") : String(localized: "auth.login")) {
-                Task { await logInWithPassword() }
-            }
-            .buttonStyle(PrimaryButtonStyle())
-            .disabled(busy || username.isEmpty || password.isEmpty)
+            Button(String(localized: "auth.forgotPassword")) { onForgotPassword(info.homeserverUrl) }
+                .font(.wizard(WZ.FontSize.sm))
         }
-
-        ssoButtons(info, afterPassword: info.password)
-
+        if !info.oauth { ssoButtons(info, afterPassword: info.password) }
         if !info.oauth && !info.password && info.sso.isEmpty {
             note(String(localized: "auth.noLoginMethod"))
         }
     }
 
     @ViewBuilder
-    private func registerOptions(_ info: ServerInfo) -> some View {
-        let passwordRegister = !info.oauth && registration?.enabled == true
-
+    private func loginActions(_ info: ServerInfo) -> some View {
         if info.oauth {
-            Button(busy ? String(localized: "auth.redirecting") : String(localized: "auth.registerSubmit")) {
-                Task { await signInWithBrowser(createAccount: true) }
+            Button(L10n.format("setup.continueOn", serverName)) { Task { await signInWithBrowser() } }
+                .buttonStyle(PrimaryButtonStyle(loading: busy))
+                .disabled(busy)
+            if info.qrLogin {
+                Button { showQrSignIn = true } label: {
+                    Label(String(localized: "auth.qr.signInTitle"), image: "ph-qr-code-regular")
+                }
+                .buttonStyle(SecondaryButtonStyle())
+                .disabled(busy)
             }
-            .buttonStyle(PrimaryButtonStyle())
-            .disabled(busy)
+        } else if info.password {
+            Button(String(localized: "auth.login")) { Task { await logInWithPassword() } }
+                .buttonStyle(PrimaryButtonStyle(loading: busy))
+                .disabled(busy || username.isEmpty || password.isEmpty)
         }
+    }
 
-        if passwordRegister {
+    @ViewBuilder
+    private func registerFields(_ info: ServerInfo) -> some View {
+        if registersWithPassword {
             usernameField
             if let hint = usernameHint {
                 Text(hint)
@@ -198,26 +135,32 @@ struct LoginView: View {
                     .foregroundStyle(usernameError ? theme.error : theme.textMuted)
             }
             passwordField(submit: { Task { await register() } })
-            if !password.isEmpty && password.count < 8 {
+            if !password.isEmpty && password.count < Self.minPasswordLength {
                 Text(String(localized: "auth.passwordTooShort"))
                     .font(.wizard(WZ.FontSize.sm))
                     .foregroundStyle(theme.error)
             }
-            Button(busy ? String(localized: "auth.registering") : String(localized: "auth.registerSubmit")) {
-                Task { await register() }
-            }
-            .buttonStyle(PrimaryButtonStyle())
-            .disabled(busy || !canRegister)
         }
-
         if !info.oauth {
-            ssoButtons(info, afterPassword: passwordRegister)
+            ssoButtons(info, afterPassword: registersWithPassword)
         }
-
-        if !info.oauth && !passwordRegister && info.sso.isEmpty {
+        if !info.oauth && !registersWithPassword && info.sso.isEmpty {
             note(registrationRateLimited
                 ? String(localized: "auth.registrationRateLimited")
                 : String(localized: "auth.registrationUnavailable"))
+        }
+    }
+
+    @ViewBuilder
+    private func registerActions(_ info: ServerInfo) -> some View {
+        if info.oauth {
+            Button(L10n.format("setup.continueOn", serverName)) { Task { await signInWithBrowser(createAccount: true) } }
+                .buttonStyle(PrimaryButtonStyle(loading: busy))
+                .disabled(busy)
+        } else if registersWithPassword {
+            Button(String(localized: "auth.registerSubmit")) { Task { await register() } }
+                .buttonStyle(PrimaryButtonStyle(loading: busy))
+                .disabled(busy || !canRegister)
         }
     }
 
@@ -243,6 +186,7 @@ struct LoginView: View {
 
     private var usernameField: some View {
         TextField("", text: $username, prompt: Text(String(localized: "auth.username")).foregroundColor(theme.textMuted))
+            .focused($typing)
             .textContentType(.username)
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
@@ -251,6 +195,7 @@ struct LoginView: View {
 
     private func passwordField(submit: @escaping () -> Void) -> some View {
         SecureField("", text: $password, prompt: Text(String(localized: "auth.password")).foregroundColor(theme.textMuted))
+            .focused($typing)
             .textContentType(mode == .login ? .password : .newPassword)
             .wizardField()
             .onSubmit(submit)
@@ -258,18 +203,12 @@ struct LoginView: View {
 
     private var switchMode: some View {
         HStack(spacing: WZ.Space.space2) {
-            Text(mode == .login ? String(localized: "auth.noAccount") : String(localized: "auth.haveAccount"))
+            Text(String(localized: mode == .login ? "auth.noAccount" : "auth.haveAccount"))
                 .foregroundStyle(theme.textMuted)
-            Button(mode == .login ? String(localized: "auth.register") : String(localized: "auth.login")) {
-                withAnimation {
-                    mode = mode == .login ? .register : .login
-                    errorMessage = nil
-                    password = ""
-                }
-            }
+            Button(String(localized: mode == .login ? "auth.registerSubmit" : "auth.login"), action: onSwitch)
+                .disabled(busy)
         }
         .font(.wizard(WZ.FontSize.sm))
-        .frame(maxWidth: .infinity)
     }
 
     private func note(_ text: String) -> some View {
@@ -301,7 +240,7 @@ struct LoginView: View {
     }
 
     private var canRegister: Bool {
-        !username.isEmpty && password.count >= 8 && !usernameError && usernameState != .checking
+        !username.isEmpty && password.count >= Self.minPasswordLength && !usernameError && usernameState != .checking
     }
 
     private func checkUsername() async {
@@ -317,7 +256,7 @@ struct LoginView: View {
         try? await Task.sleep(for: .milliseconds(500))
         guard !Task.isCancelled else { return }
         do {
-            let available = try await WizardClient.usernameAvailable(server: server, username: username)
+            let available = try await WizardClient.usernameAvailable(server: address, username: username)
             guard !Task.isCancelled else { return }
             usernameState = available ? .available : .taken
         } catch let error as WizardError {
@@ -348,7 +287,7 @@ struct LoginView: View {
         try? await Task.sleep(for: .milliseconds(400))
         guard !Task.isCancelled else { return }
         do {
-            let discovered = try await session.discover(server)
+            let discovered = try await session.discover(address)
             guard !Task.isCancelled else { return }
             do {
                 registration = try await WizardClient.registrationInfo(server: discovered.homeserverUrl)
@@ -367,7 +306,7 @@ struct LoginView: View {
         errorMessage = nil
         defer { busy = false }
         do {
-            let url = try await session.startBrowserLogin(server: server, sso: sso, createAccount: createAccount)
+            let url = try await session.startBrowserLogin(server: address, sso: sso, createAccount: createAccount)
             let callbackUrl = try await webAuthenticationSession.authenticate(
                 using: url,
                 callback: .customScheme(MatrixSession.callbackScheme),
@@ -392,7 +331,7 @@ struct LoginView: View {
         errorMessage = nil
         defer { busy = false }
         do {
-            try await session.login(server: server, username: username, password: password)
+            try await session.login(server: address, username: username, password: password)
         } catch {
             errorMessage = message(for: error)
         }
@@ -412,7 +351,7 @@ struct LoginView: View {
         errorMessage = nil
         defer { busy = false }
         do {
-            try await session.register(server: server, username: username, password: password)
+            try await session.register(server: address, username: username, password: password)
         } catch let error as WizardError {
             switch error.errcode ?? "" {
             case "M_USER_IN_USE": errorMessage = String(localized: "auth.usernameTaken")
@@ -430,7 +369,7 @@ struct LoginView: View {
         if let error = error as? WizardError {
             switch error.code {
             case "invalidCredentials": return String(localized: "auth.errors.credentials")
-            case "homeserver": return L10n.format("auth.errors.homeserver", server)
+            case "homeserver": return L10n.format("auth.errors.homeserver", address)
             default: return L10n.format("common.error", error.message)
             }
         }

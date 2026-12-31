@@ -1,28 +1,19 @@
 package org.wizardchat.android.ui.settings
 
-import org.wizardchat.android.matrix.deviceId
-import org.wizardchat.android.LocalPrefs
-import androidx.compose.runtime.LaunchedEffect
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,30 +21,26 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import org.wizardchat.android.ui.SheetTopBar
-import org.wizardchat.android.ui.BarButton
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 import org.wizardchat.android.LocalSession
+import org.wizardchat.android.WizardApplication
 import org.wizardchat.android.matrix.MatrixSession
+import org.wizardchat.android.matrix.SetupStage
 import org.wizardchat.android.matrix.cancelIdentityReset
 import org.wizardchat.android.matrix.enableRecovery
+import org.wizardchat.android.matrix.hasEncryptionIdentity
 import org.wizardchat.android.matrix.resetIdentity
+import org.wizardchat.android.matrix.resetRecoveryKey
 import org.wizardchat.android.ui.BarTextButton
-import org.wizardchat.android.ui.ConfirmDialog
 import org.wizardchat.android.ui.L10n
 import org.wizardchat.android.ui.PhIcon
 import org.wizardchat.android.ui.PrimaryButton
@@ -73,7 +60,74 @@ class EncryptionSetupState {
     var approvalUrl by mutableStateOf<String?>(null)
     var recoveryKey by mutableStateOf<String?>(null)
     var error by mutableStateOf<String?>(null)
+    /** The setup page is showing the steps to a new key */
+    var makingKey by mutableStateOf(false)
+        private set
+    /** The account already has encryption the user may still want to keep */
+    var existing by mutableStateOf(false)
+        private set
+    var replacing = false
+        private set
     private var cancelled = false
+    // Making a key outlives the page that asked for it
+    private val keyScope = MainScope()
+
+    /**
+     * Makes the account's keys, or only a new recovery key if the last one was never saved.
+     * Existing encryption is only replaced with `replace`.
+     */
+    fun makeKey(session: MatrixSession, replace: Boolean = false) {
+        if (busy) return
+        makingKey = true
+        replacing = replace
+        existing = false
+        busy = true
+        error = null
+        keyScope.launch {
+            try {
+                val client = session.requireClient
+                val hasIdentity = session.hasEncryptionIdentity()
+                    ?: throw WizardError("connection", L10n.format("common.connectionFailed"))
+                val status = client.encryptionStatus()
+                if (!replace && hasIdentity) {
+                    if (status.deviceVerified && (session.setupStage == SetupStage.key || status.recovery == "disabled")) {
+                        recoveryKey = if (status.recovery == "disabled") session.enableRecovery() else session.resetRecoveryKey()
+                    } else {
+                        makingKey = false
+                        session.checkIdentity()
+                    }
+                    busy = false
+                    return@launch
+                }
+                val hadEncryption = hasIdentity || status.recovery != "disabled" || client.keyBackupExistsOnServer()
+                if (hadEncryption && !replace) {
+                    existing = true
+                    busy = false
+                    return@launch
+                }
+                if (!hadEncryption) {
+                    val context = WizardApplication.instance
+                    WhatsNew.latest(context)?.let { WhatsNew.markSeen(context, it) }
+                }
+                if (session.setupStage != null) session.updateSetupStage(SetupStage.key)
+                run(session, keyScope)
+            } catch (failure: Exception) {
+                error = L10n.format("common.error", failure.message ?: failure.toString())
+                busy = false
+            }
+        }
+    }
+
+    fun finish(session: MatrixSession) {
+        if (session.setupStage != null) session.updateSetupStage(SetupStage.settings)
+        stop()
+    }
+
+    fun stop() {
+        recoveryKey = null
+        makingKey = false
+        error = null
+    }
 
     fun run(session: MatrixSession, scope: CoroutineScope, password: String? = null) {
         busy = true
@@ -87,6 +141,8 @@ class EncryptionSetupState {
             } catch (failure: WizardError) {
                 if (failure.code == "passwordRequired") {
                     askPassword = true
+                } else if (failure.code == "invalidCredentials") {
+                    error = L10n.format("auth.errors.credentials")
                 } else if (!cancelled) {
                     error = L10n.format("common.error", failure.message)
                 }
@@ -114,15 +170,15 @@ fun EncryptionSetupPrompts(state: EncryptionSetupState) {
     if (state.askPassword) {
         var password by remember { mutableStateOf("") }
         TextFieldDialog(
-            title = tr("settings.keyBackup.uiaTitle"),
+            title = tr("setup.passwordTitle"),
             value = password,
             onValueChange = { password = it },
-            placeholder = tr("settings.keyBackup.uiaPasswordLabel"),
+            placeholder = tr("auth.password"),
             confirmLabel = tr("common.confirm"),
             onConfirm = { state.run(session, scope, password) },
             onDismiss = { state.askPassword = false },
             confirmEnabled = password.isNotEmpty(),
-            message = tr("settings.keyBackup.uiaDescription"),
+            message = tr("setup.passwordText", session.userId.orEmpty().substringAfter(':')),
             password = true,
         )
     }
@@ -146,7 +202,6 @@ fun EncryptionSetupPrompts(state: EncryptionSetupState) {
 
 @Composable
 fun RecoveryKeyContent(recoveryKey: String, replaced: Boolean = false, modifier: Modifier = Modifier, onDone: () -> Unit) {
-    val context = LocalContext.current
     var saved by remember { mutableStateOf(false) }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.SpaceBetween) {
         Column(
@@ -159,29 +214,7 @@ fun RecoveryKeyContent(recoveryKey: String, replaced: Boolean = false, modifier:
                 tr(if (replaced) "settings.keyBackup.newRecoveryKeyGenerated" else "settings.keyBackup.yourRecoveryKey"),
                 tr(if (replaced) "settings.keyBackup.oldKeyWarningBody" else "settings.keyBackup.storeKeyWarning"),
             )
-            SelectionContainer {
-                Text(
-                    recoveryKey,
-                    Modifier
-                        .fillMaxWidth()
-                        .background(theme.fill, RoundedCornerShape(WZ.Radius.xl))
-                        .padding(WZ.Space.space6),
-                    style = wizardFont(WZ.FontSize.lg).copy(fontFamily = FontFamily.Monospace, lineHeight = WZ.FontSize.lg * 1.7),
-                    color = theme.textPrimary,
-                    textAlign = TextAlign.Center,
-                )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4)) {
-                SecondaryButton(tr("common.copy"), {
-                    copyToClipboard(recoveryKey)
-                    saved = true
-                }, Modifier.weight(1f))
-                SecondaryButton(tr("common.download"), {
-                    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, recoveryKey)
-                    context.startActivity(Intent.createChooser(send, null))
-                    saved = true
-                }, Modifier.weight(1f))
-            }
+            RecoveryKeyBox(recoveryKey) { saved = true }
         }
         PrimaryButton(tr("settings.keyBackup.savedConfirmButton"), onDone, Modifier.padding(top = WZ.Space.space6), enabled = saved)
     }
@@ -205,130 +238,33 @@ private fun EncryptionHero(icon: String, title: String, body: String) {
     }
 }
 
+/** The key with ways to save it */
 @Composable
-fun EncryptionSetupScreen(state: EncryptionSetupState) {
-    val session = LocalSession.current
-    val prefs = LocalPrefs.current
-    val scope = rememberCoroutineScope()
-    var confirmSkip by remember { mutableStateOf(false) }
-    val key = state.recoveryKey
-    val verifying = key == null && !session.needsEncryptionSetup
-    Dialog(
-        onDismissRequest = {},
-        properties = DialogProperties(
-            dismissOnBackPress = false,
-            dismissOnClickOutside = false,
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-        ),
-    ) {
-        Column(Modifier.fillMaxSize().background(theme.bgPrimary).safeDrawingPadding()) {
-            SheetTopBar(
-                "",
-                leading = {
-                    if (verifying) BarButton("x", tr("verification.session.skip"), { confirmSkip = true }, tint = theme.textPrimary, enabled = !state.busy)
-                },
-                trailing = {
-                    if (key == null) BarTextButton(tr("settings.account.logout"), { scope.launch { session.logout() } }, enabled = !state.busy)
-                },
-                color = theme.bgPrimary,
-            )
-            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                val minHeight = maxHeight
-                Column(
-                    Modifier
-                        .verticalScroll(rememberScrollState())
-                        .widthIn(max = WZ.Size.sidebar * 2)
-                        .fillMaxWidth()
-                        .heightIn(min = minHeight)
-                        .padding(start = WZ.Space.space7, end = WZ.Space.space7, bottom = WZ.Space.space6),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    when {
-                        key != null -> RecoveryKeyContent(key, modifier = Modifier.weight(1f).padding(top = WZ.Space.space6)) { state.recoveryKey = null }
-                        session.needsEncryptionSetup -> {
-                            Spacer(Modifier.weight(1f))
-                            EncryptionHero("lock", tr("verification.session.setupTitle"), tr("verification.session.setupBody"))
-                            Spacer(Modifier.weight(1f).heightIn(min = WZ.Space.space6))
-                            PrimaryButton(tr("verification.session.setupButton"), { state.run(session, scope) }, loading = state.busy, enabled = !state.busy)
-                        }
-                        else -> VerifyContent(state)
-                    }
-                    state.error?.let { StatusText(it) }
-                }
-            }
-        }
-        EncryptionSetupPrompts(state)
-        if (confirmSkip) {
-            ConfirmDialog(
-                tr("verification.session.skipConfirmTitle"),
-                tr("verification.session.skipConfirm"),
-                { prefs.verifySkippedDevice = session.deviceId ?: "" },
-                { confirmSkip = false },
-                message = tr("verification.session.skipConfirmBody"),
+internal fun RecoveryKeyBox(recoveryKey: String, onSaved: () -> Unit) {
+    val context = LocalContext.current
+    Column(verticalArrangement = Arrangement.spacedBy(WZ.Space.space6)) {
+        SelectionContainer {
+            Text(
+                recoveryKey,
+                Modifier
+                    .fillMaxWidth()
+                    .background(theme.fill, RoundedCornerShape(WZ.Radius.xl))
+                    .padding(WZ.Space.space6),
+                style = wizardFont(WZ.FontSize.lg).copy(fontFamily = FontFamily.Monospace, lineHeight = WZ.FontSize.lg * 1.7),
+                color = theme.textPrimary,
+                textAlign = TextAlign.Center,
             )
         }
-    }
-}
-
-@Composable
-private fun ColumnScope.VerifyContent(state: EncryptionSetupState) {
-    val session = LocalSession.current
-    val scope = rememberCoroutineScope()
-    var hasOtherVerifiedSession by remember { mutableStateOf(false) }
-    var verification by remember { mutableStateOf<VerificationModel?>(null) }
-    var showRecoveryKeyEntry by remember { mutableStateOf(false) }
-    var confirmReset by remember { mutableStateOf(false) }
-    val recovery = session.encryption?.recovery
-    val hasRecoveryKey = recovery == "enabled" || recovery == "incomplete"
-    val cannotVerify = !hasOtherVerifiedSession && !hasRecoveryKey
-
-    LaunchedEffect(Unit) {
-        val devices = runCatching { session.requireClient.devices() }.getOrNull() ?: return@LaunchedEffect
-        hasOtherVerifiedSession = devices.any { !it.isCurrent && it.crossSignedByOwner }
-    }
-
-    Spacer(Modifier.weight(1f))
-    EncryptionHero(
-        "shield-check",
-        tr("verification.session.title"),
-        tr(if (cannotVerify) "verification.session.noWayToVerify" else "verification.session.body"),
-    )
-    Spacer(Modifier.weight(1f).heightIn(min = WZ.Space.space6))
-    Column(
-        Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(WZ.Space.space4),
-    ) {
-        when {
-            cannotVerify -> PrimaryButton(tr("verification.session.resetAndSetUp"), { state.run(session, scope) }, loading = state.busy, enabled = !state.busy)
-            else -> {
-                if (hasOtherVerifiedSession) {
-                    PrimaryButton(tr("verification.session.useOtherDevice"), { verification = VerificationModel(VerificationModel.Start.OwnDevice) }, enabled = !state.busy)
-                }
-                if (hasRecoveryKey) {
-                    if (hasOtherVerifiedSession) {
-                        SecondaryButton(tr("verification.session.useRecoveryKey"), { showRecoveryKeyEntry = true })
-                    } else {
-                        PrimaryButton(tr("verification.session.useRecoveryKey"), { showRecoveryKeyEntry = true }, enabled = !state.busy)
-                    }
-                }
-                TextButton(onClick = { confirmReset = true }, enabled = !state.busy) {
-                    Text(tr("verification.session.reset"), style = wizardFont(WZ.FontSize.md, FontWeight.Medium), color = theme.danger)
-                }
-            }
+        Row(horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4)) {
+            SecondaryButton(tr("common.copy"), {
+                copyToClipboard(recoveryKey)
+                onSaved()
+            }, Modifier.weight(1f))
+            SecondaryButton(tr("common.download"), {
+                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, recoveryKey)
+                context.startActivity(Intent.createChooser(send, null))
+                onSaved()
+            }, Modifier.weight(1f))
         }
-    }
-
-    if (showRecoveryKeyEntry) RecoveryKeyEntrySheet { showRecoveryKeyEntry = false }
-    verification?.let { model -> VerificationSheet(model) { verification = null } }
-    if (confirmReset) {
-        ConfirmDialog(
-            tr("verification.setupOverwritesTitle"),
-            tr("settings.encryption.reset"),
-            { state.run(session, scope) },
-            { confirmReset = false },
-            message = tr("verification.setupOverwritesConfirm"),
-        )
     }
 }

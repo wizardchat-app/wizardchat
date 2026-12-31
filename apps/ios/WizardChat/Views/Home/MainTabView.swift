@@ -32,7 +32,7 @@ struct MainTabView: View {
     @State private var linkedUser: IdentifiedString?
     @Namespace private var callTransition
     @StateObject private var encryptionSetup = EncryptionSetupModel()
-    @AppStorage(EncryptionSetupScreen.skippedKey) private var skippedVerificationDevice = ""
+    @AppStorage(SetupScreen.skippedKey) private var skippedVerificationDevice = ""
 
     @State private var rail: RailNavigator
     @State private var startupChat: String?
@@ -133,11 +133,11 @@ struct MainTabView: View {
             if old == .sidebar, new == nil, tab == .me { tab = .home }
         }
         .fullScreenCover(isPresented: Binding(get: {
-            session.needsEncryptionSetup || encryptionSetup.recoveryKey != nil
+            session.needsEncryptionSetup || encryptionSetup.makingKey
                 || (session.needsVerification && skippedVerificationDevice != (session.deviceId ?? ""))
         },
                                               set: { _ in })) {
-            EncryptionSetupScreen(model: encryptionSetup)
+            SetupScreen(model: encryptionSetup).environment(\.setupOverApp, true)
         }
         .environment(\.roomOpener, RoomOpener(
             open: { id, isSpace in if isSpace { showSpace(id) } else { show(id) } },
@@ -162,6 +162,7 @@ struct MainTabView: View {
         .onChange(of: notifier.roomToOpen) { _, _ in openNotificationRoom() }
         .onAppear {
             Self.startedUserId = session.userId
+            notifier.askForPermission(prefs)
             openLastChat()
             openNotificationRoom()
         }

@@ -94,7 +94,7 @@ export function UiaPanel({
     try {
       await onSubmitPassword(password);
     } catch {
-      setError(t('settings.sessions.incorrectPassword'));
+      setError(t('settings.devices.incorrectPassword'));
       setPassword('');
       inputRef.current?.focus();
     }
@@ -104,7 +104,7 @@ export function UiaPanel({
     <div className={css.uiaPanel}>
       <div className={css.uiaPanelHeader}>
         <LockIcon size={20} />
-        <span>{t('settings.sessions.authRequired')}</span>
+        <span>{t('settings.devices.authRequired')}</span>
       </div>
       <p className={css.uiaPanelDesc}>
         {description ?? t('settings.account.uiaPasswordDesc', { name: challenge.displayName })}
@@ -116,7 +116,7 @@ export function UiaPanel({
             ref={inputRef}
             type="password"
             className={layoutCss.inputFull}
-            placeholder={t('settings.sessions.passwordPlaceholder')}
+            placeholder={t('settings.devices.passwordPlaceholder')}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             disabled={submitting}
@@ -132,7 +132,7 @@ export function UiaPanel({
               {submitting ? (
                 <SpinnerGapIcon size={16} className="icon-spin" />
               ) : (
-                (submitLabel ?? t('settings.sessions.confirmRemove'))
+                (submitLabel ?? t('settings.devices.confirmRemove'))
               )}
             </button>
             <button
@@ -168,7 +168,7 @@ export function UiaPanel({
 
       {!canPassword && !canSso && (
         <div className={css.uiaUnsupported}>
-          <p>{t('settings.sessions.authMethodUnsupported')}</p>
+          <p>{t('settings.devices.authMethodUnsupported')}</p>
           <button type="button" className={layoutCss.actionBtnSecondary} onClick={onCancel}>
             {t('common.cancel')}
           </button>

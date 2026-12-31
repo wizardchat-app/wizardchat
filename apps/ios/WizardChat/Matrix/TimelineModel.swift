@@ -1142,9 +1142,9 @@ final class TimelineModel: ObservableObject {
         case "sentBeforeWeJoined": return String(localized: "timeline.decryptBeforeJoined")
         case "malformed": return String(localized: "timeline.decryptMalformed")
         case "verificationViolation": return String(localized: "timeline.decryptSenderIdentityReset")
-        case "unsignedDevice", "unknownDevice": return String(localized: "timeline.decryptUnverifiedSender")
+        case "unsignedDevice", "unknownDevice": return String(localized: "timeline.decryptUnconfirmedDevice")
         case "withheldForUnverifiedOrInsecureDevice", "withheldBySender": return String(localized: "timeline.decryptWithheld")
-        case "historicalMessageAndDeviceIsUnverified": return String(localized: "timeline.decryptUnverifiedSession")
+        case "historicalMessageAndDeviceIsUnverified": return String(localized: "timeline.decryptConfirmDevice")
         default: return String(localized: "timeline.couldNotDecrypt")
         }
     }

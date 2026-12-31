@@ -36,11 +36,10 @@ import { useSyncReady } from '@/app/hooks/useSync';
 import { useMatrixToLinks } from '@/app/hooks/useMatrixToLinks';
 import { useSettingsSync } from '@/app/hooks/useSettingsSync';
 import { useVerification } from '@/app/hooks/useVerification';
-import { useSessionVerification } from '@/app/hooks/useSessionVerification';
 import { isEditableTarget, isModOnly } from '@/app/features/keyboardShortcuts/keyEvents';
 import { useGlobalKeysPermissionWatch, useVoiceKeybinds } from '@/app/hooks/useKeybinds';
 import { IS_MAC } from '@/app/util/platform';
-import { getMatrixClientOrNull, logout, onSessionInvalid } from '@/client/initMatrix';
+import { getMatrixClientOrNull } from '@/client/initMatrix';
 import { roomsByIdAtom, useRoom, useSpaceGraph } from '@/app/data';
 import { isChildOfSpace, findParentSpaceId, isForumRoom, isVoiceRoom } from '@/util/matrix';
 import { Timeline } from '@/app/features/timeline';
@@ -49,7 +48,6 @@ import { Inbox } from '@/app/features/inbox';
 import { useMediaQuery } from '@/app/hooks/useMediaQuery';
 import { useLongPressContextMenu } from '@/app/hooks/useLongPressContextMenu';
 import { TOUCH_FIRST_QUERY } from '@/theme/uiDensity';
-import { AccountSwitchGuard } from '@/app/components/AccountSwitchGuard';
 import { CallLayer } from '@/app/features/calls/CallLayer';
 import { useJoinVoiceRoom } from '@/app/features/calls/useJoinVoiceRoom';
 import { CallContainerProvider, CallContainer } from '@/app/features/calls/CallContainer';
@@ -310,22 +308,10 @@ export function ClientLayout() {
     return () => window.removeEventListener('keydown', handler);
   }, [setInboxOpen, setCreateSpaceOpen]);
 
-  const syncReady = useSyncReady();
-
   useSettingsSync(client);
   useMatrixToLinks(client);
 
-  // Session expiry
-  useEffect(() => {
-    if (!client) return;
-    return onSessionInvalid(() => {
-      void logout(client.userId());
-    });
-  }, [client]);
-
-  // Security
   useVerification(client);
-  useSessionVerification(client, syncReady);
 
   const callActions = useAtomValue(callActionsAtom);
   const isInCall = useAtomValue(isInCallAtom);
@@ -523,8 +509,6 @@ export function ClientLayout() {
 
   return (
     <>
-      <AccountSwitchGuard client={client} />
-
       <CallContainerProvider>
         <div className={css.appFrame}>
           <TitleBar

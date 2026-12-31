@@ -63,10 +63,13 @@ suspend fun MatrixSession.changePassword(current: String, new: String) {
 suspend fun MatrixSession.emailAddresses(): List<String> =
     requireClient.emailAddresses().filter { it.medium == "email" }.map { it.address }
 
+/** The secret that ties an emailed link to this app */
+fun newClientSecret(): String =
+    ByteArray(16).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
+
 /** Asks the server to mail a confirmation link; returns the session id and client secret */
 suspend fun MatrixSession.requestEmailToken(email: String): Pair<String, String> {
-    val bytes = ByteArray(16).also { SecureRandom().nextBytes(it) }
-    val secret = bytes.joinToString("") { "%02x".format(it) }
+    val secret = newClientSecret()
     val sid = requireClient.requestEmailToken(email, secret, 1)
     return sid to secret
 }

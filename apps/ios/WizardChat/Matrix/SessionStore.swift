@@ -14,6 +14,11 @@ struct StoredSession: Codable {
 
     var store: StoreConfig { store(process: SessionStore.appProcess) }
 
+    var hasKeys: Bool {
+        FileManager.default.fileExists(
+            atPath: SessionStore.storePath(for: storeFolder).appendingPathComponent("matrix-sdk-crypto.sqlite3").path)
+    }
+
     func store(process: String, pushRoom: String? = nil) -> StoreConfig {
         StoreConfig(location: SessionStore.storePath(for: storeFolder).path, passphrase: passphrase,
                     excludeInsecureDevices: excludeInsecureDevices, manualEncryptionSetup: true,

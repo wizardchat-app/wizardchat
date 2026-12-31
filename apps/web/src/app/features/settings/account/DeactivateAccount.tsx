@@ -90,7 +90,7 @@ export function DeactivateAccount() {
       await finish(await client.deactivateAccountWithAuth(erase, await confirmWithSso(challenge)));
     } catch (err: unknown) {
       setChallenge(null);
-      setError(isSsoCancelled(err) ? t('settings.sessions.ssoCancelled') : getErrorMessage(err));
+      setError(isSsoCancelled(err) ? t('settings.devices.ssoCancelled') : getErrorMessage(err));
     } finally {
       setSubmitting(false);
     }

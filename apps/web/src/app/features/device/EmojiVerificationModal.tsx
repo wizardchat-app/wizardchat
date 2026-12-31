@@ -50,7 +50,7 @@ export function EmojiVerificationModal() {
         <div className={css.waitingMsg}>
           <Spinner size="md" />
           <span>
-            {state.otherUserId
+            {isUserVerification
               ? t('verification.waitingFor', { user: state.otherUserId })
               : t('verification.waitingForOther')}
           </span>
@@ -85,9 +85,9 @@ export function EmojiVerificationModal() {
           <CheckCircleIcon size={32} style={{ color: vars.color.success }} />
           <span className={css.doneMsgTitle}>{t('verification.complete')}</span>
           <span className={css.doneMsgSubtitle}>
-            {state.otherUserId
-              ? t('verification.deviceVerified', { user: state.otherUserId })
-              : t('verification.deviceVerifiedOther')}
+            {isUserVerification
+              ? t('verification.userVerified', { user: state.otherUserId })
+              : t('verification.deviceConfirmed')}
           </span>
         </div>
       );
@@ -139,7 +139,7 @@ export function EmojiVerificationModal() {
     <Modal
       open={state.open}
       onClose={state.phase === 'waiting' || state.phase === 'comparing' ? handleCancel : close}
-      title={isUserVerification ? t('verification.verifyUser') : t('verification.verifyDevice')}
+      title={isUserVerification ? t('verification.verifyUser') : t('verification.confirmDevice')}
       size="md"
       zIndex={8500}
       footer={renderFooter()}

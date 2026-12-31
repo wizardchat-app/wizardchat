@@ -29,7 +29,7 @@ struct SettingsView: View {
             case .appearance: return "settings.appearance.title"
             case .accessibility: return "settings.accessibility.title"
             case .language: return "settings.language.title"
-            case .sessions: return "settings.sessions.title"
+            case .sessions: return "settings.devices.title"
             case .encryption: return "settings.encryption.title"
             case .developer: return "developer.title"
             case .about: return "settings.about.title"
@@ -177,16 +177,7 @@ struct AddAccountSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        NavigationStack {
-            LoginView()
-                .navigationTitle(String(localized: "auth.addAccountTitle"))
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button(String(localized: "common.cancel")) { dismiss() }
-                    }
-                }
-        }
+        WelcomeView { dismiss() }
     }
 }
 

@@ -16,9 +16,15 @@ export const drawsWindowControls = isDesktop && /Windows/.test(navigator.userAge
  * Runs a browser sign-in (OAuth or SSO): the server's page opens in the system browser and
  * redirects back to a local port.
  */
+export interface SignInPage {
+  reopen?: () => void;
+  cancel?: () => void;
+}
+
 export async function signInInBrowser<T>(
   start: (redirectUri: string) => Promise<{ url(): string }>,
-  finish: (callbackUrl: string) => Promise<T>
+  finish: (callbackUrl: string) => Promise<T>,
+  control: SignInPage = {}
 ): Promise<T> {
   const style = getComputedStyle(document.body);
   const background = [document.body, document.documentElement]
@@ -32,11 +38,17 @@ export async function signInInBrowser<T>(
     background: background ?? '',
     foreground: style.color,
   };
+  const cancelled = new Promise<never>((_, reject) => {
+    control.cancel = () => reject(Object.assign(new Error('cancelled'), { code: 'popupClosed' }));
+  });
+  cancelled.catch(() => {});
   const port = await invoke<number>('loopback_listen', { page });
   try {
-    const pending = await start(`http://127.0.0.1:${port}/callback`);
-    await openUrl(pending.url());
-    const callback = await invoke<string>('loopback_wait', { port });
+    const pending = await Promise.race([start(`http://127.0.0.1:${port}/callback`), cancelled]);
+    const url = pending.url();
+    control.reopen = () => void openUrl(url);
+    await openUrl(url);
+    const callback = await Promise.race([invoke<string>('loopback_wait', { port }), cancelled]);
     return await finish(callback);
   } catch (error) {
     void invoke('loopback_cancel', { port });

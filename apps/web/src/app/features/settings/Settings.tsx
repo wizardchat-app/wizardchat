@@ -208,7 +208,7 @@ function useSettingsNav(): SettingsNavItem[] {
       : []),
     {
       key: 'sessions',
-      label: t('settings.sessions.title'),
+      label: t('settings.devices.title'),
       Icon: DevicesIcon,
       dividerBefore: true,
     },

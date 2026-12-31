@@ -9,7 +9,66 @@ final class EncryptionSetupModel: ObservableObject {
     @Published var approvalURL: URL?
     @Published var recoveryKey: String?
     @Published var error: String?
+    /// The setup page is showing the steps to a new key
+    @Published private(set) var makingKey = false
+    /// The account already has encryption the user may still want to keep
+    @Published private(set) var existing = false
+    private(set) var replacing = false
     private var cancelled = false
+
+    /// Makes the account's keys, or only a new recovery key if the last one was never saved.
+    /// Existing encryption is only replaced with `replace`.
+    func makeKey(_ session: MatrixSession, replace: Bool = false) {
+        guard !busy else { return }
+        makingKey = true
+        replacing = replace
+        existing = false
+        busy = true
+        error = nil
+        Task {
+            do {
+                let client = try session.requireClient
+                guard let hasIdentity = await session.hasEncryptionIdentity() else {
+                    throw WizardError(code: "connection", message: String(localized: "common.connectionFailed"))
+                }
+                let status = try await client.encryptionStatus()
+                if !replace, hasIdentity {
+                    if status.deviceVerified, session.setupStage == .key || status.recovery == "disabled" {
+                        recoveryKey = status.recovery == "disabled" ? try await session.enableRecovery() : try await session.resetRecoveryKey()
+                    } else {
+                        makingKey = false
+                        session.checkIdentity()
+                    }
+                    busy = false
+                    return
+                }
+                var hadEncryption = hasIdentity || status.recovery != "disabled"
+                if !hadEncryption { hadEncryption = try await client.keyBackupExistsOnServer() }
+                if hadEncryption, !replace {
+                    existing = true
+                    busy = false
+                    return
+                }
+                if !hadEncryption, let news = WhatsNew.latest() { WhatsNew.markSeen(news) }
+                if session.setupStage != nil { session.setSetupStage(.key) }
+                run(session)
+            } catch {
+                self.error = L10n.format("common.error", error.localizedDescription)
+                busy = false
+            }
+        }
+    }
+
+    func finish(_ session: MatrixSession) {
+        if session.setupStage != nil { session.setSetupStage(.settings) }
+        stop()
+    }
+
+    func stop() {
+        recoveryKey = nil
+        makingKey = false
+        error = nil
+    }
 
     func run(_ session: MatrixSession, password: String? = nil) {
         busy = true
@@ -29,6 +88,8 @@ final class EncryptionSetupModel: ObservableObject {
                 session.checkIdentity()
             } catch let failure as WizardError where failure.code == "passwordRequired" {
                 askPassword = true
+            } catch let failure as WizardError where failure.code == "invalidCredentials" {
+                self.error = String(localized: "auth.errors.credentials")
             } catch where !cancelled {
                 self.error = L10n.format("common.error", error.localizedDescription)
             } catch {}
@@ -48,14 +109,16 @@ struct EncryptionSetupPrompts: ViewModifier {
     @Environment(\.theme) private var theme
     @Environment(\.openURL) private var openURL
 
+    private var server: String { session.userId?.split(separator: ":", maxSplits: 1).last.map(String.init) ?? "" }
+
     func body(content: Content) -> some View {
         content
-            .alert(String(localized: "settings.keyBackup.uiaTitle"), isPresented: $model.askPassword) {
-                SecureField(String(localized: "settings.keyBackup.uiaPasswordLabel"), text: $model.password)
+            .alert(String(localized: "setup.passwordTitle"), isPresented: $model.askPassword) {
+                SecureField(String(localized: "auth.password"), text: $model.password)
                 Button(String(localized: "common.confirm")) { model.run(session, password: model.password) }
                 Button(String(localized: "common.cancel"), role: .cancel) { model.password = "" }
             } message: {
-                Text(String(localized: "settings.keyBackup.uiaDescription"))
+                Text(L10n.format("setup.passwordText", server))
             }
             .sheet(item: Binding(get: { model.approvalURL.map { IdentifiedString(id: $0.absoluteString) } },
                                  set: { if $0 == nil { model.approvalURL = nil } })) { item in
@@ -97,7 +160,6 @@ struct RecoveryKeyView: View {
     let recoveryKey: String
     var replaced = false
     let onDone: () -> Void
-    @Environment(\.theme) private var theme
     @State private var saved = false
 
     var body: some View {
@@ -105,6 +167,22 @@ struct RecoveryKeyView: View {
             EncryptionHero(icon: "ph-key-regular",
                            title: String(localized: replaced ? "settings.keyBackup.newRecoveryKeyGenerated" : "settings.keyBackup.yourRecoveryKey"),
                            message: String(localized: replaced ? "settings.keyBackup.oldKeyWarningBody" : "settings.keyBackup.storeKeyWarning"))
+            RecoveryKeyBox(recoveryKey: recoveryKey, saved: $saved)
+            Spacer(minLength: WZ.Space.space6)
+            Button(String(localized: "settings.keyBackup.savedConfirmButton"), action: onDone)
+                .buttonStyle(PrimaryButtonStyle())
+                .disabled(!saved)
+        }
+    }
+}
+
+struct RecoveryKeyBox: View {
+    let recoveryKey: String
+    @Binding var saved: Bool
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        VStack(spacing: WZ.Space.space6) {
             Text(recoveryKey)
                 .font(.system(size: WZ.FontSize.lg, design: .monospaced))
                 .lineSpacing(WZ.Space.space2)
@@ -128,10 +206,6 @@ struct RecoveryKeyView: View {
                 .buttonStyle(SecondaryButtonStyle())
                 .simultaneousGesture(TapGesture().onEnded { saved = true })
             }
-            Spacer(minLength: WZ.Space.space6)
-            Button(String(localized: "settings.keyBackup.savedConfirmButton"), action: onDone)
-                .buttonStyle(PrimaryButtonStyle())
-                .disabled(!saved)
         }
     }
 }
@@ -159,149 +233,5 @@ struct EncryptionHero: View {
                 .foregroundStyle(theme.textMuted)
                 .multilineTextAlignment(.center)
         }
-    }
-}
-
-struct EncryptionSetupScreen: View {
-    @ObservedObject var model: EncryptionSetupModel
-    @EnvironmentObject private var session: MatrixSession
-    @Environment(\.theme) private var theme
-    @AppStorage(EncryptionSetupScreen.skippedKey) private var skippedDevice = ""
-    @State private var hasOtherVerifiedSession = false
-    @State private var verification: VerificationModel?
-    @State private var showRecoveryKeyEntry = false
-    @State private var confirmReset = false
-    @State private var confirmSkip = false
-
-    static let skippedKey = "verifySkippedDevice"
-
-    private var hasRecoveryKey: Bool {
-        session.encryption?.recovery == "enabled" || session.encryption?.recovery == "incomplete"
-    }
-
-    private var verifying: Bool { model.recoveryKey == nil && !session.needsEncryptionSetup }
-
-    var body: some View {
-        NavigationStack {
-            GeometryReader { proxy in
-                ScrollView {
-                    VStack(spacing: WZ.Space.space6) {
-                        if let key = model.recoveryKey {
-                            RecoveryKeyView(recoveryKey: key) { model.recoveryKey = nil }
-                                .padding(.top, WZ.Space.space6)
-                        } else if session.needsEncryptionSetup {
-                            Spacer(minLength: WZ.Space.space6)
-                            EncryptionHero(icon: "ph-lock-regular",
-                                           title: String(localized: "verification.session.setupTitle"),
-                                           message: String(localized: "verification.session.setupBody"))
-                            Spacer(minLength: WZ.Space.space6)
-                            primaryButton("verification.session.setupButton") { model.run(session) }
-                        } else {
-                            verify
-                        }
-                        if let error = model.error { StatusText(text: error) }
-                    }
-                    .padding(.horizontal, WZ.Space.space7)
-                    .padding(.bottom, WZ.Space.space6)
-                    .frame(maxWidth: 480)
-                    .frame(maxWidth: .infinity, minHeight: proxy.size.height)
-                }
-            }
-            .background(theme.bgPrimary.ignoresSafeArea())
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                if verifying {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button { confirmSkip = true } label: { Image("ph-x-regular") }
-                            .accessibilityLabel(String(localized: "verification.session.skip"))
-                            .disabled(model.busy)
-                            .confirmationDialog(String(localized: "verification.session.skipConfirmTitle"), isPresented: $confirmSkip, titleVisibility: .visible) {
-                                Button(String(localized: "verification.session.skipConfirm"), role: .destructive) {
-                                    skippedDevice = session.deviceId ?? ""
-                                }
-                            } message: {
-                                Text(String(localized: "verification.session.skipConfirmBody"))
-                            }
-                    }
-                }
-                if model.recoveryKey == nil {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button(String(localized: "settings.account.logout")) { Task { await session.logout() } }
-                            .disabled(model.busy)
-                    }
-                }
-            }
-        }
-        .modifier(EncryptionSetupPrompts(model: model))
-        .interactiveDismissDisabled()
-        .task(id: session.needsVerification) {
-            guard session.needsVerification,
-                  let devices = try? await session.requireClient.devices() else { return }
-            hasOtherVerifiedSession = devices.contains { !$0.isCurrent && $0.crossSignedByOwner }
-        }
-        .sheet(isPresented: $showRecoveryKeyEntry) { RecoveryKeyEntrySheet() }
-        .sheet(item: $verification) { VerificationSheet(model: $0) }
-    }
-
-    @ViewBuilder
-    private var verify: some View {
-        let cannotVerify = !hasOtherVerifiedSession && !hasRecoveryKey
-        Spacer(minLength: WZ.Space.space6)
-        EncryptionHero(icon: "ph-shield-check-regular",
-                       title: String(localized: "verification.session.title"),
-                       message: String(localized: cannotVerify ? "verification.session.noWayToVerify" : "verification.session.body"))
-        Spacer(minLength: WZ.Space.space6)
-        VStack(spacing: WZ.Space.space4) {
-            if cannotVerify {
-                primaryButton("verification.session.resetAndSetUp") { model.run(session) }
-            } else {
-                if hasOtherVerifiedSession {
-                    primaryButton("verification.session.useOtherDevice", icon: "ph-devices-regular") {
-                        verification = VerificationModel(.ownDevice)
-                    }
-                }
-                if hasRecoveryKey {
-                    if hasOtherVerifiedSession {
-                        recoveryKeyButton.buttonStyle(SecondaryButtonStyle())
-                    } else {
-                        recoveryKeyButton.buttonStyle(PrimaryButtonStyle())
-                    }
-                }
-                Button(String(localized: "verification.session.reset")) { confirmReset = true }
-                    .font(.wizard(WZ.FontSize.md, .medium))
-                    .foregroundStyle(theme.danger)
-                    .padding(.top, WZ.Space.space3)
-                    .disabled(model.busy)
-                    .confirmationDialog(String(localized: "verification.setupOverwritesTitle"), isPresented: $confirmReset, titleVisibility: .visible) {
-                        Button(String(localized: "settings.encryption.reset"), role: .destructive) { model.run(session) }
-                    } message: {
-                        Text(String(localized: "verification.setupOverwritesConfirm"))
-                    }
-            }
-        }
-    }
-
-    private var recoveryKeyButton: some View {
-        Button {
-            showRecoveryKeyEntry = true
-        } label: {
-            Label(String(localized: "verification.session.useRecoveryKey"), image: "ph-key-regular")
-        }
-        .disabled(model.busy)
-    }
-
-    private func primaryButton(_ title: String, icon: String? = nil, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack {
-                if model.busy {
-                    ProgressView().tint(theme.textOnAccent)
-                } else if let icon {
-                    Image(icon)
-                }
-                Text(String(localized: String.LocalizationValue(title)))
-            }
-        }
-        .buttonStyle(PrimaryButtonStyle())
-        .disabled(model.busy)
     }
 }

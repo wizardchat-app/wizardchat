@@ -131,7 +131,7 @@ export function EmailSettings() {
       );
     } catch (err) {
       setChallenge(null);
-      setError(isSsoCancelled(err) ? t('settings.sessions.ssoCancelled') : getErrorMessage(err));
+      setError(isSsoCancelled(err) ? t('settings.devices.ssoCancelled') : getErrorMessage(err));
     } finally {
       setAdding(false);
     }

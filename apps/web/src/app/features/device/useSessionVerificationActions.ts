@@ -54,10 +54,11 @@ export function useSessionVerificationActions(client: MatrixClient | null) {
     setBusy('key');
     try {
       const result = await applyRecoveryKey(client, key);
-      if (result === 'verified') toast.success(t('verification.session.verified'));
-      else if (result === 'backup-only') toast.success(t('verification.session.noIdentityBackup'));
+      if (result === 'verified') toast.success(t('verification.thisDevice.confirmed'));
+      else if (result === 'backup-only')
+        toast.success(t('verification.thisDevice.noIdentityBackup'));
       else if (result === 'invalid-key') toast.error(t('settings.encryption.wrongKey'));
-      else toast.error(t('verification.session.noIdentityBackup'));
+      else toast.error(t('verification.thisDevice.noIdentityBackup'));
       await Promise.all([refresh(), recovery.refreshStatus()]);
     } catch (err) {
       toast.error(t('common.error', { error: getErrorMessage(err) }));
