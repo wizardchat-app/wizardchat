@@ -4,6 +4,7 @@ import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { useQueryClient } from '@tanstack/react-query';
 import type { TimelineEntry, WizardClient } from '@wizardchat/core';
 import {
+  CaretDownIcon,
   XIcon,
   ArrowsInSimpleIcon,
   ArrowsOutSimpleIcon,
@@ -16,6 +17,7 @@ import { formatUserId } from '@/util/matrix';
 import { useToast } from '@/app/hooks/useToast';
 import { scrollBehavior } from '@/app/hooks/useReducedMotion';
 import { useConfirm } from '@/app/hooks/useConfirm';
+import { scrollToBottom } from '@/util/dom';
 import { getErrorMessage } from '@/util/error';
 import { useMembers, useTimeline } from '@/app/data';
 import { useCanSendMessage } from '@/app/hooks/useCanSendState';
@@ -49,7 +51,11 @@ import { entryEventId } from '@/app/features/timeline/message/entry';
 import { ImagePacksProvider } from '@/app/hooks/useImagePacks';
 import { useFileDrop } from '@/app/features/timeline/useFileDrop';
 import { SkeletonRow } from '@/app/features/timeline/SkeletonRow';
-import { chatDropZone } from '@/app/features/timeline/Timeline.css';
+import {
+  chatDropZone,
+  scrollToBottomAnchor,
+  scrollToBottomBtn,
+} from '@/app/features/timeline/Timeline.css';
 import * as css from './ThreadPanel.css';
 import { useUsernameColor } from '@/app/hooks/useUsernameColor';
 
@@ -57,6 +63,8 @@ const WINDOW = 40;
 const LOAD_OLDER_MARGIN = 400;
 const MAX_EMPTY_REFILLS = 5;
 const FLASH_MS = 1600;
+const JUMP_BUTTON_PX = 100;
+const JUMP_BUTTON_DELAY_MS = 1000;
 
 type EventEntry = Extract<TimelineEntry, { kind: 'event' }>;
 
@@ -187,6 +195,16 @@ export function ThreadPanel({
   );
 
   const stickToBottomRef = useRef(true);
+  const [scrolledUp, setScrolledUp] = useState(false);
+  const [showJumpButton, setShowJumpButton] = useState(false);
+  useEffect(() => {
+    if (!scrolledUp) return;
+    const timer = setTimeout(() => setShowJumpButton(true), JUMP_BUTTON_DELAY_MS);
+    return () => {
+      clearTimeout(timer);
+      setShowJumpButton(false);
+    };
+  }, [scrolledUp]);
   const markReadIfAtBottom = useCallback(() => {
     const lastItem = items[items.length - 1];
     if (lastItem && stickToBottomRef.current && document.hasFocus()) markRead(lastItem.event);
@@ -338,6 +356,7 @@ export function ThreadPanel({
 
   useEffect(() => {
     stickToBottomRef.current = true;
+    setScrolledUp(false);
     keepFromBottomRef.current = null;
     emptyRefillsRef.current = { length: 0, count: 0 };
     heldAtRootRef.current = false;
@@ -417,7 +436,9 @@ export function ThreadPanel({
     const el = replyListRef.current;
     if (!el) return;
     const wasAtBottom = stickToBottomRef.current;
-    stickToBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+    const fromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    stickToBottomRef.current = fromBottom < 40;
+    setScrolledUp(fromBottom > JUMP_BUTTON_PX);
     if (!wasAtBottom) markReadIfAtBottom();
     if (flashEventId) return;
     heldAtRootRef.current = false;
@@ -595,6 +616,22 @@ export function ThreadPanel({
               );
             })}
             {replyCount === 0 && <div className={css.threadEmpty}>{t('timeline.threadEmpty')}</div>}
+          </div>
+          <div className={scrollToBottomAnchor}>
+            {showJumpButton && (
+              <Tooltip content={t('timeline.jumpToLatest')} placement="left">
+                <button
+                  type="button"
+                  className={scrollToBottomBtn}
+                  onClick={() => {
+                    if (replyListRef.current) scrollToBottom(replyListRef.current, 'instant');
+                  }}
+                  aria-label={t('timeline.jumpToLatest')}
+                >
+                  <CaretDownIcon size={20} />
+                </button>
+              </Tooltip>
+            )}
           </div>
         </ImagePacksProvider>
       )}
