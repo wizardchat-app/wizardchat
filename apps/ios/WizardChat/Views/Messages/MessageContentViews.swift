@@ -518,19 +518,19 @@ extension EnvironmentValues {
 
 extension View {
     func audioPlaybacks(_ playbacks: AudioPlaybacks) -> some View {
-        environment(\.audioPlaybacks, playbacks).background(AudioStopper(playbacks: playbacks))
+        environment(\.audioPlaybacks, playbacks).background(AudioStopper { playbacks.stopAll() })
     }
 }
 
 /// Stops the audio once the room is gone. SwiftUI can keep a removed view's state alive, and
 /// `onDisappear` also runs when a thread or the settings cover the room.
-private struct AudioStopper: UIViewRepresentable {
-    let playbacks: AudioPlaybacks
+struct AudioStopper: UIViewRepresentable {
+    let stop: @MainActor () -> Void
 
-    func makeCoordinator() -> AudioPlaybacks { playbacks }
+    func makeCoordinator() -> @MainActor () -> Void { stop }
     func makeUIView(context: Context) -> UIView { UIView() }
     func updateUIView(_ view: UIView, context: Context) {}
-    static func dismantleUIView(_ view: UIView, coordinator: AudioPlaybacks) { coordinator.stopAll() }
+    static func dismantleUIView(_ view: UIView, coordinator: @MainActor () -> Void) { coordinator() }
 }
 
 struct AudioMessageView: View {

@@ -953,6 +953,7 @@
       "record": "Voice message",
       "requesting": "Requesting microphone access...",
       "permissionDenied": "Microphone access was denied. Check your browser permissions.",
+      "micPermission": "Allow microphone access for WizardChat in Settings to record voice messages.",
       "unsupported": "Voice messages are not supported in this browser.",
       "failed": "Could not start recording.",
       "retry": "Try again",

@@ -28,7 +28,7 @@ import org.wizardchat.tokens.WZ
 
 /** Records a voice message (AAC in MP4) with a live loudness waveform */
 class VoiceRecorder(private val context: Context, private val scope: CoroutineScope) {
-    enum class State { idle, requesting, recording, paused, denied, failed }
+    enum class State { idle, requesting, recording, recorded, denied, failed }
 
     data class Recording(val file: File, val duration: Double, val waveform: List<Float>)
 
@@ -38,11 +38,15 @@ class VoiceRecorder(private val context: Context, private val scope: CoroutineSc
     var samples by mutableStateOf(listOf<Float>())
         private set
 
+    var recording by mutableStateOf<Recording?>(null)
+        private set
+    var playback = AudioPlayback(scope)
+        private set
+
     private var recorder: MediaRecorder? = null
     private var file: File? = null
     private var ticker: Job? = null
-    private var recordedMs = 0L
-    private var resumedAt = 0L
+    private var startedAt = 0L
 
     /** Starts recording; the caller has already been granted RECORD_AUDIO */
     fun start() {
@@ -64,8 +68,7 @@ class VoiceRecorder(private val context: Context, private val scope: CoroutineSc
             this.file = file
             samples = emptyList()
             elapsed = 0.0
-            recordedMs = 0
-            resumedAt = System.currentTimeMillis()
+            startedAt = System.currentTimeMillis()
             state = State.recording
             ticker = scope.launch {
                 while (isActive) {
@@ -75,64 +78,61 @@ class VoiceRecorder(private val context: Context, private val scope: CoroutineSc
             }
         } catch (e: Exception) {
             file.delete()
-            reset()
+            releaseRecorder()
             state = State.failed
         }
     }
 
-    fun togglePause() {
+    fun stop() {
         val recorder = recorder ?: return
-        runCatching {
-            if (state == State.recording) {
-                recorder.pause()
-                recordedMs += System.currentTimeMillis() - resumedAt
-                state = State.paused
-            } else {
-                AudioPlayback.pauseCurrent()
-                recorder.resume()
-                resumedAt = System.currentTimeMillis()
-                state = State.recording
-            }
-        }
-    }
-
-    fun finish(): Recording? {
-        val recorder = recorder ?: return null
-        val file = file ?: return null
-        val duration = currentMs() / 1000.0
+        val file = file ?: return
+        val duration = (System.currentTimeMillis() - startedAt) / 1000.0
         val stopped = runCatching { recorder.stop() }.isSuccess
-        reset()
+        releaseRecorder()
         if (!stopped) {
             file.delete()
-            return null
+            state = State.idle
+            return
         }
-        return Recording(file, duration, resample(samples, 100))
+        playback = AudioPlayback(scope)
+        recording = Recording(file, duration, resample(samples, 100))
+        state = State.recorded
+    }
+
+    /** Hands over the recording to send; the file is the caller's from then on */
+    fun take(): Recording? {
+        val taken = recording ?: return null
+        playback.release()
+        recording = null
+        state = State.idle
+        return taken
     }
 
     fun cancel() {
-        runCatching { recorder?.stop() }
-        file?.delete()
-        reset()
+        if (recorder != null) {
+            runCatching { recorder?.stop() }
+            file?.delete()
+            releaseRecorder()
+        } else {
+            take()?.file?.delete()
+        }
+        state = State.idle
     }
 
-    private fun reset() {
+    private fun releaseRecorder() {
         ticker?.cancel()
         ticker = null
         recorder?.release()
         recorder = null
-        state = State.idle
+        file = null
     }
-
-    private fun currentMs(): Long =
-        recordedMs + if (state == State.recording) System.currentTimeMillis() - resumedAt else 0
 
     private fun tick() {
         val recorder = recorder ?: return
-        if (state != State.recording) return
         // The square root is the curve iOS gets from 10^(dB/40), so waveforms look the same in both apps
         val amplitude = runCatching { recorder.maxAmplitude }.getOrDefault(0) / 32767f
         samples = samples + max(0.05f, min(1f, sqrt(amplitude)))
-        elapsed = currentMs() / 1000.0
+        elapsed = (System.currentTimeMillis() - startedAt) / 1000.0
     }
 
     companion object {

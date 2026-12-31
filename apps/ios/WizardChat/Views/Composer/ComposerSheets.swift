@@ -214,14 +214,17 @@ struct LocationShareSheet: View {
 
 @MainActor
 final class VoiceRecorder: NSObject, ObservableObject {
-    enum State: Equatable { case idle, requesting, recording, paused, denied, failed }
+    enum State: Equatable { case idle, requesting, recording, recorded, denied, failed }
+    typealias Recording = (url: URL, duration: TimeInterval, waveform: [Float])
 
     @Published var state = State.idle
     @Published var elapsed: TimeInterval = 0
     @Published var samples: [Float] = []
     private var recorder: AVAudioRecorder?
     private var timer: Timer?
-    private(set) var fileURL: URL?
+    private var fileURL: URL?
+    private(set) var recording: Recording?
+    let playback = AudioPlayback()
 
     func start() async {
         state = .requesting
@@ -256,37 +259,39 @@ final class VoiceRecorder: NSObject, ObservableObject {
         }
     }
 
-    func togglePause() {
-        guard let recorder else { return }
-        if state == .recording {
-            recorder.pause()
-            state = .paused
-        } else {
-            AudioPlayback.pauseCurrent()
-            recorder.record()
-            state = .recording
-        }
-    }
-
-    func finish() -> (url: URL, duration: TimeInterval, waveform: [Float])? {
-        guard let recorder, let fileURL else { return nil }
+    func stop() {
+        guard let recorder, let fileURL else { return }
         let duration = recorder.currentTime > 0 ? recorder.currentTime : elapsed
         recorder.stop()
-        reset()
-        return (fileURL, duration, WaveformView.resample(samples, to: 100))
+        endSession()
+        recording = (fileURL, duration, WaveformView.resample(samples, to: 100))
+        state = .recorded
+    }
+
+    /// Hands over the recording to send; the file is the caller's from then on
+    func take() -> Recording? {
+        guard let recording else { return nil }
+        playback.stop()
+        self.recording = nil
+        state = .idle
+        return recording
     }
 
     func cancel() {
-        recorder?.stop()
-        recorder?.deleteRecording()
-        reset()
+        if let recorder {
+            recorder.stop()
+            recorder.deleteRecording()
+            endSession()
+        } else if let recording = take() {
+            try? FileManager.default.removeItem(at: recording.url)
+        }
+        state = .idle
     }
 
-    private func reset() {
+    private func endSession() {
         timer?.invalidate()
         timer = nil
         recorder = nil
-        state = .idle
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 

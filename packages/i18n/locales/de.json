@@ -953,6 +953,7 @@
       "record": "Sprachnachricht",
       "requesting": "Mikrofonzugriff wird angefordert...",
       "permissionDenied": "Mikrofonzugriff wurde verweigert.",
+      "micPermission": "Für Sprachnachrichten braucht WizardChat Zugriff auf das Mikrofon. Du kannst ihn in den Einstellungen erlauben.",
       "unsupported": "Sprachnachrichten werden in diesem Browser nicht unterstützt.",
       "failed": "Aufnahme konnte nicht gestartet werden.",
       "retry": "Erneut versuchen",

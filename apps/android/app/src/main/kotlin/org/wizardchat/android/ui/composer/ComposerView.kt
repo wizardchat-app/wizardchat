@@ -5,18 +5,18 @@ import org.wizardchat.android.ui.people.RoomPacksSheet
 import android.Manifest
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.provider.Settings
 import android.webkit.MimeTypeMap
 import org.wizardchat.android.ui.home.claimsHorizontalSwipe
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -70,6 +70,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.foundation.layout.navigationBars
@@ -77,6 +78,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -148,6 +150,7 @@ import androidx.compose.ui.unit.sp
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -176,6 +179,7 @@ import org.wizardchat.android.ui.MenuItem
 import org.wizardchat.android.ui.PhIcon
 import org.wizardchat.android.ui.PhWeight
 import org.wizardchat.android.ui.Spinner
+import org.wizardchat.android.ui.room.AudioPlayback
 import org.wizardchat.android.ui.room.EmojiText
 import org.wizardchat.android.ui.room.LinkPreviewCard
 import org.wizardchat.android.ui.room.LinkPreviewLoader
@@ -183,6 +187,7 @@ import org.wizardchat.android.ui.room.LinkPreviewPick
 import org.wizardchat.android.ui.room.MentionColors
 import org.wizardchat.android.ui.room.MessageText
 import org.wizardchat.android.ui.room.RoomLinks
+import org.wizardchat.android.ui.room.WaveformView
 import org.wizardchat.android.ui.theme.SenderStyle
 import org.wizardchat.android.ui.theme.appendSender
 import org.wizardchat.android.ui.theme.roleInlineContent
@@ -262,6 +267,7 @@ fun ComposerView(
     var showLocation by remember { mutableStateOf(false) }
     var confirmingLeave by remember { mutableStateOf(false) }
     val recorder = remember { VoiceRecorder(context.applicationContext, scope) }
+    DisposableEffect(recorder) { onDispose { recorder.cancel() } }
     var focused by remember { mutableStateOf(false) }
     // The formatting bar stays open, picked from the + menu (it also shows while text is selected)
     var formatting by remember { mutableStateOf(false) }
@@ -270,7 +276,8 @@ fun ComposerView(
     val text = draft.text.toString()
     val trimmed = text.trim()
     val canSend = (trimmed.isNotEmpty() || attachments.isNotEmpty() || editing?.editableMedia != null) && preparing == 0
-    val isRecording = recorder.state == VoiceRecorder.State.recording || recorder.state == VoiceRecorder.State.paused
+    val nothingToSend = editing == null && trimmed.isEmpty() && attachments.isEmpty() && preparing == 0
+    val isRecording = recorder.state == VoiceRecorder.State.recording || recorder.state == VoiceRecorder.State.recorded
     val hasSelection = !draft.selection.collapsed
     val draftKey = threadRoot?.let { "draft.${room.id}.$it" } ?: "draft.${room.id}"
 
@@ -416,6 +423,8 @@ fun ComposerView(
     }
 
     fun startRecording() {
+        pickerTab = null
+        attachOpen = false
         recorder.state = VoiceRecorder.State.requesting
         if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
             recorder.start()
@@ -732,19 +741,30 @@ fun ComposerView(
             timeline.sendError?.let { error ->
                 Notice(error, modifier = Modifier.clickable { timeline.sendError = null })
             }
+            if (recorder.state == VoiceRecorder.State.denied || recorder.state == VoiceRecorder.State.failed) {
+                val dismiss = Modifier.clickable { recorder.state = VoiceRecorder.State.idle }
+                if (recorder.state == VoiceRecorder.State.denied) {
+                    Notice(tr("composer.voice.micPermission"), tr("common.settings"), dismiss) {
+                        context.startActivity(
+                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
+                        )
+                    }
+                } else {
+                    Notice(tr("composer.voice.failed"), modifier = dismiss)
+                }
+                LaunchedEffect(Unit) {
+                    delay(5000)
+                    recorder.state = VoiceRecorder.State.idle
+                }
+            }
             if (isRecording) {
-                RecordingBar(
-                    recorder,
-                    Modifier.floatingGlass(CircleShape, theme.bgTertiary),
-                    onSend = {
-                        val result = recorder.finish()
-                        if (result != null) {
-                            val reply = replyTo?.eventId
-                            sentSomething()
-                            scope.launch { timeline.sendVoiceMessage(result.file, result.duration, result.waveform, reply) }
-                        }
-                    },
-                )
+                VoiceRow(recorder) {
+                    recorder.take()?.let { recording ->
+                        val reply = replyTo?.eventId
+                        sentSomething()
+                        scope.launch { timeline.sendVoiceMessage(recording.file, recording.duration, recording.waveform, reply) }
+                    }
+                }
             } else {
                 Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4)) {
                     if (editing == null) {
@@ -862,11 +882,15 @@ fun ComposerView(
                             }
                         }
                     }
-                    AnimatedVisibility(
-                        canSend || editing != null,
-                        enter = expandHorizontally(expandFrom = Alignment.Start) + scaleIn() + fadeIn(),
-                        exit = shrinkHorizontally(shrinkTowards = Alignment.Start) + scaleOut() + fadeOut(),
-                    ) {
+                    AnimatedContent(
+                        nothingToSend,
+                        transitionSpec = { scaleIn() + fadeIn() togetherWith scaleOut() + fadeOut() },
+                        label = "send",
+                    ) { voice ->
+                        if (voice) {
+                            Bubble("microphone", tr("composer.voice.record"), onClick = ::startRecording)
+                            return@AnimatedContent
+                        }
                         val label = if (editing == null) tr("composer.send") else tr("composer.saveEdit")
                         Box(
                             Modifier
@@ -977,7 +1001,6 @@ fun ComposerView(
                 }))
                 add(MenuItem(tr("composer.file"), "file", onClick = pick { filePicker.launch(arrayOf("*/*")) }))
                 if (clipboardHasImages) add(MenuItem(tr("composer.pasteImage"), "clipboard-text", onClick = pick { pasteImages() }))
-                add(MenuItem(tr("composer.voice.record"), "microphone", onClick = pick { startRecording() }))
                 add(MenuItem(tr("composer.location.share"), "map-pin", onClick = pick { showLocation = true }))
                 add(MenuItem(tr("composer.poll.create"), "chart-bar-horizontal", onClick = pick { showPoll = true }))
                 add(MenuItem(tr("composer.formatting.toolbar"), "text-aa", onClick = pick {
@@ -1098,7 +1121,14 @@ private val COMPOSER_HEIGHT = 48.dp
 private val MIN_PICKER_HEIGHT = 200.dp
 
 @Composable
-private fun Bubble(icon: String, label: String, iconSize: Dp = WZ.SizeIcon.md, onClick: () -> Unit) {
+private fun Bubble(
+    icon: String,
+    label: String,
+    iconSize: Dp = WZ.SizeIcon.md,
+    weight: PhWeight = PhWeight.regular,
+    tint: Color = theme.textPrimary,
+    onClick: () -> Unit,
+) {
     Box(
         Modifier
             .size(COMPOSER_HEIGHT)
@@ -1107,7 +1137,7 @@ private fun Bubble(icon: String, label: String, iconSize: Dp = WZ.SizeIcon.md, o
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        PhIcon(icon, size = iconSize, tint = theme.textPrimary)
+        PhIcon(icon, weight, size = iconSize, tint = tint)
     }
 }
 
@@ -1606,43 +1636,86 @@ private fun SuggestionList(suggestions: List<Suggestion>, room: RoomSummary, onP
 }
 
 @Composable
-private fun RecordingBar(recorder: VoiceRecorder, modifier: Modifier, onSend: () -> Unit) {
-    val recording = recorder.state == VoiceRecorder.State.recording
-    Row(
-        modifier
-            .fillMaxWidth()
-            .heightIn(min = WZ.Space.space11)
-            .padding(horizontal = WZ.Space.space4),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4),
-    ) {
-        Box(Modifier.size(WZ.Space.space10).clip(CircleShape).clickable { recorder.cancel() }, contentAlignment = Alignment.Center) {
-            PhIcon("trash", size = WZ.SizeIcon.md, tint = theme.error, contentDescription = tr("composer.voice.cancel"))
-        }
-        Box(Modifier.size(WZ.Space.space4).clip(CircleShape).background(if (recording) theme.danger else theme.textMuted))
-        val seconds = recorder.elapsed.toInt()
-        Text(
-            "%d:%02d".format(seconds / 60, seconds % 60),
-            style = wizardFont(WZ.FontSize.md).copy(fontFeatureSettings = "tnum"),
-            color = theme.textPrimary,
-        )
-        RecordingWaveform(recorder.samples.takeLast(60), Modifier.weight(1f).height(WZ.Space.space8))
-        Box(
-            Modifier.size(WZ.Space.space9, WZ.Space.space10).clip(CircleShape).clickable { recorder.togglePause() },
-            contentAlignment = Alignment.Center,
+private fun VoiceRow(recorder: VoiceRecorder, onSend: () -> Unit) {
+    val recording = recorder.recording
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4)) {
+        Bubble("trash", tr("composer.voice.cancel"), tint = theme.error) { recorder.cancel() }
+        Row(
+            Modifier
+                .weight(1f)
+                .height(COMPOSER_HEIGHT)
+                .floatingGlass(CircleShape, theme.bgTertiary)
+                .padding(start = if (recording == null) WZ.Space.space5 else 0.dp, end = WZ.Space.space5),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            PhIcon(
-                if (recording) "pause" else "record",
-                if (recording) PhWeight.fill else PhWeight.regular,
-                size = WZ.SizeIcon.md,
-                tint = theme.textMuted,
-                contentDescription = if (recording) tr("composer.voice.pause") else tr("composer.voice.resume"),
-            )
+            if (recording == null) {
+                Box(Modifier.size(WZ.Space.space4).clip(CircleShape).background(theme.danger))
+                Spacer(Modifier.width(WZ.Space.space4))
+                VoiceTime(recorder.elapsed)
+                Spacer(Modifier.width(WZ.Space.space4))
+                RecordingWaveform(recorder.samples.takeLast(60), Modifier.weight(1f).height(WZ.Space.space8))
+            } else {
+                VoicePreview(recorder.playback, recording)
+            }
         }
-        Box(Modifier.clip(CircleShape).clickable(onClick = onSend)) {
-            PhIcon("arrow-circle-up", PhWeight.fill, size = WZ.SizeIcon.xl, tint = theme.accent, contentDescription = tr("composer.voice.send"))
+        AnimatedContent(
+            recording != null,
+            transitionSpec = { scaleIn() + fadeIn() togetherWith scaleOut() + fadeOut() },
+            label = "voice",
+        ) { recorded ->
+            if (!recorded) {
+                Bubble("stop", tr("composer.voice.stop"), weight = PhWeight.fill, onClick = recorder::stop)
+                return@AnimatedContent
+            }
+            val label = tr("composer.voice.send")
+            Box(
+                Modifier
+                    .size(COMPOSER_HEIGHT)
+                    .clip(CircleShape)
+                    .background(theme.accent)
+                    .clickable(onClick = onSend)
+                    .semantics { contentDescription = label },
+                contentAlignment = Alignment.Center,
+            ) {
+                PhIcon("paper-plane-right", PhWeight.fill, size = WZ.SizeIcon.md, tint = theme.textOnAccent)
+            }
         }
     }
+}
+
+@Composable
+private fun RowScope.VoicePreview(playback: AudioPlayback, recording: VoiceRecorder.Recording) {
+    LaunchedEffect(playback, playback.isPlaying) {
+        while (playback.isPlaying && isActive) {
+            playback.tick()
+            delay(50)
+        }
+    }
+    val label = if (playback.isPlaying) tr("common.pause") else tr("common.play")
+    Box(
+        Modifier
+            .size(COMPOSER_HEIGHT)
+            .clip(CircleShape)
+            .clickable { playback.toggle { recording.file } }
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        PhIcon(if (playback.isPlaying) "pause" else "play", PhWeight.fill, size = WZ.SizeIcon.md, tint = theme.textPrimary)
+    }
+    Spacer(Modifier.width(WZ.Space.space2))
+    VoiceTime(recording.duration * if (playback.progress > 0f) playback.progress else 1f)
+    Spacer(Modifier.width(WZ.Space.space4))
+    WaveformView(recording.waveform, playback.progress, Modifier.weight(1f).height(WZ.Space.space8))
+}
+
+@Composable
+private fun VoiceTime(duration: Double) {
+    val seconds = duration.toInt()
+    Text(
+        "%d:%02d".format(seconds / 60, seconds % 60),
+        style = wizardFont(WZ.FontSize.md).copy(fontFeatureSettings = "tnum"),
+        color = theme.textPrimary,
+    )
 }
 
 private fun isAnimatedImage(data: ByteArray): Boolean {

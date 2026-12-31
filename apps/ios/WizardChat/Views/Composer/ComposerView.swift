@@ -62,8 +62,9 @@ struct ComposerView: View {
         attachesLinkPreviews && attachments.isEmpty ? MessageText.firstTypedLink(in: draft) : nil
     }
     private var canSend: Bool { (!trimmed.isEmpty || !attachments.isEmpty || editing?.editableMedia != nil) && preparing == 0 }
+    private var nothingToSend: Bool { editing == nil && trimmed.isEmpty && attachments.isEmpty && preparing == 0 }
     @State private var preparing = 0
-    private var isRecording: Bool { [.recording, .paused].contains(recorder.state) }
+    private var isRecording: Bool { [.recording, .recorded].contains(recorder.state) }
 
     var body: some View {
         composer
@@ -154,9 +155,16 @@ struct ComposerView: View {
                     .onTapGesture { timeline.sendError = nil }
                     .task(id: error) { try? await Task.sleep(for: .seconds(5)); timeline.sendError = nil }
             }
+            if recorder.state == .denied || recorder.state == .failed {
+                voiceNotice
+                    .onTapGesture { recorder.state = .idle }
+                    .task {
+                        try? await Task.sleep(for: .seconds(5))
+                        if !Task.isCancelled { recorder.state = .idle }
+                    }
+            }
             if isRecording {
-                recordingBar
-                    .floatingGlass(in: Capsule())
+                voiceRow
             } else {
                 HStack(alignment: .bottom, spacing: WZ.Space.space4) {
                     if editing == nil { plusBubble }
@@ -196,8 +204,8 @@ struct ComposerView: View {
                         }
                     }
                     .floatingGlass(in: RoundedRectangle(cornerRadius: WZ.Radius.xl, style: .continuous))
-                    if canSend || editing != nil {
-                        sendBubble
+                    ZStack {
+                        if nothingToSend { voiceBubble } else { sendBubble }
                     }
                 }
             }
@@ -214,6 +222,7 @@ struct ComposerView: View {
         .padding(.bottom, WZ.Space.space4)
         .padding(.top, WZ.Space.space2)
         .animation(.spring(duration: WZ.MotionDuration.slow), value: canSend)
+        .animation(.spring(duration: WZ.MotionDuration.slow), value: nothingToSend)
         .animation(.easeOut(duration: WZ.MotionDuration.fast), value: formatting || (focused && hasSelection))
         .animation(.spring(duration: WZ.MotionDuration.slow), value: isRecording)
         // The picker opens as tall as the keyboard, so swapping them doesn't move the composer
@@ -226,6 +235,9 @@ struct ComposerView: View {
             if !isFocused && !pickerSearching { pickerTab = nil }
         }
         .sensoryFeedback(.impact(weight: .light), trigger: sent)
+        .background(AudioStopper { [recorder] in
+            if [.recording, .recorded].contains(recorder.state) { recorder.cancel() }
+        })
         .task { await packStore.load(session: session, roomId: room.id) }
         .task(id: typedLink) {
             if typedLink != nil { try? await Task.sleep(for: .milliseconds(600)) }
@@ -415,7 +427,6 @@ struct ComposerView: View {
                 Button { pasteImages() } label: { Label(menu: String(localized: "composer.pasteImage"), icon: "ph-clipboard-text-regular") }
             }
             Divider()
-            Button { Task { await recorder.start() } } label: { Label(menu: String(localized: "composer.voice.record"), icon: "ph-microphone-regular") }
             Button { showLocation = true } label: { Label(menu: String(localized: "composer.location.share"), icon: "ph-map-pin-regular") }
             Button { showPoll = true } label: { Label(menu: String(localized: "composer.poll.create"), icon: "ph-chart-bar-horizontal-regular") }
             Button {
@@ -435,15 +446,41 @@ struct ComposerView: View {
         .accessibilityLabel(String(localized: "composer.attach"))
     }
 
+    private var voiceBubble: some View {
+        glassBubble("ph-microphone-regular", label: String(localized: "composer.voice.record")) {
+            if pickerTab != nil { closePicker() }
+            Task { await recorder.start() }
+        }
+        .disabled(recorder.state == .requesting)
+        .transition(.scale.combined(with: .opacity))
+    }
+
+    private func glassBubble(_ icon: String, label: String, color: Color? = nil, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(icon)
+                .font(.system(size: WZ.SizeIcon.md, weight: .medium))
+                .foregroundStyle(color ?? theme.textPrimary)
+                .frame(width: WZ.Size.composerMin, height: WZ.Size.composerMin)
+                .contentShape(Circle())
+                .floatingGlass(in: Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+
+    private func accentIcon(_ icon: String) -> some View {
+        Image(icon)
+            .font(.system(size: WZ.SizeIcon.md, weight: .bold))
+            .foregroundStyle(theme.textOnAccent)
+            .frame(width: WZ.Size.composerMin, height: WZ.Size.composerMin)
+            .background(theme.accent, in: Circle())
+    }
+
     private var sendBubble: some View {
         Button {
             Task { await submit() }
         } label: {
-            Image(editing == nil ? "ph-paper-plane-right-fill" : "ph-check-bold")
-                .font(.system(size: WZ.SizeIcon.md, weight: .bold))
-                .foregroundStyle(theme.textOnAccent)
-                .frame(width: WZ.Size.composerMin, height: WZ.Size.composerMin)
-                .background(theme.accent, in: Circle())
+            accentIcon(editing == nil ? "ph-paper-plane-right-fill" : "ph-check-bold")
         }
         .buttonStyle(.plain)
         .disabled(!canSend)
@@ -731,49 +768,52 @@ struct ComposerView: View {
         }
     }
 
-    private var recordingBar: some View {
+    private var voiceRow: some View {
         HStack(spacing: WZ.Space.space4) {
-            Button {
+            glassBubble("ph-trash-regular", label: String(localized: "composer.voice.cancel"), color: theme.error) {
                 recorder.cancel()
-            } label: {
-                Image("ph-trash-regular").font(.system(size: WZ.SizeIcon.md)).frame(width: WZ.Space.space10, height: WZ.Space.space10)
             }
-            .foregroundStyle(theme.error)
-            .accessibilityLabel(String(localized: "composer.voice.cancel"))
-            Circle().fill(recorder.state == .recording ? theme.danger : theme.textMuted).frame(width: WZ.Space.space4, height: WZ.Space.space4)
-            Text(Duration.seconds(recorder.elapsed).formatted(.time(pattern: .minuteSecond)))
-                .font(.wizard(WZ.FontSize.md).monospacedDigit())
-                .foregroundStyle(theme.textPrimary)
-            WaveformView(samples: Array(recorder.samples.suffix(60)), progress: 1)
-                .frame(height: WZ.Space.space8)
-            Button {
-                recorder.togglePause()
-            } label: {
-                Image(recorder.state == .recording ? "ph-pause-fill" : "ph-record-regular")
-                    .font(.system(size: WZ.SizeIcon.md)).frame(width: WZ.Space.space9, height: WZ.Space.space10)
-            }
-            .foregroundStyle(theme.textMuted)
-            .accessibilityLabel(recorder.state == .recording ? String(localized: "composer.voice.pause") : String(localized: "composer.voice.resume"))
-            Button {
-                guard let result = recorder.finish() else { return }
-                let reply = replyTo?.eventId
-                replyTo = nil
-                sent += 1
-                focused = false
-                Task {
-                    await timeline.sendVoiceMessage(at: result.url, duration: result.duration,
-                                                    waveform: result.waveform, replyTo: reply)
+            Group {
+                if let recording = recorder.recording {
+                    VoicePreview(playback: recorder.playback, recording: recording)
+                } else {
+                    HStack(spacing: WZ.Space.space4) {
+                        Circle().fill(theme.danger).frame(width: WZ.Space.space4, height: WZ.Space.space4)
+                        VoiceTime(seconds: recorder.elapsed)
+                        WaveformView(samples: Array(recorder.samples.suffix(60)), progress: 1)
+                            .frame(height: WZ.Space.space8)
+                    }
+                    .padding(.leading, WZ.Space.space5)
                 }
-            } label: {
-                Image("ph-arrow-circle-up-regular")
-                    .font(.system(size: WZ.SizeIcon.xl))
-                    .symbolRenderingMode(.palette)
-                    .foregroundStyle(theme.textOnAccent, theme.accent)
             }
-            .accessibilityLabel(String(localized: "composer.voice.send"))
+            .padding(.trailing, WZ.Space.space5)
+            .frame(height: WZ.Size.composerMin)
+            .floatingGlass(in: Capsule())
+            ZStack {
+                if recorder.state == .recorded {
+                    Button { sendRecording() } label: { accentIcon("ph-paper-plane-right-fill") }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(String(localized: "composer.voice.send"))
+                        .transition(.scale.combined(with: .opacity))
+                } else {
+                    glassBubble("ph-stop-fill", label: String(localized: "composer.voice.stop")) { recorder.stop() }
+                        .transition(.scale.combined(with: .opacity))
+                }
+            }
         }
-        .padding(.horizontal, WZ.Space.space4)
-        .frame(minHeight: WZ.Space.space11)
+        .animation(.spring(duration: WZ.MotionDuration.slow), value: recorder.state)
+    }
+
+    private func sendRecording() {
+        guard let recording = recorder.take() else { return }
+        let reply = replyTo?.eventId
+        replyTo = nil
+        sent += 1
+        focused = false
+        Task {
+            await timeline.sendVoiceMessage(at: recording.url, duration: recording.duration,
+                                            waveform: recording.waveform, replyTo: reply)
+        }
     }
 
     private enum Suggestion: Identifiable {
@@ -872,6 +912,17 @@ struct ComposerView: View {
             return Array(custom) + Array(emoji)
         }
         return []
+    }
+
+    @ViewBuilder
+    private var voiceNotice: some View {
+        if recorder.state == .denied {
+            notice(String(localized: "composer.voice.micPermission"), action: String(localized: "common.settings")) {
+                if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+            }
+        } else {
+            notice(String(localized: "composer.voice.failed"))
+        }
     }
 
     private func notice(_ text: String, action: String? = nil, perform: @escaping () -> Void = {}) -> some View {
@@ -1195,5 +1246,43 @@ struct CameraPicker: UIViewControllerRepresentable {
         }
 
         func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { onFinish(nil) }
+    }
+}
+
+private struct VoiceTime: View {
+    let seconds: TimeInterval
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        Text(Duration.seconds(seconds).formatted(.time(pattern: .minuteSecond)))
+            .font(.wizard(WZ.FontSize.md).monospacedDigit())
+            .foregroundStyle(theme.textPrimary)
+    }
+}
+
+private struct VoicePreview: View {
+    @ObservedObject var playback: AudioPlayback
+    let recording: VoiceRecorder.Recording
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        HStack(spacing: WZ.Space.space2) {
+            Button {
+                playback.toggle { [url = recording.url] in url }
+            } label: {
+                Image(playback.isPlaying ? "ph-pause-fill" : "ph-play-fill")
+                    .font(.system(size: WZ.SizeIcon.md))
+                    .foregroundStyle(theme.textPrimary)
+                    .frame(width: WZ.Size.composerMin, height: WZ.Size.composerMin)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(playback.isPlaying ? String(localized: "common.pause") : String(localized: "common.play"))
+            HStack(spacing: WZ.Space.space4) {
+                VoiceTime(seconds: recording.duration * (playback.progress > 0 ? playback.progress : 1))
+                WaveformView(samples: recording.waveform, progress: playback.progress)
+                    .frame(height: WZ.Space.space8)
+            }
+        }
     }
 }
