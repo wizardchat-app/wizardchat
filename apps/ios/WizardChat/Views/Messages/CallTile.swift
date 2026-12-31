@@ -87,7 +87,7 @@ struct CallTile: View {
                     .font(.wizard(WZ.FontSize.sm, .semibold))
                     .buttonStyle(.borderedProminent)
                     .controlSize(.small)
-                    .tint(theme.success)
+                    .tint(theme.accent)
             }
         }
         .accessibilityElement(children: .combine)

@@ -25,13 +25,13 @@ struct IncomingCallBanner: View {
                     .font(.wizard(WZ.FontSize.lg, .semibold))
                     .foregroundStyle(theme.textPrimary)
                     .lineLimit(1)
-                Label(kindLabel, image: call.voiceOnly ? "ph-phone-regular" : "ph-video-camera-regular")
+                Label(kindLabel, image: call.voiceOnly ? "ph-phone-fill" : "ph-video-camera-fill")
                     .font(.wizard(WZ.FontSize.sm))
                     .foregroundStyle(theme.textMuted)
             }
             Spacer(minLength: 4)
-            round("ph-phone-x-regular", color: theme.danger, label: "common.decline") { calls.declineIncoming(session: session) }
-            round(call.voiceOnly ? "ph-phone-regular" : "ph-video-camera-regular", color: theme.success, label: "common.accept") {
+            round("ph-phone-x-fill", color: theme.danger, label: "common.decline") { calls.declineIncoming(session: session) }
+            round(call.voiceOnly ? "ph-phone-fill" : "ph-video-camera-fill", color: theme.success, label: "common.accept") {
                 calls.acceptIncoming(session: session)
             }
         }
@@ -140,11 +140,9 @@ struct JoinCallBar: View {
 
     var body: some View {
         HStack(spacing: WZ.Space.space4) {
-            Image("ph-phone-regular")
-                .font(.system(size: WZ.SizeIcon.xs, weight: .bold))
-                .foregroundStyle(theme.textOnAccent)
-                .frame(width: WZ.Space.space9, height: WZ.Space.space9)
-                .background(theme.success, in: Circle())
+            Image("ph-phone-fill")
+                .font(.system(size: WZ.SizeIcon.md))
+                .foregroundStyle(theme.success)
             Text(room.inCallElsewhere ? String(localized: "call.inCallElsewhere") : String(localized: "call.inProgress"))
                 .font(.wizard(WZ.FontSize.md, .semibold))
                 .foregroundStyle(theme.textPrimary)
@@ -156,7 +154,7 @@ struct JoinCallBar: View {
             }
             .font(.wizard(WZ.FontSize.md, .semibold))
             .buttonStyle(.borderedProminent)
-            .tint(theme.success)
+            .tint(theme.accent)
         }
         .padding(.horizontal, WZ.Space.space5)
         .padding(.vertical, WZ.Space.space4)

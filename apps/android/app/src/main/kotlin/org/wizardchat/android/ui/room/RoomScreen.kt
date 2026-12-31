@@ -1438,7 +1438,7 @@ private fun CallRow(call: CallHistoryView, roomId: String, joinCall: (() -> Unit
                 tr("common.join"),
                 Modifier
                     .clip(CircleShape)
-                    .background(theme.success)
+                    .background(theme.accent)
                     .clickable(onClick = joinCall)
                     .padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space2),
                 style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold),

@@ -125,6 +125,7 @@
   ["phone", "fill"],
   ["phone", "regular"],
   ["phone-outgoing", "regular"],
+  ["phone-x", "fill"],
   ["phone-x", "regular"],
   ["play", "fill"],
   ["plugs-connected", "regular"],

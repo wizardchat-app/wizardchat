@@ -716,13 +716,14 @@ fun RoomRow(room: RoomSummary, showsHashIcon: Boolean, modifier: Modifier = Modi
     val inCall = room.callParticipants.isNotEmpty()
     val hasUnread = room.isUnread
 
-    val typeIcon = if (room.isVoice) "speaker-high" else if (inCall) "phone" else "hash-straight"
-    val typeWeight = if (room.isVoice || inCall) PhWeight.regular else PhWeight.bold
+    val typeIcon = if (room.isVoice) "speaker-high" else "hash-straight"
+    val typeWeight = if (!room.isVoice) PhWeight.bold else if (inCall) PhWeight.fill else PhWeight.regular
+    val live = room.isVoice && room.inCall
 
     @Composable
     fun RoomAvatar() = Avatar(
         room.displayName, room.avatarUrl, avatarSize, initial = !room.showsPerson,
-        presenceOf = if (room.isDirect && !inCall) room.dmUserId else null,
+        presenceOf = if (room.isDirect) room.dmUserId else null,
         presenceRing = theme.bgPrimary,
         presenceSize = WZ.SizeAvatar.md,
         id = room.avatarId,
@@ -735,10 +736,10 @@ fun RoomRow(room: RoomSummary, showsHashIcon: Boolean, modifier: Modifier = Modi
     ) {
         if (showsHashIcon) {
             Box(Modifier.size(avatarSize), contentAlignment = Alignment.Center) {
-                PhIcon(typeIcon, typeWeight, size = avatarSize * 0.45f, tint = if (inCall) theme.success else theme.textMuted)
+                PhIcon(typeIcon, typeWeight, size = avatarSize * 0.45f, tint = if (live) theme.success else theme.textMuted)
             }
-        } else if (!room.isDirect || inCall) {
-            TypeBadge(typeIcon, typeWeight, active = inCall) { RoomAvatar() }
+        } else if (!room.isDirect) {
+            TypeBadge(typeIcon, typeWeight, active = live) { RoomAvatar() }
         } else {
             RoomAvatar()
         }
@@ -764,6 +765,9 @@ fun RoomRow(room: RoomSummary, showsHashIcon: Boolean, modifier: Modifier = Modi
             }
         }
         Spacer(Modifier.width(6.dp))
+        if (inCall && !room.isVoice) {
+            PhIcon("phone", PhWeight.fill, size = WZ.SizeIcon.sm, tint = theme.success, contentDescription = tr("call.inProgress"))
+        }
         if (muted) {
             PhIcon("bell-slash", size = WZ.SizeIcon.sm, tint = theme.textMuted, contentDescription = tr("room.notifications.mute"))
             if (hasUnread) Spacer(Modifier.width(WZ.Space.space3))

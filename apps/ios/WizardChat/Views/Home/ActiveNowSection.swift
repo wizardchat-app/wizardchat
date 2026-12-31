@@ -87,7 +87,7 @@ struct ActiveNowSection: View {
 
     private func title(_ card: Card) -> some View {
         HStack(spacing: WZ.Space.space2) {
-            Image("ph-speaker-high-regular")
+            Image("ph-speaker-high-fill")
                 .font(.system(size: WZ.SizeIcon.xs))
                 .foregroundStyle(theme.success)
             Text(card.room.displayName)

@@ -182,7 +182,7 @@ private fun RingingScreen(call: RingingCall, onAnswer: () -> Unit, onDecline: ()
         )
         Spacer(Modifier.weight(2f))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            RingAction("phone-x", tr("common.decline"), PhWeight.regular, onDecline, decline = true)
+            RingAction("phone-x", tr("common.decline"), PhWeight.fill, onDecline, decline = true)
             RingAction(if (call.voiceOnly) "phone" else "video-camera", tr("common.accept"), PhWeight.fill, onAnswer, decline = false)
         }
     }

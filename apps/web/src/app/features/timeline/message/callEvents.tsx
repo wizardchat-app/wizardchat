@@ -91,8 +91,7 @@ export function CallHistoryDisplay({ call, client, roomId }: CallHistoryProps) {
           components={{
             name: <ProfileNameLink userId={call.startedBy} roomId={roomId} />,
           }}
-        />{' '}
-        <span className={css.callLineTime}>{timeFormat.time(call.startedAt)}</span>
+        />
       </span>
       {isOngoing && !inCall && roomId && callActions && (
         <button
@@ -109,6 +108,7 @@ export function CallHistoryDisplay({ call, client, roomId }: CallHistoryProps) {
           {t('common.join')}
         </button>
       )}
+      <span className={css.callLineTime}>{timeFormat.time(call.startedAt)}</span>
     </div>
   );
 }

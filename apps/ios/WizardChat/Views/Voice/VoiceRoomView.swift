@@ -334,7 +334,7 @@ struct CallBar: View {
 
     private func artwork(_ room: RoomSummary) -> some View {
         AvatarView(name: room.displayName, url: room.avatarUrl, id: room.avatarId,
-                   size: compact ? WZ.SizeAvatar.sm : WZ.SizeControl.md, cornerRadius: WZ.Radius.md)
+                   size: compact ? WZ.SizeAvatar.sm : WZ.SizeControl.md, initial: !room.showsPerson)
             .accessibilityHidden(true)
     }
 

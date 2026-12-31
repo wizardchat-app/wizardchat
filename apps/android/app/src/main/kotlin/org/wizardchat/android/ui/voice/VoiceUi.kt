@@ -72,6 +72,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.delay
+import org.wizardchat.android.ui.avatarId
 import org.wizardchat.android.ui.room.FullScreenDialog
 import org.wizardchat.android.ui.settings.CallServerSection
 import org.wizardchat.android.ui.settings.SettingsPage
@@ -93,6 +94,7 @@ import org.wizardchat.android.ui.expressiveClickable
 import org.wizardchat.android.ui.PhIcon
 import org.wizardchat.android.ui.PhWeight
 import org.wizardchat.android.ui.people.RoomSettingsSheet
+import org.wizardchat.android.ui.showsPerson
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
 import org.wizardchat.android.ui.tr
@@ -374,7 +376,7 @@ fun CallBar(onClick: () -> Unit, modifier: Modifier = Modifier) {
             horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Avatar(room.displayName, room.avatarUrl, WZ.SizeControl.md, cornerRadius = WZ.Radius.md, id = room.id)
+            Avatar(room.displayName, room.avatarUrl, WZ.SizeControl.md, initial = !room.showsPerson, id = room.avatarId)
             Column {
                 Text(
                     room.displayName,
@@ -554,7 +556,7 @@ private fun IncomingCallCard(call: RingingCall) {
         }
         RoundIconButton("phone-x", tr("common.decline"), background = theme.danger, tint = theme.textOnAccent, onClick = {
             calls.declineIncoming()
-        })
+        }, weight = PhWeight.fill)
         RoundIconButton(
             if (call.voiceOnly) "phone" else "video-camera",
             tr("common.accept"),
@@ -671,9 +673,7 @@ fun JoinCallBar(room: RoomSummary, modifier: Modifier = Modifier) {
         horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(WZ.Space.space9).clip(CircleShape).background(theme.success), contentAlignment = Alignment.Center) {
-            PhIcon("phone", PhWeight.regular, size = WZ.SizeIcon.xs, tint = theme.textOnAccent)
-        }
+        PhIcon("phone", PhWeight.fill, size = WZ.SizeIcon.md, tint = theme.success)
         Text(
             tr(if (elsewhere) "call.inCallElsewhere" else "call.inProgress"),
             Modifier.weight(1f),
@@ -685,7 +685,7 @@ fun JoinCallBar(room: RoomSummary, modifier: Modifier = Modifier) {
         Box(
             Modifier
                 .clip(CircleShape)
-                .background(theme.success)
+                .background(theme.accent)
                 .clickable {
                     calls.showCallScreen = true
                     calls.launchJoin(room, session, intent = "audio")

@@ -713,21 +713,22 @@ struct RoomRow: View {
     }
     private var inCall: Bool { !room.callParticipants.isEmpty }
 
-    private var typeIcon: String { room.isVoice ? "speaker-high" : inCall ? "phone" : "hash-straight" }
-    private var typeWeight: PhosphorWeight { room.isVoice || inCall ? .regular : .bold }
+    private var typeIcon: String { room.isVoice ? "speaker-high" : "hash-straight" }
+    private var typeWeight: PhosphorWeight { !room.isVoice ? .bold : inCall ? .fill : .regular }
+    private var live: Bool { room.isVoice && room.inCall }
     private var hasUnread: Bool { room.isUnread }
 
     var body: some View {
         HStack(spacing: WZ.Space.space5) {
             if showsHashIcon {
                 Icon(typeIcon, typeWeight, size: avatarSize * 0.45)
-                    .foregroundStyle(inCall ? theme.success : theme.textMuted)
+                    .foregroundStyle(live ? theme.success : theme.textMuted)
                     .frame(width: avatarSize, height: avatarSize)
             } else {
                 AvatarView(name: room.displayName, url: room.avatarUrl, id: room.avatarId, size: avatarSize, initial: !room.showsPerson,
-                           presenceOf: room.isDirect && !inCall ? room.dmUserId : nil, presenceRing: theme.bgPrimary,
+                           presenceOf: room.isDirect ? room.dmUserId : nil, presenceRing: theme.bgPrimary,
                            presenceSize: WZ.SizeAvatar.md)
-                    .typeBadge(!room.isDirect || inCall ? typeIcon : nil, typeWeight, active: inCall)
+                    .typeBadge(room.isDirect ? nil : typeIcon, typeWeight, active: live)
             }
             VStack(alignment: .leading, spacing: WZ.Space.space2) {
                 Text(room.title)
@@ -746,6 +747,12 @@ struct RoomRow: View {
                 }
             }
             Spacer(minLength: 6)
+            if inCall && !room.isVoice {
+                Image("ph-phone-fill")
+                    .font(.system(size: WZ.SizeIcon.sm))
+                    .foregroundStyle(theme.success)
+                    .accessibilityLabel(String(localized: "call.inProgress"))
+            }
             if muted {
                 Image("ph-bell-slash-regular")
                     .font(.system(size: WZ.SizeIcon.sm))

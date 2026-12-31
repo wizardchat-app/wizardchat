@@ -117,7 +117,7 @@ private fun names(card: ActiveCard, limit: Int, more: (Int) -> String): String {
 private fun CardTitle(card: ActiveCard, roomList: RoomListModel) {
     Column(verticalArrangement = Arrangement.spacedBy(WZ.Space.space1)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space2)) {
-            PhIcon("speaker-high", PhWeight.regular, WZ.SizeIcon.xs, tint = theme.success)
+            PhIcon("speaker-high", PhWeight.fill, WZ.SizeIcon.xs, tint = theme.success)
             Text(
                 card.room.name ?: card.room.id,
                 style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold),
