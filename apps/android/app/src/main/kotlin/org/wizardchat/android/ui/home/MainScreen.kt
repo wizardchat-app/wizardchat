@@ -170,6 +170,7 @@ fun MainScreen(roomList: RoomListModel) {
 
     var tab by remember { mutableStateOf(Tab.home) }
     val paths = remember { mutableStateMapOf<Tab, List<Route>>() }
+    var reordering by remember { mutableStateOf(false) }
     var showInbox by remember { mutableStateOf(false) }
     var showCreateSpace by remember { mutableStateOf(false) }
     var createSpaceStartsInJoin by remember { mutableStateOf(false) }
@@ -265,6 +266,8 @@ fun MainScreen(roomList: RoomListModel) {
     }
 
     fun showsIsland(item: Tab) = !keyboardVisible && paths[item].orEmpty().none { it is Route.Room || it is Route.Chat || it is Route.Thread || it is Route.Members }
+
+    fun showsTabBar(item: Tab) = showsIsland(item) && !reordering
 
     // Inside rooms the bar sits above the composer instead (RoomScreen)
     fun showsCallBar(item: Tab) = calls.room != null && calls.isInCall && showsIsland(item)
@@ -458,7 +461,7 @@ fun MainScreen(roomList: RoomListModel) {
                 ) { route -> RouteScreen(route, roomList) }
             } else {
             val navBarInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-            val inset = (if (showsIsland(tab)) tabBarHeight + navBarInset else 0.dp) + (if (showsCallBar(tab)) callBarHeight else 0.dp)
+            val inset = (if (showsTabBar(tab)) tabBarHeight else 0.dp) + (if (showsIsland(tab)) navBarInset else 0.dp) + (if (showsCallBar(tab)) callBarHeight else 0.dp)
             CompositionLocalProvider(LocalBottomBarInset provides inset) {
                 stateHolder.SaveableStateProvider(tab) {
                     TabContent(
@@ -475,12 +478,13 @@ fun MainScreen(roomList: RoomListModel) {
                             showCreateSpace = true
                         },
                         onExplore = { showExplore = true },
+                        onReorder = { reordering = it },
                     )
                 }
             }
 
             Column(
-                Modifier.align(Alignment.BottomCenter).then(if (showsIsland(tab)) Modifier else Modifier.navigationBarsPadding()),
+                Modifier.align(Alignment.BottomCenter).then(if (showsTabBar(tab)) Modifier else Modifier.navigationBarsPadding()),
                 verticalArrangement = Arrangement.spacedBy(WZ.Space.space4),
             ) {
                 AnimatedVisibility(showsCallBar(tab), enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
@@ -489,7 +493,7 @@ fun MainScreen(roomList: RoomListModel) {
                         modifier = Modifier.padding(horizontal = WZ.Space.space6),
                     )
                 }
-                AnimatedVisibility(showsIsland(tab), enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
+                AnimatedVisibility(showsTabBar(tab), enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
                     TabBar(roomList, tab, ::select)
                 }
             }
@@ -581,6 +585,7 @@ private fun TabContent(
     onCreateSpace: () -> Unit,
     onJoin: () -> Unit,
     onExplore: () -> Unit,
+    onReorder: (Boolean) -> Unit,
 ) {
     if (tab == Tab.me) {
         SettingsScreen(isTab = true)
@@ -593,11 +598,11 @@ private fun TabContent(
         stateHolder.SaveableStateProvider(route?.let { "${stack.size}:$it" } ?: "root-$tab") {
             when (route) {
                 null -> when (tab) {
-                    Tab.home -> RoomListScreen(roomList, SidebarSelection.Home, onOpenInbox, onJoin, onExplore)
+                    Tab.home -> RoomListScreen(roomList, SidebarSelection.Home, onOpenInbox, onJoin, onExplore, onReorder = onReorder)
                     Tab.dms -> RoomListScreen(roomList, SidebarSelection.Dms, onOpenInbox)
                     else -> SpacesScreen(roomList, onCreateSpace = onCreateSpace, onExplore = onExplore, onJoin = onJoin)
                 }
-                is Route.Space -> RoomListScreen(roomList, SidebarSelection.Space(roomList.currentSpaceId(route.id)), null, onJoin)
+                is Route.Space -> RoomListScreen(roomList, SidebarSelection.Space(roomList.currentSpaceId(route.id)), null, onJoin, onReorder = onReorder)
                 is Route.Room, is Route.Chat -> {
                     val id = if (route is Route.Room) route.id else (route as Route.Chat).id
                     val threshold = with(LocalDensity.current) { WZ.Space.space12.toPx() }

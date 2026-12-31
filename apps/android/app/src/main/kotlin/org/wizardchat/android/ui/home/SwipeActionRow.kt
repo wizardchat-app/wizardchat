@@ -34,6 +34,7 @@ class SwipeAction(val color: Color, val onTrigger: () -> Unit, val label: @Compo
 // Material's SwipeToDismissBox takes slanted swipes too, which blocks scrolling the list.
 @Composable
 fun SwipeActionRow(
+    modifier: Modifier = Modifier,
     start: SwipeAction? = null,
     end: SwipeAction? = null,
     content: @Composable BoxScope.() -> Unit,
@@ -46,7 +47,7 @@ fun SwipeActionRow(
     fun actionAt(x: Float) = if (x > 0) start else if (x < 0) end else null
 
     Box(
-        Modifier.railPan(
+        modifier.railPan(
             // Even without an action, so that a sideways swipe doesn't count as a tap
             canBegin = { true },
             onStart = {},

@@ -24,11 +24,31 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.zIndex
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.math.abs
+import kotlin.time.Duration.Companion.seconds
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +59,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.semantics.heading
@@ -116,6 +137,7 @@ fun RoomListScreen(
     onExplore: (() -> Unit)? = null,
     embedded: Boolean = false,
     onSearch: (() -> Unit)? = null,
+    onReorder: (Boolean) -> Unit = {},
 ) {
     val prefs = LocalPrefs.current
     val navigator = LocalNavigator.current
@@ -134,7 +156,7 @@ fun RoomListScreen(
     var optionsOpen by remember { mutableStateOf(false) }
     var sortOpen by remember { mutableStateOf(false) }
     var showInterfaceSettings by remember { mutableStateOf(false) }
-    var reordering by remember { mutableStateOf(false) }
+    var reordering by remember(selection) { mutableStateOf(false) }
     var newSectionFor by remember { mutableStateOf<String?>(null) }
     var renaming by remember { mutableStateOf<RoomSection?>(null) }
     var deleting by remember { mutableStateOf<RoomSection?>(null) }
@@ -177,18 +199,41 @@ fun RoomListScreen(
     }
     val anchors = groups.filter { it.kind != RoomGroup.Kind.Favourites && it.kind !is RoomGroup.Kind.Subspace }.map { it.id }
 
-    fun canReorder(group: RoomGroup) = reordering && (group.kind == RoomGroup.Kind.Favourites ||
+    fun isMovable(group: RoomGroup) = group.rooms.size > 1 && (group.kind == RoomGroup.Kind.Favourites ||
         (group.kind == RoomGroup.Kind.Rooms && selection == SidebarSelection.Home))
 
-    fun move(group: RoomGroup, index: Int, offset: Int) {
-        val ids = group.rooms.map { it.id }.toMutableList()
-        if (index + offset !in ids.indices) return
-        java.util.Collections.swap(ids, index, index + offset)
+    val listState = rememberLazyListState()
+    val drag = remember(listState) { RoomDrag(listState) }
+
+    fun saveOrder(group: RoomGroup, ids: List<String>) {
         prefs.sortRoomsByActivity = false
         scope.launch {
             if (group.kind == RoomGroup.Kind.Favourites) roomList.saveFavouriteOrder(ids) else roomList.saveHomeOrder(ids)
+            // The list shows the dropped order until the saved one arrives, so rooms don't jump back in between
+            withTimeoutOrNull(5.seconds) {
+                snapshotFlow { roomList.groups(selection).firstOrNull { it.id == group.id }?.rooms?.map { it.id } }.first { it == ids }
+            }
+            drag.release(group.id, ids)
         }
     }
+
+    fun move(group: RoomGroup, roomId: String, offset: Int): Boolean {
+        val ids = drag.arrange(group).map { it.id }.toMutableList()
+        val index = ids.indexOf(roomId)
+        if (index < 0 || index + offset !in ids.indices) return false
+        java.util.Collections.swap(ids, index, index + offset)
+        saveOrder(group, ids)
+        return true
+    }
+
+    BackHandler(reordering) { reordering = false }
+    DisposableEffect(reordering) {
+        if (reordering) focusManager.clearFocus()
+        onReorder(reordering)
+        onDispose { onReorder(false) }
+    }
+    val whileReordering = if (reordering) Modifier.locked() else Modifier
+    LaunchedEffect(drag.roomId) { if (drag.roomId != null) drag.scrollAtEdges() }
 
     val newItems = buildList {
         if (spaceId == null) add(MenuItem(tr("common.newDm"), "chat-circle") { showNewMessage = true })
@@ -203,25 +248,25 @@ fun RoomListScreen(
         add(MenuItem(tr("nav.interfaceSettings"), "gear") { showInterfaceSettings = true })
         if (selection != SidebarSelection.Dms && !(selection == SidebarSelection.Home && roomList.showsFlatHome)) {
             add(MenuItem(tr("room.sections.new"), "list-bullets", divider = true) { newSectionFor = "" })
-            add(MenuItem(tr("nav.reorderRooms"), "caret-up-down") { reordering = true })
+            if (groups.any(::isMovable)) add(MenuItem(tr("nav.reorderRooms"), "caret-up-down") { reordering = true })
         }
     }
-    val listState = rememberLazyListState()
     val scrolled by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0 } }
     Column(Modifier.fillMaxSize().background(theme.bgPrimary)) {
         WizardTopBar(
             title,
             large = !embedded,
             collapsed = scrolled,
-            onBack = if (spaceId != null && !embedded) navigator.pop else null,
+            onBack = if (spaceId != null && !embedded && !reordering) navigator.pop else null,
         ) {
-            if (embedded && !reordering) {
-                BarButton("plus", newLabel, openNew)
+            if (reordering) {
+                BarTextButton(tr("common.done"), { reordering = false }, bold = true)
+                return@WizardTopBar
             }
+            if (embedded) BarButton("plus", newLabel, openNew)
             optionItems.singleOrNull()?.let { BarButton(it.icon!!, it.label, it.onClick) }
                 ?: BarButton("dots-three-vertical", tr("nav.viewOptions"), { optionsOpen = true })
             if (spaceId != null) BarButton("gear", tr("space.settingsTitle"), { showSpaceSettings = true })
-            if (reordering) BarTextButton(tr("common.done"), { reordering = false }, bold = true)
             if (onOpenInbox != null) InboxButton(roomList, onOpenInbox)
             if (onSearch != null) BarButton("magnifying-glass", tr("common.search"), onSearch)
         }
@@ -231,7 +276,7 @@ fun RoomListScreen(
                 search,
                 { search = it },
                 tr("nav.searchPlaceholder"),
-                Modifier.padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space2).onFocusChanged { searchFocused = it.hasFocus },
+                whileReordering.padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space2).onFocusChanged { searchFocused = it.hasFocus },
                 onSearch = { prefs.addRecentSearch(userId, search) },
             )
         }
@@ -244,24 +289,24 @@ fun RoomListScreen(
                 ) {
                     if (onOpenInbox != null) {
                         item(key = "verify") {
-                            Box(Modifier.padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space2)) {
+                            Box(whileReordering.padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space2)) {
                                 VerificationBanner { showVerify = true }
                             }
                         }
                     }
                     if (spaceId != null && roomList.isUpgraded(spaceId)) {
                         item(key = "upgraded") {
-                            SpaceUpgradeNotice(spaceId, Modifier.padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space2))
+                            SpaceUpgradeNotice(spaceId, whileReordering.padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space2))
                         }
                     }
                     if (selection == SidebarSelection.Home && search.isBlank() && roomList.isLoaded) {
-                        item(key = "active-now") { ActiveNowSection(roomList) }
+                        item(key = "active-now") { Box(whileReordering) { ActiveNowSection(roomList) } }
                         val recent = recentRooms(roomList.joinedRooms)
                         if (recent.isNotEmpty()) {
-                            item(key = "jump-back-in") { JumpBackInSection(recent) }
+                            item(key = "jump-back-in") { Box(whileReordering) { JumpBackInSection(recent) } }
                         } else if (onJoin != null && onExplore != null) {
                             item(key = "starter-actions") {
-                                StarterActionsSection({ showNewMessage = true }, onJoin, onExplore)
+                                Box(whileReordering) { StarterActionsSection({ showNewMessage = true }, onJoin, onExplore) }
                             }
                         }
                     }
@@ -296,12 +341,21 @@ fun RoomListScreen(
                                 Note(tr("nav.noDirectMessagesYet"), Modifier.padding(vertical = WZ.Space.space6))
                             }
                         }
-                        val shown = if (closed) emptyList() else group.rooms
-                        itemsIndexed(shown, key = { _, room -> room.id }) { index, room ->
+                        val shown = if (closed) emptyList() else drag.arrange(group)
+                        items(shown, key = { it.id }) { room ->
+                            val dragged = drag.roomId == room.id
+                            val movable = isMovable(group)
                             SwipeableRoomRow(
                                 room,
                                 showsHashIcon = !prefs.showRoomAvatars && !room.isDirect,
-                                swipeable = !embedded,
+                                modifier = when {
+                                    dragged -> Modifier.zIndex(1f).graphicsLayer { translationY = drag.offset }
+                                    reordering -> Modifier.animateItem().alpha(if (movable && !drag.isElsewhere(group)) 1f else 0.4f)
+                                    else -> Modifier
+                                },
+                                swipeable = !embedded && !reordering,
+                                enabled = !reordering,
+                                dragged = dragged,
                                 onOpen = { navigator.push(Route.Room(room.id)) },
                                 onOpenChat = { navigator.push(Route.Chat(room.id)) },
                                 onInvite = { invitingRoom = room },
@@ -312,7 +366,14 @@ fun RoomListScreen(
                                 onMoveToSection = if (selection == SidebarSelection.Dms) null else ({ movingRoom = room }),
                                 notificationMode = roomList.notificationMode(room),
                                 onSetNotificationMode = { mode -> scope.launch { roomList.setNotificationMode(room, mode) } },
-                                reorder = if (canReorder(group)) ({ offset -> move(group, index, offset) }) else null,
+                                handle = if (!reordering || !movable) null else ({
+                                    DragHandle(
+                                        onStart = { drag.start(group, room.id) },
+                                        onDrag = drag::dragBy,
+                                        onEnd = { drag.end()?.let { saveOrder(group, it) } },
+                                        onMove = { offset -> move(group, room.id, offset) },
+                                    )
+                                }),
                             )
                         }
                     }
@@ -459,12 +520,16 @@ private fun SwipeableRoomRow(
     onMoveToSection: (() -> Unit)?,
     notificationMode: NotificationMode?,
     onSetNotificationMode: (NotificationMode?) -> Unit,
-    reorder: ((Int) -> Unit)?,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    dragged: Boolean = false,
+    handle: @Composable (() -> Unit)? = null,
 ) {
     val unread = room.canMarkRead
     var menuOpen by remember { mutableStateOf(false) }
     var notificationsOpen by remember { mutableStateOf(false) }
     SwipeActionRow(
+        modifier,
         start = if (!swipeable) null else SwipeAction(theme.accent, { onToggleRead(unread) }) {
             PhIcon(if (unread) "envelope-simple-open" else "envelope-simple", tint = theme.textOnAccent, size = WZ.SizeIcon.lg)
         },
@@ -474,20 +539,17 @@ private fun SwipeableRoomRow(
     ) {
         Box(
             Modifier
-                .background(theme.bgPrimary)
-                .combinedClickable(onClick = onOpen, onLongClick = { menuOpen = true }),
+                .background(if (dragged) theme.bgTertiary else theme.bgPrimary)
+                .combinedClickable(enabled = enabled, onClick = onOpen, onLongClick = { menuOpen = true }),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 RoomRow(
                     room,
                     showsHashIcon,
-                    Modifier.weight(1f).padding(start = WZ.Space.space6, end = if (reorder == null) WZ.Space.space6 else WZ.Space.space0),
+                    Modifier.weight(1f).padding(start = WZ.Space.space6, end = if (handle == null) WZ.Space.space6 else WZ.Space.space0),
                     muted = notificationMode == NotificationMode.mute,
                 )
-                if (reorder != null) {
-                    BarButton("caret-left", tr("common.moveUp"), { reorder(-1) }, modifier = Modifier.rotate(90f), weight = PhWeight.bold, tint = theme.textPrimary)
-                    BarButton("caret-left", tr("common.moveDown"), { reorder(1) }, modifier = Modifier.rotate(-90f), weight = PhWeight.bold, tint = theme.textPrimary)
-                }
+                handle?.invoke()
             }
             if (menuOpen) WizardActionSheet(
                 { menuOpen = false },
@@ -522,6 +584,120 @@ private fun SwipeableRoomRow(
                 },
                 header = { RoomSheetHeader(room, tr("settings.notifications.title")) },
             )
+        }
+    }
+}
+
+/** Grayed out and not tappable, but the list still scrolls from here */
+private fun Modifier.locked() = alpha(0.4f)
+    .clearAndSetSemantics {}
+    .pointerInput(Unit) {
+        awaitEachGesture { awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial).consume() }
+    }
+
+@Composable
+private fun DragHandle(onStart: () -> Unit, onDrag: (Float) -> Unit, onEnd: () -> Unit, onMove: (Int) -> Boolean) {
+    val start by rememberUpdatedState(onStart)
+    val end by rememberUpdatedState(onEnd)
+    val moveUp = tr("common.moveUp")
+    val moveDown = tr("common.moveDown")
+    Box(
+        Modifier
+            .padding(end = WZ.Space.space2)
+            .size(WZ.Space.space11)
+            .semantics {
+                contentDescription = L10n.format("nav.reorderRooms")
+                customActions = listOf(
+                    CustomAccessibilityAction(moveUp) { onMove(-1) },
+                    CustomAccessibilityAction(moveDown) { onMove(1) },
+                )
+            }
+            .pointerInput(Unit) {
+                detectVerticalDragGestures(
+                    onDragStart = { start() },
+                    onDragEnd = { end() },
+                    onDragCancel = { end() },
+                    onVerticalDrag = { change, dy ->
+                        change.consume()
+                        onDrag(dy)
+                    },
+                )
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        PhIcon("dots-six-vertical", PhWeight.bold, size = WZ.SizeIcon.md, tint = theme.textMuted)
+    }
+}
+
+private class RoomDrag(private val list: LazyListState) {
+    var roomId by mutableStateOf<String?>(null)
+        private set
+    var offset by mutableFloatStateOf(0f)
+        private set
+    private var groupId by mutableStateOf<String?>(null)
+    private var order by mutableStateOf(emptyList<String>())
+    private var before = emptyList<String>()
+
+    fun arrange(group: RoomGroup): List<RoomSummary> {
+        if (group.id != groupId) return group.rooms
+        val position = order.withIndex().associate { it.value to it.index }
+        return group.rooms.sortedBy { position[it.id] ?: Int.MAX_VALUE }
+    }
+
+    fun isElsewhere(group: RoomGroup) = roomId != null && group.id != groupId
+
+    fun start(group: RoomGroup, id: String) {
+        val ids = arrange(group).map { it.id }
+        before = ids
+        order = ids
+        groupId = group.id
+        offset = 0f
+        roomId = id
+    }
+
+    fun dragBy(dy: Float) {
+        offset += dy
+        val index = order.indexOf(roomId)
+        val next = if (offset > 0) index + 1 else index - 1
+        if (index < 0 || next !in order.indices) return
+        val height = list.layoutInfo.visibleItemsInfo.firstOrNull { it.key == order[next] }?.size ?: return
+        if (abs(offset) <= height / 2f) return
+        // The list would otherwise follow its first visible room to that room's new place
+        val first = list.layoutInfo.visibleItemsInfo.firstOrNull()?.key
+        if (first == roomId || first == order[next]) {
+            list.requestScrollToItem(list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset)
+        }
+        order = order.toMutableList().apply { add(next, removeAt(index)) }
+        offset -= if (offset > 0) height else -height
+    }
+
+    /** The new order, or null if nothing moved */
+    fun end(): List<String>? {
+        roomId = null
+        offset = 0f
+        if (order != before) return order
+        groupId = null
+        return null
+    }
+
+    fun release(group: String, ids: List<String>) {
+        if (roomId == null && groupId == group && order == ids) groupId = null
+    }
+
+    suspend fun scrollAtEdges() {
+        while (true) {
+            withFrameNanos {}
+            val info = list.layoutInfo
+            val item = info.visibleItemsInfo.firstOrNull { it.key == roomId } ?: continue
+            val top = item.offset + offset
+            val bottom = top + item.size
+            val end = info.viewportEndOffset - info.afterContentPadding
+            val step = when {
+                roomId != order.lastOrNull() && bottom > end -> (bottom - end).coerceAtMost(item.size.toFloat())
+                roomId != order.firstOrNull() && top < 0 -> top.coerceAtLeast(-item.size.toFloat())
+                else -> continue
+            }
+            dragBy(list.dispatchRawDelta(step / 6))
         }
     }
 }

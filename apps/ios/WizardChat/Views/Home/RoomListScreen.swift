@@ -33,6 +33,7 @@ struct RoomListScreen: View {
     @State private var showSpaceSettings = false
     @State private var showBrowseRooms = false
     @State private var reordering = false
+    @State private var draggedGroup: String?
     @State private var barWidth: CGFloat = 0
     @State private var showInterfaceSettings = false
     @State private var newSectionFor: String?
@@ -71,30 +72,34 @@ struct RoomListScreen: View {
 
     var body: some View {
         List {
-            if onOpenInbox != nil {
-                VerificationBanner()
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-                    .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
-            }
-            if let spaceId, roomList.isUpgraded(spaceId) {
-                SpaceUpgradeNotice(spaceId: spaceId)
-                    .padding(WZ.Space.space4)
-                    .background(theme.bgTertiary, in: RoundedRectangle(cornerRadius: WZ.Radius.lg, style: .continuous))
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-                    .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
-            }
-            if selection == .home, search.isEmpty, roomList.isLoaded {
-                ActiveNowSection(roomList: roomList)
-                let recent = JumpBackInSection.recent(roomList.joinedRooms)
-                if !recent.isEmpty {
-                    JumpBackInSection(rooms: recent)
-                } else if let onJoin, let onExplore {
-                    StarterActionsSection(onNewMessage: { showNewMessage = true },
-                                          onJoin: onJoin, onExplore: onExplore)
+            Group {
+                if onOpenInbox != nil {
+                    VerificationBanner()
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+                }
+                if let spaceId, roomList.isUpgraded(spaceId) {
+                    SpaceUpgradeNotice(spaceId: spaceId)
+                        .padding(WZ.Space.space4)
+                        .background(theme.bgTertiary, in: RoundedRectangle(cornerRadius: WZ.Radius.lg, style: .continuous))
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+                }
+                if selection == .home, search.isEmpty, roomList.isLoaded {
+                    ActiveNowSection(roomList: roomList)
+                    let recent = JumpBackInSection.recent(roomList.joinedRooms)
+                    if !recent.isEmpty {
+                        JumpBackInSection(rooms: recent)
+                    } else if let onJoin, let onExplore {
+                        StarterActionsSection(onNewMessage: { showNewMessage = true },
+                                              onJoin: onJoin, onExplore: onExplore)
+                    }
                 }
             }
+            .disabled(reordering)
+            .opacity(reordering ? 0.4 : 1)
             if !roomList.isLoaded {
                 ForEach(0..<8, id: \.self) { _ in
                     SkeletonRow().listRowBackground(Color.clear).listRowSeparator(.hidden)
@@ -105,7 +110,6 @@ struct RoomListScreen: View {
             let groups = groups
             if selection == .dms, groups.count == 1, case .rooms = groups[0].kind {
                 ForEach(groups[0].rooms) { roomRow($0) }
-                    .onMove(perform: selection == .home && reordering ? { moveRooms(groups[0], from: $0, to: $1) } : nil)
             } else {
                 ForEach(groups) { group in
                     Section {
@@ -113,8 +117,9 @@ struct RoomListScreen: View {
                             if case .dms = group.kind, group.rooms.isEmpty, search.isEmpty {
                                 emptyNote("nav.noDirectMessagesYet", padding: WZ.Space.space6)
                             }
-                            ForEach(group.rooms) { roomRow($0) }
-                                .onMove(perform: canReorder(group) ? { moveRooms(group, from: $0, to: $1) } : nil)
+                            let movable = reordering && isMovable(group)
+                            ForEach(group.rooms) { roomRow($0).opacity(reordering && (!movable || draggedGroup ?? group.id != group.id) ? 0.4 : 1) }
+                                .onMove(perform: movable ? { moveRooms(group, from: $0, to: $1) } : nil)
                         }
                     } header: {
                         groupHeader(group, in: groups)
@@ -124,9 +129,15 @@ struct RoomListScreen: View {
             }
         }
         .environment(\.editMode, .constant(reordering ? .active : .inactive))
+        .background(RowDragObserver(enabled: reordering) { sectionFromEnd in
+            let index = sectionFromEnd.map { groups.count - $0 }
+            let pressed = index.flatMap { groups.indices.contains($0) && isMovable(groups[$0]) ? groups[$0].id : nil }
+            withAnimation(.easeOut(duration: 0.2)) { draggedGroup = pressed }
+        })
         .onChange(of: spaceId) { _, _ in
             showSpaceSettings = false
             showBrowseRooms = false
+            reordering = false
         }
         .onChange(of: spaceId.flatMap { roomList.space(id: $0)?.replaces } ?? [], initial: true) { _, replaced in keepCollapsed(from: replaced) }
         .listStyle(.plain)
@@ -136,6 +147,8 @@ struct RoomListScreen: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { barWidth = $0 }
         .background((embedded ? Color.clear : theme.bgPrimary).ignoresSafeArea())
         .modifier(RootTitle(title: title, isRoot: spaceId == nil, embedded: embedded))
+        .navigationBarBackButtonHidden(reordering)
+        .toolbar(reordering ? .hidden : .automatic, for: .tabBar)
         // Under the title: iOS 26 would otherwise put it at the bottom, behind the tab island.
         // Typing searches everything, not just this list.
         .overlay {
@@ -145,7 +158,7 @@ struct RoomListScreen: View {
                 RecentSearchesView(userId: session.userId) { search = $0 }
             }
         }
-        .modifier(ListSearch(enabled: !embedded, text: $search, active: $searchActive) {
+        .modifier(ListSearch(enabled: !embedded, locked: reordering, text: $search, active: $searchActive) {
             RecentSearches.add(search, for: session.userId)
         })
         .toolbar {
@@ -161,58 +174,59 @@ struct RoomListScreen: View {
                 }
                 .glassBackgroundHidden()
             }
-            ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    if spaceId == nil {
-                        Button { showNewMessage = true } label: { Label(menu: String(localized: "common.newDm"), icon: "ph-chat-circle-regular") }
-                    }
-                    if selection != .dms {
-                        Button { showNewRoom = true } label: { Label(menu: String(localized: "nav.newRoom"), icon: "ph-hash-straight-regular") }
-                        if spaceId != nil {
-                            Button { showBrowseRooms = true } label: { Label(menu: String(localized: "space.browseRooms"), icon: "ph-stack-regular") }
-                        }
-                        if spaceId == nil, let onJoin {
-                            Button(action: onJoin) { Label(menu: String(localized: "space.join.title"), icon: "ph-link-simple-regular") }
-                        }
-                    }
-                } label: {
-                    Image("ph-plus-regular")
-                }
-                .accessibilityLabel(String(localized: "nav.new"))
-            }
-            ToolbarItem(placement: .topBarTrailing) {
-                Menu { viewOptions } label: { Image("ph-dots-three-regular") }
-                    .accessibilityLabel(String(localized: "nav.viewOptions"))
-            }
-            if let onSearch {
-                if #available(iOS 26, *) {
-                    ToolbarSpacer(.fixed, placement: .topBarTrailing)
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(action: onSearch) { Image("ph-magnifying-glass-regular") }
-                        .accessibilityLabel(String(localized: "common.search"))
-                }
-            }
-            if spaceId != nil {
-                if #available(iOS 26, *) {
-                    ToolbarSpacer(.fixed, placement: .topBarTrailing)
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { showSpaceSettings = true } label: { Image("ph-gear-regular") }
-                        .accessibilityLabel(String(localized: "space.settingsTitle"))
-                }
-            }
             if reordering {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(String(localized: "common.done")) { reordering = false }.fontWeight(.semibold)
                 }
-            }
-            if let onOpenInbox {
-                if #available(iOS 26, *) {
-                    ToolbarSpacer(.fixed, placement: .topBarTrailing)
+            } else {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        if spaceId == nil {
+                            Button { showNewMessage = true } label: { Label(menu: String(localized: "common.newDm"), icon: "ph-chat-circle-regular") }
+                        }
+                        if selection != .dms {
+                            Button { showNewRoom = true } label: { Label(menu: String(localized: "nav.newRoom"), icon: "ph-hash-straight-regular") }
+                            if spaceId != nil {
+                                Button { showBrowseRooms = true } label: { Label(menu: String(localized: "space.browseRooms"), icon: "ph-stack-regular") }
+                            }
+                            if spaceId == nil, let onJoin {
+                                Button(action: onJoin) { Label(menu: String(localized: "space.join.title"), icon: "ph-link-simple-regular") }
+                            }
+                        }
+                    } label: {
+                        Image("ph-plus-regular")
+                    }
+                    .accessibilityLabel(String(localized: "nav.new"))
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    InboxButton(roomList: roomList, action: onOpenInbox)
+                    Menu { viewOptions } label: { Image("ph-dots-three-regular") }
+                        .accessibilityLabel(String(localized: "nav.viewOptions"))
+                }
+                if let onSearch {
+                    if #available(iOS 26, *) {
+                        ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                    }
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button(action: onSearch) { Image("ph-magnifying-glass-regular") }
+                            .accessibilityLabel(String(localized: "common.search"))
+                    }
+                }
+                if spaceId != nil {
+                    if #available(iOS 26, *) {
+                        ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                    }
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button { showSpaceSettings = true } label: { Image("ph-gear-regular") }
+                            .accessibilityLabel(String(localized: "space.settingsTitle"))
+                    }
+                }
+                if let onOpenInbox {
+                    if #available(iOS 26, *) {
+                        ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                    }
+                    ToolbarItem(placement: .topBarTrailing) {
+                        InboxButton(roomList: roomList, action: onOpenInbox)
+                    }
                 }
             }
         }
@@ -304,15 +318,20 @@ struct RoomListScreen: View {
     }
 
     private func roomRow(_ room: RoomSummary) -> some View {
-        RouteLink(value: Route.room(room.id), voice: room.isVoice) {
-            RoomRow(room: room, showsHashIcon: !prefs.showRoomAvatars && !room.isDirect,
-                    muted: roomList.notificationMode(of: room) == .mute)
+        let row = RoomRow(room: room, showsHashIcon: !prefs.showRoomAvatars && !room.isDirect,
+                          muted: roomList.notificationMode(of: room) == .mute)
+        return Group {
+            if reordering {
+                row
+            } else {
+                RouteLink(value: Route.room(room.id), voice: room.isVoice) { row }
+            }
         }
         .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
         .listRowBackground(theme.bgPrimary)
         .listRowSeparator(.hidden)
         .modifier(RoomSwipeActions(enabled: !embedded, room: room, roomList: roomList, leaving: $leaving))
-        .contextMenu { DeferredMenu { roomMenu(room) } }
+        .contextMenu { if !reordering { DeferredMenu { roomMenu(room) } } }
     }
 
     @ViewBuilder
@@ -537,12 +556,14 @@ struct RoomListScreen: View {
         if selection != .dms, !(selection == .home && roomList.showsFlatHome) {
             Divider()
             Button { startNewSection(for: nil) } label: { Label(menu: String(localized: "room.sections.new"), icon: "ph-list-bullets-regular") }
-            Button { reordering = true } label: { Label(menu: String(localized: "nav.reorderRooms"), icon: "ph-caret-up-down-regular") }
+            if roomList.groups(for: selection).contains(where: isMovable) {
+                Button { reordering = true } label: { Label(menu: String(localized: "nav.reorderRooms"), icon: "ph-caret-up-down-regular") }
+            }
         }
     }
 
-    private func canReorder(_ group: RoomGroup) -> Bool {
-        guard reordering else { return false }
+    private func isMovable(_ group: RoomGroup) -> Bool {
+        guard group.rooms.count > 1 else { return false }
         switch group.kind {
         case .favourites: return true
         case .rooms: return selection == .home
@@ -756,17 +777,74 @@ struct SkeletonRow: View {
 
 private struct ListSearch: ViewModifier {
     let enabled: Bool
+    let locked: Bool
     @Binding var text: String
     @Binding var active: Bool
     let onSubmit: () -> Void
 
     func body(content: Content) -> some View {
         if enabled {
-            content.searchable(text: $text, isPresented: $active, placement: .navigationBarDrawer(displayMode: .automatic),
+            content.environment(\.isEnabled, true)
+                .searchable(text: $text, isPresented: $active, placement: .navigationBarDrawer(displayMode: .automatic),
                                prompt: Text(String(localized: "nav.searchPlaceholder")))
                 .onSubmit(of: .search, onSubmit)
+                .disabled(locked)
         } else {
             content
+        }
+    }
+}
+
+/// SwiftUI doesn't say when a row is being moved, so this watches the list behind it.
+private struct RowDragObserver: UIViewRepresentable {
+    let enabled: Bool
+    /// The list section a row is being moved in, counted from the end, or nil once it's dropped
+    let onChange: (Int?) -> Void
+
+    func makeCoordinator() -> TouchObserver { TouchObserver(target: nil, action: nil) }
+    func makeUIView(context: Context) -> UIView { UIView() }
+
+    func updateUIView(_ view: UIView, context: Context) {
+        let observer = context.coordinator
+        observer.onChange = onChange
+        observer.isEnabled = enabled
+        guard enabled, observer.view == nil else { return }
+        var ancestor = view.superview
+        while let current = ancestor {
+            if let list = Self.list(in: current) { return list.addGestureRecognizer(observer) }
+            ancestor = current.superview
+        }
+    }
+
+    static func dismantleUIView(_: UIView, coordinator: TouchObserver) {
+        coordinator.view?.removeGestureRecognizer(coordinator)
+    }
+
+    private static func list(in view: UIView) -> UICollectionView? {
+        view as? UICollectionView ?? view.subviews.lazy.compactMap(list(in:)).first
+    }
+
+    /// Never recognizes anything: the system cancels the touch when it lifts a row, so only the list knows about the drag.
+    final class TouchObserver: UIGestureRecognizer {
+        var onChange: (Int?) -> Void = { _ in }
+        private var watch: Task<Void, Never>?
+
+        override func touchesBegan(_ touches: Set<UITouch>, with _: UIEvent) {
+            state = .failed
+            guard let list = view as? UICollectionView, !list.hasActiveDrag, let touch = touches.first,
+                  let row = list.indexPathForItem(at: touch.location(in: list)) else { return }
+            let section = list.numberOfSections - row.section
+            watch?.cancel()
+            watch = Task { @MainActor [weak self] in
+                let deadline = ContinuousClock.now + .seconds(1)
+                while !list.hasActiveDrag {
+                    try? await Task.sleep(for: .milliseconds(30))
+                    if Task.isCancelled || .now > deadline { return }
+                }
+                self?.onChange(section)
+                while list.hasActiveDrag { try? await Task.sleep(for: .milliseconds(30)) }
+                self?.onChange(nil)
+            }
         }
     }
 }
