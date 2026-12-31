@@ -22,12 +22,14 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import org.wizardchat.android.WizardApplication
 import org.wizardchat.android.matrix.MessageMention
 import org.wizardchat.android.matrix.TimeFormat
 import org.wizardchat.android.matrix.RoomMention
+import org.wizardchat.android.ui.L10n
 import uniffi.wizardchat_core_ffi.linkLabel
 
 /** Pills for mentions: [own] for you and whole-room mentions, [other] for everyone else */
@@ -273,6 +275,17 @@ internal object Formats {
     fun isToday(instant: Instant): Boolean = instant.atZone(zone).toLocalDate() == LocalDate.now(zone)
 
     fun isYesterday(instant: Instant): Boolean = instant.atZone(zone).toLocalDate() == LocalDate.now(zone).minusDays(1)
+
+    /** The time today, "Yesterday", the weekday for the last six days, else a short date */
+    fun recent(instant: Instant, today: LocalDate): String {
+        val days = ChronoUnit.DAYS.between(instant.atZone(zone).toLocalDate(), today)
+        return when {
+            days <= 0 -> time(instant)
+            days == 1L -> L10n.format("timeline.dateYesterday")
+            days <= 6 -> format(instant, "EEEE")
+            else -> format(instant, "yyMMdd")
+        }
+    }
 
     /** "1:05" */
     fun duration(seconds: Double): String {

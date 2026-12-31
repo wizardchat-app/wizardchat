@@ -42,6 +42,19 @@ extension Date {
         TimeFormatters.string(self, template: format.hourSkeleton + "m")
     }
 
+    /// The time today, "Yesterday", the weekday for the last six days, else a short date
+    func recentText(_ format: TimeFormat) -> String {
+        let calendar = Calendar.current
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: self),
+                                           to: calendar.startOfDay(for: .now)).day ?? 0
+        switch days {
+        case ...0: return timeText(format)
+        case 1: return String(localized: "timeline.dateYesterday")
+        case 2...6: return TimeFormatters.string(self, template: "EEEE")
+        default: return TimeFormatters.string(self, template: "yyMMdd")
+        }
+    }
+
     func dateTimeText(_ format: TimeFormat) -> String {
         TimeFormatters.string(self, template: "yMMMd" + format.hourSkeleton + "m")
     }

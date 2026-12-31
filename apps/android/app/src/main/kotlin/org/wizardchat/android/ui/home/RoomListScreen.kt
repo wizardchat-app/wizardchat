@@ -123,10 +123,20 @@ import org.wizardchat.core.RoomSection
 import org.wizardchat.core.RoomSummary
 import org.wizardchat.tokens.WZ
 import androidx.compose.ui.text.font.FontStyle
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import kotlinx.coroutines.delay
 import org.wizardchat.android.matrix.title
 import org.wizardchat.android.matrix.canMarkRead
 import org.wizardchat.android.matrix.isUnread
 import org.wizardchat.android.matrix.unreadState
+import org.wizardchat.android.ui.room.Formats
 
 @Composable
 fun RoomListScreen(
@@ -743,37 +753,69 @@ fun RoomRow(room: RoomSummary, showsHashIcon: Boolean, modifier: Modifier = Modi
         } else {
             RoomAvatar()
         }
+        val preview = if (prefs.showLastMessage && !room.isVoice) lastMessagePreview(room, LocalSession.current.userId) else null
+        val hasSecondLine = preview != null || (inCall && room.isVoice)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(WZ.Space.space2)) {
-            Text(
-                room.title,
-                style = wizardFont(WZ.FontSize.lg, if (hasUnread) FontWeight.SemiBold else FontWeight.Normal),
-                fontStyle = if (room.isEmpty) FontStyle.Italic else null,
-                color = if (hasUnread) theme.textPrimary else theme.textPrimary.copy(alpha = 0.85f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (inCall && room.isVoice) ParticipantStack(room.id, room.callParticipants)
-            val preview = if (prefs.showLastMessage && !room.isVoice) lastMessagePreview(room, LocalSession.current.userId) else null
-            if (preview != null) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4)) {
                 Text(
-                    preview,
-                    style = wizardFont(WZ.FontSize.md),
-                    color = theme.textMuted,
+                    room.title,
+                    Modifier.weight(1f),
+                    style = wizardFont(WZ.FontSize.lg, if (hasUnread) FontWeight.SemiBold else FontWeight.Normal),
+                    fontStyle = if (room.isEmpty) FontStyle.Italic else null,
+                    color = if (hasUnread) theme.textPrimary else theme.textPrimary.copy(alpha = 0.85f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (!hasSecondLine) RoomStatus(inCall && !room.isVoice, muted)
+                room.lastActivity?.takeIf { !room.isVoice }?.let { RoomTime(Instant.ofEpochMilli(it)) }
+                if (!hasSecondLine) UnreadIndicator(room.unreadState)
+            }
+            if (hasSecondLine) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WZ.Space.space4)) {
+                    Box(Modifier.weight(1f)) {
+                        if (preview != null) {
+                            Text(
+                                preview,
+                                style = wizardFont(WZ.FontSize.md),
+                                color = theme.textMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        } else {
+                            ParticipantStack(room.id, room.callParticipants)
+                        }
+                    }
+                    RoomStatus(inCall && !room.isVoice, muted)
+                    UnreadIndicator(room.unreadState)
+                }
             }
         }
-        Spacer(Modifier.width(6.dp))
-        if (inCall && !room.isVoice) {
-            PhIcon("phone", PhWeight.fill, size = WZ.SizeIcon.sm, tint = theme.success, contentDescription = tr("call.inProgress"))
-        }
-        if (muted) {
-            PhIcon("bell-slash", size = WZ.SizeIcon.sm, tint = theme.textMuted, contentDescription = tr("room.notifications.mute"))
-            if (hasUnread) Spacer(Modifier.width(WZ.Space.space3))
-        }
-        UnreadIndicator(room.unreadState)
     }
+}
+
+@Composable
+private fun RoomStatus(inCall: Boolean, muted: Boolean) {
+    if (inCall) {
+        PhIcon("phone", PhWeight.fill, size = WZ.SizeIcon.sm, tint = theme.success, contentDescription = tr("call.inProgress"))
+    }
+    if (muted) {
+        PhIcon("bell-slash", size = WZ.SizeIcon.sm, tint = theme.textMuted, contentDescription = tr("room.notifications.mute"))
+    }
+}
+
+@Composable
+private fun RoomTime(time: Instant) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var today by remember { mutableStateOf(LocalDate.now()) }
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                today = LocalDate.now()
+                delay(Duration.between(ZonedDateTime.now(), today.plusDays(1).atStartOfDay(ZoneId.systemDefault())).toMillis() + 1000)
+            }
+        }
+    }
+    Text(Formats.recent(time, today), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted, maxLines = 1)
 }
 
 @Composable

@@ -325,6 +325,7 @@ struct RoomListScreen: View {
                 row
             } else {
                 RouteLink(value: Route.room(room.id), voice: room.isVoice) { row }
+                    .navigationLinkIndicatorVisibility(.hidden)
             }
         }
         .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
@@ -731,38 +732,75 @@ struct RoomRow: View {
                     .typeBadge(room.isDirect ? nil : typeIcon, typeWeight, active: live)
             }
             VStack(alignment: .leading, spacing: WZ.Space.space2) {
-                Text(room.title)
-                    .italic(room.isEmpty)
-                    .font(.wizard(WZ.FontSize.lg, hasUnread ? .semibold : .regular))
-                    .foregroundStyle(hasUnread ? theme.textPrimary : theme.textPrimary.opacity(0.85))
-                    .lineLimit(1)
-                if room.isVoice && inCall {
-                    ParticipantStack(roomId: room.id, userIds: room.callParticipants)
-                }
-                if let preview {
-                    Text(preview)
-                        .font(.wizard(WZ.FontSize.md))
-                        .foregroundStyle(theme.textMuted)
+                HStack(spacing: WZ.Space.space4) {
+                    Text(room.title)
+                        .italic(room.isEmpty)
+                        .font(.wizard(WZ.FontSize.lg, hasUnread ? .semibold : .regular))
+                        .foregroundStyle(hasUnread ? theme.textPrimary : theme.textPrimary.opacity(0.85))
                         .lineLimit(1)
+                    Spacer(minLength: WZ.Space.space0)
+                    if !hasSecondLine { status }
+                    if !room.isVoice, let last = room.lastActivity {
+                        RoomTime(date: Date(timeIntervalSince1970: Double(last) / 1000))
+                    }
+                    if !hasSecondLine { UnreadIndicator(unread: room.unreadState) }
+                }
+                if hasSecondLine {
+                    HStack(spacing: WZ.Space.space4) {
+                        if let preview {
+                            Text(preview)
+                                .font(.wizard(WZ.FontSize.md))
+                                .foregroundStyle(theme.textMuted)
+                                .lineLimit(1)
+                        } else {
+                            ParticipantStack(roomId: room.id, userIds: room.callParticipants)
+                        }
+                        Spacer(minLength: WZ.Space.space0)
+                        status
+                        UnreadIndicator(unread: room.unreadState)
+                    }
                 }
             }
-            Spacer(minLength: 6)
-            if inCall && !room.isVoice {
-                Image("ph-phone-fill")
-                    .font(.system(size: WZ.SizeIcon.sm))
-                    .foregroundStyle(theme.success)
-                    .accessibilityLabel(String(localized: "call.inProgress"))
-            }
-            if muted {
-                Image("ph-bell-slash-regular")
-                    .font(.system(size: WZ.SizeIcon.sm))
-                    .foregroundStyle(theme.textMuted)
-                    .accessibilityLabel(String(localized: "room.notifications.mute"))
-            }
-            UnreadIndicator(unread: room.unreadState)
         }
         .padding(.vertical, prefs.roomRowPadding)
         .contentShape(Rectangle())
+    }
+
+    private var hasSecondLine: Bool { preview != nil || (room.isVoice && inCall) }
+
+    @ViewBuilder
+    private var status: some View {
+        if inCall && !room.isVoice {
+            Image("ph-phone-fill")
+                .font(.system(size: WZ.SizeIcon.sm))
+                .foregroundStyle(theme.success)
+                .accessibilityLabel(String(localized: "call.inProgress"))
+        }
+        if muted {
+            Image("ph-bell-slash-regular")
+                .font(.system(size: WZ.SizeIcon.sm))
+                .foregroundStyle(theme.textMuted)
+                .accessibilityLabel(String(localized: "room.notifications.mute"))
+        }
+    }
+}
+
+private struct RoomTime: View {
+    let date: Date
+    @State private var today = Calendar.current.startOfDay(for: .now)
+    @Environment(\.timeFormat) private var timeFormat
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        Text(date.recentText(timeFormat))
+            .font(.wizard(WZ.FontSize.sm))
+            .foregroundStyle(theme.textMuted)
+            .lineLimit(1)
+            .fixedSize()
+            .id(today)
+            .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in
+                today = Calendar.current.startOfDay(for: .now)
+            }
     }
 }
 
