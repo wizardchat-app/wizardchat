@@ -98,6 +98,7 @@ struct RoomView: View {
     @State private var callBarHeight: CGFloat = 0
     @State private var jumping = false
     @State private var place = ReadingPlace()
+    @State private var floatingDate = FloatingDate()
     @State private var placeLost = false
     @State private var lastReadId: String?
     @Environment(\.scenePhase) private var scenePhase
@@ -625,6 +626,7 @@ struct RoomView: View {
                                 .background(highlightedId == entry.id ? theme.accent.opacity(0.18) : .clear)
                         }
                     }
+                        .modifier(PassingFloatingDate(entry: entry, floatingDate: floatingDate, top: visualTopMargin))
                         .flippedVertically()
                         .modifier(MessageContextMenu(entry: entry, actions: actions))
                         .id(entry.id)
@@ -650,6 +652,10 @@ struct RoomView: View {
             .scrollTargetLayout()
         }
         .onScrollTargetVisibilityChange(idType: String.self) { notePlace($0) }
+        .onScrollTargetVisibilityChange(idType: String.self, threshold: 0.01) { visible in
+            let visible = Set(visible)
+            if let top = timeline.entries.first(where: { visible.contains($0.id) }) { floatingDate.show(top.timestamp) }
+        }
         // Read the real scroll position: lazily built rows that leave the screen stop
         // reporting their own geometry, so they can't tell us what's visible.
         .onScrollGeometryChange(for: ScrollEdges.self) { geometry in
@@ -680,6 +686,11 @@ struct RoomView: View {
                 dragStartGap = ScrollEdges(context.geometry).bottomGap
             } else if phase == .idle {
                 dragStartGap = nil
+            }
+            if phase == .interacting, fillsScreen {
+                floatingDate.scrollingStarted()
+            } else if !isUserScrolling {
+                floatingDate.scrollingEnded()
             }
             if phase == .interacting { placeLost = false }
             if phase == .interacting, backAnchorVisible { loadOlder() }
@@ -763,7 +774,7 @@ struct RoomView: View {
     }
 
     private func unreadBar(_ proxy: ScrollViewProxy) -> some View {
-        VStack {
+        VStack(spacing: WZ.Space.space0) {
             if showsUnreadBar, let start = timeline.unreadStart {
                 UnreadBar(start: start) {
                     Task { await jumpToUnread(proxy) }
@@ -773,6 +784,11 @@ struct RoomView: View {
                 }
                 .padding(.top, callBarHeight + WZ.Space.space3)
                 .transition(.move(edge: .top).combined(with: .opacity))
+            }
+            // Three bars at once would be too much
+            if !showsUnreadBar || callBarHeight == 0 {
+                FloatingDatePill(floatingDate: floatingDate)
+                    .padding(.top, WZ.Space.space3 + (showsUnreadBar ? 0 : callBarHeight))
             }
         }
         .animation(.easeOut(duration: WZ.MotionDuration.normal), value: showsUnreadBar)
@@ -902,6 +918,89 @@ struct RoomView: View {
 private final class ReadingPlace {
     var eventId: String?
     var isLive = true
+}
+
+/// The day of the messages at the top, shown while you scroll. A class for the same reason.
+@MainActor @Observable
+private final class FloatingDate {
+    private var day: Date?
+    private var isScrolling = false
+    private var passingDays: [String: Date] = [:]
+    @ObservationIgnored var bottom: CGFloat = 0
+    @ObservationIgnored private var hiding: Task<Void, Never>?
+
+    var shownDay: Date? { isScrolling ? passingDays.values.max() ?? day : nil }
+
+    func show(_ date: Date) {
+        if let day, Calendar.current.isDate(day, inSameDayAs: date) { return }
+        day = date
+    }
+
+    func setPassing(_ divider: ChatEntry, _ passes: Bool) {
+        guard passes != (passingDays[divider.id] != nil) else { return }
+        passingDays[divider.id] = passes ? divider.timestamp : nil
+    }
+
+    func scrollingStarted() {
+        hiding?.cancel()
+        if !isScrolling { isScrolling = true }
+    }
+
+    func scrollingEnded() {
+        guard isScrolling else { return }
+        hiding?.cancel()
+        hiding = Task {
+            try? await Task.sleep(for: .seconds(1))
+            if !Task.isCancelled { isScrolling = false }
+        }
+    }
+}
+
+/// While the chat's own date line passes the floating date, both show the same day
+private struct PassingFloatingDate: ViewModifier {
+    let entry: ChatEntry
+    let floatingDate: FloatingDate
+    let top: CGFloat
+
+    func body(content: Content) -> some View {
+        if case .dateDivider = entry.kind {
+            content
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
+                    floatingDate.setPassing(entry, frame.maxY > top && frame.minY < floatingDate.bottom)
+                }
+                .onDisappear { floatingDate.setPassing(entry, false) }
+        } else {
+            content
+        }
+    }
+}
+
+private struct FloatingDatePill: View {
+    let floatingDate: FloatingDate
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        Text(verbatim: " ")
+            .font(.wizard(WZ.FontSize.sm, .semibold))
+            .padding(.vertical, WZ.Space.space2)
+            .frame(maxWidth: .infinity)
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { floatingDate.bottom = $0 }
+            .overlay {
+                if let day = floatingDate.shownDay {
+                    Text(TimelineRow.dateText(day))
+                        .font(.wizard(WZ.FontSize.sm, .semibold))
+                        .foregroundStyle(theme.textPrimary)
+                        .padding(.horizontal, WZ.Space.space5)
+                        .padding(.vertical, WZ.Space.space2)
+                        .floatingGlass(in: Capsule())
+                        .fixedSize()
+                        .transition(.opacity)
+                }
+            }
+            .animation(.easeOut(duration: WZ.MotionDuration.normal), value: floatingDate.shownDay)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
 }
 
 private struct ScrollEdges: Equatable {
@@ -1316,7 +1415,7 @@ private struct TimelineRow: View {
         }
     }
 
-    private static func dateText(_ date: Date) -> String {
+    static func dateText(_ date: Date) -> String {
         if Calendar.current.isDateInToday(date) { return String(localized: "timeline.dateToday") }
         if Calendar.current.isDateInYesterday(date) { return String(localized: "timeline.dateYesterday") }
         return date.formatted(.dateTime.month(.wide).day().year())
