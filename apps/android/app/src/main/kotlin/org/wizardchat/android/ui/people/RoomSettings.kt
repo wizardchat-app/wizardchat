@@ -76,6 +76,7 @@ import org.wizardchat.android.ui.voice.SoundPackEditorScreen
 import org.wizardchat.android.ui.voice.RoomSoundPacksScreen
 import org.wizardchat.core.WizardClient
 import org.wizardchat.core.RichBlock
+import org.wizardchat.core.RoomDetails
 import org.wizardchat.tokens.WZ
 
 /** Pages pushed inside room and space settings */
@@ -148,6 +149,7 @@ fun RoomSettingsSheet(
     var hasCustomAvatar by remember { mutableStateOf(false) }
     var memberCount by remember { mutableStateOf(0L) }
     var alias by remember { mutableStateOf<String?>(null) }
+    var details by remember { mutableStateOf<RoomDetails?>(null) }
     var canEditName by remember { mutableStateOf(false) }
     var canEditTopic by remember { mutableStateOf(false) }
     var canEditAvatar by remember { mutableStateOf(false) }
@@ -183,6 +185,7 @@ fun RoomSettingsSheet(
             else -> null
         }
         alias = info?.canonicalAlias
+        details = info
         pinnedCount = info?.pinnedEventIds?.size ?: 0
         memberCount = info?.memberCount ?: room.memberCount
         info?.permissions?.let { permissions ->
@@ -278,6 +281,7 @@ fun RoomSettingsSheet(
                             name.ifEmpty { room.displayName },
                             alias,
                             topicBlocks,
+                            details,
                         )
                     }
 

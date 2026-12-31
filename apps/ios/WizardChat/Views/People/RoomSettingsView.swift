@@ -20,6 +20,7 @@ struct RoomSettingsView: View {
     @State private var hasCustomAvatar = false
     @State private var memberCount = 0
     @State private var alias: String?
+    @State private var details: RoomDetails?
     @State private var canEditName = false
     @State private var canEditTopic = false
     @State private var canEditAvatar = false
@@ -69,6 +70,7 @@ struct RoomSettingsView: View {
                             .foregroundStyle(theme.textPrimary)
                             .multilineTextAlignment(.center)
                         if let alias { Text(alias).font(.wizard(WZ.FontSize.md)).foregroundStyle(theme.textMuted) }
+                        if let details { statusChip(details).padding(.vertical, WZ.Space.space3) }
                         if !topicBlocks.isEmpty {
                             RoomTopicView(blocks: topicBlocks)
                         }
@@ -131,6 +133,7 @@ struct RoomSettingsView: View {
                     NicknameRow(roomId: room.id)
                     NavigationLink {
                         RoomSecurityView(roomId: room.id, direct: room.isDirect)
+                            .onDisappear { Task { details = try? await client.roomDetails(roomId: room.id) } }
                     } label: {
                         Label(String(localized: "room.settings.security.title"), image: "ph-lock-regular")
                     }
@@ -286,8 +289,28 @@ struct RoomSettingsView: View {
         }
     }
 
+    private func statusChip(_ details: RoomDetails) -> some View {
+        let (text, icon): (LocalizedStringKey, String) = if details.isPublic {
+            ("room.access.public", "ph-globe-regular")
+        } else if details.isEncrypted {
+            ("room.header.encrypted", "ph-lock-regular")
+        } else {
+            ("room.header.notEncrypted", "ph-lock-open-regular")
+        }
+        return HStack(spacing: WZ.Space.space2) {
+            Image(icon).font(.system(size: WZ.SizeIcon.xs))
+            Text(text).font(.wizard(WZ.FontSize.sm, .medium))
+        }
+        .foregroundStyle(theme.textSecondary)
+        .padding(.horizontal, WZ.Space.space5)
+        .padding(.vertical, WZ.Space.space2)
+        .background(theme.fill, in: Capsule())
+        .accessibilityElement(children: .combine)
+    }
+
     private func load() async {
         let info = try? await client.roomDetails(roomId: room.id)
+        details = info
         name = info?.name ?? room.name ?? ""
         topic = info?.topic ?? ""
         topicBlocks = info?.topicBlocks ?? []

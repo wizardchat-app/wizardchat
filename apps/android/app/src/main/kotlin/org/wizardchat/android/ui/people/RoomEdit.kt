@@ -63,6 +63,7 @@ import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
 import org.wizardchat.android.ui.tr
 import org.wizardchat.core.RichBlock
+import org.wizardchat.core.RoomDetails
 import org.wizardchat.tokens.WZ
 
 /** Edits a room's or space's name, topic and picture; nothing is saved until Save */
@@ -303,7 +304,13 @@ internal fun RowScope.RoomQuickAction(title: String, icon: String, onClick: () -
 
 /** The read-only header of room and space settings: picture, name, address and topic */
 @Composable
-internal fun RoomInfoHeader(avatar: @Composable () -> Unit, name: String, alias: String?, topic: List<RichBlock>) {
+internal fun RoomInfoHeader(
+    avatar: @Composable () -> Unit,
+    name: String,
+    alias: String?,
+    topic: List<RichBlock>,
+    details: RoomDetails? = null,
+) {
     Column(
         Modifier.fillMaxWidth().padding(top = WZ.Space.space6, start = WZ.Space.space6, end = WZ.Space.space6),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -312,11 +319,32 @@ internal fun RoomInfoHeader(avatar: @Composable () -> Unit, name: String, alias:
         Box(Modifier.padding(bottom = WZ.Space.space3)) { avatar() }
         Text(name, style = wizardFont(WZ.FontSize.xxl, FontWeight.Bold), color = theme.textPrimary, textAlign = TextAlign.Center)
         alias?.let { Text(it, style = wizardFont(WZ.FontSize.md), color = theme.textMuted) }
+        details?.let { StatusChip(it) }
         if (topic.isNotEmpty()) {
             Box(Modifier.padding(top = WZ.Space.space2)) {
                 RichBlocks(topic, topicRichStyle(TextAlign.Center), Alignment.CenterHorizontally)
             }
         }
+    }
+}
+
+@Composable
+private fun StatusChip(details: RoomDetails) {
+    val (text, icon) = when {
+        details.isPublic -> "room.access.public" to "globe"
+        details.isEncrypted -> "room.header.encrypted" to "lock"
+        else -> "room.header.notEncrypted" to "lock-open"
+    }
+    Row(
+        Modifier
+            .padding(vertical = WZ.Space.space3)
+            .background(theme.fill, CircleShape)
+            .padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space2),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(WZ.Space.space2),
+    ) {
+        PhIcon(icon, size = WZ.SizeIcon.xs, tint = theme.textSecondary)
+        Text(tr(text), style = wizardFont(WZ.FontSize.sm, FontWeight.Medium), color = theme.textSecondary)
     }
 }
 
