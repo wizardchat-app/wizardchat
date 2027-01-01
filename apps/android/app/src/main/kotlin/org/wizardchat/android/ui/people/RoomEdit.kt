@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -62,6 +63,7 @@ import org.wizardchat.android.ui.room.RichStyle
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
 import org.wizardchat.android.ui.tr
+import org.wizardchat.core.HistoryReaders
 import org.wizardchat.core.RichBlock
 import org.wizardchat.core.RoomDetails
 import org.wizardchat.tokens.WZ
@@ -319,7 +321,7 @@ internal fun RoomInfoHeader(
         Box(Modifier.padding(bottom = WZ.Space.space3)) { avatar() }
         Text(name, style = wizardFont(WZ.FontSize.xxl, FontWeight.Bold), color = theme.textPrimary, textAlign = TextAlign.Center)
         alias?.let { Text(it, style = wizardFont(WZ.FontSize.md), color = theme.textMuted) }
-        details?.let { StatusChip(it) }
+        details?.let { StatusChips(it) }
         if (topic.isNotEmpty()) {
             Box(Modifier.padding(top = WZ.Space.space2)) {
                 RichBlocks(topic, topicRichStyle(TextAlign.Center), Alignment.CenterHorizontally)
@@ -329,15 +331,29 @@ internal fun RoomInfoHeader(
 }
 
 @Composable
-private fun StatusChip(details: RoomDetails) {
-    val (text, icon) = when {
-        details.isPublic -> "room.access.public" to "globe"
-        details.isEncrypted -> "room.header.encrypted" to "lock"
-        else -> "room.header.notEncrypted" to "lock-open"
+private fun StatusChips(details: RoomDetails) {
+    FlowRow(
+        Modifier.padding(vertical = WZ.Space.space3),
+        horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3, Alignment.CenterHorizontally),
+        verticalArrangement = Arrangement.spacedBy(WZ.Space.space3),
+    ) {
+        when {
+            details.isPublic -> StatusChip("room.access.public", "globe")
+            details.isEncrypted -> StatusChip("room.header.encrypted", "lock")
+            else -> StatusChip("room.header.notEncrypted", "lock-open")
+        }
+        when (details.historyReaders) {
+            HistoryReaders.newMembers -> StatusChip("room.header.historyNewMembers", "clock-counter-clockwise")
+            HistoryReaders.anyone -> StatusChip("room.header.historyAnyone", "eye")
+            HistoryReaders.members -> StatusChip("room.header.historyMembers", "eye-slash")
+        }
     }
+}
+
+@Composable
+private fun StatusChip(text: String, icon: String) {
     Row(
         Modifier
-            .padding(vertical = WZ.Space.space3)
             .background(theme.fill, CircleShape)
             .padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space2),
         verticalAlignment = Alignment.CenterVertically,

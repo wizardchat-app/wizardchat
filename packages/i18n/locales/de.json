@@ -395,7 +395,10 @@
       "typing_other": "{{names}} tippen...",
       "jumpToDate": "Zu Datum springen",
       "encrypted": "Verschlüsselt",
-      "notEncrypted": "Nicht verschlüsselt"
+      "notEncrypted": "Nicht verschlüsselt",
+      "historyNewMembers": "Neue Mitglieder sehen den Verlauf",
+      "historyMembers": "Neue Mitglieder sehen den Verlauf nicht",
+      "historyAnyone": "Alle können den Verlauf sehen"
     },
     "settings": {
       "general": {

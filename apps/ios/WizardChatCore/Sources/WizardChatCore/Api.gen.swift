@@ -951,6 +951,13 @@ public struct GroupedImage: Codable, Hashable, Sendable {
     }
 }
 
+/// Who can read a room's older messages
+public enum HistoryReaders: String, Codable, Hashable, Sendable, CaseIterable {
+    case members = "members"
+    case newMembers = "newMembers"
+    case anyone = "anyone"
+}
+
 /// Who may read a room's history
 public typealias HistoryVisibility = String
 
@@ -2288,6 +2295,7 @@ public struct RoomDetails: Codable, Hashable, Sendable {
     public var avatarUrl: String?
     public var canonicalAlias: String?
     public var isEncrypted: Bool
+    public var historyReaders: HistoryReaders
     public var isPublic: Bool
     public var isDirect: Bool
     public var isSpace: Bool
@@ -2299,7 +2307,7 @@ public struct RoomDetails: Codable, Hashable, Sendable {
     public var ownPowerLevel: Int?
     public var permissions: RoomPermissions
 
-    public init(id: String, name: String? = nil, topic: String? = nil, topicHtml: String? = nil, topicBlocks: [RichBlock], avatarUrl: String? = nil, canonicalAlias: String? = nil, isEncrypted: Bool, isPublic: Bool, isDirect: Bool, isSpace: Bool, isFavourite: Bool, memberCount: Int, pinnedEventIds: [String], ownPowerLevel: Int? = nil, permissions: RoomPermissions) {
+    public init(id: String, name: String? = nil, topic: String? = nil, topicHtml: String? = nil, topicBlocks: [RichBlock], avatarUrl: String? = nil, canonicalAlias: String? = nil, isEncrypted: Bool, historyReaders: HistoryReaders, isPublic: Bool, isDirect: Bool, isSpace: Bool, isFavourite: Bool, memberCount: Int, pinnedEventIds: [String], ownPowerLevel: Int? = nil, permissions: RoomPermissions) {
         self.id = id
         self.name = name
         self.topic = topic
@@ -2308,6 +2316,7 @@ public struct RoomDetails: Codable, Hashable, Sendable {
         self.avatarUrl = avatarUrl
         self.canonicalAlias = canonicalAlias
         self.isEncrypted = isEncrypted
+        self.historyReaders = historyReaders
         self.isPublic = isPublic
         self.isDirect = isDirect
         self.isSpace = isSpace

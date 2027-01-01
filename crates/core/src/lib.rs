@@ -126,7 +126,7 @@ pub use room_admin::{
     EventSource, MemberEntry, MessageVersion, ResolvedAlias, RoomSettings, RoomTag,
     ServerCapabilities, StateChange, Tombstone,
 };
-pub use room_details::{Member, RoomDetails, RoomPermissions};
+pub use room_details::{HistoryReaders, Member, RoomDetails, RoomPermissions};
 pub use room_upgrade::{RoomUpgrade, RoomVersionInfo};
 pub use rooms::{CreateRoomOptions, InviteInfo, LastMessage, RoomFilter, RoomKind, RoomSummary};
 pub use rooms::{ThreadUnread, UnreadMention, UnreadThread};

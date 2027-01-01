@@ -70,7 +70,7 @@ struct RoomSettingsView: View {
                             .foregroundStyle(theme.textPrimary)
                             .multilineTextAlignment(.center)
                         if let alias { Text(alias).font(.wizard(WZ.FontSize.md)).foregroundStyle(theme.textMuted) }
-                        if let details { statusChip(details).padding(.vertical, WZ.Space.space3) }
+                        if let details { statusChips(details).padding(.vertical, WZ.Space.space3) }
                         if !topicBlocks.isEmpty {
                             RoomTopicView(blocks: topicBlocks)
                         }
@@ -86,7 +86,7 @@ struct RoomSettingsView: View {
                                 RoomQuickActionLabel(title: String(localized: "common.search"), icon: "ph-magnifying-glass-regular")
                             }
                             Button { showJumpToDate = true } label: {
-                                RoomQuickActionLabel(title: String(localized: "room.header.jumpToDate"), icon: "ph-clock-counter-clockwise-regular")
+                                RoomQuickActionLabel(title: String(localized: "room.header.jumpToDate"), icon: "ph-calendar-dots-regular")
                             }
                         }
                         Menu {
@@ -289,15 +289,30 @@ struct RoomSettingsView: View {
         }
     }
 
-    private func statusChip(_ details: RoomDetails) -> some View {
-        let (text, icon): (LocalizedStringKey, String) = if details.isPublic {
-            ("room.access.public", "ph-globe-regular")
-        } else if details.isEncrypted {
-            ("room.header.encrypted", "ph-lock-regular")
-        } else {
-            ("room.header.notEncrypted", "ph-lock-open-regular")
+    private func statusChips(_ details: RoomDetails) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: WZ.Space.space3) { statusChipRow(details) }
+            VStack(spacing: WZ.Space.space3) { statusChipRow(details) }
         }
-        return HStack(spacing: WZ.Space.space2) {
+    }
+
+    @ViewBuilder private func statusChipRow(_ details: RoomDetails) -> some View {
+        if details.isPublic {
+            statusChip("room.access.public", "ph-globe-regular")
+        } else if details.isEncrypted {
+            statusChip("room.header.encrypted", "ph-lock-regular")
+        } else {
+            statusChip("room.header.notEncrypted", "ph-lock-open-regular")
+        }
+        switch details.historyReaders {
+        case .newMembers: statusChip("room.header.historyNewMembers", "ph-clock-counter-clockwise-regular")
+        case .anyone: statusChip("room.header.historyAnyone", "ph-eye-regular")
+        case .members: statusChip("room.header.historyMembers", "ph-eye-slash-regular")
+        }
+    }
+
+    private func statusChip(_ text: LocalizedStringKey, _ icon: String) -> some View {
+        HStack(spacing: WZ.Space.space2) {
             Image(icon).font(.system(size: WZ.SizeIcon.xs))
             Text(text).font(.wizard(WZ.FontSize.sm, .medium))
         }

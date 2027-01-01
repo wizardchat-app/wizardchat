@@ -2,6 +2,7 @@ use matrix_sdk::{
     deserialized_responses::RawAnySyncOrStrippedState,
     ruma::events::{
         room::{
+            history_visibility::HistoryVisibility,
             member::MembershipState,
             power_levels::{RoomPowerLevels, UserPowerLevel},
             topic::RoomTopicEventContent,
@@ -33,6 +34,17 @@ pub struct RoomPermissions {
     pub enable_encryption: bool,
 }
 
+/// Who can read a room's older messages
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "typegen", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub enum HistoryReaders {
+    /// Only from when they were invited or joined
+    Members,
+    NewMembers,
+    Anyone,
+}
+
 #[derive(Clone, Debug, Serialize)]
 #[cfg_attr(feature = "typegen", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
@@ -45,6 +57,7 @@ pub struct RoomDetails {
     pub avatar_url: Option<String>,
     pub canonical_alias: Option<String>,
     pub is_encrypted: bool,
+    pub history_readers: HistoryReaders,
     pub is_public: bool,
     pub is_direct: bool,
     pub is_space: bool,
@@ -128,6 +141,11 @@ async fn details_of(room: &Room) -> RoomDetails {
         room.latest_encryption_state().await,
         Ok(EncryptionState::Encrypted)
     );
+    let history_readers = match room.history_visibility_or_default() {
+        HistoryVisibility::Shared => HistoryReaders::NewMembers,
+        HistoryVisibility::WorldReadable => HistoryReaders::Anyone,
+        _ => HistoryReaders::Members,
+    };
     let topic = room.topic().filter(|t| !t.trim().is_empty());
     let topic_html = match topic {
         Some(_) => topic_html(room).await,
@@ -146,6 +164,7 @@ async fn details_of(room: &Room) -> RoomDetails {
         avatar_url: crate::rooms::room_avatar(room).await,
         canonical_alias: room.canonical_alias().map(|a| a.to_string()),
         is_encrypted,
+        history_readers,
         is_public: room.is_public().unwrap_or(false),
         is_direct: room.direct_targets_length() > 0,
         is_space: room.is_space(),

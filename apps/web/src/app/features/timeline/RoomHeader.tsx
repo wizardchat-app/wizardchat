@@ -7,6 +7,9 @@ import {
   ClockCounterClockwiseIcon,
   PuzzlePieceIcon,
   DotsThreeVerticalIcon,
+  CalendarDotsIcon,
+  EyeIcon,
+  EyeSlashIcon,
   GlobeIcon,
   LockSimpleIcon,
   LockSimpleOpenIcon,
@@ -144,11 +147,23 @@ export function RoomHeader({
   const showsPerson = isDm && !room?.hasOwnName;
   const avatarMxc = room?.avatarUrl ?? null;
 
-  const [StatusIcon, statusLabel] = details?.isPublic
-    ? [GlobeIcon, t('room.access.public')]
-    : details?.isEncrypted
-      ? [LockSimpleIcon, t('room.header.encrypted')]
-      : [LockSimpleOpenIcon, t('room.header.notEncrypted')];
+  const statuses = details
+    ? [
+        details.isPublic
+          ? { Icon: GlobeIcon, label: t('room.access.public') }
+          : details.isEncrypted
+            ? { Icon: LockSimpleIcon, label: t('room.header.encrypted') }
+            : { Icon: LockSimpleOpenIcon, label: t('room.header.notEncrypted') },
+        {
+          anyone: { Icon: EyeIcon, label: t('room.header.historyAnyone') },
+          newMembers: {
+            Icon: ClockCounterClockwiseIcon,
+            label: t('room.header.historyNewMembers'),
+          },
+          members: { Icon: EyeSlashIcon, label: t('room.header.historyMembers') },
+        }[details.historyReaders],
+      ]
+    : [];
 
   const mergeHomeAndDms = useAtomValue(mergeHomeAndDmsAtom);
   const { openContextMenuAt } = useContextMenu();
@@ -194,13 +209,13 @@ export function RoomHeader({
                 )}
               </h1>
             </Tooltip>
-            {details && (
-              <Tooltip content={statusLabel}>
-                <span className={css.status} role="img" aria-label={statusLabel}>
-                  <StatusIcon size={14} />
+            {statuses.map(({ Icon, label }) => (
+              <Tooltip key={label} content={label}>
+                <span className={css.status} role="img" aria-label={label}>
+                  <Icon size={14} />
                 </span>
               </Tooltip>
-            )}
+            ))}
           </div>
           {topic && (
             <button
@@ -259,7 +274,7 @@ export function RoomHeader({
               aria-label={t('room.header.jumpToDate')}
               onClick={() => setShowJumpToDate(true)}
             >
-              <ClockCounterClockwiseIcon size={16} />
+              <CalendarDotsIcon size={16} />
             </button>
           </Tooltip>
         )}

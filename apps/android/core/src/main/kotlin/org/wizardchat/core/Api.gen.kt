@@ -601,6 +601,14 @@ data class GroupedImage(
     val readBy: List<ReadReceiptView>,
 )
 
+/** Who can read a room's older messages */
+@Serializable
+enum class HistoryReaders {
+    @SerialName("members") members,
+    @SerialName("newMembers") newMembers,
+    @SerialName("anyone") anyone,
+}
+
 /** Who may read a room's history */
 typealias HistoryVisibility = String
 
@@ -1472,6 +1480,7 @@ data class RoomDetails(
     val avatarUrl: String? = null,
     val canonicalAlias: String? = null,
     val isEncrypted: Boolean,
+    val historyReaders: HistoryReaders,
     val isPublic: Boolean,
     val isDirect: Boolean,
     val isSpace: Boolean,

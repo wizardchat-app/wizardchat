@@ -288,7 +288,7 @@ fun RoomSettingsSheet(
                     item {
                         RoomQuickActions {
                             RoomQuickAction(tr("common.search"), "magnifying-glass") { push(PeoplePage.Search) }
-                            RoomQuickAction(tr("room.header.jumpToDate"), "clock-counter-clockwise") { showJumpToDate = true }
+                            RoomQuickAction(tr("room.header.jumpToDate"), "calendar-dots") { showJumpToDate = true }
                             RoomQuickAction(tr(notificationLabel(notificationMode)), notificationIcon(notificationMode)) { showNotifications = true }
                         }
                     }

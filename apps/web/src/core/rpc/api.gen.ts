@@ -477,6 +477,11 @@ export type GroupedImage = {
 };
 
 /**
+ * Who can read a room's older messages
+ */
+export type HistoryReaders = 'members' | 'newMembers' | 'anyone';
+
+/**
  * Who may read a room's history
  */
 export type HistoryVisibility = 'world_readable' | 'shared' | 'invited' | 'joined';
@@ -1091,6 +1096,7 @@ export type RoomDetails = {
   avatarUrl: string | null;
   canonicalAlias: string | null;
   isEncrypted: boolean;
+  historyReaders: HistoryReaders;
   isPublic: boolean;
   isDirect: boolean;
   isSpace: boolean;

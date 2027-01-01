@@ -395,7 +395,10 @@
       "typing_other": "{{names}} are typing...",
       "jumpToDate": "Jump to date",
       "encrypted": "Encrypted",
-      "notEncrypted": "Not encrypted"
+      "notEncrypted": "Not encrypted",
+      "historyNewMembers": "New members see history",
+      "historyMembers": "New members don't see history",
+      "historyAnyone": "Anyone can see history"
     },
     "settings": {
       "general": {
