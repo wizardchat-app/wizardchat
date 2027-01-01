@@ -1071,6 +1071,7 @@ struct ThreadSummaryBadge: View {
     let thread: ThreadSummaryView
     let roomId: String
     let rootId: String?
+    let alignment: Alignment
     let onOpen: () -> Void
     @Environment(\.theme) private var theme
     @Environment(\.threadUnreads) private var threadUnreads
@@ -1078,39 +1079,43 @@ struct ThreadSummaryBadge: View {
     var body: some View {
         Button(action: onOpen) {
             HStack(spacing: WZ.Space.space3) {
-                if let sender = thread.latestSender {
-                    ReceiptAvatar(roomId: roomId, userId: sender, size: WZ.SizeAvatar.xs, persona: thread.latestPersona)
-                        .overlay(alignment: .bottomTrailing) {
-                            if let unread = rootId.flatMap({ threadUnreads[$0] }) {
-                                UnreadDot(mention: unread.mentions > 0)
-                                    .overlay(Circle().stroke(theme.fill, lineWidth: WZ.BorderWidth.thick))
-                                    .offset(x: WZ.Space.space1, y: WZ.Space.space1)
-                            }
-                        }
+                IconWithDot(unread: unread) {
+                    Image("ph-chat-dots-regular")
+                        .resizable()
+                        .frame(width: WZ.SizeIcon.sm, height: WZ.SizeIcon.sm)
+                        .foregroundStyle(theme.textMuted)
                 }
                 Text(L10n.format("timeline.threadReplies", thread.replies))
                     .font(.wizard(WZ.FontSize.sm, .semibold))
                     .foregroundStyle(theme.accent)
+                    .fixedSize()
+                if let sender = thread.latestSender {
+                    ReceiptAvatar(roomId: roomId, userId: sender, size: WZ.SizeAvatar.xs, persona: thread.latestPersona)
+                }
                 if let preview {
                     Text(preview)
                         .font(.wizard(WZ.FontSize.sm))
-                        .foregroundStyle(theme.textMuted)
+                        .foregroundStyle(theme.textPrimary)
                         .lineLimit(1)
                 }
-                Spacer(minLength: WZ.Space.space0)
                 Image("ph-caret-right-bold")
                     .font(.system(size: WZ.SizeIcon.xs))
                     .foregroundStyle(theme.textMuted)
             }
             .padding(.horizontal, WZ.Space.space4)
             .padding(.vertical, WZ.Space.space3)
-            .frame(maxWidth: WZ.Size.panel, alignment: .leading)
             .background(theme.fill, in: RoundedRectangle(cornerRadius: WZ.Radius.lg, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: WZ.Radius.lg, style: .continuous))
         }
         .buttonStyle(.plain)
+        .frame(maxWidth: WZ.Size.panel, alignment: alignment)
         .padding(.top, WZ.Space.space2)
         .accessibilityHint(String(localized: "timeline.openThread"))
+    }
+
+    private var unread: UnreadState {
+        guard let unread = rootId.flatMap({ threadUnreads[$0] }) else { return UnreadState() }
+        return UnreadState(unread: true, mentions: Int(unread.mentions))
     }
 
     private var preview: String? {

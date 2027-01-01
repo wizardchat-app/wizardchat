@@ -70,6 +70,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import org.wizardchat.android.matrix.UnreadState
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
 import org.wizardchat.tokens.WZ
@@ -176,6 +177,7 @@ fun BarButton(
     tint: Color = theme.control,
     size: Dp = WZ.SizeIcon.lg,
     enabled: Boolean = true,
+    unread: UnreadState = UnreadState(),
     badge: @Composable (() -> Unit)? = null,
 ) {
     Box(
@@ -185,7 +187,7 @@ fun BarButton(
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        PhIcon(icon, weight, size = size, tint = if (enabled) tint else tint.copy(alpha = 0.4f), contentDescription = label)
+        IconWithDot(icon, size, if (enabled) tint else tint.copy(alpha = 0.4f), unread, weight, label)
         if (badge != null) {
             Box(Modifier.align(Alignment.TopEnd).padding(top = WZ.Space.space5, end = WZ.Space.space5)) { badge() }
         }

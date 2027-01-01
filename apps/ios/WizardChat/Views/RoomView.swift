@@ -126,7 +126,7 @@ struct RoomView: View {
     private var threadSignature: [String] {
         timeline.entries.compactMap { entry in
             entry.thread.map { "\(entry.id)|\($0.replies)|\($0.latestEventId ?? "")" }
-        } + ["\(room.unreadMessages)|\(room.unreadMentions)|\(room.unreadThreads)", openThread?.id ?? "", showThreads ? "list|\(room.lastActivity ?? 0)" : ""]
+        } + ["\(room.unreadMessages)|\(room.unreadMentions)|\(room.unreadThreads)|\(room.lastActivity ?? 0)", openThread?.id ?? "", "\(showThreads)"]
     }
 
     var body: some View {
@@ -320,13 +320,9 @@ struct RoomView: View {
             if threadRoot == nil {
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Button { showThreads = true } label: {
-                        Image("ph-chat-dots-regular").foregroundStyle(theme.textPrimary)
-                            .overlay(alignment: .bottomTrailing) {
-                                if !threadUnreads.isEmpty {
-                                    UnreadDot(mention: threadUnreads.values.contains { $0.mentions > 0 })
-                                        .offset(x: WZ.Space.space1, y: WZ.Space.space1)
-                                }
-                            }
+                        IconWithDot(unread: UnreadState(unread: !threadUnreads.isEmpty, mentions: threadUnreads.values.reduce(0) { $0 + Int($1.mentions) })) {
+                            Image("ph-chat-dots-regular").foregroundStyle(theme.textPrimary)
+                        }
                     }
                         .accessibilityLabel(String(localized: "timeline.threads"))
                     Menu {
@@ -1560,7 +1556,8 @@ struct MessageRow: View {
                         ReactionsBar(reactions: entry.reactions) { _ in actions?.showReactions(entry) }
                     }
                     if let thread = entry.thread, thread.replies > 0, let actions, let openThread = actions.openThread {
-                        ThreadSummaryBadge(thread: thread, roomId: actions.roomId, rootId: entry.eventId) { openThread(entry) }
+                        ThreadSummaryBadge(thread: thread, roomId: actions.roomId, rootId: entry.eventId,
+                                           alignment: alignRight ? .trailing : .leading) { openThread(entry) }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: alignRight ? .trailing : .leading)

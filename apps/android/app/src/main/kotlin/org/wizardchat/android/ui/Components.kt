@@ -67,12 +67,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -83,6 +87,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -388,6 +393,37 @@ fun CountBadge(count: Int, color: Color, modifier: Modifier = Modifier) {
 @Composable
 fun UnreadDot(mention: Boolean = false, modifier: Modifier = Modifier) {
     Box(modifier.size(WZ.Space.space4).clip(CircleShape).background(if (mention) theme.danger else theme.accent))
+}
+
+/** An icon with the unread dot at its bottom end, and a gap around the dot that shows whatever is behind */
+@Composable
+fun IconWithDot(
+    icon: String,
+    size: Dp,
+    tint: Color,
+    unread: UnreadState,
+    weight: PhWeight = PhWeight.regular,
+    contentDescription: String? = null,
+) {
+    val dot = WZ.Space.space4
+    val overhang = WZ.Space.space1
+    val gap = Modifier
+        .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+        .drawWithContent {
+            drawContent()
+            val inset = (dot / 2 - overhang).toPx()
+            val x = if (layoutDirection == LayoutDirection.Rtl) inset else this.size.width - inset
+            drawCircle(
+                Color.Black,
+                (dot / 2 + WZ.BorderWidth.thick).toPx(),
+                Offset(x, this.size.height - inset),
+                blendMode = BlendMode.Clear,
+            )
+        }
+    Box {
+        PhIcon(icon, weight, size, tint, contentDescription, if (unread.unread) gap else Modifier)
+        if (unread.unread) UnreadDot(unread.mention, Modifier.align(Alignment.BottomEnd).offset(overhang, overhang))
+    }
 }
 
 @Composable

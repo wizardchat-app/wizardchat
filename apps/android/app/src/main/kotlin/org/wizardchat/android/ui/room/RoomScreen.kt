@@ -231,7 +231,6 @@ import org.wizardchat.core.ThreadUnread
 import org.wizardchat.core.TimelineKind
 import org.wizardchat.core.UnreadStart
 import org.wizardchat.android.matrix.UnreadState
-import org.wizardchat.android.ui.UnreadDot
 import uniffi.wizardchat_core_ffi.linkLabel
 
 /** What a message row can do; null actions (settings preview, pinned list) make it read-only */
@@ -733,7 +732,7 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
 
     var threadUnreads by remember(room.id) { mutableStateOf(emptyMap<String, ThreadUnread>()) }
     val threadSignature = timeline.entries.mapNotNull { e -> e.thread?.let { "${e.id}|${it.replies}|${it.latestEventId}" } } +
-        listOf("${room.unreadMessages}|${room.unreadMentions}|${room.unreadThreads}|$showThreads")
+        listOf("${room.unreadMessages}|${room.unreadMentions}|${room.unreadThreads}|${room.lastActivity}|$showThreads")
     suspend fun loadThreadUnreads() {
         runCatching { client.threadUnreads(room.id) }.onSuccess { list -> threadUnreads = list.associateBy { it.rootEventId } }
     }
@@ -1030,7 +1029,7 @@ private fun RoomTopBar(
         if (!inThread) {
             BarButton(
                 "chat-dots", tr("timeline.threads"), onShowThreads, tint = theme.textPrimary,
-                badge = if (threadsUnread.unread) ({ UnreadDot(threadsUnread.mention) }) else null,
+                unread = threadsUnread,
             )
             var callMenu by remember { mutableStateOf(false) }
             BarButton("phone", tr("call.startCall"), { callMenu = true }, enabled = !inCall)

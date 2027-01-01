@@ -129,6 +129,7 @@ import org.wizardchat.android.matrix.MediaFailure
 import org.wizardchat.android.matrix.MediaMetadata
 import org.wizardchat.android.matrix.MediaVisibility
 import org.wizardchat.android.matrix.TimelineModel
+import org.wizardchat.android.matrix.UnreadState
 import org.wizardchat.android.matrix.avatar
 import org.wizardchat.android.matrix.colorId
 import org.wizardchat.android.matrix.memberProfile
@@ -139,7 +140,7 @@ import org.wizardchat.android.ui.L10n
 import org.wizardchat.android.ui.PhIcon
 import org.wizardchat.android.ui.PhWeight
 import org.wizardchat.android.ui.Spinner
-import org.wizardchat.android.ui.UnreadDot
+import org.wizardchat.android.ui.IconWithDot
 import org.wizardchat.android.ui.WizardSheet
 import org.wizardchat.android.ui.composer.GifStar
 import org.wizardchat.android.ui.composer.PackThumb
@@ -1388,31 +1389,24 @@ fun ThreadSummaryBadge(thread: ThreadSummaryView, roomId: String, rootId: String
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3),
     ) {
-        thread.latestSender?.let {
-            Box {
-                ReceiptAvatar(roomId, it, WZ.SizeAvatar.xs, thread.latestPersona)
-                if (unread != null) {
-                    UnreadDot(
-                        unread.mentions > 0,
-                        Modifier
-                            .align(Alignment.BottomEnd)
-                            .offset(x = WZ.Space.space1, y = WZ.Space.space1)
-                            .border(WZ.BorderWidth.thick, theme.fill, CircleShape),
-                    )
-                }
-            }
-        }
+        IconWithDot(
+            "chat-dots",
+            WZ.SizeIcon.sm,
+            theme.textMuted,
+            UnreadState(unread != null, unread?.mentions?.toInt() ?: 0),
+        )
         Text(
             trPlural("timeline.threadReplies", thread.replies.toInt(), thread.replies.toInt()),
             style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold),
             color = theme.accent,
         )
+        thread.latestSender?.let { ReceiptAvatar(roomId, it, WZ.SizeAvatar.xs, thread.latestPersona) }
         preview?.let {
             Text(
                 it,
                 Modifier.weight(1f, fill = false),
                 style = wizardFont(WZ.FontSize.sm),
-                color = theme.textMuted,
+                color = theme.textPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

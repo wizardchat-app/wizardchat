@@ -75,5 +75,5 @@ The Linux window icon only shows on taskbars that draw window icons (KDE Plasma,
 
 - Core: `unread_counts`, `scan_unread` (main timeline), `scan_threads` (per thread) and `thread_unreads` in `crates/core/src/rooms.rs`; thread replies missed while the app was away in `crates/core/src/server_threads.rs`; sending read receipts in `crates/core/src/timeline.rs`, who has read what in `crates/core/src/readers.rs`.
 - Web: `apps/web/src/util/mentions.ts` (`roomUnreadState`, `sumUnread`) and `apps/web/src/app/hooks/useHasUnreadThreads.ts`.
-- iOS: `RoomSummary.unreadState` in `Matrix/RoomListModel.swift`; `MentionBadge`, `UnreadDot`, `UnreadIndicator` in `Views/Components.swift`.
-- Android: `RoomSummary.unreadState` in `matrix/RoomListModel.kt`; `MentionBadge`, `UnreadDot`, `UnreadIndicator` in `ui/Components.kt`.
+- iOS: `RoomSummary.unreadState` in `Matrix/RoomListModel.swift`; `MentionBadge`, `UnreadDot`, `UnreadIndicator`, `IconWithDot` in `Views/Components.swift`.
+- Android: `RoomSummary.unreadState` in `matrix/RoomListModel.kt`; `MentionBadge`, `UnreadDot`, `UnreadIndicator`, `IconWithDot` in `ui/Components.kt`.

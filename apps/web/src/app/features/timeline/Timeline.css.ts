@@ -2011,7 +2011,7 @@ export const threadBadge = style({
   border: `1px solid ${vars.color.border}`,
   borderRadius: vars.radius.xl,
   background: vars.color.bgSecondary,
-  color: vars.color.textSecondary,
+  color: vars.color.textMuted,
   fontSize: chatSize(0.8125),
   fontFamily: 'inherit',
   lineHeight: 1.35,

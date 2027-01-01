@@ -442,6 +442,30 @@ struct UnreadDot: View {
     }
 }
 
+/// An icon with the unread dot at its bottom end, and a gap around the dot that shows whatever is behind
+struct IconWithDot<Icon: View>: View {
+    let unread: UnreadState
+    @ViewBuilder let icon: Icon
+
+    var body: some View {
+        icon
+            .overlay(alignment: .bottomTrailing) {
+                if unread.unread {
+                    Circle()
+                        .frame(width: WZ.Space.space4 + 2 * WZ.BorderWidth.thick, height: WZ.Space.space4 + 2 * WZ.BorderWidth.thick)
+                        .padding([.bottom, .trailing], -WZ.Space.space1 - WZ.BorderWidth.thick)
+                        .blendMode(.destinationOut)
+                }
+            }
+            .compositingGroup()
+            .overlay(alignment: .bottomTrailing) {
+                if unread.unread {
+                    UnreadDot(mention: unread.mention).padding([.bottom, .trailing], -WZ.Space.space1)
+                }
+            }
+    }
+}
+
 struct UnreadIndicator: View {
     let unread: UnreadState
 
