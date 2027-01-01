@@ -449,7 +449,13 @@ struct RoomView: View {
             afterMenu?()
             afterMenu = nil
         }) { target in
-            MessageMenuOverlay(target: target, actions: actions, isPrivateRoom: room.isDirect) { then in
+            MessageMenuOverlay(
+                target: target,
+                actions: actions,
+                isPrivateRoom: room.isDirect,
+                packs: reactionPacks,
+                loadPacks: { await reactionPacks.load(session: session, roomId: room.id) }
+            ) { then in
                 afterMenu = then
                 var transaction = Transaction()
                 transaction.disablesAnimations = true
@@ -538,7 +544,6 @@ struct RoomView: View {
         MessageActions(
             reply: { replyTo = $0; editing = nil },
             react: { key, entry in Task { await timeline.toggleReaction(key, on: entry) } },
-            moreReactions: { reactingTo = $0 },
             showReactions: { reactionDetails = IdentifiedString(id: $0.id) },
             edit: { editing = $0; replyTo = nil },
             delete: { deleting = $0 },
@@ -1921,10 +1926,19 @@ private extension EnvironmentValues {
 
 private final class MenuPressRecognizer: UILongPressGestureRecognizer {
     var onPress: (Bool) -> Void = { _ in }
+    private var start = CGPoint.zero
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
         super.touchesBegan(touches, with: event)
-        onPress(true)
+        start = location(in: nil)
+        let stopsScrolling = sequence(first: touches.first?.view, next: { $0?.superview }).contains { ($0 as? UIScrollView)?.isDecelerating == true }
+        if !stopsScrolling { onPress(true) }
+    }
+
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+        super.touchesMoved(touches, with: event)
+        let point = location(in: nil)
+        if state == .possible, hypot(point.x - start.x, point.y - start.y) > 4 { onPress(false) }
     }
 
     override func reset() {
@@ -2055,8 +2069,9 @@ private struct MessageContextMenu: ViewModifier {
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [frame] in frame.value = $0 }
                 .gesture(MenuPressGesture { down in
                     // The delay keeps taps and scrolling from growing the message
-                    withAnimation(.easeOut(duration: WZ.MotionDuration.normal).delay(down ? WZ.MotionDuration.fast : 0)) { pressed = down }
+                    withAnimation(.easeOut(duration: WZ.MotionDuration.normal).delay(down ? WZ.MotionDuration.normal : 0)) { pressed = down }
                 } action: { [frame, tileFrames, linkFrames] drag in
+                    withAnimation(.easeOut(duration: WZ.MotionDuration.normal)) { pressed = true }
                     let target = tileFrames.entry(at: drag.start, in: entry.galleryItems) ?? entry
                     actions.openMenu(target, frame.value, drag, linkFrames.link(at: drag.start))
                 })
@@ -2070,7 +2085,6 @@ private struct MessageContextMenu: ViewModifier {
 struct MessageActions {
     let reply: (ChatEntry) -> Void
     let react: (String, ChatEntry) -> Void
-    let moreReactions: (ChatEntry) -> Void
     var showReactions: (ChatEntry) -> Void = { _ in }
     let edit: (ChatEntry) -> Void
     let delete: (ChatEntry) -> Void

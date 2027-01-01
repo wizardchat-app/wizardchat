@@ -1574,7 +1574,7 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
     // The delay keeps taps and scrolling from growing the message
     val growth = animateFloatAsState(
         if (pressed) 1.05f else 1f,
-        tween(WZ.MotionDuration.normal, delayMillis = if (pressed) WZ.MotionDuration.fast else 0),
+        tween(WZ.MotionDuration.normal, delayMillis = if (touched) WZ.MotionDuration.normal else 0),
         label = "growth",
     )
 
@@ -1631,11 +1631,13 @@ fun MessageRow(entry: ChatEntry, actions: MessageActions? = null, isPrivateRoom:
                         if (longPress == null) return@pointerInput
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                            // The list consumes a touch that stops it
+                            if (down.isConsumed) return@awaitEachGesture
                             touched = true
                             try {
                                 do {
                                     val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
-                                } while (change?.pressed == true && (change.position - down.position).getDistance() <= viewConfiguration.touchSlop)
+                                } while (change?.pressed == true && (change.position - down.position).getDistance() <= viewConfiguration.touchSlop / 2)
                             } finally {
                                 touched = false
                             }
@@ -2435,7 +2437,7 @@ private fun MessageMenu(entry: ChatEntry, link: String?, actions: MessageActions
             }
 
             @Composable
-            fun item(label: String, icon: String, destructive: Boolean = false, action: () -> Unit) =
+            fun item(label: String, icon: String?, destructive: Boolean = false, action: () -> Unit) =
                 ActionSheetRow(label, icon, destructive) { run(action) }
 
             @Composable
@@ -2496,52 +2498,75 @@ private fun MessageMenu(entry: ChatEntry, link: String?, actions: MessageActions
                     }
                 }
                 if (actions.canReact) divider()
-                if (actions.canSendMessage && entry.canBeRepliedTo) item(tr("timeline.reply"), "arrow-bend-up-left") { actions.reply(entry) }
-                val openThread = actions.openThread
-                if (actions.canSendMessage && entry.canBeRepliedTo && openThread != null) item(tr("timeline.replyInThread"), "chat-dots") { openThread(entry) }
-                if (eventId != null && actions.canPin) {
-                    val pinned = eventId in actions.pinnedIds
-                    item(if (pinned) tr("timeline.unpin") else tr("timeline.pin"), if (pinned) "push-pin-slash" else "push-pin") {
-                        actions.togglePin(entry)
-                    }
-                }
-                if (actions.canSendMessage && entry.isOwn && entry.isEditable && entry.editableText != null) {
-                    item(tr("common.edit"), "pencil-simple") { actions.edit(entry) }
-                }
-                divider()
             }
+
             val copyableText = entry.copyableText
-            if (copyableText != null) {
-                item(tr("timeline.copyText"), "copy") { copyToClipboard(copyableText) }
-                if (actions != null) item(tr("timeline.selectText"), "text-aa") { actions.selectText(copyableText) }
-            }
-            val attachment = entry.attachment
-            attachment?.gif?.let { gif ->
-                val favourites = GifFavourites.shared
-                item(tr(if (gif in favourites) "room.removeFavourite" else "room.addFavourite"), "star") { favourites.toggle(gif) }
-            }
-            val loader = LocalMedia.current
-            if (attachment != null && loader != null && (canSaveToDownloads || entry.kind is ChatEntry.Kind.Image)) {
-                val context = LocalContext.current
-                val scope = rememberCoroutineScope()
-                item(tr("common.download"), "download-simple") {
-                    scope.launch {
-                        val file = runCatching { loader.file(attachment.source, attachment.filename) }.getOrNull()
-                        if (file == null) CopyToast.show(L10n.format("common.somethingWentWrong")) else downloadMedia(context, attachment, file)
+            val main = buildList {
+                if (actions != null && entry.itemKey != null && actions.canSendMessage) {
+                    if (entry.canBeRepliedTo) {
+                        add(MenuItem(tr("timeline.reply"), "arrow-bend-up-left") { actions.reply(entry) })
+                        actions.openThread?.let { openThread ->
+                            add(MenuItem(tr("timeline.replyInThread"), "chat-dots") { openThread(entry) })
+                        }
+                    }
+                    if (entry.isOwn && entry.isEditable && entry.editableText != null) {
+                        add(MenuItem(tr("common.edit"), "pencil-simple") { actions.edit(entry) })
+                    }
+                }
+                if (copyableText != null) add(MenuItem(tr("timeline.copyText"), "copy") { copyToClipboard(copyableText) })
+                entry.attachment?.gif?.let { gif ->
+                    val favourites = GifFavourites.shared
+                    add(MenuItem(tr(if (gif in favourites) "room.removeFavourite" else "room.addFavourite"), "star") { favourites.toggle(gif) })
+                }
+                val attachment = entry.attachment
+                val loader = LocalMedia.current
+                if (attachment != null && loader != null && (canSaveToDownloads || entry.kind is ChatEntry.Kind.Image)) {
+                    val context = LocalContext.current
+                    val scope = rememberCoroutineScope()
+                    add(MenuItem(tr("common.download"), "download-simple") {
+                        scope.launch {
+                            val file = runCatching { loader.file(attachment.source, attachment.filename) }.getOrNull()
+                            if (file == null) CopyToast.show(L10n.format("common.somethingWentWrong")) else downloadMedia(context, attachment, file)
+                        }
+                    })
+                }
+                if (actions != null && eventId != null) {
+                    val forward = actions.forward
+                    if (forward != null && entry.isForwardable) add(MenuItem(tr("timeline.forward"), "arrow-bend-up-right") { forward(entry) })
+                    if ((entry.isOwn && actions.canRedactOwn) || actions.canRedactOthers) {
+                        add(MenuItem(tr("common.delete"), "trash", destructive = true) { actions.delete(entry) })
                     }
                 }
             }
-            if (actions != null && eventId != null) {
-                item(tr("timeline.copyMessageLink"), "link-simple") {
-                    copyToClipboard(RoomLinks.eventLink(actions.roomId, eventId, entry.sender), L10n.format("timeline.linkCopied"))
+            val more = buildList {
+                if (actions != null && eventId != null && entry.itemKey != null && actions.canPin) {
+                    val pinned = eventId in actions.pinnedIds
+                    add(MenuItem(tr(if (pinned) "timeline.unpin" else "timeline.pin"), if (pinned) "push-pin-slash" else "push-pin") {
+                        actions.togglePin(entry)
+                    })
                 }
-                val forward = actions.forward
-                if (forward != null && entry.isForwardable) item(tr("timeline.forward"), "arrow-bend-up-right") { forward(entry) }
-                if (entry.isEdited) item(tr("timeline.editHistory"), "clock-counter-clockwise") { actions.editHistory(entry) }
-                if (LocalPrefs.current.developerMode) item(tr("timeline.viewSource"), "code") { actions.viewSource(entry) }
-                divider()
-                if (!entry.isOwn) item(tr("timeline.report"), "flag", destructive = true) { actions.report(entry) }
-                if ((entry.isOwn && (actions.canRedactOwn || entry.eventId == null)) || actions.canRedactOthers) item(tr("common.delete"), "trash", destructive = true) { actions.delete(entry) }
+                if (copyableText != null && actions != null) {
+                    add(MenuItem(tr("timeline.selectText"), "text-aa") { actions.selectText(copyableText) })
+                }
+                if (actions != null && eventId != null) {
+                    add(MenuItem(tr("timeline.copyMessageLink"), "link-simple") {
+                        copyToClipboard(RoomLinks.eventLink(actions.roomId, eventId, entry.sender), L10n.format("timeline.linkCopied"))
+                    })
+                }
+                if (actions != null && eventId != null) {
+                    if (entry.isEdited) add(MenuItem(tr("timeline.editHistory"), "clock-counter-clockwise") { actions.editHistory(entry) })
+                    if (LocalPrefs.current.developerMode) add(MenuItem(tr("timeline.viewSource"), "code") { actions.viewSource(entry) })
+                    if (!entry.isOwn) add(MenuItem(tr("timeline.report"), "flag", destructive = true) { actions.report(entry) })
+                }
+            }
+
+            var showsMore by remember { mutableStateOf(false) }
+            main.forEach { item(it.label, it.icon, it.destructive, it.onClick) }
+            if (main.isNotEmpty() && more.isNotEmpty()) divider()
+            if (showsMore || more.size <= 1 || main.isEmpty()) {
+                more.forEach { item(it.label, it.icon, it.destructive, it.onClick) }
+            } else {
+                ActionSheetRow(tr("common.more"), "dots-three") { showsMore = true }
             }
         }
     }
