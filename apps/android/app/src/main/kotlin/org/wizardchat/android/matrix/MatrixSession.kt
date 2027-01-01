@@ -80,6 +80,8 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
         private set
     var setupStage by mutableStateOf<SetupStage?>(null)
         private set
+    var confirmChoices by mutableStateOf(emptySet<ConfirmChoice>())
+        private set
 
     var client: WizardClient? = null
         private set
@@ -339,6 +341,7 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
         Push.forget(userId)
         SessionStore.remove(userId)
         SetupStage.write(null, userId)
+        ConfirmChoice.forget(userId)
         WizardApplication.instance.prefs.forgetChatBackground(userId)
         WizardApplication.instance.prefs.forgetRecentSearches(userId)
         WizardApplication.instance.prefs.forgetLastChat(userId)
@@ -451,6 +454,7 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
         this.stored = stored
         userId = client.userId
         setupStage = SetupStage.read(client.userId ?: "")
+        confirmChoices = ConfirmChoice.entries.filter { it.read(client.userId ?: "", deviceId ?: "") }.toSet()
         displayName = stored.displayName
         avatarUrl = stored.avatarUrl
         val roomList = RoomListModel(client, scope)
@@ -504,6 +508,12 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
         }
     }
 
+    fun choose(choice: ConfirmChoice) {
+        val userId = userId ?: return
+        choice.write(userId, deviceId ?: return)
+        confirmChoices += choice
+    }
+
     fun updateSetupStage(stage: SetupStage?) {
         val userId = userId ?: return
         SetupStage.write(stage, userId)
@@ -536,6 +546,7 @@ class MatrixSession(private val scope: CoroutineScope = MainScope()) {
         Push.forget(stored.session.userId)
         SessionStore.remove(stored.session.userId)
         SetupStage.write(null, stored.session.userId)
+        ConfirmChoice.forget(stored.session.userId)
         WizardApplication.instance.prefs.forgetChatBackground(stored.session.userId)
         WizardApplication.instance.prefs.forgetRecentSearches(stored.session.userId)
         WizardApplication.instance.prefs.forgetLastChat(stored.session.userId)

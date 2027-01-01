@@ -95,6 +95,7 @@ import org.wizardchat.android.LocalMedia
 import org.wizardchat.android.LocalPrefs
 import org.wizardchat.android.LocalSession
 import org.wizardchat.android.WizardApplication
+import org.wizardchat.android.matrix.ConfirmChoice
 import org.wizardchat.android.ui.theme.WizardTheme
 import org.wizardchat.android.ui.theme.theme
 import org.wizardchat.android.ui.theme.wizardFont
@@ -656,8 +657,7 @@ fun WizardSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, enabled: 
 @Composable
 fun VerificationBanner(onVerify: () -> Unit) {
     val session = LocalSession.current
-    val prefs = LocalPrefs.current
-    if (session.encryption?.deviceVerified != false || prefs.verificationBannerDismissed) return
+    if (session.encryption?.deviceVerified != false || ConfirmChoice.bannerDismissed in session.confirmChoices) return
     Row(
         Modifier
             .fillMaxWidth()
@@ -674,7 +674,7 @@ fun VerificationBanner(onVerify: () -> Unit) {
             Text(tr("verification.unlockHint"), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
         }
         Box(
-            Modifier.size(WZ.Space.space9).clip(CircleShape).clickable { prefs.verificationBannerDismissed = true },
+            Modifier.size(WZ.Space.space9).clip(CircleShape).clickable { session.choose(ConfirmChoice.bannerDismissed) },
             contentAlignment = Alignment.Center,
         ) {
             PhIcon("x", size = WZ.SizeIcon.xs, tint = theme.textMuted, contentDescription = tr("common.dismiss"))

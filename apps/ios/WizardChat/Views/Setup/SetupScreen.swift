@@ -14,10 +14,7 @@ struct SetupScreen: View {
     @ObservedObject var model: EncryptionSetupModel
     @EnvironmentObject private var session: MatrixSession
     @Environment(\.theme) private var theme
-    @AppStorage(SetupScreen.skippedKey) private var skippedDevice = ""
     @State private var path: [Page] = []
-
-    static let skippedKey = "verifySkippedDevice"
 
     enum Page: Hashable { case otherDevice, recoveryKey, look(sync: Bool, hasSettings: Bool) }
 
@@ -26,7 +23,7 @@ struct SetupScreen: View {
     private var step: Step {
         if model.makingKey { return .key }
         guard session.identityChecked else { return .checking }
-        if session.needsVerification, skippedDevice != session.deviceId { return .confirm }
+        if session.needsVerification, !session.confirmChoices.contains(.skipped) { return .confirm }
         if session.needsEncryptionSetup || (session.setupStage == .key && !session.needsVerification) { return .key }
         // Covering an open app there is nothing left to do, and the cover is closing
         return session.setupStage == nil ? .checking : .settings
@@ -72,7 +69,7 @@ struct SetupScreen: View {
         case .confirm:
             ConfirmDevicePage(model: model, path: $path) {
                 if session.setupStage == .key { session.setSetupStage(.start) }
-                skippedDevice = session.deviceId ?? ""
+                session.choose(.skipped)
             }
         case .settings:
             SyncPage(path: $path)

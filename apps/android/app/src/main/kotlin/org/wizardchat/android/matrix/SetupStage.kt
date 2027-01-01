@@ -23,3 +23,26 @@ enum class SetupStage {
         fun write(stage: SetupStage?, userId: String) = store.edit().putString(userId, stage?.name).apply()
     }
 }
+
+/** What the user chose instead of confirming this device, per account. Signing in again makes a new device and asks again */
+enum class ConfirmChoice {
+    skipped,
+    bannerDismissed;
+
+    fun read(userId: String, deviceId: String): Boolean {
+        val device = store.getString(key(userId), null)
+            // Older versions remembered one device for all accounts
+            ?: WizardApplication.instance.prefs.oldSkippedDevice.takeIf { this == skipped }
+        return device == deviceId
+    }
+
+    fun write(userId: String, deviceId: String) = store.edit().putString(key(userId), deviceId).apply()
+
+    private fun key(userId: String) = "$name::$userId"
+
+    companion object {
+        private val store get() = WizardApplication.instance.getSharedPreferences("confirmChoice", Context.MODE_PRIVATE)
+
+        fun forget(userId: String) = store.edit().apply { entries.forEach { remove(it.key(userId)) } }.apply()
+    }
+}

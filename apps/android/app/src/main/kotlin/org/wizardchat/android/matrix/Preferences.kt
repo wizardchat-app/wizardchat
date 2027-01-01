@@ -180,12 +180,7 @@ class AppPreferences(context: Context) {
         chatBackgroundImage = null
         chatBackground = ChatBackgroundStyle.default
     }
-    var verifySkippedDevice by pref(defaults.getString("verifySkippedDevice", "") ?: "") {
-        putString("verifySkippedDevice", it)
-    }
-    var verificationBannerDismissed by pref(defaults.getBoolean("verificationBannerDismissed", false)) {
-        putBoolean("verificationBannerDismissed", it)
-    }
+    val oldSkippedDevice: String? get() = defaults.getString("verifySkippedDevice", null)
 
     init {
         if (!defaults.contains("themeMode")) {

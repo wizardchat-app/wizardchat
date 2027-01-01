@@ -578,10 +578,9 @@ struct VerificationBanner: View {
     @EnvironmentObject private var session: MatrixSession
     @Environment(\.theme) private var theme
     @State private var showVerify = false
-    @AppStorage("verificationBannerDismissed") private var dismissed = false
 
     var body: some View {
-        if session.encryption?.deviceVerified == false && !dismissed {
+        if session.encryption?.deviceVerified == false && !session.confirmChoices.contains(.bannerDismissed) {
             HStack(spacing: WZ.Space.space5) {
                 Image("ph-shield-warning-regular")
                     .font(.system(size: WZ.SizeIcon.lg))
@@ -596,7 +595,7 @@ struct VerificationBanner: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
-                Button { dismissed = true } label: {
+                Button { session.choose(.bannerDismissed) } label: {
                     Image("ph-x-regular").font(.system(size: WZ.SizeIcon.xs, weight: .bold)).foregroundStyle(theme.textMuted)
                         .frame(width: WZ.Space.space9, height: WZ.Space.space9)
                 }

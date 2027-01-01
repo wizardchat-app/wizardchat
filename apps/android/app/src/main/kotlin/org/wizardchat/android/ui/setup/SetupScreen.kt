@@ -48,6 +48,7 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 import org.wizardchat.android.LocalPrefs
 import org.wizardchat.android.LocalSession
+import org.wizardchat.android.matrix.ConfirmChoice
 import org.wizardchat.android.matrix.MatrixSession
 import org.wizardchat.android.matrix.NavigationStyle
 import org.wizardchat.android.matrix.SetupStage
@@ -105,11 +106,10 @@ fun AccountSetup(state: EncryptionSetupState) {
 @Composable
 fun SetupScreen(state: EncryptionSetupState) {
     val session = LocalSession.current
-    val prefs = LocalPrefs.current
     val step = when {
         state.makingKey -> Step.Key
         !session.identityChecked -> Step.Checking
-        session.needsVerification && prefs.verifySkippedDevice != session.deviceId -> Step.Confirm
+        session.needsVerification && ConfirmChoice.skipped !in session.confirmChoices -> Step.Confirm
         session.needsEncryptionSetup || (session.setupStage == SetupStage.key && !session.needsVerification) -> Step.Key
         // Covering an open app there is nothing left to do, and the cover is closing
         else -> if (session.setupStage == null) Step.Checking else Step.Settings
@@ -233,7 +233,6 @@ private fun RecoveryKeyPage(state: EncryptionSetupState) {
 @Composable
 private fun ConfirmDevicePage(state: EncryptionSetupState, hasOtherDevice: Boolean?, open: (Page) -> Unit) {
     val session = LocalSession.current
-    val prefs = LocalPrefs.current
     var confirmStartOver by remember { mutableStateOf(false) }
     var confirmSkip by remember { mutableStateOf(false) }
     val recovery = session.encryption?.recovery
@@ -285,7 +284,7 @@ private fun ConfirmDevicePage(state: EncryptionSetupState, hasOtherDevice: Boole
             tr("verification.thisDevice.skipConfirm"),
             {
                 keepExistingKey(session)
-                prefs.verifySkippedDevice = session.deviceId ?: ""
+                session.choose(ConfirmChoice.skipped)
             },
             { confirmSkip = false },
             message = tr("verification.thisDevice.skipConfirmBody"),

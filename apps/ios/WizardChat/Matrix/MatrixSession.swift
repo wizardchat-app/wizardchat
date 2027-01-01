@@ -32,6 +32,7 @@ final class MatrixSession: ObservableObject {
     /// Whether the two above are known yet
     @Published private(set) var identityChecked = false
     @Published private(set) var setupStage: SetupStage?
+    @Published private(set) var confirmChoices: Set<ConfirmChoice> = []
     @Published private(set) var accounts: [Account] = []
 
     struct Account: Identifiable, Equatable {
@@ -330,6 +331,12 @@ final class MatrixSession: ObservableObject {
         setupStage = stage
     }
 
+    func choose(_ choice: ConfirmChoice) {
+        guard let userId, let deviceId else { return }
+        choice.write(userId, deviceId: deviceId)
+        confirmChoices.insert(choice)
+    }
+
     func logout() async {
         try? await client?.logout()
         if let stored { await forget(stored) }
@@ -346,6 +353,7 @@ final class MatrixSession: ObservableObject {
     private func forgetAccount(_ userId: String) {
         SessionStore.remove(userId)
         SetupStage.write(nil, for: userId)
+        ConfirmChoice.forget(userId)
         AppPreferences.forgetChatBackground(userId)
         AppPreferences.forgetLastChat(userId)
         RecentSearches.forget(userId)
@@ -443,6 +451,7 @@ final class MatrixSession: ObservableObject {
         self.stored = stored
         userId = client.userId
         setupStage = SetupStage.read(client.userId ?? "")
+        confirmChoices = Set(ConfirmChoice.allCases.filter { $0.read(client.userId ?? "", deviceId: deviceId ?? "") })
         displayName = stored.displayName
         avatarUrl = stored.avatarUrl
         roomList = RoomListModel(client: client)

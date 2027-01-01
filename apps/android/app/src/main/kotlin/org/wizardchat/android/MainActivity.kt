@@ -1,5 +1,6 @@
 package org.wizardchat.android
 
+import org.wizardchat.android.matrix.ConfirmChoice
 import org.wizardchat.android.matrix.deviceId
 import android.app.PictureInPictureParams
 import android.content.Intent
@@ -275,7 +276,7 @@ private fun Root() {
                             AccountSetup(setup)
                         } else {
                             MainScreen(roomList)
-                            val verifyPending = session.needsVerification && prefs.verifySkippedDevice != session.deviceId
+                            val verifyPending = session.needsVerification && ConfirmChoice.skipped !in session.confirmChoices
                             if (session.needsEncryptionSetup || setup.makingKey || verifyPending) {
                                 FullScreenDialog({}) {
                                     CompositionLocalProvider(LocalSetupOverApp provides true) { SetupScreen(setup) }

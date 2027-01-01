@@ -32,7 +32,6 @@ struct MainTabView: View {
     @State private var linkedUser: IdentifiedString?
     @Namespace private var callTransition
     @StateObject private var encryptionSetup = EncryptionSetupModel()
-    @AppStorage(SetupScreen.skippedKey) private var skippedVerificationDevice = ""
 
     @State private var rail: RailNavigator
     @State private var startupChat: String?
@@ -134,7 +133,7 @@ struct MainTabView: View {
         }
         .fullScreenCover(isPresented: Binding(get: {
             session.needsEncryptionSetup || encryptionSetup.makingKey
-                || (session.needsVerification && skippedVerificationDevice != (session.deviceId ?? ""))
+                || (session.needsVerification && !session.confirmChoices.contains(.skipped))
         },
                                               set: { _ in })) {
             SetupScreen(model: encryptionSetup).environment(\.setupOverApp, true)
