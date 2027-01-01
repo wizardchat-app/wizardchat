@@ -6,10 +6,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -27,6 +27,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.em
 import org.wizardchat.android.LocalPrefs
@@ -63,8 +64,12 @@ fun memberSummaryText(summary: MemberSummary): String =
     }
 
 @Composable
-fun timelineTextStart(): Dp =
-    if (LocalPrefs.current.messageLayout == MessageLayout.compact) WZ.Space.space6 else WZ.Space.space6 + WZ.SizeAvatar.md + WZ.Space.space5
+fun systemRowStart(): Dp =
+    if (LocalPrefs.current.messageLayout == MessageLayout.modern) WZ.Space.space6 + WZ.SizeAvatar.md + WZ.Space.space5 else WZ.Space.space6
+
+/** In Classic, what the app reports sits in the middle; what people send doesn't */
+@Composable
+fun centersSystemRows(): Boolean = LocalPrefs.current.messageLayout == MessageLayout.classic
 
 data class InlineAvatar(val name: String, val avatarUrl: String?, val userId: String)
 
@@ -124,6 +129,7 @@ fun InlineAvatarText(
         modifier,
         style = wizardFont(WZ.FontSize.sm),
         color = theme.textMuted,
+        textAlign = if (centersSystemRows()) TextAlign.Center else null,
         inlineContent = inline,
     )
 }
@@ -135,6 +141,7 @@ fun MemberSummaryRow(summary: MemberSummary, expanded: Boolean, onToggle: () -> 
         summary.parts.flatMap { it.users }.distinctBy { it.userId }.take(5).map { InlineAvatar(it.name ?: it.userId, it.avatarUrl, it.userId) }
     }
     val turn by animateFloatAsState(if (expanded) 180f else 0f, label = "memberSummaryCaret")
+    val centered = centersSystemRows()
     Row(
         Modifier
             .fillMaxWidth()
@@ -143,13 +150,13 @@ fun MemberSummaryRow(summary: MemberSummary, expanded: Boolean, onToggle: () -> 
                 role = Role.Button,
                 onClick = onToggle,
             )
-            .padding(start = timelineTextStart(), end = WZ.Space.space6, top = WZ.Space.space2, bottom = WZ.Space.space2),
-        horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3),
+            .padding(start = systemRowStart(), end = WZ.Space.space6, top = WZ.Space.space2, bottom = WZ.Space.space2),
+        horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3, if (centered) Alignment.CenterHorizontally else Alignment.Start),
     ) {
         InlineAvatarText(
             AnnotatedString(if (expanded) tr("common.collapse") else text),
             if (expanded) emptyList() else people,
-            Modifier.weight(1f).alignByBaseline(),
+            Modifier.weight(1f, fill = !centered).alignByBaseline(),
         )
         InlineAvatarText(AnnotatedString(""), emptyList(), Modifier.alignByBaseline()) { size ->
             PhIcon(

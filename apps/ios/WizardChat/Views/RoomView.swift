@@ -1057,6 +1057,7 @@ private struct MemberRunRow: View {
     let expanded: Bool
     let toggle: () -> Void
     @Environment(\.theme) private var theme
+    @EnvironmentObject private var prefs: AppPreferences
 
     private func caret(up: Bool) -> some View {
         Text(Image("ph-caret-down-regular"))
@@ -1070,12 +1071,11 @@ private struct MemberRunRow: View {
                 HStack(alignment: .firstTextBaseline, spacing: WZ.Space.space3) {
                     Text(String(localized: "common.collapse"))
                         .font(.wizard(WZ.FontSize.xs, .semibold))
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(maxWidth: prefs.centersSystemRows ? nil : .infinity, alignment: .leading)
                     caret(up: true)
                 }
                 .foregroundStyle(theme.textMuted)
-                .padding(.leading, InlineAvatarText.leadingInset)
-                .padding(.trailing, WZ.Space.space6)
+                .systemRow()
                 .padding(.vertical, WZ.Space.space2)
                 .contentShape(Rectangle())
             }
@@ -1088,12 +1088,11 @@ private struct MemberRunRow: View {
                         users: summary.users.prefix(5).map { ($0.name ?? $0.userId, $0.avatarUrl, $0.userId) },
                         text: Text(summary.text)
                     )
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(maxWidth: prefs.centersSystemRows ? nil : .infinity, alignment: .leading)
                     caret(up: false)
                 }
                 .foregroundStyle(theme.textMuted)
-                .padding(.leading, InlineAvatarText.leadingInset)
-                .padding(.trailing, WZ.Space.space6)
+                .systemRow()
                 .padding(.vertical, WZ.Space.space1)
                 .contentShape(Rectangle())
             }
@@ -1106,13 +1105,35 @@ private struct MemberRunRow: View {
     }
 }
 
+extension AppPreferences {
+    /// In Classic, what the app reports sits in the middle; what people send doesn't
+    var centersSystemRows: Bool { messageLayout == .classic }
+}
+
+private struct SystemRow: ViewModifier {
+    @EnvironmentObject private var prefs: AppPreferences
+
+    func body(content: Content) -> some View {
+        let centered = prefs.centersSystemRows
+        content
+            .multilineTextAlignment(centered ? .center : .leading)
+            .frame(maxWidth: .infinity, alignment: centered ? .center : .leading)
+            .padding(.leading, centered ? WZ.Space.space6 : WZ.Space.space6 + WZ.SizeAvatar.md + WZ.Space.space5)
+            .padding(.trailing, WZ.Space.space6)
+    }
+}
+
+private extension View {
+    func systemRow() -> some View { modifier(SystemRow()) }
+}
+
 private struct InlineAvatarText: View {
     let users: [(name: String, url: String?, id: String)]
     let text: Text
     var openProfile: ((String) -> Void)? = nil
     @Environment(\.theme) private var theme
+    @Environment(\.layoutDirection) private var direction
 
-    static let leadingInset = WZ.Space.space6 + WZ.SizeAvatar.md + WZ.Space.space5
     private static let overlap = WZ.Space.space2
     private static let gap = WZ.Space.space3
 
@@ -1126,24 +1147,35 @@ private struct InlineAvatarText: View {
     var body: some View {
         let spacer = Text(Image(size: CGSize(width: stackWidth, height: size)) { _ in })
             .baselineOffset(-drop)
-        ZStack(alignment: Alignment(horizontal: .leading, vertical: .firstTextBaseline)) {
-            (users.isEmpty ? text : spacer + text)
-                .font(.wizard(WZ.FontSize.sm))
-                .multilineTextAlignment(.leading)
-                .accessibilityLabel(text)
-            if !users.isEmpty {
-                HStack(spacing: -Self.overlap) {
-                    ForEach(users, id: \.id) { user in
-                        AvatarView(name: user.name, url: user.url, id: user.id, size: size)
-                            .overlay(Circle().stroke(theme.bgPrimary, lineWidth: WZ.BorderWidth.thin))
-                            .onTapGesture { openProfile?(user.id) }
-                            .allowsHitTesting(openProfile != nil)
+        (users.isEmpty ? text : spacer + text)
+            .font(.wizard(WZ.FontSize.sm))
+            .accessibilityLabel(text)
+            .overlayPreferenceValue(Text.LayoutKey.self) { layouts in
+                if !users.isEmpty {
+                    GeometryReader { geometry in
+                        if let layout = layouts.first, let line = layout.layout.first {
+                            let origin = geometry[layout.origin]
+                            let start = origin.x + line.typographicBounds.rect.minX
+                            let end = origin.x + line.typographicBounds.rect.maxX
+                            avatars
+                                .padding(.leading, max(0, direction == .rightToLeft ? geometry.size.width - end : start))
+                                .offset(y: origin.y + line.origin.y + drop - size)
+                        }
                     }
                 }
-                .alignmentGuide(.firstTextBaseline) { $0.height - drop }
-                .accessibilityHidden(true)
+            }
+    }
+
+    private var avatars: some View {
+        HStack(spacing: -Self.overlap) {
+            ForEach(users, id: \.id) { user in
+                AvatarView(name: user.name, url: user.url, id: user.id, size: size)
+                    .overlay(Circle().stroke(theme.bgPrimary, lineWidth: WZ.BorderWidth.thin))
+                    .onTapGesture { openProfile?(user.id) }
+                    .allowsHitTesting(openProfile != nil)
             }
         }
+        .accessibilityHidden(true)
     }
 }
 
@@ -1322,10 +1354,8 @@ private struct PredecessorNotice: View {
                 open()
                 return .handled
             })
-            .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.leading, InlineAvatarText.leadingInset)
-        .padding(.trailing, WZ.Space.space6)
-        .padding(.top, WZ.Space.space6)
+            .systemRow()
+            .padding(.top, WZ.Space.space6)
     }
 }
 
@@ -1397,9 +1427,7 @@ private struct TimelineRow: View {
                     actions.openProfile(userId)
                     return .handled
                 })
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.leading, InlineAvatarText.leadingInset)
-                .padding(.trailing, WZ.Space.space6)
+                .systemRow()
                 .padding(.vertical, WZ.Space.space1)
                 .contentShape(Rectangle())
                 .onLongPressGesture(minimumDuration: 0.35) {
@@ -1407,9 +1435,7 @@ private struct TimelineRow: View {
                 }
         case .call(let call):
             CallTile(call: call, roomId: actions.roomId, openProfile: actions.openProfile)
-                .frame(maxWidth: .infinity)
-                .padding(.leading, InlineAvatarText.leadingInset)
-                .padding(.trailing, WZ.Space.space6)
+                .systemRow()
                 .padding(.vertical, WZ.Space.space1)
         default:
             MessageRow(entry: entry, actions: actions, isPrivateRoom: isPrivateRoom)

@@ -27,6 +27,9 @@ export const timelineBody = style({
   padding: `8px 0 ${TYPING_INDICATOR_BAND_HEIGHT}px`,
 });
 
+// On the timeline body in Classic: what the app reports sits in the middle, what people send doesn't
+export const centeredSystemRows = style({});
+
 export const timelineIntro = style({
   display: 'flex',
   flexDirection: 'column',
@@ -108,6 +111,9 @@ export const predecessorNotice = style({
   color: vars.color.textMuted,
   flexShrink: 0,
   borderBottom: `1px solid ${vars.color.border}`,
+  selectors: {
+    [`${centeredSystemRows} &`]: { justifyContent: 'center', paddingInline: '16px' },
+  },
 });
 
 export const predecessorNoticeBtn = style({
@@ -1634,6 +1640,9 @@ export const systemMsgRow = style({
   lineHeight: 1.5,
   userSelect: 'none',
   wordBreak: 'break-word',
+  selectors: {
+    [`${centeredSystemRows} &`]: { paddingInline: `16px ${rowPadEnd}`, textAlign: 'center' },
+  },
 });
 
 export const systemMsgIcon = style({
@@ -1688,12 +1697,22 @@ export const memberSummaryRow = style({
   fontStyle: 'italic',
   lineHeight: 1.5,
   userSelect: 'none',
+  selectors: {
+    [`${centeredSystemRows} &`]: {
+      paddingInline: `16px ${rowPadEnd}`,
+      justifyContent: 'center',
+      textAlign: 'center',
+    },
+  },
 });
 
 export const memberSummaryContent = style({
   flex: 1,
   minWidth: 0,
   wordBreak: 'break-word',
+  selectors: {
+    [`${centeredSystemRows} &`]: { flexGrow: 0, flexBasis: 'auto' },
+  },
 });
 
 export const memberSummaryRowClickable = style([memberSummaryRow, { cursor: 'pointer' }]);
@@ -1733,6 +1752,7 @@ export const memberSummaryToggle = style({
   whiteSpace: 'nowrap',
   cursor: 'pointer',
   selectors: {
+    [`${centeredSystemRows} &`]: { marginInlineStart: 0 },
     '&:hover': {
       textDecoration: 'underline',
     },
@@ -1755,6 +1775,13 @@ export const callLine = style({
   fontStyle: 'italic',
   lineHeight: 1.5,
   userSelect: 'none',
+  selectors: {
+    [`${centeredSystemRows} &`]: {
+      paddingInline: `16px ${rowPadEnd}`,
+      justifyContent: 'center',
+      textAlign: 'center',
+    },
+  },
 });
 
 export const callLineIcon = style({
@@ -1776,7 +1803,11 @@ export const callLineTime = style({
   whiteSpace: 'nowrap',
   opacity: 0,
   transition: `opacity ${fast}`,
-  selectors: { [`${callLine}:hover &`]: { opacity: 1 } },
+  selectors: {
+    [`${callLine}:hover &`]: { opacity: 1 },
+    // Takes no space (the margin undoes the row's gap), or the line would sit off-centre
+    [`${centeredSystemRows} &`]: { width: 0, marginInlineEnd: '-6px' },
+  },
 });
 
 export const callLineJoin = style({

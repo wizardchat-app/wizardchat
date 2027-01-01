@@ -1351,9 +1351,10 @@ private fun TimelineStart(room: RoomSummary, predecessorRoom: String?, onOpenRoo
                         append(tr("timeline.viewOldRoom"))
                     }
                 },
-                Modifier.fillMaxWidth().padding(start = timelineTextStart(), end = WZ.Space.space4, top = WZ.Space.space4),
+                Modifier.fillMaxWidth().padding(start = systemRowStart(), end = WZ.Space.space4, top = WZ.Space.space4),
                 style = wizardFont(WZ.FontSize.sm),
                 color = theme.textMuted,
+                textAlign = if (centersSystemRows()) TextAlign.Center else null,
             )
         }
         Column(
@@ -1415,7 +1416,7 @@ private fun TimelineRow(entry: ChatEntry, actions: MessageActions, isPrivateRoom
                         Modifier
                     },
                 )
-                .padding(start = timelineTextStart(), end = WZ.Space.space6, top = WZ.Space.space1, bottom = WZ.Space.space1),
+                .padding(start = systemRowStart(), end = WZ.Space.space6, top = WZ.Space.space1, bottom = WZ.Space.space1),
             onAvatarClick = actions.openProfile,
         )
         is ChatEntry.Kind.Call -> CallRow(kind.call, actions.roomId, joinCall, actions.openProfile)
@@ -1477,16 +1478,18 @@ private fun CallRow(call: CallHistoryView, roomId: String, joinCall: (() -> Unit
         }
     }
     val iconSize = with(LocalDensity.current) { WZ.SizeIcon.sm.toSp() }
+    val centered = centersSystemRows()
     Row(
-        Modifier.fillMaxWidth().padding(start = timelineTextStart(), end = WZ.Space.space6, top = WZ.Space.space1, bottom = WZ.Space.space1),
-        horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3),
+        Modifier.fillMaxWidth().padding(start = systemRowStart(), end = WZ.Space.space6, top = WZ.Space.space1, bottom = WZ.Space.space1),
+        horizontalArrangement = Arrangement.spacedBy(WZ.Space.space3, if (centered) Alignment.CenterHorizontally else Alignment.Start),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text,
-            Modifier.weight(1f),
+            Modifier.weight(1f, fill = !centered),
             style = wizardFont(WZ.FontSize.sm),
             color = theme.textMuted,
+            textAlign = if (centered) TextAlign.Center else null,
             inlineContent = mapOf(
                 "icon" to InlineTextContent(Placeholder(iconSize, iconSize, PlaceholderVerticalAlign.TextCenter)) {
                     PhIcon(

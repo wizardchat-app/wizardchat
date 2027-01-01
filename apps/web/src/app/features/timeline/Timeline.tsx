@@ -1292,7 +1292,14 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
               </div>
 
               <div ref={scrollRef} className={css.timelineContainer}>
-                <div ref={bodyRef} className={css.timelineBody}>
+                <div
+                  ref={bodyRef}
+                  className={
+                    layout === 'classic'
+                      ? `${css.timelineBody} ${css.centeredSystemRows}`
+                      : css.timelineBody
+                  }
+                >
                   {!isSearching && !canPaginateBack && rangeAtStart && getItems().length > 0 && (
                     <div className={css.timelineIntro}>
                       {predecessorRoomId && (

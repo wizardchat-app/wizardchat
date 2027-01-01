@@ -9,6 +9,7 @@ struct CallTile: View {
 
     @EnvironmentObject private var calls: CallManager
     @EnvironmentObject private var session: MatrixSession
+    @EnvironmentObject private var prefs: AppPreferences
     @Environment(\.theme) private var theme
     @State private var starterName: String?
 
@@ -81,7 +82,7 @@ struct CallTile: View {
                     openProfile(call.startedBy)
                     return .handled
                 })
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: prefs.centersSystemRows ? nil : .infinity, alignment: .leading)
             if canJoin {
                 Button(String(localized: "common.join"), action: join)
                     .font(.wizard(WZ.FontSize.sm, .semibold))
