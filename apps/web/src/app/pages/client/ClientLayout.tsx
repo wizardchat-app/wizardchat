@@ -36,7 +36,11 @@ import { useSyncReady } from '@/app/hooks/useSync';
 import { useMatrixToLinks } from '@/app/hooks/useMatrixToLinks';
 import { useSettingsSync } from '@/app/hooks/useSettingsSync';
 import { useVerification } from '@/app/hooks/useVerification';
-import { isEditableTarget, isModOnly } from '@/app/features/keyboardShortcuts/keyEvents';
+import {
+  isEditableTarget,
+  isModOnly,
+  shortcutKey,
+} from '@/app/features/keyboardShortcuts/keyEvents';
 import { useGlobalKeysPermissionWatch, useVoiceKeybinds } from '@/app/hooks/useKeybinds';
 import { IS_MAC } from '@/app/util/platform';
 import { getMatrixClientOrNull } from '@/client/initMatrix';
@@ -238,7 +242,7 @@ export function ClientLayout() {
   const openGlobalSearch = useSetAtom(globalSearchOpenAtom);
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && shortcutKey(e) === 'k') {
         e.preventDefault();
         openGlobalSearch(true);
       }
@@ -280,7 +284,7 @@ export function ClientLayout() {
   const setSettingsPage = useSetAtom(settingsPageAtom);
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === '/') {
+      if ((e.ctrlKey || e.metaKey) && shortcutKey(e) === '/') {
         e.preventDefault();
         setSettingsPage('keybinds');
         openSettings(true);
@@ -295,7 +299,7 @@ export function ClientLayout() {
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (e.defaultPrevented || !isModOnly(e) || e.altKey) return;
-      const key = e.key.toLowerCase();
+      const key = shortcutKey(e);
       if (key === 'i' && !e.shiftKey && !isEditableTarget(e)) {
         e.preventDefault();
         setInboxOpen((open) => !open);

@@ -34,7 +34,7 @@ import { useCanSendState } from '@/app/hooks/useCanSendState';
 import { useRoom, useRoomDetails } from '@/app/data';
 import { FormattedTopic } from '@/app/features/room/roomsettings/TopicEditor';
 import { isDmRoom, isForumRoom, isVoiceRoom } from '@/util/matrix';
-import { isModOnly } from '@/app/features/keyboardShortcuts/keyEvents';
+import { isModOnly, shortcutKey } from '@/app/features/keyboardShortcuts/keyEvents';
 import { PinnedMessagesPopover } from './PinnedMessagesPopover';
 import { RoomPanelButtons } from './RoomPanelButtons';
 import { JumpToDateDialog } from './JumpToDateDialog';
@@ -72,7 +72,7 @@ export function RoomHeader({
     if (!onJumpToEvent) return;
     const handler = (e: KeyboardEvent) => {
       if (e.defaultPrevented || !isModOnly(e) || e.altKey || e.shiftKey) return;
-      if (e.key.toLowerCase() !== 'p') return;
+      if (shortcutKey(e) !== 'p') return;
       e.preventDefault();
       setShowPinned((v) => !v);
       setShowTopic(false);

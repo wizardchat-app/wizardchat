@@ -2,6 +2,7 @@ import type { KeyboardEvent } from 'react';
 import { Editor, Transforms, Element } from 'slate';
 import { ReactEditor } from 'slate-react';
 import type { CustomEditor, CustomElement, HeadingLevel, ListType } from './types';
+import { shortcutKey } from '@/app/features/keyboardShortcuts/keyEvents';
 import { IS_MAC } from '@/app/util/platform';
 
 export function isMod(e: KeyboardEvent): boolean {
@@ -47,7 +48,7 @@ function moveToDocumentEdge(editor: CustomEditor, e: KeyboardEvent, start: boole
 }
 
 export function handleEditorKeyDown(e: KeyboardEvent, editor: CustomEditor): boolean {
-  if (isMod(e) && e.key.toLowerCase() === 'a') {
+  if (isMod(e) && shortcutKey(e) === 'a') {
     e.preventDefault();
     Transforms.select(editor, []);
     return true;
@@ -107,24 +108,20 @@ export function handleEditorKeyDown(e: KeyboardEvent, editor: CustomEditor): boo
 
   if (!isMod(e)) return false;
 
-  switch (e.key) {
+  switch (shortcutKey(e)) {
     case 'b':
-    case 'B':
       toggleMark(editor, 'bold');
       return true;
     case 'i':
-    case 'I':
       toggleMark(editor, 'italic');
       return true;
     case 's':
-    case 'S':
       if (e.shiftKey) {
         toggleMark(editor, 'strikethrough');
         return true;
       }
       return false;
     case 'e':
-    case 'E':
       toggleMark(editor, 'code');
       return true;
     default:

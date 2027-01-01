@@ -24,6 +24,7 @@ import { useFileDrop } from './useFileDrop';
 import { formatUserId, isDmRoom } from '@/util/matrix';
 import { scrollToBottom } from '@/util/dom';
 import { useRoom, useRoomSettings, useTimeline as useLiveTimeline } from '@/app/data';
+import { shortcutKey } from '@/app/features/keyboardShortcuts/keyEvents';
 import { useCanSendMessage } from '@/app/hooks/useCanSendState';
 import {
   messageLayoutAtom,
@@ -889,7 +890,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === 'f') {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && shortcutKey(e) === 'f') {
         e.preventDefault();
         setGlobalSearchOpen(false);
         setRoomSearch((prev) => ({
