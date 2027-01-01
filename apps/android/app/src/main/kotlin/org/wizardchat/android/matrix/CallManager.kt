@@ -601,7 +601,9 @@ class CallManager {
             is CallEvent.Members -> membersChanged(event.members)
             is CallEvent.Key -> {
                 val data = runCatching { Base64.decode(event.key, Base64.DEFAULT) }.getOrNull() ?: return
-                keyProvider?.setRawKey(event.identity, event.index.toInt(), data)
+                for (identity in listOf(event.identity, event.sfu_identity)) {
+                    keyProvider?.setRawKey(identity, event.index.toInt(), data)
+                }
             }
             is CallEvent.Declined -> if (ring == RingState.ringing) endRinging(RingState.declined)
             CallEvent.Unanswered -> if (ring == RingState.ringing) endRinging(RingState.unanswered)
@@ -762,7 +764,7 @@ class CallManager {
     private fun sendData(message: JsonObject, topic: String) {
         val publisher = publisher ?: return
         // LiveKit loses the sender of encrypted data, so messages name it themselves
-        val sender = publisher.localParticipant.identity?.value
+        val sender = session?.identity
         val stamped = if (sender == null) message else JsonObject(message + (SENDER_KEY to JsonPrimitive(sender)))
         val data = stamped.toString().encodeToByteArray()
         scope.launch {
@@ -1036,6 +1038,8 @@ class CallManager {
         requestedSubscriptions.keys.retainAll(seen)
     }
 
+    private fun identityOf(sfuIdentity: String) = members.firstOrNull { it.sfuIdentity == sfuIdentity }?.identity ?: sfuIdentity
+
     private fun namedSender(data: ByteArray): String? {
         val message = runCatching { Json.parseToJsonElement(data.decodeToString()).jsonObject }.getOrNull() ?: return null
         val sender = message[SENDER_KEY]?.jsonPrimitive?.contentOrNull ?: return null
@@ -1044,7 +1048,7 @@ class CallManager {
 
     private fun receiveStreamWatch(data: ByteArray, from: String) {
         val message = runCatching { Json.parseToJsonElement(data.decodeToString()).jsonObject }.getOrNull() ?: return
-        val own = publisher?.localParticipant?.identity?.value
+        val own = session?.identity
         if (from.isEmpty() || own == null || message["owner"]?.jsonPrimitive?.contentOrNull != own) return
         if (message["watching"]?.jsonPrimitive?.booleanOrNull == true) streamWatchers.add(from) else streamWatchers.remove(from)
         refresh()
@@ -1057,7 +1061,11 @@ class CallManager {
         }
         val remotes = mutableMapOf<String, Pair<RemoteParticipant, LiveKitRoom>>()
         for (connection in connections.values.toSet()) {
-            for ((identity, participant) in connection.remoteParticipants) remotes[identity.value] = participant to connection
+            for ((sfuIdentity, participant) in connection.remoteParticipants) {
+                val identity = identityOf(sfuIdentity.value)
+                // Someone publishing on another SFU only listens on this one
+                if (identity !in remotes || participant.trackPublications.isNotEmpty()) remotes[identity] = participant to connection
+            }
         }
         val publisher = publisher
         val local = publisher?.localParticipant
@@ -1150,7 +1158,7 @@ class CallManager {
                 // LiveKit loses the sender of decrypted data, but only a call member's key decrypts it,
                 // so the sender the message names is taken if it's in the call
                 val encrypted = (event.encryptionType as Any).toString() != "NONE"
-                val from = event.participant?.identity?.value ?: (if (encrypted) namedSender(event.data) else null) ?: ""
+                val from = event.participant?.identity?.value?.let(::identityOf) ?: (if (encrypted) namedSender(event.data) else null) ?: ""
                 if (event.topic == Soundboard.TOPIC && (event.participant != null || encrypted)) {
                     receiveSound(event.data, from, (event.encryptionType as Any).toString())
                 }

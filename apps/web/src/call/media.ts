@@ -287,6 +287,7 @@ export class CallMedia {
   private session: CallSession | null = null;
   private run: Subscription | null = null;
   private members: CallMember[] = [];
+  private sfuIdentities = new Map<string, string>();
   private connections = new Map<string, Connection>();
   private pending = new Set<string>();
   /** Services whose SFU room is the one we publish to */
@@ -303,7 +304,7 @@ export class CallMedia {
   private encryptionLogTimer?: ReturnType<typeof setTimeout>;
   private joinStartedAt = Date.now();
   onNotice?: (kind: 'microphone' | 'camera', message: string) => void;
-  private audio = new Map<RemoteTrack, { elements: HTMLMediaElement[]; identity: string }>();
+  private audio = new Map<RemoteTrack, { elements: HTMLMediaElement[]; sfuIdentity: string }>();
   private audioContainer?: HTMLDivElement;
   private userVolumes = new Map<string, number>();
   private streamVolumes = new Map<string, number>();
@@ -802,7 +803,7 @@ export class CallMedia {
 
   private onStreamWatch(payload: unknown, from: string) {
     const msg = payload as { owner?: unknown; watching?: unknown } | null;
-    if (!msg || msg.owner !== this.localParticipant?.identity) return;
+    if (!msg || msg.owner !== this.session?.identity()) return;
     if (msg.watching === true) this.streamWatchers.add(from);
     else this.streamWatchers.delete(from);
     this.scheduleUpdate();
@@ -816,7 +817,7 @@ export class CallMedia {
 
   async playSound(url: string, shortcode: string, emoji?: string | null) {
     if (!(await isSoundboardEnabled(this.client, this.roomId))) return;
-    const identity = this.localParticipant?.identity;
+    const identity = this.session?.identity();
     this.hearSound(url, shortcode, emoji ?? undefined, this.client.userId() ?? '', identity);
     await this.sendData(SOUNDBOARD_TOPIC, {
       url,
@@ -860,7 +861,7 @@ export class CallMedia {
 
   async sendData(topic: string, payload: unknown) {
     // LiveKit on Android and iOS loses the sender of encrypted data, so messages name it themselves
-    const sender = this.localParticipant?.identity;
+    const sender = this.session?.identity();
     const stamped =
       sender && payload && typeof payload === 'object' && !Array.isArray(payload)
         ? { ...payload, sender }
@@ -880,6 +881,11 @@ export class CallMedia {
     switch (event.type) {
       case 'members': {
         this.members = event.members;
+        for (const { sfuIdentity, identity } of event.members) {
+          if (this.sfuIdentities.has(sfuIdentity)) continue;
+          this.sfuIdentities.set(sfuIdentity, identity);
+          this.resubscribe(identity);
+        }
         const membership = new Map(event.members.map((m) => [m.identity, m.membershipEventId]));
         for (const [identity, raisedOn] of this.hands) {
           if (membership.get(identity) !== raisedOn) this.hands.delete(identity);
@@ -896,12 +902,14 @@ export class CallMedia {
         break;
       }
       case 'key': {
-        const known = this.keys.get(event.identity) ?? { latest: event.index, byIndex: new Map() };
-        known.latest = event.index;
-        known.byIndex.set(event.index, event.key);
-        this.keys.set(event.identity, known);
-        for (const connection of this.connections.values())
-          void connection.keyProvider?.setKey(event.identity, event.index, event.key);
+        for (const identity of [event.identity, event.sfu_identity]) {
+          const known = this.keys.get(identity) ?? { latest: event.index, byIndex: new Map() };
+          known.latest = event.index;
+          known.byIndex.set(event.index, event.key);
+          this.keys.set(identity, known);
+          for (const connection of this.connections.values())
+            void connection.keyProvider?.setKey(identity, event.index, event.key);
+        }
         break;
       }
       case 'status':
@@ -1006,10 +1014,21 @@ export class CallMedia {
     return connection;
   }
 
+  private identityOf(participant: { identity: string }) {
+    return this.sfuIdentities.get(participant.identity) ?? participant.identity;
+  }
+
+  /** A call member can be on several SFUs */
+  private remotesOf(identity: string) {
+    return [...this.connections.values()].flatMap(({ room }) =>
+      [...room.remoteParticipants.values()].filter((p) => this.identityOf(p) === identity)
+    );
+  }
+
   private async newKeyProvider() {
     const provider = new MatrixKeyProvider();
-    provider.onKey = (identity) => {
-      if (this.keyIssues.delete(identity)) this.scheduleUpdate();
+    provider.onKey = (sfuIdentity) => {
+      if (this.keyIssues.delete(this.identityOf({ identity: sfuIdentity }))) this.scheduleUpdate();
     };
     for (const [identity, { latest, byIndex }] of this.keys) {
       for (const [index, key] of byIndex)
@@ -1047,12 +1066,12 @@ export class CallMedia {
     const update = () => this.scheduleUpdate();
     room
       .on(RoomEvent.ParticipantConnected, (participant) => {
-        this.joinedAfterUs.set(participant.identity, Date.now());
+        this.joinedAfterUs.set(this.identityOf(participant), Date.now());
         update();
       })
       .on(RoomEvent.ParticipantDisconnected, (participant) => {
-        this.joinedAfterUs.delete(participant.identity);
-        this.streamWatchers.delete(participant.identity);
+        this.joinedAfterUs.delete(this.identityOf(participant));
+        this.streamWatchers.delete(this.identityOf(participant));
         update();
       })
       .on(RoomEvent.TrackPublished, (publication, participant) => {
@@ -1065,7 +1084,7 @@ export class CallMedia {
           publication.source === Track.Source.ScreenShare &&
           room.remoteParticipants.has(participant.identity)
         )
-          this.watchedScreens.delete(participant.identity);
+          this.watchedScreens.delete(this.identityOf(participant));
         update();
       })
       .on(RoomEvent.TrackMuted, update)
@@ -1078,7 +1097,7 @@ export class CallMedia {
       .on(RoomEvent.ActiveSpeakersChanged, update)
       .on(RoomEvent.EncryptionError, (error: Error, participant?: Participant) => {
         const reason = /^(InvalidKey|MissingKey|InternalError):/.exec(error.message)?.[1];
-        const identity = participant?.identity;
+        const identity = participant && this.identityOf(participant);
         this.countEncryptionError(`${identity ?? '?'} ${reason ?? error.message}`);
         if (identity && (reason === 'MissingKey' || reason === 'InvalidKey')) {
           if (!this.keyIssues.has(identity)) {
@@ -1113,13 +1132,13 @@ export class CallMedia {
                   play.url,
                   play.shortcode,
                   play.emoji,
-                  this.userOf(participant.identity),
-                  participant.identity
+                  this.userOf(this.identityOf(participant)),
+                  this.identityOf(participant)
                 );
             });
           return;
         }
-        const from = participant?.identity ?? identity;
+        const from = participant ? this.identityOf(participant) : identity;
         if (!topic || !from) return;
         let payload: unknown;
         try {
@@ -1201,7 +1220,7 @@ export class CallMedia {
   };
 
   private applySubscription(publication: RemoteTrackPublication, participant: RemoteParticipant) {
-    const identity = participant.identity;
+    const identity = this.identityOf(participant);
     if (
       publication.source === Track.Source.ScreenShare ||
       publication.source === Track.Source.ScreenShareAudio
@@ -1227,11 +1246,9 @@ export class CallMedia {
   }
 
   private async decodedMedia(identity: string): Promise<number | undefined> {
-    const tracks = [...this.connections.values()].flatMap((connection) => {
-      const participant = connection.room.remoteParticipants.get(identity);
-      if (!participant) return [];
-      return [...participant.trackPublications.values()].flatMap((p) => (p.track ? [p.track] : []));
-    });
+    const tracks = this.remotesOf(identity).flatMap((participant) =>
+      [...participant.trackPublications.values()].flatMap((p) => (p.track ? [p.track] : []))
+    );
     if (!tracks.length) return undefined;
     let total = 0;
     for (const track of tracks) {
@@ -1254,16 +1271,13 @@ export class CallMedia {
   }
 
   private resubscribe(identity: string) {
-    for (const connection of this.connections.values()) {
-      const participant = connection.room.remoteParticipants.get(identity);
-      if (!participant) continue;
+    for (const participant of this.remotesOf(identity))
       for (const publication of participant.trackPublications.values())
         this.applySubscription(publication, participant);
-    }
     this.scheduleUpdate();
   }
 
-  private playAudio(track: RemoteTrack, identity: string) {
+  private playAudio(track: RemoteTrack, sfuIdentity: string) {
     if (!this.audioContainer) {
       this.audioContainer = document.createElement('div');
       this.audioContainer.hidden = true;
@@ -1271,7 +1285,7 @@ export class CallMedia {
     }
     const element = track.attach();
     this.audioContainer.appendChild(element);
-    const entry = this.audio.get(track) ?? { elements: [], identity };
+    const entry = this.audio.get(track) ?? { elements: [], sfuIdentity };
     entry.elements.push(element);
     this.audio.set(track, entry);
     this.applyAudio();
@@ -1292,8 +1306,8 @@ export class CallMedia {
   }
 
   private applyAudio() {
-    for (const [track, { elements, identity }] of this.audio) {
-      const userId = this.userOf(identity);
+    for (const [track, { elements, sfuIdentity }] of this.audio) {
+      const userId = this.userOf(this.identityOf({ identity: sfuIdentity }));
       const isScreen = track.source === Track.Source.ScreenShareAudio;
       const muted = this.deafened || (!isScreen && this.mutedUsers.has(userId));
       for (const element of elements) {
@@ -1384,12 +1398,16 @@ export class CallMedia {
   private readParticipants(): CallParticipant[] {
     const livekit = new Map<string, Participant>();
     for (const connection of this.connections.values()) {
-      for (const participant of connection.room.remoteParticipants.values())
-        livekit.set(participant.identity, participant);
-      if (connection.publisher) {
-        const local = connection.room.localParticipant;
-        livekit.set(local.identity, local);
+      for (const participant of connection.room.remoteParticipants.values()) {
+        const identity = this.identityOf(participant);
+        // Someone publishing on another SFU only listens on this one
+        if (!livekit.has(identity) || participant.trackPublications.size)
+          livekit.set(identity, participant);
       }
+    }
+    const own = this.session?.identity();
+    if (own && this.localParticipant) {
+      livekit.set(own, this.localParticipant);
     }
     const seen = new Set<string>();
     const result: CallParticipant[] = [];
@@ -1408,7 +1426,8 @@ export class CallMedia {
       members.push({
         userId: identity.slice(0, split),
         deviceId: identity.slice(split + 1),
-        identity: local.identity,
+        identity,
+        sfuIdentity: local.identity,
         serviceUrl: null,
         intent: null,
         joinedAt: this.joinStartedAt,

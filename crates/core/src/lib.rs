@@ -34,6 +34,7 @@ mod key_upload;
 mod link_label;
 mod link_previews;
 mod live_timeline;
+mod livekit_api;
 pub mod logging;
 mod media_downloads;
 #[cfg(not(target_arch = "wasm32"))]

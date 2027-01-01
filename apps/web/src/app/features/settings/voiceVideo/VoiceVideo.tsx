@@ -293,7 +293,8 @@ function CallServer() {
       : override
         ? 'matrixOrg'
         : 'homeserver';
-  const value = draft ?? override ?? homeserver ?? '';
+  const suggested = homeserver && validCallServer(homeserver) ? homeserver : '';
+  const value = draft ?? override ?? suggested;
   const trimmed = value.trim().replace(/\/+$/, '');
   const valid = validCallServer(trimmed);
   const label = t('settings.voiceVideo.callServer.title');

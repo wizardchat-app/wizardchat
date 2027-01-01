@@ -124,6 +124,8 @@ sealed interface CallEvent {
     @Serializable
     data class Key(
         val identity: String,
+        /** The SFU may know the participant by this instead: set the key for both */
+        val sfu_identity: String,
         val index: Long,
         /** Base64 */
         val key: String,
@@ -206,9 +208,11 @@ data class CallHistoryView(
 data class CallMember(
     val userId: String,
     val deviceId: String,
-    /** How the SFU and the media keys know this device: `@user:server:DEVICE` */
+    /** Identifies this device in the call, and usually on the SFU: `@user:server:DEVICE` */
     val identity: String,
-    /** The LiveKit service this device publishes to */
+    /** The SFU may know this device by this instead */
+    val sfuIdentity: String,
+    /** The LiveKit service or SFU this device publishes to, for `sfuConfig` */
     val serviceUrl: String? = null,
     /** `audio` or `video` */
     val intent: String? = null,

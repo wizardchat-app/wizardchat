@@ -311,16 +311,18 @@ struct CallServerSection: View {
         return override == nil ? .homeserver : .matrixOrg
     }
 
-    private var value: String { draft ?? override ?? homeserver ?? "" }
+    private var value: String { draft ?? override ?? homeserver.flatMap { isValid($0) ? $0 : nil } ?? "" }
     private var trimmed: String {
         var url = value.trimmingCharacters(in: .whitespaces)
         while url.hasSuffix("/") { url.removeLast() }
         return url
     }
 
-    private var valid: Bool {
-        guard !trimmed.isEmpty else { return true }
-        guard let url = URL(string: trimmed), let scheme = url.scheme, url.host() != nil else { return false }
+    private var valid: Bool { isValid(trimmed) }
+
+    private func isValid(_ address: String) -> Bool {
+        guard !address.isEmpty else { return true }
+        guard let url = URL(string: address), let scheme = url.scheme, url.host() != nil else { return false }
         return scheme == "https" || scheme == "http"
     }
 

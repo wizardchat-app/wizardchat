@@ -217,7 +217,7 @@ internal fun CallServerSection() {
         override != null -> CallServerChoice.matrixOrg
         else -> CallServerChoice.homeserver
     }
-    val value = draft ?: override ?: homeserver ?: ""
+    val value = draft ?: override ?: homeserver?.takeIf(::validCallServer) ?: ""
     val trimmed = value.trim().trimEnd('/')
     val valid = validCallServer(trimmed)
 

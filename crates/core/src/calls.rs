@@ -10,7 +10,7 @@ use std::{
 };
 
 use base64::{
-    engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD},
+    engine::general_purpose::{STANDARD, STANDARD_NO_PAD, URL_SAFE_NO_PAD},
     Engine,
 };
 use futures_util::{
@@ -47,11 +47,13 @@ use matrix_sdk::{
 use matrix_sdk_crypto::CollectStrategy;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
 
-use crate::{rooms::parse_room_id, Error, Result, WizardClient};
+use crate::{livekit_api, rooms::parse_room_id, Error, Result, WizardClient};
 
 pub(crate) const CALL_MEMBER_EVENT: &str = "org.matrix.msc3401.call.member";
 pub(crate) const VOICE_ROOM_TYPE: &str = "org.matrix.msc3417.call";
+const CALL_SLOT: &str = "m.call#ROOM";
 const KEYS_EVENT: &str = "io.element.call.encryption_keys";
 const NOTIFICATION_EVENT: &str = "org.matrix.msc4075.rtc.notification";
 const NOTIFICATION_EVENT_STABLE: &str = "m.rtc.notification";
@@ -98,9 +100,11 @@ const KEY_USE_DELAY_MS: u64 = 1_000;
 pub struct CallMember {
     pub user_id: String,
     pub device_id: String,
-    /// How the SFU and the media keys know this device: `@user:server:DEVICE`
+    /// Identifies this device in the call, and usually on the SFU: `@user:server:DEVICE`
     pub identity: String,
-    /// The LiveKit service this device publishes to
+    /// The SFU may know this device by this instead
+    pub sfu_identity: String,
+    /// The LiveKit service or SFU this device publishes to, for `sfuConfig`
     pub service_url: Option<String>,
     /// `audio` or `video`
     pub intent: Option<String>,
@@ -137,6 +141,8 @@ pub enum CallEvent {
     /// A media key for a participant (the own one too); keep every index
     Key {
         identity: String,
+        /// The SFU may know the participant by this instead: set the key for both
+        sfu_identity: String,
         index: u32,
         /// Base64
         key: String,
@@ -360,13 +366,120 @@ fn normalize_url(url: &str) -> String {
     url.trim().trim_end_matches('/').to_owned()
 }
 
-fn livekit_from(list: Option<&Value>) -> Option<String> {
-    list?.as_array()?.iter().find_map(|t| {
-        if t.get("type")?.as_str()? != "livekit" {
-            return None;
+/// Where to get a token for an SFU. Its text form is what the apps know as the service URL.
+#[derive(Clone, Debug, PartialEq)]
+enum CallServer {
+    Service(String),
+    /// An SFU the homeserver gives tokens for (MSC4195); `server` is its homeserver unless it's ours
+    Sfu {
+        url: String,
+        server: Option<String>,
+    },
+}
+
+impl CallServer {
+    fn parse(text: &str) -> Self {
+        let text = text.trim();
+        if !text.starts_with("wss://") && !text.starts_with("ws://") {
+            return Self::Service(normalize_url(text));
         }
-        t.get("livekit_service_url")?.as_str().map(normalize_url)
-    })
+        let (url, server) = match text.split_once('#') {
+            Some((url, server)) => (url, Some(server.to_owned())),
+            None => (text, None),
+        };
+        Self::Sfu {
+            url: url.to_owned(),
+            server,
+        }
+    }
+
+    /// The first LiveKit transport of a list published by someone on `server`. One with a service is
+    /// used through it, since apps that don't know the newer way only find us there.
+    fn find<'a>(
+        transports: impl Iterator<Item = &'a Value> + Clone,
+        server: Option<&str>,
+    ) -> Option<Self> {
+        let livekit = transports.filter(|t| {
+            matches!(
+                t.get("type").and_then(Value::as_str),
+                Some("livekit" | "m.livekit")
+            )
+        });
+        let text = |t: &Value, key: &str| t.get(key)?.as_str().map(ToOwned::to_owned);
+        livekit
+            .clone()
+            .find_map(|t| {
+                Some(Self::Service(normalize_url(&text(
+                    t,
+                    "livekit_service_url",
+                )?)))
+            })
+            .or_else(|| {
+                livekit.clone().find_map(|t| {
+                    Some(Self::Sfu {
+                        url: text(t, "url")?,
+                        server: text(t, "server_name").or_else(|| server.map(ToOwned::to_owned)),
+                    })
+                })
+            })
+    }
+
+    /// Without naming our own homeserver, so everyone on it shares a connection
+    fn relative_to(self, own_server: &str) -> Self {
+        match self {
+            Self::Sfu { url, server } => Self::Sfu {
+                url,
+                server: server.filter(|s| s != own_server),
+            },
+            service => service,
+        }
+    }
+
+    fn transport(&self, room_id: &str) -> Value {
+        match self {
+            Self::Service(url) => json!({
+                "type": "livekit",
+                "livekit_service_url": url,
+                "livekit_alias": room_id,
+            }),
+            // `livekit`, as other apps can't read a membership with an `m.livekit` transport
+            Self::Sfu { url, server } => {
+                let mut transport =
+                    json!({ "type": "livekit", "url": url, "livekit_alias": room_id });
+                if let Some(server) = server {
+                    transport["server_name"] = json!(server);
+                }
+                transport
+            }
+        }
+    }
+}
+
+impl std::fmt::Display for CallServer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Service(url) | Self::Sfu { url, server: None } => f.write_str(url),
+            Self::Sfu {
+                url,
+                server: Some(server),
+            } => write!(f, "{url}#{server}"),
+        }
+    }
+}
+
+fn server_of(user_id: &str) -> &str {
+    user_id.split_once(':').map_or("", |(_, server)| server)
+}
+
+/// How an SFU knows a device whose token came from a homeserver (MSC4195)
+fn sfu_identity(user_id: &str, device_id: &str) -> String {
+    let member = json!([user_id, format!("{user_id}:{device_id}")]);
+    STANDARD_NO_PAD.encode(Sha256::digest(member.to_string()))
+}
+
+fn call_server_in(well_known: &Value) -> Option<CallServer> {
+    let foci = well_known.get(RTC_FOCI_WELL_KNOWN_KEY)?.as_array()?;
+    CallServer::find(foci.iter(), None)
 }
 
 /// Client well-knowns per account, kept for the session
@@ -403,13 +516,10 @@ fn parse_member(event: &Value, own: (&str, &str), now: u64) -> Option<CallMember
     let service_url = content
         .get("foci_preferred")
         .and_then(Value::as_array)
-        .and_then(|foci| {
-            foci.iter()
-                .find(|f| f.get("type").and_then(Value::as_str) == Some("livekit"))
-        })
-        .and_then(|f| f.get("livekit_service_url")?.as_str())
-        .map(normalize_url);
+        .and_then(|foci| CallServer::find(foci.iter(), Some(server_of(&user_id))))
+        .map(|server| server.relative_to(server_of(own.0)).to_string());
     Some(CallMember {
+        sfu_identity: sfu_identity(&user_id, &device_id),
         identity: format!("{user_id}:{device_id}"),
         is_own_device: user_id == own.0 && device_id == own.1,
         membership_event_id: event
@@ -593,7 +703,7 @@ impl Retries {
 }
 
 struct TokenRequest<'a> {
-    service_url: &'a str,
+    server: &'a CallServer,
     room_id: &'a str,
     user_id: &'a str,
     device_id: &'a str,
@@ -655,8 +765,8 @@ async fn token_refused_by(response: reqwest::Response) -> Error {
     token_refused(status, &error)
 }
 
-async fn legacy_token(request: &TokenRequest<'_>, openid: &Value) -> Result<Value> {
-    let url = format!("{}/sfu/get", request.service_url);
+async fn legacy_token(service: &str, request: &TokenRequest<'_>, openid: &Value) -> Result<Value> {
+    let url = format!("{service}/sfu/get");
     let base = json!({
         "room": request.room_id,
         "openid_token": openid,
@@ -678,10 +788,10 @@ async fn legacy_token(request: &TokenRequest<'_>, openid: &Value) -> Result<Valu
     response.json().await.map_err(call_error)
 }
 
-async fn matrix2_token(request: &TokenRequest<'_>, openid: &Value) -> Result<Value> {
+async fn matrix2_token(service: &str, request: &TokenRequest<'_>, openid: &Value) -> Result<Value> {
     let mut body = json!({
         "room_id": request.room_id,
-        "slot_id": "m.call#ROOM",
+        "slot_id": CALL_SLOT,
         "openid_token": openid,
         "member": {
             "id": request.member_id,
@@ -690,29 +800,83 @@ async fn matrix2_token(request: &TokenRequest<'_>, openid: &Value) -> Result<Val
         },
     });
     delay_parts(&mut body, &request.delay);
-    let response = post(format!("{}/get_token", request.service_url), &body).await?;
+    let response = post(format!("{service}/get_token"), &body).await?;
     if !response.status().is_success() {
         return Err(token_refused_by(response).await);
     }
     response.json().await.map_err(call_error)
 }
 
-/// The publisher asks the legacy endpoint (it also takes the delayed leave); subscribers try
-/// the newer endpoint first.
+async fn homeserver_token(
+    client: &matrix_sdk::Client,
+    request: &TokenRequest<'_>,
+    url: &str,
+    server: Option<&str>,
+) -> Result<Value> {
+    let room_id = parse_room_id(request.room_id)?;
+    // What others know the participant by comes from the membership's ID
+    let member_id = format!("{}:{}", request.user_id, request.device_id);
+    let server = server
+        .map(|s| s.parse())
+        .transpose()
+        .map_err(|e| Error::Call(format!("invalid SFU homeserver: {e}")))?;
+    let own = server.is_none();
+    let jwt = livekit_api::token(
+        client,
+        url,
+        server,
+        room_id.to_owned(),
+        CALL_SLOT,
+        &member_id,
+    )
+    .await
+    .map_err(|e| Error::Call(format!("SFU token request failed ({e})")))?;
+    if let (Some((delay_id, ..)), true) = (&request.delay, own) {
+        let delegated = livekit_api::delegate_leave(
+            client,
+            url,
+            room_id.to_owned(),
+            CALL_SLOT,
+            &member_id,
+            delay_id,
+        )
+        .await;
+        // Not fatal: we also keep restarting the delayed leave ourselves
+        if let Err(error) = delegated {
+            tracing::warn!(target: "wizardchat::call", "leave.not_delegated {error}");
+        }
+    }
+    Ok(json!({ "url": url, "jwt": jwt }))
+}
+
+/// At a LiveKit service, the publisher asks the legacy endpoint (it also takes the delayed leave);
+/// subscribers try the newer endpoint first.
+async fn service_token(
+    client: &matrix_sdk::Client,
+    request: &TokenRequest<'_>,
+    service: &str,
+    publisher: bool,
+) -> Result<Value> {
+    if !publisher {
+        if let Ok(openid) = openid_token(client).await {
+            if let Ok(body) = matrix2_token(service, request, &openid).await {
+                return Ok(body);
+            }
+        }
+    }
+    legacy_token(service, request, &openid_token(client).await?).await
+}
+
 async fn request_sfu_config(
     client: &matrix_sdk::Client,
     request: TokenRequest<'_>,
     publisher: bool,
 ) -> Result<SfuConfig> {
-    let mut body = None;
-    if !publisher {
-        if let Ok(openid) = openid_token(client).await {
-            body = matrix2_token(&request, &openid).await.ok();
+    let body = match request.server {
+        CallServer::Service(service) => service_token(client, &request, service, publisher).await?,
+        CallServer::Sfu { url, server } => {
+            homeserver_token(client, &request, url, server.as_deref()).await?
         }
-    }
-    let body = match body {
-        Some(body) => body,
-        None => legacy_token(&request, &openid_token(client).await?).await?,
     };
     let url = body
         .get("url")
@@ -724,7 +888,7 @@ async fn request_sfu_config(
         .ok_or_else(|| Error::Call("no SFU token".into()))?;
     let claims = decode_jwt_claims(jwt).unwrap_or_default();
     Ok(SfuConfig {
-        service_url: request.service_url.to_owned(),
+        service_url: request.server.to_string(),
         url: url.to_owned(),
         identity: claims
             .get("sub")
@@ -741,17 +905,18 @@ async fn request_sfu_config(
 }
 
 impl WizardClient {
-    /// The LiveKit service the homeserver offers for calls, if any: the client well-known
+    /// The LiveKit service or SFU the homeserver offers for calls, if any: the client well-known
     /// first, then the server's RTC transports.
     pub async fn rtc_service_url(&self) -> Option<String> {
-        if let Some(url) = self
+        let server = match self
             .client_well_known()
             .await
-            .and_then(|w| livekit_from(w.get(RTC_FOCI_WELL_KNOWN_KEY)))
+            .and_then(|w| call_server_in(&w))
         {
-            return Some(url);
-        }
-        self.livekit_transport().await
+            Some(server) => server,
+            None => self.livekit_transport().await?,
+        };
+        Some(server.to_string())
     }
 
     /// Whether calls can work here. Lenient: only a readable well-known
@@ -777,21 +942,28 @@ impl WizardClient {
         supported
     }
 
-    async fn livekit_transport(&self) -> Option<String> {
-        let transports = self.sdk().discover_rtc_transports().await.ok().flatten()?;
-        transports.into_iter().find_map(|t| {
-            if t.transport_type() != "livekit" {
-                return None;
-            }
-            t.data()
-                .get("livekit_service_url")?
-                .as_str()
-                .map(normalize_url)
-        })
+    async fn livekit_transport(&self) -> Option<CallServer> {
+        let transports: Vec<Value> = self
+            .sdk()
+            .discover_rtc_transports()
+            .await
+            .ok()
+            .flatten()
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|t| serde_json::to_value(t).ok())
+            .collect();
+        let found = CallServer::find(transports.iter(), None);
+        if found.is_none() {
+            // The server's admin may be setting calls up right now: ask again next time
+            self.sdk().reset_rtc_transports();
+            let _ = self.sdk().reset_supported_versions().await;
+        }
+        found
     }
 
-    /// The account server's `.well-known/matrix/client`, fetched once per session; `None`
-    /// when it can't be read.
+    /// The account server's `.well-known/matrix/client`, kept for the session once it names a
+    /// call server; `None` when it can't be read.
     async fn client_well_known(&self) -> Option<Value> {
         let user_id = self.sdk().user_id()?.to_owned();
         let cached = WELL_KNOWN
@@ -815,10 +987,12 @@ impl WizardClient {
             return None;
         }
         let content: Value = response.json().await.ok()?;
-        WELL_KNOWN
-            .lock()
-            .unwrap()
-            .push((user_id.to_string(), content.clone()));
+        if call_server_in(&content).is_some() {
+            WELL_KNOWN
+                .lock()
+                .unwrap()
+                .push((user_id.to_string(), content.clone()));
+        }
         Some(content)
     }
 
@@ -844,10 +1018,10 @@ impl WizardClient {
     pub async fn sfu_config(&self, room_id: &str, service_url: &str) -> Result<SfuConfig> {
         let room_id = parse_room_id(room_id)?;
         let (user_id, device_id) = self.own_device();
-        let service_url = normalize_url(service_url);
+        let server = CallServer::parse(service_url);
         let member_id = format!("{user_id}:{device_id}");
         let request = TokenRequest {
-            service_url: &service_url,
+            server: &server,
             room_id: room_id.as_str(),
             user_id: &user_id,
             device_id: &device_id,
@@ -858,7 +1032,7 @@ impl WizardClient {
             Ok(config) => Ok(config),
             Err(_) => {
                 let request = TokenRequest {
-                    service_url: &service_url,
+                    server: &server,
                     room_id: room_id.as_str(),
                     user_id: &user_id,
                     device_id: &device_id,
@@ -902,7 +1076,7 @@ impl WizardClient {
         timings: CallTimings,
     ) -> Result<CallSession> {
         let room = self.room(room_id)?;
-        let service_url = normalize_url(service_url);
+        let service_url = CallServer::parse(service_url).to_string();
         let (user_id, device_id) = self.own_device();
         let running = call_running(
             &call_members_of(&room, (user_id.clone(), device_id.clone()), false).await?,
@@ -1249,6 +1423,7 @@ fn received_key(
     };
     Some(Ok(CallEvent::Key {
         identity: format!("{}:{claimed}", info.sender),
+        sfu_identity: sfu_identity(info.sender.as_str(), claimed),
         index: index as u32,
         key: key.to_owned(),
     }))
@@ -1491,7 +1666,7 @@ impl CallSession {
     /// A token for a LiveKit service in this call. The publisher's token hands the delayed
     /// leave to the call server, so others see a crashed client leave right away.
     pub async fn sfu_config(&self, service_url: &str, publisher: bool) -> Result<SfuConfig> {
-        let service_url = normalize_url(service_url);
+        let server = CallServer::parse(service_url);
         let delay = if publisher {
             self.delay_id().map(|id| {
                 (
@@ -1509,7 +1684,7 @@ impl CallSession {
         };
         let delayed = delay.is_some();
         let request = TokenRequest {
-            service_url: &service_url,
+            server: &server,
             room_id: self.room.room_id().as_str(),
             user_id: &self.user_id,
             device_id: &self.device_id,
@@ -1528,13 +1703,13 @@ impl CallSession {
             Ok(config) => self.log(
                 "token",
                 format!(
-                    "ok publisher={publisher} delayed_leave={delayed} service={service_url} sfu={} alias={} {ms}ms",
+                    "ok publisher={publisher} delayed_leave={delayed} service={server} sfu={} alias={} {ms}ms",
                     config.url, config.alias
                 ),
             ),
             Err(error) => self.log(
                 "token",
-                format!("failed publisher={publisher} service={service_url} {ms}ms: {error}"),
+                format!("failed publisher={publisher} service={server} {ms}ms: {error}"),
             ),
         }
         result
@@ -1550,11 +1725,9 @@ impl CallSession {
             "expires": expires,
             "m.call.intent": self.intent,
             "focus_active": { "type": "livekit", "focus_selection": "multi_sfu" },
-            "foci_preferred": [{
-                "type": "livekit",
-                "livekit_service_url": self.service_url,
-                "livekit_alias": self.room.room_id(),
-            }],
+            "foci_preferred": [
+                CallServer::parse(&self.service_url).transport(self.room.room_id().as_str())
+            ],
         });
         if let Some(ts) = created_ts {
             content["created_ts"] = json!(ts);
@@ -2472,6 +2645,7 @@ impl CallSession {
             (
                 CallEvent::Key {
                     identity: self.identity.clone(),
+                    sfu_identity: sfu_identity(&self.user_id, &self.device_id),
                     index: key.index,
                     key: encoded,
                 },
@@ -2801,10 +2975,67 @@ mod tests {
     }
 
     #[test]
-    fn finds_livekit_foci_leniently() {
-        let foci = json!([{ "type": "other" }, { "type": "livekit", "livekit_service_url": " https://sfu.x// " }]);
-        assert_eq!(livekit_from(Some(&foci)).as_deref(), Some("https://sfu.x"));
-        assert_eq!(livekit_from(Some(&json!({}))), None);
+    fn finds_call_servers_old_and_new() {
+        let find = |list: Value| {
+            CallServer::find(list.as_array().unwrap().iter(), None).map(|s| s.to_string())
+        };
+        let old = json!({ "type": "livekit", "livekit_service_url": " https://jwt.x// " });
+        let new = json!({ "type": "m.livekit", "url": "wss://sfu.x/" });
+        assert_eq!(
+            find(json!([{ "type": "other" }, old])).as_deref(),
+            Some("https://jwt.x")
+        );
+        // The SFU's URL has to stay as the server wrote it
+        assert_eq!(find(json!([new])).as_deref(), Some("wss://sfu.x/"));
+        assert_eq!(find(json!([new, old])).as_deref(), Some("https://jwt.x"));
+        assert_eq!(
+            find(json!([{ "type": "livekit", "url": "wss://sfu.x" }])).as_deref(),
+            Some("wss://sfu.x")
+        );
+        assert_eq!(find(json!([{ "type": "m.livekit" }])), None);
+    }
+
+    #[test]
+    fn members_on_homeserver_sfus() {
+        let member = |foci: Value, own: &str| {
+            let event = json!({
+                "sender": "@a:x", "origin_server_ts": 1000,
+                "content": {
+                    "application": "m.call", "call_id": "", "scope": "m.room", "device_id": "DEV",
+                    "foci_preferred": foci,
+                },
+            });
+            parse_member(&event, (own, "D"), 2000)
+                .unwrap()
+                .service_url
+                .unwrap()
+        };
+        let foci = json!([{ "type": "livekit", "url": "wss://sfu.x" }]);
+        assert_eq!(member(foci.clone(), "@b:x"), "wss://sfu.x");
+        assert_eq!(member(foci, "@b:y"), "wss://sfu.x#x");
+        let elsewhere = json!([{ "type": "livekit", "url": "wss://sfu.y", "server_name": "y" }]);
+        assert_eq!(member(elsewhere.clone(), "@b:y"), "wss://sfu.y");
+        assert_eq!(member(elsewhere, "@b:x"), "wss://sfu.y#y");
+    }
+
+    #[test]
+    fn call_servers_survive_their_text_form() {
+        for text in ["https://jwt.x", "wss://sfu.x/", "wss://sfu.x#y:8448"] {
+            assert_eq!(CallServer::parse(text).to_string(), text);
+        }
+        let transport = CallServer::parse("wss://sfu.x#y").transport("!r");
+        assert_eq!(transport["url"], "wss://sfu.x");
+        assert_eq!(transport["server_name"], "y");
+        assert_eq!(transport["type"], "livekit");
+    }
+
+    #[test]
+    fn identity_on_homeserver_sfus() {
+        // Checked against a token from lk-jwt-service 0.11
+        assert_eq!(
+            sfu_identity("@a:x", "DEV"),
+            "J3KKNN0tik4WCiHzEfmLC5AQVDE67GaOfZX4wvM//oU"
+        );
     }
 
     fn joined_state() -> SessionState {

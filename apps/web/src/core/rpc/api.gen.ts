@@ -99,6 +99,10 @@ export type CallEvent =
   | {
       type: 'key';
       identity: string;
+      /**
+       * The SFU may know the participant by this instead: set the key for both
+       */
+      sfu_identity: string;
       index: number;
       /**
        * Base64
@@ -143,11 +147,15 @@ export type CallMember = {
   userId: string;
   deviceId: string;
   /**
-   * How the SFU and the media keys know this device: `@user:server:DEVICE`
+   * Identifies this device in the call, and usually on the SFU: `@user:server:DEVICE`
    */
   identity: string;
   /**
-   * The LiveKit service this device publishes to
+   * The SFU may know this device by this instead
+   */
+  sfuIdentity: string;
+  /**
+   * The LiveKit service or SFU this device publishes to, for `sfuConfig`
    */
   serviceUrl: string | null;
   /**

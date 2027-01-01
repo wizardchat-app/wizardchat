@@ -136,6 +136,7 @@ final class CallManager: NSObject, ObservableObject {
     private var client: WizardClient?
     private var keyProvider: BaseKeyProvider?
     private var connections: [String: LiveKit.Room] = [:]
+    private var sfuRooms: [String: String] = [:]
     private var pendingServices: Set<String> = []
     private var refreshTimer: Timer?
     private var userVolumes: [String: Double] = [:]
@@ -400,6 +401,7 @@ final class CallManager: NSObject, ObservableObject {
         run = nil
         let rooms = Dictionary(connections.values.map { (ObjectIdentifier($0), $0) }, uniquingKeysWith: { a, _ in a }).values
         connections = [:]
+        sfuRooms = [:]
         pendingServices = []
         for connection in rooms { await connection.disconnect() }
         session = nil
@@ -426,7 +428,9 @@ final class CallManager: NSObject, ObservableObject {
             membersChanged(update.members)
         case .key(let key):
             guard let data = Data(base64Encoded: key.key) else { return }
-            keyProvider?.setKey(keyData: data, participantId: key.identity, index: Int32(key.index))
+            for identity in [key.identity, key.sfu_identity] {
+                keyProvider?.setKey(keyData: data, participantId: identity, index: Int32(key.index))
+            }
         case .declined:
             if ring == .ringing { endRinging(.declined) }
         case .unanswered:
@@ -482,8 +486,10 @@ final class CallManager: NSObject, ObservableObject {
         let sfu = try await session.sfuConfig(serviceUrl: service, publisher: publisher)
         guard self.session === session else { throw CancellationError() }
         // Two service URLs can lead to the same SFU; keep it under both so neither asks for tokens again
-        if let same = connections.values.first(where: { $0.url == sfu.url }) {
+        let sfuRoom = "\(sfu.url)|\(sfu.alias)"
+        if let same = connections.first(where: { sfuRooms[$0.key] == sfuRoom })?.value {
             connections[service] = same
+            sfuRooms[service] = sfuRoom
             return same
         }
         let options = RoomOptions(
@@ -516,6 +522,7 @@ final class CallManager: NSObject, ObservableObject {
             throw CancellationError()
         }
         connections[service] = livekit
+        sfuRooms[service] = sfuRoom
         return livekit
     }
 
@@ -558,7 +565,7 @@ final class CallManager: NSObject, ObservableObject {
         guard let publisher else { return }
         // LiveKit loses the sender of encrypted data, so messages name it themselves
         var message = message
-        if let sender = publisher.localParticipant.identity?.stringValue { message[Self.senderKey] = sender }
+        if let session { message[Self.senderKey] = session.identity }
         guard let data = try? JSONSerialization.data(withJSONObject: message) else { return }
         Task {
             do {
@@ -792,6 +799,10 @@ final class CallManager: NSObject, ObservableObject {
         requestedSubscriptions = requestedSubscriptions.filter { seen.contains($0.key) }
     }
 
+    private func identity(_ sfuIdentity: String) -> String {
+        members.first { $0.sfuIdentity == sfuIdentity }?.identity ?? sfuIdentity
+    }
+
     private func namedSender(_ data: Data) -> String? {
         guard let message = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let sender = message[Self.senderKey] as? String,
@@ -801,7 +812,7 @@ final class CallManager: NSObject, ObservableObject {
 
     private func receiveStreamWatch(_ data: Data, from: String) {
         guard !from.isEmpty, let message = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let owner = message["owner"] as? String, owner == publisher?.localParticipant.identity?.stringValue else { return }
+              let owner = message["owner"] as? String, owner == session?.identity else { return }
         if message["watching"] as? Bool == true { streamWatchers.insert(from) } else { streamWatchers.remove(from) }
         refresh()
     }
@@ -810,7 +821,11 @@ final class CallManager: NSObject, ObservableObject {
         guard session != nil else { if !participants.isEmpty { participants = [] }; return }
         var remotes: [String: RemoteParticipant] = [:]
         for connection in connections.values {
-            for (identity, participant) in connection.remoteParticipants { remotes[identity.stringValue] = participant }
+            for (sfuIdentity, participant) in connection.remoteParticipants {
+                let identity = self.identity(sfuIdentity.stringValue)
+                // Someone publishing on another SFU only listens on this one
+                if remotes[identity] == nil || !participant.trackPublications.isEmpty { remotes[identity] = participant }
+            }
         }
         let local = publisher?.localParticipant
         if let local, screenSharing, !local.isScreenShareEnabled() { screenSharing = false }
@@ -1272,7 +1287,7 @@ extension CallManager: RoomDelegate {
             // LiveKit loses the sender of decrypted data, but only a call member's key decrypts it, so the
             // sender the message names is taken if it's in the call
             let encrypted = encryptionType != .none
-            let from = attributed ?? (encrypted ? self.namedSender(data) : nil) ?? ""
+            let from = attributed.map(self.identity) ?? (encrypted ? self.namedSender(data) : nil) ?? ""
             if topic == Soundboard.topic, attributed != nil || encrypted {
                 self.receiveSound(data, from: from, encryption: encryptionType)
             }

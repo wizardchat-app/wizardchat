@@ -166,12 +166,15 @@ public enum CallEvent: Codable, Hashable, Sendable {
     }
     public struct Key: Codable, Hashable, Sendable {
         public var identity: String
+        /// The SFU may know the participant by this instead: set the key for both
+        public var sfu_identity: String
         public var index: Int
         /// Base64
         public var key: String
 
-        public init(identity: String, index: Int, key: String) {
+        public init(identity: String, sfu_identity: String, index: Int, key: String) {
             self.identity = identity
+            self.sfu_identity = sfu_identity
             self.index = index
             self.key = key
         }
@@ -311,9 +314,11 @@ public struct CallHistoryView: Codable, Hashable, Sendable {
 public struct CallMember: Codable, Hashable, Sendable {
     public var userId: String
     public var deviceId: String
-    /// How the SFU and the media keys know this device: `@user:server:DEVICE`
+    /// Identifies this device in the call, and usually on the SFU: `@user:server:DEVICE`
     public var identity: String
-    /// The LiveKit service this device publishes to
+    /// The SFU may know this device by this instead
+    public var sfuIdentity: String
+    /// The LiveKit service or SFU this device publishes to, for `sfuConfig`
     public var serviceUrl: String?
     /// `audio` or `video`
     public var intent: String?
@@ -325,10 +330,11 @@ public struct CallMember: Codable, Hashable, Sendable {
     public var displayName: String?
     public var avatarUrl: String?
 
-    public init(userId: String, deviceId: String, identity: String, serviceUrl: String? = nil, intent: String? = nil, joinedAt: Int, isOwnDevice: Bool, membershipEventId: String? = nil, displayName: String? = nil, avatarUrl: String? = nil) {
+    public init(userId: String, deviceId: String, identity: String, sfuIdentity: String, serviceUrl: String? = nil, intent: String? = nil, joinedAt: Int, isOwnDevice: Bool, membershipEventId: String? = nil, displayName: String? = nil, avatarUrl: String? = nil) {
         self.userId = userId
         self.deviceId = deviceId
         self.identity = identity
+        self.sfuIdentity = sfuIdentity
         self.serviceUrl = serviceUrl
         self.intent = intent
         self.joinedAt = joinedAt
