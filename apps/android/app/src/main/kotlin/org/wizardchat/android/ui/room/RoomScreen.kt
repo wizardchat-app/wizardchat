@@ -68,6 +68,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -1214,10 +1215,10 @@ private fun UnreadBar(start: UnreadStart?, onJump: () -> Unit, onDismiss: () -> 
 }
 
 @Composable
-private fun dayText(day: Instant): String = when {
+private fun dayText(day: Instant, weekday: Boolean = false): String = when {
     Formats.isToday(day) -> tr("timeline.dateToday")
     Formats.isYesterday(day) -> tr("timeline.dateYesterday")
-    else -> Formats.longDate(day)
+    else -> Formats.longDate(day, weekday)
 }
 
 /** The day of the messages at the top, shown while you scroll */
@@ -1257,12 +1258,14 @@ private fun FloatingDate(listState: LazyListState, entries: List<ChatEntry>) {
         Text(" ", Modifier.padding(vertical = WZ.Space.space2), style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold))
         androidx.compose.animation.AnimatedVisibility(
             scrolling && shownDay != null && (listState.canScrollForward || listState.canScrollBackward),
+            Modifier.matchParentSize().wrapContentSize(unbounded = true),
             enter = fadeIn(),
             exit = fadeOut(),
         ) {
             Text(
-                shownDay?.let { dayText(it) }.orEmpty(),
-                Modifier.floatingGlass().padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space2),
+                shownDay?.let { dayText(it, weekday = true) }.orEmpty(),
+                // Fading cuts off everything outside the bounds, so the shadow needs room
+                Modifier.padding(WZ.Space.space6).floatingGlass().padding(horizontal = WZ.Space.space5, vertical = WZ.Space.space2),
                 style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold),
                 color = theme.textPrimary,
                 maxLines = 1,

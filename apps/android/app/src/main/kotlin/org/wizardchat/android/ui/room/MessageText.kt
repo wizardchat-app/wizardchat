@@ -268,9 +268,9 @@ internal object Formats {
 
     fun monthYear(instant: Instant): String = format(instant, "yMMMM")
 
-    /** "October 31, 2026" */
-    fun longDate(instant: Instant): String =
-        DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "MMMMdy"), locale).format(instant.atZone(zone))
+    /** "October 31, 2026", with [weekday] "Saturday, October 31, 2026" */
+    fun longDate(instant: Instant, weekday: Boolean = false): String =
+        format(instant, if (weekday) "EEEEMMMMdy" else "MMMMdy")
 
     fun isToday(instant: Instant): Boolean = instant.atZone(zone).toLocalDate() == LocalDate.now(zone)
 
