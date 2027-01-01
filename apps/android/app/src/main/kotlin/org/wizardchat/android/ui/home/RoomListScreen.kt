@@ -135,6 +135,7 @@ import kotlinx.coroutines.delay
 import org.wizardchat.android.matrix.title
 import org.wizardchat.android.matrix.canMarkRead
 import org.wizardchat.android.matrix.isUnread
+import org.wizardchat.android.matrix.UnreadState
 import org.wizardchat.android.matrix.unreadState
 import org.wizardchat.android.ui.room.Formats
 
@@ -767,7 +768,7 @@ fun RoomRow(room: RoomSummary, showsHashIcon: Boolean, modifier: Modifier = Modi
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (!hasSecondLine) RoomStatus(inCall && !room.isVoice, muted)
-                room.lastActivity?.takeIf { !room.isVoice }?.let { RoomTime(Instant.ofEpochMilli(it)) }
+                room.lastActivity?.takeIf { !room.isVoice }?.let { RoomTime(Instant.ofEpochMilli(it), room.unreadState) }
                 if (!hasSecondLine) UnreadIndicator(room.unreadState)
             }
             if (hasSecondLine) {
@@ -804,7 +805,7 @@ private fun RoomStatus(inCall: Boolean, muted: Boolean) {
 }
 
 @Composable
-private fun RoomTime(time: Instant) {
+private fun RoomTime(time: Instant, unread: UnreadState) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var today by remember { mutableStateOf(LocalDate.now()) }
     LaunchedEffect(lifecycle) {
@@ -815,7 +816,12 @@ private fun RoomTime(time: Instant) {
             }
         }
     }
-    Text(Formats.recent(time, today), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted, maxLines = 1)
+    val color = when {
+        unread.mention -> theme.danger
+        unread.unread -> theme.accent
+        else -> theme.textMuted
+    }
+    Text(Formats.recent(time, today), style = wizardFont(WZ.FontSize.sm), color = color, maxLines = 1)
 }
 
 @Composable

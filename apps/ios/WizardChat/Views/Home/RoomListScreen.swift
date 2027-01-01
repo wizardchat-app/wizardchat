@@ -741,7 +741,7 @@ struct RoomRow: View {
                     Spacer(minLength: WZ.Space.space0)
                     if !hasSecondLine { status }
                     if !room.isVoice, let last = room.lastActivity {
-                        RoomTime(date: Date(timeIntervalSince1970: Double(last) / 1000))
+                        RoomTime(date: Date(timeIntervalSince1970: Double(last) / 1000), unread: room.unreadState)
                     }
                     if !hasSecondLine { UnreadIndicator(unread: room.unreadState) }
                 }
@@ -787,6 +787,7 @@ struct RoomRow: View {
 
 private struct RoomTime: View {
     let date: Date
+    let unread: UnreadState
     @State private var today = Calendar.current.startOfDay(for: .now)
     @Environment(\.timeFormat) private var timeFormat
     @Environment(\.theme) private var theme
@@ -794,7 +795,7 @@ private struct RoomTime: View {
     var body: some View {
         Text(date.recentText(timeFormat))
             .font(.wizard(WZ.FontSize.sm))
-            .foregroundStyle(theme.textMuted)
+            .foregroundStyle(unread.mention ? theme.danger : unread.unread ? theme.accent : theme.textMuted)
             .lineLimit(1)
             .fixedSize()
             .id(today)

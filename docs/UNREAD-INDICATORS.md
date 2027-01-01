@@ -9,7 +9,7 @@ How WizardChat shows what is new, on web, desktop, iOS and Android.
 | Accent dot, no number             | Something new to read                            |
 | Red (`danger`) badge with a count | Someone mentioned you (count of unread mentions) |
 
-Red always wins over the accent dot. Where there is no room for a number (section headers, the inbox button, thread pills) the red version is a dot.
+Red always wins over the accent dot. On iOS and Android the time in a room row has the same colour as its dot or badge. Where there is no room for a number (section headers, the inbox button, thread pills) the red version is a dot.
 
 Notification settings (all messages, mentions only, mute, keywords) decide only what alerts you: system notifications, sounds and the app icon badge. They never change the dots and badges in the app. A muted room shows the same indicators as any other room (plus a bell-slash icon).
 
