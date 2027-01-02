@@ -34,6 +34,8 @@ import {
   WIDGETS_PANEL_WIDTH_MIN,
   WIDGETS_PANEL_WIDTH_MAX,
   WIDGETS_PANEL_WIDTH_DEFAULT,
+  SPACES_LIST_WIDTH,
+  SIDE_BY_SIDE_WIDTH_MIN,
 } from '@/const/panelWidths';
 import { atomWithAccountStorage } from './accountStorage';
 import type { CustomEditor } from '@/app/features/timeline/composer/editor/types';
@@ -206,7 +208,6 @@ export interface RoomMessageMatch {
 export interface RoomMessageSearcher {
   roomId: string;
   find: (query: string, limit: number) => { matches: RoomMessageMatch[]; total: number };
-  jumpTo: (eventId: string) => void;
 }
 export const roomMessageSearcherAtom = atom<RoomMessageSearcher | null>(null);
 
@@ -361,7 +362,10 @@ type BasePanel =
   | { kind: 'media' };
 
 type SidePanel =
-  BasePanel | { kind: 'threads'; view: ThreadsPanelView } | { kind: 'roomChat'; roomId: string };
+  | BasePanel
+  | { kind: 'threads'; view: ThreadsPanelView }
+  | { kind: 'roomChat'; roomId: string }
+  | { kind: 'activeNow' };
 
 type SidePanelContext = 'room' | 'voice';
 const sidePanelContextAtom = atom<SidePanelContext>('room');
@@ -374,7 +378,53 @@ const basePanelsAtom = atom<Record<SidePanelContext, BasePanel>>({
 const roomThreadsAtom = atom<Record<string, ThreadsPanelView>>({});
 const roomChatsAtom = atom<Record<SidePanelContext, string | null>>({ room: null, voice: null });
 
+const windowWidthAtom = atom(typeof window === 'undefined' ? Infinity : window.innerWidth);
+windowWidthAtom.onMount = (set) => {
+  const update = () => set(window.innerWidth);
+  update();
+  window.addEventListener('resize', update);
+  return () => window.removeEventListener('resize', update);
+};
+
+export const sidePanelsCoverAtom = atom(
+  (get) =>
+    get(windowWidthAtom) - SPACES_LIST_WIDTH - get(roomListWidthAtom) < SIDE_BY_SIDE_WIDTH_MIN
+);
+
+/** Kept apart, so the panels from a big window come back with it */
+const coveringPanelAtom = atom<{ roomId: string | null; panel: SidePanel } | null>(null);
+
+function setCoveringPanel(get: Getter, set: Setter, panel: SidePanel) {
+  set(coveringPanelAtom, { roomId: get(panelRoomIdAtom), panel });
+}
+
+export const closeCoveringPanelAtom = atom(null, (_get, set) => set(coveringPanelAtom, null));
+
+/** In a voice room, the covering panel can be the chat itself */
+export const uncoverChatAtom = atom(null, (get, set) => {
+  if (get(coveringPanelAtom)?.panel.kind !== 'roomChat') set(coveringPanelAtom, null);
+});
+
+export const dockCoveringPanelAtom = atom(null, (get, set) => {
+  const covering = get(coveringPanelAtom);
+  if (!covering || get(sidePanelsCoverAtom)) return;
+  set(coveringPanelAtom, null);
+  if (covering.roomId !== get(panelRoomIdAtom)) return;
+  const { panel } = covering;
+  if (panel.kind === 'threads') set(threadsPanelViewAtom, panel.view);
+  else if (panel.kind === 'roomChat') set(openRoomChatAtom, panel.roomId);
+  else if (panel.kind === 'activeNow') set(activeNowOpenAtom, true);
+  else if (panel.kind === 'members') set(membersPanelOpenAtom, true);
+  else if (panel.kind === 'spaceMembers') set(spaceMembersPanelOpenAtom, true);
+  else if (panel.kind === 'widgets') set(widgetsPanelOpenAtom, true);
+  else if (panel.kind === 'media') set(mediaPanelOpenAtom, true);
+});
+
 const sidePanelAtom = atom<SidePanel>((get) => {
+  if (get(sidePanelsCoverAtom)) {
+    const covering = get(coveringPanelAtom);
+    return covering?.roomId === get(panelRoomIdAtom) ? covering.panel : { kind: 'none' };
+  }
   const context = get(sidePanelContextAtom);
   const chatRoomId = get(roomChatsAtom)[context];
   if (chatRoomId) return { kind: 'roomChat', roomId: chatRoomId };
@@ -429,7 +479,13 @@ function basePanelAtom(kind: 'members' | 'spaceMembers' | 'widgets' | 'media') {
   return atom<boolean, [BoolUpdater], void>(
     (get) => get(sidePanelAtom).kind === kind,
     (get, set, updater) => {
-      const open = resolveBool(updater, get(sidePanelAtom).kind === kind);
+      const wasOpen = get(sidePanelAtom).kind === kind;
+      const open = resolveBool(updater, wasOpen);
+      if (get(sidePanelsCoverAtom)) {
+        if (open) setCoveringPanel(get, set, { kind });
+        else if (wasOpen) set(coveringPanelAtom, null);
+        return;
+      }
       const context = get(sidePanelContextAtom);
       const bases = get(basePanelsAtom);
       if (open) {
@@ -456,12 +512,17 @@ export const threadsPanelViewAtom = atom<ThreadsPanelView | null, [ThreadsUpdate
   (get, set, updater) => {
     const panel = get(sidePanelAtom);
     const view = resolveThreads(updater, panel.kind === 'threads' ? panel.view : null);
+    const roomId = get(panelRoomIdAtom);
+    if (view?.type === 'thread' && roomId) set(activeChatPaneAtom, { roomId, pane: 'thread' });
+    if (get(sidePanelsCoverAtom)) {
+      if (view) setCoveringPanel(get, set, { kind: 'threads', view });
+      else if (panel.kind === 'threads') set(coveringPanelAtom, null);
+      return;
+    }
     if (view) {
       setRoomChat(get, set, null);
       closeMediaPanel(get, set);
     }
-    const roomId = get(panelRoomIdAtom);
-    if (view?.type === 'thread' && roomId) set(activeChatPaneAtom, { roomId, pane: 'thread' });
     setRoomThreads(get, set, view);
   }
 );
@@ -475,11 +536,13 @@ export const threadSortAtom = atom<'activity' | 'newest'>('activity');
 export const threadViewAtom = atomWithStorage<'list' | 'grid'>(STORAGE_KEY_THREAD_VIEW, 'list');
 
 export const openRoomChatAtom = atom(null, (get, set, roomId: string) => {
-  setRoomChat(get, set, roomId);
+  if (get(sidePanelsCoverAtom)) setCoveringPanel(get, set, { kind: 'roomChat', roomId });
+  else setRoomChat(get, set, roomId);
 });
 
 export const closeRoomChatAtom = atom(null, (get, set) => {
-  setRoomChat(get, set, null);
+  if (!get(sidePanelsCoverAtom)) setRoomChat(get, set, null);
+  else if (get(sidePanelAtom).kind === 'roomChat') set(coveringPanelAtom, null);
 });
 
 export const enterRoomSidePanelAtom = atom(
@@ -492,6 +555,11 @@ export const enterRoomSidePanelAtom = atom(
     }
     set(sidePanelContextAtom, context);
     set(panelRoomIdAtom, roomId);
+    const covering = get(coveringPanelAtom);
+    if (!covering || covering.roomId === roomId) return;
+    const { panel } = covering;
+    const isItsChat = panel.kind === 'roomChat' && panel.roomId === roomId;
+    set(coveringPanelAtom, isItsChat ? { roomId, panel } : null);
   }
 );
 
@@ -513,8 +581,13 @@ export const openRoomThreadAtom = atom(
       set(openPostAtom, { roomId, rootEventId });
       return;
     }
-    set(roomThreadsAtom, { ...get(roomThreadsAtom), [roomId]: { type: 'thread', rootEventId } });
+    const view: ThreadsPanelView = { type: 'thread', rootEventId };
     set(activeChatPaneAtom, { roomId, pane: 'thread' });
+    if (get(sidePanelsCoverAtom)) {
+      set(coveringPanelAtom, { roomId, panel: { kind: 'threads', view } });
+      return;
+    }
+    set(roomThreadsAtom, { ...get(roomThreadsAtom), [roomId]: view });
     if (get(panelRoomIdAtom) === roomId) {
       setRoomChat(get, set, null);
       closeMediaPanel(get, set);
@@ -524,9 +597,18 @@ export const openRoomThreadAtom = atom(
 
 export const threadPanelExpandedAtom = atom(false);
 
-export const activeNowOpenAtom = atomWithStorage(STORAGE_KEY_ACTIVE_NOW_OPEN, true, undefined, {
+const activeNowDockedAtom = atomWithStorage(STORAGE_KEY_ACTIVE_NOW_OPEN, true, undefined, {
   getOnInit: true,
 });
+export const activeNowOpenAtom = atom(
+  (get) =>
+    get(sidePanelsCoverAtom) ? get(sidePanelAtom).kind === 'activeNow' : get(activeNowDockedAtom),
+  (get, set, open: boolean) => {
+    if (!get(sidePanelsCoverAtom)) set(activeNowDockedAtom, open);
+    else if (open) setCoveringPanel(get, set, { kind: 'activeNow' });
+    else set(coveringPanelAtom, null);
+  }
+);
 
 function panelWidthAtom(key: string, min: number, max: number, fallback: number) {
   const clamp = (width: number) =>
@@ -639,7 +721,15 @@ export const whatsNewSeenAtom = atomWithAccountStorage<string | null>(
   null
 );
 
-export const pendingEventJumpAtom = atom<{ roomId: string; eventId: string } | null>(null);
+type EventJump = { roomId: string; eventId: string };
+const eventJumpAtom = atom<EventJump | null>(null);
+export const pendingEventJumpAtom = atom(
+  (get) => get(eventJumpAtom),
+  (_get, set, jump: EventJump | null) => {
+    if (jump) set(uncoverChatAtom);
+    set(eventJumpAtom, jump);
+  }
+);
 
 export type ImageCropShape = 'circle' | 'rounded';
 export interface ImageCropState {

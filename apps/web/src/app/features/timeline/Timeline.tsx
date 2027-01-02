@@ -442,6 +442,8 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
       atBottomRef.current &&
       !isCoveredRef.current &&
       !placeLostRef.current &&
+      // 0 while a side panel covers the chat
+      !!scrollRef.current?.clientHeight &&
       isAtEnd(),
     [isAtEnd]
   );
@@ -700,9 +702,8 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
         }
         return { matches, total };
       },
-      jumpTo: (eventId) => void handleJumpToEvent(eventId),
     });
-  }, [roomId, getSearchItems, handleJumpToEvent, setMessageSearcher]);
+  }, [roomId, getSearchItems, setMessageSearcher]);
   useEffect(
     () => () => setMessageSearcher((prev) => (prev?.roomId === roomId ? null : prev)),
     [roomId, setMessageSearcher]
@@ -838,7 +839,12 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
       noteScroll();
       updateAnchoring();
     };
+    let hidden = false;
     const observer = new ResizeObserver(() => {
+      const wasHidden = hidden;
+      hidden = scrollEl.clientHeight === 0;
+      if (hidden) return;
+      if (wasHidden) tryAutoMarkAsRead();
       if (stickToBottomRef.current && atLiveEndRef.current) {
         scrollToBottom(scrollEl, 'instant');
       } else {

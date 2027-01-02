@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { UserPlusIcon, XIcon } from '@phosphor-icons/react';
-import { useAtom, useSetAtom } from 'jotai';
+import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { MembersList } from '@/app/features/room';
 import { Tooltip } from '@/app/components/Tooltip';
 import {
   inviteModalRoomIdAtom,
   membersPanelWidthAtom,
+  sidePanelsCoverAtom,
   MEMBERS_PANEL_WIDTH_DEFAULT,
   MEMBERS_PANEL_WIDTH_MIN,
   MEMBERS_PANEL_WIDTH_MAX,
@@ -31,7 +32,8 @@ export function MembersSidebar({
   const { t } = useTranslation();
   const setInviteModal = useSetAtom(inviteModalRoomIdAtom);
   const [width, setWidth] = useAtom(membersPanelWidthAtom);
-  const resizable = open;
+  const covers = useAtomValue(sidePanelsCoverAtom);
+  const resizable = open && !covers;
 
   const [everOpened, setEverOpened] = useState(open);
 
@@ -53,7 +55,7 @@ export function MembersSidebar({
 
   return (
     <aside
-      className={`${css.membersSidebar}${className ? ` ${className}` : ''}`}
+      className={`${css.membersSidebar}${className ? ` ${className}` : ''}${open && covers ? ` ${css.membersSidebarCovering}` : ''}`}
       aria-label={t('common.members')}
       style={resizable ? { width: `${width}px` } : undefined}
     >

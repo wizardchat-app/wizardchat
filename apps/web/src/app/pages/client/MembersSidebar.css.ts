@@ -22,6 +22,8 @@ export const membersSidebarOpen = style({
   minWidth: `${MEMBERS_PANEL_WIDTH_MIN}px`,
 });
 
+export const membersSidebarCovering = style({ flexGrow: 1, borderInlineStart: 'none' });
+
 export const membersSidebarClosed = style({
   ...base,
   width: '0px',

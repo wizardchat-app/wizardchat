@@ -37,6 +37,7 @@ import {
   spaceSettingsRoomIdAtom,
   spaceSettingsHighlightAtom,
   favouriteRoomsAtom,
+  closeCoveringPanelAtom,
   openRoomChatAtom,
   roomListWidthAtom,
   ROOM_LIST_WIDTH_DEFAULT,
@@ -1574,10 +1575,13 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
     if (!isSpaceView && !isDmView) homeVirtualizer.measure();
   }, [participantCounts, homeItems, homeVirtualizer, isSpaceView, isDmView]);
 
+  const closeCoveringPanel = useSetAtom(closeCoveringPanelAtom);
+
   const selectRoom = useCallback(
     (roomId: string, isDm = false) => {
       const room = store.get(roomsByIdAtom).get(roomId);
       const navigateToRoom = () => {
+        closeCoveringPanel();
         setCurrentRoomId(roomId);
         navigate(`/${isDm ? 'dm' : 'r'}/${encodeURIComponent(roomId)}`, {
           state: { sidebarView, currentSpaceId },
@@ -1596,6 +1600,7 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
       navigateToRoom();
     },
     [
+      closeCoveringPanel,
       setCurrentRoomId,
       navigate,
       sidebarView,
@@ -2020,7 +2025,10 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
             className={`${itemCss.roomItem} ${css.overviewItem}`}
             data-active={location.pathname === '/'}
             aria-current={location.pathname === '/' ? 'page' : undefined}
-            onClick={() => navigate('/', { state: { sidebarView: 'home', currentSpaceId: null } })}
+            onClick={() => {
+              closeCoveringPanel();
+              navigate('/', { state: { sidebarView: 'home', currentSpaceId: null } });
+            }}
           >
             <span className={itemCss.avatarWrap}>
               <span className={`${itemCss.chatAvatar} ${css.overviewIcon}`}>

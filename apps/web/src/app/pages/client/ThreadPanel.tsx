@@ -32,6 +32,7 @@ import {
   reportMessageAtom,
   userProfileAtom,
   threadPanelWidthAtom,
+  sidePanelsCoverAtom,
   threadPanelExpandedAtom,
   THREAD_PANEL_WIDTH_MIN,
   THREAD_PANEL_WIDTH_MAX,
@@ -112,7 +113,8 @@ export function ThreadPanel({
   const colorFor = useUsernameColor(roomId);
   const [threadPanelWidth, setThreadPanelWidth] = useAtom(threadPanelWidthAtom);
   const [panelExpanded, setExpanded] = useAtom(threadPanelExpandedAtom);
-  const expanded = fillsRoom || panelExpanded;
+  const covers = useAtomValue(sidePanelsCoverAtom);
+  const expanded = fillsRoom || covers || panelExpanded;
 
   const { entries, atStart, loading, loadOlder, timeline } = useTimeline(client, roomId, {
     type: 'thread',
@@ -492,16 +494,18 @@ export function ThreadPanel({
         </span>
         {!fillsRoom && (
           <>
-            <Tooltip content={expanded ? t('common.collapse') : t('common.expand')}>
-              <button
-                type="button"
-                className={css.threadPanelClose}
-                onClick={() => setExpanded((prev) => !prev)}
-                aria-label={expanded ? t('common.collapse') : t('common.expand')}
-              >
-                {expanded ? <ArrowsInSimpleIcon size={16} /> : <ArrowsOutSimpleIcon size={16} />}
-              </button>
-            </Tooltip>
+            {!covers && (
+              <Tooltip content={expanded ? t('common.collapse') : t('common.expand')}>
+                <button
+                  type="button"
+                  className={css.threadPanelClose}
+                  onClick={() => setExpanded((prev) => !prev)}
+                  aria-label={expanded ? t('common.collapse') : t('common.expand')}
+                >
+                  {expanded ? <ArrowsInSimpleIcon size={16} /> : <ArrowsOutSimpleIcon size={16} />}
+                </button>
+              </Tooltip>
+            )}
 
             <Tooltip content={t('common.close')}>
               <button

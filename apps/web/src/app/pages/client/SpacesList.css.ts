@@ -3,8 +3,7 @@ import { backdrop } from '@/theme/backdrop';
 import { vars } from '@/theme/vars.css';
 import { uiSize } from '@/theme/uiDensity';
 import { fast } from '@/theme/animations.css';
-
-export const SPACES_LIST_WIDTH = 64;
+import { SPACES_LIST_WIDTH } from '@/const/panelWidths';
 
 export const spacesList = style({
   width: `${SPACES_LIST_WIDTH}px`,

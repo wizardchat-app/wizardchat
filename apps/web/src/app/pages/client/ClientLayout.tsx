@@ -18,6 +18,9 @@ import {
   themeEditorAtom,
   threadPanelExpandedAtom,
   activeNowOpenAtom,
+  closeCoveringPanelAtom,
+  dockCoveringPanelAtom,
+  sidePanelsCoverAtom,
   roomChatPanelOpenAtom,
   roomChatRoomIdAtom,
   closeRoomChatAtom,
@@ -98,10 +101,11 @@ import * as css from './ClientLayout.css';
 function HomePage() {
   const client = getMatrixClientOrNull();
   const activeNowOpen = useAtomValue(activeNowOpenAtom);
+  const panelsCover = useAtomValue(sidePanelsCoverAtom);
   if (!client) return null;
   return (
     <div className={css.homeLayout}>
-      <div className={css.homeMain}>
+      <div className={activeNowOpen && panelsCover ? css.mainContentHidden : css.homeMain}>
         <HomeOverview client={client} />
       </div>
       {activeNowOpen && <ActiveNowPanel client={client} />}
@@ -357,6 +361,18 @@ export function ClientLayout() {
     enterRoomSidePanel({ context: inVoiceRoom ? 'voice' : 'room', roomId: selectedRoomId });
   }, [inVoiceRoom, selectedRoomId, enterRoomSidePanel]);
 
+  const panelsCover = useAtomValue(sidePanelsCoverAtom);
+  const dockCoveringPanel = useSetAtom(dockCoveringPanelAtom);
+  useLayoutEffect(() => {
+    if (!panelsCover) dockCoveringPanel();
+  }, [panelsCover, dockCoveringPanel]);
+
+  const closeCoveringPanel = useSetAtom(closeCoveringPanelAtom);
+  const overviewPath = currentRoomId ? null : location.pathname;
+  useLayoutEffect(() => {
+    if (overviewPath) closeCoveringPanel();
+  }, [overviewPath, closeCoveringPanel]);
+
   // Keyboard shortcuts
   const [membersPanelOpen, setMembersPanelOpen] = useAtom(membersPanelOpenAtom);
   const [spaceMembersPanelOpen, setSpaceMembersPanelOpen] = useAtom(spaceMembersPanelOpenAtom);
@@ -489,6 +505,15 @@ export function ClientLayout() {
     if (spaceOverviewSpaceId) setSpaceMembersPanelOpen(false);
   }, [spaceOverviewSpaceId, setSpaceMembersPanelOpen]);
 
+  const sidePanelShown =
+    (membersPanelVisible && !!sidebarRoomId) ||
+    (widgetsPanelOpen && !spaceOverviewSpaceId && !!currentRoomId) ||
+    (mediaPanelOpen && !!currentRoom && !currentRoom.isInvite) ||
+    (!!threadsPanelView && !!currentRoomId) ||
+    roomChatOpen;
+  const mainCovered =
+    (panelsCover && sidePanelShown) || (!!threadsPanelView && threadPanelExpanded);
+
   useGlobalKeysPermissionWatch();
   useVoiceKeybinds(isInCall, {
     toggleMute: callToggleMute ?? (() => {}),
@@ -542,9 +567,7 @@ export function ClientLayout() {
             </nav>
 
             {/* Main content - call layer above the chat timeline */}
-            <main
-              className={`${css.mainContent}${threadsPanelView && threadPanelExpanded ? ` ${css.mainContentHidden}` : ''}`}
-            >
+            <main className={`${css.mainContent}${mainCovered ? ` ${css.mainContentHidden}` : ''}`}>
               <CallContainer />
               <Routes>
                 <Route path="/" element={<HomePage />} />

@@ -1,10 +1,10 @@
 import { style } from '@vanilla-extract/css';
 import { backdrop } from '@/theme/backdrop';
 import { vars } from '@/theme/vars.css';
-import { SPACES_LIST_WIDTH } from './SpacesList.css';
 import {
   NARROW_PANE_WIDTH_MIN,
   ROOM_LIST_WIDTH_MIN,
+  SPACES_LIST_WIDTH,
   TIMELINE_WIDTH_MIN,
 } from '@/const/panelWidths';
 

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAtom, useSetAtom } from 'jotai';
+import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { ArrowClockwiseIcon, GearSixIcon, XIcon } from '@phosphor-icons/react';
 import { ArrowLeftIcon, ArrowSquareOutIcon } from '@/app/components/icons/directional';
 import type { WizardClient } from '@wizardchat/core';
@@ -11,6 +11,7 @@ import { useUserId } from '@/app/data';
 import {
   roomSettingsRoomIdAtom,
   roomSettingsTabAtom,
+  sidePanelsCoverAtom,
   widgetsPanelWidthAtom,
   WIDGETS_PANEL_WIDTH_DEFAULT,
   WIDGETS_PANEL_WIDTH_MAX,
@@ -39,6 +40,7 @@ export function WidgetsPanel({ client, roomId, className, onClose }: Props) {
   const setRoomSettingsId = useSetAtom(roomSettingsRoomIdAtom);
   const setRoomSettingsTab = useSetAtom(roomSettingsTabAtom);
   const [width, setWidth] = useAtom(widgetsPanelWidthAtom);
+  const covers = useAtomValue(sidePanelsCoverAtom);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [url, setUrl] = useState<string | null>(null);
   const [reloads, setReloads] = useState(0);
@@ -86,17 +88,19 @@ export function WidgetsPanel({ client, roomId, className, onClose }: Props) {
 
   return (
     <aside
-      className={`${panelCss.sidePanel}${className ? ` ${className}` : ''}`}
+      className={`${panelCss.sidePanel}${className ? ` ${className}` : ''}${covers ? ` ${panelCss.sidePanelExpanded}` : ''}`}
       aria-label={t('room.settings.widgets.title')}
-      style={{ width: `${width}px` }}
+      style={!covers ? { width: `${width}px` } : undefined}
     >
-      <PanelResizer
-        width={width}
-        onWidthChange={setWidth}
-        defaultWidth={WIDGETS_PANEL_WIDTH_DEFAULT}
-        min={WIDGETS_PANEL_WIDTH_MIN}
-        max={WIDGETS_PANEL_WIDTH_MAX}
-      />
+      {!covers && (
+        <PanelResizer
+          width={width}
+          onWidthChange={setWidth}
+          defaultWidth={WIDGETS_PANEL_WIDTH_DEFAULT}
+          min={WIDGETS_PANEL_WIDTH_MIN}
+          max={WIDGETS_PANEL_WIDTH_MAX}
+        />
+      )}
       <div className={panelCss.sidePanelHeader}>
         {active &&
           widgets.length > 1 &&

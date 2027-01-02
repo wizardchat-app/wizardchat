@@ -34,6 +34,7 @@ import {
   threadSortAtom,
   threadViewAtom,
   threadPanelWidthAtom,
+  sidePanelsCoverAtom,
   threadPanelExpandedAtom,
   THREAD_PANEL_WIDTH_MIN,
   THREAD_PANEL_WIDTH_MAX,
@@ -155,7 +156,8 @@ export function ThreadListPanel({
   const [panelExpanded, setExpanded] = useAtom(threadPanelExpandedAtom);
   const isForum = !!forum;
   const active = forum?.active ?? true;
-  const expanded = isForum || panelExpanded;
+  const covers = useAtomValue(sidePanelsCoverAtom);
+  const expanded = isForum || covers || panelExpanded;
   const [seenPosts, setSeenPosts] = useState<ReadonlySet<string>>(new Set());
   const knownKey = `${isForum}|${roomId}`;
   const [known] = useState(() => knownThreads.get(client)?.get(knownKey));
@@ -413,16 +415,18 @@ export function ThreadListPanel({
               </Tooltip>
             </>
           )}
-          <Tooltip content={expanded ? t('common.collapse') : t('common.expand')}>
-            <button
-              type="button"
-              className={panelCss.sidePanelClose}
-              onClick={() => setExpanded((prev) => !prev)}
-              aria-label={expanded ? t('common.collapse') : t('common.expand')}
-            >
-              {expanded ? <ArrowsInSimpleIcon size={16} /> : <ArrowsOutSimpleIcon size={16} />}
-            </button>
-          </Tooltip>
+          {!covers && (
+            <Tooltip content={expanded ? t('common.collapse') : t('common.expand')}>
+              <button
+                type="button"
+                className={panelCss.sidePanelClose}
+                onClick={() => setExpanded((prev) => !prev)}
+                aria-label={expanded ? t('common.collapse') : t('common.expand')}
+              >
+                {expanded ? <ArrowsInSimpleIcon size={16} /> : <ArrowsOutSimpleIcon size={16} />}
+              </button>
+            </Tooltip>
+          )}
 
           <Tooltip content={t('common.close')}>
             <button

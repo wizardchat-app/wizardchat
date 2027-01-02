@@ -25,6 +25,7 @@ export const sidePanelOpen = style({
 
 export const sidePanelExpanded = style({
   flexGrow: 1,
+  borderInlineStart: 'none',
 });
 
 export const sidePanelHeader = style({

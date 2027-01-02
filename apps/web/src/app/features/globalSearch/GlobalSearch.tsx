@@ -22,6 +22,7 @@ import {
   pendingEventJumpAtom,
   roomMessageSearcherAtom,
   roomSearchAtom,
+  uncoverChatAtom,
   settingsOpenAtom,
 } from '@/app/store/atoms';
 import type { RoomMessageMatch } from '@/app/store/atoms';
@@ -143,6 +144,7 @@ function GlobalSearchPanel({ onClose }: { onClose: () => void }) {
   const setPendingJump = useSetAtom(pendingEventJumpAtom);
   const openRoomThread = useSetAtom(openRoomThreadAtom);
   const setRoomSearch = useSetAtom(roomSearchAtom);
+  const uncoverChat = useSetAtom(uncoverChatAtom);
   const setExploreOpen = useSetAtom(exploreOpenAtom);
   const setSettingsOpen = useSetAtom(settingsOpenAtom);
 
@@ -345,18 +347,30 @@ function GlobalSearchPanel({ onClose }: { onClose: () => void }) {
       onClose();
       if (item.kind === 'place') item.run();
       else if (item.kind === 'room') navigate(roomPath(item.entry));
-      else if (item.kind === 'message') messageRoom?.jumpTo(item.match.eventId);
-      else if (item.kind === 'found') {
+      else if (item.kind === 'message' && messageRoom) {
+        setPendingJump({ roomId: messageRoom.roomId, eventId: item.match.eventId });
+      } else if (item.kind === 'found') {
         const { roomId, eventId, threadRoot } = item.hit;
         const entry = entries.find((e) => e.roomId === roomId);
         if (threadRoot) openRoomThread({ roomId, rootEventId: threadRoot });
         else setPendingJump({ roomId, eventId });
         navigate(entry ? roomPath(entry) : `/r/${encodeURIComponent(roomId)}`);
       } else if (item.kind === 'showAll' && messageRoom) {
+        uncoverChat();
         setRoomSearch({ roomId: messageRoom.roomId, query: query.trim(), openedAt: Date.now() });
       }
     },
-    [onClose, navigate, messageRoom, setRoomSearch, setPendingJump, openRoomThread, entries, query]
+    [
+      onClose,
+      navigate,
+      messageRoom,
+      setRoomSearch,
+      uncoverChat,
+      setPendingJump,
+      openRoomThread,
+      entries,
+      query,
+    ]
   );
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {

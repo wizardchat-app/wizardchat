@@ -30,6 +30,7 @@ export const threadPanelOpen = style({
 
 export const threadPanelExpanded = style({
   flexGrow: 1,
+  borderInlineStart: 'none',
 });
 
 export const threadPanelHeader = style({

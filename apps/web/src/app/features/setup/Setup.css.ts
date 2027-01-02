@@ -1,5 +1,5 @@
 import { globalStyle, style } from '@vanilla-extract/css';
-import { SPACES_LIST_WIDTH } from '@/app/pages/client/SpacesList.css';
+import { SPACES_LIST_WIDTH } from '@/const/panelWidths';
 import { uiSize } from '@/theme/uiDensity';
 import { vars } from '@/theme/vars.css';
 import { fast } from '@/theme/animations.css';
