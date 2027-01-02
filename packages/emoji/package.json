@@ -1,7 +1,7 @@
 {
   "name": "@wizardchat/emoji",
   "version": "0.1.0",
-  "license": "AGPL-3.0",
+  "license": "AGPL-3.0-only",
   "type": "module",
   "description": "Unicode emoji (from emojibase) as one compact dataset for the native apps' pickers",
   "exports": {

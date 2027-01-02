@@ -1,7 +1,7 @@
 {
   "name": "@wizardchat/web",
   "description": "WizardChat Web: simple, secure, magical [matrix] client",
-  "license": "AGPL-3.0",
+  "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
     "dev": "vite",

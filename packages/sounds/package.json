@@ -1,7 +1,7 @@
 {
   "name": "@wizardchat/sounds",
   "version": "0.1.0",
-  "license": "AGPL-3.0",
+  "license": "AGPL-3.0-only",
   "type": "module",
   "description": "WizardChat's sounds (calls, voice rooms, alerts) for every app, in raw/ so Android can use the folder as resources; the web serves it and iOS bundles it",
   "files": [

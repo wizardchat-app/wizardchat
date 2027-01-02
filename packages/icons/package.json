@@ -1,7 +1,7 @@
 {
   "name": "@wizardchat/icons",
   "version": "0.1.0",
-  "license": "AGPL-3.0",
+  "license": "AGPL-3.0-only",
   "type": "module",
   "description": "WizardChat icons for the native apps: the Phosphor glyphs they use, as an iOS asset catalog and Android vector drawables",
   "files": [

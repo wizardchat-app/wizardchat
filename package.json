@@ -3,7 +3,7 @@
   "version": "27.1.0",
   "description": "simple, secure, magical [matrix] client",
   "type": "module",
-  "license": "AGPL-3.0",
+  "license": "AGPL-3.0-only",
   "workspaces": [
     "packages/design-tokens",
     "packages/i18n",

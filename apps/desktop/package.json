@@ -1,6 +1,6 @@
 {
   "name": "@wizardchat/desktop",
-  "license": "AGPL-3.0",
+  "license": "AGPL-3.0-only",
   "description": "WizardChat Desktop: simple, secure, magical [matrix] client",
   "scripts": {
     "tauri": "tauri",
