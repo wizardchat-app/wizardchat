@@ -58,3 +58,9 @@ export const homeLayout = style({
   height: '100%',
   minHeight: 0,
 });
+
+export const homeMain = style({
+  flex: 1,
+  display: 'flex',
+  minWidth: `min(${TIMELINE_WIDTH_MIN}px, 100% - ${NARROW_PANE_WIDTH_MIN}px)`,
+});

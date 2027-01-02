@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useSetAtom } from 'jotai';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { WizardClient } from '@wizardchat/core';
@@ -16,8 +17,9 @@ import {
   useProfile,
   useSpaceGraph,
 } from '@/app/data';
+import { activeNowOpenAtom } from '@/app/store/atoms';
 import { formatUserId } from '@/util/matrix';
-import * as sidebarCss from './MembersSidebar.css';
+import { SidePanel } from './SidePanel';
 import * as css from './ActiveNowPanel.css';
 
 const PEOPLE_LIMIT = 5;
@@ -60,6 +62,7 @@ function PersonAvatar({ person, client }: { person: ActiveNowPerson; client: Wiz
 export function ActiveNowPanel({ client }: { client: WizardClient }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const setOpen = useSetAtom(activeNowOpenAtom);
   const joinVoiceRoom = useJoinVoiceRoom(client);
   const dms = useDms();
   const rooms = useAllRooms();
@@ -101,10 +104,7 @@ export function ActiveNowPanel({ client }: { client: WizardClient }) {
   }, [rooms, knownById, myId, graph, spaces]);
 
   return (
-    <aside className={css.panel} aria-label={t('nav.activeNow')}>
-      <div className={sidebarCss.membersSidebarHeader}>
-        <span className={sidebarCss.membersSidebarTitle}>{t('nav.activeNow')}</span>
-      </div>
+    <SidePanel title={t('nav.activeNow')} onClose={() => setOpen(false)}>
       <div className={css.list}>
         {cards.length === 0 ? (
           <EmptyState>{t('nav.activeNowEmpty')}</EmptyState>
@@ -156,6 +156,6 @@ export function ActiveNowPanel({ client }: { client: WizardClient }) {
           })
         )}
       </div>
-    </aside>
+    </SidePanel>
   );
 }

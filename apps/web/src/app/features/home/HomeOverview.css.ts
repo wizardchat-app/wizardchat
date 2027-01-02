@@ -3,7 +3,11 @@ import { laneCentred } from '@/theme/scrollbar';
 import { vars } from '@/theme/vars.css';
 import { fast } from '@/theme/animations.css';
 
+const NARROW = '(max-width: 440px)';
+
 export const page = style({
+  position: 'relative',
+  containerType: 'inline-size',
   flex: 1,
   minWidth: 0,
   height: '100%',
@@ -19,6 +23,14 @@ export const content = style({
   gap: '28px',
 });
 
+/** Where the panel's close button was */
+export const corner = style({ position: 'absolute', top: '8px', insetInlineEnd: '8px' });
+
+export const contentBelowCorner = style([
+  content,
+  { '@container': { '(max-width: 1060px)': { paddingTop: '48px' } } },
+]);
+
 export const hero = style({
   display: 'flex',
   alignItems: 'center',
@@ -27,6 +39,7 @@ export const hero = style({
   borderRadius: vars.radius.xl,
   border: `1px solid ${vars.color.border}`,
   backgroundColor: vars.color.bgSecondary,
+  '@container': { [NARROW]: { flexWrap: 'wrap' } },
 });
 
 export const heroText = style({
@@ -35,10 +48,14 @@ export const heroText = style({
   display: 'flex',
   flexDirection: 'column',
   gap: '4px',
+  '@container': { [NARROW]: { flexBasis: '100%', order: 1 } },
 });
 
 export const heroTitle = style({
   margin: 0,
+  // So scrollWidth is the text's own width, not the free space
+  width: 'fit-content',
+  maxWidth: '100%',
   fontSize: vars.font.size.xxl,
   fontWeight: 700,
   color: vars.color.textPrimary,
@@ -95,7 +112,7 @@ export const actions = style({
   display: 'grid',
   gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
   gap: '12px',
-  '@media': { '(max-width: 640px)': { gridTemplateColumns: 'minmax(0, 1fr)' } },
+  '@container': { [NARROW]: { gridTemplateColumns: 'minmax(0, 1fr)' } },
 });
 
 export const action = style({
@@ -127,6 +144,7 @@ export const appsCard = style({
   display: 'flex',
   alignItems: 'center',
   gap: '14px',
+  '@container': { [NARROW]: { flexWrap: 'wrap' } },
   padding: '16px 20px',
   borderRadius: vars.radius.xl,
   border: `1px solid ${vars.color.border}`,
@@ -151,6 +169,7 @@ export const appsText = style({
   display: 'flex',
   flexDirection: 'column',
   gap: '2px',
+  '@container': { [NARROW]: { flexBasis: '140px' } },
 });
 
 export const appsTitle = style({ fontWeight: 600, color: vars.color.textPrimary });

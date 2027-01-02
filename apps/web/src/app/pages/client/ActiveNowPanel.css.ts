@@ -1,17 +1,6 @@
 import { style } from '@vanilla-extract/css';
-import { backdrop } from '@/theme/backdrop';
 import { laneInset } from '@/theme/scrollbar';
 import { vars } from '@/theme/vars.css';
-
-export const panel = style({
-  width: '340px',
-  flexShrink: 0,
-  display: 'flex',
-  flexDirection: 'column',
-  overflow: 'hidden',
-  ...backdrop('secondary'),
-  borderInlineStart: `1px solid ${vars.color.border}`,
-});
 
 export const list = style({
   flex: 1,

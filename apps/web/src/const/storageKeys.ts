@@ -21,6 +21,7 @@ export const STORAGE_KEY_SIDEBAR_VIEW = 'wz_sidebar_view';
 export const STORAGE_KEY_CURRENT_SPACE = 'wz_current_space';
 export const STORAGE_KEY_LAST_ROOMS = 'wz_last_rooms';
 export const STORAGE_KEY_MEMBERS_PANEL = 'wz_members_panel';
+export const STORAGE_KEY_ACTIVE_NOW_OPEN = 'wz_active_now_open';
 export const STORAGE_KEY_CLOSED_NAV_CATEGORIES = 'wz_closed_nav_categories';
 export const STORAGE_KEY_SPACE_OVERVIEW_VIEW = 'wz_space_overview_view';
 export const STORAGE_KEY_SPACE_TREE_OPEN = 'wz_space_tree_open';

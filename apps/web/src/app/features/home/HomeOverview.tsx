@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { useSetAtom } from 'jotai';
+import { useAtom, useSetAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import type { WizardClient } from '@wizardchat/core';
 import {
@@ -7,12 +7,15 @@ import {
   CompassIcon,
   DevicesIcon,
   SparkleIcon,
+  BroadcastIcon,
   LinkIcon,
   TrayIcon,
 } from '@phosphor-icons/react';
 import { ArrowRightIcon } from '@/app/components/icons/directional';
+import { IconButton } from '@/app/components/Button';
 import { LogoHover } from '@/app/components/AppLoading';
 import {
+  activeNowOpenAtom,
   createSpaceOpenAtom,
   exploreOpenAtom,
   getAppsOpenAtom,
@@ -37,6 +40,8 @@ export function HomeOverview({ client }: { client: WizardClient }) {
   const setExploreOpen = useSetAtom(exploreOpenAtom);
   const setGetAppsOpen = useSetAtom(getAppsOpenAtom);
 
+  const [activeNowOpen, setActiveNowOpen] = useAtom(activeNowOpenAtom);
+
   const name = profile?.displayName || formatUserId(myId);
   const { heroRef, titleRef, actionsRef, compact } = useCompactActions(name);
   const inboxLabel = t('inbox.title');
@@ -44,7 +49,19 @@ export function HomeOverview({ client }: { client: WizardClient }) {
 
   return (
     <div className={css.page}>
-      <div className={css.content}>
+      {!activeNowOpen && (
+        <div className={css.corner}>
+          <IconButton
+            size="md"
+            tooltip={t('nav.activeNow')}
+            aria-label={t('nav.activeNow')}
+            onClick={() => setActiveNowOpen(true)}
+          >
+            <BroadcastIcon size={16} />
+          </IconButton>
+        </div>
+      )}
+      <div className={activeNowOpen ? css.content : css.contentBelowCorner}>
         <section ref={heroRef} className={css.hero}>
           <LogoHover size={64} />
           <div className={css.heroText}>

@@ -17,6 +17,7 @@ import {
   STORAGE_KEY_EMOJI_FREQUENCY,
   STORAGE_KEY_RECENT_INVITES,
   STORAGE_KEY_MEMBERS_PANEL,
+  STORAGE_KEY_ACTIVE_NOW_OPEN,
   STORAGE_KEY_VERIFY_SKIPPED_DEVICE,
   STORAGE_KEY_WHATS_NEW_SEEN,
 } from '@/const/storageKeys';
@@ -522,6 +523,10 @@ export const openRoomThreadAtom = atom(
 );
 
 export const threadPanelExpandedAtom = atom(false);
+
+export const activeNowOpenAtom = atomWithStorage(STORAGE_KEY_ACTIVE_NOW_OPEN, true, undefined, {
+  getOnInit: true,
+});
 
 function panelWidthAtom(key: string, min: number, max: number, fallback: number) {
   const clamp = (width: number) =>

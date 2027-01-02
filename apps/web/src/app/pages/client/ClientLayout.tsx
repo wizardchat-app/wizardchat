@@ -17,6 +17,7 @@ import {
   threadsPanelViewAtom,
   themeEditorAtom,
   threadPanelExpandedAtom,
+  activeNowOpenAtom,
   roomChatPanelOpenAtom,
   roomChatRoomIdAtom,
   closeRoomChatAtom,
@@ -96,11 +97,14 @@ import * as css from './ClientLayout.css';
 
 function HomePage() {
   const client = getMatrixClientOrNull();
+  const activeNowOpen = useAtomValue(activeNowOpenAtom);
   if (!client) return null;
   return (
     <div className={css.homeLayout}>
-      <HomeOverview client={client} />
-      <ActiveNowPanel client={client} />
+      <div className={css.homeMain}>
+        <HomeOverview client={client} />
+      </div>
+      {activeNowOpen && <ActiveNowPanel client={client} />}
     </div>
   );
 }
