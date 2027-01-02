@@ -163,10 +163,9 @@ export const iconBefore = style({
   marginInlineEnd: '6px',
 });
 
-export const actionStack = style({
+export const actionRow = style({
   display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'flex-start',
+  flexWrap: 'wrap',
   gap: '8px',
 });
 

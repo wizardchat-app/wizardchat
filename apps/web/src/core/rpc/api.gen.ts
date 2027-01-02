@@ -186,6 +186,13 @@ export type CallParticipantView = {
 export type CallStatus =
   'joiningMedia' | 'joiningMembership' | 'joiningSlow' | 'connected' | 'reconnecting';
 
+export type ChatExport =
+  | { type: 'loading'; events: number }
+  | { type: 'messages'; messages: Array<ExportedMessage> }
+  | { type: 'events'; events: Array<JsonValue> }
+  | { type: 'done' }
+  | { type: 'failed'; message: string };
+
 /**
  * Options for a new room or space
  */
@@ -434,6 +441,33 @@ export type EventSource = {
    * Decrypted, when it was encrypted
    */
   decrypted: JsonValue | null;
+};
+
+export type ExportedMessage = {
+  eventId: string;
+  sender: string;
+  senderName: string;
+  /**
+   * Milliseconds since the Unix epoch
+   */
+  timestamp: number;
+  /**
+   * The title of a forum post
+   */
+  title: string | null;
+  content: EntryContent;
+  edited: boolean;
+  replyTo: string | null;
+  threadRoot: string | null;
+  reactions: Array<ExportedReaction>;
+};
+
+export type ExportedReaction = {
+  /**
+   * The emoji, or the name of a custom one
+   */
+  key: string;
+  count: number;
 };
 
 /**
@@ -2665,6 +2699,24 @@ export class WizardClient extends Remote {
       'WizardClient.watchMessageSearch',
       this,
       [term, roomId, listener],
+      Subscription
+    );
+  }
+
+  /**
+   * A room's history for a file, as messages to read and, `withEvents`, as raw events too.
+   * `since`: only what was sent from then on. Dropping the subscription cancels it.
+   */
+  exportChat(
+    roomId: string,
+    since: number | null | undefined,
+    withEvents: boolean,
+    listener: (value: ChatExport) => void
+  ): Subscription {
+    return runtime.watch(
+      'WizardClient.exportChat',
+      this,
+      [roomId, since, withEvents, listener],
       Subscription
     );
   }

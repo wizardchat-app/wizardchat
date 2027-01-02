@@ -249,7 +249,7 @@ export const composerFocusRequestAtom = atom<{ key: string; at: number } | null>
 
 export interface ReportMessageState {
   open: boolean;
-  kind?: 'message' | 'room' | 'user';
+  kind?: 'message' | 'room' | 'space' | 'user';
   roomId: string;
   eventId: string;
   senderId: string;

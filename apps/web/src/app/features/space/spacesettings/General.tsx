@@ -23,15 +23,17 @@ import { joinRuleToAccess } from '@/util/matrix';
 import * as css from '@/app/components/Settings/Settings.css';
 import { NicknameSection } from '@/app/features/room/roomsettings/NicknameSection';
 import { AddressesSection } from '@/app/features/room/roomsettings/AddressesSection';
+import { LeaveReportSection } from '@/app/features/room/roomsettings/LeaveReportSection';
 import { SpaceVersionSection } from './SpaceVersionSection';
 
 type AccessOption = 'invite' | 'restricted' | 'public' | 'knock';
 
 interface GeneralPanelProps {
   spaceId: string;
+  onClose: () => void;
 }
 
-export function GeneralPanel({ spaceId }: GeneralPanelProps) {
+export function GeneralPanel({ spaceId, onClose }: GeneralPanelProps) {
   const { t } = useTranslation();
   const client = useClient();
   const queryClient = useQueryClient();
@@ -359,6 +361,15 @@ export function GeneralPanel({ spaceId }: GeneralPanelProps) {
       <AddressesSection roomId={spaceId} />
 
       <SpaceVersionSection spaceId={spaceId} />
+
+      <div className={css.divider} />
+
+      <LeaveReportSection
+        roomId={spaceId}
+        name={spaceName || spaceId}
+        kind="space"
+        onLeft={onClose}
+      />
     </div>
   );
 }

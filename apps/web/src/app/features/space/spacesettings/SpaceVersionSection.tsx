@@ -17,20 +17,24 @@ export function SpaceVersionSection({ spaceId }: { spaceId: string }) {
       <div className={css.divider} />
 
       <div className={css.section}>
-        <h3 className={css.sectionTitle}>{t('space.upgrade.title')}</h3>
-        <p className={css.settingNote}>
-          {t('room.upgrade.currentVersion', { version: version.current })}
-        </p>
-        {version.upgradeTo && (
-          <Button
-            variant="secondary"
-            loading={upgrading}
-            onClick={() => void upgrade('space', version.upgradeTo ?? undefined)}
-          >
-            <ArrowUpIcon size={16} className={css.iconBefore} />
-            {t('space.upgrade.title')}
-          </Button>
-        )}
+        <div className={css.settingRow}>
+          <div className={css.settingInfo}>
+            <span className={css.settingLabel}>{t('space.upgrade.title')}</span>
+            <span className={css.settingNote}>
+              {t('room.upgrade.currentVersion', { version: version.current })}
+            </span>
+          </div>
+          {version.upgradeTo && (
+            <Button
+              variant="secondary"
+              loading={upgrading}
+              onClick={() => void upgrade('space', version.upgradeTo ?? undefined)}
+            >
+              <ArrowUpIcon size={16} className={css.iconBefore} />
+              {t('space.upgrade.title')}
+            </Button>
+          )}
+        </div>
       </div>
     </>
   );

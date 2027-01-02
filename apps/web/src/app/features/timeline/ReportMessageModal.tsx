@@ -15,6 +15,7 @@ export function ReportMessageModal() {
   const text = {
     message: [t('timeline.reportTitle'), t('timeline.reportDesc'), t('timeline.report')],
     room: [t('room.reportRoom'), t('room.reportRoomDesc'), t('room.reportRoom')],
+    space: [t('space.report'), t('room.reportRoomDesc'), t('space.report')],
     user: [t('profile.reportUser'), t('room.reportRoomDesc'), t('profile.reportUser')],
   }[state.kind ?? 'message'];
   const [title, description, action] = text;

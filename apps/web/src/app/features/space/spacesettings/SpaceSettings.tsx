@@ -123,7 +123,7 @@ export function SpaceSettings() {
   );
   const panel = (
     <div ref={pageRef}>
-      {shownTab === 'general' && <GeneralPanel spaceId={spaceId!} />}
+      {shownTab === 'general' && <GeneralPanel spaceId={spaceId!} onClose={close} />}
       {shownTab === 'members' && <PermissionsPanel roomId={spaceId!} />}
       {shownTab === 'permissions' && space && <RoomPermissionsMatrix roomId={spaceId!} />}
       {shownTab === 'audit' && space && client && (

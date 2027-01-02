@@ -780,6 +780,28 @@
       "spaceMembers": "Space members",
       "knock": "Knock to join",
       "public": "Public"
+    },
+    "export": {
+      "title": "Export chat",
+      "action": "Export",
+      "format": "Format",
+      "html": "Web page (HTML), for reading",
+      "json": "JSON, for backups",
+      "range": "Messages",
+      "all": "All messages",
+      "lastYear": "Last year",
+      "lastMonth": "Last month",
+      "attachments": "Include attachments",
+      "attachmentsNote": "Up to {{limit}}, newest first",
+      "notEncrypted": "The exported file isn't encrypted. Anyone who has it can read it.",
+      "loadingMessages_one": "Loading messages: {{count}}",
+      "loadingMessages_other": "Loading messages: {{count}}",
+      "loadingFiles": "Downloading attachments: {{done}} of {{total}}",
+      "exportedOn": "Exported on {{date}}",
+      "undecryptable_one": "{{count}} message couldn't be decrypted.",
+      "undecryptable_other": "{{count}} messages couldn't be decrypted.",
+      "skippedFiles_one": "{{count}} attachment is missing because it couldn't be downloaded or went over the {{limit}} limit:",
+      "skippedFiles_other": "{{count}} attachments are missing because they couldn't be downloaded or went over the {{limit}} limit:"
     }
   },
   "developer": {
@@ -818,6 +840,8 @@
     "namePlaceholder": "e.g. My community",
     "leave": "Leave space",
     "leaveConfirm": "Leave \"{{name}}\"? Rooms inside the space will not be affected.",
+    "report": "Report space",
+    "reportSuccess": "Space reported",
     "removeRoom": "Remove from space",
     "addExistingRoom": "Add existing room",
     "addExistingRoomSearchPlaceholder": "Search rooms...",

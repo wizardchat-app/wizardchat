@@ -4,7 +4,7 @@ use serde_json::Value;
 
 use super::{Bytes, Listener, Subscription};
 use crate::{
-    CustomStatus, EmojiPack, MentionRule, MessageSearch, MutualRoom, NotificationGroup,
+    ChatExport, CustomStatus, EmojiPack, MentionRule, MessageSearch, MutualRoom, NotificationGroup,
     NotificationLevel, NotificationMode, NotificationPrefs, NotificationRules, Presence,
     PresenceInfo, UiaAuth, UiaOutcome, UserProfile, Widget, WidgetTemplate, WizardClient,
 };
@@ -203,6 +203,17 @@ rpc_methods! {
                 let found = |search| listener.emit(&search);
                 if let Err(error) = this.watch_message_search(&term, room_id.as_deref(), found).await {
                     tracing::error!("message search failed: {error}");
+                }
+            }))
+        }
+
+        /// A room's history for a file, as messages to read and, `withEvents`, as raw events too.
+        /// `since`: only what was sent from then on. Dropping the subscription cancels it.
+        watch fn exportChat(room_id: String, since: Option<u64>, with_events: bool, listener: Listener<ChatExport>) -> Subscription {
+            Ok(listener.clone().watch(async move {
+                let update = |update| listener.emit(&update);
+                if let Err(error) = this.export_chat(&room_id, since, with_events, update).await {
+                    update(ChatExport::Failed { message: error.to_string() });
                 }
             }))
         }

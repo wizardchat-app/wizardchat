@@ -780,6 +780,28 @@
       "spaceMembers": "Space-Mitglieder",
       "knock": "Klopfen zum Beitreten",
       "public": "Öffentlich"
+    },
+    "export": {
+      "title": "Chat exportieren",
+      "action": "Exportieren",
+      "format": "Format",
+      "html": "Webseite (HTML), zum Lesen",
+      "json": "JSON, als Backup",
+      "range": "Nachrichten",
+      "all": "Alle Nachrichten",
+      "lastYear": "Letztes Jahr",
+      "lastMonth": "Letzter Monat",
+      "attachments": "Anhänge einschließen",
+      "attachmentsNote": "Bis zu {{limit}}, neueste zuerst",
+      "notEncrypted": "Die exportierte Datei ist nicht verschlüsselt. Wer sie hat, kann sie lesen.",
+      "loadingMessages_one": "Nachrichten werden geladen: {{count}}",
+      "loadingMessages_other": "Nachrichten werden geladen: {{count}}",
+      "loadingFiles": "Anhänge werden heruntergeladen: {{done}} von {{total}}",
+      "exportedOn": "Exportiert am {{date}}",
+      "undecryptable_one": "{{count}} Nachricht konnte nicht entschlüsselt werden.",
+      "undecryptable_other": "{{count}} Nachrichten konnten nicht entschlüsselt werden.",
+      "skippedFiles_one": "{{count}} Anhang fehlt, weil er nicht heruntergeladen werden konnte oder über dem Limit von {{limit}} lag:",
+      "skippedFiles_other": "{{count}} Anhänge fehlen, weil sie nicht heruntergeladen werden konnten oder über dem Limit von {{limit}} lagen:"
     }
   },
   "developer": {
@@ -818,6 +840,8 @@
     "namePlaceholder": "z.B. Meine Community",
     "leave": "Space verlassen",
     "leaveConfirm": "Space \"{{name}}\" verlassen? Räume innerhalb des Spaces bleiben unberührt.",
+    "report": "Space melden",
+    "reportSuccess": "Space gemeldet",
     "removeRoom": "Aus Space entfernen",
     "addExistingRoom": "Vorhandenen Raum hinzufügen",
     "addExistingRoomSearchPlaceholder": "Räume durchsuchen...",

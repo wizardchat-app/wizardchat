@@ -553,7 +553,7 @@ fn gallery_content(content: &Value, body: &str, html: Option<String>) -> EntryCo
     }
 }
 
-fn message_content(
+pub(crate) fn message_content(
     msgtype: &MessageType,
     body: &str,
     raw: Option<&Value>,
@@ -871,7 +871,7 @@ pub(crate) fn content_with_fallback(
 }
 
 /// The plain-text fallback of extensible events (stable polls)
-fn fallback_text(content: Option<&Value>) -> Option<String> {
+pub(crate) fn fallback_text(content: Option<&Value>) -> Option<String> {
     let content = content?;
     content
         .get("body")

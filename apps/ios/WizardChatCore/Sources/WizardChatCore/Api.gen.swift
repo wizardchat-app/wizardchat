@@ -373,6 +373,76 @@ public enum CallStatus: String, Codable, Hashable, Sendable, CaseIterable {
     case reconnecting = "reconnecting"
 }
 
+public enum ChatExport: Codable, Hashable, Sendable {
+    public struct Loading: Codable, Hashable, Sendable {
+        public var events: Int
+
+        public init(events: Int) {
+            self.events = events
+        }
+    }
+    public struct Messages: Codable, Hashable, Sendable {
+        public var messages: [ExportedMessage]
+
+        public init(messages: [ExportedMessage]) {
+            self.messages = messages
+        }
+    }
+    public struct Events: Codable, Hashable, Sendable {
+        public var events: [JSONValue]
+
+        public init(events: [JSONValue]) {
+            self.events = events
+        }
+    }
+    public struct Failed: Codable, Hashable, Sendable {
+        public var message: String
+
+        public init(message: String) {
+            self.message = message
+        }
+    }
+    case loading(Loading)
+    /// The next messages, oldest first
+    case messages(Messages)
+    /// The next events as sent (decrypted), oldest first
+    case events(Events)
+    case done
+    case failed(Failed)
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: AnyKey.self)
+        switch try container.decode(String.self, forKey: AnyKey("type")) {
+        case "loading": self = .loading(try Loading(from: decoder))
+        case "messages": self = .messages(try Messages(from: decoder))
+        case "events": self = .events(try Events(from: decoder))
+        case "done": self = .done
+        case "failed": self = .failed(try Failed(from: decoder))
+        case let other: throw DecodingError.dataCorruptedError(forKey: AnyKey("type"), in: container, debugDescription: "Unknown ChatExport \(other)")
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: AnyKey.self)
+        switch self {
+        case .loading(let value):
+            try container.encode("loading", forKey: AnyKey("type"))
+            try value.encode(to: encoder)
+        case .messages(let value):
+            try container.encode("messages", forKey: AnyKey("type"))
+            try value.encode(to: encoder)
+        case .events(let value):
+            try container.encode("events", forKey: AnyKey("type"))
+            try value.encode(to: encoder)
+        case .done:
+            try container.encode("done", forKey: AnyKey("type"))
+        case .failed(let value):
+            try container.encode("failed", forKey: AnyKey("type"))
+            try value.encode(to: encoder)
+        }
+    }
+}
+
 /// Options for a new room or space
 public struct CreateRoomOptions: Codable, Hashable, Sendable {
     public var name: String?
@@ -863,6 +933,45 @@ public struct EventSource: Codable, Hashable, Sendable {
         self.eventId = eventId
         self.original = original
         self.decrypted = decrypted
+    }
+}
+
+public struct ExportedMessage: Codable, Hashable, Sendable {
+    public var eventId: String
+    public var sender: String
+    public var senderName: String
+    /// Milliseconds since the Unix epoch
+    public var timestamp: Int
+    /// The title of a forum post
+    public var title: String?
+    public var content: EntryContent
+    public var edited: Bool
+    public var replyTo: String?
+    public var threadRoot: String?
+    public var reactions: [ExportedReaction]
+
+    public init(eventId: String, sender: String, senderName: String, timestamp: Int, title: String? = nil, content: EntryContent, edited: Bool, replyTo: String? = nil, threadRoot: String? = nil, reactions: [ExportedReaction]) {
+        self.eventId = eventId
+        self.sender = sender
+        self.senderName = senderName
+        self.timestamp = timestamp
+        self.title = title
+        self.content = content
+        self.edited = edited
+        self.replyTo = replyTo
+        self.threadRoot = threadRoot
+        self.reactions = reactions
+    }
+}
+
+public struct ExportedReaction: Codable, Hashable, Sendable {
+    /// The emoji, or the name of a custom one
+    public var key: String
+    public var count: Int
+
+    public init(key: String, count: Int) {
+        self.key = key
+        self.count = count
     }
 }
 
@@ -4395,6 +4504,13 @@ public final class WizardClient: Remote, @unchecked Sendable {
     @discardableResult
     public func watchMessageSearch(term: String, roomId: String?, listener: @escaping @Sendable (MessageSearch) -> Void) -> Subscription {
         watch("WizardClient.watchMessageSearch", [.value(term), .value(roomId), .listener(MessageSearch.self, listener)])
+    }
+
+    /// A room's history for a file, as messages to read and, `withEvents`, as raw events too.
+    /// `since`: only what was sent from then on. Dropping the subscription cancels it.
+    @discardableResult
+    public func exportChat(roomId: String, since: Int?, withEvents: Bool, listener: @escaping @Sendable (ChatExport) -> Void) -> Subscription {
+        watch("WizardClient.exportChat", [.value(roomId), .value(since), .value(withEvents), .listener(ChatExport.self, listener)])
     }
 
     public func emojiPacks(roomId: String? = nil) async throws -> [EmojiPack] {

@@ -250,6 +250,48 @@ enum class CallStatus {
     @SerialName("reconnecting") reconnecting,
 }
 
+@Serializable(with = ChatExport.Serializer::class)
+sealed interface ChatExport {
+    @Serializable
+    data class Loading(
+        val events: Long,
+    ) : ChatExport
+    /** The next messages, oldest first */
+    @Serializable
+    data class Messages(
+        val messages: List<ExportedMessage>,
+    ) : ChatExport
+    /** The next events as sent (decrypted), oldest first */
+    @Serializable
+    data class Events(
+        val events: List<JsonElement>,
+    ) : ChatExport
+    data object Done : ChatExport
+    @Serializable
+    data class Failed(
+        val message: String,
+    ) : ChatExport
+
+    object Serializer : JsonUnionSerializer<ChatExport>("ChatExport") {
+        override fun read(json: JsonElement): ChatExport = when (val tag = json.jsonObject["type"]?.jsonPrimitive?.content) {
+            "loading" -> CoreJson.decodeFromJsonElement(Loading.serializer(), json)
+            "messages" -> CoreJson.decodeFromJsonElement(Messages.serializer(), json)
+            "events" -> CoreJson.decodeFromJsonElement(Events.serializer(), json)
+            "done" -> Done
+            "failed" -> CoreJson.decodeFromJsonElement(Failed.serializer(), json)
+            else -> throw SerializationException("Unknown ChatExport $tag")
+        }
+
+        override fun write(value: ChatExport): JsonElement = when (value) {
+            is Loading -> tagged(CoreJson.encodeToJsonElement(Loading.serializer(), value), "type", "loading")
+            is Messages -> tagged(CoreJson.encodeToJsonElement(Messages.serializer(), value), "type", "messages")
+            is Events -> tagged(CoreJson.encodeToJsonElement(Events.serializer(), value), "type", "events")
+            Done -> tagged(JsonObject(emptyMap()), "type", "done")
+            is Failed -> tagged(CoreJson.encodeToJsonElement(Failed.serializer(), value), "type", "failed")
+        }
+    }
+}
+
 /** Options for a new room or space */
 @Serializable
 data class CreateRoomOptions(
@@ -546,6 +588,29 @@ data class EventSource(
     val original: JsonElement,
     /** Decrypted, when it was encrypted */
     val decrypted: JsonElement? = null,
+)
+
+@Serializable
+data class ExportedMessage(
+    val eventId: String,
+    val sender: String,
+    val senderName: String,
+    /** Milliseconds since the Unix epoch */
+    val timestamp: Long,
+    /** The title of a forum post */
+    val title: String? = null,
+    val content: EntryContent,
+    val edited: Boolean,
+    val replyTo: String? = null,
+    val threadRoot: String? = null,
+    val reactions: List<ExportedReaction>,
+)
+
+@Serializable
+data class ExportedReaction(
+    /** The emoji, or the name of a custom one */
+    val key: String,
+    val count: Long,
 )
 
 /** An image or video for `sendGallery` */
@@ -2972,6 +3037,13 @@ class WizardClient(handle: Long, props: JsonObject) : Remote(handle, props) {
     /** Browsers can't search encrypted rooms. */
     fun watchMessageSearch(term: String, roomId: String?, listener: (MessageSearch) -> Unit): Subscription =
         Runtime.watch("WizardClient.watchMessageSearch", handle, listOf(Arg.value<String>(term), Arg.value<String?>(roomId), Arg.listener<MessageSearch>(listener)), ::Subscription)
+
+    /**
+     * A room's history for a file, as messages to read and, `withEvents`, as raw events too.
+     * `since`: only what was sent from then on. Dropping the subscription cancels it.
+     */
+    fun exportChat(roomId: String, since: Long?, withEvents: Boolean, listener: (ChatExport) -> Unit): Subscription =
+        Runtime.watch("WizardClient.exportChat", handle, listOf(Arg.value<String>(roomId), Arg.value<Long?>(since), Arg.value<Boolean>(withEvents), Arg.listener<ChatExport>(listener)), ::Subscription)
 
     suspend fun emojiPacks(roomId: String? = null): List<EmojiPack> =
         Runtime.call("WizardClient.emojiPacks", handle, listOf(Arg.value<String?>(roomId)))

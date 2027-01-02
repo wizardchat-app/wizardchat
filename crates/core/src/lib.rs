@@ -18,6 +18,7 @@ mod call_history;
 mod call_log;
 mod calls;
 mod catch_up;
+mod chat_export;
 mod client;
 mod content;
 mod deleted_replies;
@@ -90,6 +91,7 @@ pub use calls::{
     CallErrorKind, CallEvent, CallMember, CallSession, CallStatus, IncomingCall, IncomingCallEvent,
     MediaState, RingEnd, SfuConfig,
 };
+pub use chat_export::{ChatExport, ExportedMessage, ExportedReaction};
 pub use client::{decode_blurhash, encode_blurhash, sniff_mime_type, LoadState};
 pub use client::{SyncState, WizardClient};
 pub use content::{EntryContent, MediaInfo, PollAnswerView, PollView, ReplyPreview};

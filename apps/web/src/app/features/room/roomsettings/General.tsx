@@ -5,13 +5,14 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowUpIcon,
-  FlagIcon,
+  DownloadSimpleIcon,
   ImageIcon,
   PencilSimpleIcon,
   TrashIcon,
 } from '@phosphor-icons/react';
 import { useAtomValue, useSetAtom } from 'jotai';
-import { currentSpaceIdAtom, reportMessageAtom, sidebarViewAtom } from '@/app/store/atoms';
+import { currentSpaceIdAtom, sidebarViewAtom } from '@/app/store/atoms';
+import { chatExportAtom } from '@/app/features/chatExport/ChatExportModal';
 import { useConfirm } from '@/app/hooks/useConfirm';
 import { useCropImage } from '@/app/hooks/useCropImage';
 import {
@@ -41,9 +42,8 @@ import { Toggle } from '@/app/components/Toggle';
 import * as css from '@/app/components/Settings/Settings.css';
 import { NicknameSection } from './NicknameSection';
 import { AddressesSection } from './AddressesSection';
+import { LeaveReportSection } from './LeaveReportSection';
 import { RoomBridges } from './RoomBridges';
-import { useRoomActions } from '@/app/pages/client/hooks/useRoomActions';
-import { SignOutIcon } from '@/app/components/icons/directional';
 
 type AccessOption = 'invite' | 'restricted' | 'public' | 'knock';
 
@@ -59,7 +59,7 @@ export function GeneralPanel({ roomId, onClose }: GeneralPanelProps) {
   const confirmDialog = useConfirm();
   const cropImage = useCropImage();
   const toast = useToast();
-  const setReport = useSetAtom(reportMessageAtom);
+  const setChatExport = useSetAtom(chatExportAtom);
   const fileRef = useRef<HTMLInputElement>(null);
   const avatarRef = useRef<HTMLDivElement>(null);
   const { openContextMenuAt } = useContextMenu();
@@ -299,30 +299,7 @@ export function GeneralPanel({ roomId, onClose }: GeneralPanelProps) {
     }
   };
 
-  const roomActions = useRoomActions();
   const isSpace = !!room?.isSpace;
-  const leaveLabel = isSpace ? t('space.leave') : isDm ? t('room.dm.leaveDm') : t('room.leaveRoom');
-
-  const handleLeave = async () => {
-    const name = roomName || summary?.name || roomId;
-    const left = isSpace
-      ? await roomActions.leaveSpace(roomId, name)
-      : await roomActions.leaveRoom(roomId, name);
-    if (left) onClose();
-  };
-
-  const handleReportRoom = async () => {
-    const reason = await new Promise<string | null>((resolve) => {
-      setReport({ open: true, kind: 'room', roomId, eventId: '', senderId: '', resolve });
-    });
-    if (reason === null) return;
-    try {
-      await client.reportRoom(roomId, reason);
-      toast.success(t('room.reportRoomSuccess'));
-    } catch (err) {
-      toast.error(t('common.error', { error: getErrorMessage(err) }));
-    }
-  };
 
   return (
     <div>
@@ -518,35 +495,51 @@ export function GeneralPanel({ roomId, onClose }: GeneralPanelProps) {
           <div className={css.divider} />
 
           <div className={css.section}>
-            <h3 className={css.sectionTitle}>{t('room.upgrade.title')}</h3>
-            <p className={css.settingNote}>
-              {t('room.upgrade.currentVersion', { version: version.current })}
-            </p>
-            <Button
-              variant="secondary"
-              loading={upgrading}
-              onClick={() => void upgrade('room')}
-              disabled={saving}
-            >
-              <ArrowUpIcon size={16} className={css.iconBefore} />
-              {t('room.upgrade.title')}
-            </Button>
+            <div className={css.settingRow}>
+              <div className={css.settingInfo}>
+                <span className={css.settingLabel}>{t('room.upgrade.title')}</span>
+                <span className={css.settingNote}>
+                  {t('room.upgrade.currentVersion', { version: version.current })}
+                </span>
+              </div>
+              <Button
+                variant="secondary"
+                loading={upgrading}
+                onClick={() => void upgrade('room')}
+                disabled={saving}
+              >
+                <ArrowUpIcon size={16} className={css.iconBefore} />
+                {t('room.upgrade.title')}
+              </Button>
+            </div>
           </div>
         </>
       )}
 
       <div className={css.divider} />
 
-      <div className={`${css.section} ${css.actionStack}`}>
-        <Button variant="danger" onClick={() => void handleLeave()}>
-          <SignOutIcon size={16} className={css.iconBefore} />
-          {leaveLabel}
-        </Button>
-        <Button variant="danger" onClick={handleReportRoom}>
-          <FlagIcon size={16} className={css.iconBefore} />
-          {t('room.reportRoom')}
-        </Button>
-      </div>
+      {summary && !isSpace && (
+        <>
+          <div className={css.section}>
+            <Button
+              variant="secondary"
+              onClick={() => setChatExport({ roomId, name: summary.name || roomName })}
+            >
+              <DownloadSimpleIcon size={16} className={css.iconBefore} />
+              {t('room.export.title')}
+            </Button>
+          </div>
+
+          <div className={css.divider} />
+        </>
+      )}
+
+      <LeaveReportSection
+        roomId={roomId}
+        name={roomName || summary?.name || roomId}
+        kind={isSpace ? 'space' : isDm ? 'dm' : 'room'}
+        onLeft={onClose}
+      />
     </div>
   );
 }

@@ -30,12 +30,19 @@ export function mediaFileName(media: MediaInfo, mime: string): string {
   return ext ? `${base}.${ext}` : base;
 }
 
-export async function saveMedia(
-  client: WizardClient,
-  media: MediaInfo
-): Promise<{ name: string; path: string | null } | null> {
+export interface SavedFile {
+  name: string;
+  /** Only known on desktop */
+  path: string | null;
+}
+
+export async function saveMedia(client: WizardClient, media: MediaInfo): Promise<SavedFile | null> {
   const { bytes, mime } = await fetchMedia(client, media);
-  const name = mediaFileName(media, mime);
+  return saveBytes(bytes, mediaFileName(media, mime));
+}
+
+/** `null` when the user didn't pick a place to save it */
+export async function saveBytes(bytes: Uint8Array, name: string): Promise<SavedFile | null> {
   const saveFile = window.desktopAPI?.saveFile;
   if (saveFile) {
     const path = await saveFile(bytes, name);

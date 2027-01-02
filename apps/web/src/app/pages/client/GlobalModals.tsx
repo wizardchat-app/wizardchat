@@ -23,6 +23,7 @@ import { DesktopSourcePicker } from '@/app/features/calls/desktopPicker/DesktopS
 import { ExploreModal } from '@/app/features/explore';
 import { RoomPreviewModal } from '@/app/features/roomPreview';
 import { GetAppsModal } from '@/app/features/getApps';
+import { ChatExportModal } from '@/app/features/chatExport/ChatExportModal';
 import { CustomStatusDialog } from '@/app/features/status/CustomStatusDialog';
 
 export function GlobalModals() {
@@ -57,6 +58,7 @@ export function GlobalModals() {
       <ExploreModal />
       <RoomPreviewModal />
       <GetAppsModal />
+      <ChatExportModal />
     </>
   );
 }
