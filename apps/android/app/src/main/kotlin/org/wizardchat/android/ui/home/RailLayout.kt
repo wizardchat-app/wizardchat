@@ -198,6 +198,7 @@ class RailNavigator(context: Context, restoring: String?) {
     private fun roomOf(route: Route?) = when (route) {
         is Route.Room -> route.id
         is Route.Chat -> route.id
+        is Route.Threads -> route.roomId
         is Route.Thread -> route.roomId
         else -> null
     }

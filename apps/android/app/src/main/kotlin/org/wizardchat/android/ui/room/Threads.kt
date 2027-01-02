@@ -1,18 +1,19 @@
 package org.wizardchat.android.ui.room
 
 import android.text.format.DateUtils
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,15 +44,14 @@ import org.wizardchat.android.matrix.memberProfile
 import org.wizardchat.android.ui.ActionSheetHeader
 import org.wizardchat.android.ui.Avatar
 import org.wizardchat.android.ui.BarButton
-import org.wizardchat.android.ui.CloseButton
 import org.wizardchat.android.ui.MenuItem
 import org.wizardchat.android.ui.PhIcon
 import org.wizardchat.android.ui.SegmentedPicker
 import org.wizardchat.android.ui.Spinner
 import org.wizardchat.android.ui.WizardActionSheet
+import org.wizardchat.android.ui.WizardTopBar
 import org.wizardchat.android.ui.people.PickItem
 import org.wizardchat.android.ui.people.PickMenu
-import org.wizardchat.android.ui.WizardSheet
 import org.wizardchat.android.ui.theme.SenderName
 import org.wizardchat.android.ui.theme.senderStyle
 import org.wizardchat.android.ui.theme.theme
@@ -60,23 +61,24 @@ import org.wizardchat.android.ui.trPlural
 import org.wizardchat.core.RoomSummary
 import org.wizardchat.core.ThreadInfo
 import org.wizardchat.core.ThreadUnread
+import org.wizardchat.core.TimelineKind
 import org.wizardchat.android.ui.UnreadDot
 import org.wizardchat.core.WizardClient
 import org.wizardchat.tokens.WZ
 
 @Composable
-fun ThreadListSheet(
+fun ThreadListScreen(
     room: RoomSummary,
     client: WizardClient,
-    unreads: Map<String, ThreadUnread>,
-    onDismiss: () -> Unit,
-    onMarkRead: (String) -> Unit,
+    onBack: () -> Unit,
     onOpen: (String) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val prefs = LocalPrefs.current
     var sortOpen by remember { mutableStateOf(false) }
-    var mine by remember { mutableStateOf(false) }
+    var mine by rememberSaveable { mutableStateOf(false) }
+    val listState = rememberSaveable(mine, saver = LazyListState.Saver) { LazyListState() }
+    var unreads by remember { mutableStateOf(emptyMap<String, ThreadUnread>()) }
     var threads by remember { mutableStateOf<List<ThreadInfo>>(emptyList()) }
     var next by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(true) }
@@ -115,67 +117,74 @@ fun ThreadListSheet(
         }
     }
 
+    suspend fun loadUnreads() {
+        runCatching { client.threadUnreads(room.id) }.onSuccess { list -> unreads = list.associateBy { it.rootEventId } }
+    }
+    fun markRead(root: String) {
+        scope.launch {
+            runCatching { client.timelineOf(room.id, TimelineKind.Thread(root)).markAsRead(!prefs.sendReadReceipts) }
+            loadUnreads()
+        }
+    }
+
+    LaunchedEffect(room.unreadMessages, room.unreadMentions, room.unreadThreads, room.lastActivity) { loadUnreads() }
     LaunchedEffect(mine) { load(more = false) }
     val openedAt = remember { room.lastActivity }
     LaunchedEffect(room.lastActivity) { if (room.lastActivity != openedAt) refresh() }
 
-    WizardSheet(onDismiss) {
-        Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f)) {
-            Box(Modifier.fillMaxWidth().height(WZ.Space.space11).padding(horizontal = WZ.Space.space3)) {
-                Text(
-                    tr("timeline.threads"),
-                    Modifier.align(Alignment.CenterStart).padding(start = WZ.Space.space11 + WZ.Space.space2),
-                    style = wizardFont(WZ.FontSize.xl),
-                    color = theme.textPrimary,
+    Column(Modifier.fillMaxSize().background(theme.bgPrimary)) {
+        WizardTopBar(tr("timeline.threads"), onBack = onBack) {
+            Box {
+                BarButton("sort-ascending", tr("nav.sortBy"), { sortOpen = true })
+                PickMenu(
+                    sortOpen,
+                    { sortOpen = false },
+                    listOf(
+                        PickItem(tr("nav.sortActivity"), checked = prefs.threadSort == ThreadSort.activity) { prefs.threadSort = ThreadSort.activity },
+                        PickItem(tr("timeline.threadsSortNewest"), checked = prefs.threadSort == ThreadSort.newest) { prefs.threadSort = ThreadSort.newest },
+                    ),
                 )
-                Box(Modifier.align(Alignment.CenterStart)) { CloseButton(onDismiss) }
-                Box(Modifier.align(Alignment.CenterEnd)) {
-                    BarButton("sort-ascending", tr("nav.sortBy"), { sortOpen = true })
-                    PickMenu(
-                        sortOpen,
-                        { sortOpen = false },
-                        listOf(
-                            PickItem(tr("nav.sortActivity"), checked = prefs.threadSort == ThreadSort.activity) { prefs.threadSort = ThreadSort.activity },
-                            PickItem(tr("timeline.threadsSortNewest"), checked = prefs.threadSort == ThreadSort.newest) { prefs.threadSort = ThreadSort.newest },
-                        ),
+            }
+        }
+        SegmentedPicker(
+            listOf(false to tr("timeline.threadsAll"), true to tr("timeline.threadsMy")),
+            mine,
+            { mine = it },
+            Modifier.fillMaxWidth().padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space3),
+        )
+        // An empty list would forget the place to come back to from a thread
+        if (threads.isEmpty() && loading) {
+            Box(Modifier.fillMaxWidth().padding(WZ.Space.space6), contentAlignment = Alignment.Center) { Spinner() }
+            return@Column
+        }
+        LazyColumn(Modifier.fillMaxWidth().weight(1f).navigationBarsPadding(), listState) {
+            error?.let { message ->
+                item { Text(message, Modifier.padding(WZ.Space.space6), style = wizardFont(WZ.FontSize.md), color = theme.danger) }
+            }
+            if (threads.isEmpty() && !loading && error == null) {
+                item {
+                    Text(
+                        tr(if (mine) "timeline.threadListEmptyMy" else "timeline.threadListEmpty"),
+                        Modifier.fillMaxWidth().padding(vertical = WZ.Space.space8),
+                        style = wizardFont(WZ.FontSize.md),
+                        color = theme.textMuted,
+                        textAlign = TextAlign.Center,
                     )
                 }
             }
-            SegmentedPicker(
-                listOf(false to tr("timeline.threadsAll"), true to tr("timeline.threadsMy")),
-                mine,
-                { mine = it },
-                Modifier.fillMaxWidth().padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space3),
-            )
-            LazyColumn(Modifier.fillMaxWidth().weight(1f).navigationBarsPadding()) {
-                error?.let { message ->
-                    item { Text(message, Modifier.padding(WZ.Space.space6), style = wizardFont(WZ.FontSize.md), color = theme.danger) }
-                }
-                if (threads.isEmpty() && !loading && error == null) {
-                    item {
-                        Text(
-                            tr(if (mine) "timeline.threadListEmptyMy" else "timeline.threadListEmpty"),
-                            Modifier.fillMaxWidth().padding(vertical = WZ.Space.space8),
-                            style = wizardFont(WZ.FontSize.md),
-                            color = theme.textMuted,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
-                }
-                items(sorted, key = { it.rootEventId }) { thread ->
-                    ThreadRow(
-                        thread,
-                        room.id,
-                        timeOf(thread),
-                        unreads[thread.rootEventId],
-                        onMarkRead = { onMarkRead(thread.rootEventId) },
-                    ) { onOpen(thread.rootEventId) }
-                }
-                if (loading || (next != null && error == null)) {
-                    item {
-                        LaunchedEffect(next) { if (next != null && !loading) scope.launch { load(more = true) } }
-                        Box(Modifier.fillMaxWidth().padding(WZ.Space.space6), contentAlignment = Alignment.Center) { Spinner() }
-                    }
+            items(sorted, key = { it.rootEventId }) { thread ->
+                ThreadRow(
+                    thread,
+                    room.id,
+                    timeOf(thread),
+                    unreads[thread.rootEventId],
+                    onMarkRead = { markRead(thread.rootEventId) },
+                ) { onOpen(thread.rootEventId) }
+            }
+            if (loading || (next != null && error == null)) {
+                item {
+                    LaunchedEffect(next) { if (next != null && !loading) scope.launch { load(more = true) } }
+                    Box(Modifier.fillMaxWidth().padding(WZ.Space.space6), contentAlignment = Alignment.Center) { Spinner() }
                 }
             }
         }

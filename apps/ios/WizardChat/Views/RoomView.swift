@@ -115,14 +115,6 @@ struct RoomView: View {
         threadUnreads = Dictionary(unreads.map { ($0.rootEventId, $0) }, uniquingKeysWith: { a, _ in a })
     }
 
-    private func markThreadRead(_ root: String) {
-        Task {
-            let thread = try? await timeline.client.timelineOf(roomId: room.id, kind: .thread(.init(rootEventId: root)))
-            try? await thread?.markAsRead(_private: !prefs.sendReadReceipts)
-            await loadThreadUnreads()
-        }
-    }
-
     private var threadSignature: [String] {
         timeline.entries.compactMap { entry in
             entry.thread.map { "\(entry.id)|\($0.replies)|\($0.latestEventId ?? "")" }
@@ -284,9 +276,12 @@ struct RoomView: View {
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { barWidth = $0 }
         .background(ChatBackgroundView().ignoresSafeArea())
+        .navigationTitle(threadRoot == nil ? room.displayName : String(localized: "timeline.threadPanel"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
         .toolbar {
+            // The title is only for the back button's menu; the bar shows its own
+            ToolbarItem(placement: .principal) { Color.clear.frame(width: 0, height: 0) }
             if threadRoot == nil, let showList = railRoom?.showList {
                 ToolbarItem(placement: .topBarLeading) {
                     Button(action: showList) { Image("ph-caret-left-bold").foregroundStyle(theme.textPrimary) }
@@ -347,14 +342,11 @@ struct RoomView: View {
         .navigationDestination(item: $openThread) { root in
             RoomView(room: room, client: timeline.client, threadRoot: root.id)
         }
+        .navigationDestination(isPresented: $showThreads) {
+            ThreadListView(room: room, client: timeline.client)
+        }
         .navigationDestination(item: $openedPredecessor) { old in
             RoomView(room: old, client: timeline.client).id(old.id)
-        }
-        .sheet(isPresented: $showThreads) {
-            ThreadListView(room: room, client: timeline.client, unreads: threadUnreads, onMarkRead: markThreadRead) { root in
-                showThreads = false
-                openThread = IdentifiedString(id: root)
-            }
         }
         .overlay(alignment: .top) {
             if threadRoot == nil, !calls.isInCall(roomId: room.id),

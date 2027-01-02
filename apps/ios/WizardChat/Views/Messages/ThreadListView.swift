@@ -8,14 +8,14 @@ private enum ThreadSort: String {
 struct ThreadListView: View {
     let room: RoomSummary
     let client: WizardClient
-    var unreads: [String: ThreadUnread] = [:]
-    let onMarkRead: (String) -> Void
-    let onOpen: (String) -> Void
 
     @Environment(\.theme) private var theme
-    @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var prefs: AppPreferences
     @AppStorage("threadSort") private var sort = ThreadSort.activity
+    @State private var openThread: IdentifiedString?
+    @State private var unreads: [String: ThreadUnread] = [:]
     @State private var mine = false
+    @State private var loadedMine: Bool?
     @State private var threads: [ThreadInfo] = []
     @State private var next: String?
     @State private var loading = true
@@ -30,80 +30,95 @@ struct ThreadListView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    Picker("", selection: $mine) {
-                        Text(String(localized: "timeline.threadsAll")).tag(false)
-                        Text(String(localized: "timeline.threadsMy")).tag(true)
-                    }
-                    .pickerStyle(.segmented)
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets())
+        List {
+            Section {
+                Picker("", selection: $mine) {
+                    Text(String(localized: "timeline.threadsAll")).tag(false)
+                    Text(String(localized: "timeline.threadsMy")).tag(true)
                 }
+                .pickerStyle(.segmented)
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
+            }
 
-                Section {
-                    if let error {
-                        StatusText(text: error).listRowBackground(Color.clear)
-                    } else if threads.isEmpty && !loading {
-                        Text(String(localized: mine ? "timeline.threadListEmptyMy" : "timeline.threadListEmpty"))
-                            .font(.wizard(WZ.FontSize.md))
-                            .foregroundStyle(theme.textMuted)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, WZ.Space.space8)
-                            .listRowBackground(Color.clear)
+            Section {
+                if let error {
+                    StatusText(text: error).listRowBackground(Color.clear)
+                } else if threads.isEmpty && !loading {
+                    Text(String(localized: mine ? "timeline.threadListEmptyMy" : "timeline.threadListEmpty"))
+                        .font(.wizard(WZ.FontSize.md))
+                        .foregroundStyle(theme.textMuted)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, WZ.Space.space8)
+                        .listRowBackground(Color.clear)
+                }
+                ForEach(sorted, id: \.rootEventId) { thread in
+                    Button { openThread = IdentifiedString(id: thread.rootEventId) } label: {
+                        ThreadRow(thread: thread, roomId: room.id, time: time(of: thread), unread: unreads[thread.rootEventId])
                     }
-                    ForEach(sorted, id: \.rootEventId) { thread in
-                        Button { onOpen(thread.rootEventId) } label: {
-                            ThreadRow(thread: thread, roomId: room.id, time: time(of: thread), unread: unreads[thread.rootEventId])
-                        }
-                        .buttonStyle(.plain)
-                        .listRowBackground(theme.groupedRow)
-                        .contextMenu {
-                            if unreads[thread.rootEventId] != nil {
-                                Button { onMarkRead(thread.rootEventId) } label: {
-                                    Label(menu: String(localized: "common.markRead"), icon: "ph-envelope-simple-open-regular")
-                                }
+                    .buttonStyle(.plain)
+                    .listRowBackground(theme.groupedRow)
+                    .contextMenu {
+                        if unreads[thread.rootEventId] != nil {
+                            Button { markRead(thread.rootEventId) } label: {
+                                Label(menu: String(localized: "common.markRead"), icon: "ph-envelope-simple-open-regular")
                             }
                         }
                     }
-                    if loading || (next != nil && error == nil) {
-                        ProgressView().tint(theme.accent)
-                            .frame(maxWidth: .infinity)
-                            .listRowBackground(Color.clear)
-                            .task(id: next) {
-                                if next != nil, !loading { Task { await load(more: true) } }
-                            }
-                    }
                 }
-            }
-            .listStyle(.insetGrouped)
-            .listSectionSpacing(WZ.Space.space5)
-            .scrollContentBackground(.hidden)
-            .background(theme.groupedBackground.ignoresSafeArea())
-            .navigationTitle(String(localized: "timeline.threads"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Menu {
-                        Picker(String(localized: "nav.sortBy"), selection: $sort) {
-                            Text(String(localized: "nav.sortActivity")).tag(ThreadSort.activity)
-                            Text(String(localized: "timeline.threadsSortNewest")).tag(ThreadSort.newest)
+                if loading || (next != nil && error == nil) {
+                    ProgressView().tint(theme.accent)
+                        .frame(maxWidth: .infinity)
+                        .listRowBackground(Color.clear)
+                        .task(id: next) {
+                            if next != nil, !loading { Task { await load(more: true) } }
                         }
-                        .pickerStyle(.inline)
-                    } label: {
-                        Image("ph-sort-ascending-regular")
-                    }
-                    .accessibilityLabel(String(localized: "nav.sortBy"))
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(String(localized: "common.done")) { dismiss() }
                 }
             }
-            .tint(theme.control)
         }
-        .task(id: mine) { await load(more: false) }
+        .listStyle(.insetGrouped)
+        .listSectionSpacing(WZ.Space.space5)
+        .scrollContentBackground(.hidden)
+        .background(theme.groupedBackground.ignoresSafeArea())
+        .navigationTitle(String(localized: "timeline.threads"))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Picker(String(localized: "nav.sortBy"), selection: $sort) {
+                        Text(String(localized: "nav.sortActivity")).tag(ThreadSort.activity)
+                        Text(String(localized: "timeline.threadsSortNewest")).tag(ThreadSort.newest)
+                    }
+                    .pickerStyle(.inline)
+                } label: {
+                    Image("ph-sort-ascending-regular")
+                }
+                .accessibilityLabel(String(localized: "nav.sortBy"))
+            }
+        }
+        .tint(theme.control)
+        .navigationDestination(item: $openThread) { root in
+            RoomView(room: room, client: client, threadRoot: root.id)
+        }
+        // Also runs when coming back from a thread, where the list should keep its place
+        .task(id: mine) {
+            if loadedMine == mine { await refresh() } else { await load(more: false) }
+        }
+        .task(id: "\(room.unreadMessages)|\(room.unreadMentions)|\(room.unreadThreads)|\(room.lastActivity ?? 0)") { await loadUnreads() }
         .onChange(of: room.lastActivity) { Task { await refresh() } }
+    }
+
+    private func loadUnreads() async {
+        guard let list = try? await client.threadUnreads(roomId: room.id) else { return }
+        unreads = Dictionary(list.map { ($0.rootEventId, $0) }, uniquingKeysWith: { a, _ in a })
+    }
+
+    private func markRead(_ root: String) {
+        Task {
+            let thread = try? await client.timelineOf(roomId: room.id, kind: .thread(.init(rootEventId: root)))
+            try? await thread?.markAsRead(_private: !prefs.sendReadReceipts)
+            await loadUnreads()
+        }
     }
 
     private func refresh() async {
@@ -121,6 +136,7 @@ struct ThreadListView: View {
         if !more {
             threads = []
             next = nil
+            loadedMine = mine
         }
         loading = true
         error = nil

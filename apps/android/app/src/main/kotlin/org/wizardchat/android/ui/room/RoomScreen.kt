@@ -228,7 +228,6 @@ import org.wizardchat.core.WizardClient
 import org.wizardchat.tokens.WZ
 import org.wizardchat.android.matrix.title
 import org.wizardchat.core.ThreadUnread
-import org.wizardchat.core.TimelineKind
 import org.wizardchat.core.UnreadStart
 import org.wizardchat.android.matrix.UnreadState
 import uniffi.wizardchat_core_ffi.linkLabel
@@ -287,7 +286,6 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
     LaunchedEffect(timeline, prefs.showProfileChanges) { timeline.showProfileChanges = prefs.showProfileChanges }
     LaunchedEffect(timeline, prefs.developerMode) { timeline.showStateEvents = prefs.developerMode }
     val navigator = LocalNavigator.current
-    var showThreads by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
 
     var replyTo by remember { mutableStateOf<ChatEntry?>(null) }
@@ -553,7 +551,7 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
         notifier.activeRoomId = room.id
         notifier.clear(room.id)
     }
-    val isShown = !hidden && !showThreads && !showSettings && !showMedia && !timeline.showsMediaViewer && !calls.showCallScreen
+    val isShown = !hidden && !showSettings && !showMedia && !timeline.showsMediaViewer && !calls.showCallScreen
     // The newest message while it's on screen, which is when the room counts as read
     val readUpTo = timeline.entries.lastOrNull()?.id
         ?.takeIf { positioned && !opening && !jumping && !placeLost && isShown && isAtBottom && timeline.isLive }
@@ -732,15 +730,9 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
 
     var threadUnreads by remember(room.id) { mutableStateOf(emptyMap<String, ThreadUnread>()) }
     val threadSignature = timeline.entries.mapNotNull { e -> e.thread?.let { "${e.id}|${it.replies}|${it.latestEventId}" } } +
-        listOf("${room.unreadMessages}|${room.unreadMentions}|${room.unreadThreads}|${room.lastActivity}|$showThreads")
+        listOf("${room.unreadMessages}|${room.unreadMentions}|${room.unreadThreads}|${room.lastActivity}")
     suspend fun loadThreadUnreads() {
         runCatching { client.threadUnreads(room.id) }.onSuccess { list -> threadUnreads = list.associateBy { it.rootEventId } }
-    }
-    fun markThreadRead(root: String) {
-        scope.launch {
-            runCatching { client.timelineOf(room.id, TimelineKind.Thread(root)).markAsRead(!prefs.sendReadReceipts) }
-            loadThreadUnreads()
-        }
     }
     LaunchedEffect(threadSignature) {
         if (threadRoot == null) loadThreadUnreads()
@@ -760,7 +752,7 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
     Column(Modifier.fillMaxSize()) {
         RoomTopBar(room, onBack, onShowSettings = { showSettings = true }, onCall = ::startCall,
             inCall = room.inCall || calls.isInCall(room.id),
-            inThread = threadRoot != null, threadTitle = timeline.entries.firstNotNullOfOrNull { it.threadTitle }, onShowThreads = { showThreads = true },
+            inThread = threadRoot != null, threadTitle = timeline.entries.firstNotNullOfOrNull { it.threadTitle }, onShowThreads = { navigator.push(Route.Threads(room.id)) },
             threadsUnread = threadUnreads.values.fold(UnreadState()) { s, t -> s + UnreadState(t.unread > 0, t.mentions.toInt()) })
         Box(Modifier.weight(1f).fillMaxWidth()) {
             LazyColumn(
@@ -949,12 +941,6 @@ private fun RoomScreenContent(room: RoomSummary, client: WizardClient, onBack: (
             },
             onMediaReply = if (canSendMessage) mediaReply else null,
         )
-    }
-    if (showThreads) {
-        ThreadListSheet(room, client, threadUnreads, onDismiss = { showThreads = false }, onMarkRead = ::markThreadRead) { root ->
-            showThreads = false
-            navigator.push(Route.Thread(room.id, root))
-        }
     }
     sourceText?.let { SourceSheet(it) { sourceText = null } }
     selectingText?.let { SelectTextSheet(it) { selectingText = null } }

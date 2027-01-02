@@ -101,6 +101,7 @@ import org.wizardchat.android.ui.UnreadDot
 import org.wizardchat.android.ui.people.UserProfileSheet
 import org.wizardchat.android.ui.room.RoomLinks
 import org.wizardchat.android.ui.room.RoomScreen
+import org.wizardchat.android.ui.room.ThreadListScreen
 import org.wizardchat.android.ui.settings.SettingsScreen
 import org.wizardchat.android.ui.settings.VerificationRequests
 import org.wizardchat.android.ui.settings.VerificationSheet
@@ -131,6 +132,7 @@ sealed interface Route {
     data class Space(val id: String) : Route
     /** A voice room's text chat */
     data class Chat(val id: String) : Route
+    data class Threads(val roomId: String) : Route
     data class Thread(val roomId: String, val rootEventId: String) : Route
     data class Members(val id: String) : Route
 }
@@ -139,6 +141,7 @@ internal val Route.shownRoomId: String?
     get() = when (this) {
         is Route.Room -> id
         is Route.Chat -> id
+        is Route.Threads -> roomId
         is Route.Thread -> roomId
         is Route.Members -> id
         is Route.Space -> null
@@ -265,7 +268,7 @@ fun MainScreen(roomList: RoomListModel) {
         if (item == tab) paths[item] = emptyList() else tab = item
     }
 
-    fun showsIsland(item: Tab) = !keyboardVisible && paths[item].orEmpty().none { it is Route.Room || it is Route.Chat || it is Route.Thread || it is Route.Members }
+    fun showsIsland(item: Tab) = !keyboardVisible && paths[item].orEmpty().none { it is Route.Room || it is Route.Chat || it is Route.Threads || it is Route.Thread || it is Route.Members }
 
     fun showsTabBar(item: Tab) = showsIsland(item) && !reordering
 
@@ -688,6 +691,14 @@ private fun RouteScreen(route: Route, roomList: RoomListModel) {
                 room == null -> Box(Modifier.fillMaxSize().background(theme.bgPrimary), contentAlignment = Alignment.Center) { Spinner() }
                 room.isVoice && route is Route.Room -> VoiceRoomScreen(room, onBack = navigator.pop, onOpenChat = { navigator.push(Route.Chat(id)) }, onShowPreview = { navigator.push(Route.Room(id)) })
                 else -> RoomScreen(room, roomList.client, onBack = navigator.pop)
+            }
+        }
+        is Route.Threads -> {
+            val room = roomList.room(route.roomId)
+            if (room == null) {
+                Box(Modifier.fillMaxSize().background(theme.bgPrimary), contentAlignment = Alignment.Center) { Spinner() }
+            } else {
+                ThreadListScreen(room, roomList.client, onBack = navigator.pop) { navigator.push(Route.Thread(room.id, it)) }
             }
         }
         is Route.Thread -> {
