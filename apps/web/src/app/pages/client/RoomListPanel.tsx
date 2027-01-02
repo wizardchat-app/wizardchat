@@ -93,6 +93,7 @@ import { isTextFieldTarget } from '@/app/features/keyboardShortcuts/keyEvents';
 import { PanelResizer } from '@/app/components/PanelResizer/PanelResizer';
 import { SpaceUpgradeNotice } from '@/app/features/space/SpaceUpgradeNotice';
 import * as css from './RoomListPanel.css';
+import { BrowseRoomsRow, RoomListNavRow } from './RoomListNavRow';
 import * as itemCss from './ChatListItem.css';
 import * as treeCss from './RoomListTree.css';
 import {
@@ -2019,25 +2020,29 @@ export function RoomListPanel({ onVoiceJoin }: RoomListPanelProps) {
       {isSpaceView && currentSpaceId && <SpaceUpgradeNotice spaceId={currentSpaceId} />}
 
       {!isDmView && !isSpaceView && (
-        <div className={css.overviewNav}>
-          <button
-            type="button"
-            className={`${itemCss.roomItem} ${css.overviewItem}`}
-            data-active={location.pathname === '/'}
-            aria-current={location.pathname === '/' ? 'page' : undefined}
-            onClick={() => {
-              closeCoveringPanel();
-              navigate('/', { state: { sidebarView: 'home', currentSpaceId: null } });
-            }}
-          >
-            <span className={itemCss.avatarWrap}>
-              <span className={`${itemCss.chatAvatar} ${css.overviewIcon}`}>
-                <HouseIcon size={20} weight={location.pathname === '/' ? 'fill' : 'regular'} />
-              </span>
-            </span>
-            <span className={itemCss.chatTextContent}>{t('home.overview')}</span>
-          </button>
-        </div>
+        <RoomListNavRow
+          icon={HouseIcon}
+          label={t('home.overview')}
+          isActive={location.pathname === '/'}
+          onClick={() => {
+            closeCoveringPanel();
+            navigate('/', { state: { sidebarView: 'home', currentSpaceId: null } });
+          }}
+        />
+      )}
+
+      {isSpaceView && currentSpaceId && (
+        <BrowseRoomsRow
+          key={currentSpaceId}
+          spaceId={currentSpaceId}
+          isActive={decodeURIComponent(location.pathname) === `/space/${currentSpaceId}`}
+          onClick={() => {
+            closeCoveringPanel();
+            navigate(`/space/${encodeURIComponent(currentSpaceId)}`, {
+              state: { sidebarView: 'space', currentSpaceId },
+            });
+          }}
+        />
       )}
 
       {isDmView ? renderDmList() : isSpaceView ? renderSpaceList() : renderHomeList()}

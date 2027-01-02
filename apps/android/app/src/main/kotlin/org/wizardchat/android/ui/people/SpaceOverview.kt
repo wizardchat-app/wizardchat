@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -241,25 +242,6 @@ internal fun SpaceOverviewScreen(
     }
 
     @Composable
-    fun Pill(text: String, enabled: Boolean = true, onClick: () -> Unit) {
-        Box(
-            Modifier
-                .height(WZ.Space.space9)
-                .clip(CircleShape)
-                .background(if (enabled) theme.accent else theme.bgTertiary)
-                .clickable(enabled = enabled, onClick = onClick)
-                .padding(horizontal = WZ.Space.space5),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text,
-                style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold),
-                color = if (enabled) theme.textOnAccent else theme.textMuted,
-            )
-        }
-    }
-
-    @Composable
     fun Trailing(child: SpaceChild, section: List<SpaceChild>) {
         when {
             editing -> {
@@ -300,51 +282,20 @@ internal fun SpaceOverviewScreen(
                     }
                 }
             }
-            child.id in busy -> Spinner(size = WZ.SizeIcon.md, color = theme.textMuted)
-            child.knocked -> Text(tr("explore.knocking"), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
-            child.invited -> Pill(tr("common.accept")) { preview = RoomPreviewRequest(child.id, child.via) }
-            !child.joined -> if (needsKnock(child.joinRule)) {
-                Pill(tr("explore.knock")) { join(child, knock = true) }
-            } else {
-                Pill(tr("common.join")) { join(child, knock = false) }
-            }
+            else -> SpaceChildJoin(child, child.id in busy, onPreview = { preview = it }, onJoin = { knock -> join(child, knock) })
         }
     }
 
     @Composable
     fun ChildRow(child: SpaceChild, section: List<SpaceChild>, modifier: Modifier = Modifier) {
-        Row(
+        SpaceChildRow(
+            child,
+            isVoice = roomList.room(child.id)?.isVoice == true,
             modifier
-                .fillMaxWidth()
                 .background(theme.groupedRow)
                 .then(if (editing) Modifier else Modifier.clickable { open(child) })
-                .heightIn(min = WZ.Space.space11)
-                .padding(start = WZ.Space.space5, end = if (editing) WZ.Space.space2 else WZ.Space.space5, top = WZ.Space.space3, bottom = WZ.Space.space3),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
-        ) {
-            val voice = roomList.room(child.id)?.isVoice == true
-            TypeBadge(
-                if (child.isSpace) "stack" else if (voice) "speaker-high" else "hash-straight",
-                if (voice) PhWeight.regular else PhWeight.bold,
-            ) {
-                Avatar(
-                    child.name,
-                    child.avatarUrl,
-                    WZ.SizeAvatar.md,
-                    cornerRadius = if (child.isSpace) WZ.Radius.md else null,
-                    initial = true,
-                    id = child.id,
-                )
-            }
-            Column(Modifier.weight(1f)) {
-                Text(child.name, style = wizardFont(WZ.FontSize.lg), color = theme.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                child.topic?.takeIf { it.isNotBlank() }?.let {
-                    Text(it, style = wizardFont(WZ.FontSize.sm), color = theme.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) { Trailing(child, section) }
-        }
+                .padding(start = WZ.Space.space5, end = if (editing) WZ.Space.space2 else WZ.Space.space5),
+        ) { Trailing(child, section) }
     }
 
     @Composable
@@ -459,6 +410,89 @@ internal fun SpaceOverviewScreen(
             preview = null
             if (isSpace) reload() else onOpenRoom(id)
         }
+    }
+}
+
+@Composable
+internal fun SpaceChildRow(child: SpaceChild, isVoice: Boolean, modifier: Modifier = Modifier, trailing: @Composable () -> Unit) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = WZ.Space.space11)
+            .padding(vertical = WZ.Space.space3),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
+    ) {
+        TypeBadge(
+            if (child.isSpace) "stack" else if (isVoice) "speaker-high" else "hash-straight",
+            if (isVoice) PhWeight.regular else PhWeight.bold,
+        ) {
+            Avatar(
+                child.name,
+                child.avatarUrl,
+                WZ.SizeAvatar.md,
+                cornerRadius = if (child.isSpace) WZ.Radius.md else null,
+                initial = true,
+                id = child.id,
+            )
+        }
+        Column(Modifier.weight(1f)) {
+            Text(child.name, style = wizardFont(WZ.FontSize.lg), color = theme.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            child.topic?.takeIf { it.isNotBlank() }?.let {
+                Text(it, style = wizardFont(WZ.FontSize.sm), color = theme.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) { trailing() }
+    }
+}
+
+@Composable
+internal fun SpaceChildJoin(child: SpaceChild, busy: Boolean, onPreview: (RoomPreviewRequest) -> Unit, onJoin: (knock: Boolean) -> Unit) {
+    @Composable
+    fun Pill(key: String, onClick: () -> Unit) {
+        Box(
+            Modifier
+                .height(WZ.Space.space9)
+                .clip(CircleShape)
+                .background(theme.accent)
+                .clickable(onClick = onClick)
+                .padding(horizontal = WZ.Space.space5),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(tr(key), style = wizardFont(WZ.FontSize.sm, FontWeight.SemiBold), color = theme.textOnAccent)
+        }
+    }
+    when {
+        busy -> Spinner(size = WZ.SizeIcon.md, color = theme.textMuted)
+        child.knocked -> Text(tr("explore.knocking"), style = wizardFont(WZ.FontSize.sm), color = theme.textMuted)
+        child.invited -> Pill("common.accept") { onPreview(RoomPreviewRequest(child.id, child.via)) }
+        !child.joined -> {
+            val knock = needsKnock(child.joinRule)
+            Pill(if (knock) "explore.knock" else "common.join") { onJoin(knock) }
+        }
+    }
+}
+
+@Composable
+internal fun BrowseRoomsRow(modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(WZ.Radius.lg))
+            .background(theme.bgSecondary)
+            .clickable(onClick = onClick)
+            .padding(WZ.Space.space5),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(WZ.Space.space5),
+    ) {
+        PhIcon("compass", size = WZ.SizeIcon.lg, tint = theme.accent)
+        Text(
+            tr("space.browseRooms"),
+            Modifier.weight(1f),
+            style = wizardFont(WZ.FontSize.md, FontWeight.SemiBold),
+            color = theme.textPrimary,
+        )
+        PhIcon("caret-right", size = WZ.SizeIcon.sm, tint = theme.textMuted)
     }
 }
 

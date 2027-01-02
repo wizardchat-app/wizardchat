@@ -18,6 +18,7 @@ import org.wizardchat.core.LoadState
 import org.wizardchat.core.NotificationMode
 import org.wizardchat.core.RoomSection
 import org.wizardchat.core.RoomSummary
+import org.wizardchat.core.SpaceChild
 import org.wizardchat.core.SpaceSection
 import org.wizardchat.core.SpaceSummary
 import org.wizardchat.core.Subscription
@@ -158,6 +159,17 @@ class RoomListModel(val client: WizardClient, private val scope: CoroutineScope)
     }
 
     fun isJoined(roomId: String) = joinedRooms.any { it.id == roomId } || spaces.any { it.id == roomId }
+
+    private val spaceChildren = mutableStateMapOf<String, List<SpaceChild>>()
+
+    suspend fun loadChildren(spaceId: String) {
+        runCatching { client.spaceChildren(spaceId) }.onSuccess { spaceChildren[spaceId] = it }
+    }
+
+    /** `null` until the space's rooms are loaded */
+    fun unjoined(spaceId: String): List<SpaceChild>? = spaceChildren[spaceId]?.filter {
+        !it.joined && !isJoined(it.id) && (it.invited || it.joinRule != "invite")
+    }
 
     fun space(id: String): SpaceSummary? = spaces.firstOrNull { it.id == id }
 

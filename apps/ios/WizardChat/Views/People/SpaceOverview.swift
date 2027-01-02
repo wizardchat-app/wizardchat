@@ -15,7 +15,6 @@ struct SpaceOverviewView: View {
     @State private var preview: RoomPreviewRequest?
     @State private var leaving: SpaceChild?
     @State private var removing: SpaceChild?
-    @State private var busy: Set<String> = []
     @State private var showCreateRoom = false
     @State private var showCreateSpace = false
     @State private var adding: AddSpaceChildrenSheet.Kind?
@@ -126,21 +125,7 @@ struct SpaceOverviewView: View {
     private func isVoice(_ child: SpaceChild) -> Bool { roomList.room(id: child.id)?.isVoice == true }
 
     private func label(_ child: SpaceChild) -> some View {
-        HStack(spacing: WZ.Space.space5) {
-            AvatarView(name: child.name, url: child.avatarUrl, id: child.id, size: WZ.SizeAvatar.md,
-                       cornerRadius: child.isSpace ? WZ.Radius.md : nil, initial: true)
-                .typeBadge(child.isSpace ? "stack" : isVoice(child) ? "speaker-high" : "hash-straight",
-                           isVoice(child) ? .regular : .bold)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(child.name).lineLimit(1).foregroundStyle(theme.textPrimary)
-                if let topic = child.topic, !topic.isEmpty {
-                    Text(topic).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.textMuted).lineLimit(1)
-                }
-            }
-            Spacer(minLength: 0)
-            trailing(child)
-        }
-        .contentShape(Rectangle())
+        SpaceChildLabel(child: child, isVoice: isVoice(child)) { trailing(child) }
     }
 
     @ViewBuilder
@@ -153,18 +138,8 @@ struct SpaceOverviewView: View {
                 }
             }
             iconButton("ph-trash-regular", theme.danger, String(localized: "space.removeRoom")) { removing = child }
-        } else if busy.contains(child.id) {
-            ProgressView()
-        } else if child.knocked {
-            Text(String(localized: "explore.knocking")).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.textMuted)
-        } else if child.invited {
-            pill(String(localized: "common.accept")) { preview = RoomPreviewRequest(child.id, via: child.via) }
-        } else if !child.joined {
-            if child.joinRule == "knock" || child.joinRule == "knock_restricted" {
-                pill(String(localized: "explore.knock")) { Task { await join(child, knock: true) } }
-            } else {
-                pill(String(localized: "common.join")) { Task { await join(child, knock: false) } }
-            }
+        } else {
+            SpaceChildJoin(child: child, onPreview: { preview = $0 }, onJoined: load, onError: { error = $0 })
         }
     }
 
@@ -178,13 +153,6 @@ struct SpaceOverviewView: View {
         }
         .buttonStyle(.borderless)
         .accessibilityLabel(label)
-    }
-
-    private func pill(_ title: String, action: @escaping () -> Void) -> some View {
-        Button(title, action: action)
-            .font(.wizard(WZ.FontSize.sm, .semibold))
-            .buttonStyle(.bordered)
-            .tint(theme.control)
     }
 
     private func addRow(_ key: String.LocalizationValue, _ image: String, action: @escaping () -> Void) -> some View {
@@ -210,21 +178,6 @@ struct SpaceOverviewView: View {
             self.error = L10n.format("common.error", error.localizedDescription)
         }
         loaded = true
-    }
-
-    private func join(_ child: SpaceChild, knock: Bool) async {
-        busy.insert(child.id)
-        defer { busy.remove(child.id) }
-        do {
-            if knock {
-                _ = try await session.knock(child.id, via: child.via)
-            } else {
-                _ = try await session.join(child.id, via: child.via)
-            }
-            await load()
-        } catch {
-            self.error = L10n.format(knock ? "common.error" : "common.error", error.localizedDescription)
-        }
     }
 
     private func leave(_ child: SpaceChild) async {
@@ -270,6 +223,101 @@ struct SpaceOverviewView: View {
                 await load()
             }
         }
+    }
+}
+
+struct SpaceChildLabel<Trailing: View>: View {
+    let child: SpaceChild
+    let isVoice: Bool
+    @ViewBuilder let trailing: () -> Trailing
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        HStack(spacing: WZ.Space.space5) {
+            AvatarView(name: child.name, url: child.avatarUrl, id: child.id, size: WZ.SizeAvatar.md,
+                       cornerRadius: child.isSpace ? WZ.Radius.md : nil, initial: true)
+                .typeBadge(child.isSpace ? "stack" : isVoice ? "speaker-high" : "hash-straight",
+                           isVoice ? .regular : .bold)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(child.name).lineLimit(1).foregroundStyle(theme.textPrimary)
+                if let topic = child.topic, !topic.isEmpty {
+                    Text(topic).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.textMuted).lineLimit(1)
+                }
+            }
+            Spacer(minLength: 0)
+            trailing()
+        }
+        .contentShape(Rectangle())
+    }
+}
+
+struct SpaceChildJoin: View {
+    let child: SpaceChild
+    let onPreview: (RoomPreviewRequest) -> Void
+    let onJoined: () async -> Void
+    let onError: (String) -> Void
+
+    @EnvironmentObject private var session: MatrixSession
+    @Environment(\.theme) private var theme
+    @State private var busy = false
+
+    var body: some View {
+        if busy {
+            ProgressView()
+        } else if child.knocked {
+            Text(String(localized: "explore.knocking")).font(.wizard(WZ.FontSize.sm)).foregroundStyle(theme.textMuted)
+        } else if child.invited {
+            pill("common.accept") { onPreview(RoomPreviewRequest(child.id, via: child.via)) }
+        } else if !child.joined {
+            let knock = MatrixSession.needsKnock(child.joinRule)
+            pill(knock ? "explore.knock" : "common.join") { Task { await join(knock: knock) } }
+        }
+    }
+
+    private func pill(_ title: String.LocalizationValue, action: @escaping () -> Void) -> some View {
+        Button(String(localized: title), action: action)
+            .font(.wizard(WZ.FontSize.sm, .semibold))
+            .buttonStyle(.bordered)
+            .tint(theme.control)
+    }
+
+    private func join(knock: Bool) async {
+        busy = true
+        defer { busy = false }
+        do {
+            if knock {
+                _ = try await session.knock(child.id, via: child.via)
+            } else {
+                _ = try await session.join(child.id, via: child.via)
+            }
+            await onJoined()
+        } catch {
+            onError(L10n.format("common.error", error.localizedDescription))
+        }
+    }
+}
+
+struct BrowseRoomsRow: View {
+    let action: () -> Void
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: WZ.Space.space5) {
+                Icon("compass", .regular, size: WZ.SizeIcon.lg).foregroundStyle(theme.accent)
+                Text(String(localized: "space.browseRooms"))
+                    .font(.wizard(WZ.FontSize.md, .semibold))
+                    .foregroundStyle(theme.textPrimary)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.forward")
+                    .font(.system(size: WZ.SizeIcon.xs, weight: .semibold))
+                    .foregroundStyle(theme.textMuted)
+            }
+            .padding(WZ.Space.space5)
+            .background(theme.bgSecondary, in: RoundedRectangle(cornerRadius: WZ.Radius.lg, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }
 

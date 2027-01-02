@@ -92,6 +92,7 @@ import org.wizardchat.android.ui.SkeletonRow
 import org.wizardchat.android.ui.TypeBadge
 import org.wizardchat.android.ui.people.TextFieldDialog
 import org.wizardchat.android.ui.showsPerson
+import org.wizardchat.core.SpaceChild
 import org.wizardchat.core.SpaceSection
 import org.wizardchat.android.ui.UnreadIndicator
 import org.wizardchat.android.ui.UnreadDot
@@ -102,7 +103,10 @@ import org.wizardchat.android.ui.WizardSearchField
 import org.wizardchat.android.ui.WizardTopBar
 import org.wizardchat.android.ui.avatarId
 import org.wizardchat.android.ui.copyToClipboard
+import org.wizardchat.android.ui.people.BrowseRoomsRow
 import org.wizardchat.android.ui.people.CreateRoomSheet
+import org.wizardchat.android.ui.people.SpaceChildJoin
+import org.wizardchat.android.ui.people.SpaceChildRow
 import org.wizardchat.android.ui.people.RoomSettingsSheet
 import org.wizardchat.android.ui.people.SpaceOverviewSheet
 import org.wizardchat.android.ui.people.SpaceSettingsSheet
@@ -192,6 +196,25 @@ fun RoomListScreen(
     }
     val rooms = roomList.rooms(selection)
     val groups = if (roomList.isLoaded) roomList.groups(selection) else emptyList()
+    val unjoined = spaceId?.let(roomList::unjoined)
+    // In a space we're in no room of yet, its rooms take the list's place
+    val offersRooms = roomList.isLoaded && search.isBlank() && groups.isEmpty() && !unjoined.isNullOrEmpty()
+    var preview by remember(spaceId) { mutableStateOf<RoomPreviewRequest?>(null) }
+    var joining by remember { mutableStateOf(setOf<String>()) }
+    LaunchedEffect(spaceId, rooms.size) { spaceId?.let { roomList.loadChildren(it) } }
+    fun reloadChildren() = scope.launch { spaceId?.let { roomList.loadChildren(it) } }
+    val session = LocalSession.current
+    fun join(child: SpaceChild, knock: Boolean) = scope.launch {
+        joining = joining + child.id
+        try {
+            if (knock) session.knockTarget(child.id, child.via) else session.joinTarget(child.id, child.via)
+            spaceId?.let { roomList.loadChildren(it) }
+        } catch (e: Exception) {
+            CopyToast.show(L10n.format("common.error", errorText(e)))
+        } finally {
+            joining = joining - child.id
+        }
+    }
     val context = androidx.compose.ui.platform.LocalContext.current
     val collapsedPrefs = remember { context.getSharedPreferences("room_list", android.content.Context.MODE_PRIVATE) }
     var collapsed by remember { mutableStateOf(collapsedPrefs.getStringSet("collapsed", emptySet()).orEmpty()) }
@@ -310,6 +333,12 @@ fun RoomListScreen(
                             SpaceUpgradeNotice(spaceId, whileReordering.padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space2))
                         }
                     }
+                    val canJoinMore = unjoined?.any { !it.knocked } ?: true
+                    if (spaceId != null && search.isBlank() && roomList.isLoaded && !offersRooms && canJoinMore) {
+                        item(key = "browse") {
+                            BrowseRoomsRow(whileReordering.padding(horizontal = WZ.Space.space6, vertical = WZ.Space.space2)) { showBrowseRooms = true }
+                        }
+                    }
                     if (selection == SidebarSelection.Home && search.isBlank() && roomList.isLoaded) {
                         item(key = "active-now") { Box(whileReordering) { ActiveNowSection(roomList) } }
                         val recent = recentRooms(roomList.joinedRooms)
@@ -323,7 +352,16 @@ fun RoomListScreen(
                     }
                     if (!roomList.isLoaded) {
                         items(8) { Box(Modifier.padding(horizontal = WZ.Space.space6)) { SkeletonRow() } }
-                    } else if (rooms.isEmpty() && (selection == SidebarSelection.Dms || search.isNotBlank() || groups.isEmpty())) {
+                    } else if (offersRooms) {
+                        items(unjoined.orEmpty(), key = { it.id }) { child ->
+                            val show = { request: RoomPreviewRequest -> preview = request }
+                            SpaceChildRow(
+                                child,
+                                isVoice = false,
+                                Modifier.clickable { show(RoomPreviewRequest(child.id, child.via)) }.padding(horizontal = WZ.Space.space6),
+                            ) { SpaceChildJoin(child, child.id in joining, onPreview = show, onJoin = { knock -> join(child, knock) }) }
+                        }
+                    } else if (rooms.isEmpty() && (spaceId == null || unjoined != null || search.isNotBlank()) && (selection == SidebarSelection.Dms || search.isNotBlank() || groups.isEmpty())) {
                         item(key = "empty") {
                             Note(
                                 tr(if (selection == SidebarSelection.Dms) "nav.noDirectMessagesYet" else "nav.noRoomsHereYet"),
@@ -479,7 +517,16 @@ fun RoomListScreen(
     if (showNewRoom) CreateRoomSheet(spaceId, onDismiss = { showNewRoom = false })
     if (showVerify) SessionsSheet(onDismiss = { showVerify = false })
     if (showInterfaceSettings) InterfaceSettingsSheet(onDismiss = { showInterfaceSettings = false })
-    if (showBrowseRooms && spaceId != null) SpaceOverviewSheet(spaceId, roomList, onDismiss = { showBrowseRooms = false })
+    if (showBrowseRooms && spaceId != null) SpaceOverviewSheet(spaceId, roomList, onDismiss = {
+        showBrowseRooms = false
+        reloadChildren()
+    })
+    preview?.let { request ->
+        RoomPreviewSheet(request, roomList, onDismiss = { preview = null }) { id, isSpace ->
+            preview = null
+            if (isSpace) reloadChildren() else navigator.openRoom(id)
+        }
+    }
     if (showSpaceSettings && spaceId != null) {
         roomList.space(spaceId)?.let { space -> SpaceSettingsSheet(space, roomList, onDismiss = { showSpaceSettings = false }) }
     }

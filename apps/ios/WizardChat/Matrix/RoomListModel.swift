@@ -74,6 +74,7 @@ final class RoomListModel: ObservableObject {
     @Published private(set) var allSpaces: [SpaceSummary] = []
     @Published private(set) var spaceRooms: [String: Set<String>] = [:]
     @Published private(set) var spaceSections: [String: [SpaceSection]] = [:]
+    @Published private var spaceChildren: [String: [SpaceChild]] = [:]
     @Published private(set) var isLoaded = false
     @Published private(set) var sections: [RoomSection] = []
     @Published private(set) var sectionOrder: [String] = []
@@ -197,6 +198,18 @@ final class RoomListModel: ObservableObject {
 
     func isJoined(_ roomId: String) -> Bool {
         joinedRooms.contains { $0.id == roomId } || spaces.contains { $0.id == roomId }
+    }
+
+    func loadChildren(of spaceId: String) async {
+        guard let children = try? await client.spaceChildren(spaceId: spaceId) else { return }
+        spaceChildren[spaceId] = children
+    }
+
+    /// `nil` until the space's rooms are loaded
+    func unjoined(in spaceId: String) -> [SpaceChild]? {
+        spaceChildren[spaceId]?.filter { child in
+            !child.joined && !isJoined(child.id) && (child.invited || child.joinRule != "invite")
+        }
     }
 
     func space(id: String) -> SpaceSummary? {

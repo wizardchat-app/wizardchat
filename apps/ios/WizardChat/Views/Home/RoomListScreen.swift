@@ -32,6 +32,7 @@ struct RoomListScreen: View {
     @State private var showNewMessage = false
     @State private var showSpaceSettings = false
     @State private var showBrowseRooms = false
+    @State private var preview: RoomPreviewRequest?
     @State private var reordering = false
     @State private var draggedGroup: String?
     @State private var barWidth: CGFloat = 0
@@ -56,6 +57,8 @@ struct RoomListScreen: View {
         return nil
     }
 
+    private var unjoined: [SpaceChild]? { spaceId.flatMap { roomList.unjoined(in: $0) } }
+
     private var rooms: [RoomSummary] {
         guard roomList.isLoaded else { return [] }
         let rooms = roomList.rooms(for: selection)
@@ -68,6 +71,11 @@ struct RoomListScreen: View {
         let groups = roomList.groups(for: selection)
         guard !search.isEmpty else { return groups }
         return groups.map { RoomGroup(kind: $0.kind, rooms: $0.rooms.filter { $0.displayName.localizedCaseInsensitiveContains(search) }) }
+    }
+
+    /// In a space we're in no room of yet, its rooms take the list's place
+    private var offersRooms: Bool {
+        search.isEmpty && groups.isEmpty && unjoined?.isEmpty == false
     }
 
     var body: some View {
@@ -83,6 +91,13 @@ struct RoomListScreen: View {
                     SpaceUpgradeNotice(spaceId: spaceId)
                         .padding(WZ.Space.space4)
                         .background(theme.bgTertiary, in: RoundedRectangle(cornerRadius: WZ.Radius.lg, style: .continuous))
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+                }
+                if spaceId != nil, search.isEmpty, roomList.isLoaded, !offersRooms,
+                   unjoined?.contains(where: { !$0.knocked }) ?? true {
+                    BrowseRoomsRow { showBrowseRooms = true }
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
                         .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
@@ -104,7 +119,9 @@ struct RoomListScreen: View {
                 ForEach(0..<8, id: \.self) { _ in
                     SkeletonRow().listRowBackground(Color.clear).listRowSeparator(.hidden)
                 }
-            } else if rooms.isEmpty, !search.isEmpty || selection == .dms || groups.isEmpty {
+            } else if offersRooms {
+                ForEach(unjoined ?? [], id: \.id) { unjoinedRow($0) }
+            } else if rooms.isEmpty, spaceId == nil || unjoined != nil || !search.isEmpty, !search.isEmpty || selection == .dms || groups.isEmpty {
                 emptyNote(search.isEmpty ? emptyText : "nav.noMatches", padding: WZ.Space.space9)
             }
             let groups = groups
@@ -244,7 +261,11 @@ struct RoomListScreen: View {
         }
         .sheet(item: $invitingRoom) { room in UserPickerView(mode: .invite(room.id)) }
         .sheet(isPresented: $showNewRoom) { CreateRoomView(spaceId: spaceId) }
-        .sheet(isPresented: $showBrowseRooms) {
+        .task(id: [spaceId, "\(rooms.count)"]) { await loadChildren() }
+        .roomPreviewHost($preview, roomList: roomList) { id, isSpace in
+            if isSpace { Task { await loadChildren() } } else { openRoom(id, notifier: notifier) }
+        }
+        .sheet(isPresented: $showBrowseRooms, onDismiss: { Task { await loadChildren() } }) {
             if let spaceId {
                 NavigationStack {
                     SpaceOverviewView(spaceId: spaceId, roomList: roomList) { roomId in
@@ -305,6 +326,22 @@ struct RoomListScreen: View {
                 }
             }
         }
+    }
+
+    private func loadChildren() async {
+        if let spaceId { await roomList.loadChildren(of: spaceId) }
+    }
+
+    private func unjoinedRow(_ child: SpaceChild) -> some View {
+        Button { preview = RoomPreviewRequest(child.id, via: child.via) } label: {
+            SpaceChildLabel(child: child, isVoice: false) {
+                SpaceChildJoin(child: child, onPreview: { preview = $0 }, onJoined: loadChildren,
+                               onError: { CopyToast.shared.show($0) })
+            }
+        }
+        .buttonStyle(.plain)
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
     }
 
     private func emptyNote(_ text: LocalizedStringKey, padding: CGFloat) -> some View {
