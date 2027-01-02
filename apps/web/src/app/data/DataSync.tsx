@@ -18,15 +18,19 @@ import {
 } from './atoms';
 
 const SYNC_RESTART_DELAY_MS = 3000;
+const STALE_QUERIES_DELAY_MS = 300;
 
 const STOPPED_STATES = new Set<SyncState>(['error', 'offline']);
 
 /** Which cached queries a state event type makes stale */
 function staleQueries(roomId: string, eventType: string): unknown[][] {
+  if (eventType === 'm.room.member')
+    return [
+      ['members', roomId],
+      ['membersIn', roomId],
+      ['roleHoldersOutside', roomId],
+    ];
   const keys: unknown[][] = [['roomSettings', roomId]];
-  if (eventType === 'm.room.member') {
-    keys.push(['members', roomId], ['membersIn', roomId], ['roleHoldersOutside', roomId]);
-  }
   if (eventType === 'm.room.power_levels') {
     keys.push(['roomVersionInfo', roomId]);
     keys.push(['members', roomId], ['roomRoles', roomId], ['roleHoldersOutside', roomId]);
@@ -66,6 +70,14 @@ export function DataSync({ client }: { client: WizardClient }) {
             .catch(() => {}),
         150
       );
+    };
+    let staleTimer: ReturnType<typeof setTimeout> | undefined;
+    const stale = new Map<string, unknown[]>();
+    // Opening a room can bring many state events at once, and every refetch loads the whole state
+    const refetchStale = () => {
+      staleTimer = undefined;
+      for (const queryKey of stale.values()) void queryClient.invalidateQueries({ queryKey });
+      stale.clear();
     };
     let syncState: SyncState | null = null;
     let restartTimer: ReturnType<typeof setTimeout> | undefined;
@@ -115,7 +127,8 @@ export function DataSync({ client }: { client: WizardClient }) {
       client.watchStateChanges(({ roomId, eventType }) => {
         if (eventType === 'm.space.child' || eventType === 'm.space.parent') refreshGraph();
         for (const queryKey of staleQueries(roomId, eventType))
-          void queryClient.invalidateQueries({ queryKey });
+          stale.set(queryKey.join(), queryKey);
+        staleTimer ??= setTimeout(refetchStale, STALE_QUERIES_DELAY_MS);
         if (/^(im\.ponies\.room_emotes|m\.room\.image_pack|m\.space\.parent)$/.test(eventType))
           invalidateImagePacks();
         window.dispatchEvent(
@@ -125,6 +138,7 @@ export function DataSync({ client }: { client: WizardClient }) {
     ];
     return () => {
       clearTimeout(graphTimer);
+      clearTimeout(staleTimer);
       clearTimeout(restartTimer);
       window.removeEventListener('online', restartSync);
       subscriptions.forEach((s) => s.cancel());

@@ -39,7 +39,9 @@ pub mod logging;
 mod media_downloads;
 #[cfg(not(target_arch = "wasm32"))]
 mod media_stream;
+mod member_sync;
 mod message_search;
+mod opening;
 mod persona;
 mod personas;
 mod profile;

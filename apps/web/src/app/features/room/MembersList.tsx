@@ -16,7 +16,7 @@ import { getMatrixClientOrNull } from '@/client/initMatrix';
 import { Avatar } from '@/app/components/Avatar';
 import { EmptyState } from '@/app/components/EmptyState';
 import { useSyncReady } from '@/app/hooks/useSync';
-import { useRoomSettings } from '@/app/data';
+import { useRoom, useRoomSettings } from '@/app/data';
 import { useMembers } from './useMembers';
 import type { MemberEntry } from './useMembers';
 import {
@@ -129,7 +129,9 @@ export function MembersList({ roomId: propRoomId }: MembersListProps = {}) {
   const syncReady = useSyncReady();
   const ownPresenceGated: PresenceState | undefined =
     showPresence && syncReady ? ownPresence : undefined;
-  const { members, invited, loading } = useMembers(client, roomId);
+  const { members, invited, loading, partial } = useMembers(client, roomId);
+  const memberCount = useRoom(roomId)?.memberCount ?? 0;
+  const countsKnown = !partial || members.length >= memberCount;
 
   const { data: settings } = useRoomSettings(roomId);
   const creators = useMemo(() => getRoomCreators(settings), [settings]);
@@ -223,7 +225,7 @@ export function MembersList({ roomId: propRoomId }: MembersListProps = {}) {
                   <div key={`role-${item.roleKey}`} className={css.roleHeader} style={rowStyle}>
                     {item.role && <RoleIcon icon={item.role.icon} label={item.label} />}
                     <span className={css.roleHeaderLabel}>{item.label}</span>
-                    <span className={css.roleHeaderCount}>{item.count}</span>
+                    {countsKnown && <span className={css.roleHeaderCount}>{item.count}</span>}
                   </div>
                 );
               }

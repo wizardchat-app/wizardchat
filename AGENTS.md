@@ -11,6 +11,7 @@ You don't need the README or all the docs. Read what the task needs:
 | set up or run an app, or run the core against a server   | [DEVELOPMENT.md](docs/DEVELOPMENT.md)             |
 | touch unread dots, badges, mentions or the inbox         | [UNREAD-INDICATORS.md](docs/UNREAD-INDICATORS.md) |
 | store or sync a setting or other account data            | [ACCOUNT-DATA-SYNC.md](docs/ACCOUNT-DATA-SYNC.md) |
+| change how rooms, threads or members load                | [PERFORMANCE.md](docs/PERFORMANCE.md)             |
 | work on builds, releases, release notes or CI publishing | [BUILDING.md](docs/BUILDING.md)                   |
 | change `config.json`, nginx or the Docker image          | [SELFHOSTING.md](docs/SELFHOSTING.md)             |
 

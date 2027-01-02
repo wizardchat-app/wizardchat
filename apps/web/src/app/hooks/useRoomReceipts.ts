@@ -32,7 +32,7 @@ export function useRoomReceipts(
 ): Map<string, ReceiptUser[]> {
   const myId = client.userId() ?? '';
   const enabled = useAtomValue(sendReadReceiptsAtom);
-  const { data: members } = useMembers(roomId);
+  const { data: members, isPlaceholderData: partial } = useMembers(roomId);
   const prevRef = useRef(new Map<string, ReceiptUser[]>());
 
   return useMemo(() => {
@@ -52,7 +52,7 @@ export function useRoomReceipts(
       for (const receipt of readBy) {
         if (receipt.userId === myId) continue;
         const member = memberById.get(receipt.userId);
-        if (members && (!member || member.isInvite)) continue;
+        if (members && !partial && (!member || member.isInvite)) continue;
         users.push({
           userId: receipt.userId,
           displayName: member?.displayName ?? formatUserId(receipt.userId),
@@ -72,5 +72,5 @@ export function useRoomReceipts(
     }
     prevRef.current = map;
     return map;
-  }, [entries, members, myId, enabled]);
+  }, [entries, members, partial, myId, enabled]);
 }

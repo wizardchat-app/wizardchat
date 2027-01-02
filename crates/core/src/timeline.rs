@@ -799,66 +799,107 @@ pub struct ShownUpdate {
 
 const STAY_AT_BOTTOM_UNREAD: usize = 6;
 
-const CACHED_THREADS: usize = 4;
+const CACHED_ROOMS: usize = 8;
+const CACHED_THREADS: usize = 8;
+/// Rooms scrolled back further open anew, as showing all of that again would be slow
+const MAX_CACHED_ITEMS: usize = 300;
 const PREFETCHING_THREADS: usize = 3;
+const VISIBLE: usize = 30;
 
-struct CachedThread {
+type SharedTimeline = (Arc<LiveTimeline>, Arc<tokio::sync::Mutex<()>>);
+
+struct CachedTimeline {
     room_id: OwnedRoomId,
-    root: OwnedEventId,
-    timeline: Arc<LiveTimeline>,
-    paginating: Arc<tokio::sync::Mutex<()>>,
+    root: Option<OwnedEventId>,
+    timeline: SharedTimeline,
 }
 
-pub(crate) struct ThreadTimelines {
-    recent: std::sync::Mutex<VecDeque<CachedThread>>,
+/// The SDK drops what was loaded of a room once nothing holds its timeline.
+pub(crate) struct RecentTimelines {
+    rooms: std::sync::Mutex<VecDeque<CachedTimeline>>,
+    threads: std::sync::Mutex<VecDeque<CachedTimeline>>,
     prefetching: tokio::sync::Semaphore,
 }
 
-impl Default for ThreadTimelines {
+impl Default for RecentTimelines {
     fn default() -> Self {
         Self {
-            recent: std::sync::Mutex::new(VecDeque::new()),
+            rooms: Default::default(),
+            threads: Default::default(),
             prefetching: tokio::sync::Semaphore::new(PREFETCHING_THREADS),
         }
     }
 }
 
-impl ThreadTimelines {
-    fn get(
+impl RecentTimelines {
+    fn recent(
         &self,
-        room_id: &RoomId,
-        root: &EventId,
-    ) -> Option<(Arc<LiveTimeline>, Arc<tokio::sync::Mutex<()>>)> {
-        let mut recent = self.recent.lock().unwrap();
+        root: Option<&EventId>,
+    ) -> std::sync::MutexGuard<'_, VecDeque<CachedTimeline>> {
+        match root {
+            Some(_) => self.threads.lock().unwrap(),
+            None => self.rooms.lock().unwrap(),
+        }
+    }
+
+    fn take(&self, room_id: &RoomId, root: Option<&EventId>) -> Option<CachedTimeline> {
+        let mut recent = self.recent(root);
         let index = recent
             .iter()
-            .position(|cached| cached.room_id == room_id && cached.root == root)?;
-        let cached = recent.remove(index)?;
-        let found = (cached.timeline.clone(), cached.paginating.clone());
-        recent.push_front(cached);
+            .position(|cached| cached.room_id == room_id && cached.root.as_deref() == root)?;
+        recent.remove(index)
+    }
+
+    fn get(&self, room_id: &RoomId, root: Option<&EventId>) -> Option<SharedTimeline> {
+        let cached = self.take(room_id, root)?;
+        let found = cached.timeline.clone();
+        self.recent(root).push_front(cached);
         Some(found)
+    }
+
+    pub(crate) async fn people_in(&self, room_id: &RoomId) -> Vec<OwnedUserId> {
+        let Some((timeline, _)) = self.get(room_id, None) else {
+            return Vec::new();
+        };
+        let items = timeline.get().await.items().await;
+        let mut people = Vec::new();
+        for event in items
+            .iter()
+            .rev()
+            .filter_map(|i| i.as_event())
+            .take(VISIBLE)
+        {
+            people.push(event.sender().to_owned());
+            people.extend(event.read_receipts().keys().cloned());
+            let mentions = event.content().as_message().and_then(|m| m.mentions());
+            people.extend(mentions.iter().flat_map(|m| m.user_ids.iter().cloned()));
+        }
+        let mut seen = HashSet::new();
+        people.retain(|user_id| seen.insert(user_id.clone()));
+        people
     }
 
     fn insert(
         &self,
         room_id: &RoomId,
-        root: &EventId,
+        root: Option<&EventId>,
         timeline: Timeline,
-    ) -> (Arc<LiveTimeline>, Arc<tokio::sync::Mutex<()>>) {
+    ) -> SharedTimeline {
         if let Some(found) = self.get(room_id, root) {
             return found;
         }
-        let cached = CachedThread {
+        let timeline = (Arc::new(LiveTimeline::new(timeline)), Arc::default());
+        let mut recent = self.recent(root);
+        recent.push_front(CachedTimeline {
             room_id: room_id.to_owned(),
-            root: root.to_owned(),
-            timeline: Arc::new(LiveTimeline::new(timeline)),
-            paginating: Arc::default(),
-        };
-        let found = (cached.timeline.clone(), cached.paginating.clone());
-        let mut recent = self.recent.lock().unwrap();
-        recent.push_front(cached);
-        recent.truncate(CACHED_THREADS);
-        found
+            root: root.map(ToOwned::to_owned),
+            timeline: timeline.clone(),
+        });
+        recent.truncate(match root {
+            Some(_) => CACHED_THREADS,
+            None => CACHED_ROOMS,
+        });
+        timeline
     }
 }
 
@@ -886,6 +927,7 @@ impl WizardClient {
 
     pub async fn timeline_of(&self, room_id: &str, kind: TimelineKind) -> Result<RoomTimeline> {
         let room = self.room(room_id)?;
+        let _opening = self.opening.start();
         // An open room gets its full state (pinned events, ...) instead of the room list's subset
         if matches!(kind, TimelineKind::Main | TimelineKind::Unread) {
             if let Ok(sync) = self.sync_service() {
@@ -895,9 +937,7 @@ impl WizardClient {
             }
         }
         let focus = match kind {
-            TimelineKind::Main => TimelineFocus::Live {
-                hide_threaded_events: true,
-            },
+            TimelineKind::Main => return self.main_timeline(&room).await,
             TimelineKind::Thread { root_event_id } => {
                 return self.thread_timeline(&room, &root_event_id).await;
             }
@@ -906,24 +946,22 @@ impl WizardClient {
                 event_focus(parse_event_id(&event_id)?, EVENT_CONTEXT)
             }
             TimelineKind::Unread => {
-                let live = build_timeline(
-                    &room,
-                    TimelineFocus::Live {
-                        hide_threaded_events: true,
-                    },
-                )
-                .await?;
+                let mut timeline = self.main_timeline(&room).await?;
                 let marker = match read_up_to(&room).await {
                     Ok(Some(marker)) if unread_after(&room, &marker).await => Some(marker),
                     _ => None,
                 };
-                let mut timeline = self.room_timeline(live, true);
                 if let Some(marker) = marker {
                     let live = timeline.timeline.get().await;
-                    let start = if has_event(&live, &marker).await {
+                    let reached = reached_or_checked(&live, &marker).await;
+                    let start = if matches!(reached, Ok(true)) {
                         unread_start(&live, &marker).await
                     } else {
-                        let (mut start, more) = match first_unread(&room, &marker).await {
+                        let found = match reached {
+                            Ok(_) => first_unread(&room, &marker).await,
+                            Err(error) => Err(error),
+                        };
+                        let (mut start, more) = match found {
                             Ok(Some((focused, start))) => {
                                 let more = !same_end(&focused, &live).await;
                                 timeline.focused.send_replace(Some(Arc::new(focused)));
@@ -951,16 +989,47 @@ impl WizardClient {
         let around_event = matches!(focus, TimelineFocus::Event { .. });
         Ok(RoomTimeline {
             around_event,
-            ..self.room_timeline(build_timeline(&room, focus).await?, groupable)
+            ..self.room_timeline(
+                (
+                    Arc::new(LiveTimeline::new(build_timeline(&room, focus).await?)),
+                    Arc::default(),
+                ),
+                groupable,
+            )
         })
     }
 
-    fn room_timeline(&self, timeline: Timeline, groupable: bool) -> RoomTimeline {
+    async fn main_timeline(&self, room: &matrix_sdk::Room) -> Result<RoomTimeline> {
+        let recent = &self.recent_timelines;
+        let found = match recent.get(room.room_id(), None) {
+            Some(found) if found.0.get().await.subscribe().await.0.len() > MAX_CACHED_ITEMS => {
+                recent.take(room.room_id(), None);
+                None
+            }
+            found => found,
+        };
+        let timeline = match found {
+            Some(found) => found,
+            None => {
+                let focus = TimelineFocus::Live {
+                    hide_threaded_events: true,
+                };
+                recent.insert(room.room_id(), None, build_timeline(room, focus).await?)
+            }
+        };
+        Ok(self.room_timeline(timeline, true))
+    }
+
+    fn room_timeline(
+        &self,
+        (timeline, paginating): SharedTimeline,
+        groupable: bool,
+    ) -> RoomTimeline {
         let threads = self.server_threads.of(timeline.room().room_id());
         RoomTimeline {
-            timeline: Arc::new(LiveTimeline::new(timeline)),
+            timeline,
             focused: Arc::new(tokio::sync::watch::Sender::new(None)),
-            paginating: Arc::default(),
+            paginating,
             own_user: self.sdk().user_id().map(ToOwned::to_owned),
             thread_root: None,
             threads,
@@ -978,7 +1047,7 @@ impl WizardClient {
         root_event_id: &str,
     ) -> Result<RoomTimeline> {
         let root = parse_event_id(root_event_id)?;
-        let (timeline, paginating) = match self.thread_timelines.get(room.room_id(), &root) {
+        let (timeline, paginating) = match self.recent_timelines.get(room.room_id(), Some(&root)) {
             Some(found) => found,
             None => {
                 seed_thread_info(room, &root).await;
@@ -986,8 +1055,8 @@ impl WizardClient {
                     thread_id: root.clone(),
                 };
                 let timeline = build_timeline(room, focus).await?;
-                self.thread_timelines
-                    .insert(room.room_id(), &root, timeline)
+                self.recent_timelines
+                    .insert(room.room_id(), Some(&root), timeline)
             }
         };
         Ok(RoomTimeline {
@@ -1006,7 +1075,7 @@ impl WizardClient {
     }
 
     pub async fn prefetch_thread(&self, room_id: &str, root_event_id: &str) -> Result<()> {
-        let _permit = self.thread_timelines.prefetching.acquire().await;
+        let _permit = self.recent_timelines.prefetching.acquire().await;
         let timeline = self
             .timeline_of(
                 room_id,
@@ -1172,6 +1241,30 @@ async fn reveal(timeline: &Timeline, event_id: &EventId) -> Result<bool> {
     Ok(true)
 }
 
+/// Whether the live timeline has the event. Opening a room also syncs its newest messages, which
+/// often brings it, so this waits for it while checking that the messages around it can be loaded.
+async fn reached_or_checked(live: &Timeline, event_id: &EventId) -> Result<bool> {
+    use futures_util::future::{select, Either};
+    if has_event(live, event_id).await {
+        return Ok(true);
+    }
+    let synced = std::pin::pin!(async {
+        let (_, changes) = live.subscribe().await;
+        pin_mut!(changes);
+        while changes.next().await.is_some() {
+            if has_event(live, event_id).await {
+                return;
+            }
+        }
+        std::future::pending().await
+    });
+    let check = std::pin::pin!(check_context(live.room(), event_id));
+    match select(synced, check).await {
+        Either::Left(_) => Ok(true),
+        Either::Right((checked, _)) => checked.map(|()| false),
+    }
+}
+
 async fn same_end(focused: &Timeline, live: &Timeline) -> bool {
     let items = live.items().await;
     let latest = items
@@ -1185,13 +1278,13 @@ async fn same_end(focused: &Timeline, live: &Timeline) -> bool {
 }
 
 /// The messages around the read marker, loaded up to the first unread one, or `None` if nothing
-/// is unread
+/// is unread. Needs [`check_context`] first.
 async fn first_unread(
     room: &matrix_sdk::Room,
     marker: &EventId,
 ) -> Result<Option<(Timeline, UnreadStart)>> {
     let mut marker = marker.to_owned();
-    let mut focused = build_timeline(room, event_focus(marker.clone(), UNREAD_CONTEXT)).await?;
+    let mut focused = build_unchecked(room, event_focus(marker.clone(), UNREAD_CONTEXT)).await?;
     if focused.is_threaded() {
         // Other apps also put the marker on thread replies, and around those there's only the thread
         let context = room
@@ -1304,11 +1397,20 @@ pub(crate) async fn build_timeline(
     room: &matrix_sdk::Room,
     focus: TimelineFocus,
 ) -> Result<Timeline> {
-    // SDK workaround (0.21): if loading around an event fails, every later try for it fails too
     if let TimelineFocus::Event { target, .. } = &focus {
-        room.event_with_context(target, true, 0u32.into(), None)
-            .await?;
+        check_context(room, target).await?;
     }
+    build_unchecked(room, focus).await
+}
+
+// SDK workaround (0.21): if loading around an event fails, every later try for it fails too
+async fn check_context(room: &matrix_sdk::Room, event_id: &EventId) -> Result<()> {
+    room.event_with_context(event_id, true, 0u32.into(), None)
+        .await?;
+    Ok(())
+}
+
+async fn build_unchecked(room: &matrix_sdk::Room, focus: TimelineFocus) -> Result<Timeline> {
     let prefix = matches!(focus, TimelineFocus::Event { .. }).then(|| "focused-".to_owned());
     let builder = room.timeline_builder().with_focus(focus);
     let builder = match prefix {
@@ -2003,6 +2105,7 @@ impl RoomTimeline {
                 return Ok(start.event_id.clone());
             }
         }
+        check_context(self.timeline.room(), marker).await?;
         let Some((focused, start)) = first_unread(self.timeline.room(), marker).await? else {
             return Ok(None);
         };

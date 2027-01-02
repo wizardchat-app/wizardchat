@@ -223,6 +223,16 @@ rpc_methods! {
             this.members(&room_id).await
         }
 
+        /// The members known without asking the server, to show until `members` has them all.
+        call fn localMembers(room_id: String) -> Vec<Member> {
+            this.local_members(&room_id).await
+        }
+
+        /// People in the newest messages whom `localMembers` lacks, if `members` takes long.
+        call fn chatMembers(room_id: String) -> Vec<Member> {
+            this.chat_members(&room_id).await
+        }
+
         /// People with a role who left the room or never joined it, highest power level first.
         call fn roleHoldersOutside(room_id: String) -> Vec<Member> {
             this.role_holders_outside(&room_id).await

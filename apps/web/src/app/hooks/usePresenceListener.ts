@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import { useAtomValue, useSetAtom } from 'jotai';
+import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import type { PresenceInfo, WizardClient } from '@wizardchat/core';
 import {
   currentRoomIdAtom,
@@ -15,6 +15,9 @@ import { useSyncReady } from './useSync';
 const VALID_STATES: ReadonlySet<string> = new Set(['online', 'offline', 'unavailable']);
 const POLL_INTERVAL_MS = 60 * 1000;
 const MAX_WATCHED = 100;
+// Messages come first: every presence is a request of its own
+const START_DELAY_MS = 1500;
+const PARALLEL_REQUESTS = 4;
 
 function normalizePresence(raw: string | undefined): PresenceState {
   if (raw && VALID_STATES.has(raw)) return raw as PresenceState;
@@ -24,10 +27,11 @@ function normalizePresence(raw: string | undefined): PresenceState {
 export function usePresenceListener(client: WizardClient | null | undefined): void {
   const setPresenceMap = useSetAtom(presenceMapAtom);
   const setStatusMap = useSetAtom(statusMsgMapAtom);
-  const setSupport = useSetAtom(presenceSupportAtom);
+  const [support, setSupport] = useAtom(presenceSupportAtom);
   const syncReady = useSyncReady();
   const currentRoomId = useAtomValue(currentRoomIdAtom);
-  const { data: members } = useMembers(currentRoomId);
+  const { data: loaded, isPlaceholderData: partial } = useMembers(currentRoomId);
+  const members = partial ? undefined : loaded;
   const dms = useDms();
 
   useEffect(() => {
@@ -56,7 +60,7 @@ export function usePresenceListener(client: WizardClient | null | undefined): vo
   }, [dms, members, ownId]);
 
   useEffect(() => {
-    if (!client || !syncReady || !watchedKey) return;
+    if (!client || !syncReady || !watchedKey || support !== 'supported') return;
     const userIds = watchedKey.split('\n');
     let cancelled = false;
 
@@ -87,23 +91,22 @@ export function usePresenceListener(client: WizardClient | null | undefined): vo
     };
 
     const poll = async () => {
-      const results = await Promise.all(
-        userIds.map(async (userId): Promise<[string, PresenceInfo | null]> => {
-          try {
-            return [userId, await client.presence(userId)];
-          } catch {
-            return [userId, null];
-          }
-        })
-      );
+      const waiting = [...userIds];
+      const results: [string, PresenceInfo | null][] = [];
+      const worker = async () => {
+        for (let id = waiting.shift(); id && !cancelled; id = waiting.shift())
+          results.push([id, await client.presence(id).catch(() => null)]);
+      };
+      await Promise.all(Array.from({ length: PARALLEL_REQUESTS }, worker));
       if (!cancelled) apply(results);
     };
 
-    void poll();
+    const start = setTimeout(() => void poll(), START_DELAY_MS);
     const timer = setInterval(() => void poll(), POLL_INTERVAL_MS);
     return () => {
       cancelled = true;
+      clearTimeout(start);
       clearInterval(timer);
     };
-  }, [client, syncReady, watchedKey, setPresenceMap, setStatusMap]);
+  }, [client, syncReady, watchedKey, support, setPresenceMap, setStatusMap]);
 }

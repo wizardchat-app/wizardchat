@@ -46,7 +46,7 @@ function fromEntry(
 
 export function useMembers(_client: WizardClient | null, roomId: string | null) {
   const presenceMap = useAtomValue(presenceMapAtom);
-  const { data, isLoading } = useCoreMembers(roomId);
+  const { data, isLoading, isPlaceholderData } = useCoreMembers(roomId);
 
   const members = useMemo(
     () =>
@@ -66,7 +66,7 @@ export function useMembers(_client: WizardClient | null, roomId: string | null) 
     [data, presenceMap]
   );
 
-  return { members, invited, loading: isLoading };
+  return { members, invited, loading: isLoading, partial: isPlaceholderData };
 }
 
 /** Leaving a room drops the name from its member list, so missing ones come from the profiles */

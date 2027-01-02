@@ -4108,6 +4108,16 @@ public final class WizardClient: Remote, @unchecked Sendable {
         try await call("WizardClient.members", [.value(roomId)])
     }
 
+    /// The members known without asking the server, to show until `members` has them all.
+    public func localMembers(roomId: String) async throws -> [Member] {
+        try await call("WizardClient.localMembers", [.value(roomId)])
+    }
+
+    /// People in the newest messages whom `localMembers` lacks, if `members` takes long.
+    public func chatMembers(roomId: String) async throws -> [Member] {
+        try await call("WizardClient.chatMembers", [.value(roomId)])
+    }
+
     /// People with a role who left the room or never joined it, highest power level first.
     public func roleHoldersOutside(roomId: String) async throws -> [Member] {
         try await call("WizardClient.roleHoldersOutside", [.value(roomId)])

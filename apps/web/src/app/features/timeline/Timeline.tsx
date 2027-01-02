@@ -795,6 +795,11 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
     const body = bodyRef.current;
     if (!scrollEl || !body || typeof ResizeObserver === 'undefined') return;
     let lastTop = scrollEl.scrollTop;
+    let lastHeight = scrollEl.scrollHeight;
+    const noteScroll = () => {
+      lastTop = scrollEl.scrollTop;
+      lastHeight = scrollEl.scrollHeight;
+    };
     const pinnedElement = () => {
       const id = pinnedEventIdRef.current;
       const index = id ? getEventIndex(id) : undefined;
@@ -826,8 +831,11 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
       if (distance <= STICK_TO_BOTTOM_PX) {
         stickToBottomRef.current = atLiveEndRef.current;
         if (!atLiveEndRef.current) void handlePaginateRef.current(false);
-      } else if (scrollEl.scrollTop < lastTop) stickToBottomRef.current = false;
-      lastTop = scrollEl.scrollTop;
+      } else if (scrollEl.scrollTop < lastTop && scrollEl.scrollHeight === lastHeight) {
+        // If the height changed too, the browser moved the content, not the user
+        stickToBottomRef.current = false;
+      }
+      noteScroll();
       updateAnchoring();
     };
     const observer = new ResizeObserver(() => {
@@ -839,7 +847,7 @@ export function Timeline({ client, roomId, hideHeader }: Props) {
           pinned.scrollIntoView({ block: 'center', behavior: 'instant' });
         }
       }
-      lastTop = scrollEl.scrollTop;
+      noteScroll();
     });
     observer.observe(body);
     observer.observe(scrollEl);

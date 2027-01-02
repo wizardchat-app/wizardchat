@@ -421,10 +421,11 @@ impl WizardClient {
         let Some(user_id) = self.user_id() else {
             return false;
         };
-        let online = self.sdk().set_presence(PresenceState::Online, None, true);
-        if online.await.is_err() {
-            return false;
-        }
+        // Fails soon after an earlier start, as servers limit how often it can be set
+        let _ = self
+            .sdk()
+            .set_presence(PresenceState::Online, None, true)
+            .await;
         self.presence(&user_id)
             .await
             .is_some_and(|p| p.state == Presence::Online)

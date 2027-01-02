@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAtom, useAtomValue } from 'jotai';
-import type { ThreadInfo, WizardClient } from '@wizardchat/core';
+import type { ThreadInfo, ThreadPage, WizardClient } from '@wizardchat/core';
 import { prefetchThreadOnHover } from '@/app/features/timeline/prefetchThread';
 import { sendReadReceiptsAtom } from '@/app/store/atoms/settings';
 import {
@@ -54,6 +54,25 @@ import { useThreadUnreads } from '@/app/hooks/useHasUnreadThreads';
 import { personaAvatar, personaColorId } from '@/app/features/timeline/message/entry';
 
 const MAX_FILL_PAGES = 20;
+const MAX_KNOWN_ROOMS = 20;
+
+interface KnownThreads {
+  threads: ThreadInfo[];
+  next: string | null;
+}
+
+const knownThreads = new WeakMap<WizardClient, Map<string, KnownThreads>>();
+
+function rememberThreads(client: WizardClient, key: string, known: KnownThreads) {
+  const rooms = knownThreads.get(client) ?? new Map<string, KnownThreads>();
+  knownThreads.set(client, rooms);
+  rooms.delete(key);
+  rooms.set(key, known);
+  for (const oldest of rooms.keys()) {
+    if (rooms.size <= MAX_KNOWN_ROOMS) break;
+    rooms.delete(oldest);
+  }
+}
 
 interface ThreadListPanelProps {
   client: WizardClient;
@@ -94,6 +113,14 @@ function latestTs(th: ThreadInfo): number {
   return th.latestTimestamp ?? th.timestamp;
 }
 
+/** Threads a reloaded first page should have had but lacks were deleted */
+function olderThreads(known: ThreadInfo[], page: ThreadPage): ThreadInfo[] {
+  if (!page.next) return [];
+  const fresh = new Set(page.threads.map((th) => th.rootEventId));
+  const backTo = Math.min(...page.threads.map(latestTs));
+  return known.filter((th) => !fresh.has(th.rootEventId) && latestTs(th) <= backTo);
+}
+
 function relativeTime(ts: number, locale: string): string {
   const diff = Date.now() - ts;
   const mins = Math.floor(diff / 60000);
@@ -130,13 +157,15 @@ export function ThreadListPanel({
   const active = forum?.active ?? true;
   const expanded = isForum || panelExpanded;
   const [seenPosts, setSeenPosts] = useState<ReadonlySet<string>>(new Set());
-  const [allThreads, setAllThreads] = useState<ThreadInfo[]>([]);
-  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const knownKey = `${isForum}|${roomId}`;
+  const [known] = useState(() => knownThreads.get(client)?.get(knownKey));
+  const [allThreads, setAllThreads] = useState<ThreadInfo[]>(known?.threads ?? []);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>(known ? 'ready' : 'loading');
   const [retryTick, setRetryTick] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
   const bodyRef = useRef<HTMLDivElement>(null);
   const fillPagesRef = useRef(0);
-  const nextRef = useRef<string | null>(null);
+  const nextRef = useRef<string | null>(known?.next ?? null);
   const paginatingRef = useRef(false);
   const { data: members } = useMembers(roomId);
   const lastActivity = useRoom(roomId)?.lastActivity;
@@ -166,8 +195,7 @@ export function ThreadListPanel({
             return page.threads;
           }
           if (isForum) return mergedPosts(page.threads, withoutDeleted(prev, page.threads));
-          const fresh = new Set(page.threads.map((th) => th.rootEventId));
-          return [...page.threads, ...prev.filter((th) => !fresh.has(th.rootEventId))];
+          return [...page.threads, ...olderThreads(prev, page)];
         });
         setStatus('ready');
       } catch (err) {
@@ -180,6 +208,11 @@ export function ThreadListPanel({
       cancelled = true;
     };
   }, [fetchPage, isForum, active, lastActivity, retryTick]);
+
+  useEffect(() => {
+    if (status === 'ready')
+      rememberThreads(client, knownKey, { threads: allThreads, next: nextRef.current });
+  }, [client, knownKey, status, allThreads]);
 
   const loadMore = useCallback(async () => {
     const from = nextRef.current;

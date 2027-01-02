@@ -3,7 +3,7 @@ use matrix_sdk::{
     ruma::events::{
         room::{
             history_visibility::HistoryVisibility,
-            member::MembershipState,
+            member::{MembershipState, SyncRoomMemberEvent},
             power_levels::{RoomPowerLevels, UserPowerLevel},
             topic::RoomTopicEventContent,
         },
@@ -205,6 +205,53 @@ fn html_of_topic(content: serde_json::Value) -> Option<String> {
         .filter(|html| !html.trim().is_empty())
 }
 
+async fn stored_members(room: &Room) -> Result<Vec<Member>> {
+    let power_levels = room.power_levels().await.ok();
+    let members = room
+        .members_no_sync(RoomMemberships::JOIN | RoomMemberships::INVITE)
+        .await?;
+    Ok(sorted(members.iter().map(|member| {
+        Member {
+            user_id: member.user_id().to_string(),
+            display_name: member.display_name().map(ToOwned::to_owned),
+            avatar_url: member.avatar_url().map(ToString::to_string),
+            power_level: power_levels
+                .as_ref()
+                .and_then(|pl| level(pl.for_user(member.user_id()))),
+            is_invite: *member.membership() == MembershipState::Invite,
+        }
+    })))
+}
+
+async fn members_in(room: &Room, events: Vec<SyncRoomMemberEvent>) -> Vec<Member> {
+    let power_levels = room.power_levels().await.ok();
+    sorted(events.iter().filter_map(|event| {
+        let content = &event.as_original()?.content;
+        let is_invite = content.membership == MembershipState::Invite;
+        (is_invite || content.membership == MembershipState::Join).then(|| Member {
+            user_id: event.state_key().to_string(),
+            display_name: content.displayname.clone(),
+            avatar_url: content.avatar_url.as_ref().map(ToString::to_string),
+            power_level: power_levels
+                .as_ref()
+                .and_then(|pl| level(pl.for_user(event.state_key()))),
+            is_invite,
+        })
+    }))
+}
+
+fn sorted(members: impl Iterator<Item = Member>) -> Vec<Member> {
+    let mut members: Vec<Member> = members.collect();
+    members.sort_by_cached_key(|m| {
+        (
+            m.is_invite,
+            std::cmp::Reverse(m.power_level.unwrap_or(i64::MAX)),
+            m.display_name.as_ref().unwrap_or(&m.user_id).to_lowercase(),
+        )
+    });
+    members
+}
+
 impl WizardClient {
     pub async fn room_details(&self, room_id: &str) -> Result<RoomDetails> {
         Ok(details_of(&self.room(room_id)?).await)
@@ -240,40 +287,24 @@ impl WizardClient {
     /// Joined and invited members, highest power level first.
     pub async fn members(&self, room_id: &str) -> Result<Vec<Member>> {
         let room = self.room(room_id)?;
-        let power_levels = room.power_levels().await.ok();
-        let mut members: Vec<Member> = room
-            .members(RoomMemberships::JOIN | RoomMemberships::INVITE)
-            .await?
-            .into_iter()
-            .map(|member| Member {
-                user_id: member.user_id().to_string(),
-                display_name: member.display_name().map(ToOwned::to_owned),
-                avatar_url: member.avatar_url().map(ToString::to_string),
-                power_level: power_levels
-                    .as_ref()
-                    .and_then(|pl| level(pl.for_user(member.user_id()))),
-                is_invite: *member.membership()
-                    == matrix_sdk::ruma::events::room::member::MembershipState::Invite,
-            })
-            .collect();
-        members.sort_by(|a, b| {
-            let rank = |m: &Member| {
-                (
-                    m.is_invite,
-                    std::cmp::Reverse(m.power_level.unwrap_or(i64::MAX)),
-                )
-            };
-            rank(a).cmp(&rank(b)).then_with(|| {
-                let name = |m: &Member| {
-                    m.display_name
-                        .clone()
-                        .unwrap_or_else(|| m.user_id.clone())
-                        .to_lowercase()
-                };
-                name(a).cmp(&name(b))
-            })
-        });
-        Ok(members)
+        self.opening.messages_first().await;
+        match self.fetch_members(&room).await? {
+            Some(events) => Ok(members_in(&room, events).await),
+            None => stored_members(&room).await,
+        }
+    }
+
+    pub async fn local_members(&self, room_id: &str) -> Result<Vec<Member>> {
+        let room = self.room(room_id)?;
+        self.opening.messages_first().await;
+        stored_members(&room).await
+    }
+
+    pub async fn chat_members(&self, room_id: &str) -> Result<Vec<Member>> {
+        let room = self.room(room_id)?;
+        self.opening.messages_first().await;
+        let events = self.fetch_chat_members(&room).await?;
+        Ok(members_in(&room, events).await)
     }
 
     /// People with a role who left the room or never joined it, highest power level first.
@@ -282,7 +313,7 @@ impl WizardClient {
         if room.state() != RoomState::Joined {
             return Ok(Vec::new());
         }
-        room.sync_members().await?;
+        self.sync_members(&room).await?;
         let power_levels = room.power_levels().await.map_err(matrix_sdk::Error::from)?;
         let mut outside = Vec::new();
         for (user_id, power_level) in role_holders(&power_levels) {

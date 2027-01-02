@@ -2729,6 +2729,14 @@ class WizardClient(handle: Long, props: JsonObject) : Remote(handle, props) {
     suspend fun members(roomId: String): List<Member> =
         Runtime.call("WizardClient.members", handle, listOf(Arg.value<String>(roomId)))
 
+    /** The members known without asking the server, to show until `members` has them all. */
+    suspend fun localMembers(roomId: String): List<Member> =
+        Runtime.call("WizardClient.localMembers", handle, listOf(Arg.value<String>(roomId)))
+
+    /** People in the newest messages whom `localMembers` lacks, if `members` takes long. */
+    suspend fun chatMembers(roomId: String): List<Member> =
+        Runtime.call("WizardClient.chatMembers", handle, listOf(Arg.value<String>(roomId)))
+
     /** People with a role who left the room or never joined it, highest power level first. */
     suspend fun roleHoldersOutside(roomId: String): List<Member> =
         Runtime.call("WizardClient.roleHoldersOutside", handle, listOf(Arg.value<String>(roomId)))

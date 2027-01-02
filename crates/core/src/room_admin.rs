@@ -207,6 +207,7 @@ impl WizardClient {
     /// The room's full settings, fetched from the server (sliding sync only carries a subset).
     pub async fn room_settings(&self, room_id: &str) -> Result<RoomSettings> {
         let room = self.room(room_id)?;
+        self.opening.messages_first().await;
         let state = self
             .sdk()
             .send(get_state_events::v3::Request::new(
@@ -576,8 +577,9 @@ impl WizardClient {
             _ => RoomMemberships::LEAVE,
         };
         let room = self.room(room_id)?;
+        self.sync_members(&room).await?;
         Ok(room
-            .members(filter)
+            .members_no_sync(filter)
             .await?
             .into_iter()
             .map(|m| MemberEntry {
@@ -757,6 +759,7 @@ impl WizardClient {
                 return Ok(local_state_events(&room, event_types).await);
             }
         }
+        self.opening.messages_first().await;
         let request = get_state_events::v3::Request::new(room_id.to_owned());
         Ok(self
             .sdk()

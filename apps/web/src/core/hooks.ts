@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
+  ListDiff,
   RoomTimeline,
   TimelineDisplay,
   TimelineEntry,
@@ -11,6 +12,7 @@ import type {
 import { applyDiffs } from './listDiff';
 
 const PAGE = 30;
+const ENOUGH_ENTRIES = 2 * PAGE;
 const MAIN: TimelineKind = { type: 'main' };
 
 const opening = new WeakMap<WizardClient, Map<string, Promise<RoomTimeline>>>();
@@ -86,14 +88,22 @@ export function useTimeline(
       timelineRef.current = timeline;
       setOpened({ key: openKey, timeline });
       settled();
+      let onReset = (_entries: number) => {};
+      const shown = new Promise<number>((resolve) => (onReset = resolve));
+      const update = (diffs: ListDiff<TimelineEntry>[]) => {
+        if (diffs[0]?.op === 'reset') onReset(diffs[0].values.length);
+        setEntries((list) => applyDiffs(list, diffs));
+      };
       subscription =
         parsed.type === 'unread'
-          ? timeline.watchShown((update) => {
-              setLive(update.live);
-              if (update.openAt) setOpenAt(update.openAt);
-              setEntries((list) => applyDiffs(list, update.diffs));
+          ? timeline.watchShown(({ live, openAt, diffs }) => {
+              setLive(live);
+              if (openAt) setOpenAt(openAt);
+              update(diffs);
             })
-          : timeline.watch((diffs) => setEntries((list) => applyDiffs(list, diffs)));
+          : timeline.watch(update);
+      // A reopened timeline still has what was loaded, and would grow with every visit
+      if ((await shown) >= ENOUGH_ENTRIES || cancelled) return;
       setLoading(true);
       setAtStart(await timeline.paginateBack(PAGE).catch(() => false));
       setLoading(false);

@@ -18,7 +18,7 @@ use futures_util::{
 use matrix_sdk::{
     deserialized_responses::TimelineEvent,
     executor::spawn,
-    room::{IncludeRelations, ListThreadsOptions, RelationsOptions},
+    room::{IncludeRelations, ListThreadsOptions, RelationsOptions, ThreadRoots},
     ruma::{
         events::{relation::RelationType, room::encrypted::OriginalSyncRoomEncryptedEvent},
         serde::Raw,
@@ -32,7 +32,11 @@ use matrix_sdk::{
 };
 use serde_json::Value;
 use tokio::sync::{
-    broadcast::{self, error::RecvError},
+    broadcast::{
+        self,
+        error::{RecvError, TryRecvError},
+        Receiver,
+    },
     watch, Notify,
 };
 
@@ -451,6 +455,15 @@ pub(crate) struct RoomThreads {
     asked: Notify,
     changes: watch::Sender<()>,
     keeping_up: tokio::sync::Mutex<()>,
+    newest: Mutex<Option<(Arc<ThreadRoots>, Receiver<RoomUpdate>)>>,
+}
+
+struct ForgetNewest<'a>(&'a RoomThreads);
+
+impl Drop for ForgetNewest<'_> {
+    fn drop(&mut self) {
+        self.0.newest.lock().unwrap().take();
+    }
 }
 
 impl RoomThreads {
@@ -521,6 +534,7 @@ impl RoomThreads {
 
     pub(crate) async fn keep_up(&self, room: &Room) {
         let _keeping_up = self.keeping_up.lock().await;
+        let _forget = ForgetNewest(self);
         let mut updates = room.client().subscribe_to_room_updates(room.room_id());
         *self.summaries.lock().unwrap() = Summaries::default();
         let mut outdated = true;
@@ -568,11 +582,30 @@ impl RoomThreads {
         }
     }
 
+    /// `None` once something changed in them.
+    pub(crate) fn newest(&self) -> Option<Arc<ThreadRoots>> {
+        let mut newest = self.newest.lock().unwrap();
+        let (page, updates) = newest.as_mut()?;
+        loop {
+            match updates.try_recv() {
+                Ok(RoomUpdate::Joined { updates, .. })
+                    if !updates.timeline.limited
+                        && !updates.timeline.events.iter().any(changes_another) => {}
+                Err(TryRecvError::Empty) => return Some(page.clone()),
+                _ => {
+                    newest.take();
+                    return None;
+                }
+            }
+        }
+    }
+
     async fn load(&self, room: &Room) -> matrix_sdk::Result<()> {
         let options = ListThreadsOptions {
             limit: Some(uint!(50)),
             ..Default::default()
         };
+        let updates = room.client().subscribe_to_room_updates(room.room_id());
         let page = room.list_threads(options).await?;
         let counted = page
             .chunk
@@ -609,6 +642,7 @@ impl RoomThreads {
             summaries.counted = counted;
             summaries.unknown.clear();
         }
+        *self.newest.lock().unwrap() = Some((Arc::new(page), updates));
         self.changes.send_replace(());
         Ok(())
     }
@@ -900,6 +934,16 @@ fn sent_at(event: &TimelineEvent) -> Option<u64> {
 
 fn is_recent(sent: u64) -> bool {
     sent + MAX_AGE_MS > u64::from(MilliSecondsSinceUnixEpoch::now().0)
+}
+
+fn changes_another(event: &TimelineEvent) -> bool {
+    redacted_id(event).is_some()
+        || event
+            .raw()
+            .get_field::<Value>("content")
+            .ok()
+            .flatten()
+            .is_some_and(|content| content.get("m.relates_to").is_some())
 }
 
 fn redacted_id(event: &TimelineEvent) -> Option<OwnedEventId> {

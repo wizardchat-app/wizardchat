@@ -164,6 +164,8 @@ export function useRoomDetails(roomId: string | null | undefined): RoomDetails |
 export const queryKeys = {
   roomSettings: (roomId: string) => ['roomSettings', roomId] as const,
   members: (roomId: string) => ['members', roomId] as const,
+  chatMembers: (roomId: string) => ['chatMembers', roomId] as const,
+  localMembers: (roomId: string) => ['localMembers', roomId] as const,
   roleHoldersOutside: (roomId: string) => ['roleHoldersOutside', roomId] as const,
   roomRoles: (roomId: string) => ['roomRoles', roomId] as const,
   membersIn: (roomId: string, membership: string) => ['membersIn', roomId, membership] as const,
@@ -222,21 +224,44 @@ export function refreshRoomSettings(queryClient: QueryClient, roomId: string) {
   return queryClient.invalidateQueries({ queryKey: queryKeys.roomSettings(roomId) });
 }
 
-/** Joined and invited members, refetched when the member count changes */
+// Shared, as many components use the members at once and only one of them should refetch
+const memberCounts = new Map<string, number>();
+
+/** Until all members arrive, those known without the server, with `isPlaceholderData` set */
 export function useMembers(roomId: string | null | undefined) {
   const room = useRoom(roomId);
   const queryClient = useQueryClient();
-  const query = useCoreQuery<Member[]>(
+  const full = useCoreQuery<Member[]>(
     queryKeys.members(roomId ?? ''),
     (c) => c.members(roomId!),
     !!roomId
   );
+  const waiting = !!roomId && full.data === undefined;
+  const { data: local } = useCoreQuery<Member[]>(
+    queryKeys.localMembers(roomId ?? ''),
+    (c) => c.localMembers(roomId!),
+    waiting
+  );
+  const { data: chat } = useCoreQuery<Member[]>(
+    queryKeys.chatMembers(roomId ?? ''),
+    (c) => c.chatMembers(roomId!),
+    waiting
+  );
   const count = room?.memberCount;
   useEffect(() => {
-    if (roomId && count !== undefined)
+    if (!roomId || count === undefined) return;
+    const known = memberCounts.get(roomId);
+    memberCounts.set(roomId, count);
+    if (known !== undefined && known !== count)
       void queryClient.invalidateQueries({ queryKey: queryKeys.members(roomId) });
   }, [roomId, count, queryClient]);
-  return query;
+  return useMemo(
+    () =>
+      full.data === undefined && local !== undefined
+        ? { ...full, data: chat?.length ? [...local, ...chat] : local, isPlaceholderData: true }
+        : full,
+    [full, local, chat]
+  );
 }
 
 export function useMember(

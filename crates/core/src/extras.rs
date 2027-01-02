@@ -277,7 +277,13 @@ impl WizardClient {
             from: from.map(ToOwned::to_owned),
             limit: Some(30u32.into()),
         };
-        let page = room.list_threads(options).await?;
+        let known = (!mine && from.is_none())
+            .then(|| self.server_threads.of(room.room_id()).newest())
+            .flatten();
+        let page = match known {
+            Some(page) => page,
+            None => room.list_threads(options).await?.into(),
+        };
         let roots = thread_roots(&room, &page.chunk).await;
         let threads = roots
             .iter()
@@ -285,7 +291,7 @@ impl WizardClient {
             .collect();
         Ok(ThreadPage {
             threads,
-            next: page.prev_batch_token,
+            next: page.prev_batch_token.clone(),
         })
     }
 }
